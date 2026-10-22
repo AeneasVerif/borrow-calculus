@@ -256,7 +256,7 @@ private theorem values_noHard_of_get {Γ : BC.LftCtx} {vs : List Value}
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi))⟩
 
 /-- Erasing the lifetimes of hidden shared loans does not touch hard heads. -/
-private theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
+theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
     (h : v.eraseHiddenLoanLifetimes.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
@@ -329,7 +329,7 @@ private theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value
               exact ih (sizeOf w) (by simp at hsize; omega) h rfl
 
 /-- Erasing the cyclic sets does not touch hard heads. -/
-private theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
+theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
     (h : v.eraseCyclicSets.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>

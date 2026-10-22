@@ -303,7 +303,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hd : (Value.adt T n false (some αs') ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      refine weak_adt_from_ctor hD hc.toL (by simp) hd ?_ ?_ ?_
+      refine weak_adt_from_ctor hD hc.2 (by simp) hd ?_ ?_ ?_
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -332,7 +332,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hd : (Value.adt T n true none ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      refine weak_adt_from_ctor hD hc.toL (by simp) hd ?_ ?_ (fun _ _ h => by cases h)
+      refine weak_adt_from_ctor hD hc.2 (by simp) hd ?_ ?_ (fun _ _ h => by cases h)
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ

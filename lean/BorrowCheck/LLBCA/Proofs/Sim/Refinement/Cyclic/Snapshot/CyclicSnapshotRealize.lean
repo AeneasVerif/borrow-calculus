@@ -209,6 +209,13 @@ theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Va
   · rw [h]; exact hb
   · exact hτs _ h
 
+/-- `latestFuture_bcWellFormed` for a suffix whose entries are well formed alongside
+    another fact (as in the weak invariant of loans and reserved borrows). -/
+theorem latestFuture_bcWellFormed_and {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}
+    {τs : List BC.Value} {P : BC.Value → Prop} (hb : b.WellFormed D Δ)
+    (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ ∧ P τ) : (latestFuture b τs).WellFormed D Δ :=
+  latestFuture_bcWellFormed hb fun τ hτ => (hτs τ hτ).1
+
 /-- Appending an erasure of the latest view to a well-formed view sequence. -/
 theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α F : BC.LftSet} {b e : BC.Value} {τs : List BC.Value}
@@ -219,8 +226,8 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (∀ τ ∈ τs ++ [e], τ.WellFormed D Δ.toBC) ∧
       BC.Compat D (latestFuture b τs) e := by
   have hl := latestFuture_bcWellFormed hb hτs
-  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA),
-    ?_, he.compatRec hD hl.toL⟩
+  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc ((he.sound hD hl).retarget_alpha hFA),
+    ?_, he.compat hD hl⟩
   intro τ hτ
   rcases List.mem_append.mp hτ with hτ | hτ
   · exact hτs τ hτ
@@ -231,10 +238,9 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     makes it compatible with the source image. -/
 theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
     {x y e : BC.Value} (hD : D.WellFormed) (hy : BC.Subtype D Δ.toBC Γ ∅ y e)
-    (he : BC.SnapErasure D Γ F x e) (hx : x.WellFormedL D Δ.toBC)
-    (hyw : y.WellFormedL D Δ.toBC) (hxc : x.Closed := by lcv_close)
-    (hyc : y.Closed := by lcv_close) : BC.Compat D y x :=
-  .trans (hy.toCompatRec hD hyw hyc) (he.compatRec (Δ := Δ.toBC) hD hx hxc).symm
+    (he : BC.SnapErasure D Γ F x e) (hx : x.WellFormed D Δ.toBC)
+    (hyw : y.WellFormedL D Δ.toBC) (hyc : y.Closed := by lcv_close) : BC.Compat D y x :=
+  .trans (hy.toCompatRec hD hyw hyc) (he.compat hD hx).symm
 
 /-- **Existence of a realization.** Every erasure of the image of a well-formed,
     exposed value in permissive mode, at an index covered by the value's local index,
@@ -290,13 +296,14 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he ⊢
       obtain ⟨c', rfl, hc⟩ := he.inv_mutBorrow
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs.2.2.1
-        ((hc.sound (Δ := Δ.toBC)).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
+        ((hc.sound hD (hs.weak hD).2.2.1).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c =>
       refine ⟨_, .refl rfl, ?_, hs⟩
       simp only [Value.toBC] at he ⊢
       obtain ⟨c', rfl, hc⟩ := he.inv_mutBorrow
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs.2.2.2.2.1
-        ((hc.sound (Δ := Δ.toBC)).retarget_alpha (BC.AlphaRetarget.filterLe_dead hs.2.1))
+        ((hc.sound hD (hs.weak hD).2.2.2.2.1).retarget_alpha
+          (BC.AlphaRetarget.filterLe_dead hs.2.1))
   | activatedResLoan α p c β f u =>
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -306,13 +313,13 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine ⟨.activatedResLoan α p c β f' u, .activatedResLoan rfl rfl ⟨F, hf⟩, ?_, ?_⟩
       · simp only [Value.toBC]
         exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hpw
-          ((hc.sound (Δ := Δ.toBC)).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
+          ((hc.sound hD hcw).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
           (.refl rfl)
       · refine ⟨hdead, ?_, hu, ?_⟩
         · exact BC.Value.WellFormed.resLoan_iff.mpr
-            ⟨hpc, hpf.trans (hf.compatRec hD hfw.toL), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
+            ⟨hpc, hpf.trans (hf.compat hD hfw), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
         · exact .transRule ht (.mutLoan rfl rfl (.refl rfl)
-            ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA))
+            ((hf.sound hD hfw).retarget_alpha hFA))
   | activatedResBorrow α p β f u =>
       obtain ⟨hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -324,9 +331,9 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact .refl rfl
       · refine ⟨?_, hu, ?_⟩
         · exact BC.Value.WellFormed.resBorrow_iff.mpr
-            ⟨(hp.compatRec hD hpw.toL).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
+            ⟨(hp.compat hD hpw).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
         · exact .transRule ht (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hfw
-            ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe))
+            ((hp.sound hD hpw).retarget_alpha hFA.filterLe))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
       cases vis with
@@ -443,7 +450,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine ⟨.mutBorrow ℓ α₀ α τ_p_0 τ_p d, .mutBorrow rfl rfl hr, ?_, ⟨hα, ?_, hpin, hw, hpw⟩⟩
       · simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hpw hle.of_empty_alpha
-      · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans hcompat
+      · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans hcompat
   | shrLoan vis ℓ α c =>
       obtain ⟨hvis, hc⟩ := hs
       cases vis with
@@ -477,25 +484,25 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨τ', c', rfl, hτ, he'⟩ := he.inv_ifThenElse
           obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
-            (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
+            (hτ.sound hD hτw).toSharedRec hD hτw.toL
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
             ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl rfl) hle
-          · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
-              (hcompat.trans (hτ.compatRec hD hτw.toL))
+          · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
+              (hcompat.trans (hτ.compat hD hτw))
       | true =>
           simp only [Value.toBC, ↓reduceIte] at he
           obtain ⟨c', τ', rfl, he', hτ⟩ := he.inv_ifThenElse
           obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
-            (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
+            (hτ.sound hD hτw).toSharedRec hD hτw.toL
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
             ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl rfl)
-          · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
-              (hcompat.trans (hτ.compatRec hD hτw.toL))
+          · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
+              (hcompat.trans (hτ.compat hD hτw))
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨hα, hβ, hαβ, hc, hcompat, hpf, hseq, hres, hvis, hpw, hfw, hτs⟩ := hs
       cases res with
@@ -528,7 +535,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · simp only [Value.toBC, latestFuture_append_one]
             exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hpw hle.of_empty_alpha
               (.refl rfl)
-          · exact (realize_compat hD hle hce hc.toBC hw.toBC).trans hcompat
+          · exact (realize_compat hD hle hce (hc.weak hD).toBCWF hw.toBC).trans hcompat
   | tuple cs =>
       simp only [Value.toBC] at he
       obtain ⟨es, rfl, hlen, hes⟩ := he.inv_tuple
@@ -594,9 +601,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         have hek := hes k (by simpa using hk₀)
         simp only [List.getElem_map] at hek
         have h := (hds k hk).2.1
-        exact (realize_compat hD h hek (Values.WellFormed.get hcs k hk₀).toBC
-          (hds k hk).2.2.toBC (Values.WellFormed.get hcs k hk₀).toBC_closed
-          (hds k hk).2.2.toBC_closed).trans (hcompat k hk₀ hk')
+        exact (realize_compat hD h hek ((Values.WellFormed.get hcs k hk₀).weak hD).toBCWF
+          (hds k hk).2.2.toBC (hds k hk).2.2.toBC_closed).trans (hcompat k hk₀ hk')
 termination_by sizeOf s
 decreasing_by
   all_goals
@@ -607,32 +613,36 @@ decreasing_by
 /-! ### The realization toolkit -/
 
 theorem AnnotStep.le {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
-    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet) :
+    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (hD : D.WellFormed) (hx : x.WellFormed D Δ)
+    (Γ' : LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G x' x := by
   obtain ⟨F, he⟩ := h
-  exact he.leL Γ' G
+  exact he.le hD hx Γ' G
 
 theorem AnnotStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
-    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : LftCtx) :
+    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (hD : D.WellFormed) (hx : x.WellFormed D Δ)
+    (Γ' : LftCtx) :
     BC.SharedSubtype D Δ Γ' x' x := by
   obtain ⟨F, he⟩ := h
-  exact he.sharedL Γ'
+  exact he.shared hD hx Γ'
 
 theorem SuffixStep.le {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs τs' : List BC.Value}
-    (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet) :
+    (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (hD : D.WellFormed)
+    (hb : (latestFuture b τs).WellFormed D Δ) (Γ' : LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G (latestFuture b τs') (latestFuture b τs) := by
   rcases h with rfl | ⟨e, rfl, he⟩
   · exact .refl rfl
   · rw [latestFuture_append_one]
-    exact he.le Δ Γ' G
+    exact he.le Δ hD hb Γ' G
 
 theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
-    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : LftCtx) :
+    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx)
+    (hD : D.WellFormed) (hb : (latestFuture b τs).WellFormed D Δ) (Γ' : LftCtx) :
     BC.SharedSubtype D Δ Γ' (latestFuture b τs') (latestFuture b τs) := by
   rcases h with rfl | ⟨e, rfl, he⟩
   · exact .refl rfl
   · rw [latestFuture_append_one]
-    exact he.shared Δ Γ'
+    exact he.shared Δ hD hb Γ'
 
 theorem AnnotStep.wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
     (h : AnnotStep D Γ x x') {Δ : BC.TyVarCtx} (hD : D.WellFormed) (hx : x.WellFormed D Δ) :
@@ -661,8 +671,9 @@ theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : LftCtx} {b τ : BC.Value}
 
 /-- A realization step lowers the image, at every context and index. -/
 theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
-    (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) :
-    s.toBC.WellFormed D Δ ∨ d.toBC.WellFormed D Δ → ∀ (Γ' : LftCtx) (G : BC.LftSet), BC.Subtype D Δ Γ' G d.toBC s.toBC := by
+    (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) (hD : D.WellFormed) :
+    s.toBC.WellFormed D Δ → ∀ (Γ' : LftCtx) (G : BC.LftSet),
+      BC.Subtype D Δ Γ' G d.toBC s.toBC := by
   induction h with
   | refl he =>
       subst he
@@ -676,49 +687,36 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       have hi' : i < vs.length := by simpa [hlen] using hi
       have hiW : i < ws.length := by simpa using hi
       simpa only [List.getElem_map] using ih i hi'
-        (hwS.imp
-          (fun h => BC.Value.WellFormed.tuple_iff.mp h _ (List.mem_map_of_mem (List.getElem_mem hi')))
-          (fun h => BC.Value.WellFormed.tuple_iff.mp h _ (List.mem_map_of_mem (List.getElem_mem hiW))))
+        (BC.Value.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
         Γ' G
   | box hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .box rfl rfl
-        (ih (hwS.imp BC.Value.WellFormed.box_iff.mp BC.Value.WellFormed.box_iff.mp) Γ' G)
+        (ih (BC.Value.WellFormed.box_iff.mp hwS) Γ' G)
   | fakeMutLoan hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan rfl rfl (.refl rfl)
-        (ih (hwS.imp (fun h => (BC.Value.WellFormed.mutLoan_iff.mp h).1)
-          (fun h => (BC.Value.WellFormed.mutLoan_iff.mp h).1)) Γ' G)
+        (ih ((BC.Value.WellFormed.mutLoan_iff.mp hwS).1) Γ' G)
   | mutBorrow hv hw _ ih =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-          (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1))
-        (ih (hwS.imp (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.2.1)
-          (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.2.1)) Γ' _)
+        ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+        (ih ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ' _)
   | @shrLoan v w c c' vis vis' ℓ α hv hw hvis _ ih =>
       subst hv hw
       intro hwS Γ' G
-      have hc : c.toBC.WellFormed D Δ ∨ c'.toBC.WellFormed D Δ := by
-        rcases hwS with h | h
-        · left
-          cases vis with
-          | false => simpa only [Value.toBC] using h
-          | true =>
-              simp only [Value.toBC] at h
-              exact (BC.Value.WellFormed.shrLoan_iff.mp h).1
-        · right
-          cases vis' with
-          | false => simpa only [Value.toBC] using h
-          | true =>
-              simp only [Value.toBC] at h
-              exact (BC.Value.WellFormed.shrLoan_iff.mp h).1
+      have hc : c.toBC.WellFormed D Δ := by
+        cases vis with
+        | false => simpa only [Value.toBC] using hwS
+        | true =>
+            simp only [Value.toBC] at hwS
+            exact (BC.Value.WellFormed.shrLoan_iff.mp hwS).1
       rcases hvis with rfl | rfl
       · cases vis' with
         | false => simpa only [Value.toBC] using ih hc Γ' G
@@ -737,18 +735,14 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
-            (fun _ _ => hwS.elim (fun h => (BC.Value.WellFormed.cons_iff.mp h).1 _ (List.getElem_mem _))
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).1 _ (List.getElem_mem _)))
+            (fun _ _ => ((BC.Value.WellFormed.cons_iff.mp hwS).1 _ (List.getElem_mem _)))
             (by simp [hlen]) ?_
           intro i hi
           have hi' : i < vs.length := by simpa [hlen] using hi
           have hiW : i < ws.length := by simpa using hi
           simpa only [List.getElem_map] using ih i hi'
-            (hwS.imp
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).2.2 _
-                (List.mem_map_of_mem (List.getElem_mem hi')))
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).2.2 _
-                (List.mem_map_of_mem (List.getElem_mem hiW)))) Γ' G
+            ((BC.Value.WellFormed.cons_iff.mp hwS).2.2 _
+                (List.mem_map_of_mem (List.getElem_mem hi'))) Γ' G
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
@@ -759,61 +753,72 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hwS ⊢
-          exact .ifThenElse rfl rfl (hτ.le Δ Γ' G)
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.2)
-              (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.2)) Γ' G)
+          exact .ifThenElse rfl rfl
+            (hτ.le Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ' G)
+            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ' G)
       | true =>
           simp only [Value.toBC, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.1)) Γ' G) (hτ.le Δ Γ' G)
+            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ' G)
+            (hτ.le Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ' G)
   | @mutLoan v w vis ℓ α₀ α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       cases vis with
-      | false => simpa only [Value.toBC] using hs.le Δ Γ' G
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.le Δ hD hwS Γ' G
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl) (hs.le Δ Γ' G)
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl)
+            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | virtualMutLoan hv hw hs =>
       subst hv hw
       intro hwS Γ' G
-      simp only [Value.toBC]
-      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) (hs.le Δ Γ' G)
+      simp only [Value.toBC] at hwS ⊢
+      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
+        (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @cyclicMutLoan v w vis ℓ Α_c α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       cases vis with
-      | false => simpa only [Value.toBC] using hs.le Δ Γ' G
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.le Δ hD hwS Γ' G
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) (hs.le Δ Γ' G)
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan rfl rfl (.refl rfl)
+            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @resLoan v w c c' res vis ℓ α₀ β₀ α β p f ts ts' hv hw _ hs ih =>
       subst hv hw
       intro hwS Γ' G
       cases res with
       | false =>
           cases vis with
-          | false => simpa only [Value.toBC] using hs.le Δ Γ' G
+          | false =>
+              simp only [Value.toBC] at hwS ⊢
+              exact hs.le Δ hD hwS Γ' G
           | true =>
-              simp only [Value.toBC]
-              exact .mutLoan rfl rfl (.refl rfl) (hs.le Δ Γ' G)
+              simp only [Value.toBC] at hwS ⊢
+              exact .mutLoan rfl rfl (.refl rfl)
+                (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1))
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.2.1)) Γ' _)
-            (hs.le Δ Γ' G)
+            ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.1)
+            (ih ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ' _)
+            (hs.le Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
   | @cyclicResLoan v w c vis ℓ Α_c β₀ β f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       cases vis with
-      | false => simpa only [Value.toBC] using hs.le Δ Γ' G
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.le Δ hD hwS Γ' G
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl rfl) (hs.le Δ Γ' G)
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl rfl)
+            (hs.le Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ' G)
   | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ' G
@@ -821,40 +826,40 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)) (hs.le Δ Γ' _)
+            ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+            (hs.le Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resBorrow (α := some α) (α' := some α) (β := β) (β' := β) rfl rfl (.refl rfl)
-            (.refl rfl) (hs.le Δ Γ' _) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1))
+            (.refl rfl) (hs.le Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _)
+            (.refl rfl)
+            ((BC.Value.WellFormed.resBorrow_iff.mp hwS).2.2.1)
   | cyclicResBorrow hv hw hs =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)) (hs.le Δ Γ' _)
+            ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+            (hs.le Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ' _)
   | activatedResLoan hv hw hf =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)) (.refl rfl) (hf.le Δ Γ' G)
+            ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.1) (.refl rfl)
+            (hf.le Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ' G)
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro hwS Γ' G
       simp only [Value.toBC] at hwS ⊢
-      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.le Δ Γ' _) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1))
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (hp.le Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ' _) (.refl rfl)
+            ((BC.Value.WellFormed.resBorrow_iff.mp hwS).2.2.1)
 
 /-- A realization step lowers the image sharedly. -/
 theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
-    (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) :
-    s.toBC.WellFormed D Δ ∨ d.toBC.WellFormed D Δ → ∀ Γ' : LftCtx, BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
+    (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) (hD : D.WellFormed) :
+    s.toBC.WellFormed D Δ → ∀ Γ' : LftCtx, BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
   induction h with
   | refl he =>
       subst he
@@ -868,49 +873,36 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       have hi' : i < vs.length := by simpa [hlen] using hi
       have hiW : i < ws.length := by simpa using hi
       simpa only [List.getElem_map] using ih i hi'
-        (hwS.imp
-          (fun h => BC.Value.WellFormed.tuple_iff.mp h _ (List.mem_map_of_mem (List.getElem_mem hi')))
-          (fun h => BC.Value.WellFormed.tuple_iff.mp h _ (List.mem_map_of_mem (List.getElem_mem hiW))))
+        (BC.Value.WellFormed.tuple_iff.mp hwS _ (List.mem_map_of_mem (List.getElem_mem hi')))
         Γ'
   | box hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .box rfl rfl
-        (ih (hwS.imp BC.Value.WellFormed.box_iff.mp BC.Value.WellFormed.box_iff.mp) Γ')
+        (ih (BC.Value.WellFormed.box_iff.mp hwS) Γ')
   | fakeMutLoan hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutLoan rfl rfl (.refl rfl)
-        (ih (hwS.imp (fun h => (BC.Value.WellFormed.mutLoan_iff.mp h).1)
-          (fun h => (BC.Value.WellFormed.mutLoan_iff.mp h).1)) Γ')
+        (ih ((BC.Value.WellFormed.mutLoan_iff.mp hwS).1) Γ')
   | mutBorrow hv hw _ ih =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-          (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1))
-        (ih (hwS.imp (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.2.1)
-          (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.2.1)) Γ')
+        ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+        (ih ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1) Γ')
   | @shrLoan v w c c' vis vis' ℓ α hv hw hvis _ ih =>
       subst hv hw
       intro hwS Γ'
-      have hc : c.toBC.WellFormed D Δ ∨ c'.toBC.WellFormed D Δ := by
-        rcases hwS with h | h
-        · left
-          cases vis with
-          | false => simpa only [Value.toBC] using h
-          | true =>
-              simp only [Value.toBC] at h
-              exact (BC.Value.WellFormed.shrLoan_iff.mp h).1
-        · right
-          cases vis' with
-          | false => simpa only [Value.toBC] using h
-          | true =>
-              simp only [Value.toBC] at h
-              exact (BC.Value.WellFormed.shrLoan_iff.mp h).1
+      have hc : c.toBC.WellFormed D Δ := by
+        cases vis with
+        | false => simpa only [Value.toBC] using hwS
+        | true =>
+            simp only [Value.toBC] at hwS
+            exact (BC.Value.WellFormed.shrLoan_iff.mp hwS).1
       rcases hvis with rfl | rfl
       · cases vis' with
         | false => simpa only [Value.toBC] using ih hc Γ'
@@ -929,18 +921,14 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | true =>
           simp only [Value.toBC] at hwS ⊢
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
-            (fun _ _ => hwS.elim (fun h => (BC.Value.WellFormed.cons_iff.mp h).1 _ (List.getElem_mem _))
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).1 _ (List.getElem_mem _)))
+            (fun _ _ => ((BC.Value.WellFormed.cons_iff.mp hwS).1 _ (List.getElem_mem _)))
             (by simp [hlen]) ?_
           intro i hi
           have hi' : i < vs.length := by simpa [hlen] using hi
           have hiW : i < ws.length := by simpa using hi
           simpa only [List.getElem_map] using ih i hi'
-            (hwS.imp
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).2.2 _
-                (List.mem_map_of_mem (List.getElem_mem hi')))
-              (fun h => (BC.Value.WellFormed.cons_iff.mp h).2.2 _
-                (List.mem_map_of_mem (List.getElem_mem hiW)))) Γ'
+            ((BC.Value.WellFormed.cons_iff.mp hwS).2.2 _
+                (List.mem_map_of_mem (List.getElem_mem hi'))) Γ'
       | false =>
           cases αs with
           | none => exact .refl (by simp only [Value.toBC])
@@ -951,61 +939,72 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hwS ⊢
-          exact .ifThenElse rfl rfl (hτ.shared Δ Γ')
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.2)
-              (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.2)) Γ')
+          exact .ifThenElse rfl rfl
+            (hτ.shared Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1 Γ')
+            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2) Γ')
       | true =>
           simp only [Value.toBC, ↓reduceIte] at hwS ⊢
           exact .ifThenElse rfl rfl
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.ifThenElse_iff.mp h).2.1)) Γ') (hτ.shared Δ Γ')
+            (ih ((BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.1) Γ')
+            (hτ.shared Δ hD (BC.Value.WellFormed.ifThenElse_iff.mp hwS).2.2 Γ')
   | @mutLoan v w vis ℓ α₀ α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ'
       cases vis with
-      | false => simpa only [Value.toBC] using hs.shared Δ Γ'
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.shared Δ hD hwS Γ'
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl) (hs.shared Δ Γ')
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan (α := some α) (β := some α) rfl rfl (.refl rfl)
+            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | virtualMutLoan hv hw hs =>
       subst hv hw
       intro hwS Γ'
-      simp only [Value.toBC]
-      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) (hs.shared Δ Γ')
+      simp only [Value.toBC] at hwS ⊢
+      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
+        (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @cyclicMutLoan v w vis ℓ Α_c α τ_f τs τs' hv hw hs =>
       subst hv hw
       intro hwS Γ'
       cases vis with
-      | false => simpa only [Value.toBC] using hs.shared Δ Γ'
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.shared Δ hD hwS Γ'
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) (hs.shared Δ Γ')
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan rfl rfl (.refl rfl)
+            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @resLoan v w c c' res vis ℓ α₀ β₀ α β p f ts ts' hv hw _ hs ih =>
       subst hv hw
       intro hwS Γ'
       cases res with
       | false =>
           cases vis with
-          | false => simpa only [Value.toBC] using hs.shared Δ Γ'
+          | false =>
+              simp only [Value.toBC] at hwS ⊢
+              exact hs.shared Δ hD hwS Γ'
           | true =>
-              simp only [Value.toBC]
-              exact .mutLoan rfl rfl (.refl rfl) (hs.shared Δ Γ')
+              simp only [Value.toBC] at hwS ⊢
+              exact .mutLoan rfl rfl (.refl rfl)
+                (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1))
-            (ih (hwS.imp (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.2.1)) Γ')
-            (hs.shared Δ Γ')
+            ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.1)
+            (ih ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.1) Γ')
+            (hs.shared Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
   | @cyclicResLoan v w c vis ℓ Α_c β₀ β f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ'
       cases vis with
-      | false => simpa only [Value.toBC] using hs.shared Δ Γ'
+      | false =>
+          simp only [Value.toBC] at hwS ⊢
+          exact hs.shared Δ hD hwS Γ'
       | true =>
-          simp only [Value.toBC]
-          exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl rfl) (hs.shared Δ Γ')
+          simp only [Value.toBC] at hwS ⊢
+          exact .mutLoan (α := some β) (β := some β) rfl rfl (.refl rfl)
+            (hs.shared Δ hD (BC.Value.WellFormed.mutLoan_iff.mp hwS).1 Γ')
   | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hs =>
       subst hv hw
       intro hwS Γ'
@@ -1013,35 +1012,35 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           simp only [Value.toBC] at hwS ⊢
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)) (hs.shared Δ Γ')
+            ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+            (hs.shared Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ')
       | true =>
           simp only [Value.toBC] at hwS ⊢
           exact .resBorrow (α := some α) (α' := some α) (β := β) (β' := β) rfl rfl (.refl rfl)
-            (.refl rfl) (hs.shared Δ Γ') (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1))
+            (.refl rfl)
+            (hs.shared Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ') (.refl rfl)
+            ((BC.Value.WellFormed.resBorrow_iff.mp hwS).2.2.1)
   | cyclicResBorrow hv hw hs =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)
-              (fun h => (BC.Value.WellFormed.mutBorrow_iff.mp h).2.1)) (hs.shared Δ Γ')
+            ((BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.1)
+            (hs.shared Δ hD (BC.Value.WellFormed.mutBorrow_iff.mp hwS).2.2.1 Γ')
   | activatedResLoan hv hw hf =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resLoan_iff.mp h).2.2.1)) (.refl rfl) (hf.shared Δ Γ')
+            ((BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.1) (.refl rfl)
+            (hf.shared Δ hD (BC.Value.WellFormed.resLoan_iff.mp hwS).2.2.2.2.1 Γ')
   | activatedResBorrow hv hw hp =>
       subst hv hw
       intro hwS Γ'
       simp only [Value.toBC] at hwS ⊢
-      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.shared Δ Γ') (.refl rfl)
-            (hwS.elim (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1)
-              (fun h => (BC.Value.WellFormed.resBorrow_iff.mp h).2.2.1))
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+          (hp.shared Δ hD (BC.Value.WellFormed.resBorrow_iff.mp hwS).2.1 Γ') (.refl rfl)
+            ((BC.Value.WellFormed.resBorrow_iff.mp hwS).2.2.1)
 
 /-! ### Inversion on the realized node -/
 
@@ -1228,13 +1227,14 @@ theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
 
 theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {b : BC.Value} {τs τs' τs'' : List BC.Value} (h : ViewExt D Δ Γ b τs τs')
-    (hs : SuffixStep D Γ' b τs' τs'') : ViewExt D Δ Γ b τs τs'' := by
+    (hs : SuffixStep D Γ' b τs' τs'') (hD : D.WellFormed)
+    (hw : (latestFuture b τs').WellFormed D Δ.toBC) : ViewExt D Δ Γ b τs τs'' := by
   obtain ⟨xs, rfl, hle⟩ := h
   rcases hs with rfl | ⟨e, rfl, he⟩
   · exact ⟨xs, rfl, hle⟩
   · refine ⟨xs ++ [e], by simp, ?_⟩
     rw [latestFuture_append_one]
-    exact (he.le Δ.toBC Γ ∅).trans hle
+    exact (he.le Δ.toBC hD hw Γ ∅).trans hle
 
 theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs ws : List Value} (hlen : vs.length = ws.length)
@@ -1255,111 +1255,148 @@ theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- **Composition.** Realizing the target of a cyclic representation keeps it a
     cyclic representation. -/
 theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v s d : Value} (hrel : CyclicRepr D Δ Γ v s) (h : Value.Realized D Γ s d) :
+    {v s d : Value} (hrel : CyclicRepr D Δ Γ v s) (h : Value.Realized D Γ s d)
+    (hws : s.WeakWellFormed D Δ) (hD : D.WellFormed := by assumption) :
     CyclicRepr D Δ Γ v d := by
+  revert hws
   induction h generalizing v with
   | refl he =>
       subst he
-      exact hrel
+      exact fun _ => hrel
   | tuple hv hw hlen _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨cs, rfl, hcs⟩ := hrel.invert_back
       have hlen' := hcs.forall₂.length_eq
       exact CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
         ih i (by omega) (hcs.forall₂.get hi (by omega))
+          (Values.WeakWellFormed.mem hws (List.getElem_mem _))
   | adt hv hw hlen _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨q, αs₀, cs, rfl, hq, hcs⟩ := hrel.invert_back
       have hlen' := hcs.forall₂.length_eq
       exact ⟨rfl, rfl, rfl, hq, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
-        ih i (by omega) (hcs.forall₂.get hi (by omega))⟩
+        ih i (by omega) (hcs.forall₂.get hi (by omega))
+          (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _))⟩
   | box hv hw _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
-      exact ih hc
+      exact ih hc hws
   | fakeMutLoan hv hw _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
-      exact ⟨rfl, ih hc⟩
+      exact ⟨rfl, ih hc hws⟩
   | mutBorrow hv hw _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
-      exact ⟨rfl, rfl, rfl, rfl, rfl, ih hc⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih hc hws.2.1⟩
   | shrLoan hv hw hvis _ ih =>
       subst hv hw
+      intro hws
       obtain ⟨vis₀, c, rfl, hvis₀, hc⟩ := hrel.invert_back
-      refine ⟨?_, rfl, rfl, ih hc⟩
+      refine ⟨?_, rfl, rfl, ih hc hws⟩
       rcases hvis with rfl | rfl
       · exact hvis₀
       · exact Or.inr rfl
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
+      intro hws
       obtain ⟨c, τ₀, rfl, ⟨F, hF⟩, hc⟩ := hrel.invert_back
       obtain ⟨G, hG⟩ := hτ
-      exact ⟨rfl, rfl, rfl, ⟨F ∪ G, hF.trans hG⟩, ih hc⟩
+      exact ⟨rfl, rfl, rfl, ⟨F ∪ G, hF.trans hG⟩, ih hc hws.1⟩
   | mutLoan hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨τs₀, rfl, hx⟩ := hrel.invert_back
-      exact ⟨rfl, rfl, rfl, rfl, rfl, hx.suffixStep hs⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.1 hws.2)⟩
   | virtualMutLoan hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨c, τs₀, rfl, hx, hc⟩ := hrel.invert_back
-      exact ⟨rfl, rfl, rfl, hx.suffixStep hs, hc⟩
+      exact ⟨rfl, rfl, rfl, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.2.2.1 hws.2.2.2), hc⟩
   | cyclicMutLoan hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨τ_f₀, τs₀, rfl, hb, σs₀, hσ, hx⟩ := hrel.invert_back
-      exact ⟨rfl, rfl, rfl, rfl, hb, σs₀, hσ, hx.suffixStep hs⟩
+      exact ⟨rfl, rfl, rfl, rfl, hb, σs₀, hσ, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.1 hws.2)⟩
   | resLoan hv hw _ hs ih =>
       subst hv hw
+      intro hws
       obtain ⟨c, ts₀, rfl, hx, hc⟩ := hrel.invert_back
-      exact ⟨rfl, hx.suffixStep hs, ih hc⟩
+      exact ⟨rfl, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.2.2.2.2.1 hws.2.2.2.2.2),
+        ih hc hws.1⟩
   | cyclicResLoan hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨c, ts₀, rfl, hx, hc⟩ := hrel.invert_back
-      exact ⟨rfl, hx.suffixStep hs, hc⟩
+      exact ⟨rfl, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.2.1 hws.2.2), hc⟩
   | resBorrow hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨ts₀, rfl, σs, hσ, hx⟩ := hrel.invert_back
-      exact ⟨rfl, σs, hσ, hx.suffixStep hs⟩
+      exact ⟨rfl, σs, hσ, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.2.1 hws.2.2.2.2.2)⟩
   | cyclicResBorrow hv hw hs =>
       subst hv hw
+      intro hws
       obtain ⟨p₀, ts₀, rfl, hp, σs, hσ, hx⟩ := hrel.invert_back
-      exact ⟨rfl, hp, σs, hσ, hx.suffixStep hs⟩
+      exact ⟨rfl, hp, σs, hσ, hx.suffixStep hs hD
+        (latestFuture_bcWellFormed_and hws.2.2.2.2.1 hws.2.2.2.2.2)⟩
   | activatedResLoan hv hw hf =>
       subst hv hw
+      intro hws
+      have hwf := (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1
       obtain ⟨u₀, f₀, rfl, hf₀, hu⟩ := hrel.invert_back
       refine ⟨rfl, Or.inr ?_, hu⟩
       rcases hf₀ with rfl | hf₀
-      · exact hf.le Δ.toBC Γ ∅
-      · exact (hf.le Δ.toBC Γ ∅).trans hf₀
+      · exact hf.le Δ.toBC hD hwf Γ ∅
+      · exact (hf.le Δ.toBC hD hwf Γ ∅).trans hf₀
   | activatedResBorrow hv hw hp =>
       subst hv hw
+      intro hws
+      have hwp := (BC.Value.WellFormed.resBorrow_iff.mp hws.1).2.1
       obtain ⟨u₀, p₀, rfl, hp₀, hu⟩ := hrel.invert_back
-      exact ⟨rfl, (hp.le Δ.toBC Γ ∅).trans hp₀, hu⟩
+      exact ⟨rfl, (hp.le Δ.toBC hD hwp Γ ∅).trans hp₀, hu⟩
 
 /-- Realizing the target of a cyclic representation keeps its image facts. -/
 theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {v s d : Value} (hb : CyclicRepr.OrdinaryBases D Δ Γ v s)
-    (h : Value.Realized D Γ' s d) (hws : s.WeakWellFormed D Δ) :
+    (h : Value.Realized D Γ' s d) (hws : s.WeakWellFormed D Δ)
+    (hD : D.WellFormed := by assumption) :
     CyclicRepr.OrdinaryBases D Δ Γ v d where
   cml hr := by
     obtain ⟨σ, σs, hs, hle⟩ := hb.cml hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨σs', rfl, hstep⟩ := hrel.inv_cyclicMutLoan
-    exact ⟨σ, σs', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    have hw := hws.read hs
+    exact ⟨σ, σs', hy, (hstep.le Δ.toBC hD
+      (latestFuture_bcWellFormed_and hw.1 hw.2) Γ ∅).trans hle⟩
   rb hr := by
     obtain ⟨ts', hs, hle⟩ := hb.rb hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨ts'', rfl, hstep⟩ := hrel.inv_resBorrow
-    exact ⟨ts'', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    have hw := hws.read hs
+    exact ⟨ts'', hy, (hstep.le Δ.toBC hD
+      (latestFuture_bcWellFormed_and hw.2.1 hw.2.2.2.2.2) Γ ∅).trans hle⟩
   crb hr := by
     obtain ⟨p', ts', hs, hle⟩ := hb.crb hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨ts'', rfl, hstep⟩ := hrel.inv_cyclicResBorrow
-    exact ⟨p', ts'', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    have hw := hws.read hs
+    exact ⟨p', ts'', hy, (hstep.le Δ.toBC hD
+      (latestFuture_bcWellFormed_and hw.2.2.2.2.1 hw.2.2.2.2.2) Γ ∅).trans hle⟩
   adt hr hd := by
     obtain ⟨x, hx, hrel⟩ := h.read_back hd
-    exact (hrel.toBC_le Δ.toBC (.inl (hws.read hx).toBCWF) Γ ∅).trans (hb.adt hr hx)
+    exact (hrel.toBC_le Δ.toBC hD (hws.read hx).toBCWF Γ ∅).trans (hb.adt hr hx)
 
 /-- **Realization oracle.** One function realizing, in the snapshot `s` of the `k`-th
     field of an exposed abstract ADT `T n αs τs` at index `A`, an erasure of its image
@@ -1388,7 +1425,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
         s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
     · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
-      obtain ⟨e, he, hel⟩ := hle.erasure_pullbackRec hD hs.toBC (hs.weak hD).toBC_closed
+      obtain ⟨e, he, hel⟩ := hle.erasure_pullback hD (hs.weak hD).toBCWF
         (fun a ha => Or.inl (BC.SnapErasure.subsumed_self a ha)) .refl
       obtain ⟨d, hr, hde, hdw⟩ := s.exists_realize hD hs hx BC.AlphaRetarget.same he
       refine ⟨d, hr, ?_⟩
@@ -1824,7 +1861,7 @@ theorem Value.Realized.toBC_CS {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
 theorem Value.Realized.toBC_wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     (hwS : s.toBC.WellFormed D Δ) : d.toBC.WellFormed D Δ :=
-  (h.toBC_le Δ (.inl hwS) Γ ∅).wf_bwd hD hwS (h.toBC_CS hD hwS)
+  (h.toBC_le Δ hD hwS Γ ∅).wf_bwd hD hwS (h.toBC_CS hD hwS)
 
 theorem Value.RealizedStar.toBC_wellFormed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
     (h : Value.RealizedStar D Γ s d) {Δ : BC.TyVarCtx} (hD : D.WellFormed)
@@ -1839,7 +1876,8 @@ theorem Value.RealizedStar.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
     BC.Subtype D Δ Γ' G d.toBC s.toBC := by
   induction h with
   | refl => exact .refl rfl
-  | tail hpre hstep ih => exact (hstep.toBC_le Δ (.inl (Value.RealizedStar.toBC_wellFormed hpre hD hwS)) Γ' G).trans ih
+  | tail hpre hstep ih =>
+      exact (hstep.toBC_le Δ hD (Value.RealizedStar.toBC_wellFormed hpre hD hwS) Γ' G).trans ih
 
 theorem Value.RealizedStar.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
     (h : Value.RealizedStar D Γ s d) (Δ : BC.TyVarCtx) (hD : D.WellFormed)
@@ -1847,7 +1885,9 @@ theorem Value.RealizedStar.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Val
     BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
   induction h with
   | refl => exact .refl rfl
-  | tail hpre hstep ih => exact .transRule (hstep.toBC_shared Δ (.inl (Value.RealizedStar.toBC_wellFormed hpre hD hwS)) Γ') ih
+  | tail hpre hstep ih =>
+      exact .transRule
+        (hstep.toBC_shared Δ hD (Value.RealizedStar.toBC_wellFormed hpre hD hwS) Γ') ih
 
 theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c y : Value}
@@ -1887,18 +1927,20 @@ theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis
     {τs : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ τs', y = .cyclicMutLoan vis ℓ Α_c α τ_f τs' ∧ ∃ xs, τs' = τs ++ xs ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
-        BC.Subtype D Δ Γ' G (latestFuture τ_f τs') (latestFuture τ_f τs) := by
+      ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture τ_f τs).WellFormed D Δ →
+        (latestFuture τ_f τs').WellFormed D Δ ∧ ∀ (Γ' : LftCtx) (G : BC.LftSet),
+          BC.Subtype D Δ Γ' G (latestFuture τ_f τs') (latestFuture τ_f τs) := by
   induction h with
-  | refl => exact ⟨τs, rfl, [], by simp, fun _ _ _ => .refl rfl⟩
+  | refl => exact ⟨τs, rfl, [], by simp, fun _ _ hw => ⟨hw, fun _ _ => .refl rfl⟩⟩
   | tail _ hstep ih =>
       obtain ⟨τs', rfl, xs, rfl, hle⟩ := ih
       obtain ⟨τs'', rfl, hs⟩ := hstep.inv_cyclicMutLoan
       rcases hs with rfl | ⟨e, rfl, he⟩
       · exact ⟨_, rfl, xs, rfl, hle⟩
-      · refine ⟨_, rfl, xs ++ [e], by simp, fun Δ Γ' G => ?_⟩
+      · refine ⟨_, rfl, xs ++ [e], by simp, fun Δ hD hw => ?_⟩
+        obtain ⟨hw', hle'⟩ := hle Δ hD hw
         rw [latestFuture_append_one]
-        exact (he.le Δ Γ' G).trans (hle Δ Γ' G)
+        exact ⟨he.wellFormed hD hw', fun Γ' G => (he.le Δ hD hw' Γ' G).trans (hle' Γ' G)⟩
 
 theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
@@ -1916,28 +1958,34 @@ theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {�
     {ts : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) y) :
     ∃ ts', y = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
-        BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
+      ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture p ts).WellFormed D Δ →
+        (latestFuture p ts').WellFormed D Δ ∧ ∀ (Γ' : LftCtx) (G : BC.LftSet),
+          BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
   induction h with
-  | refl => exact ⟨ts, rfl, fun _ _ _ => .refl rfl⟩
+  | refl => exact ⟨ts, rfl, fun _ _ hw => ⟨hw, fun _ _ => .refl rfl⟩⟩
   | tail _ hstep ih =>
       obtain ⟨ts', rfl, hle⟩ := ih
       obtain ⟨ts'', rfl, hs⟩ := hstep.inv_cyclicResBorrow
-      exact ⟨ts'', rfl, fun Δ Γ' G => (hs.le Δ Γ' G).trans (hle Δ Γ' G)⟩
+      refine ⟨ts'', rfl, fun Δ hD hw => ?_⟩
+      obtain ⟨hw', hle'⟩ := hle Δ hD hw
+      exact ⟨hs.wellFormed hD hw', fun Γ' G => (hs.le Δ hD hw' Γ' G).trans (hle' Γ' G)⟩
 
 theorem Value.RealizedStar.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
     {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value}
     {ts : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) y) :
     ∃ ts', y = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
-        BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
+      ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture p ts).WellFormed D Δ →
+        (latestFuture p ts').WellFormed D Δ ∧ ∀ (Γ' : LftCtx) (G : BC.LftSet),
+          BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
   induction h with
-  | refl => exact ⟨ts, rfl, fun _ _ _ => .refl rfl⟩
+  | refl => exact ⟨ts, rfl, fun _ _ hw => ⟨hw, fun _ _ => .refl rfl⟩⟩
   | tail _ hstep ih =>
       obtain ⟨ts', rfl, hle⟩ := ih
       obtain ⟨ts'', rfl, hs⟩ := hstep.inv_resBorrow
-      exact ⟨ts'', rfl, fun Δ Γ' G => (hs.le Δ Γ' G).trans (hle Δ Γ' G)⟩
+      refine ⟨ts'', rfl, fun Δ hD hw => ?_⟩
+      obtain ⟨hw', hle'⟩ := hle Δ hD hw
+      exact ⟨hs.wellFormed hD hw', fun Γ' G => (hs.le Δ hD hw' Γ' G).trans (hle' Γ' G)⟩
 
 theorem Value.Realized.inv_var {D : BC.DeclCtx} {Γ : BC.LftCtx} {x : String} {c y : Value}
     (h : Value.Realized D Γ (.var x c) y) : y = .var x c := by
@@ -1974,13 +2022,16 @@ theorem Value.RealizedStar.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx
     {α β : Option Lifetime} {p c f : BC.Value} {u y : Value}
     (h : Value.RealizedStar D Γ (.activatedResLoan α p c β f u) y) :
     ∃ f', y = .activatedResLoan α p c β f' u ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx), BC.SharedSubtype D Δ Γ' f' f := by
+      ∀ (Δ : BC.TyVarCtx), D.WellFormed → f.WellFormed D Δ →
+        f'.WellFormed D Δ ∧ ∀ Γ' : BC.LftCtx, BC.SharedSubtype D Δ Γ' f' f := by
   induction h with
-  | refl => exact ⟨f, rfl, fun _ _ => .refl rfl⟩
+  | refl => exact ⟨f, rfl, fun _ _ hw => ⟨hw, fun _ => .refl rfl⟩⟩
   | tail _ hstep ih =>
       obtain ⟨f', rfl, hle⟩ := ih
       obtain ⟨f'', rfl, hs⟩ := hstep.inv_activatedResLoan
-      exact ⟨f'', rfl, fun Δ Γ' => .transRule (hs.shared Δ Γ') (hle Δ Γ')⟩
+      refine ⟨f'', rfl, fun Δ hD hw => ?_⟩
+      obtain ⟨hw', hle'⟩ := hle Δ hD hw
+      exact ⟨hs.wellFormed hD hw', fun Γ' => .transRule (hs.shared Δ hD hw' Γ') (hle' Γ')⟩
 
 theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
@@ -2153,18 +2204,22 @@ theorem Value.RealizedStar.inv_cyclicMutLoan_shared {D : BC.DeclCtx} {Γ : BC.Lf
     {τs : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ xs, y = .cyclicMutLoan vis ℓ Α_c α τ_f (τs ++ xs) ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx),
-        BC.SharedSubtype D Δ Γ' (latestFuture τ_f (τs ++ xs)) (latestFuture τ_f τs) := by
+      ∀ (Δ : BC.TyVarCtx), D.WellFormed → (latestFuture τ_f τs).WellFormed D Δ →
+        (latestFuture τ_f (τs ++ xs)).WellFormed D Δ ∧ ∀ Γ' : BC.LftCtx,
+          BC.SharedSubtype D Δ Γ' (latestFuture τ_f (τs ++ xs)) (latestFuture τ_f τs) := by
   induction h with
-  | refl => exact ⟨[], by simp, fun _ _ => by simpa using BC.SharedSubtype.refl rfl⟩
+  | refl =>
+      exact ⟨[], by simp, fun _ _ hw =>
+        ⟨by simpa using hw, fun _ => by simpa using BC.SharedSubtype.refl rfl⟩⟩
   | tail _ hstep ih =>
       obtain ⟨xs, rfl, hle⟩ := ih
       obtain ⟨τs'', rfl, hs⟩ := hstep.inv_cyclicMutLoan
       rcases hs with rfl | ⟨e, rfl, he⟩
       · exact ⟨xs, rfl, hle⟩
-      · refine ⟨xs ++ [e], by simp, fun Δ Γ' => ?_⟩
+      · refine ⟨xs ++ [e], by simp, fun Δ hD hw => ?_⟩
+        obtain ⟨hw', hle'⟩ := hle Δ hD hw
         rw [← List.append_assoc, latestFuture_append_one]
-        exact .transRule (he.shared Δ Γ') (hle Δ Γ')
+        exact ⟨he.wellFormed hD hw', fun Γ' => .transRule (he.shared Δ hD hw' Γ') (hle' Γ')⟩
 
 end BorrowCheck.LLBCA
 

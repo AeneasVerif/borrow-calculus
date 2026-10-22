@@ -113,17 +113,20 @@ composes. -/
     constructors put theirs — but the *partner* is arbitrary: composing against
     a derivation at `∅` imposes no constraint on the ambient index, since
     `AlphaRetarget Γ ∅ Α` holds for every `Α`. `SubstHdrDTF` needs that
-    generality. -/
+    generality. A composition whose source is the partner needs the `callable` part
+    of the partner's well-formedness. -/
 def SubtypeVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
       a.Closed → z.Closed → SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
+      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a →
+      (hcs : w.WellFormedCS D Δ := by cs_close) → SubtypeDTF D Δ Γ' Α w b) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
       b.Closed → z.Closed → SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
+      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b →
+      (hcs : w.WellFormedCS D Δ := by cs_close) → SubtypeDTF D Δ Γ' Α w a)
 
 /-- The composition package for a variance-indexed deep shared premise. -/
 def SharedVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
@@ -145,7 +148,8 @@ theorem AvoidX.empty {Γ : LftCtx} {a b : Value} : AvoidX ∅ Γ a b :=
   ⟨by simp, by simp, by simp⟩
 
 /-- `SubtypeVDTF.Comp` in every weakening of the context *except on* lifetimes
-    avoiding the context and the compared types. -/
+    avoiding the context and the compared types. A composition whose source is the
+    partner needs the `callable` part of the partner's well-formedness. -/
 def SubtypeVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value} {Z : Finset Lifetime},
@@ -153,13 +157,15 @@ def SubtypeVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
       a.Closed → z.Closed → SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime},
       Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
-      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
+      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a →
+      (hcs : w.WellFormedCS D Δ := by cs_close) → SubtypeDTF D Δ Γ' Α w b) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value} {Z : Finset Lifetime},
       Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
       b.Closed → z.Closed → SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime},
       Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
-      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
+      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b →
+      (hcs : w.WellFormedCS D Δ := by cs_close) → SubtypeDTF D Δ Γ' Α w a)
 
 /-- `SharedVDTF.Comp` in every weakening of the context except on avoided lifetimes. -/
 def SharedVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
@@ -181,6 +187,7 @@ def SharedVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
 private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (ha : a.Closed) (hc : c.Closed)
+    (hcs : c.WellFormedCS D Δ)
     (g : SubtypeVDTF D Δ Γ' q b c) : SubtypeVDTF D Δ Γ' q a c := by
   cases g with
   | covariant g => exact .covariant (h.1 Variance.le_refl hΓ ha hc g)
@@ -193,6 +200,7 @@ private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : L
 private theorem SubtypeVDTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (hb : b.Closed) (hc : c.Closed)
+    (hcs : c.WellFormedCS D Δ)
     (g : SubtypeVDTF D Δ Γ' q c a) : SubtypeVDTF D Δ Γ' q c b := by
   cases g with
   | covariant g => exact .covariant (h.2.1 Variance.le_refl hΓ hc hb g)

@@ -209,7 +209,8 @@ def Lifetime.substEmpty (γ : Lifetime) (α : Option Lifetime) : Lifetime :=
     (including in the constraints of function-pointer types). The LLBCα rules
     `Eval-CallPtr-Body-Return` and `Eval-CallPtr-Body-Stop`
     (`doc/Proofs/llbca.typ`) instantiate the type arguments of a function
-    pointer with the more permissive `γ`-instances (`LLBCA.EmptyInst`). -/
+    pointer with `replace_dead` (`Value.replaceDead`), which also replaces the
+    dead lifetimes. -/
 @[typst "tsubstempty" [true, true] false]
 def Value.substEmpty (γ : Lifetime) (τ : Value) : Value :=
   τ.mapOptLifetimes (fun α => some (Lifetime.substEmpty γ α))

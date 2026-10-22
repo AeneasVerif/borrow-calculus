@@ -6,7 +6,7 @@
   constructor layout arguments, which no lifetime judgement inspects. It is what
   `Γ ⊢ valid(τ)` guarantees about bound lifetimes
   (`Value.AllValidLifetimes.toLCv`), and what the structural reflexivity of
-  layout-equivalent types needs (`Value.LayoutEquivalent.subtypeRec`).
+  layout-equivalent types needs (`Value.LayoutEquivalent.subtypeRecCS`).
 -/
 module
 

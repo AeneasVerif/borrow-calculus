@@ -331,15 +331,11 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         rw [← BC.LftVar.monadLift_eq_ofOpt] at hdα
         refine .resLoan rfl hc' hf' (fun hd => ?_)
         rw [normalize_dead] at hd
-        obtain ⟨hpc, -, hp, hc, -⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw₀.2.1.toL
-        have hlcv : (BC.Value.resLoan α p c β f).Closed := by
-          have h := hw₀.toBC_closed
-          simpa only [Value.toBC] using h
-        obtain ⟨ht, hf⟩ := (hdα hd).mutBorrow_selfBot_currentRec hinv.wellFormed.declsWf
-          (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩)
-          ⟨hlcv.1, hlcv.2.1, hlcv.2.2.1⟩
-        rw [BC.LftCtx.kill_eq_of_dead hd] at ht
         have hrl := BC.Value.WellFormed.resLoan_iff.mp hw₀.2.1
+        obtain ⟨ht, hf⟩ := (hdα hd).mutBorrow_selfBot_current hinv.wellFormed.declsWf
+          (BC.Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hrl.1, hrl.2.2.1, hrl.2.2.2.1, lftVar_LC_bind _ []⟩)
+        rw [BC.LftCtx.kill_eq_of_dead hd] at ht
         exact .bot rfl rfl (.mutBorrow rfl (ht.mono (BC.Ctx.Le.kill_self _ _)) hf) (.refl rfl)
           (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hrl.1, hrl.2.2.1, hrl.2.2.2.1, lftVar_LC_bind _ []⟩)
       · intro hf

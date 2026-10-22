@@ -15,7 +15,7 @@ module
 public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.LLBCA.WellFormed
-public import BorrowCheck.LLBCA.Proofs.EmptyInst
+public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 @[expose] public section
 

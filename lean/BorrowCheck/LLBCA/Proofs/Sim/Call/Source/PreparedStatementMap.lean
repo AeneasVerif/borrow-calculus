@@ -146,7 +146,7 @@ theorem renamedCheckingBodyMap
     rw [hfrozen]
     exact hsig α ha
   · intro Ξ Ω Ω' Ω_a he hv' hsig hw hwa hr
-    exact hr.subtype_leftV hD (fun p hp => (hwa p hp).toL) (hΦwf Ω hw)
+    exact hr.subtype_leftV hD hwa (hΦwf Ω hw)
       (envSubtype_renameSymbols ρ hD hw he)
   · intro Ξ Ω Ω_a p π τ ha hlit hsig hw hwa hr
     cases τ with
@@ -210,7 +210,7 @@ theorem envSubtype_instantiateRenamed
   have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := envSubtype_wellFormed hD he hw
   have heθ := envSubtype_renameSymbols θ hD hw he
   have heσ := hraw _ _ hwθ heθ
-  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hD hσ hwθ) heσ
+  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hσ hwθ) heσ
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =
         instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
@@ -243,7 +243,7 @@ theorem fieldTypes_instantiateRenamed_layout
   subst U_d
   have hcl := hw.closed
   simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hcl
-  have hwargs : ∀ v ∈ ts, v.WellFormedV D Δ_s := fun v hv => ⟨hcl.2 v hv, hargs v hv⟩
+  have hwargs : ∀ v ∈ ts, v.WellFormedV D Δ_s := (BC.Value.WellFormedV.adt_iff.mp hw).2.1
   have hargsθ : ∀ v ∈ tsθ, v.WellFormedV D Δ_s := by
     intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
@@ -251,7 +251,7 @@ theorem fieldTypes_instantiateRenamed_layout
   have hargsσ : ∀ v ∈ tsσ, v.WellFormedV D Δ := by
     intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact subst_wellFormedV_of_full hD hσ _ (hargsθ u hu)
+    exact subst_wellFormedV_of_full hσ _ (hargsθ u hu)
   have hwθ : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) tsθ).WellFormedV D Δ_s := by
     simpa only [BC.Value.substSymbols, tsθ, BC.LftVar.map_rename_ofOpt] using hw.substSymbols θ
   have hkθ : k < (T_d.fieldTypes n αs tsθ).length := by
@@ -262,7 +262,8 @@ theorem fieldTypes_instantiateRenamed_layout
   have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedLayout hD hd hwθ.toLayout k hkθ
   have hrelθ := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     θ (substSymbols_wf_okRec θ hD hτ hargs hcl.2) hd hn k hk
-  have hrelσ := hrelθ.substRec hD (σ := σ) hσc (hfield.toV.substSymbols θ).toL hfieldθ.toL
+  have hrelσ := hrelθ.substRec hD (σ := σ) hσc
+    ((BC.TypeDecl.fieldTypes_wellFormed hD hd hw.toWF k hk).toV.substSymbols θ).toL hfieldθ.toL
   have hrelη := hrelσ.substSymbols η
   have hraw : (T_d.fieldTypes n αs tsθ).map (BC.Value.subst σ) =
       T_d.fieldTypes n αsσ tsσ :=
@@ -311,7 +312,8 @@ theorem unfold_cons_instantiateRenamed_layout
   refine .cons rfl rfl (by simp only [List.length_map]) ?_ ?_ ?_
   · intro i hi
     simp only [List.length_map] at hi
-    have hwv : ts[i].WellFormedV D Δ_s := ⟨hcl.2 _ (List.getElem_mem hi), hargs _ (List.getElem_mem hi)⟩
+    have hwv : ts[i].WellFormedV D Δ_s :=
+      (BC.Value.WellFormedV.adt_iff.mp hw).2.1 _ (List.getElem_mem hi)
     have h₀ := compat_subst_wfl (σ := σ) hD (substClosed_of_wellFormed hσ) hwv.toL
       (hwv.substSymbols ρ).toL (hwv.compat_substSymbols ρ)
     have h₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ (hwv.substSymbols ρ)
@@ -392,7 +394,7 @@ theorem instantiatedCheckingBodyMap
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hD hσ ((hw r hr).substSymbols ρ)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ ((hw r hr).substSymbols ρ)
   have hLit (bs : BC.PartialMap BC.Literal.Val BC.Block) :
       instantiateLiteralBranchesWithSymbols ν σ (literalBranchesWithSymbols ρ bs) =
         bs.map B := by
@@ -525,7 +527,7 @@ theorem instantiatedCheckingBodyMap
     rw [hfrozen]
     exact hsig α ha
   · intro Ξ Ω Ω' Ω_a he hv' hsig hw hwa hr
-    exact hr.subtype_leftV hD (fun p hp => (hwa p hp).toL) (hΦwf Ω hw)
+    exact hr.subtype_leftV hD hwa (hΦwf Ω hw)
       (hsub Ξ Ω Ω' hsig hw he hv')
   · intro Ξ Ω Ω_a p π τ ha hlit hsig hw hwa hr
     cases τ with
@@ -620,7 +622,7 @@ theorem callee_reorg_instantiateRenamed
     exact havoid s a hmem
   have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
     hw hl heargs hf hcall hθ havoidθ hwΩ he
-  have hwraw := env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hwΩ)
+  have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =

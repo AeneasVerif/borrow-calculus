@@ -76,6 +76,24 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst q
       exact hv.substSymbols hvc ν
 
+/-- The `callable` part of well-formedness of the actual bindings, renamed. -/
+theorem actual_return_wellFormedCS {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (ν : SymbolId → SymbolId) :
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedCS D Δ.toBC := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hwv := hi.core.wellFormedAndLive.bindingsWf
+    (b, v) (Env.mem_bindings_of_mem_curFrame hm)
+  have hcs := (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_CS
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact BC.Value.WellFormedCS.substSymbols ν _ hcs
+
 theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
     (ν : SymbolId → SymbolId) :
@@ -102,6 +120,13 @@ theorem lookupVar_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {x : String} {τ : BC.Value}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hl : Ω.lookupVar x = some τ) : τ.WellFormedV D Δ := by
+  obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
+  exact hw (x, τ) (List.mem_of_getElem? hg)
+
+theorem lookupVar_wellFormedCS {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Ω : BC.Env} {x : String} {τ : BC.Value}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedCS D Δ)
+    (hl : Ω.lookupVar x = some τ) : τ.WellFormedCS D Δ := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 

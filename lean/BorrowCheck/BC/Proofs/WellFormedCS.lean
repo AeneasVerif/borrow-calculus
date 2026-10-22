@@ -651,6 +651,20 @@ theorem Value.WellFormed.substLifetimes (σ : Lifetime → Lifetime) {D : DeclCt
   rw [Value.substLifetimes_eq_mapOpt]
   exact h.toCS.mapOpt _ _
 
+/-- An ADT whose arguments satisfy `WellFormedCS`, and are `callable` at the
+    `Callable`-marked parameters of its declaration, satisfies `WellFormedCS`. -/
+theorem Value.WellFormedCS.adt_of_get {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs : List Value}
+    (hd : D.HasTypeDecl T T_d)
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true → τs[j].Callable D Δ)
+    (hcs : ∀ j (hj : j < τs.length), τs[j].WellFormedCS D Δ) :
+    (Value.adt T αs τs).WellFormedCS D Δ := by
+  refine Value.WellFormedCS.adt_iff.mpr ⟨fun T_d' hd' => ?_, fun τ hτ => ?_⟩
+  · obtain rfl := hd.unique hd'
+    exact hcall
+  · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+    exact hcs j hj
+
 end BorrowCheck.BC
 
 end

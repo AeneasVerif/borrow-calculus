@@ -34,8 +34,7 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
-    x.Closed →
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
@@ -96,16 +95,15 @@ theorem Env.WellFormed.snapshot_table
       obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
       have hv := Env.wellFormed_read_at hwf hr
       have hcw := (Env.wellFormed_read_at hwf hc).2.2.2.1
-      have hbw : (base ℓ).WellFormedL D Δ.toBC := by
+      have hbw : (base ℓ).WellFormed D Δ.toBC := by
         rw [hbase _ hc]
-        exact hcw.toBC
+        exact (hcw.weak hD).toBCWF
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
         exact BC.Subtype.trans ht.of_empty_alpha (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
-      obtain ⟨e, he, hs⟩ := hle.guidedErasure_selfRec hD hbw
-        (by rw [hbase _ hc]; exact (hcw.weak hD).toBC_closed)
+      obtain ⟨e, he, hs⟩ := hle.guidedErasure_self hD hbw
       refine ⟨e, ?_⟩
       intro π' vis' Α_c' α' τ_f' τs' hr'
       have hπ := hΩ.cmlUnique hr hr'
@@ -134,8 +132,8 @@ theorem Env.WellFormed.snapshot_table
     · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f₀, f, hr⟩ := hex
       have hv := Env.wellFormed_read_at hwf hr
       have hlv := hΩv.read hr
-      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-        hD hv.2.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.2.1)
+      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
+        hD hv.2.2.2.2.2.2.2.1
       refine ⟨e, ?_, ?_⟩
       · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
         have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
@@ -153,8 +151,8 @@ theorem Env.WellFormed.snapshot_table
       · obtain ⟨π, Α_c, β₀, β, f₀, f, p, ts, hr⟩ := hex'
         have hv := Env.wellFormed_read_at hwf hr
         have hlv := hΩv.read hr
-        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-          hD hv.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.1)
+        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
+          hD hv.2.2.2.2.2.2.1
         refine ⟨e, ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim

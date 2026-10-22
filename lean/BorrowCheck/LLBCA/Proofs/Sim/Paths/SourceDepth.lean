@@ -84,17 +84,17 @@ theorem Value.sourceDepth_succ
   | lit | var | tuple | box | adt | cons | bot | fnPtr => simp [Value.sourceDepth] at hd
 termination_by sizeOf v
 
-/-- Coherent reserved current view, for a source that is only `WellFormedL` (the
-    LLBCα shared core is not closed in general). -/
-theorem SharedSubtype.coherent_reserved_currentL
+/-- Coherent reserved current view of a well-formed source (the shared core of a
+    weakly well-formed LLBCα value is well formed, `Value.WeakWellFormed.sharedCore_wf`). -/
+theorem SharedSubtype.coherent_reserved_current
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
     {a : Lifetime} {b : Option Lifetime}
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (ha : LftLive Γ a)
     (hs : SharedSubtype D Δ Γ source (.resLoan (some a) p c b f)) :
     ∃ current, source.reservedCurrent = some current ∧
-      source.sourceDepth = current.sourceDepth.map Nat.succ ∧ current.WellFormedL D Δ ∧
+      source.sourceDepth = current.sourceDepth.map Nat.succ ∧ current.WellFormed D Δ ∧
       current.AllValidLifetimes Γ ∧ AccessCoherent D Δ Γ current ∧
       SharedSubtype D Δ Γ current c ∧
       ∀ c', SharedSubtype D Δ Γ current c' →
@@ -102,14 +102,9 @@ theorem SharedSubtype.coherent_reserved_currentL
   classical
   rcases hs.live_reserved_source ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | ⟨α, child, rfl⟩ |
       ⟨α, child, rfl⟩
-  · have hh := Value.WellFormedL.resLoan_iff.mp hw
+  · have hh := Value.WellFormed.resLoan_iff.mp hw
     have hl' := hl.unfoldStep
-    /- GAMMA-TODO(S23-Lworld-annot-wf): SharedSubtype-ReservedLoan(-Dead-Right) now ask the
-       `well_formed` of the promised/current types, but this lemma only knows the layout
-       (`WellFormedL`) of the source, whose LLBCα shared core is not closed. Fix: carry the
-       `well_formed` of the stored annotations alongside `WellFormedL` in the L-world lemmas
-       (they are the annotations of the LLBCα value, `well_formed` by its invariant). -/
-    have hwpc : p₀.WellFormed D Δ ∧ c₀.WellFormed D Δ := by sorry
+    have hwpc : p₀.WellFormed D Δ ∧ c₀.WellFormed D Δ := ⟨hh.2.2.1, hh.2.2.2.1⟩
     rcases β with _ | β
     · have forward : SharedSubtype D Δ Γ (.resLoan α p₀ c₀ none f₀) f₀ :=
         .transRule (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
@@ -124,18 +119,16 @@ theorem SharedSubtype.coherent_reserved_currentL
               (hh.1.symm.trans hh.2.1) hwpc.1 hwpc.2)) hs
         · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed) (by simp)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-        coherent_reserved_currentL hD hh.2.2.2.2 hl'.2.2.2.2 (hco.mono forward) ha hsf
+        coherent_reserved_current hD hh.2.2.2.2.1 hl'.2.2.2.2 (hco.mono forward) ha hsf
       exact ⟨current, he, hdepth, hwc, hlc, hcc, hsc,
         fun c' hc => .transRule forward (rebuild c' hc)⟩
-    · /- GAMMA-TODO(S23-Lworld-annot-wf): `well_formed` of the target's promise `p` (see
-         above). -/
-      have hwp : p.WellFormed D Δ := by sorry
+    · have hwp : p.WellFormed D Δ := (Value.WellFormed.resLoan_iff.mp (hs.wf_fwd hD hw)).2.2.1
       obtain ⟨hα, hβ, hp, hc, hf⟩ :=
         hs.live_reserved_current ha (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl'.2.1))
       rcases α with _ | α
       · exact ((LftDead.empty.leDead hα).not_live ha).elim
       · exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
-          hl'.2.2.2.1, hco.resLoan_current hl, hc,
+          hl'.2.2.2.1, hco.resLoan_current hl hh.2.2.1, hc,
           fun c' hc' => .resLoan rfl rfl hα hβ hp hwp hc' hf⟩
   · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .mutLoanRight rfl rfl (.refl rfl)
     have hd : LftDead Γ α := by
@@ -150,7 +143,7 @@ theorem SharedSubtype.coherent_reserved_currentL
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     rcases α with _ | α
     · obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-        coherent_reserved_currentL hD (Value.WellFormedL.mutLoan_iff.mp hw) hl.unfoldStep.2
+        coherent_reserved_current hD (Value.WellFormed.mutLoan_iff.mp hw).1 hl.unfoldStep.2
           (hco.mono he) ha (.transRule hi hs)
       exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
         fun c' hc => .mutLoanDeadLeft rfl rfl hd (rebuild c' hc)⟩
@@ -158,7 +151,7 @@ theorem SharedSubtype.coherent_reserved_currentL
   · have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRight rfl rfl (.refl rfl)
     have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .shrLoanLeft rfl rfl (.refl rfl)
     obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-      coherent_reserved_currentL hD (Value.WellFormedL.shrLoan_iff.mp hw) hl.unfoldStep.2
+      coherent_reserved_current hD (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2
         (hco.mono he) ha (.transRule hi hs)
     exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
       fun c' hc => .shrLoanLeft rfl rfl (rebuild c' hc)⟩
@@ -169,11 +162,10 @@ termination_by sizeOf source
     below needs a live (hence free) reservation lifetime. -/
 theorem SharedSubtype.sourceDepth
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (hls : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
-    (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n)
-    (hcl : source.Closed := by lcv_close) :
+    (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n) :
     source.sourceDepth = some n := by
   induction n generalizing source target with
   | zero =>
@@ -189,18 +181,11 @@ theorem SharedSubtype.sourceDepth
         rcases b with b | k
         · exact ⟨b, rfl⟩
         · exact (LftLiveOptV_bound hlroot.unfoldStep.2.1).elim
-      have hwt := (hs.wellFormedL_iff hD hcl).mp hw
-      /- GAMMA-TODO(S23-Lworld-annot-wf): `InitialLoanPath.toShared` crosses reserved loans
-         (SharedSubtype-ReservedLoan), which now needs `well_formed` of their promises;
-         only the layout of the target is known here. -/
-      have hwtF : target.WellFormed D Δ := by sorry
-      have hview := SharedSubtype.transRule hs (hp.toShared hwtF)
+      have hview := SharedSubtype.transRule hs (hp.toShared (hs.wf_fwd hD hw))
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-        hview.coherent_reserved_currentL (b := some b) hD hw hls hco
+        hview.coherent_reserved_current (b := some b) hD hw hls hco
           (LftLiveOptV_free.mp hlroot.unfoldStep.1)
-      have hcurCl : current.Closed :=
-        (hsc.closed_iff hD).mpr ((hview.closed_iff hD).mp hcl).2.2.1
-      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc hcurCl
+      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc
       rw [hdepth, hcurrent]
       rfl
 

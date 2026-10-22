@@ -41,7 +41,7 @@ private theorem snapshot_source_bound
     (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
   Value.cyclicSnapshot_constructor_reflection hD hw hv (toBC_allLive (hw.weak hD) hv rfl)
-    (hw.toBC_V).1 hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
+    (hw.toBC_V hD).1 hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
 
 set_option maxRecDepth 4096
 
@@ -257,7 +257,8 @@ private theorem source_constructor_reflection_exact
               simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
               exact .resBorrow (α' := some a) (β' := some β) rfl rfl (.refl rfl) (.refl rfl)
                 (latestFuture_replicate_shared _
-                  ((hb.rb (.base rfl rfl)).1.sharedL bases.ctx) hcurrent)
+                  ((hb.rb (.base rfl rfl)).1.shared hwf.declsWf hw.2.2.2.2.2.2.2.1 bases.ctx)
+                  hcurrent)
                 (.refl rfl) (BC.Value.WellFormed.resBorrow_iff.mp hηF).2.2.1
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       cases β with
@@ -273,13 +274,14 @@ private theorem source_constructor_reflection_exact
           cases Option.some.inj he
           simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (BC.Value.WellFormed.mutBorrow_iff.mp hηF).2.1
-            (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.sharedL bases.ctx) hcurrent)
+            (latestFuture_replicate_shared _
+              ((hb.crb (.base rfl rfl)).1.shared hwf.declsWf hw.2.2.2.2.2.2.1 bases.ctx) hcurrent)
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       obtain ⟨hbw, hbase⟩ := hb [] vis ℓ Α_c α f ts (.base rfl rfl)
       have hfc : f.Closed := BC.Value.WellFormed.closed f hw.2.2.2.1
       have hbc := (hbase.closed_iff hwf.declsWf).mpr hfc
       have hbs := hbase.toSharedRec hwf.declsWf hbw.toL
-      have hview := (hb.cmlView (.base rfl rfl)).1.sharedL (Δ := Δ.toBC) bases.ctx
+      have hview := (hb.cmlView (.base rfl rfl)).1.shared hwf.declsWf hbw bases.ctx
       cases vis with
       | false =>
           simp only [Value.sharedCore] at hmax
@@ -369,10 +371,14 @@ private theorem source_constructor_reflection_exact
                 hv.2.2.2.2.2 htable hold hchild hc
               rw [Env.alphaAt_append' hr] at hbound
               simp only [Value.alphaAt] at hbound
+              have hcs := ((child.cyclicSnapshot_wellFormed true hwf.declsWf
+                (hw.read_at hread).to_allowDead (hb.subread hread) (fun _ => rfl)).weak
+                hwf.declsWf).toBCWF
+              simp only [Value.alphaAt] at hcs
               simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isNone_none, ↓reduceIte]
               exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
                 (BC.Value.WellFormed.resLoan_iff.mp hηF).2.2.1 (.refl rfl)
-                (.transRule ((htable.erase _ _ _).sharedL (Δ := Δ.toBC) _) hbound)
+                (.transRule ((htable.erase _ _ _).shared hwf.declsWf hcs _) hbound)
   | activatedResBorrow α p β f child =>
       cases β with
       | none => exact keep (by
@@ -401,10 +407,15 @@ private theorem source_constructor_reflection_exact
           rw [Env.alphaAt_append' hr] at hbound
           simp only [Value.alphaAt] at hbound
           obtain ⟨current, he, hcurrent⟩ := hbound.borrowCurrent hv.2.1
+          have hcs := ((child.cyclicSnapshot_wellFormed true hwf.declsWf
+            (hw.read_at hread).to_allowDead (hb.subread hread) (fun _ => rfl)).weak
+            hwf.declsWf).toBCWF
+          simp only [Value.alphaAt] at hcs
           simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isSome_some,
             ↓reduceIte, he, Option.map_some, Option.getD_some]
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (.transRule ((htable.erase _ _ _).sharedL (Δ := Δ.toBC) _) hcurrent) (.refl rfl)
+            (.transRule ((htable.erase _ _ _).shared hwf.declsWf
+              (BC.Value.borrowCurrent_wellFormed hcs he) _) hcurrent) (.refl rfl)
             (BC.Value.WellFormed.resBorrow_iff.mp hηF).2.2.1
   | tuple vs =>
       simp only [Value.toBC] at hcf
@@ -533,8 +544,7 @@ private theorem source_constructor_reflection_exact
                 rw [hb.decls] at hreal
                 rw [List.getElem_map, SnapTable.realizeFields_getElem,
                   Values.cyclicSnapshot_get bases true _ vs i hiv]
-                exact .transRule (hreal.toBC_shared Δ.toBC (Or.inl (hsnap i hiv))
-                  bases.ctx) hbound
+                exact .transRule (hreal.toBC_shared Δ.toBC hD (hsnap i hiv) bases.ctx) hbound
 termination_by (sizeOf v, 0)
 decreasing_by
   all_goals

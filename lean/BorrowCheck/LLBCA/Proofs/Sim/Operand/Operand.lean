@@ -2175,9 +2175,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             have htargetVal : targetInner.AllValidLifetimes Γ :=
               htargetInv.allLive (.anon, targetInner) (by simp [Env.consAnon])
             exact Forgettable.of_toBC hD htargetInnerWf htargetVal htoTarget
-              (BC.Subtype.forgettable_leftRec hD
+              (BC.Subtype.forgettable_leftRecCS hD
                 (htoTarget ▸ htargetInnerWf.toBC)
                 (htoTarget ▸ htargetInnerWf.toBC_closed)
+                (htoTarget ▸ (htargetInnerWf.weak hD).toBC_CS)
                 hback hbcSrc)
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ ∅ :=

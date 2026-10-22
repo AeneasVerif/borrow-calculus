@@ -200,7 +200,8 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
-    (hr : Read cut Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current)) :
+    (hr : Read cut Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current))
+    (hsw : source.AnnotationsWf D Δ.toBC) :
     ∃ before, Read source Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType before) ∧
       Value.HasTypeTransport D Δ Γ before current := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
@@ -216,7 +217,7 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have he := hm.det hs
       subst mid
       exact hi.after_child rfl
-    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
+    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback (hsw.read hs).cyclicMutBorrow_child
     exact ⟨before, hs, fun ht => .transRule hsub ht⟩
 
 private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -224,7 +225,8 @@ private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : Read source P old) (hw : Write source P new target)
-    (hr : Read source Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current)) (hn : ¬ P <+: Q) :
+    (hr : Read source Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current)) (hn : ¬ P <+: Q)
+    (hcw : current.AnnotationsWf D Δ.toBC) :
     ∃ next, Read target Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType next) ∧
       Value.HasTypeTransport D Δ Γ current next := by
   by_cases hpre : Q <+: P
@@ -244,7 +246,7 @@ private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       have he := hm.det hr
       subst mid
       exact hi.after_child rfl
-    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
+    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback hcw
     exact ⟨nextCurrent, houter.readback, fun ht => .transRule hsub ht⟩
   · exact ⟨current, (hw.read_disjoint_value ⟨hn, hpre⟩).mpr hr, fun ht => ht⟩
 
@@ -254,7 +256,7 @@ private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCt
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
     (hr : EnvRead Ω q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current))
-    (hn : ¬ Path.IsPrefix p q) :
+    (hn : ¬ Path.IsPrefix p q) (hcw : current.AnnotationsWf D Δ.toBC) :
     ∃ next, EnvRead Ω' q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType next) ∧
       Value.HasTypeTransport D Δ Γ current next := by
   by_cases hpre : Path.IsPrefix q p
@@ -277,7 +279,7 @@ private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCt
       have he := hm.det hr
       subst mid
       exact hi.after_child rfl
-    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
+    have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback hcw
     exact ⟨nextCurrent, houter.read_written, fun ht => .transRule hsub ht⟩
   · exact ⟨current, (hw.read_disjoint ⟨hn, hpre⟩).mpr hr, fun ht => ht⟩
 
@@ -314,7 +316,8 @@ private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
     {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
-    (hr : Read cut Q v) (hv : v.reservedDescriptor = some d) :
+    (hr : Read cut Q v) (hv : v.reservedDescriptor = some d)
+    (hsa : source.AnnotationsWf D Δ.toBC) :
     ∃ v₀ d₀, Read source Q v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
@@ -330,7 +333,7 @@ private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
       have he := hm.det hs
       subst mid
       exact hi
-    have hrel := hw.reserved_types_transport hback hrOld hn
+    have hrel := hw.reserved_types_transport hback hrOld hn (hsa.read hs)
     rw [hv] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := return_types_origin hrel
     exact ⟨root, d₀, hs, hd₀, hrel⟩
@@ -339,7 +342,8 @@ private theorem Write.reserved_target_outside {D Δ Γ source target old new P Q
     {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : Read source P old) (hw : Write source P new target)
-    (hr : Read source Q v) (hv : v.reservedDescriptor = some d) (hn : ¬ P <+: Q) :
+    (hr : Read source Q v) (hv : v.reservedDescriptor = some d) (hn : ¬ P <+: Q)
+    (hsa : source.AnnotationsWf D Δ.toBC) :
     ∃ v' d', Read target Q v' ∧ v'.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hpre : Q <+: P
@@ -358,7 +362,7 @@ private theorem Write.reserved_target_outside {D Δ Γ source target old new P Q
       have he := hm.det hr
       subst mid
       exact hi
-    have hrel := hwrite.reserved_types_transport hback hrOld hne
+    have hrel := hwrite.reserved_types_transport hback hrOld hne (hsa.read hr)
     rw [hv] at hrel
     obtain ⟨d', hd', hrel⟩ := return_types_target hrel
     exact ⟨next, d', houter.readback, hd', hrel⟩
@@ -581,7 +585,8 @@ include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmb_origin
     {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
     {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
-    (hr : EnvRead Ω' π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value)) :
+    (hr : EnvRead Ω' π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value))
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π₀ b promise'₀ promise' currentType'₀ currentType' value₀,
       EnvRead Ω π₀ (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value₀) ∧
       π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace ∧
@@ -591,7 +596,8 @@ theorem Env.returnReserved_cmb_origin
   · obtain ⟨R, hr, htrace⟩ := hs.returnPayload (by intro α w he; cases he)
     obtain ⟨Q₀, b, promise'₀, promise', currentType'₀, currentType', hroot, htrace₀⟩ :=
       hlinks.cyclicLinks.borrowOrigin hr
-    obtain ⟨before, hs, htypes⟩ := hcut.clear_cmb_origin hbackCut hborrow hroot
+    obtain ⟨before, hs, htypes⟩ :=
+      hcut.clear_cmb_origin hbackCut hborrow hroot (hΩa hloan).cyclicResLoan_child
     refine ⟨π_l ++ (.loan :: Q₀), b, promise'₀, promise', currentType'₀, currentType', before,
       hloan.append (.cyclicResLoan rfl rfl hs), ?_, ?_, htypes⟩
     · rw [hπ]
@@ -608,6 +614,7 @@ theorem Env.returnReserved_cmb_origin
       subst mid
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hbackRoot
+      (hΩa hs).cyclicMutBorrow_child
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, before, hs, rfl, rfl,
       fun ht => .transRule hsub ht⟩
 
@@ -615,7 +622,8 @@ include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmb_target
     {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
     {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value)) :
+    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value))
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π' b promise'₀ promise' currentType'₀ currentType' value',
       EnvRead Ω' π' (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
@@ -626,6 +634,7 @@ theorem Env.returnReserved_cmb_target
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; cases he)
     obtain ⟨cutCurrent, hcutRead, htypes⟩ := hcut.cmb_target_outside hbackCut hborrow hi hn
+      ((hΩa hloan).cyclicResLoan_child.read hi).cyclicMutBorrow_child
     obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', htarget, htrace⟩ :=
       hlinks.cyclicLinks.borrowTarget hcutRead
     refine ⟨π_l ++ returnPath vis R, b, promise'₀, promise', currentType'₀, currentType', cutCurrent,
@@ -637,6 +646,7 @@ theorem Env.returnReserved_cmb_target
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, returnPath_trace,
         PathElems.borrowTrace_loan, htrace]
   · obtain ⟨next, ht, htypes⟩ := hwrite.cmb_target_typed_outside hbackRoot hloan hr hp
+      (hΩa hr).cyclicMutBorrow_child
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, htypes⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
@@ -653,6 +663,7 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   obtain ⟨π_b, b, promise₀, promise, currentType₀, currentType, value, hb, htype⟩ := hwf.cmlToCmb hs
   obtain ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', -, -, htypes⟩ :=
     Env.returnReserved_cmb_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hb
+      (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', htypes htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
@@ -665,6 +676,7 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
   intro π A k a promise₀ promise currentType₀ currentType value hr
   obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr
+      (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=
     Env.returnReserved_cml_target hloan hborrow hcut hlinks hwrite hl
@@ -672,7 +684,8 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : ReservedDescriptor}
-    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) :
+    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧
       π₀ ≠ π_l ∧ π₀ ≠ π_l ++ (.loan :: P) := by
@@ -688,6 +701,7 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
     obtain ⟨Q₀, v₁, d₁, hroot, hd₁, hrel, htrace₀⟩ :=
       Value.reservedRecords_origin hlinks.reservedRecords hr hv
     obtain ⟨v₀, d₀, hs, hd₀, hcutRel⟩ := hcut.clear_reserved_origin hbackCut hborrow hroot hd₁
+      (hΩa hloan).cyclicResLoan_child
     have hseqRel : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₁ d :=
       ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel
     refine ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hloan.append (.cyclicResLoan rfl rfl hs), hd₀,
@@ -711,7 +725,7 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
       have he := hm.det hs
       subst mid
       exact hi
-    have hrel := hw.reserved_types_transport hbackRoot hrOld hn
+    have hrel := hw.reserved_types_transport hbackRoot hrOld hn (hΩa hs)
     rw [hv] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := return_types_origin hrel
     refine ⟨π, old, d₀, hs, hd₀, hrel, ?_, ?_⟩
@@ -734,7 +748,8 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : ReservedDescriptor}
-    (hr : EnvRead Ω π v) (hv : v.reservedDescriptor = some d) (hk : d.loan ≠ ℓ) :
+    (hr : EnvRead Ω π v) (hv : v.reservedDescriptor = some d) (hk : d.loan ≠ ℓ)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π' v' d', EnvRead Ω' π' v' ∧ v'.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hp : Path.IsPrefix π_l π
@@ -748,11 +763,12 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; subst v; cases hv; exact hk rfl)
     obtain ⟨v₁, d₁, hcutRead, hd₁, hcutRel⟩ := hcut.reserved_target_outside hbackCut hborrow hi hv hn
+      (hΩa hloan).cyclicResLoan_child
     obtain ⟨R, v', d', ht, hd', hrel, htrace⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hcutRead hd₁
     exact ⟨π_l ++ returnPath vis R, v', d', hwrite.read_written.append ht.returnWrap, hd',
       hcutRel.trans_types (ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel)⟩
-  · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot hloan hr hv hp
+  · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot hloan hr hv hp hΩa
     exact ⟨π, v', d', ht, hd', hrel⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
@@ -762,6 +778,7 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
   intro he
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel, hnl, hnb⟩ :=
     Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hv
+      (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   have hkey : d₀.loan = ℓ := hrel.loan.trans he
   rcases Value.reservedDescriptor_owner hd₀ with hl | hb
   · rw [hkey] at hl
@@ -776,9 +793,11 @@ theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) 
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=
       Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hd
+      (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
     exact Env.returnReserved_reserved_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hd hn
+      (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   · intro π v d hr hd
     exact Env.returnReserved_reserved_absent hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hwf hr hd
 

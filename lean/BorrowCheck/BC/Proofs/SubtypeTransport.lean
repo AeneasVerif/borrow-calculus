@@ -77,6 +77,14 @@ structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       Forgettable D Δ Γ' Α ins (tyDT T_d τs j hj) →
       Forgettable D Δ Γ' Α ins (tyDT T_d τs' j hj)
 
+  /-- The variance transport of the header: the two instantiations of a declared type are
+      compared according to its variance. Data rather than derived from the core variance
+      (`SubstHdrT.ofCore`), so that a lifetime-only header (`SubstHdrT.ofLft`) gets it
+      without transporting the core subtyping hypotheses along `replace_dead`. -/
+  tr : ∀ {Γ' : LftCtx} {p : Variance} {f : Value}, Ctx.Le Γ Γ' → WfDeclTy D false p T_d f →
+    SubtypeV D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')
+
 /-- The two argument lists have equal shapes. -/
 private theorem SubstHdrT.shape {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -92,38 +100,74 @@ private theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hdr.shared.compat hg
 
-/-- The *raw* variance-indexed header premises, recovered by feeding
-    `Subtype.refl` to the composed forms. -/
-private theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') :
-    ∀ j (hj : j < T_d.typeVars.length),
-      SubtypeV D Δ Γ (T_d.typeVars[j]).variance
-        (tyDT T_d τs j hj) (tyDT T_d τs' j hj) := by
-  intro j hj
-  cases hv : (T_d.typeVars[j]).variance with
-  | covariant =>
-      exact .covariant
-        (hdr.post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
-  | contravariant =>
-      exact .contravariant
-        (hdr.preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
-  | invariant =>
-      exact .invariant
-        (hdr.post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
-        (hdr.postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
-
 /-- The header's variance transport itself. -/
 private theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D false p T_d f) :
     SubtypeV D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  hf.variance.substDecl hf.outerCS hdr.shape
-    (fun l hl => (hdr.lft l hl).mono hΓ)
-    (fun j hj => (hdr.tyV j hj).mono hΓ)
-    (fun j hj => (hdr.shared.tyV j hj).mono hΓ)
-    rfl hdr.shared.wf hf.wf hf.arity hf.noEmpty
+  hdr.tr hΓ hf
+
+/-- A header whose variance transport is the core variance (`WfVariance.substDecl`), from
+    its other components. -/
+theorem SubstHdrT.ofCore [CoreRD D] {Γ : LftCtx} {T_d : TypeDecl}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (h_shared : SubstHdr D Δ Γ T_d αs αs' τs τs')
+    (h_lft : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+      (T_d.lftArg αs (T_d.lifetimes[l]).name)
+      (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (h_post : ∀ j (hj : j < T_d.typeVars.length),
+      .covariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α w (tyDT T_d τs j hj) →
+      Subtype D Δ Γ' Α w (tyDT T_d τs' j hj))
+    (h_postRev : ∀ j (hj : j < T_d.typeVars.length),
+      .contravariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α w (tyDT T_d τs' j hj) →
+      Subtype D Δ Γ' Α w (tyDT T_d τs j hj))
+    (h_pre : ∀ j (hj : j < T_d.typeVars.length),
+      .covariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α (tyDT T_d τs' j hj) w →
+      Subtype D Δ Γ' Α (tyDT T_d τs j hj) w)
+    (h_preRev : ∀ j (hj : j < T_d.typeVars.length),
+      .contravariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α (tyDT T_d τs j hj) w →
+      Subtype D Δ Γ' Α (tyDT T_d τs' j hj) w)
+    (h_forget : ∀ j (hj : j < T_d.typeVars.length),
+      .covariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs' j hj) →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs j hj))
+    (h_forgetRev : ∀ j (hj : j < T_d.typeVars.length),
+      .contravariant ≤ (T_d.typeVars[j]).variance →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs j hj) →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs' j hj)) :
+    SubstHdrT D Δ Γ T_d αs αs' τs τs' := by
+  have htyV : ∀ j (hj : j < T_d.typeVars.length),
+      SubtypeV D Δ Γ (T_d.typeVars[j]).variance (tyDT T_d τs j hj) (tyDT T_d τs' j hj) := by
+    intro j hj
+    cases hv : (T_d.typeVars[j]).variance with
+    | covariant =>
+        exact .covariant
+          (h_post j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+    | contravariant =>
+        exact .contravariant
+          (h_preRev j hj (by rw [hv]; exact Variance.le_refl) (Ctx.Le.refl _) (.refl rfl))
+    | invariant =>
+        exact .invariant
+          (h_post j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
+          (h_postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
+  exact ⟨h_shared, h_lft, h_post, h_postRev, h_pre, h_preRev, h_forget, h_forgetRev,
+    fun hΓ hf => hf.variance.substDecl hf.outerCS h_shared.shape
+      (fun l hl => (h_lft l hl).mono hΓ)
+      (fun j hj => (htyV j hj).mono hΓ)
+      (fun j hj => (h_shared.tyV j hj).mono hΓ)
+      rfl h_shared.wf hf.wf hf.arity hf.noEmpty⟩
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
@@ -260,6 +304,12 @@ theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
   preRev := by intro _ _ _ _ _ _ _ h; exact h
   forget := by intro _ _ _ _ _ _ _ h; exact h
   forgetRev := by intro _ _ _ _ _ _ _ h; exact h
+  tr := fun hΓ hf =>
+    (hf.variance.substDeclBothP (ReplClosed.eq D Δ) hf.outerCS).2 rfl rfl rfl
+      (fun l hl => (hlft l hl).mono hΓ)
+      (fun _ _ _ => SubtypeV.of_both (.refl rfl) (.refl rfl))
+      (fun _ _ _ => SharedSubtypeV.of_both (.refl rfl) (.refl rfl))
+      ⟨hwf, hcall, hcall, hargs, hargs⟩ hf.wf hf.arity hf.noEmpty
 
 /-- **Composing an arbitrary derivation with an ADT header's variance transport,
 at the full subtyping level.**
@@ -272,7 +322,7 @@ derivation; `.covariant ≤ p` is exactly "the transport supplies `A ≤ B`".
 The one-sided conclusions compose the header's variance comparison with the
 arbitrary derivation. The two-sided conclusions compose once more at the other
 endpoint. Primitive transitivity avoids recursion through the derivation. -/
-private theorem Subtype.substDeclTrans (hD : D.WellFormed)
+private theorem Subtype.substDeclTrans
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')
@@ -309,10 +359,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
         (.contravariant ≤ p → .covariant ≤ p₂ →
            v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs → w₀ = f₂.substDecl T_d (αs.map LftVar.ofOpt) τs →
            Subtype D Δ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') (f₂.substDecl T_d (αs'.map LftVar.ofOpt) τs'))) := by
-  let hdr := { hdr with shared := { hdr.shared with
-    wf := { hdr.shared.wf with decls := hD } } }
   intro hΓ p f hf
-  have ht := hdr.transport hΓ hf
+  have ht := hdr.tr hΓ hf
   refine ⟨?_, ?_⟩
   · refine ⟨?_, ?_, ?_, ?_⟩
     · intro hp he
@@ -328,7 +376,7 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       rw [he] at d
       exact Subtype.transRule (ht.of_le hp).out_contra.of_empty_alpha d
   · intro hleft p₂ f₂ hf₂ hright
-    have ht₂ := hdr.transport hΓ hf₂
+    have ht₂ := hdr.tr hΓ hf₂
     constructor
     · intro hp hp₂ he₀ he₁
       have hd := hleft.2.2.1 hp he₀
@@ -726,7 +774,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
                fun _ he => by simp [Value.substDecl] at he⟩
   case fmutBorrow =>
       intro Γ' Α₀ ins v β τp τc he hsub hfc _ ihfc hΓ p f hf
-      have ihsub := Subtype.substDeclTrans hD hdr hsub
+      have ihsub := Subtype.substDeclTrans hdr hsub
       have d : Forgettable D Δ Γ' Α₀ ins v := .mutBorrow he hsub hfc
       subst he
       have hkill : Ctx.Le Γ (Γ'.kill β) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' β)
@@ -1003,7 +1051,7 @@ hypotheses at the type-argument premises (the `SubtypeV.ForgetComp` package).
 
 The *shared* sub-header needs no extra input: a `Subtype` is a `SharedSubtype`
 (`Subtype.toShared`), and shared subtyping is already known to be transitive. -/
-theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl}
+theorem SubstHdrT.ofPositional [CoreRD D] (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -1062,7 +1110,7 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
     hwf.args τs[j] (List.getElem_mem hj)
   have hwfj' : ∀ j (hj : j < τs'.length), τs'[j].WellFormedL D Δ := fun j hj =>
     hwf.args' τs'[j] (List.getElem_mem hj)
-  refine ⟨?_, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine SubstHdrT.ofCore ?_ (TypeDecl.lftArg_bridge hndl hlenα hα) ?_ ?_ ?_ ?_ ?_ ?_
   · -- the shared sub-header
     refine SubstHdr.ofPositional hndl hndt hwf hlenα hα hlenτ ?_ ?_ ?_ ?_ hcall hargs hargs'
     · exact fun j hj hp _ _ hΓ h =>

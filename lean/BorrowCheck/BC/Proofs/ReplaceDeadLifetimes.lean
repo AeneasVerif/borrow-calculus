@@ -1,0 +1,337 @@
+/-
+  BorrowCheck.BC.Proofs.ReplaceDeadLifetimes — the lifetimes of a lifetime image,
+  and of the `replace_dead` instance of a type (`Value.replaceDead`), as used by the
+  function-pointer invariant (*) and `Eval-CallPtr-Body-*` (LLBCα change G-3).
+-/
+module
+
+public import BorrowCheck.BC.Proofs.LftMapTransport
+public import BorrowCheck.BC.Proofs.SubstDead
+public import BorrowCheck.BC.Proofs.Equivariance
+public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.OpenClose
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+open BorrowCheck.BC (LftVar)
+
+/-- Erasing the lifetimes of a lifetime image. -/
+theorem eraseLifetimes_mapOpt (f : Option BC.Lifetime → Option BC.Lifetime) (τ : BC.Value) :
+    (τ.mapOptLifetimes f).eraseLifetimes = τ.eraseLifetimes := by
+  simp only [BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes_comp]
+
+
+/-! ### The `replace_dead` instance of a type argument -/
+
+/-- A lifetime fixed by a lifetime map still occurs after the map. -/
+theorem mem_allLifetimes_mapOpt_of_fix {g : Option BC.Lifetime → Option BC.Lifetime}
+    {x : BC.Lifetime} (hg : g (some x) = some x) (τ : BC.Value)
+    (h : x ∈ τ.allLifetimes) : x ∈ (τ.mapOptLifetimes g).allLifetimes := by
+  have hv : ∀ a : Option BC.LftVar, x ∈ BC.LftVar.freeLifetimes a →
+      x ∈ BC.LftVar.freeLifetimes (BC.LftVar.mapFree g a) := by
+    intro a ha
+    rcases a with _ | (b | b)
+    · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at ha
+    · have hb : x = b := by
+        simpa [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] using ha
+      subst hb
+      simp [BC.LftVar.mapFree, hg, BC.LftVar.ofOpt, BC.LftVar.freeLifetimes,
+        BC.LftVar.toFree?]
+    · simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at ha
+  have hC : ∀ C : List BC.LftVarConstraint, x ∈ BC.LftVarConstraint.lifetimes C →
+      x ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.mapFree g C) := by
+    intro C hm
+    obtain ⟨c, hc, hm⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hm
+    refine BC.LftVarConstraint.mem_lifetimes_iff.mpr
+      ⟨⟨BC.LftVar.mapFree g c.shorter, BC.LftVar.mapFree g c.longer⟩, ?_, ?_⟩
+    · simp only [BC.LftVarConstraint.mapFree, List.mem_map]
+      exact ⟨c, hc, rfl⟩
+    · rcases hm with hm | hm
+      · exact Or.inl (hv _ hm)
+      · exact Or.inr (hv _ hm)
+  have hlist : ∀ (τs : List BC.Value), (∀ τ ∈ τs, x ∈ τ.allLifetimes →
+      x ∈ (τ.mapOptLifetimes g).allLifetimes) →
+      x ∈ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
+      x ∈ (τs.map (BC.Value.mapOptLifetimes g)).foldl
+        (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+    intro τs ih hx
+    obtain ⟨τ, hτ, hxτ⟩ := (BC.Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+      (Finset.notMem_empty x)
+    exact BC.Values.mem_foldl_allLifetimes_iff.mpr
+      (Or.inr ⟨_, List.mem_map_of_mem hτ, ih τ hτ hxτ⟩)
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic => simp [BC.Value.allLifetimes] at h
+  | tuple τs ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact hlist τs ih h
+  | mutBorrow α p c ihp ihc =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with (h | h) | h
+      · exact Or.inl (Or.inl (hv α h))
+      · exact Or.inl (Or.inr (ihp h))
+      · exact Or.inr (ihc h)
+  | shrBorrow α τ ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · exact Or.inl (hv α h)
+      · exact Or.inr (ih h)
+  | mutLoan α τ ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · exact Or.inl (hv α h)
+      · exact Or.inr (ih h)
+  | shrLoan α τ ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · exact Or.inl (hv α h)
+      · exact Or.inr (ih h)
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with ((((h | h) | h) | h) | h)
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (hv α h))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr (ihp h))))
+      · exact Or.inl (Or.inl (Or.inr (ihc h)))
+      · exact Or.inl (Or.inr (hv β h))
+      · exact Or.inr (ihf h)
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with (((h | h) | h) | h)
+      · exact Or.inl (Or.inl (Or.inl (hv α h)))
+      · exact Or.inl (Or.inl (Or.inr (ihp h)))
+      · exact Or.inl (Or.inr (hv β h))
+      · exact Or.inr (ihf h)
+  | box τ ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact ih h
+  | bot τ ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢; exact ih h
+  | adt T αs τs ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · left
+        simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at h ⊢
+        obtain ⟨a, ha, hm⟩ := h
+        have hm' := hv a (by simpa [BC.LftVar.freeLifetimes] using hm)
+        refine ⟨_, ⟨a, ha, rfl⟩, ?_⟩
+        simpa [BC.LftVar.freeLifetimes] using hm'
+      · exact Or.inr (hlist τs ih h)
+  | cons T n τs υs ihτ ihυ =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · exact Or.inl (hlist τs ihτ h)
+      · exact Or.inr (hlist υs ihυ h)
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with (h | h) | h
+      · exact Or.inl (Or.inl (hC C h))
+      · exact Or.inl (Or.inr (hlist τs ihs h))
+      · exact Or.inr (ih h)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h ⊢
+      rcases h with h | h
+      · exact Or.inl (ih₀ h)
+      · exact Or.inr (ih₁ h)
+
+/-- A lifetime occurring after a lifetime map is the image of `∅` or of a lifetime of
+    the type. -/
+theorem allLifetimes_mapOpt_preimage {g : Option BC.Lifetime → Option BC.Lifetime}
+    {x : BC.Lifetime} (τ : BC.Value) (h : x ∈ (τ.mapOptLifetimes g).allLifetimes) :
+    g none = some x ∨ ∃ y ∈ τ.allLifetimes, g (some y) = some x := by
+  let P : Finset BC.Lifetime → Prop := fun S => g none = some x ∨ ∃ y ∈ S, g (some y) = some x
+  have hmono : ∀ {S S' : Finset BC.Lifetime}, S ⊆ S' → P S → P S' := by
+    intro S S' hS hP
+    rcases hP with hP | ⟨y, hy, hgy⟩
+    · exact Or.inl hP
+    · exact Or.inr ⟨y, hS hy, hgy⟩
+  have hv : ∀ a : Option BC.LftVar, x ∈ BC.LftVar.freeLifetimes (BC.LftVar.mapFree g a) →
+      P (BC.LftVar.freeLifetimes a) := by
+    intro a hm
+    rcases a with _ | (b | b)
+    · simp only [BC.LftVar.mapFree] at hm
+      cases hgo : g none with
+      | none =>
+          rw [hgo] at hm
+          simp [BC.LftVar.ofOpt, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hm
+      | some y =>
+          rw [hgo] at hm
+          simp [BC.LftVar.ofOpt, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hm
+          subst hm
+          exact Or.inl hgo
+    · simp only [BC.LftVar.mapFree] at hm
+      cases hgo : g (some b) with
+      | none =>
+          rw [hgo] at hm
+          simp [BC.LftVar.ofOpt, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hm
+      | some y =>
+          rw [hgo] at hm
+          simp [BC.LftVar.ofOpt, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hm
+          subst hm
+          exact Or.inr ⟨b, by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?], hgo⟩
+    · simp [BC.LftVar.mapFree, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hm
+  have hC : ∀ C : List BC.LftVarConstraint,
+      x ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.mapFree g C) →
+      P (BC.LftVarConstraint.lifetimes C) := by
+    intro C hm
+    obtain ⟨c, hc, hm⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hm
+    simp only [BC.LftVarConstraint.mapFree, List.mem_map] at hc
+    obtain ⟨c₀, hc₀, rfl⟩ := hc
+    rcases hm with hm | hm
+    · exact hmono (fun y hy => BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, Or.inl hy⟩)
+        (hv c₀.shorter hm)
+    · exact hmono (fun y hy => BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, Or.inr hy⟩)
+        (hv c₀.longer hm)
+  have hlist : ∀ (τs : List BC.Value), (∀ τ ∈ τs,
+      x ∈ (τ.mapOptLifetimes g).allLifetimes → P τ.allLifetimes) →
+      x ∈ (τs.map (BC.Value.mapOptLifetimes g)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ →
+      P (τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅) := by
+    intro τs ih hx
+    obtain ⟨τ, hτ, hxτ⟩ := (BC.Values.mem_foldl_allLifetimes_iff.mp hx).resolve_left
+      (Finset.notMem_empty x)
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact hmono (fun y hy => BC.Values.mem_foldl_allLifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, hy⟩))
+      (ih τ₀ hτ₀ hxτ)
+  have key : ∀ τ : BC.Value, x ∈ (τ.mapOptLifetimes g).allLifetimes → P τ.allLifetimes := by
+    intro τ
+    induction τ using BC.Value.induct with
+    | lit | var | symbolic => intro h; simp [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h
+    | tuple τs ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢
+        exact hlist τs ih h
+    | mutBorrow α p c ihp ihc =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with (h | h) | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihp h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihc h)
+    | shrBorrow α τ ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih h)
+    | mutLoan α τ ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih h)
+    | shrLoan α τ ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih h)
+    | resLoan α p c β f ihp ihc ihf =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with ((((h | h) | h) | h) | h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihp h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihc h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv β h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihf h)
+    | resBorrow α p β f ihp ihf =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with (((h | h) | h) | h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv α h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihp h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hv β h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ihf h)
+    | box τ ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢
+        exact ih h
+    | bot τ ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes] at h ⊢
+        exact ih h
+    | adt T αs τs ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map] at h
+          obtain ⟨_, ⟨a, ha, rfl⟩, hm⟩ := h
+          refine hmono (fun y hy => ?_) (hv a (by simpa [BC.LftVar.freeLifetimes] using hm))
+          simp only [BC.Value.allLifetimes, Finset.mem_union, List.mem_toFinset,
+            List.mem_flatMap]
+          exact Or.inl ⟨a, ha, by simpa [BC.LftVar.freeLifetimes] using hy⟩
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hlist τs ih h)
+    | cons T n τs υs ihτ ihυ =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hlist τs ihτ h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hlist υs ihυ h)
+    | fnPtr n C τs τ ihs ih =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with (h | h) | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hC C h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (hlist τs ihs h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih h)
+    | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+        intro h
+        simp only [BC.Value.mapOptLifetimes, BC.Value.allLifetimes, Finset.mem_union] at h
+        rcases h with h | h
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih₀ h)
+        · exact hmono (fun y hy => by simp [BC.Value.allLifetimes, hy]) (ih₁ h)
+  exact key τ h
+
+/-- The lifetimes of `replace_dead(E, γ, τ)` are `γ` and the lifetimes of `τ` which are
+    not dead in `E`. -/
+theorem allLifetimes_replaceDead {E : BC.LftCtx} {γ x : BC.Lifetime} {τ : BC.Value}
+    (h : x ∈ (BC.Value.replaceDead E γ τ).allLifetimes) :
+    x = γ ∨ (x ∈ τ.allLifetimes ∧ ¬ BC.LftDead E (some x)) := by
+  rcases allLifetimes_mapOpt_preimage τ h with h | ⟨y, hy, hgy⟩
+  · simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, Option.some.injEq] at h
+    exact Or.inl h.symm
+  · by_cases hd : BC.LftDead E (some y)
+    · simp only [BC.LftCtx.substDead, if_pos hd, Option.some.injEq] at hgy
+      exact Or.inl hgy.symm
+    · simp only [BC.LftCtx.substDead, if_neg hd, Option.some.injEq] at hgy
+      subst hgy
+      exact Or.inr ⟨hy, hd⟩
+
+/-- A lifetime of `τ` which is not dead in `E` occurs in `replace_dead(E, γ, τ)`. -/
+theorem mem_allLifetimes_replaceDead {E : BC.LftCtx} {γ x : BC.Lifetime} {τ : BC.Value}
+    (hx : x ∈ τ.allLifetimes) (hd : ¬ BC.LftDead E (some x)) :
+    x ∈ (BC.Value.replaceDead E γ τ).allLifetimes :=
+  mem_allLifetimes_mapOpt_of_fix (by simp [BC.LftCtx.substDead, hd]) τ hx
+
+/-- **`replace_dead` along a lifetime map.** The image by `m` of
+    `replace_dead(E, γ₀, u)` is `replace_dead(E', γ, u)` when `m` sends `γ₀` to `γ` and
+    agrees with the replacement on the lifetimes of `u`. -/
+theorem replaceDead_mapOpt_eq {E E' : BC.LftCtx} {γ₀ γ : BC.Lifetime}
+    {m : Option BC.Lifetime → Option BC.Lifetime} (u : BC.Value)
+    (hγ₀ : m (some γ₀) = some γ)
+    (hu : ∀ x ∈ u.allLifetimes, m (E.substDead γ₀ (some x)) = E'.substDead γ (some x)) :
+    (BC.Value.replaceDead E γ₀ u).mapOptLifetimes m = BC.Value.replaceDead E' γ u := by
+  simp only [BC.Value.replaceDead]
+  rw [BC.Value.mapOptLifetimes_comp]
+  refine BC.Value.mapOptLifetimes_congr ?_ u hu
+  simp only [BC.LftCtx.substDead, if_pos BC.LftDead.empty, hγ₀]
+
+/-- Ending in `K` before replacing the dead lifetimes of `Ξ` changes nothing when
+    every lifetime dead in `K` is dead in `Ξ`. -/
+theorem replaceDead_endDead_of {K Ξ : BC.LftCtx} {γ : BC.Lifetime}
+    (h : ∀ a, BC.LftDead K a → BC.LftDead Ξ a) (u : BC.Value) :
+    BC.Value.replaceDead Ξ γ (u.endDeadLifetimes K) = BC.Value.replaceDead Ξ γ u := by
+  have hc : ∀ α : Option BC.Lifetime, (fun α => α) (Ξ.substDead γ α) =
+      Ξ.substDead γ ((fun α => if BC.LftDead K α then none else α) α) := by
+    intro α
+    by_cases hd : BC.LftDead K α
+    · simp only [if_pos hd, BC.LftCtx.substDead, if_pos BC.LftDead.empty, if_pos (h α hd)]
+    · simp only [if_neg hd]
+  have key := BC.Value.mapOptLifetimesNoLayout_mapOpt
+    (g₁ := fun α => if BC.LftDead K α then none else α) (g₂ := fun α => α)
+    (h := Ξ.substDead γ) hc u
+  rw [BC.Value.mapOptLifetimesNoLayout_id] at key
+  simp only [BC.Value.replaceDead, BC.Value.endDeadLifetimes]
+  exact key.symm
+
+end BorrowCheck.BC
+
+end

@@ -667,7 +667,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨hbelow, htarget, hvalid⟩ :=
               hsub.constructor_common_refinement_of_subtype hD hT hc hwF
             exact ⟨Ω₁, w, _, hprep, hr₁, hview₁, hbelow, htarget, hvalid,
-              fun Γ' hf => hf.constructor hD hT hc hw.2,
+              fun Γ' hf => hf.constructor hD hT hc hw.toL,
               .legacy (BC.ConstructorRefines.fold hT hc)⟩
         | lit l | var name | tuple fields | box inner
         | mutBorrow α promise current | shrBorrow α inner | bot inner | resBorrow | fnPtr =>
@@ -893,12 +893,12 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | resBorrow =>
-            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_view hwF
             cases he
         | resLoan α promise current β future =>
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.2.2.2.1
-            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_view hwF
             have hsmall := BC.Value.accessHead_size_lt_resLoan
               (α := α) (p := promise) (c := current) (β := β) (f := future)
             rw [he] at hsmall
@@ -906,7 +906,7 @@ private theorem shared_access_preparation_fuel_supported
             have hlb := BC.Value.accessHead_allLive hl₀
             rw [he] at hlb
             have hwb : BC.Value.WellFormedV D Δ.toBC _ :=
-              ⟨(hn.closed_iff hwf.declsWf).mp hw.1, (hn.wellFormedL_iff hwf.declsWf hw.1).mp hw.2⟩
+              (hn.wf_fwd hwf.declsWf hw.toWF).toV
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
@@ -1140,7 +1140,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.2.2.2.1
             obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
-              hsub.mutBorrow_source_viewRec hw.2 hw.1.toLCv
+              hsub.mutBorrow_source_view hwF
                 (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             have hsmall := BC.Value.accessHead_size_lt_resLoan
               (α := α) (p := promise) (c := current) (β := β) (f := future)
@@ -1149,7 +1149,7 @@ private theorem shared_access_preparation_fuel_supported
             have hlb := BC.Value.accessHead_allLive hl₀
             rw [he] at hlb
             have hwb : BC.Value.WellFormedV D Δ.toBC _ :=
-              ⟨(hn.closed_iff hwf.declsWf).mp hw.1, (hn.wellFormedL_iff hwf.declsWf hw.1).mp hw.2⟩
+              (hn.wf_fwd hwf.declsWf hw.toWF).toV
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
@@ -1165,7 +1165,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.2.2.1
             obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
-              hsub.mutBorrow_source_viewRec hw.2 hw.1.toLCv
+              hsub.mutBorrow_source_view hwF
                 (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             have hsmall := BC.Value.accessHead_size_le (.resBorrow α promise β future)
             rw [he] at hsmall
@@ -1173,7 +1173,7 @@ private theorem shared_access_preparation_fuel_supported
             have hlb := BC.Value.accessHead_allLive hl₀
             rw [he] at hlb
             have hwb : BC.Value.WellFormedV D Δ.toBC _ :=
-              ⟨(hn.closed_iff hwf.declsWf).mp hw.1, (hn.wellFormedL_iff hwf.declsWf hw.1).mp hw.2⟩
+              (hn.wf_fwd hwf.declsWf hw.toWF).toV
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
@@ -1414,13 +1414,13 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | resBorrow =>
-            obtain ⟨a, inner, he, hn, hs⟩ := hsub.shrBorrow_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨a, inner, he, hn, hs⟩ := hsub.shrBorrow_source_view hwF
                 (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             cases he
         | resLoan α promise current β future =>
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.2.2.2.1
-            obtain ⟨a, inner, he, hn, hge, hs⟩ := hsub.shrBorrow_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨a, inner, he, hn, hge, hs⟩ := hsub.shrBorrow_source_view hwF
                 (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             have hsmall := BC.Value.accessHead_size_lt_resLoan
               (α := α) (p := promise) (c := current) (β := β) (f := future)
@@ -1429,7 +1429,7 @@ private theorem shared_access_preparation_fuel_supported
             have hlb := BC.Value.accessHead_allLive hl₀
             rw [he] at hlb
             have hwb : BC.Value.WellFormedV D Δ.toBC _ :=
-              ⟨(hn.closed_iff hwf.declsWf).mp hw.1, (hn.wellFormedL_iff hwf.declsWf hw.1).mp hw.2⟩
+              (hn.wf_fwd hwf.declsWf hw.toWF).toV
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
@@ -1646,12 +1646,12 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | resBorrow =>
-            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_view hwF
             cases he
         | resLoan α promise current β future =>
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨β, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.2.2.2.1
-            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_viewRec hw.2 hw.1.toLCv
+            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_view hwF
             have hsmall := BC.Value.accessHead_size_lt_resLoan
               (α := α) (p := promise) (c := current) (β := β) (f := future)
             rw [he] at hsmall
@@ -1659,7 +1659,7 @@ private theorem shared_access_preparation_fuel_supported
             have hlb := BC.Value.accessHead_allLive hl₀
             rw [he] at hlb
             have hwb : BC.Value.WellFormedV D Δ.toBC _ :=
-              ⟨(hn.closed_iff hwf.declsWf).mp hw.1, (hn.wellFormedL_iff hwf.declsWf hw.1).mp hw.2⟩
+              (hn.wf_fwd hwf.declsWf hw.toWF).toV
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             have hsub' : BC.SharedSubtype D Δ.toBC Γ (.tuple fields) (.tuple currentFields) :=
@@ -1898,7 +1898,7 @@ private theorem shared_access_preparation_fuel_supported
               hfields.length_eq
               (fun j hj => hfields.get hj (by simpa only [hfields.length_eq] using hj))
               (.legacy (BC.ConstructorRefines.fold hd hidx)) hlift
-              (fun Γ' h => h.constructor hwf.declsWf hd hidx hw.2) hvcons
+              (fun Γ' h => h.constructor hwf.declsWf hd hidx hw.toL) hvcons
         | mutLoan α inner =>
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
             obtain ⟨hd, hs⟩ := hsub.mutLoan_cons_inv

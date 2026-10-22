@@ -231,14 +231,15 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      (`allowDead`), they are the instantiations in which the dead lifetimes
      are replaced with `∅` (as computed by `EndValue-FnPtr`); otherwise they
      are `κs` and the stored `τs`.
-     The last (*) condition is what lets `Eval-CallPtr-Body-Return` and
-     `Eval-CallPtr-Body-Stop` be simulated by BC `Eval-Call`, which checks the
-     clauses after the `∅` lifetimes are instantiated with a fresh `γ`. The forget clauses are checked
-     assuming the constraints `C₀` (opened with fresh lifetimes), which are
-     checked when calling the pointer; in the last (*) condition, the type
-     arguments are ended in this extension (`endDeadLifetimes (Γ.extend βs' …)`)
-     before their `∅` are instantiated with `γ`, and `γ` is added after the
-     extension (`(Γ.extend βs' …).freshBelow γ`), so that `C₀` cannot kill it. The
+     The last (*) condition gives the move and forget clauses of `f` for the type
+     arguments instantiated as in `Eval-CallPtr-Body-Return` and
+     `Eval-CallPtr-Body-Stop` (every dead lifetime, in particular `∅`, replaced
+     with a fresh `γ`: `replace_dead`), as BC `Eval-Call` checks them. The forget
+     clauses are checked assuming the constraints `C₀` (opened with fresh
+     lifetimes), which are checked when calling the pointer; in the last (*)
+     condition, the dead lifetimes are those of this extension
+     (`replaceDead (Γ.extend βs' …) γ`), and `γ` is added after the extension
+     (`(Γ.extend βs' …).freshBelow γ`), so that `C₀` cannot kill it. The
      shared views of the pointer are anchored on `τ_fn,0`. The lifetime
      arguments `κ^?⃗` are optional free lifetimes, one per lifetime parameter
      of `f` (`κs.length = f_d.lifetimes.length`, the reference's vector notation). The constraints
@@ -282,19 +283,16 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           -- the type arguments are callable
           (∀ τ_j ∈ τs, τ_j.Callable D Δ.toBC) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
-             fresh lifetimes `β⃗'` and a well-formed `γ`-instance
-             `τ'_j ∈ {∅ ↦ γ}^?({β ↦ ∅ | Γ' ⊢ dead(β)}(τ_j))` of the type argument ended
-             in `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, which satisfies the move clause of `f_d`
-             and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`: `γ`
-             is added below every live lifetime of `Γ'`, after the extension -/
+             fresh lifetimes `β⃗'` such that `τ'_j = replace_dead(Γ', γ, τ_j)`, with
+             `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, is well formed, satisfies the move clause of
+             `f_d` and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`:
+             `γ` is added below every live lifetime of `Γ'`, after the extension -/
           (∀ γ, Γ.fresh γ → ∀ j τ_j, τs'[j]? = some τ_j →
             ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
               BC.Fresh n βs'
                 (Γ.lifetimes ∪ {γ} ∪ τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) ∧
-              EmptyInst γ
-                (BC.Value.endDeadLifetimes
-                  (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) τ_j)
-                τ'_j ∧
+              τ'_j = BC.Value.replaceDead
+                (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
               BC.Value.WellFormed D Δ.toBC τ'_j ∧
               (f_d.moveClause j = true → τ'_j.isMoveable D Δ.toBC) ∧
               (f_d.forgetClause j = true →

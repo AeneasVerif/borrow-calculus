@@ -24,7 +24,7 @@ theorem CurrentConstructorStep.sharedSubtype
   obtain ⟨hb, ht, hvalid⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
       (Γ := Γ) hD hT hc hleaf
-  exact (ha.write_shared_refinement hb (hvalid Γ) hwrite hl).1
+  exact (ha.write_shared_refinement hb (hvalid Γ) hwrite hl hw).1
 
 theorem CurrentConstructorStep.initial_support
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}

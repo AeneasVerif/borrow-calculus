@@ -13,7 +13,8 @@ private theorem descriptor_refl {D Δ Γ} (d : ReservedDescriptor) :
 
 private theorem Write.reserved_types {D Δ Γ old new source target P}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
-    (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ []) :
+    (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ [])
+    (hsa : source.AnnotationsWf D Δ.toBC) :
     Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ)
       D Δ Γ) source.reservedDescriptor target.reservedDescriptor := by
   cases hw with
@@ -24,7 +25,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
   | cyclicResLoan hv hp ht hi =>
       subst_vars
       have hread := hr.after_child rfl
-      have hsub := Value.write_subtype_back (Α := ∅) hread hi hback
+      have hsub := Value.write_subtype_back (Α := ∅) hread hi hback hsa.cyclicResLoan_child
       exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | cyclicMutBorrow hv hp ht hi
@@ -57,7 +58,8 @@ theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
     (hb : EnvRead Ω π_b old)
     (hw : EnvWrite Ω π_b new Ω')
     (hnew : new.reservedDescriptor = none) (hleaf : ∀ e, new.childAt e = none)
-    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) :
+    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ v₀ d₀, EnvRead Ω π v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hw.read_cases hr with ⟨hp, hread⟩ | ⟨Q, hπ, hread⟩ |
@@ -78,7 +80,7 @@ theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
       have he := hw.det hread
       subst w
       exact hi
-    have hrel := hwrite.reserved_types hback hlocal hn
+    have hrel := hwrite.reserved_types hback hlocal hn (hΩa hread)
     rw [hv] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := Option.types_right hrel
     exact ⟨v₀, d₀, hread, hd₀, hrel⟩
@@ -88,20 +90,21 @@ private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hb : EnvRead Ω π_b old)
     (hw : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c) Ω')
-    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) :
+    (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ v₀ d₀, EnvRead Ω π v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d :=
   hw.reserved_leaf_origin hback hb rfl (by
     intro e
     cases e with
-    | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr hv
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr hv hΩa
 
 private theorem EnvWrite.return_target_outside {D Δ Γ old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hp : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
     (hq : EnvRead Ω q v) (hv : v.reservedDescriptor = some d)
-    (hn : ¬ Path.IsPrefix p q) :
+    (hn : ¬ Path.IsPrefix p q) (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ w d', EnvRead Ω' q w ∧ w.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hpre : Path.IsPrefix q p
@@ -124,7 +127,7 @@ private theorem EnvWrite.return_target_outside {D Δ Γ old new}
     rw [hqeq] at hm
     have he := hm.det hq
     subst mid
-    have hrel := hwS.reserved_types hback hi hne
+    have hrel := hwS.reserved_types hback hi hne (hΩa hq)
     rw [hv] at hrel
     obtain ⟨d', hd', hrel⟩ := Option.types_left hrel
     exact ⟨w, d', hw₀.read_written, hd', hrel⟩
@@ -158,20 +161,21 @@ private theorem EnvRead.return_leaf_not_prefix {Ω : Env} {p q : Path} {leaf v :
 
 theorem Write.reserved_types_transport {D Δ Γ old new source target P}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
-    (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ []) :
+    (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ [])
+    (hsa : source.AnnotationsWf D Δ.toBC) :
     Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ)
       D Δ Γ) source.reservedDescriptor target.reservedDescriptor :=
-  hw.reserved_types hback hr hn
+  hw.reserved_types hback hr hn hsa
 
 theorem EnvWrite.reserved_target_outside {D Δ Γ old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hp : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
     (hq : EnvRead Ω q v) (hv : v.reservedDescriptor = some d)
-    (hn : ¬ Path.IsPrefix p q) :
+    (hn : ¬ Path.IsPrefix p q) (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ w d', EnvRead Ω' q w ∧ w.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' :=
-  hw.return_target_outside hback hp hq hv hn
+  hw.return_target_outside hback hp hq hv hn hΩa
 
 theorem Env.returnReservedTransport {D Δ Γ}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -186,7 +190,9 @@ theorem Env.returnReservedTransport {D Δ Γ}
     (hdb : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC parent.toBC)
     (hdl : BC.Subtype D Δ.toBC Γ ∅ returned.toBC loan.toBC)
     (hrecords : List.Forall₂ (ReservedRecord.Rel D Δ Γ)
-      source.reservedRecords returned.reservedRecords) :
+      source.reservedRecords returned.reservedRecords)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC)
+    (hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC) :
     Env.ReservedEndpointTransport D Δ Γ Ω Ω₂ := by
   have hl₁ := (hwb.read_disjoint hdisj.symm).mpr hl
   have hc : parent.childAt edge = some source := by simp only [hchild, ite_true]
@@ -194,7 +200,7 @@ theorem Env.returnReservedTransport {D Δ Γ}
   · intro π v d hr hv
     rcases hwl.read_cases hr with ⟨hp, hmid⟩ | ⟨Q, rfl, hnew⟩ |
       ⟨Q, hπ, hn, mid, hmid, hwrite⟩
-    · obtain ⟨v₀, d₀, hr₀, hd₀, hrel⟩ := hwb.return_clear_origin hdb hb hmid hv
+    · obtain ⟨v₀, d₀, hr₀, hd₀, hrel⟩ := hwb.return_clear_origin hdb hb hmid hv hΩa
       exact ⟨π, v₀, d₀, hr₀, hd₀, hrel⟩
     · obtain ⟨Q₀, v₀, d₀, hr₀, hd₀, hrel, htrace⟩ :=
         Value.reservedRecords_origin hrecords hnew hv
@@ -207,10 +213,10 @@ theorem Env.returnReservedTransport {D Δ Γ}
         have he := hw.det hmid
         subst w
         exact hi
-      have hrel := hwrite.reserved_types hdl hlocal hn
+      have hrel := hwrite.reserved_types hdl hlocal hn (hΩ₁a hmid)
       rw [hv] at hrel
       obtain ⟨d₁, hd₁, hrel₁⟩ := Option.types_right hrel
-      obtain ⟨v₀, d₀, hr₀, hd₀, hrel₀⟩ := hwb.return_clear_origin hdb hb hmid hd₁
+      obtain ⟨v₀, d₀, hr₀, hd₀, hrel₀⟩ := hwb.return_clear_origin hdb hb hmid hd₁ hΩa
       exact ⟨π, v₀, d₀, hr₀, hd₀, hrel₀.trans_types hrel₁⟩
   · intro π v d hr hv
     by_cases hp : Path.IsPrefix π_b π
@@ -241,9 +247,9 @@ theorem Env.returnReservedTransport {D Δ Γ}
             exact ⟨π_l ++ Q', v', d', hwl.read_written.append hr', hd',
               ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel⟩
           · simp only [if_neg he, reduceCtorEq] at hw
-    · obtain ⟨v₁, d₁, hr₁, hd₁, hrel₀⟩ := hwb.return_target_outside hdb hb hr hv hp
+    · obtain ⟨v₁, d₁, hr₁, hd₁, hrel₀⟩ := hwb.return_target_outside hdb hb hr hv hp hΩa
       have hn := hl₁.return_leaf_not_prefix hleaf hloan hr₁ hd₁
-      obtain ⟨v₂, d₂, hr₂, hd₂, hrel₁⟩ := hwl.return_target_outside hdl hl₁ hr₁ hd₁ hn
+      obtain ⟨v₂, d₂, hr₂, hd₂, hrel₁⟩ := hwl.return_target_outside hdl hl₁ hr₁ hd₁ hn hΩ₁a
       exact ⟨π, v₂, d₂, hr₂, hd₂, hrel₀.trans_types hrel₁⟩
 
 end BorrowCheck.LLBCA

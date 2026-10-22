@@ -21,9 +21,10 @@ theorem envSubtype_renameSymbols
   | nil => exact .nil
   | @cons p q ps qs hp hs ih =>
       exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
-        (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..)).2
+        (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..)).toL
         (hw p (List.mem_cons_self ..)).1
-        ((hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1)⟩
+        ((hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1)
+        (hw p (List.mem_cons_self ..)).toCS⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)))
 
 /-- The targets of an environment subtyping are well formed when the sources
@@ -41,9 +42,7 @@ theorem envSubtype_target_wellFormedV
   | @cons p q ps qs hp hs ih =>
       intro r hr
       rcases List.mem_cons.mp hr with rfl | hr
-      · exact ⟨(hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1,
-          (hp.2.wellFormedL_iff hD (hw p (List.mem_cons_self ..)).1).mp
-            (hw p (List.mem_cons_self ..)).2⟩
+      · exact (hp.2.wf_fwd hD (hw p (List.mem_cons_self ..)).toWF).toV
       · exact ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)) r hr
 
 /-- Pull back checking identities before ordinary substitution, then interpret
@@ -200,12 +199,12 @@ theorem envSubtype_instantiateWithSymbols
     simpa only [BC.Value.subst, BC.Subst.applyTy] using
       hσ (.var x) (BC.Value.WellFormed.var_iff.mpr hx)
   have hs₁ := envSubtype_subst hD B hm hbound hnamesB hvars hwf hnames hcallv
-    (fun p hp => (hw₀ p hp).toLayout) hs₀
+    (fun p hp => (hw₀ p hp).toWF) hs₀
   have hw₁ : ∀ p ∈ (substEnv σ (Ω.substSymbols η.symm)).bindings,
       p.2.WellFormedV D Δ := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact subst_wellFormedV_of_full hD hσ q.2 (hw₀ q hq)
+    exact subst_wellFormedV_of_full hσ q.2 (hw₀ q hq)
   have hs₂ := envSubtype_renameSymbols η hD hw₁ hs₁
   simpa only [instantiateEnvWithSymbols_conjugate ν σ η hη] using hs₂
 

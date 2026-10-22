@@ -29,7 +29,7 @@ private theorem expand_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (BC.Compat.wellFormedL_iff hD
       (BC.Value.compat_expandRec symbol b q.2 (hw q hq).toL (hw q hq).toLCv)
       ((hw q hq).1.expandFn symbol b)).mpr
-      (hw q hq).toL⟩
+      (hw q hq).toL, BC.Value.WellFormedCS.expandFn symbol b _ (hw q hq).toCS⟩
 
 private theorem forall_mem_set {α : Type} {P : α → Prop} {xs : List α}
     {y : α} (hy : P y) (hx : ∀ x ∈ xs, P x) (i : Nat) :

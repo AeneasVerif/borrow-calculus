@@ -52,6 +52,7 @@ theorem return_bound_pullback_namespace
     (fun hw hl => hw.compat_substSymbols hl ρ) hw
     (lookupVar_closed (namespace_bindings_closed hi ν) hl)
     (BC.Value.ClosedIn.substSymbols ν₀ hcout)
+    (lookupVar_wellFormedCS (actual_return_wellFormedCS hi ν) hl)
   rw [hfixed] at ht'
   refine ⟨τ.substSymbols ρ, ?_, ht'⟩
   have hl' := congrArg (Option.map (BC.Value.substSymbols ρ)) hl
@@ -91,22 +92,51 @@ theorem callee_subtype_namespace
     exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
       (Or.inr ⟨a, ha, hmem⟩)
   have hs₀ := hs.substSymbols_of_compatRec hD
-    (fun hw hl => hw.compat_substSymbols hl η.symm) hwv.2 hwv.1
-    (BC.Value.WellFormed.closed _ hww)
+    (fun hw hl => hw.compat_substSymbols hl η.symm) hwv.toL hwv.1
+    (BC.Value.WellFormed.closed _ hww) hwv.toCS
   have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget hcallargs
-    (hwv.substSymbols η.symm).toLayout hs₀
+    (hwv.substSymbols η.symm).toLayout (hwv.substSymbols η.symm).toCS hs₀
   simp only [Finset.image_empty] at hs₁
   have hwraw := subst_wellFormedL_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
-    _ (hwv.2.substSymbols hwv.1.toLCv η.symm)
+    _ (hwv.toL.substSymbols hwv.1.toLCv η.symm)
   have hs₂ := hs₁.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl η) hwraw
-    (subst_wellFormedV_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
+    (subst_wellFormedV_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
       _ (hwv.substSymbols η.symm)).1
     (BC.Value.WellFormed.closed _
       (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs (hww.substSymbols η.symm)))
-  rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.2,
+    (subst_wellFormedV_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
+      _ (hwv.substSymbols η.symm)).toCS
+  rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.toL,
     instantiate_value_conjugate_wellFormed σ ν η himages w hww.toL] at hs₂
   exact hs₂
+
+/-- Instantiating a callee value at well-formed (and `callable` at the `Callable`-marked
+    parameters) type arguments, with the caller's symbol namespace, keeps it well formed. -/
+theorem callee_instantiate_wellFormedV
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {τs : List BC.Value} {v : BC.Value}
+    (ν : SymbolId → SymbolId) (hν : Function.Injective ν)
+    (hD : D.WellFormed) (hwf : f_d.WellFormed D)
+    (hlen : τs.length = f_d.typeVars.length)
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hwargs : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hcallargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ)
+    (hwv : v.WellFormedV D f_d.tyVarCtx) :
+    (instantiateValueWithSymbols ν σ v).WellFormedV D Δ := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hν
+    (f_d.typeVars.foldl (fun acc a => acc ∪ (σ.applyTy a).symbols) ∅)
+  have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν := by
+    apply BC.Value.substSymbols_congr
+    intro s hmem
+    exact hη s ((mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
+      (Or.inr ⟨a, ha, hmem⟩))
+  rw [← instantiate_value_conjugate_wellFormed σ ν η himages v hwv.toL]
+  exact (subst_wellFormedV_of_full
+    (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h) _
+    (hwv.substSymbols η.symm)).substSymbols η
 
 theorem instantiate_lookupVar (Ω : BC.Env) (ν : SymbolId → SymbolId)
     (σ : BC.Subst) (x : String) :
@@ -143,6 +173,25 @@ theorem return_bottom_lookup_namespace
   | lit | var | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow
   | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | fnPtr =>
       simp only [BC.Value.substSymbols, BC.Value.isBot, Bool.false_eq_true] at hb
+
+/-- The bindings of the BC image of a simulated environment with held values are well
+    formed. -/
+theorem held_namespace_wellFormedV
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
+    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedV D Δ.toBC := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hv := (hi.core.wellFormedAndLive.bindingsWf
+    (b, v) (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))).toBC_V
+      hi.core.wellFormedAndLive.declsWf
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact hv.substSymbols ν
 
 theorem held_namespace_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
@@ -201,10 +250,10 @@ theorem store_held_result_namespace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id] at hacc₀ hwr₀
   rw [hnew] at hwr₀
-  have hldest := (envAccess_wellFormed (fun p hp => ⟨namespace_bindings_closed hinv ν p hp,
-      held_namespace_wellFormed hinv ν p hp⟩) hacc).1
+  have hldest := (envAccess_wellFormed (held_namespace_wellFormedV hinv ν) hacc).1
   have hdrop₀ := hdrop.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl ρ) hwdest hldest
+    (envAccess_wellFormed (held_namespace_wellFormedV hinv ν) hacc).toCS
   have hlτ : τ.LCv [] := by
     rw [← hto]
     exact BC.Value.ClosedIn.toLCv

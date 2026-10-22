@@ -546,8 +546,7 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       fun v hv => by simp at hv,
       fun a hca => by rw [lftDecl_tyArg]; exact Value.Callable.var rfl hca,
       fun a ha => Or.inr ha⟩
-  have hs := Forgettable.substDecl (T_d := lftDecl F) (αs := αs) (ρs := []) hD h Γ hok
-    ha.toLayout
+  have hs := Forgettable.substDeclCS (T_d := lftDecl F) (αs := αs) (ρs := []) hD h Γ hok ha
   have hαs : (αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)) = αs.map LftVar.ofOpt :=
     LftVar.map_map_ofOpt_shift 0 αs
   have hk : ∀ x, (lftDecl F).substLftVar (αs.map LftVar.ofOpt) (LftVar.mapFree g x) =

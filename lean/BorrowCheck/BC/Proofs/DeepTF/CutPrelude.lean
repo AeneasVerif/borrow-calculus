@@ -4,8 +4,8 @@
 
   * `SubtypeDTFH.toSharedH`: a regular certificate is a shared certificate of
     the same height (the deep, height-preserving `Subtype.toShared`);
-  * `DTFHComposable n`: every regular and every shared certificate of height `n`
-    composes, on either side, with any partner;
+  * `DTFHComposable n` (defined in `DeepTF/Header.lean`): every regular and every
+    shared certificate of height `n` composes, on either side, with any partner;
   * the variance-indexed composition packages (`SubtypeVDTF.Comp`,
     `SharedVDTF.Comp`) obtained from strictly smaller heights, the headers they
     build (`SubstHdrD.of_smaller`, `SubstHdrD.of_smallerS`) and the composition
@@ -186,62 +186,51 @@ end
 
 /-! ### Composition packages -/
 
-/-- Every regular and every shared certificate of height `n` composes, on
-    either side, with any partner. -/
-def DTFHComposable (D : DeclCtx) (Δ : TyVarCtx) (n : Nat) : Prop :=
-  (∀ {Γ : LftCtx} {Α : LftSet} {a b : Value},
-    SubtypeDTFH D Δ n Γ Α a b →
-    (a.WellFormedL D Δ → ∀ {c : Value}, a.Closed → c.Closed →
-      SubtypeDTF D Δ Γ Α b c → SubtypeDTF D Δ Γ Α a c) ∧
-    (b.WellFormedL D Δ → ∀ {c : Value}, c.Closed → b.Closed →
-      SubtypeDTF D Δ Γ Α c a → SubtypeDTF D Δ Γ Α c b)) ∧
-  (∀ {Γ : LftCtx} {a b : Value},
-    SharedDTFH D Δ n Γ a b →
-    (a.WellFormedL D Δ → ∀ {c : Value}, a.Closed → c.Closed →
-      SharedDTF D Δ Γ b c → SharedDTF D Δ Γ a c) ∧
-    (b.WellFormedL D Δ → ∀ {c : Value}, c.Closed → b.Closed →
-      SharedDTF D Δ Γ c a → SharedDTF D Δ Γ c b))
-
 private theorem SubtypeVDTFH.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (ih : ∀ m < n, DTFHComposable D Δ m)
     {Γ : LftCtx} {q : Variance} {a b : Value}
     (h : SubtypeVDTFH D Δ k Γ q a b) (hk : k < n)
-    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) :
+    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
+    (hcsa : a.WellFormedCS D Δ) (hcsb : b.WellFormedCS D Δ) :
     SubtypeVDTF.Comp D Δ Γ q a b := by
   cases h with
   | covariant h =>
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro hq Γ' Α z hΓ hla hlz hbz
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).1 hwa hla hlz hbz
-    · intro hq Γ' Α w hΓ hlw hlb hwa'
+    · intro hq Γ' Α w hΓ hlw hlb hwa' hcs
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwb hlw hlb hwa'
     · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
+      exfalso
+      exact Variance.contravariant_not_le_covariant hq
     · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
+      exfalso
+      exact Variance.contravariant_not_le_covariant hq
   | contravariant h =>
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
+      exfalso
+      exact Variance.covariant_not_le_contravariant hq
     · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
+      exfalso
+      exact Variance.covariant_not_le_contravariant hq
     · intro hq Γ' Α z hΓ hlb hlz haz
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).1 hwb hlb hlz haz
-    · intro hq Γ' Α w hΓ hlw hla hwb'
+    · intro hq Γ' Α w hΓ hlw hla hwb' hcs
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwa hlw hla hwb'
   | invariant h h' =>
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro hq Γ' Α z hΓ hla hlz hbz
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).1 hwa hla hlz hbz
-    · intro hq Γ' Α w hΓ hlw hlb hwa'
+    · intro hq Γ' Α w hΓ hlw hlb hwa' hcs
       exact ((ih _ (by omega)).1 (h.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwb hlw hlb hwa'
     · intro hq Γ' Α z hΓ hlb hlz haz
       exact ((ih _ (by omega)).1 (h'.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).1 hwb hlb hlz haz
-    · intro hq Γ' Α w hΓ hlw hla hwb'
+    · intro hq Γ' Α w hΓ hlw hla hwb' hcs
       exact ((ih _ (by omega)).1 (h'.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwa hlw hla hwb'
 
 private theorem SharedVDTFH.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
-    {n k : Nat} (ih : ∀ m < n, DTFHComposable D Δ m)
+    {n k : Nat} (ih : ∀ m < n, DTFHComposableS D Δ m)
     {Γ : LftCtx} {q : Variance} {a b : Value}
     (h : SharedVDTFH D Δ k Γ q a b) (hk : k < n)
     (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) :
@@ -250,9 +239,9 @@ private theorem SharedVDTFH.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
   | covariant h =>
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro hq Γ' z hΓ hla hlz hbz
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).1 hwa hla hlz hbz
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).1 hwa hla hlz hbz
     · intro hq Γ' w hΓ hlw hlb hwa'
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).2 hwb hlw hlb hwa'
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).2 hwb hlw hlb hwa'
     · intro hq
       exact False.elim (Variance.contravariant_not_le_covariant hq)
     · intro hq
@@ -264,19 +253,19 @@ private theorem SharedVDTFH.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     · intro hq
       exact False.elim (Variance.covariant_not_le_contravariant hq)
     · intro hq Γ' z hΓ hlb hlz haz
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).1 hwb hlb hlz haz
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).1 hwb hlb hlz haz
     · intro hq Γ' w hΓ hlw hla hwb'
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).2 hwa hlw hla hwb'
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).2 hwa hlw hla hwb'
   | invariant h h' =>
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro hq Γ' z hΓ hla hlz hbz
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).1 hwa hla hlz hbz
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).1 hwa hla hlz hbz
     · intro hq Γ' w hΓ hlw hlb hwa'
-      exact ((ih _ (by omega)).2 (h.transport (Nat.le_refl _) hΓ)).2 hwb hlw hlb hwa'
+      exact ((ih _ (by omega)) (h.transport (Nat.le_refl _) hΓ)).2 hwb hlw hlb hwa'
     · intro hq Γ' z hΓ hlb hlz haz
-      exact ((ih _ (by omega)).2 (h'.transport (Nat.le_refl _) hΓ)).1 hwb hlb hlz haz
+      exact ((ih _ (by omega)) (h'.transport (Nat.le_refl _) hΓ)).1 hwb hlb hlz haz
     · intro hq Γ' w hΓ hlw hla hwb'
-      exact ((ih _ (by omega)).2 (h'.transport (Nat.le_refl _) hΓ)).2 hwa hlw hla hwb'
+      exact ((ih _ (by omega)) (h'.transport (Nat.le_refl _) hΓ)).2 hwa hlw hla hwb'
 
 /-- A regular premise of smaller height gives the shared composition package. -/
 private theorem SubtypeVDTFH.scomp_of_smaller {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -286,83 +275,7 @@ private theorem SubtypeVDTFH.scomp_of_smaller {D : DeclCtx} (hD : D.WellFormed) 
     (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) (hca : a.Closed := by lcv_close)
     (hcb : b.Closed := by lcv_close) :
     SharedVDTF.Comp D Δ Γ q a b :=
-  (h.toSharedH hD hwa hwb).comp_of_smaller ih hk hwa hwb
-
-private theorem SubtypeVDTFH.compX_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
-    {n k : Nat} (ih : ∀ m < n, DTFHComposable D Δ m)
-    {Γ : LftCtx} {q : Variance} {a b : Value}
-    (h : SubtypeVDTFH D Δ k Γ q a b) (hk : k < n)
-    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) :
-    SubtypeVDTF.CompX D Δ Γ q a b := by
-  cases h with
-  | covariant h =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq Γ' Α z Z hΓ hA hla hlz hbz
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.1 hA.2.2 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).1 hwa hla hlz hbz
-    · intro hq Γ' Α w Z hΓ hA hlw hlb hwa'
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.1 hA.2.2 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).2 hwb hlw hlb hwa'
-    · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
-    · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
-  | contravariant h =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
-    · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
-    · intro hq Γ' Α z Z hΓ hA hlb hlz haz
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.2 hA.2.1 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).1 hwb hlb hlz haz
-    · intro hq Γ' Α w Z hΓ hA hlw hla hwb'
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.2 hA.2.1 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).2 hwa hlw hla hwb'
-  | invariant h h' =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq Γ' Α z Z hΓ hA hla hlz hbz
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.1 hA.2.2 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).1 hwa hla hlz hbz
-    · intro hq Γ' Α w Z hΓ hA hlw hlb hwa'
-      exact ((ih _ (by omega)).1 ((h.transportX hΓ hA.1 hA.2.1 hA.2.2 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).2 hwb hlw hlb hwa'
-    · intro hq Γ' Α z Z hΓ hA hlb hlz haz
-      exact ((ih _ (by omega)).1 ((h'.transportX hΓ hA.1 hA.2.2 hA.2.1 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).1 hwb hlb hlz haz
-    · intro hq Γ' Α w Z hΓ hA hlw hla hwb'
-      exact ((ih _ (by omega)).1 ((h'.transportX hΓ hA.1 hA.2.2 hA.2.1 LftSet.lifetimes_empty).retarget AlphaRetarget.empty)).2 hwa hlw hla hwb'
-
-private theorem SharedVDTFH.compX_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
-    {n k : Nat} (ih : ∀ m < n, DTFHComposable D Δ m)
-    {Γ : LftCtx} {q : Variance} {a b : Value}
-    (h : SharedVDTFH D Δ k Γ q a b) (hk : k < n)
-    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) :
-    SharedVDTF.CompX D Δ Γ q a b := by
-  cases h with
-  | covariant h =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq Γ' z Z hΓ hA hla hlz hbz
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.1 hA.2.2)).1 hwa hla hlz hbz
-    · intro hq Γ' w Z hΓ hA hlw hlb hwa'
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.1 hA.2.2)).2 hwb hlw hlb hwa'
-    · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
-    · intro hq
-      exact False.elim (Variance.contravariant_not_le_covariant hq)
-  | contravariant h =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
-    · intro hq
-      exact False.elim (Variance.covariant_not_le_contravariant hq)
-    · intro hq Γ' z Z hΓ hA hlb hlz haz
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.2 hA.2.1)).1 hwb hlb hlz haz
-    · intro hq Γ' w Z hΓ hA hlw hla hwb'
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.2 hA.2.1)).2 hwa hlw hla hwb'
-  | invariant h h' =>
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro hq Γ' z Z hΓ hA hla hlz hbz
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.1 hA.2.2)).1 hwa hla hlz hbz
-    · intro hq Γ' w Z hΓ hA hlw hlb hwa'
-      exact ((ih _ (by omega)).2 (h.transportX hΓ hA.1 hA.2.1 hA.2.2)).2 hwb hlw hlb hwa'
-    · intro hq Γ' z Z hΓ hA hlb hlz haz
-      exact ((ih _ (by omega)).2 (h'.transportX hΓ hA.1 hA.2.2 hA.2.1)).1 hwb hlb hlz haz
-    · intro hq Γ' w Z hΓ hA hlw hla hwb'
-      exact ((ih _ (by omega)).2 (h'.transportX hΓ hA.1 hA.2.2 hA.2.1)).2 hwa hlw hla hwb'
+  (h.toSharedH hD hwa hwb).comp_of_smaller (fun m hm => (ih m hm).2) hk hwa hwb
 
 /-- A regular premise of smaller height gives the shared composition package, in
     weakenings except on avoided lifetimes. -/
@@ -373,7 +286,7 @@ private theorem SubtypeVDTFH.scompX_of_smaller {D : DeclCtx} (hD : D.WellFormed)
     (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) (hca : a.Closed := by lcv_close)
     (hcb : b.Closed := by lcv_close) :
     SharedVDTF.CompX D Δ Γ q a b :=
-  (h.toSharedH hD hwa hwb).compX_of_smaller ih hk hwa hwb
+  (h.toSharedH hD hwa hwb).compX_of_smaller (fun m hm => (ih m hm).2) hk hwa hwb
 
 theorem SubtypeVDTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (h : SubtypeVDTF D Δ Γ p a b)
@@ -455,28 +368,18 @@ private theorem SubstHdrD.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
       τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
-    SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => true) := by
+    SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => true) (fun _ => true) := by
   have ht : ∀ j (hj : j < τs.length),
       SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).erase
   have hok := SubtypeDTF.adt_args_wf hD hd hw hlenα hα hlenτ ht hcall
-  have hc : ∀ j (hj : j < τs.length),
-      SubtypeVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
-    fun j hj => (hτ j hj).compX_of_smaller ih hk
-      (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
-  have hs : ∀ j (hj : j < τs.length),
-      SharedVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
-    fun j hj => (hτ j hj).scompX_of_smaller hD ih hk
-      (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
-  exact SubstHdrD.ofPositional (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
-    hok hlenα hα hlenτ hcall hwτ hwτ' (fun j hj _ => ht j hj)
-    (fun j hj => ((hτ j hj).toSharedH hD (hok.args _ (List.getElem_mem hj))
-      (hok.args' _ (List.getElem_mem (by omega)))).erase)
-    (fun j hj _ => (hc j hj).2.1) (fun j hj _ => (hc j hj).2.2.2)
-    (fun j hj _ => (hc j hj).1) (fun j hj _ => (hc j hj).2.2.1)
-    hs
+  exact SubstHdrD.ofPositionalH (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
+    hok hlenα hα hlenτ hcall hwτ hwτ' (fun _ _ _ => rfl) (fun m hm => (ih m hm).2)
+    (fun _ m hm => (ih m hm).1) (fun j hj _ => ⟨k, hk, hτ j hj⟩)
+    (fun j hj _ => ⟨k, hk, (hτ j hj).toSharedH hD (hok.args _ (List.getElem_mem hj))
+      (hok.args' _ (List.getElem_mem (by omega)))⟩)
 
-theorem SubtypeDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
+theorem SubtypeDTF.adt_comp_of_smaller {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx}
     {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposable D Δ m)
     (hk : k < n) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -506,15 +409,17 @@ theorem SubtypeDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     have ht := (hz.substDeclTrans hD hdr hΓ hf).2.2.1 Variance.le_refl he₁.symm
       (by rw [he₀]; exact hla) hlz
     simpa only [he₀] using ht
-  · intro hq Γ' Α w hΓ hlw hlb hw'
+  · intro hq Γ' Α w hΓ hlw hlb hw' hcs
     have hdr := SubstHdrD.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
     have ht := (hw'.substDeclTrans hD hdr hΓ hf).1 Variance.le_refl he₀.symm hlw
       (by rw [he₁]; exact hlb)
     simpa only [he₁] using ht
   · intro hq
-    exact False.elim (Variance.contravariant_not_le_covariant hq)
+    exfalso
+    exact Variance.contravariant_not_le_covariant hq
   · intro hq
-    exact False.elim (Variance.contravariant_not_le_covariant hq)
+    exfalso
+    exact Variance.contravariant_not_le_covariant hq
 
 
 /-! ### Shared ADT helpers -/
@@ -596,7 +501,7 @@ theorem SharedDTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
 /-- The shared header built from the premises of `SharedSubtype-Adt` at a
     smaller height. -/
 private theorem SubstHdrD.of_smallerS {D : DeclCtx} {Δ : TyVarCtx}
-    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposable D Δ m)
+    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposableS D Δ m)
     (hk : k < n) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
@@ -609,20 +514,15 @@ private theorem SubstHdrD.of_smallerS {D : DeclCtx} {Δ : TyVarCtx}
       τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
-    SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => false) := by
+    SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => false) (fun _ => true) := by
   have hok := SharedDTF.adt_args_wf hD hd hw hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hcall
-  have hs : ∀ j (hj : j < τs.length),
-      SharedVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
-    fun j hj => (hτ j hj).compX_of_smaller ih hk
-      (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
-  exact SubstHdrD.ofPositional (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
-    hok hlenα hα hlenτ hcall hwτ hwτ' (fun _ _ hG => Bool.noConfusion hG) (fun j hj => (hτ j hj).erase)
-    (fun _ _ hG => Bool.noConfusion hG) (fun _ _ hG => Bool.noConfusion hG)
-    (fun _ _ hG => Bool.noConfusion hG) (fun _ _ hG => Bool.noConfusion hG)
-    hs
+  exact SubstHdrD.ofPositionalH (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
+    hok hlenα hα hlenτ hcall hwτ hwτ' (fun _ _ hG => Bool.noConfusion hG) ih
+    (fun ⟨_, _, hG⟩ => Bool.noConfusion hG) (fun _ _ hG => Bool.noConfusion hG)
+    (fun j hj _ => ⟨k, hk, hτ j hj⟩)
 
 theorem SharedDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
-    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposable D Δ m)
+    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposableS D Δ m)
     (hk : k < n) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
@@ -638,8 +538,8 @@ theorem SharedDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
   simp only [List.length_map] at hnα
-  have hf : WfDeclTyS D .covariant T_d (T_d.headerTemplate T) :=
-    ⟨(TypeDecl.headerTemplate_wf hd).shared_mono⟩
+  have hf : WfDeclTyS D (fun _ => true) .covariant T_d (T_d.headerTemplate T) :=
+    ⟨(TypeDecl.headerTemplate_wf hd).shared_mono, fun _ _ _ => rfl⟩
   have he₀ := TypeDecl.headerTemplate_subst (T := T)
     (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1 hnα.symm hnτ.symm
   have hnα' : αs'.length = T_d.lifetimes.length := by omega

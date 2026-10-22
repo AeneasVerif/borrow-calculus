@@ -812,35 +812,29 @@ def accessHead : Value → Value
 
 private theorem accessHead_subtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {kind : Nat} {v : Value}
-    (hw : v.WellFormedL D Δ) (hcl : v.LCv []) (hr : accessReady kind Γ v) :
+    (hw : v.WellFormed D Δ) (hr : accessReady kind Γ v) :
     SharedSubtype D Δ Γ v (accessHead v) := by
+  have hcl : v.LCv [] := Value.ClosedIn.toLCvIn v [] hw.closed
   cases v with
   | mutLoan α v =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
       simp only [accessReady, LftVar.toFree?_monadLift] at hr
       exact .mutLoanDeadLeft rfl rfl hr.1
-        (accessHead_subtype (Value.WellFormedL.mutLoan_iff.mp hw) hcl.2 hr.2)
+        (accessHead_subtype (Value.WellFormed.mutLoan_iff.mp hw).1 hr.2)
   | shrLoan α v =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
       exact .shrLoanLeft rfl rfl
-        (accessHead_subtype (Value.WellFormedL.shrLoan_iff.mp hw) hcl.2 hr)
+        (accessHead_subtype (Value.WellFormed.shrLoan_iff.mp hw).1 hr)
   | resLoan α p c β f =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
       obtain ⟨b, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.2.2.2.1
       simp only [accessReady, LftVar.toFree?_monadLift] at hr
-      have hw := Value.WellFormedL.resLoan_iff.mp hw
-      /- GAMMA-TODO(S23-Lworld-annot-wf): SharedSubtype-ReservedLoan now asks `well_formed`
-         of the target promise (here the source promise `p`); `accessHead_subtype` and the
-         `*_source_viewRec` lemmas only know the layout (`WellFormedL`) of the source. Fix:
-         carry the `well_formed` of the stored annotations alongside `WellFormedL` (callers in
-         `SharedAccessPreparation` carry `WellFormedV`; the annotations are those of the LLBCα
-         value, `well_formed` by its invariant). -/
-      have hwp : p.WellFormed D Δ := by sorry
+      have hw := Value.WellFormed.resLoan_iff.mp hw
       exact .transRule
-        (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hwp (.refl rfl)
-          (.refl rfl))
+        (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hw.2.2.1
+          (.refl rfl) (.refl rfl))
         (.transRule (.resLoanActivate rfl rfl .empty hw.1 (hw.1.symm.trans hw.2.1))
-          (.mutLoanDeadLeft rfl rfl hr.1 (accessHead_subtype hw.2.2.2.2 hcl.2.2.2.2 hr.2)))
+          (.mutLoanDeadLeft rfl rfl hr.1 (accessHead_subtype hw.2.2.2.2.1 hr.2)))
   | resBorrow α p β f =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
       obtain ⟨b, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.2.2.1
@@ -961,9 +955,9 @@ private theorem SharedSubtype.accessFields_compare
   cases heq
   exact ⟨hge, hfields⟩
 
-theorem SharedSubtype.box_source_viewRec
+theorem SharedSubtype.box_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hw : source.WellFormedL D Δ) (hcl : source.LCv [])
+    (hw : source.WellFormed D Δ)
     (h : SharedSubtype D Δ Γ source (.box target)) :
     ∃ c, accessHead source = .box c ∧ SharedSubtype D Δ Γ source (.box c) ∧
       SharedSubtype D Δ Γ c target := by
@@ -973,18 +967,11 @@ theorem SharedSubtype.box_source_viewRec
     rw [← accessHead_fields hr 0, he]
     rfl
   have hs := (h.accessFields_compare ha rfl).2
-  exact ⟨c, he, he ▸ accessHead_subtype hw hcl hr, hs.get (i := 0) (by simp) (by simp)⟩
+  exact ⟨c, he, he ▸ accessHead_subtype hw hr, hs.get (i := 0) (by simp) (by simp)⟩
 
-theorem SharedSubtype.box_source_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.box target)) :
-    ∃ c, accessHead source = .box c ∧ SharedSubtype D Δ Γ source (.box c) ∧
-      SharedSubtype D Δ Γ c target :=
-  h.box_source_viewRec hw.toL (Value.ClosedIn.toLCvIn source [] (hw.closed))
-
-theorem SharedSubtype.tuple_source_viewRec
+theorem SharedSubtype.tuple_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value} {target : List Value}
-    (hw : source.WellFormedL D Δ) (hcl : source.LCv [])
+    (hw : source.WellFormed D Δ)
     (h : SharedSubtype D Δ Γ source (.tuple target)) :
     ∃ fs, accessHead source = .tuple fs ∧ SharedSubtype D Δ Γ source (.tuple fs) ∧
       List.Forall₂ (SharedSubtype D Δ Γ) fs target := by
@@ -993,18 +980,11 @@ theorem SharedSubtype.tuple_source_viewRec
   have ha : accessFields 1 Γ source = some (none, fs) := by
     rw [← accessHead_fields hr 1, he]
     rfl
-  exact ⟨fs, he, he ▸ accessHead_subtype hw hcl hr, (h.accessFields_compare ha rfl).2⟩
+  exact ⟨fs, he, he ▸ accessHead_subtype hw hr, (h.accessFields_compare ha rfl).2⟩
 
-theorem SharedSubtype.tuple_source_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value} {target : List Value}
-    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.tuple target)) :
-    ∃ fs, accessHead source = .tuple fs ∧ SharedSubtype D Δ Γ source (.tuple fs) ∧
-      List.Forall₂ (SharedSubtype D Δ Γ) fs target :=
-  h.tuple_source_viewRec hw.toL (Value.ClosedIn.toLCvIn source [] (hw.closed))
-
-theorem SharedSubtype.mutBorrow_source_viewRec
+theorem SharedSubtype.mutBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
-    (hw : source.WellFormedL D Δ) (hcl : source.LCv []) (hl : LftLive Γ β)
+    (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some (.free β)) promise target)) :
     ∃ (α : Lifetime) (p c : Value), accessHead source = .mutBorrow (some (.free α)) p c ∧
       SharedSubtype D Δ Γ source (.mutBorrow (some (.free α)) p c) ∧
@@ -1015,7 +995,7 @@ theorem SharedSubtype.mutBorrow_source_viewRec
   have hr := h.accessReady_back 2 ⟨rfl, hdβ⟩
   obtain ⟨α, p, c, he, hdα⟩ := accessHead_form hr
   have hn : SharedSubtype D Δ Γ source (.mutBorrow (some (.free α)) p c) :=
-    he ▸ accessHead_subtype hw hcl hr
+    he ▸ accessHead_subtype hw hr
   have ha : accessFields 2 Γ source = some (some α, [c]) := by
     rw [← accessHead_fields hr 2, he]
     simp only [accessFields, ↓reduceIte, LftVar.toFree?, hdα, ↓reduceIte]
@@ -1030,19 +1010,9 @@ theorem SharedSubtype.mutBorrow_source_viewRec
   subst hp₀
   exact ⟨α, p, c, he, hn, hge, hpromise, hfields.get (i := 0) (by simp) (by simp)⟩
 
-theorem SharedSubtype.mutBorrow_source_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
-    (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
-    (h : SharedSubtype D Δ Γ source (.mutBorrow (some (.free β)) promise target)) :
-    ∃ (α : Lifetime) (p c : Value), accessHead source = .mutBorrow (some (.free α)) p c ∧
-      SharedSubtype D Δ Γ source (.mutBorrow (some (.free α)) p c) ∧
-      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ promise p ∧
-      SharedSubtype D Δ Γ c target :=
-  h.mutBorrow_source_viewRec hw.toL (Value.ClosedIn.toLCvIn source [] (hw.closed)) hl
-
-theorem SharedSubtype.shrBorrow_source_viewRec
+theorem SharedSubtype.shrBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}
-    (hw : source.WellFormedL D Δ) (hcl : source.LCv []) (hl : LftLive Γ β)
+    (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
     (h : SharedSubtype D Δ Γ source (.shrBorrow (some (.free β)) target)) :
     ∃ (α : Lifetime) (c : Value), accessHead source = .shrBorrow (some (.free α)) c ∧
       SharedSubtype D Δ Γ source (.shrBorrow (some (.free α)) c) ∧
@@ -1057,17 +1027,8 @@ theorem SharedSubtype.shrBorrow_source_viewRec
       some (some β, [target]) := by
     simp only [accessFields, ↓reduceIte, LftVar.toFree?, hdβ, ↓reduceIte]
   obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
-  exact ⟨α, c, he, he ▸ accessHead_subtype hw hcl hr, hge,
+  exact ⟨α, c, he, he ▸ accessHead_subtype hw hr, hge,
     hfields.get (i := 0) (by simp) (by simp)⟩
-
-theorem SharedSubtype.shrBorrow_source_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}
-    (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
-    (h : SharedSubtype D Δ Γ source (.shrBorrow (some (.free β)) target)) :
-    ∃ (α : Lifetime) (c : Value), accessHead source = .shrBorrow (some (.free α)) c ∧
-      SharedSubtype D Δ Γ source (.shrBorrow (some (.free α)) c) ∧
-      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ c target :=
-  h.shrBorrow_source_viewRec hw.toL (Value.ClosedIn.toLCvIn source [] (hw.closed)) hl
 
 theorem Value.accessHead_LC {A : List Nat} {v : Value}
     (h : v.ClosedIn A) : (accessHead v).ClosedIn A := by

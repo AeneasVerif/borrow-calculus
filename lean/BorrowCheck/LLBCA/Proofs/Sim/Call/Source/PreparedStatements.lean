@@ -43,12 +43,11 @@ theorem Value.LayoutEquivalent.allValidLifetimes
     {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (Γ : LftCtx) : v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ :=
   LLBCA.BC.Value.LayoutEquivalent.allValid_iff h Γ
 
-/-- Endability transfers along a layout equivalence whose source is
-    well-formed outside its layout annotations and whose target is only recursively well-formed. -/
+/-- Endability transfers along a layout equivalence between well-formed types. -/
 theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) :
     ∀ {Δ : TyVarCtx} {Γ : LftCtx},
-      v.WellFormedV D Δ → w.WellFormedL D Δ →
+      v.WellFormedV D Δ → w.WellFormedV D Δ →
       v.Endable D Δ Γ → w.Endable D Δ Γ := by
   induction h with
   | refl he =>
@@ -59,7 +58,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.tuple_iff.mp hv
-      have hw' := Value.WellFormedL.tuple_iff.mp hw
+      have hw' := Value.WellFormedV.tuple_iff.mp hw
       have he' := Value.Endable_tuple.mp he
       refine Value.Endable_tuple.mpr fun τ hτ => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
@@ -69,13 +68,13 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.mutBorrow_iff.mp hv
-      have hw' := Value.WellFormedL.mutBorrow_iff.mp hw
+      have hw' := Value.WellFormedV.mutBorrow_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2.2.2
       have hps := hp.subtypeV hD Δ Γ ∅ hv'.2.1 hw'.2.1
-      have hcs := hc.subtypeV hD Δ Γ ∅ hv'.2.2.1 hw'.2.2
+      have hcs := hc.subtypeV hD Δ Γ ∅ hv'.2.2.1 hw'.2.2.1
       have he' := Value.Endable_mutBorrow.mp he
       exact Value.Endable_mutBorrow.mpr ⟨fun hd => hcs.2.trans ((he'.1 hd).trans hps.1),
-        ihc hv'.2.2.1 hw'.2.2 he'.2⟩
+        ihc hv'.2.2.1 hw'.2.2.1 he'.2⟩
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
       intro Δ Γ hv hw he
@@ -87,23 +86,23 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       have hv' := Value.WellFormedV.mutLoan_iff.mp hv
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2
       exact Value.Endable_mutLoan.mpr
-        (ih hv'.1 (Value.WellFormedL.mutLoan_iff.mp hw) (Value.Endable_mutLoan.mp he))
+        (ih hv'.1 (Value.WellFormedV.mutLoan_iff.mp hw).1 (Value.Endable_mutLoan.mp he))
   | shrLoan hv hw h ih =>
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.shrLoan_iff.mp hv
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2
       exact Value.Endable_shrLoan.mpr
-        (ih hv'.1 (Value.WellFormedL.shrLoan_iff.mp hw) (Value.Endable_shrLoan.mp he))
+        (ih hv'.1 (Value.WellFormedV.shrLoan_iff.mp hw).1 (Value.Endable_shrLoan.mp he))
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.resBorrow_iff.mp hv
-      have hw' := Value.WellFormedL.resBorrow_iff.mp hw
+      have hw' := Value.WellFormedV.resBorrow_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2.2.2.1
       obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2.2.2.2
       have hps := hp.subtypeV hD Δ Γ ∅ hv'.2.1 hw'.2.1
-      have hfs := hf.subtypeV hD Δ Γ ∅ hv'.2.2.1 hw'.2.2
+      have hfs := hf.subtypeV hD Δ Γ ∅ hv'.2.2.1 hw'.2.2.1
       have he' := Value.Endable_resBorrow.mp he
       exact Value.Endable_resBorrow.mpr ⟨ihp hv'.2.1 hw'.2.1 he'.1,
         fun hd => hps.2.trans ((he'.2 hd).trans hfs.1)⟩
@@ -111,7 +110,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.resLoan_iff.mp hv
-      have hw' := Value.WellFormedL.resLoan_iff.mp hw
+      have hw' := Value.WellFormedV.resLoan_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2.2.2.2.2.1
       obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hv'.2.2.2.2.2.2
       have hmb : LayoutEquivalent D (.mutBorrow (LftVar.ofOpt a) p c)
@@ -119,26 +118,26 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
         .mutBorrow rfl rfl hp hc
       have hvm : WellFormedV D Δ (.mutBorrow (LftVar.ofOpt a) p c) :=
         Value.WellFormedV.mutBorrow_iff.mpr ⟨hv'.1, hv'.2.2.1, hv'.2.2.2.1, hv'.2.2.2.2.2.1⟩
-      have hwm : WellFormedL D Δ (.mutBorrow (LftVar.ofOpt a) p' c') :=
-        Value.WellFormedL.mutBorrow_iff.mpr ⟨hw'.1, hw'.2.2.1, hw'.2.2.2.1⟩
+      have hwm : WellFormedV D Δ (.mutBorrow (LftVar.ofOpt a) p' c') :=
+        Value.WellFormedV.mutBorrow_iff.mpr ⟨hw'.1, hw'.2.2.1, hw'.2.2.2.1, hv'.2.2.2.2.2.1⟩
       have hb : LayoutEquivalent D (.bot (.mutBorrow (LftVar.ofOpt a) p c))
           (.bot (.mutBorrow (LftVar.ofOpt a) p' c')) :=
         .bot rfl rfl ((hmb.subtypeV hD Δ .empty ∅ hvm hwm).1.toCompatRec hD hvm.toL)
       have hms := hmb.subtypeV hD Δ Γ ∅ hvm hwm
       have hvb : WellFormedV D Δ (.bot (.mutBorrow (LftVar.ofOpt a) p c)) :=
         Value.WellFormedV.bot_iff.mpr hvm
-      have hwb : WellFormedL D Δ (.bot (.mutBorrow (LftVar.ofOpt a) p' c')) :=
-        Value.WellFormedL.bot_iff.mpr hwm
+      have hwb : WellFormedV D Δ (.bot (.mutBorrow (LftVar.ofOpt a) p' c')) :=
+        Value.WellFormedV.bot_iff.mpr hwm
       have hbs := hb.subtypeV hD Δ Γ ∅ hvb hwb
       have he' := Value.Endable_resLoan.mp he
       exact Value.Endable_resLoan.mpr ⟨ihc hv'.2.2.2.1 hw'.2.2.2.1 he'.1,
-        ihf hv'.2.2.2.2.1 hw'.2.2.2.2 he'.2.1,
+        ihf hv'.2.2.2.2.1 hw'.2.2.2.2.1 he'.2.1,
         fun hd => hms.2.trans ((he'.2.2 hd).trans hbs.1)⟩
   | box hv hw h ih =>
       subst hv; subst hw
       intro Δ Γ hv hw he
       exact Value.Endable_box.mpr (ih (Value.WellFormedV.box_iff.mp hv)
-        (Value.WellFormedL.box_iff.mp hw) (Value.Endable_box.mp he))
+        (Value.WellFormedV.box_iff.mp hw) (Value.Endable_box.mp he))
   | @adt v w T T_d αs vs ws hv hw hd hlen hs ih =>
       subst hv; subst hw
       intro Δ Γ hv hw he
@@ -150,7 +149,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       · simp only [hp, ↓reduceIte] at he ⊢
         exact (LayoutEquivalent.adt rfl rfl hd hlen hs).forgettableV hD hv hw he
       · simp only [hp, ↓reduceIte] at he ⊢
-        have hw' := (Value.WellFormedL.adt_iff.mp hw).2
+        have hw' := (Value.WellFormedV.adt_iff.mp hw).2.1
         intro j hj hf
         exact ih j (by omega) (hadt.2.1 _ (List.getElem_mem (by omega)))
           (hw' _ (List.getElem_mem hj)) (he j (by omega) hf)
@@ -158,7 +157,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := WellFormedV.cons_iff.mp hv
-      have hw' := WellFormedL.cons_iff.mp hw
+      have hw' := WellFormedV.cons_iff.mp hw
       have he' := Value.Endable_cons.mp he
       refine Value.Endable_cons.mpr fun υ hυ => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
@@ -172,7 +171,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
       subst hv; subst hw
       intro Δ Γ hv hw he
       have hv' := Value.WellFormedV.ifThenElse_iff.mp hv
-      have hw' := Value.WellFormedL.ifThenElse_iff.mp hw
+      have hw' := Value.WellFormedV.ifThenElse_iff.mp hw
       have he' := Value.Endable_ifThenElse.mp he
       exact Value.Endable_ifThenElse.mpr ⟨iha hv'.2.1 hw'.2.1 he'.1, ihb hv'.2.2 hw'.2.2 he'.2⟩
   | fnPtr hv hw hlen hs h ihs ih =>
@@ -184,13 +183,13 @@ theorem Value.LayoutEquivalent.endable {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {Γ : LftCtx}
     (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) (he : v.Endable D Δ Γ) :
     w.Endable D Δ Γ :=
-  h.endableRec hD hv.toV hw.toL he
+  h.endableRec hD hv.toV hw.toV he
 
 theorem Env.LayoutEquivalent.endable
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedL D Δ)
+    (hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ)
     (he : BC.Endable D Δ Γ Ω) : BC.Endable D Δ Γ Ω' := by
   unfold LayoutEquivalent BC.Endable at *
   generalize Ω.bindings = ps, Ω'.bindings = qs at *
@@ -875,13 +874,13 @@ theorem env_wellFormed_substSymbols
   exact (hw q hq).substSymbols ρ
 
 theorem env_wellFormed_subst
-    {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ω : BC.Env} {σ : BC.Subst} (hD : D.WellFormed)
+    {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ω : BC.Env} {σ : BC.Subst}
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ → (v.subst σ).WellFormed D Δ')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     ∀ p ∈ (substEnv σ Ω).bindings, p.2.WellFormedV D Δ' := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact LLBCA.Call.subst_wellFormedV_of_full hD hσ q.2 (hw q hq)
+  exact LLBCA.Call.subst_wellFormedV_of_full hσ q.2 (hw q hq)
 
 /-- Instantiating a symbol-free type by a symbol-free substitution yields a
     symbol-free type. -/
@@ -912,12 +911,12 @@ theorem compat_instantiateRenamed
     BC.Compat D (instantiateValueWithSymbols ν σ (v.substSymbols ρ))
       (instantiateValueWithSymbols ν σ (w.substSymbols ρ)) := by
   let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  have hcθ := hc.substSymbolsRec hv.2 hw.2 hv.1.toLCv hw.1.toLCv θ
+  have hcθ := hc.substSymbolsRec hv.toL hw.toL hv.1.toLCv hw.1.toLCv θ
   have hcσ := compat_subst_wfl (σ := σ) hD (substClosed_of_wellFormed hσ)
     (hv.substSymbols θ).toL (hw.substSymbols θ).toL hcθ
-  have hvσ := subst_wellFormedV_of_full hD hσ _ (hv.substSymbols θ)
-  have hwσ := subst_wellFormedV_of_full hD hσ _ (hw.substSymbols θ)
-  have hcη := hcσ.substSymbolsRec hvσ.2 hwσ.2 hvσ.1.toLCv hwσ.1.toLCv η
+  have hvσ := subst_wellFormedV_of_full hσ _ (hv.substSymbols θ)
+  have hwσ := subst_wellFormedV_of_full hσ _ (hw.substSymbols θ)
+  have hcη := hcσ.substSymbolsRec hvσ.toL hwσ.toL hvσ.1.toLCv hwσ.1.toLCv η
   have hconj (v : BC.Value) :
       ((v.substSymbols θ).subst σ).substSymbols η =
         instantiateValueWithSymbols ν σ (v.substSymbols ρ) := by

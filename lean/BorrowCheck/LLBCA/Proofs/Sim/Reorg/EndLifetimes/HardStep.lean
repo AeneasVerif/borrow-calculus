@@ -1322,7 +1322,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           simp only [Value.toBC]
           exact .refl rfl
     have hvUp : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC v'_c.toBC :=
-      Value.write_subtype_forward hreadInner hwriteInner hcmlUp
+      Value.write_subtype_forward hreadInner hwriteInner hcmlUp hvWf.annotationsWf
     have hcoreBC := Value.sharedCore_toBC hD hvWf
     have hcoreWf : BC.Value.WellFormed D Δ.toBC (v.sharedCore D) :=
       (hvWf.weak hD).sharedCore_wf hD
@@ -1385,8 +1385,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       intro Α inside hf
       exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
         rfl
-        (BC.Subtype.forgettable_leftRec hD hcmbWf.toBC
-          hcmbWf.toBC_closed
+        (BC.Subtype.forgettable_leftRecCS hD hcmbWf.toBC
+          hcmbWf.toBC_closed ((hcmbWf.weak hD).toBC_CS)
           hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
     have hlocal :=
       hwrite_b.endWrite_preserves hD

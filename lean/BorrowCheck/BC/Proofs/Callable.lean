@@ -16,7 +16,8 @@ public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.EndContext
-public import BorrowCheck.BC.Proofs.HR.TrivEq
+public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.Moveable
 

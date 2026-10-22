@@ -1870,7 +1870,8 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
       have hw := h rfl
       simpa only [BC.Value.substLifetimes, List.map_map, Function.comp_def, Value.toBC_substLifetimes_eq] using
-        (show (BC.Value.substLifetimes σ (BC.Value.cons T₀ tag₀ ts₀ (vs₀.map Value.toBC))).WellFormedV D δ
+        (show (BC.Value.substLifetimes σ (BC.Value.cons T₀ tag₀ ts₀ (vs₀.map Value.toBC))).Closed ∧
+            (BC.Value.substLifetimes σ (BC.Value.cons T₀ tag₀ ts₀ (vs₀.map Value.toBC))).WellFormedL D δ
           from ⟨BC.Value.ClosedIn.substLifetimes σ _ hw.1, bc_lifetime_wf hD σ hw.2 hw.1⟩)
   | bot ov τ =>
       cases ov with

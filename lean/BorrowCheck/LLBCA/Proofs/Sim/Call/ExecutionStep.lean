@@ -672,8 +672,8 @@ theorem call_frozen_induction_step
                   obtain ⟨_, _, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
                   exact hwty _ (List.mem_append_right _ (List.mem_singleton_self _))
                 have hsub_ρ := hsub_s.substSymbols_of_compatRec hD
-                  (fun hw hl => hw.compat_substSymbols hl ρ) hwτ_s.2 hwτ_s.1
-                  (BC.Value.WellFormed.closed _ hwout_s)
+                  (fun hw hl => hw.compat_substSymbols hl ρ) hwτ_s.toL hwτ_s.1
+                  (BC.Value.WellFormed.closed _ hwout_s) hwτ_s.toCS
                 rw [houtputFixed] at hsub_ρ
                 have houtputNS : instantiateValueWithSymbols ν σ f_d.output =
                     (f_d.output.subst σ).substSymbols ν :=
@@ -694,8 +694,8 @@ theorem call_frozen_induction_step
                   rfl
                 obtain ⟨τ_actual, hlookup_actual, hlayout_out⟩ :=
                   layout_lookupVar hlayout_b hlookup_inst
-                have hw_actual := lookupVar_wellFormedL
-                  (actual_return_wellFormed hi_b ν_b) hlookup_actual
+                have hw_actual := lookupVar_wellFormed
+                  (actual_source_wellFormed hi_b ν_b) hlookup_actual
                 have hσLC : ∀ a, (σ.applyTy a).ClosedIn [] := by
                   intro a
                   by_cases ha : a ∈ f_d.typeVars
@@ -703,14 +703,11 @@ theorem call_frozen_induction_step
                     exact BC.Value.WellFormed.closed _ (hwargsRaw _ (List.mem_of_getElem? (hσty j a hj)))
                   · rw [hfallback a ha]
                     simp [BC.Value.ClosedIn]
-                have hw_tgt := (callee_wellFormed_subst hD hwf.2.1 hlenτraw hσty hwargsRaw
-                  (hcallRaw)
-                    hwout_s).substSymbols ν
-                have hw_instC := (hsub_inst.closed_iff hD).mpr hw_tgt.closed
-                have hw_instRec := (hsub_inst.wellFormedL_iff hD hw_instC).mpr hw_tgt.toL
                 have hsub_actual : BC.Subtype D Δ.toBC Γ_b ∅ τ_actual
                     ((f_d.output.subst σ).substSymbols ν) :=
-                  .trans (hlayout_out.symm.subtypeV hD Δ.toBC Γ_b ∅ ⟨hw_instC, hw_instRec⟩
+                  .trans (hlayout_out.symm.subtypeV hD Δ.toBC Γ_b ∅
+                    (callee_instantiate_wellFormedV ν hinj hD hwf hlenτraw hσty hwargsRaw hcallRaw
+                      (hwτ_s.substSymbols ρ))
                     hw_actual).2 hsub_inst
                 have hsupport : (f_d.output.subst σ).symbols ⊆
                     sourceEntryImportedSymbols f_d σ (Ωls ops.length) Ω_e protectedSymbols ∪

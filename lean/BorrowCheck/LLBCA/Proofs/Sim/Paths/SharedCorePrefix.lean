@@ -18,7 +18,7 @@ inductive SharedCorePrefix (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value �
   | refl {source target : Value} : target = source → SharedCorePrefix D Δ Γ source target
   | shared {source target middle : Value} :
       SharedSubtype D Δ Γ middle source →
-      middle.WellFormedL D Δ → middle.AllValidLifetimes Γ → AccessCoherent D Δ Γ middle →
+      middle.WellFormed D Δ → middle.AllValidLifetimes Γ → AccessCoherent D Δ Γ middle →
       SharedCorePrefix D Δ Γ middle target → SharedCorePrefix D Δ Γ source target
   | current {source target : Value} {a b : Lifetime} {p c f : Value} :
       source = .resLoan (some a) p c (some b) f →
@@ -30,24 +30,24 @@ inductive SharedCorePrefix (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value �
 theorem SharedCorePrefix.depth_le
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
     (hp : SharedCorePrefix D Δ Γ source target)
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source)
-    (hd : source.sourceDepth = some n) (hcl : source.Closed := by lcv_close) :
+    (hd : source.sourceDepth = some n) :
     ∃ m, target.sourceDepth = some m ∧ m ≤ n := by
   induction hp generalizing n with
   | refl he =>
       subst he
       exact ⟨n, hd, Nat.le_refl n⟩
   | shared hs hmw hml hmc hp ih =>
-      have hmcl := (hs.closed_iff hD).mpr hcl
-      have hmd := hs.sourceDepth hD hmw hml hl hmc hd hmcl
-      exact ih hmw hml hmc hmd hmcl
+      have hmd := hs.sourceDepth hD hmw hml hl hmc hd
+      exact ih hmw hml hmc hmd
   | current he hp ih =>
       subst he
       simp only [Value.sourceDepth] at hd
       obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hd
-      obtain ⟨m, hm, hmk⟩ := ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1
-        hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl) hk hcl.2.2.1
+      have hh := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨m, hm, hmk⟩ := ih hh.2.2.2.1
+        hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl hh.2.2.1) hk
       exact ⟨m, hm, by omega⟩
   | @conditional source target child other s b he hp ih =>
       subst source
@@ -58,24 +58,22 @@ theorem SharedCorePrefix.depth_le
 theorem SharedCorePrefix.toShared_of_equal_depth
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
     (hp : SharedCorePrefix D Δ Γ source target)
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source)
-    (hds : source.sourceDepth = some n) (hdt : target.sourceDepth = some n)
-    (hcl : source.Closed := by lcv_close) :
+    (hds : source.sourceDepth = some n) (hdt : target.sourceDepth = some n) :
     SharedSubtype D Δ Γ target source := by
   induction hp generalizing n with
   | refl he => exact .refl he
   | shared hs hmw hml hmc hp ih =>
-      have hmcl := (hs.closed_iff hD).mpr hcl
-      have hmd := hs.sourceDepth hD hmw hml hl hmc hds hmcl
-      exact .transRule (ih hmw hml hmc hmd hdt hmcl) hs
+      have hmd := hs.sourceDepth hD hmw hml hl hmc hds
+      exact .transRule (ih hmw hml hmc hmd hdt) hs
   | current he hp ih =>
       subst he
       simp only [Value.sourceDepth] at hds
       obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hds
-      obtain ⟨m, hm, hmk⟩ := hp.depth_le hD
-        (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1 hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl) hk
-        hcl.2.2.1
+      have hh := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨m, hm, hmk⟩ := hp.depth_le hD hh.2.2.2.1 hl.unfoldStep.2.2.2.1
+        (hc.resLoan_current (β := some _) hl hh.2.2.1) hk
       have heq := Option.some.inj (hm.symm.trans hdt)
       omega
   | @conditional source target child other s b he hp ih =>
@@ -92,12 +90,12 @@ theorem EnvRead.sharedCore_facts
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) :
-    (v.sharedCore D).WellFormedL D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
+    (v.sharedCore D).WellFormed D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
       BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D) := by
   have hD := hwf.declsWf
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hD
   have hc := v.sharedCore_shared D Δ Γ hw
-  exact ⟨hc.wellFormed hwf.declsWf hw, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),
+  exact ⟨(hw.weak hD).sharedCore_wf hD, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),
     hwf.accessCoherent hacyc hr hc⟩
 
 theorem EnvRead.sharedCore_closed
@@ -175,9 +173,8 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
     (hvl : v.AllValidLifetimes Γ) (hco : BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D))
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
     (v.sharedCore D).sourceDepth = some n :=
-  (hs.toSharedCore hD hw).sourceDepth hD
-    ((v.sharedCore_shared D Δ Γ hw).wellFormed hD hw)
-    (Value.sharedCore_allLive hvl) htl hco hd (hw.weak hD).sharedCore_closed
+  (hs.toSharedCore hD hw).sourceDepth hD ((hw.weak hD).sharedCore_wf hD)
+    (Value.sharedCore_allLive hvl) htl hco hd
 
 private theorem EnvRead.sharedCore_sourceDepth
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
@@ -263,7 +260,7 @@ theorem PlaceEval.sharedCore_observation_forward
       have hprefix := hp.sharedCorePrefix hwf hacyc hP hread
       simp only [Value.sharedCore, BC.Value.sourceDepth] at hout
       obtain ⟨m, hm, hmn⟩ := Option.map_eq_some_iff.mp hout
-      obtain ⟨m', hm', hle⟩ := hprefix.depth_le hD hcw hcl hcc hm (hread.sharedCore_closed hwf)
+      obtain ⟨m', hm', hle⟩ := hprefix.depth_le hD hcw hcl hcc hm
       have hfinal := (EnvRead.sharedCore_sourceDepth hwf hacyc
         (hp.envRead_output hread).choose_spec htbase hlb hd)
       rw [hm'] at hfinal

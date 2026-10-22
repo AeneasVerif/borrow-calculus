@@ -223,7 +223,11 @@ theorem EnvRead.cyclicSnapshot_cml
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : SnapTable) :
     ∃ xs, EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)) ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet),
+      ∀ (Δ : BC.TyVarCtx), bases.decls.WellFormed →
+        (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))).WellFormed
+          bases.decls Δ →
+        (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)).WellFormed
+          bases.decls Δ ∧ ∀ (Γ' : BC.LftCtx) (G : BC.LftSet),
         BC.Subtype bases.decls Δ Γ' G
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs))
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))) := by
@@ -238,7 +242,11 @@ theorem EnvRead.cyclicSnapshot_cml_shared
     (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : SnapTable) :
     ∃ xs, EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)) ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx),
+      ∀ (Δ : BC.TyVarCtx), bases.decls.WellFormed →
+        (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))).WellFormed
+          bases.decls Δ →
+        (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)).WellFormed
+          bases.decls Δ ∧ ∀ Γ' : BC.LftCtx,
         BC.SharedSubtype bases.decls Δ Γ'
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs))
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))) := by

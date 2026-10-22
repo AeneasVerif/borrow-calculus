@@ -401,14 +401,16 @@ theorem subtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCt
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
     (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
       x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
-    (ha : a.WellFormedLayout D Δ_d) (h : BC.Subtype D Δ_d Ξ Α a b) :
+    (ha : a.WellFormedLayout D Δ_d) (hcs : a.WellFormedCS D Δ_d)
+    (h : BC.Subtype D Δ_d Ξ Α a b) :
     BC.Subtype D Δ Γ (Α.image (Option.map σ.applyLft)) (a.subst σ)
       (b.subst σ) := by
   have hb := (h.wellFormedLayout_iff hD).mp ha
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
     exists_exact_adapter (Δ := Δ) (D := D) B Α [a, b] hm hbound hnamesB hvars hwf hσ hcallv
       (pair_typeVars_wellFormed hσ ha hb)
-  have hs := BC.Subtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
+  have hs := BC.Subtype.substDeclCS (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok
+    (ha.toWF hcs) (h.wf_fwd hD (ha.toWF hcs))
   rw [hi, ← he a (by simp), ← he b (by simp)] at hs
   exact hs
 
@@ -424,13 +426,15 @@ theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.L
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
     (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
       x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
-    (ha : a.WellFormedLayout D Δ_d) (h : BC.Forgettable D Δ_d Ξ Α inside a) :
+    (ha : a.WellFormedLayout D Δ_d) (hcs : a.WellFormedCS D Δ_d)
+    (h : BC.Forgettable D Δ_d Ξ Α inside a) :
     BC.Forgettable D Δ Γ (Α.image (Option.map σ.applyLft)) inside
       (a.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
     exists_exact_adapter (Δ := Δ) (D := D) B Α [a, a] hm hbound hnamesB hvars hwf hσ hcallv
       (pair_typeVars_wellFormed hσ ha ha)
-  have hs := BC.Forgettable.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha
+  have hs := BC.Forgettable.substDeclCS (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok
+    (ha.toWF hcs)
   rw [hi, ← he a (by simp)] at hs
   exact hs
 
@@ -1182,22 +1186,12 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     ⟨value_subst_wellFormedLayout hD σ (fun a ha => (hσ a ha).toLayout) hw.toLayout,
       value_subst_wellFormedCS σ hσ hσcall hw⟩
 
-/-- `value_subst_wellFormedLayout`, split form. -/
-theorem value_subst_wellFormedV {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) (σ : BC.Subst)
-    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedV D δ')
-    {τ : BC.Value} (hw : τ.WellFormedV D δ) : (τ.subst σ).WellFormedV D δ' :=
-  (value_subst_wellFormedLayout hD σ (fun a ha => (hσ a ha).toLayout) hw.toLayout).toV
-
-/-- A substitution preserving full well-formedness preserves its split form: it maps
-    the declared type variables to well-formed types. -/
+/-- A substitution preserving full well-formedness preserves its split form. -/
 theorem subst_wellFormedV_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) {σ : BC.Subst}
+    {σ : BC.Subst}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
     (υ : BC.Value) (hw : υ.WellFormedV D δ) : (υ.subst σ).WellFormedV D δ' :=
-  value_subst_wellFormedV hD σ (fun a ha => by
-    simpa only [BC.Value.subst, BC.Subst.applyTy] using
-      (hwf (.var a) (BC.Value.WellFormed.var_iff.mpr ha)).toV) hw
+  (hwf υ hw.toWF).toV
 
 /-- A substitution preserving full well-formedness preserves recursive
     well-formedness of closed values. -/
@@ -1206,7 +1200,9 @@ theorem subst_wellFormedL_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
     (υ : BC.Value) (hw : υ.WellFormedL D δ) (hc : υ.Closed := by lcv_close) :
     (υ.subst σ).WellFormedL D δ' :=
-  (subst_wellFormedV_of_full hD hwf υ ⟨hc, hw⟩).2
+  (value_subst_wellFormedLayout hD σ (fun a ha => by
+    simpa only [BC.Value.subst, BC.Subst.applyTy] using
+      (hwf (.var a) (BC.Value.WellFormed.var_iff.mpr ha)).toLayout) (hw.toLayout hc)).toL
 
 /-- Instantiation preserves lifetime validity when each occurring binder is
     replaced by an actually live name or an actually valid closed type. -/

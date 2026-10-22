@@ -89,8 +89,6 @@ theorem SourceConstructorRefines.pullback_reserved
     ∃ ζ, SourceConstructorRefines D Γ initial ζ ∧ SharedSubtype D Δ Γ source ζ ∧
       SharedSubtype D Δ Γ ζ (.resLoan (some a) p new (some b) f) := by
   have hci : AccessCoherent D Δ Γ initial := hco.mono hold
-  have hws := (hold.wellFormedL_iff hD).mpr hw.toL
-  have hslc : source.LCv [] := Value.ClosedIn.toLCv ((hold.closed_iff hD).mpr hicl)
   rcases hbase.live_reserved_source (β := some b) ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
   · cases β with
     | none =>
@@ -128,10 +126,10 @@ theorem SourceConstructorRefines.pullback_reserved
         | none => exact ((LftDead.empty.leDead hα).not_live ha).elim
         | some α =>
             obtain ⟨s, he, hdepth, hsw, hsl, hsc, hs, rebuild⟩ :=
-              hold.coherent_reserved_currentL (b := some β) hD hws hls hco
+              hold.coherent_reserved_current (b := some β) hD hsW hls hco
                 (LftLiveOptV_free.mp hli.unfoldStep.1)
             obtain ⟨s', he', hdepth', hsw', hsl', hsc', hs', rebuild'⟩ :=
-              hnew.coherent_reserved_currentL (b := some b) hD hws hls hco ha
+              hnew.coherent_reserved_current (b := some b) hD hsW hls hco ha
             cases Option.some.inj (he.symm.trans he')
             obtain ⟨ζ, hζ, hsource, htarget⟩ :=
               ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hicl.2.2.1 hli.unfoldStep.2.2.2.1
@@ -252,10 +250,8 @@ theorem SourceConstructorRefines.pullback_box
   apply pullback_initial_loans (base := .box old) hD trivial ?_ hw hicl hli hlb hbc hls hco hsW hbase hold hnew
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew hm hsl hrl
   obtain ⟨i, rfl, hb⟩ := hbase.box_source hm hsl hrl
-  have hws := (hold.wellFormedL_iff hD).mpr hw.toL
-  have hslc : source.LCv [] := Value.ClosedIn.toLCv ((hold.closed_iff hD).mpr hicl)
-  obtain ⟨s, he, hn, hs⟩ := hold.box_source_viewRec hws hslc
-  obtain ⟨s', he', hn', hs'⟩ := hnew.box_source_viewRec hws hslc
+  obtain ⟨s, he, hn, hs⟩ := hold.box_source_view hsW
+  obtain ⟨s', he', hn', hs'⟩ := hnew.box_source_view hsW
   cases Value.box.inj (he.symm.trans he')
   have hslive := Value.accessHead_allLive hls
   rw [he] at hslive
@@ -283,7 +279,6 @@ theorem SourceConstructorRefines.pullback_mutBorrow
     hD trivial ?_ hw hicl hli hlb hbc hls hco hsW hbase hold hnew
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew hm hsl hrl
   classical
-  have hws := (hold.wellFormedL_iff hD).mpr hw.toL
   have hslc : source.LCv [] := Value.ClosedIn.toLCv ((hold.closed_iff hD).mpr hicl)
   by_cases hrb : ∃ α p β f, initial = .resBorrow α p β f
   · obtain ⟨α, p₀, β, f₀, rfl⟩ := hrb
@@ -306,7 +301,7 @@ theorem SourceConstructorRefines.pullback_mutBorrow
             have hview : SharedSubtype D Δ Γ source (.mutBorrow (some β) f₀ p₀) :=
               .transRule hold (.resBorrowActivate (α := none) (β := some β) rfl rfl .empty)
             obtain ⟨γ, q, x, hhead, hn, hγ, hq, hx⟩ :=
-              hview.mutBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hli.unfoldStep.2.1)
+              hview.mutBorrow_source_view hsW (LftLiveOptV_free.mp hli.unfoldStep.2.1)
             have heq : some x = some s := by
               simpa only [hhead, Value.borrowCurrent] using
                 (accessHead_borrowCurrent source).trans he
@@ -314,7 +309,8 @@ theorem SourceConstructorRefines.pullback_mutBorrow
             have hheadLive := Value.accessHead_allLive hls
             rw [hhead] at hheadLive
             have hcmb : AccessCoherent D Δ Γ (.mutBorrow (some γ) q s) := hco.mono hn
-            have hsc : AccessCoherent D Δ Γ s := hcmb.mutBorrow hheadLive
+            have hsc : AccessCoherent D Δ Γ s :=
+              hcmb.mutBorrow hheadLive (Value.WellFormed.mutBorrow_iff.mp (hn.wf_fwd hD hsW)).2.1
             obtain ⟨ζ, hc, hv, ht⟩ := ih (Value.WellFormed.resBorrow_iff.mp hw).2.1 hicl.2.1
               hli.unfoldStep.2.2.1 hlb.unfoldStep.2.2 hbc.2.2 hslive hsc
               (Value.borrowCurrent_wellFormed hsW he) hp hs hs'
@@ -325,16 +321,17 @@ theorem SourceConstructorRefines.pullback_mutBorrow
   have hrb : ∀ α p β f, initial ≠ .resBorrow α p β f := by simpa only [not_exists] using hrb
   obtain ⟨α, q, i, rfl, hα, hp, hb⟩ :=
     hbase.mutBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hlb.unfoldStep.1)) hm hsl hrl hrb
-  obtain ⟨β, r, s, he, hn, hβ, hq, hs⟩ := hold.mutBorrow_source_viewRec hws hslc
+  obtain ⟨β, r, s, he, hn, hβ, hq, hs⟩ := hold.mutBorrow_source_view hsW
     (LftLiveOptV_free.mp hli.unfoldStep.1)
-  obtain ⟨β', r', s', he', hn', hβ', hq', hs'⟩ := hnew.mutBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hlb.unfoldStep.1)
+  obtain ⟨β', r', s', he', hn', hβ', hq', hs'⟩ := hnew.mutBorrow_source_view hsW (LftLiveOptV_free.mp hlb.unfoldStep.1)
   obtain ⟨heβ, rfl, rfl⟩ := Value.mutBorrow.inj (he.symm.trans he')
   cases Option.some.inj heβ
   have hslive := Value.accessHead_allLive hls
   rw [he] at hslive
   have hsc : AccessCoherent D Δ Γ (.mutBorrow (some β) r s) := hco.mono hn
   obtain ⟨ζ, hc, hv, ht⟩ := ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hicl.2.2
-    hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hslive.unfoldStep.2.2 (hsc.mutBorrow hslive)
+    hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hslive.unfoldStep.2.2
+    (hsc.mutBorrow hslive (Value.WellFormed.mutBorrow_iff.mp (hn.wf_fwd hD hsW)).2.1)
     (Value.WellFormed.mutBorrow_iff.mp (hn.wf_fwd hD hsW)).2.2.1 hb hs hs'
   exact ⟨_, .mutBorrow hc,
     .transRule hn (.mutBorrow rfl rfl hβ hq (Value.WellFormed.mutBorrow_iff.mp hw).2.1 hv),
@@ -348,13 +345,11 @@ theorem SourceConstructorRefines.pullback_shrBorrow
   apply pullback_initial_loans (base := .shrBorrow (some a) old)
     hD trivial ?_ hw hicl hli hlb hbc hls hco hsW hbase hold hnew
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew hm hsl hrl
-  have hws := (hold.wellFormedL_iff hD).mpr hw.toL
-  have hslc : source.LCv [] := Value.ClosedIn.toLCv ((hold.closed_iff hD).mpr hicl)
   obtain ⟨α, i, rfl, hα, hb⟩ :=
     hbase.shrBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hlb.unfoldStep.1)) hm hsl hrl
-  obtain ⟨β, s, he, hn, hβ, hs⟩ := hold.shrBorrow_source_viewRec hws hslc
+  obtain ⟨β, s, he, hn, hβ, hs⟩ := hold.shrBorrow_source_view hsW
     (LftLiveOptV_free.mp hli.unfoldStep.1)
-  obtain ⟨β', s', he', hn', hβ', hs'⟩ := hnew.shrBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hlb.unfoldStep.1)
+  obtain ⟨β', s', he', hn', hβ', hs'⟩ := hnew.shrBorrow_source_view hsW (LftLiveOptV_free.mp hlb.unfoldStep.1)
   obtain ⟨heβ, rfl⟩ := Value.shrBorrow.inj (he.symm.trans he')
   cases Option.some.inj heβ
   have hslive := Value.accessHead_allLive hls
@@ -429,10 +424,8 @@ theorem SourceConstructorRefines.pullback_tuple
     hD trivial ?_ hw hicl hli hlb hbc hls hco hsW hbase hold hnew
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew hm hsl hrl
   obtain ⟨is, rfl, hlen, hb⟩ := hbase.tuple_source hm hsl hrl
-  have hws := (hold.wellFormedL_iff hD).mpr hw.toL
-  have hslc : source.LCv [] := Value.ClosedIn.toLCv ((hold.closed_iff hD).mpr hicl)
-  obtain ⟨ss, he, hn, hs⟩ := hold.tuple_source_viewRec hws hslc
-  obtain ⟨ss', he', hn', hs'⟩ := hnew.tuple_source_viewRec hws hslc
+  obtain ⟨ss, he, hn, hs⟩ := hold.tuple_source_view hsW
+  obtain ⟨ss', he', hn', hs'⟩ := hnew.tuple_source_view hsW
   cases Value.tuple.inj (he.symm.trans he')
   have hlenS := hs.length_eq
   have hii : i < is.length := by omega
@@ -484,7 +477,6 @@ theorem SourceConstructorRefines.pullback_cons
     have hbase' := SharedSubtype.transRule hbackward hbase
     have hold' := SharedSubtype.transRule hold hforward
     obtain ⟨_, _, hbargs, hbfields⟩ := hbase'.cons_components hD hwin
-    have hws := (hold.wellFormedL_iff hD).mpr hw.toL
     have hscl : source.Closed := (hold.closed_iff hD).mpr hicl
     have hwsF := hsW
     obtain ⟨sargs, ss, hsf, hsb, hslive⟩ :=
@@ -510,7 +502,7 @@ theorem SourceConstructorRefines.pullback_cons
       (Values.AllValidLifetimes.getElem hlb.unfoldStep i hi)
       (Values.LC_iff.mp hbc.2 _ (List.getElem_mem hi))
       (Values.AllValidLifetimes.getElem hslive.unfoldStep i his)
-      (hsc.cons_field his hslive.unfoldStep)
+      (hsc.cons_field his hslive.unfoldStep (Value.WellFormed.cons_iff.mp hswn).1)
       ((Value.WellFormed.cons_iff.mp hswn).2.2 _ (List.getElem_mem his))
       (hbfields.get (i := i) hii hi)
       (hsfields.get (i := i) his hii) hn

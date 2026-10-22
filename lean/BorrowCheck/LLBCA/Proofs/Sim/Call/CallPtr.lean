@@ -8,7 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrNoHard
-public import BorrowCheck.LLBCA.Proofs.EmptyInst
+public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
+public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
+public import BorrowCheck.BC.Proofs.HR.CallPtrInst
 
 @[expose] public section
 
@@ -17,12 +19,22 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- The frozen-induction interface of a call through a function pointer, the
     exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. -/
-def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop := by
-  /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
-     pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
-     counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
-     (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
-  sorry
+def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
+  ∀ {n : Nat},
+    (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
+    ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {op : BC.Operand}
+      {αs : List Lifetime} {ops : List BC.Operand} {ν : SymbolId → SymbolId}
+      {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
+    Function.Injective ν →
+    TyVarCtx.WellFormed D Δ Γ₀ →
+    Γ₀.frozen ⊆ Γ.frozen →
+    Γ₀.constraints ⊆ Γ.constraints →
+    Env.SimInvariant D Δ Γ [] Ω →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
+    ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
+      Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
+      OutcomeFrame Γ₀ Ω out
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -184,11 +196,11 @@ theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨f, τs_v, τ_fn, τ_fn_0, rfl, by simpa [Value.toBCWithSymbols, Value.toBC] using hto⟩
 
 /-- The instantiation equations of `Eval-Call` for the live lifetimes `lγ` and
-    `γ`-instances `τs_i` of the type arguments `τs_v`, in the form of
+    the `replace_dead` instances `τs_i` of the type arguments `τs_v`, in the form of
     `Eval-CallPtr`. -/
 theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     {Γ₀ : BC.LftCtx} {lγ : List Lifetime} {τs_v τs_i : List BC.Value}
-    (hinst : List.Forall₂ (EmptyInst γ) τs_v τs_i)
+    (hinst : τs_i = τs_v.map (BC.Value.replaceDead Γ₀ γ))
     (hlive : ∀ α ∈ lγ, BC.LftLive Γ₀ α)
     (hlenα : lγ.length = f_d.lifetimes.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α))
@@ -197,21 +209,16 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     τs_v.length = f_d.typeVars.length ∧
     (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) ∧
     (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs_v[j]? = some τ →
-      EmptyInst γ τ (σ.applyTy a)) ∧
+      σ.applyTy a = BC.Value.replaceDead Γ₀ γ τ) ∧
     f_d.lifetimes.map σ.applyLft = lγ ∧
     f_d.typeVars.map σ.applyTy = τs_i := by
-  refine ⟨hinst.length_eq.trans hlenτ, ?_, ?_, ?_, ?_⟩
+  refine ⟨by rw [← hlenτ, hinst, List.length_map], ?_, ?_, ?_, ?_⟩
   · intro i α h₁
     exact hlive _ (List.mem_of_getElem? (hσlft i α h₁))
   · intro j a τ h₁ h₂
     have h := hσty j a h₁
-    have hj : j < τs_v.length := (List.getElem?_eq_some_iff.mp h₂).1
-    have hj' : j < τs_i.length := (List.getElem?_eq_some_iff.mp h).1
-    have hr := List.forall₂_iff_get.mp hinst |>.2 j hj hj'
-    rw [List.getElem?_eq_getElem hj, Option.some.injEq] at h₂
-    rw [List.getElem?_eq_getElem hj', Option.some.injEq] at h
-    rw [← h₂, ← h]
-    exact hr
+    rw [hinst, List.getElem?_map, h₂, Option.map_some, Option.some.injEq] at h
+    exact h.symm
   · apply List.ext_getElem?
     intro i
     rw [List.getElem?_map]
@@ -231,49 +238,60 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
 
 
 /-- **The BC side of the reduction of `Eval-CallPtr` to `Eval-Call`** (in the
-    context `Γ.freshBelow γ`): the arguments evaluated by BC `Eval-CallPtr` in
-    `Γ` also evaluate in the extended context, and they are typed against the
-    signature of `f` instantiated with some lifetimes `lγ` live in
-    `Γ.freshBelow γ` and with `γ`-instances `τs_i ∈ {∅ ↦ γ}^?(τs)` of the type
-    arguments (given by the last (*) condition of the function-pointer
-    well-formedness), so BC `Eval-Call` applies to the
-    instantiated function. The final BC environment, where the output has the
-    instantiated signature's type, widens to the one of `Eval-CallPtr`, where
-    it has the visible output type. The lifetimes `lγ` are the arguments `κ^?⃗`
-    of the function-pointer well-formedness opened at the lifetimes `α?⃗` of the
-    statement, with `∅ ↦ γ`. -/
+    context `Γ.freshBelow γ`, `γ` fresh for `Γ`, where the function-pointer value
+    `fnPtr(f, τ⃗_v, τ_fn, τ_fn,0)` is well formed): the arguments evaluated by BC
+    `Eval-CallPtr` in `Γ` (from `Ωs 1`, the image of `Ω₁`, the environment after the
+    evaluation of the pointer operand) also evaluate in the extended context, and they
+    are typed against the signature of `f` instantiated with some lifetimes `lγ` live
+    in `Γ.freshBelow γ` and with the `replace_dead` instances
+    `τs_i = replace_dead(Γ.freshBelow γ, γ, τ⃗_v)` of the type arguments (LLBCα change
+    G-2), so BC `Eval-Call` applies to the instantiated function. The final BC
+    environment, where the output has the instantiated signature's type, widens to the
+    one of `Eval-CallPtr`, where it has the visible output type. The lifetimes `lγ` are
+    the arguments `κ^?⃗` of the function-pointer well-formedness opened at the lifetimes
+    `α⃗` of the statement, their dead lifetimes (in particular `∅`) replaced with `γ`.
+    `γ` is also chosen fresh for the argument values, the visible input types and the
+    destination type, which thus keep their subtyping and forgettability in
+    `Γ.freshBelow γ`. Proof: the pin `sig ≤ τ_fn,0 ≤ τ_fn` collapsed at `α⃗`
+    (`BC.FunDecl.callPtr_collapse`), the constraints of `τ_fn,0` at `α⃗`
+    (`BC.SharedSubtype.callPtr_satisfies_source`) and the forget clause of the
+    function-pointer invariant collapsed at `α⃗` (`BC.Forgettable.callPtr_inst`). -/
 theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
     {ν : SymbolId → SymbolId} {Ω Ω₁ : Env} {p : BC.Place} {op : BC.Operand}
     {ops : List BC.Operand}
     {m : Nat} {τ_out τ_fnout τ_dest : BC.Value} {π_dest : BC.Path} {Ω' : BC.Env}
-    {n : Nat} {C : List BC.LftVarConstraint} {αs : List (Option Lifetime)}
+    {n : Nat} {C : List BC.LftVarConstraint} {αs : List Lifetime}
     {τs τs' : List BC.Value} {Ωs : Nat → BC.Env} {υs : Nat → BC.Value}
     {f : String} {τs_v : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hfresh : Γ.fresh γ)
     (hwfv : (Value.fnPtr f τs_v τ_fn τ_fn_0).WellFormed D Δ (Γ.freshBelow γ) ∅)
     (hvalidv : (Value.fnPtr f τs_v τ_fn τ_fn_0).AllValidLifetimes (Γ.freshBelow γ))
     (hτfn : τ_fn.substSymbols ν = .fnPtr n C τs τ_fnout)
     (hstart : Ωs 0 = Ω.toBCWithSymbols ν)
     (hstart₁ : Ω₁.toBCWithSymbols ν = Ωs 1)
     (hop : BC.EvalOp D Δ.toBC Γ (Ωs 0) op (.fnPtr n C τs τ_fnout) (Ωs 1))
-    (hαlen : αs.length = n) (hαlive : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
-    (hsat : Γ.SatisfiesList (BC.LftVarConstraint.openFree αs C))
-    (hlen' : τs'.length = τs.length)
+    (hαlen : αs.length = n) (hαlive : ∀ α ∈ αs, BC.LftLive Γ α)
     (hτs' : ∀ (k : Nat) (τ_k : BC.Value), τs[k]? = some τ_k →
-      τs'[k]? = some (BC.Value.openBody αs τ_k))
-    (hτout : τ_out = τ_fnout.openBody αs)
-    (hcallable : (BC.Value.fnPtr 0 [] τs' τ_out).Callable D Δ.toBC)
-    (hmτs : m = τs.length) (hcompat : BC.Compat D τ_out τ_dest)
-    (hwrite : BC.EnvWrite (Ωs (m + 1)) π_dest τ_out Ω')
+      τs'[k]? = some (BC.Value.openBody (αs.map some) τ_k))
+    (hτout : τ_out = τ_fnout.openBody (αs.map some))
+    (hclosed : BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (αs.map some) C))
+    (hsat : Γ.SatisfiesList (BC.LftVarConstraint.openFree (αs.map some) C))
+    (hlivek : ∀ τ'_k ∈ τs', BC.Value.AllLiveLifetimes Γ τ'_k)
+    (hcallout : τ_out.Callable D Δ.toBC) (hliveout : BC.Value.AllLiveLifetimes Γ τ_out)
+    (hmτs : m = τs.length) (hmops : m = ops.length)
+    (hops : ∀ k < m, ∀ (op_k : BC.Operand), ops[k]? = some op_k →
+      BC.EvalOp D Δ.toBC Γ (Ωs (k + 1)) op_k (υs k) (Ωs (k + 2)))
     (hargs : ∀ k < m, ∀ (τ_k : BC.Value), τs'[k]? = some τ_k →
       BC.Subtype D Δ.toBC Γ ∅ (υs k) τ_k)
-    (hforget : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hacc : BC.EnvAccess Γ (Ωs (m + 1)) p BC.Capa.mut τ_dest π_dest)
-    (hmops : m = ops.length)
-    (hops : ∀ k < m, ∀ (op_k : BC.Operand), ops[k]? = some op_k →
-      BC.EvalOp D Δ.toBC Γ (Ωs (k + 1)) op_k (υs k) (Ωs (k + 2))) :
+    (hforget : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
+    (hcompat : BC.Compat D τ_out τ_dest)
+    (hwrite : BC.EnvWrite (Ωs (m + 1)) π_dest τ_out Ω')
+    (hγυ : ∀ k < m, γ ∉ (υs k).allLifetimes) (hγτ' : ∀ τ ∈ τs', γ ∉ τ.allLifetimes)
+    (hγdest : γ ∉ τ_dest.allLifetimes) :
     ∃ (lγ : List Lifetime) (τs_i : List BC.Value) (Ω''_bc : BC.Env),
-      List.Forall₂ (EmptyInst γ) τs_v τs_i ∧
+      τs_i = τs_v.map (BC.Value.replaceDead (Γ.freshBelow γ) γ) ∧
       (∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) ∧
       BC.EvalStmt D Δ.toBC (Γ.freshBelow γ) (Ω₁.toBCWithSymbols ν)
         (statementWithSymbols ν (.call p f lγ τs_i ops))
@@ -282,7 +300,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α)) →
         ∀ c ∈ f_d.lifetimeConstraints,
           BC.LftLe (Γ.freshBelow γ) (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) ∧
-      ((∀ q ∈ Ω''_bc.bindings, q.2.WellFormedL D Δ.toBC) →
+      ((∀ q ∈ Ω''_bc.bindings, q.2.WellFormed D Δ.toBC) →
         BC.EnvSubtype D Δ.toBC (Γ.freshBelow γ) Ω''_bc Ω') ∧
       BC.Env.AllValidLifetimes Γ Ω' ∧
       (∀ f_d, D.HasFunDecl f f_d →
@@ -290,33 +308,160 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         BC.Subtype D Δ.toBC (Γ.freshBelow γ) ∅
           (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out) ∧
       BC.CallWF D Δ.toBC Γ τ_out := by
-  /- TODO(HR, B18): the `∅ ↦ γ` instantiation of the signature at the arguments
-     `κ^?⃗` of the function-pointer well-formedness opened at `α?⃗` needs the
-     opening of shared subtyping between function-pointer types (contravariant
-     inputs, entailment of the bound constraints) and the `∅ ↦ γ` analogue of the
-     removed pre-higher-ranked lemmas `callPtr_substEmpty_signature`,
-     `callPtr_substEmpty_clauses` and `callPtr_constraints`.
-     Deferred by the owner. Not a BC unsoundness (investigation report on
-     B18), but this conclusion is false on calls that BC `Eval-CallPtr` accepts:
-     E2: `f<T>() -> Opt<T>` at `T = for<1> fn(&l u8)`, the visible output
-     subtyped to `Opt<for<1> fn(&⟨0,0⟩ u8) where l ≤ ⟨0,0⟩>`; after `l` ends, the
-     only `∅ ↦ γ` instance `for<1> fn(&γ u8)` cannot be widened to the output
-     type, which needs `γ ≤ β₀` for the fresh opened `β₀`.
-     E3: `f<T>() -> (Opt<T>, Opt<T>)` with two different visible outputs
-     (`… where l ≤ ⟨0,0⟩` and `for<1> fn(&k u8)`, `l ≤ k`): after `l` ends, no
-     instance with live lifetimes satisfies both widenings.
-     E9 (no type parameter, `Tests/CallPtrDeadLifetimeArg.lean`): `f<'a>(x:
-     fn(for<1> fn(&'a u32)))` called through `f::<l>` after `l` ends, with
-     `x : fn(for<1> fn(&⟨0,0⟩ u32))`; no live instance `λ` of `'a` types `x`
-     (it needs `λ ≤ β` for the fresh opened `β`): the LLBCα rules
-     `Eval-CallPtr-Body-*` themselves cannot fire, so the simulation of
-     `Eval-CallPtr` fails with the current LLBCα rules whatever the proof
-     technique, and the parametric (`var T#`) scheme does not help
-     (counterexample E9 of the B18 proof journal). Since the γ-replacement Subtype-FnPtr,
-     BC rejects E9's step `p ≤ fn(V)` (`BC.e9.ptr_not_subtype`); E2/E3 not re-checked.
-     Candidate fix (a BC change, deferred by the owner): a "bottom" `γ` in
-     `Γ ∪ {β⃗, C}`, below every opened lifetime. -/
-  sorry
+  have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+  have hγΓ : γ ∉ Γ.live := hfresh.1
+  obtain ⟨f_d, hdecl, hlenτ, n₀, C₀, τs_fn, τ₀', hτ0, ⟨βs, κs, hβfr, hκlen, hpin0, hcsig, -⟩,
+    hwτfn, hwτs, hsym, hvτs, hmove, -, hcτs, hstar, hpin1, hwτ0, nV, CV, τsV, τV, hτfnV⟩ := hwfv
+  simp only [Bool.false_eq_true, ↓reduceIte] at hvτs hstar
+  have hwf := hD.2 f f_d hdecl
+  -- validity of the BC environments, in `Γ`
+  have hvalid0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=
+    hstart ▸ Env.SimInvariant.image_allValid hi ν
+  have hop₀ := BC.EvalOp.freshBelow (γ := γ) hop hvalid0
+  have hopk : ∀ k < m, ∃ op_k, ops[k]? = some op_k := by
+    intro k hk
+    exact ⟨ops[k], List.getElem?_eq_getElem (by omega)⟩
+  have hvalid : ∀ k ≤ m, BC.Env.AllValidLifetimes Γ (Ωs (k + 1)) := by
+    intro k
+    induction k with
+    | zero => intro _; exact hop₀.2
+    | succ k ih =>
+        intro hk
+        obtain ⟨op_k, hget⟩ := hopk k (by omega)
+        exact (BC.EvalOp.freshBelow (γ := γ) (hops k (by omega) op_k hget) (ih (by omega))).2
+  -- the visible and pinned types are `callable`, hence symbol free
+  have hτfneq : τ_fn = .fnPtr n C τs τ_fnout := by
+    subst hτfnV
+    rw [← hτfn, BC.Value.substSymbols_eq_self_of_symbols _
+      (BC.Value.WellFormed.fnPtr_iff.mp hwτfn).1.symbols_eq_empty]
+  subst hτfneq hτ0
+  have hwV : (BC.Value.fnPtr n C τs τ_fnout).WellFormed D Δ.toBC := hwτfn
+  have hvV : (BC.Value.fnPtr n C τs τ_fnout).AllValidLifetimes Γ :=
+    evalOp_value_allValid hop hvalid0
+  have hCγ : γ ∉ BC.LftVarConstraint.lifetimes C := fun hm =>
+    hγΓ (BC.Value.lifetimes_allLive hvV γ (by
+      simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hm)))
+  obtain ⟨-, hwτs', hwτout'⟩ := hwV.fnPtr_at hD hαlen
+  have hwτout : τ_out.WellFormed D Δ.toBC := hτout ▸ hwτout'
+  have hτs'mem : ∀ k (hk : k < τs.length), τs'[k]? = some (τs[k].openBody (αs.map some)) :=
+    fun k hk => hτs' k τs[k] (List.getElem?_eq_getElem hk)
+  have hlivek' : ∀ τ ∈ τs, (τ.openBody (αs.map some)).AllLiveLifetimes Γ := by
+    intro τ hτ
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
+    exact hlivek _ (List.mem_of_getElem? (hτs'mem k hk))
+  -- the pin `sig ≤ τ_fn,0 ≤ τ_fn`
+  have hwsig := BC.FunDecl.sig_wellFormed hD hdecl βs κs hlenτ hwτs hcτs hcsig
+  have hpin : BC.SharedSubtype D Δ.toBC (Γ.freshBelow γ) (f_d.sig βs κs τs_v)
+      (.fnPtr n C τs τ_fnout) := .transRule hpin0 hpin1
+  obtain ⟨hn₀, hsat₀⟩ := BC.SharedSubtype.callPtr_satisfies_source hD hγΓ hpin1 hwτ0 hwV
+    hαlen hαlive hclosed hsat hCγ
+  -- the collapse at `α⃗`
+  obtain ⟨lγ, hlγlen, hlγlive, hinlen, hcons, hinputs, hwoutγ, houtput⟩ :=
+    BC.FunDecl.callPtr_collapse hD hdecl hγΓ hβfr hκlen hlenτ hwτs hcτs hcsig hpin hwV hαlen
+      hαlive hclosed hsat hlivek' (hτout ▸ hliveout)
+  rw [← hτout] at houtput
+  set τs_i := τs_v.map (BC.Value.replaceDead (Γ.freshBelow γ) γ) with hτs_i
+  have hτs_iget : ∀ (j : Nat) (τ_j : BC.Value), τs_i[j]? = some τ_j →
+      ∃ τ₀, τs_v[j]? = some τ₀ ∧ BC.Value.replaceDead (Γ.freshBelow γ) γ τ₀ = τ_j := by
+    intro j τ_j h
+    simpa only [hτs_i, List.getElem?_map, Option.map_eq_some_iff] using h
+  have hsymi : ∀ τ ∈ τs_i, τ.symbols = ∅ := by
+    intro τ hτ
+    obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
+    rw [BC.Value.replaceDead, BC.Value.symbols_mapOptLifetimes]
+    exact hsym τ₀ h₀
+  -- the BC write of the instantiated output
+  set τ_outγ := BC.Value.substFunDecl f_d lγ τs_i f_d.output with hτ_outγ
+  obtain ⟨Ω''_bc, hwriteγ⟩ := envWrite_exists τ_outγ hwrite
+  have hcompatγ : BC.Compat D τ_outγ τ_dest :=
+    .trans (BC.Subtype.toCompat hD houtput hwoutγ) hcompat
+  refine ⟨lγ, τs_i, Ω''_bc, rfl, hlγlive, ?_, ?_, ?_, ?_, fun f_d' hdecl' => ?_,
+    ⟨hcallout, hliveout, hwτout⟩⟩
+  · -- BC `Eval-Call` of the instantiated function in `Γ.freshBelow γ`
+    have hstmt : statementWithSymbols ν (.call p f lγ τs_i ops) = .call p f lγ τs_i ops := by
+      simp only [statementWithSymbols]
+      congr 1
+      · exact (List.map_congr_left (fun τ hτ =>
+          BC.Value.substSymbols_eq_self_of_symbols τ (hsymi τ hτ))).trans (List.map_id _)
+      · exact (List.map_congr_left (fun o _ => operandWithSymbols_eq_self ν o)).trans
+          (List.map_id _)
+    rw [hstmt]
+    refine .call (f_d := f_d) (m := m) (τ_out := τ_outγ) (τ_dest := τ_dest)
+      (π_dest := π_dest) (Ω' := Ω''_bc) (Ωs := fun k => Ωs (k + 1)) (υs := υs)
+      rfl hdecl hlγlen (by simp only [hτs_i, List.length_map]; exact hlenτ) hmops
+      (hmτs.trans hinlen.symm) hlγlive ?_ ?_ hcons ?_ ?_ ?_ hstart₁.symm
+      (fun k hk op_k hget =>
+        (BC.EvalOp.freshBelow (γ := γ) (hops k hk op_k hget) (hvalid k (by omega))).1)
+      ?_ rfl (BC.EnvAccess.freshBelow (Or.inl rfl) hacc (hvalid m le_rfl))
+      (BC.Forgettable.freshBelow_of_not_mem hγΓ hforget hγdest)
+      hcompatγ hwriteγ rfl
+    · intro τ hτ
+      obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
+      refine BC.Value.AllValidLifetimes.mapOpt_live (fun a ha => ?_) τ₀ (hvτs τ₀ h₀)
+      by_cases hd : BC.LftDead (Γ.freshBelow γ) a
+      · rw [BC.LftCtx.substDead_of_dead hd]
+        exact Finset.mem_insert_self _ _
+      · rw [BC.LftCtx.substDead_of_not_dead hd]
+        rcases a with _ | x
+        · exact absurd .empty hd
+        · exact ha
+    · intro τ hτ
+      obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
+      exact BC.Value.wellFormed_mapOptLifetimes hD _ (hwτs τ₀ h₀)
+    · intro j τ_j hget hmc
+      obtain ⟨τ₀, h₀, rfl⟩ := hτs_iget j τ_j hget
+      exact isMoveable_mapOpt_of_callable τ₀ (hcτs τ₀ (List.mem_of_getElem? h₀))
+        (hmove j τ₀ h₀ hmc)
+    · intro j τ_j hget hfc
+      obtain ⟨τ₀, h₀, rfl⟩ := hτs_iget j τ_j hget
+      obtain ⟨γ'', hγ''⟩ := BC.Lifetime.exists_fresh
+        ((Γ.freshBelow γ).lifetimes ∪ τ₀.allLifetimes)
+      simp only [Finset.mem_union, not_or] at hγ''
+      have hfr'' : (Γ.freshBelow γ).fresh γ'' := BC.LftCtx.fresh_iff.mpr (fun hl =>
+        hγ''.1 (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)))
+      obtain ⟨βs', τ'_j, hβ', hτ'eq, -, -, hforg⟩ := hstar γ'' hfr'' j τ₀ h₀
+      subst hτ'eq
+      refine BC.Forgettable.callPtr_inst (hαlen.trans hn₀.symm) hαlive hsat₀ hγ''.1 hγ''.2
+        (hβ'.mono ?_) (hforg hfc)
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with ((h | h) | h) | h
+      · exact Or.inl (Or.inl (Or.inl h))
+      · exact Or.inl (Or.inl (Or.inr h))
+      · refine Or.inl (Or.inr ?_)
+        simp only [BC.Value.allLifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl h)
+      · exact Or.inr h
+    · intro j τ_j hget hcl
+      obtain ⟨τ₀, h₀, rfl⟩ := hτs_iget j τ_j hget
+      exact (hcτs τ₀ (List.mem_of_getElem? h₀)).mapOpt _
+    · intro k hk x τ_k hget
+      have hk' : k < τs.length := by omega
+      obtain ⟨op_k, hgetop⟩ := hopk k hk
+      have hτk := hτs'mem k hk'
+      have hsubk₀ := BC.Subtype.freshBelow_of_not_mem hγΓ (hargs k hk _ hτk) (hγυ k hk)
+        (hγτ' _ (List.mem_of_getElem? hτk))
+      exact .transRule hsubk₀ (hinputs k hk' x τ_k hget)
+  · intro f_d' hdecl' σ hσ c hc
+    obtain rfl := hdecl.unique hdecl'
+    have h := hcons c hc
+    have hs : ∀ x ∈ f_d.lifetimes, f_d.lftSubst lγ x = some (σ.applyLft x) := by
+      intro x hx
+      unfold BC.FunDecl.lftSubst
+      cases hidx : f_d.lifetimes.findIdx? (fun β => decide (β = x)) with
+      | none => exact absurd (List.findIdx?_eq_none_iff.mp hidx x hx) (by simp)
+      | some i =>
+          obtain ⟨hi, hix, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hidx
+          exact hσ i x (List.getElem?_eq_some_iff.mpr ⟨hi, by simpa using hix⟩)
+    have hbound := hwf.validLftCtx c hc
+    rw [hs _ hbound.1, hs _ hbound.2] at h
+    exact h
+  · intro hwΩ
+    exact envWrite_subtype_congr hD
+      (fun Α => BC.Subtype.mono_alpha houtput (Finset.empty_subset Α)) hwriteγ hwrite hwΩ
+  · exact BC.EnvWrite.allValid hwrite (hvalid m le_rfl) hliveout.allValid
+  · obtain rfl := hdecl.unique hdecl'
+    exact ⟨hwoutγ, houtput⟩
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -376,11 +521,26 @@ private theorem image_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       subst q
       exact (hv.weak hw.declsWf).toBC_closed.substSymbols σ
 
+private theorem image_bindings_wellFormedCS {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
+    ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.WellFormedCS D Δ.toBC := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hv := hw.bindingsWf (b, v) (Env.mem_bindings_of_mem_curFrame hm)
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact BC.Value.WellFormedCS.substSymbols σ _ (hv.weak hw.declsWf).toBC_CS
+
 private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
     (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
+    (hcs : ∀ p ∈ Ω.bindings, p.2.WellFormedCS D Δ)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
   unfold BC.EnvSubtype BC.Env.substSymbols at *
@@ -392,9 +552,11 @@ private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
       exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
         (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..))
         (hc p (List.mem_cons_self ..))
-        ((hp.2.closed_iff hD).mp (hc p (List.mem_cons_self ..)))⟩
+        ((hp.2.closed_iff hD).mp (hc p (List.mem_cons_self ..)))
+        (hcs p (List.mem_cons_self ..))⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
-          (fun p hp => hc p (List.mem_cons_of_mem _ hp)))
+          (fun p hp => hc p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hcs p (List.mem_cons_of_mem _ hp)))
 
 /-- Every BC environment has an ending image. -/
 private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
@@ -439,13 +601,12 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             (hp.2.closed_iff hD).mp (hl p (List.mem_cons_self ..))
           have hwqF := hp.2.wf_fwd hD (hw p (List.mem_cons_self ..))
           obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes hD Ξ q.2 hwqF
-          have hwq := hwqF.toL
           have h := BC.Subtype.endLifetimesCtx_imageRec hD hctx hp.2
             (hw p (List.mem_cons_self ..)).toL (hw p (List.mem_cons_self ..)).toCS hr.2 hq
             (hl p (List.mem_cons_self ..)) hcq
           rw [Finset.image_empty] at h
-          have hback := (BC.Value.EndLifetimes.subtype_of_noLifetime hD hq
-            (hnone q (List.mem_cons_self ..)) hwq Ξ ∅).2
+          have hback := BC.Value.EndLifetimes.subtype_of_noLifetime hD hq
+            (hnone q (List.mem_cons_self ..)) hwqF Ξ
           exact .cons ⟨hr.1.symm.trans hp.1, BC.Subtype.transRule h hback⟩
             (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
               (fun p hp => hl p (List.mem_cons_of_mem _ hp))
@@ -477,7 +638,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   rw [← hinput] at hwiden
   have hwiden₀ := envSubtype_substSymbols' η.symm hD
     (image_bindings_wellFormed hi.core.wellFormedAndLive η)
-    (image_bindings_closed hi.core.wellFormedAndLive η) hwiden
+    (image_bindings_closed hi.core.wellFormedAndLive η)
+    (image_bindings_wellFormedCS hi.core.wellFormedAndLive η) hwiden
   rw [toBCWithSymbols_perm_pullback] at hwiden₀
   have hvalidΓ : BC.Env.AllValidLifetimes Γ (Ω'.substSymbols η.symm) := by
     intro p hp
@@ -519,15 +681,248 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
 
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
-    `Eval-Call`. -/
+    `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
+    live lifetimes (`Γ.freshBelow γ`), the call of `f` instantiated with the
+    `replace_dead` instances of the stored type arguments is simulated there, and `γ` is
+    ended after the call (`callPtr_return`). -/
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
-     pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
-     counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
-     (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
-  sorry
+  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  cases hbc with
+  | callPtr he hstart hop hαlen hαlive hlen' hτs' hτout hclosed hsat hcallk hlivek hcallout
+      hliveout hmops hmτs hops hargs hacc hforget hcompat hwrite hOut =>
+      injection he with hp hop' hα' hops'
+      subst hp
+      subst hop'
+      subst hα'
+      subst hops'
+      rename_i m τ_fnout τ_out τ_dest π_dest Ω' nfn C τs τs' Ωs υs
+      cases n with
+      | zero => exact ⟨.outOfFuel, .callPtrOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
+      | succ n' =>
+          obtain ⟨γ, hγ⟩ := BC.Lifetime.exists_fresh (Γ.live ∪
+            (Finset.range m).biUnion (fun k => (υs k).allLifetimes) ∪
+            BC.Values.allLifetimes τs' ∪ τ_dest.allLifetimes)
+          simp only [Finset.mem_union, Finset.mem_biUnion, Finset.mem_range, not_or,
+            not_exists, not_and] at hγ
+          obtain ⟨⟨⟨hγΓ, hγυ⟩, hγτ'⟩, hγdest⟩ := hγ
+          have hfresh : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr hγΓ
+          obtain ⟨hpre, hiγ⟩ := reorganization_freshBelow_sim hfresh hi
+          have hopγ := callPtr_bc_op_transfer (γ := γ) hi hstart hop
+          obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes⟩ :=
+            arguments_sim_framed_namespace (Γ := Γ.freshBelow γ) (ops := [op]) (Ωr := Ωs)
+              (υr := fun _ => BC.Value.fnPtr nfn C τs τ_fnout)
+              hinj hf (fun c hc' => .assum (Finset.mem_union_left _ (hc hc'))) hty hstart
+              (by
+                intro k hk op' hget
+                have hk0 : k = 0 := by simpa using hk
+                subst hk0
+                simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+                subst hget
+                simpa only [operandWithSymbols_eq_self] using hopγ)
+              hiγ hv
+          obtain ⟨himg₁, hinv₁, hframes₁, hvars₁⟩ := hstages 1 (by simp)
+          have heop := hchain 0 (by simp) op rfl
+          simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
+            hl0, zero_add] at heop
+          simp only [List.range_one, List.map_cons, List.map_nil, List.reverse_cons,
+            List.reverse_nil, List.nil_append] at hinv₁ hvars₁
+          have hwfv : (vl 0).WellFormed D Δ (Γ.freshBelow γ) ∅ :=
+            held_value_wellFormed hinv₁ (List.mem_singleton_self _)
+          have hvalidv : (vl 0).AllValidLifetimes (Γ.freshBelow γ) :=
+            hinv₁.core.wellFormedAndLive.allLive (.anon, vl 0)
+              (by rw [Env.bindings_consAnonList]; exact List.mem_append_left _ (by simp))
+          obtain ⟨f, τs_v, τ_fn, τ_fn_0, hvl, hτfn⟩ :=
+            callPtr_operand_fnPtr heop
+              (by simpa only [Env.consAnonList_nil] using hiγ.closedCycles) hwfv hvalidv
+              (htypes 0 (by simp))
+          rw [hvl] at hwfv hvalidv hinv₁ heop
+          have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
+          have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+              w.Frozen Γ₀ := by
+            intro q hq P name w hr
+            apply hvars₁ q _ hr
+            rw [Env.bindings_consAnonList]
+            exact List.mem_append_right _ hq
+          obtain ⟨lγ, τs_i, Ω''_bc, hinst, hlγ, hbcCall, hcons, hwidenFn, hvalΩ', hsig, hcwf⟩ :=
+            callPtr_bc_reduction hi hfresh hwfv hvalidv hτfn hstart himg₁ hop hαlen hαlive
+              hτs' hτout hclosed hsat hlivek hcallout hliveout hmτs hmops hops
+              hargs hacc hforget hcompat hwrite hγυ
+              (fun τ hτ hm => hγτ' (BC.Values.mem_foldl_allLifetimes hτ hm)) hγdest
+          obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hsymv, -⟩ := hwfv
+          have hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅ := by
+            intro τ hτ
+            rw [hinst] at hτ
+            obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
+            rw [BC.Value.replaceDead, BC.Value.symbols_mapOptLifetimes]
+            exact hsymv τ₀ h₀
+          obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
+            hcall hLower (Γ := Γ.freshBelow γ) (protectedSymbols := protectedSymbols) hinj
+              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall
+          have hγlive : BC.LftLive (Γ.freshBelow γ) γ := Finset.mem_insert_self _ _
+          cases he_c with
+          | callOutOfFuel hs hn ho => exact absurd hn (by omega)
+          | callBodyStop hs hn hdecl hlenα hlenτ hwargs hcallC hm hminputs hσlft hσty hstartC
+              hchainC htypesC hfreshC hΓ₁ hentry hΩe hbody hstop =>
+              injection hs with hp' hf' hα' hτ' hops'
+              subst hp' hf' hα' hτ' hops'
+              rename_i f_d n'' σ Γ₁ mC Ω_c Ω_e ΩsC υsC
+              obtain rfl : n' = n'' := Nat.succ.inj hn
+              obtain ⟨hlenτP, hσlftP, hσtyP, hαsEq, hτsEq⟩ :=
+                callPtr_inst_facts hinst hlγ hlenα hσlft hlenτ hσty
+              have hwargsP : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a) := by
+                intro a ha
+                apply hwargs
+                rw [← hτsEq]
+                exact List.mem_map.mpr ⟨a, ha, rfl⟩
+              have hcallP : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+                  f_d.callableClause j = true →
+                  BC.Value.Callable D Δ.toBC (σ.applyTy a) ∧
+                    BC.Value.AllLiveLifetimes (Γ.freshBelow γ) (σ.applyTy a) :=
+                fun j a hj hcj => hcallC j _ (hσty j a hj) hcj
+              let ΩsP : Nat → Env := fun k => match k with
+                | 0 => Ω
+                | k + 1 => ΩsC k
+              have heopP : EvalOp D Δ (Γ.freshBelow γ) Ω op (Value.fnPtr f τs_v τ_fn τ_fn_0)
+                  (ΩsP 1) := by
+                change EvalOp D Δ (Γ.freshBelow γ) Ω op (Value.fnPtr f τs_v τ_fn τ_fn_0) (ΩsC 0)
+                rw [hstartC]
+                exact heop
+              have hfreshP : SubstFresh σ f_d (Γ.freshBelow γ) (f_d.lifetimes.map σ.applyLft)
+                  (f_d.typeVars.map σ.applyTy) (ΩsP (mC + 1)) := by
+                rw [hαsEq, hτsEq]
+                exact hfreshC
+              have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) out :=
+                .callPtrBodyStop (σ := σ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
+                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs hlenτP
+                  hσlftP hσtyP (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
+                  (hcons f_d hdecl σ hσlft) hcallP hfreshP hΓ₁ hentry hΩe hbody hstop
+              refine ⟨out, hrule, ?_, ?_, ?_⟩
+              · cases out with
+                | outOfFuel => trivial
+                | abort =>
+                    rw [hOut]
+                    exact Set.mem_insert _ _
+                | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
+              · cases out with
+                | outOfFuel => trivial
+                | abort =>
+                    rw [hOut]
+                    exact Set.mem_insert _ _
+                | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
+              · cases out with
+                | outOfFuel => trivial
+                | abort => trivial
+                | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
+          | callBodyReturn hs hn hdecl hlenα hlenτ hwargs hcallC hm hminputs hσlft hσty hstartC
+              hchainC htypesC hfreshC hΓ₁ hentry hΩe hbody hle hplace hwiden hwriteO hover hmove
+              hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ'' ho =>
+              injection hs with hp' hf' hα' hτ' hops'
+              subst hp' hf' hα' hτ' hops'
+              rename_i f_d n'' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out v_dest π_destR Ω'₅ Ωr mC Ω_c
+                Ω_e ΩsC υsC
+              obtain rfl : n' = n'' := Nat.succ.inj hn
+              subst ho
+              obtain ⟨hlenτP, hσlftP, hσtyP, hαsEq, hτsEq⟩ :=
+                callPtr_inst_facts hinst hlγ hlenα hσlft hlenτ hσty
+              have hwargsP : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a) := by
+                intro a ha
+                apply hwargs
+                rw [← hτsEq]
+                exact List.mem_map.mpr ⟨a, ha, rfl⟩
+              have hcallP : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+                  f_d.callableClause j = true →
+                  BC.Value.Callable D Δ.toBC (σ.applyTy a) ∧
+                    BC.Value.AllLiveLifetimes (Γ.freshBelow γ) (σ.applyTy a) :=
+                fun j a hj hcj => hcallC j _ (hσty j a hj) hcj
+              let ΩsP : Nat → Env := fun k => match k with
+                | 0 => Ω
+                | k + 1 => ΩsC k
+              have heopP : EvalOp D Δ (Γ.freshBelow γ) Ω op (Value.fnPtr f τs_v τ_fn τ_fn_0)
+                  (ΩsP 1) := by
+                change EvalOp D Δ (Γ.freshBelow γ) Ω op (Value.fnPtr f τs_v τ_fn τ_fn_0) (ΩsC 0)
+                rw [hstartC]
+                exact heop
+              have hfreshP : SubstFresh σ f_d (Γ.freshBelow γ) (f_d.lifetimes.map σ.applyLft)
+                  (f_d.typeVars.map σ.applyTy) (ΩsP (mC + 1)) := by
+                rw [hαsEq, hτsEq]
+                exact hfreshC
+              obtain ⟨hir, -⟩ := ho_c
+              obtain ⟨ν', hinj', hagree', hmem'⟩ := hn_c
+              have himgr : Ωr.toBCWithSymbols ν' = Ω''_bc := by
+                simpa using hmem'
+              have hsubX : BC.EnvSubtype D Δ.toBC (Γ.freshBelow γ) (Ωr.toBCWithSymbols ν') Ω' := by
+                rw [himgr]
+                exact hwidenFn (himgr ▸ image_bindings_wellFormedF hir.core.wellFormedAndLive ν')
+              obtain ⟨hframeR, hvarsR⟩ := hframe_c
+              obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
+                callPtr_return protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
+                  (by
+                    /- every named binding of the caller's frame keeps erased validity at
+                       `Γ` (`OutcomeCallerFrame`), except for the written output, which has
+                       no hard `γ` (`Value.noHard_of_callable_bound`) -/
+                    intro x u' hmem
+                    refine Or.inr ?_
+                    have hcallerΩ : CallerTransport Ω (Ωl 1) := EvalOp.callerTransport heop
+                    have hvalidCaller : ∀ {y : String} {u : Value},
+                        (.named y, u) ∈ (Ωl 1).curFrame.bindings →
+                          u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ := by
+                      intro y u hu
+                      obtain ⟨u₀, hu₀, ht₀⟩ := hcallerΩ hu
+                      apply ht₀ Γ
+                      apply Value.AllValidLifetimes.eraseHidden_ecs
+                      apply Value.AllValidLifetimes.eraseCyclicSets
+                      exact hi.core.wellFormedAndLive.allLive _
+                        (by simpa only [Env.consAnonList_nil] using
+                          Env.mem_bindings_of_mem_curFrame hu₀)
+                    obtain ⟨u, hu, hcase⟩ := hcaller_c hmem
+                    rcases hcase with ht | ⟨u_mid, P, w, ht, hPv, hwr⟩
+                    · exact Value.NoHardPendingIn.of_eraseHidden (Value.NoHardPendingIn.of_eraseCyclicSets
+                        (Value.AllValidLifetimes.noHardPendingIn (ht Γ (hvalidCaller hu))))
+                    · refine Value.NoHardPendingIn.write
+                        (Value.NoHardPendingIn.of_eraseHidden (Value.NoHardPendingIn.of_eraseCyclicSets
+                        (Value.AllValidLifetimes.noHardPendingIn (ht Γ (hvalidCaller hu))))) ?_ hwr
+                      have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+                      obtain ⟨hwS, hsubS⟩ := hsig f_d hdecl
+                      obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
+                      have hid : χ ∘ ν = id := funext hχ
+                      have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
+                        (List.map_congr_left (fun τ hτ =>
+                          BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans
+                          (List.map_id _)
+                      have heq := hPv.2.2 f_d hdecl
+                      rw [hτsγ, Value.toBCWithSymbols] at heq
+                      have hsubχ := hsubS.substSymbols_of_compatRec hD
+                        (fun hw hl => hw.compat_substSymbols hl χ) hwS.toL hwS.closed hcwf.2.2.closed
+                        hwS.toCS
+                      rw [← heq, BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] at hsubχ
+                      exact Value.noHard_of_callable_bound hD hfresh.1 hPv.1 hPv.2.1 hsubχ
+                        ⟨hcwf.1.substSymbols χ, BC.Value.allLive_substSymbols χ _ hcwf.2.1,
+                          hcwf.2.2.substSymbols χ⟩)
+              have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
+                  (.state .unit Γ Ω_fin) :=
+                .callPtrBodyReturn (σ := σ) (Ωs := ΩsP) (υs := υsC) (m := mC) (Ω_c := Ω_c)
+                  (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs hlenτP
+                  hσlftP hσtyP (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
+                  (hcons f_d hdecl σ hσlft) hcallP hfreshP hΓ₁ hentry hΩe hbody hle hplace hwiden
+                  hwriteO hover hmove hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ''
+                  hpost rfl
+              have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbols η) ∈ Out := by
+                rw [hOut, himgfin]
+                exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
+              refine ⟨.state .unit Γ Ω_fin, hrule, ⟨hifin, η, η.injective, hmemOut⟩,
+                ⟨η, η.injective, fun s hs => (hηagree s hs).trans (hagree' s hs), hmemOut⟩,
+                ⟨?_, hvarsfin⟩⟩
+              rw [← hframes₁]
+              exact hframeR.trans hframefin
+          | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
+          | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
+          | loopExit hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs
+          | switchSymbolic hs => cases hs
+  | assign he | abort he | nop he | «return» he | «break» he | «continue» he | free he
+  | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      cases he
 
 end BorrowCheck.LLBCA.Call
 

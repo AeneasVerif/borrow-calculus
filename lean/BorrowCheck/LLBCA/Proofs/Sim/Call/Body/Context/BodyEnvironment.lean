@@ -56,13 +56,13 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
     (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
       x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
-    (ha : ∀ p ∈ Ω.bindings, p.2.WellFormedLayout D Δ_d) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
+    (ha : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_d) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (substEnv σ Ω) (substEnv σ Ω') := by
   unfold BC.EnvSubtype at h ⊢
   apply subst_bindings_relation ?_ h ha
   intro a b hs ha
   simpa only [Finset.image_empty] using
-    subtype_subst hD B hm hbound hnamesB hvars hwf hσ hcallv ha hs
+    subtype_subst hD B hm hbound hnamesB hvars hwf hσ hcallv ha.toLayout ha.toCS hs
 
 theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
@@ -75,7 +75,10 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ)
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
     (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
     (ha : τ.ArityOk D) (h : τ.EndLifetimes D f_d.tyVarCtx (Ξ.killSet Alpha) τ') :
@@ -87,7 +90,14 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     rw [hctx]
     exact liftContext_source_morphism hσlft hfresh
       (fun α ha => hgroup.frozen_live (hsig α ha))
-  apply endLifetimes_subst hD (fun hd => hm.dead hd) ?_ ?_ hcl Z hZ h ha
+  have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
+    intro a ha
+    change a ∈ f_d.typeVars at ha
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+    exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
+  apply endLifetimes_subst hD (fun hd => hm.dead hd) ?_ ?_ hcl Z hZ htypes
+    (fun a hc => (callee_type_variable_callableShape hσty hcall a hc).2)
+    (fun a hn => hfallback a hn) h ha
   · intro α ha
     rw [hctx]
     exact (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
@@ -117,7 +127,8 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       BC.Forgettable D Δ Γ ∅ false τ)
     (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
       τ.Callable D Δ)
-    (ha : τ.WellFormedLayout D f_d.tyVarCtx) (he : τ.Endable D f_d.tyVarCtx (Ξ.killSet Alpha)) :
+    (ha : τ.WellFormedLayout D f_d.tyVarCtx) (hcs : τ.WellFormedCS D f_d.tyVarCtx)
+    (he : τ.Endable D f_d.tyVarCtx (Ξ.killSet Alpha)) :
     (τ.subst σ).Endable D Δ ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
   have hctx := liftContext_killSet hσlft hfresh hsig hgroup
   have hmk : FrozenForget.LftMorphism (Option.map σ.applyLft)
@@ -148,7 +159,7 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     hmk hback (type_variable_forget_support f_d) (type_variable_names_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf horder)
     (callee_type_variable_wellFormed hσty hw) htypes
-    (callee_type_variable_callableShape hσty hcall) ?_ ha he
+    (callee_type_variable_callableShape hσty hcall) ?_ ha hcs he
   exact callee_type_variable_endable hσty hfallback (fun τ hτ =>
     type_argument_endable_lift hD (liftContext_endable hσlft hfresh hsig hgroup)
       (hw τ hτ) (hl τ hτ) (heargs τ hτ))
@@ -186,11 +197,12 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup
-      hw hl heargs hf hcall (ha q hq).toLayout (he q hq)
+      hw hl heargs hf hcall (ha q hq).toLayout (ha q hq).toCS (he q hq)
   · unfold BC.Env.EndLifetimes at hfinish ⊢
     exact subst_bindings_relation
       (fun _ _ hs ha =>
-        callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hgroup hl hcl Z hZ ha hs)
+        callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hgroup hw hl hcall hcl Z hZ
+          ha hs)
       hfinish (fun p hp => (ha p hp).toLayout.arityOk)
 
 theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -226,7 +238,7 @@ theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc))
       (callee_type_variable_wellFormed hσty hw) htypes
-      (callee_type_variable_callableShape hσty hcall) (fun p hp => (ha p hp).toLayout) h
+      (callee_type_variable_callableShape hσty hcall) (fun p hp => (ha p hp).toWF) h
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact callee_allValid_subst hσty hfallback hcl hl (hvalid q hq)

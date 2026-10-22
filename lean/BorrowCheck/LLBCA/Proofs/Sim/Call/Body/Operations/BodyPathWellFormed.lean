@@ -80,7 +80,7 @@ theorem read_lc {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') 
 theorem read_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ')
     (hw : τ.WellFormedV D Δ) : τ'.WellFormedV D Δ :=
-  ⟨read_lc h hw.1, read_wellFormedL h hw.2⟩
+  ⟨read_lc h hw.1, read_wellFormedL h hw.2.1, read_wellFormedCS h hw.2.2⟩
 
 theorem lookup_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {i : Nat} {τ : BC.Value}
@@ -241,15 +241,29 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem write_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {τ τ_n out old : BC.Value} {Pi : BC.PathElems}
     (h : BC.Write τ Pi τ_n out) (hr : BC.Read τ Pi old)
-    (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) :
+    (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) (hn : τ_n.WellFormedCS D Δ) :
     out.WellFormedV D Δ :=
-  have hcl := (BC.Compat.closed_iff hD (write_compat h hr hw.2 hc)).mpr hw.1
-  ⟨hcl, ((write_compat h hr hw.2 hc).wellFormedL_iff hD hcl).mpr hw.2⟩
+  have hcl := (BC.Compat.closed_iff hD (write_compat h hr hw.2.1 hc)).mpr hw.1
+  ⟨hcl, ((write_compat h hr hw.2.1 hc).wellFormedL_iff hD hcl).mpr hw.2.1,
+    write_wellFormedCS h hn hw.2.2⟩
+
+/-- The constructor form written by Eval-MatchAdt satisfies the `callable` part of
+    well-formedness when the matched ADT is well formed. -/
+theorem cons_fieldTypes_wellFormedCS {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
+    {k : Nat} (hd : D.HasTypeDecl T T_d)
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedV D Δ) :
+    (BC.Value.cons T k τs (T_d.fieldTypes k αs τs)).WellFormedCS D Δ := by
+  refine BC.Value.WellFormedCS.cons_iff.mpr
+    ⟨(BC.Value.WellFormedCS.adt_iff.mp hw.toCS).2, fun υ hυ => ?_⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
+  exact (BC.TypeDecl.fieldTypes_wellFormed (n := k) hD hd hw.toWF i hi).toCS
 
 theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {Ω Ω' : BC.Env} {π : BC.Path} {τ old : BC.Value}
     (h : BC.EnvWrite Ω π τ Ω') (hr : BC.EnvRead Ω π old)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D τ old) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D τ old)
+    (hn : τ.WellFormedCS D Δ) :
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases h with
   | @base root out hl hs he =>
@@ -259,7 +273,7 @@ theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellForm
           subst root'
           subst Ω'
           exact update_wellFormed hw
-            (write_wellFormed hD hs hr (lookup_wellFormed hw hl) hc)
+            (write_wellFormed hD hs hr (lookup_wellFormed hw hl) hc hn)
 
 end BorrowCheck.LLBCA.Call
 

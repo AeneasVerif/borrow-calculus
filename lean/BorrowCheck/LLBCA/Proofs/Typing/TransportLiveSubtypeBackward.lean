@@ -576,17 +576,6 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | bot hs ht | mutLoanRight hs ht | mutLoanSame hs ht | shrLoanRight hs ht => cases ht
   | resLoanRight ht | resBorrowRight ht => cases ht
 
-/-- **Guided erasure (GL), in the form the reserved-loan transport consumes.**
-    A content relaxation `τ ≤_F σ` factors through an *erasure* `e` of `τ`: `e`
-    drops the shared loans of `τ` subsumed at `F` (unfolding ADTs where the
-    derivation does), so `e ≤_∅ σ`, and `e` mentions no lifetime `τ` does not. -/
-private theorem BC.Subtype.guidedErase {Δ : BC.TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
-    {τ σ : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ) (hl₀ : τ.Closed)
-    (h : BC.Subtype D Δ Γ F τ σ) :
-    ∃ e, BC.Subtype D Δ Γ F τ e ∧ BC.Subtype D Δ Γ ∅ e σ ∧
-      ∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ' :=
-  _root_.BorrowCheck.BC.Subtype.guidedEraseRec hD hw hl₀ h
-
 private theorem sizeOf_le_coe (a : Option Lifetime) :
     1 ≤ sizeOf a ∧ sizeOf a ≤ sizeOf (BC.LftVar.ofOpt a) := by
   cases a with
@@ -1458,13 +1447,16 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                      transport `current` there; this consumes the pending reservation,
                      so the outer measure decreases however large `e₀` is. -/
                   have hcc : current.toBC.Closed := (hwf.2.2.2.1.weak hD).toBC_closed
-                  obtain ⟨e₀, hce₀, he₀e, hvalid₀⟩ := BC.Subtype.guidedErase hD hwc hcc hcs
+                  obtain ⟨e₀, hce₀, he₀e, hvalid₀⟩ :=
+                    _root_.BorrowCheck.BC.Subtype.guidedErase hD (hwf.2.2.2.1.weak hD).toBCWF hcs
                   have hwe₀ : BC.Value.WellFormedL D Δ.toBC e₀ :=
                     (BC.Subtype.wellFormedL_compat hD hce₀ hcc).1.mp hwc
                   have hce₀c : e₀.Closed := (hce₀.closed_iff hD).mp hcc
                   have he₀p : BC.Subtype D Δ.toBC Γ ∅ e₀ p := BC.Subtype.trans he₀e hcurrent.1
                   have hfe₀ : BC.Forgettable D Δ.toBC Γ ∅ true e₀ :=
-                    BC.Forgettable.of_subtypeRecV hD hwe₀ hce₀c he₀e hcurrent.2
+                    BC.Subtype.forgettable_leftRecCS hD hwe₀ hce₀c
+                      ((BC.subtyping_wellFormedCS_fwd hD).2 hce₀ (hwf.2.2.2.1.weak hD).toBCWF)
+                      he₀e hcurrent.2
                   have hΛc : current.loanSet ⊆ insert ℓ Λ := by
                     intro l hl
                     exact Finset.mem_insert_of_mem (hΛ (by
@@ -1546,14 +1538,18 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have h := (hwf.weak hD).toBC_closed
                     simp only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] at h
                     exact h.2.2.1
+                  have hcCS : c.WellFormedCS D Δ.toBC := by
+                    have h := (hwf.weak hD).toBC_CS
+                    simp only [Value.toBC] at h
+                    exact (BC.Value.WellFormedCS.resLoan_iff.mp h).2.1
                   have hforgetα : BC.Forgettable D Δ.toBC Γ ∅ false (.mutBorrow a p c) :=
                     .mutBorrow rfl
                       (by
                         simpa only [BC.LftCtx.kill_eq_of_dead hwf.1] using
                           BC.Subtype.trans hce₀ hcurrent.1)
-                      (BC.Forgettable.of_subtypeRecV hD
+                      (BC.Subtype.forgettable_leftRecCS hD
                         (BC.Value.WellFormedL.resLoan_iff.mp hwfτ).2.2.2.1
-                        hcLCv hce₀ hcurrent.2)
+                        hcLCv hcCS hce₀ hcurrent.2)
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner) middle :=
                     .activatedResLoanLeft rfl hforgetα hwf.1 hs he'

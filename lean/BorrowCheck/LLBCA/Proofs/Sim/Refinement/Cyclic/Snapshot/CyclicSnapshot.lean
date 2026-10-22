@@ -187,8 +187,7 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
-    x.Closed →
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}

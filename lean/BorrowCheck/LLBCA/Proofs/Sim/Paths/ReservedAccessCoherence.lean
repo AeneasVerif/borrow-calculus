@@ -48,20 +48,16 @@ theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Valu
   intro σ P Pi α p c' f hl hs ha hα
   exact h (σ := .box σ) (BC.Value.AllValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
 
-/- GAMMA-TODO(S21-Lworld-wf), for `mutBorrow`, `resLoan_current` and `cons_field` below:
-   re-wrapping a shared view of the child with the unchanged outer annotations uses the
-   rebuilt SharedSubtype-MutableBorrow/ReservedLoan/Cons rules, which ask those annotations
-   (promise, constructor arguments) `well_formed`; the lemmas only know the coherence of the
-   whole value. Fix: add the `well_formed` of the whole value as a hypothesis (callers carry
-   `WellFormedL`/`WellFormedV` today). -/
+/-- Re-wrapping a shared view of the child with the unchanged promise uses
+    SharedSubtype-MutableBorrow, which asks the promise `well_formed`. -/
 theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {p c : Value}
     (h : AccessCoherent D Δ Γ (.mutBorrow (some a) p c))
-    (hl : (Value.mutBorrow (some a) p c).AllValidLifetimes Γ) :
+    (hl : (Value.mutBorrow (some a) p c).AllValidLifetimes Γ) (hwp : p.WellFormed D Δ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f hlσ hs ha hα
   exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
-    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) sorry hs)
+    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) hwp hs)
     (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -76,11 +72,11 @@ theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {β : Option Lifetime} {p c f : Value}
     (h : AccessCoherent D Δ Γ (.resLoan (some a) p c ↑β f))
-    (hl : (Value.resLoan (some a) p c ↑β f).AllValidLifetimes Γ) :
+    (hl : (Value.resLoan (some a) p c ↑β f).AllValidLifetimes Γ) (hwp : p.WellFormed D Δ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
   exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
-    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry hs
+    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs
       (.refl rfl))
     (.enterReservedLoan (α := some _) rfl (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
       (.inr (.inl rfl)) rfl rfl ha) hα
@@ -119,12 +115,13 @@ theorem AccessCoherent.tuple_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {n : Nat} {args vs : List Value} {i : Nat} (hi : i < vs.length)
-    (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Values.AllValidLifetimes Γ vs) :
+    (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Values.AllValidLifetimes Γ vs)
+    (hwa : ∀ τ ∈ args, τ.WellFormed D Δ) :
     AccessCoherent D Δ Γ vs[i] := by
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .cons T n args (vs.set i σ))
     (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
-    (.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+    (.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => hwa _ (List.getElem_mem _)) (by simp)
       (coherent_shared_set hi hs))
     (.fieldCons (f := i) rfl (by simp [hi]) rfl rfl ha) hα
 

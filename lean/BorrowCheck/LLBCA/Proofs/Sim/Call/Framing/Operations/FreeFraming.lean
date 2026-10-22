@@ -40,6 +40,41 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
               haccess.closed (hroot ▸ BC.Value.ClosedIn.substSymbols ν hrawc)⟩
   exact ⟨BC.Value.WellFormedL.box_iff.mp hbox.1, hbox.2⟩
 
+/-- The `callable` part of well-formedness of a freed payload, read through a
+    namespace. -/
+theorem free_payload_wellFormedCS_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
+    {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
+    {τ : BC.Value} {π : BC.Path}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π) :
+    τ.WellFormedCS D Δ.toBC := by
+  have hbox : (BC.Value.box τ).WellFormed D Δ.toBC := by
+    cases hacc with
+    | @base i root Pi hfind hlook haccess hpath =>
+        have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
+          simpa only [Env.toBCWithSymbols, BC.Env.findVarPos_substSymbols] using hfind
+        cases hlook₀ : Ω.toBC.lookup i with
+        | none =>
+            simp only [Env.toBCWithSymbols, BC.Env.lookup_substSymbols,
+              hlook₀, Option.map_none, reduceCtorEq] at hlook
+        | some raw =>
+            have hroot : raw.substSymbols ν = root := by
+              simpa only [Env.toBCWithSymbols, BC.Env.lookup_substSymbols,
+                hlook₀, Option.map_some, Option.some.injEq] using hlook
+            obtain ⟨j, v, hfind_v, hlook_v, hto⟩ := Env.toBC_resolve hfind₀ hlook₀
+            obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_v
+            have hweak := (hwf.bindingsWf (b, v) hmem).weak hwf.declsWf
+            have hraw : raw.WellFormedL D Δ.toBC := hto ▸ (hwf.bindingsWf (b, v) hmem).toBC
+            have hrawc : raw.Closed := hto ▸ hweak.toBC_closed
+            have hrawcs : raw.WellFormedCS D Δ.toBC := hto ▸ hweak.toBC_CS
+            have hwroot : root.WellFormed D Δ.toBC := hroot ▸
+              (hraw.substSymbols (BC.Value.ClosedIn.toLCv hrawc) ν).toWF
+                (BC.Value.ClosedIn.substSymbols ν hrawc)
+                (BC.Value.WellFormedCS.substSymbols ν _ hrawcs)
+            exact haccess.wellFormedWF hwroot
+  exact (BC.Value.WellFormed.box_iff.mp hbox).toCS
+
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
 theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -180,6 +215,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hτwf, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
   have hdrop₀ := hdrop.substSymbols_of_compatRec hwf.declsWf
     (fun hw hl => hw.compat_substSymbols hl ρ) hτwf hτc
+    (free_payload_wellFormedCS_of_namespace hwf hacc)
   have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
   obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
     free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwb hwr₀

@@ -145,7 +145,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
   case h_23 =>
       obtain ⟨rfl, rfl, rfl, ⟨F, hF⟩, hc⟩ := h
-      have hτs : _ := ((hF.sound (Δ := Δ.toBC)).toShape).symm
+      have hτs : _ := hF.toShape.symm
       simp only [Value.toBC]
       split
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]

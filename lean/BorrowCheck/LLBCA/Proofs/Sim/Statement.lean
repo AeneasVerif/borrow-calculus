@@ -157,7 +157,7 @@ private theorem namespace_image_wellFormed_live
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact ⟨hw.toBC_V.substSymbols ν,
+      exact ⟨(hw.toBC_V hi.core.wellFormedAndLive.declsWf).substSymbols ν,
         (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
           (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)⟩
 
@@ -168,6 +168,7 @@ private theorem block_checking_of_layout
     {Ω_r : BC.Env} {b : Block} {Out : Set BC.Outcome}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hl : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν) Ω_r)
+    (hwr : ∀ q ∈ Ω_r.bindings, q.2.WellFormedV D Δ.toBC)
     (hb : BC.EvalBlock D Δ.toBC Γ Ω_r b Out) :
     BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) b Out := by
   have hw := namespace_image_wellFormed_live hi ν
@@ -181,8 +182,9 @@ private theorem block_checking_of_layout
     | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
     | @cons p q ps qs hp hs ih =>
         obtain ⟨hw₀, hv₀⟩ := hw p (List.mem_cons_self ..)
-        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toL hw₀.1
+        have hw₁ := hwr q (List.mem_cons_self ..)
         obtain ⟨ht, hv⟩ := ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+          (fun q hq => hwr q (List.mem_cons_of_mem _ hq))
         refine ⟨.cons ⟨hp.1, (hp.2.subtypeV hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
         intro p hm
         rcases List.mem_cons.mp hm with he | hm
@@ -422,7 +424,11 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
             blockWithSymbols_congr b₀
               (fun s hs => hagree s (Call.constructor_branch_symbols hget₀ hs))
-          have hbody := block_checking_of_layout hD hi' hlayout (hbodies c _ hget)
+          have hwΩ := fun p hp => (namespace_image_wellFormed_live hinv ν p hp).1
+          have hwroot := Call.envAccess_wellFormed hwΩ hacc
+          have hwr := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc) hwΩ
+            (Call.unfold_cons_compat hdecl hc hwroot) (Call.cons_fieldTypes_wellFormedCS hD hdecl hwroot)
+          have hbody := block_checking_of_layout hD hi' hlayout hwr (hbodies c _ hget)
           rw [← hsyntax] at hbody
           have hbsymbols : blockSymbols b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr

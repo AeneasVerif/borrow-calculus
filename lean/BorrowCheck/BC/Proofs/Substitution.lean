@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.HR.DeclPrepend
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.CallableShapeSubst
+public import BorrowCheck.BC.Proofs.CompatClosed
 
 @[expose] public section
 
@@ -505,62 +506,6 @@ private theorem fnPtr_substDecl_setup {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : 
       have : γ ∈ (ρs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
         List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
       simp only [Finset.mem_union]; tauto)
-
-/-- The `Subtype-FnPtr` case of `Subtype.substDecl`.
-    GAMMA-TODO(R2-subst). Owner decision E (`reports/gamma-owner-decisions.md`): the earlier
-    counterexamples (`fn() → Q<a> ≤ fn() → Q<⊥ a>` and `fn(⊥ a) ≤ fn(a)` at
-    `a := mutLoan(∅, u32)`, where `replace_dead` revives the dead loan as `γ`) no longer apply:
-    `callable` now asks every ADT argument to be callable and has no rule for loans or `⊥`, so
-    the components of a callable pointer contain neither (Session 24, `reports/gamma-wp3.md`).
-    Status open. The shared analogue `SharedSubtype.substDecl_fnPtr` is proved by applying the
-    IH at the replaced instantiation (`replaceArg`, type arguments `ρ⃗.map (replace_dead(Γ, γ, ·))`,
-    `SubstOkS.replace`). The same route needs here the full `SubstOk`, whose extra field `var`
-    asks the *replaced* argument of every `Forget` variable of `Δ_d` to be forgettable in
-    `(Γ.freshBelow γ).extend γ⃗ …`. Precise obstruction: (i) for a `Forget` variable that is not
-    `Callable`, the argument may hold a loan dead in `Γ` (`mutLoan(∅, u32)`, forgettable by
-    Forgettable-MutableLoan), whose replacement `mutLoan(γ, u32)` is not forgettable at
-    `inside = false`; such a variable only occurs in layout positions of the callable pointer
-    (constructor type arguments), so the premise derivations should not need it, but the IH
-    takes the whole `SubstOk`; (ii) for a `Callable` argument, forgettability along
-    `replace_dead` needs the replacement morphism on the subtyping premise of
-    Forgettable-MutableBorrow (the R4 family). Missing: an IH whose `var` field only covers the
-    variables the premise derivation actually uses, or forgettability transport along
-    `replace_dead`. Old proof (old rule): see HEAD. -/
-private theorem Subtype.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
-    {Γ_d : LftCtx} {τ_fn τ'_fn : Value} {γ_d : Lifetime} {Α_d : LftSet} {n : Nat} {C C' : List LftVarConstraint}
-    {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hcs : τ_fn.Callable D Δ_d) (hcs' : τ'_fn.Callable D Δ_d) (hwf' : τ'_fn.WellFormed D Δ_d)
-    (hγ : γ_d ∉ Γ_d.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
-    (hv₀ : τ_fn.mapOptLifetimes (Γ_d.substDead γ_d) = .fnPtr n C τs τ)
-    (hv₁ : τ'_fn.mapOptLifetimes (Γ_d.substDead γ_d) = .fnPtr n C' τs' τ')
-    (hlen : τs.length = τs'.length)
-    (hfr : Fresh n βs ((Γ_d.freshBelow γ_d).lifetimes ∪ τ_fn.allLifetimes ∪
-      τ'_fn.allLifetimes))
-    (hsat : ((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
-      (LftVarConstraint.openFree (βs.map some) C))
-    (ihargs : ∀ k (hk : k < τs.length) (T_d : TypeDecl) (αs : List (Option Lifetime))
-      (ρs : List Value) (Γ : LftCtx),
-      SubstOk D Δ Δ_d T_d αs ρs ((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ →
-      (τs'[k].openBody (βs.map some)).WellFormedLayout D Δ_d →
-      (τs[k].openBody (βs.map some)).WellFormedLayout D Δ_d →
-      Subtype D Δ Γ ((∅ : LftSet).image (·.bind (T_d.lftArg αs)))
-        ((τs'[k].openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
-        ((τs[k].openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (ihret : ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-      SubstOk D Δ Δ_d T_d αs ρs ((Γ_d.freshBelow γ_d).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ →
-      (τ.openBody (βs.map some)).WellFormedLayout D Δ_d →
-      (τ'.openBody (βs.map some)).WellFormedLayout D Δ_d →
-      Subtype D Δ Γ ((∅ : LftSet).image (·.bind (T_d.lftArg αs)))
-        ((τ.openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs)
-        ((τ'.openBody (βs.map some)).substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ : LftCtx}
-    (hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ)
-    (h₀ : τ_fn.WellFormedLayout D Δ_d)
-    (h₁ : τ'_fn.WellFormedLayout D Δ_d) :
-    Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
-      (τ_fn.substDecl T_d (αs.map LftVar.ofOpt) ρs)
-      (τ'_fn.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
-  sorry
 
 theorem TypeDecl.substLftVar_ofOpt_eq_mapFree (T : TypeDecl) (As : List (Option Lifetime))
     (u : Option LftVar) :
@@ -1165,15 +1110,43 @@ private theorem SharedSubtype.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx}
       (hw₀.openBody_mapOpt hD (fun β hb hm => hβ₀ β hb (hτv₀ β hm)) g_d)
       (hw₁.openBody_mapOpt hD (fun β hb hm => hβ₁ β hb (hτv₁ β hm)) g_d)
 
-/-- The minor premises shared by the two eliminations of `substDecl` below.
+/-- Well-formedness split into a well-formed layout and the `callable` part: the hypothesis
+    on the endpoints carried by the regular and forgettability cases of the `substDecl`
+    induction (the `Subtype-FnPtr` case needs the `callable` part, the other cases the
+    layout). Proof-only. -/
+abbrev Value.LayoutCS (D : DeclCtx) (Δ : TyVarCtx) (w : Value) : Prop :=
+  w.WellFormedLayout D Δ ∧ w.WellFormedCS D Δ
+
+theorem Value.LayoutCS.toLayout {D : DeclCtx} {Δ : TyVarCtx} {w : Value}
+    (h : w.LayoutCS D Δ) : w.WellFormedLayout D Δ := h.1
+
+theorem Value.LayoutCS.arityOk {D : DeclCtx} {Δ : TyVarCtx} {w : Value}
+    (h : w.LayoutCS D Δ) : w.ArityOk D := h.1.arityOk
+
+/-- The `callable` part of the declared field types of an ADT satisfying it. -/
+theorem Value.LayoutCS.fieldTypesCS {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {τs : List Value} (hd : D.HasTypeDecl T T_d)
+    (h : (Value.adt T (αs.map LftVar.ofOpt) τs).LayoutCS D Δ) :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
+      (T_d.fieldTypes n αs τs)[k].WellFormedCS D Δ :=
+  fun k hk => (TypeDecl.fieldTypes_wellFormed hD hd (h.1.toWF h.2) k hk).toCS
+
+/-- The regular and forgettability cases of the `substDecl` induction.
 
     `Subtype`, `SubtypeV` and `Forgettable` form one mutual family, so their
     recursors take the *same* minor premises but each returns only its own
     motive. Transporting a `Subtype` and transporting a `Forgettable` through a
     declaration's instantiation therefore need identical case analyses; this
     macro holds them once so the two theorems below can each apply their own
-    recursor without duplicating ~250 lines of proof. -/
-local syntax "substDeclCases" : tactic
+    recursor, at well-formed endpoints (`Value.LayoutCS`), without duplicating ~250
+    lines of proof. The shared
+    premise of `Subtype-SharedBorrow` goes through `SharedSubtype.substDeclS`, so the
+    shared motives of these recursions are trivial. -/
+local syntax "substDeclCasesR" : tactic
+
+/-- The shared-subtyping cases of the `substDecl` induction (`SharedSubtype.substDeclS`). -/
+local syntax "substDeclCasesS" : tactic
 
 /-- Well-formedness of a component of the endpoints `hw₀`/`hw₁` of the current case. -/
 local syntax "wf_sub" : tactic
@@ -1182,6 +1155,14 @@ set_option hygiene false in
 public meta section
 macro_rules
   | `(tactic| wf_sub) => `(tactic| (
+      try simp only [Value.LayoutCS, forall_and,
+        Value.WellFormedCS.tuple_iff, Value.WellFormedCS.mutBorrow_iff,
+        Value.WellFormedCS.shrBorrow_iff, Value.WellFormedCS.mutLoan_iff,
+        Value.WellFormedCS.shrLoan_iff, Value.WellFormedCS.resLoan_iff,
+        Value.WellFormedCS.resBorrow_iff, Value.WellFormedCS.box_iff,
+        Value.WellFormedCS.bot_iff, Value.WellFormedCS.ifThenElse_iff,
+        Value.WellFormedCS.adt_iff, Value.WellFormedCS.cons_iff, Value.WellFormedCS.lit_iff,
+        Value.WellFormedCS.var_iff, Value.WellFormedCS.symbolic_iff] at *
       try simp only [Value.WellFormedLayout.tuple_iff, Value.WellFormedLayout.mutBorrow_iff,
         Value.WellFormedLayout.shrBorrow_iff, Value.WellFormedLayout.mutLoan_iff,
         Value.WellFormedLayout.shrLoan_iff, Value.WellFormedLayout.resLoan_iff,
@@ -1198,7 +1179,7 @@ end
 set_option hygiene false in
 public meta section
 macro_rules
-  | `(tactic| substDeclCases) => `(tactic| (
+  | `(tactic| substDeclCasesR) => `(tactic| (
       case literalValue =>
           intros; rename_i he₀ he₁ T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
@@ -1315,7 +1296,8 @@ macro_rules
           intros; rename_i hs₀ _ ih₀ ih₁ T_d αs ρs Γ hΓ h₀ h₂
           have hw₀ := h₀; have hw₁ := h₂
           replace h₀ := hw₀.arityOk; replace h₂ := hw₁.arityOk
-          have hwm := (hs₀.wellFormedLayout_iff hD).mp hw₀
+          have hwm := And.intro ((hs₀.wellFormedLayout_iff hD).mp hw₀.toLayout)
+            (hs₀.wf_fwd hD (hw₀.toLayout.toWF hw₀.2)).toCS
           exact .transRule (ih₀ T_d αs ρs Γ hΓ hw₀ hwm) (ih₁ T_d αs ρs Γ hΓ hwm hw₁)
       case mutBorrow =>
           intros; rename_i hv₀ hv₁ hge _ hwp _ ihp ihc T_d αs ρs Γ hΓ h₀ h₁
@@ -1331,12 +1313,12 @@ macro_rules
           exact .mutBorrow rfl rfl (hΓ.lft.1 hge) hsp (hΓ.wellFormed hD hwp)
             (hsc.change_alpha (LftSet.filterLe_image hΓ.lft.1))
       case shrBorrow =>
-          intros; rename_i hv₀ hv₁ hge _ ihs T_d αs ρs Γ hΓ h₀ h₁
+          intros; rename_i hv₀ hv₁ hge hs _ T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
           replace h₀ := hw₀.arityOk; replace h₁ := hw₁.arityOk
           subst hv₀; subst hv₁
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ h₁ ⊢
-          exact .shrBorrow rfl rfl (hΓ.lft.1 hge) (ihs T_d αs ρs Γ hΓ.toS (by wf_sub) (by wf_sub))
+          exact .shrBorrow rfl rfl (hΓ.lft.1 hge) (SharedSubtype.substDeclS hD hs Γ hΓ.toS (by wf_sub) (by wf_sub))
       case mutLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
@@ -1481,7 +1463,7 @@ macro_rules
           have harity : Values.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
           have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
-            subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₁
+            subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₁.toLayout
           have hsub := le_of_eq hlen₁
           refine .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
             ?_ (fun j hj hcj => by
@@ -1500,7 +1482,8 @@ macro_rules
           · intro k hk
             simp only [List.length_map] at hk
             simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
-            exact ih k hk T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
+            exact ih k hk T_d αs ρs Γ hΓ (by wf_sub)
+              (And.intro (hwτf k _) (by subst hτf; exact hw₁.fieldTypesCS hD hd k _))
       case adtStruct =>
           intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hcall hwfs hwfs' hτf hlenυ _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
@@ -1513,7 +1496,7 @@ macro_rules
           have harity : Values.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
           have hwτf : ∀ k (hk : k < τf.length), τf[k].WellFormedLayout D Δ_d := by
-            subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₀
+            subst hτf; exact TypeDecl.fieldTypes_wellFormedLayout hD hd hw₀.toLayout
           have hsub := le_of_eq hlen₀
           refine .adtStruct rfl rfl hd (by simpa using hlenα) hone
             (by simpa using hlenτ) ?_
@@ -1535,7 +1518,9 @@ macro_rules
             simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf,
               List.length_map] at hk
             simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
-            exact ih k hk T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
+            exact ih k hk T_d αs ρs Γ hΓ
+              (And.intro (hwτf k _) (by subst hτf; exact hw₀.fieldTypesCS hD hd k _))
+              (by wf_sub)
       case covariant =>
           intros; rename_i _ ih T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
@@ -1681,8 +1666,9 @@ macro_rules
           simp only [List.length_map] at hk
           simp only [List.getElem_map]
           exact ih k hk T_d αs ρs Γ hΓ
-            (TypeDecl.fieldTypes_wellFormedLayout_of_args hD hd hlen₀
-              (Value.WellFormedLayout.adt_iff.mp hw₀).2.1 k hk)
+            (And.intro (TypeDecl.fieldTypes_wellFormedLayout_of_args hD hd hlen₀
+              (Value.WellFormedLayout.adt_iff.mp hw₀.toLayout).2.1 k hk)
+              (hw₀.fieldTypesCS hD hd k hk))
       case fBot =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
@@ -1691,16 +1677,26 @@ macro_rules
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
           exact .bot rfl
       case fnPtr =>
-          intros; rename_i hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr _ hΓ' _ hsat _ _ ihargs ihret T_d αs ρs Γ hΓ h₀ h₁
-          subst hΓ_fb hΓ'
-          exact Subtype.substDecl_fnPtr hD hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hsat ihargs ihret hΓ h₀ h₁
+          intros; rename_i hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hpa hpr _ _ T_d αs ρs Γ hΓ h₀ h₁
+          /- Through shared subtyping (`Subtype.substDecl_callable`), at well-formed
+             endpoints; descending along the premises would need the forgettability of the
+             type arguments after `replace_dead`. -/
+          exact Subtype.substDecl_callable hD
+            (.fnPtr hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hpa hpr) hcs hcs' hΓ
+            (h₀.toLayout.toWF h₀.2) hwf'
       case fFnPtr =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
           replace h₀ := hw₀.arityOk
           subst hv
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt]
-          exact .fnPtr rfl
+          exact .fnPtr rfl))
+end
+
+set_option hygiene false in
+public meta section
+macro_rules
+  | `(tactic| substDeclCasesS) => `(tactic| (
       case sLiteralValue =>
           intros; rename_i he₀ he₁ T_d αs ρs Γ hΓ h₀ h₁
           have hw₀ := h₀; have hw₁ := h₁
@@ -1999,9 +1995,9 @@ end
 
 /-- **Shared subtyping is preserved by instantiating a declaration's binders.**
 
-    The proof shares its case analysis (`substDeclCases`) with the regular
-    theorem below, so it takes the same simulation `SubstOk`, and the
-    conclusion lives at the target context `Δ`. -/
+    Shared derivations have no regular premise, so the induction only covers the shared
+    cases (`substDeclCasesS`); the regular motives are trivial. The conclusion lives at the
+    target context `Δ`. -/
 theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
@@ -2022,22 +2018,9 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
         SharedSubtypeV D Δ Γ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d Α_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
-          (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d p w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d Α_d ins w _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.WellFormedLayout D Δ_d →
-        Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
-          (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    (fun _ _ _ _ _ => True)
+    (fun _ _ _ _ _ => True)
+    (fun _ _ _ _ _ => True)
     ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
     ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
     ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
@@ -2051,7 +2034,16 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
     ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse (t := h)
-  substDeclCases
+  substDeclCasesS
+  case refl | transRule | literalValue | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
+    | resBorrowActivate | resBorrowRight | resLoan | resLoanActivate | resLoanDeadRight
+    | shrLoanSubsumed | box | tuple | bot | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight
+    | mutLoanSame | shrLoanRight | adt | cons | consAdt | adtStruct | fnPtr | symbolicElim
+    | symbolicSubtype | ifThenElse | covariant | contravariant | invariant | fVar | fBox
+    | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan | fResBorrow | fResLoan
+    | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse =>
+      intros
+      trivial
 
 /-- `SharedSubtype.substDeclS` at a full `SubstOk`. -/
 theorem SharedSubtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
@@ -2072,45 +2064,115 @@ theorem SharedSubtype.substituteDecl {D : DeclCtx} {Δ_d Δ : TyVarCtx} {T_d : T
     SharedSubtype D Δ Γ (v₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (v₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) :=
   SharedSubtype.substDecl hD h Γ hΓ h₀ h₁
 
-/-- **Subtyping is preserved by instantiating a declaration's binders.**
+/-- Subtyping between `callable`, well-formed types is preserved by instantiating a
+    declaration's binders: through shared subtyping (`Subtype.toShared`,
+    `SharedSubtype.substDeclS`), back to regular subtyping between the instantiated types, which
+    are `callable` and well formed (`CoreRD.sharedReg`). This is the `Subtype-FnPtr` case of the
+    `substDecl` induction; it needs no forgettability of the instantiated type arguments,
+    unlike a descent along the premises, whose induction hypothesis at the instantiation
+    replaced by `replace_dead` would need the forgettability of the replaced arguments of the
+    `Forget` variables (a dead loan in such an argument becomes live). -/
+private theorem Subtype.substDecl_callable {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx}
+    (hD : D.WellFormed) {Γ_d : LftCtx} {Α_d : LftSet} {τ τ' : Value}
+    (h : Subtype D Δ_d Γ_d Α_d τ τ') (hc : τ.Callable D Δ_d) (hc' : τ'.Callable D Δ_d)
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value} {Γ : LftCtx}
+    (hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (hw : τ.WellFormed D Δ_d)
+    (hw' : τ'.WellFormed D Δ_d) :
+    Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
+      (τ.substDecl T_d (αs.map LftVar.ofOpt) ρs) (τ'.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
+  have hρc : ∀ v ∈ ρs, v.Closed := fun v hv => Value.WellFormed.closed v (hΓ.args v hv)
+  exact CoreRD.sharedReg hD
+    (SharedSubtype.substDeclS hD (h.toShared hD hw) Γ hΓ.toS hw.toLayout hw'.toLayout)
+    (hc.substDecl αs hρc hΓ.callable) (hc'.substDecl αs hρc hΓ.callable)
+    (hΓ.wellFormed hD hw) (hΓ.wellFormed hD hw') _
 
-    This is `motive_1` of the shared case analysis; `Forgettable.substDecl`
-    below is `motive_3` of the very same one. -/
-theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+private theorem Subtype.substDeclAux {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
+    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value} (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
+    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+      w₀.LayoutCS D Δ_d → w₁.LayoutCS D Δ_d →
+      Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
+        (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
+  refine @Subtype.rec D Δ_d
+    (fun _ _ _ _ => True)
+    (fun _ _ _ _ _ => True)
+    (fun Γ_d Α_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.LayoutCS D Δ_d → w₁.LayoutCS D Δ_d →
+        Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
+          (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    (fun Γ_d p w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.LayoutCS D Δ_d → w₁.LayoutCS D Δ_d →
+        SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    (fun Γ_d Α_d ins w _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.LayoutCS D Δ_d →
+        Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
+          (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+    ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+    ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+    ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+    ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+    ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+    ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+    ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+    ?fSymbolic ?fIfThenElse (t := h)
+  substDeclCasesR
+  case sRefl | sTransRule | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft | sMutLoanRight
+    | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr | sSymbolicElim
+    | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant | sInvariant =>
+      intros
+      trivial
+
+/-- **Subtyping between well-formed types is preserved by instantiating a declaration's
+    binders.** -/
+theorem Subtype.substDeclCS {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
     {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value}
     (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-      w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
       Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
         (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
-  revert T_d αs ρs
-  refine @Subtype.rec D Δ_d
-    (fun Γ_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SharedSubtype D Δ Γ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d var w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SharedSubtypeV D Δ Γ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+  intro Γ hΓ h₀ h₁
+  exact Subtype.substDeclAux hD h T_d αs ρs Γ hΓ ⟨h₀.toLayout, h₀.toCS⟩
+    ⟨h₁.toLayout, h₁.toCS⟩
+
+private theorem Forgettable.substDeclAux {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx} (hD : D.WellFormed)
+    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ_d Γ_d Α_d inside v) :
+    ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
+      SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.LayoutCS D Δ_d →
+      Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) inside
+        (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
+  refine @Forgettable.rec D Δ_d
+    (fun _ _ _ _ => True)
+    (fun _ _ _ _ _ => True)
     (fun Γ_d Α_d w₀ w₁ _ =>
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
+        w₀.LayoutCS D Δ_d → w₁.LayoutCS D Δ_d →
         Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
           (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ =>
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
         SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
+        w₀.LayoutCS D Δ_d → w₁.LayoutCS D Δ_d →
         SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ =>
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.WellFormedLayout D Δ_d →
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.LayoutCS D Δ_d →
         Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
@@ -2126,100 +2188,39 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse (t := h)
-  substDeclCases
+  substDeclCasesR
+  case sRefl | sTransRule | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft | sMutLoanRight
+    | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr | sSymbolicElim
+    | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant | sInvariant =>
+      intros
+      trivial
 
-/-- `Subtype.substDecl` read at the empty index: `∅` is a fixed point of the
-    declaration's lifetime renaming, so a derivation with no enclosing
-    target-side shared loan instantiates to one with none either.
-
-    This is the shape every caller pinned at `∅` — `SubtypeV`, `Forgettable`,
-    `EquivType` — wants, and it saves them from rewriting with
-    `Finset.image_empty` at each use. -/
-theorem Subtype.substDecl_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
-    (hD : D.WellFormed)
-    {Γ_d : LftCtx} {w₀ w₁ : Value}
-    (h : Subtype D Δ_d Γ_d ∅ w₀ w₁) :
-    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-      w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-      Subtype D Δ Γ ∅ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
-  intro Γ hΓ h₀ h₁
-  have hs := Subtype.substDecl (Δ := Δ) (ρs := ρs) hD h Γ hΓ h₀ h₁
-  rwa [Finset.image_empty] at hs
-
-/-- **Forgettability is preserved by instantiating a declaration's binders.**
-
-    This is `motive_3` of the shared case analysis whose `motive_1` is
-    `Subtype.substDecl` above; like it, the index travels along the
-    declaration's lifetime renaming. -/
-theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
+/-- **Forgettability of a well-formed type is preserved by instantiating a declaration's
+    binders.** -/
+theorem Forgettable.substDeclCS {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
     {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ_d Γ_d Α_d inside v) :
-    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormedLayout D Δ_d →
+    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormed D Δ_d →
       Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) inside
         (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
-  revert T_d αs ρs
-  refine @Forgettable.rec D Δ_d
-    (fun Γ_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SharedSubtype D Δ Γ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d var w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOkS D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SharedSubtypeV D Δ Γ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d Α_d w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        Subtype D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs)))
-          (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d p w₀ w₁ _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
-        w₀.WellFormedLayout D Δ_d → w₁.WellFormedLayout D Δ_d →
-        SubtypeV D Δ Γ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    (fun Γ_d Α_d ins w _ =>
-      ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LftCtx),
-        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.WellFormedLayout D Δ_d →
-        Forgettable D Δ Γ (Α_d.image (·.bind (T_d.lftArg αs))) ins
-          (w.substDecl T_d (αs.map LftVar.ofOpt) ρs))
-    ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-    ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-    ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-    ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-    ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-    ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-    ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse (t := h)
-  substDeclCases
+  intro Γ hΓ h₀
+  exact Forgettable.substDeclAux hD h T_d αs ρs Γ hΓ ⟨h₀.toLayout, h₀.toCS⟩
 
-/-- `Forgettable.substDecl` read at the empty index: `∅` is a fixed point of the
-    declaration's lifetime renaming, so a derivation with no enclosing
-    target-side shared loan instantiates to one with none either.
-
-    This is the shape every caller pinned at `∅` wants — the premises of
-    `Forgettable-MutableBorrow` and `Forgettable-Adt`, and
-    `TypeDecl.WfForgettable` — and it saves them from rewriting with
-    `Finset.image_empty` at each use. -/
-theorem Forgettable.substDecl_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {ρs : List Value}
+/-- `Forgettable.substDeclCS` read at the empty index, a fixed point of the declaration's
+    lifetime renaming. -/
+theorem Forgettable.substDeclCS_empty {D : DeclCtx} [CoreRD D] {Δ Δ_d : TyVarCtx}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
     {Γ_d : LftCtx} {inside : Bool} {v : Value}
     (h : Forgettable D Δ_d Γ_d ∅ inside v) :
-    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormedLayout D Δ_d →
+    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.WellFormed D Δ_d →
       Forgettable D Δ Γ ∅ inside (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
   intro Γ hΓ h₀
-  have hf := Forgettable.substDecl (Δ := Δ) (ρs := ρs) hD h Γ hΓ h₀
+  have hf := Forgettable.substDeclCS (Δ := Δ) (ρs := ρs) hD h Γ hΓ h₀
   rwa [Finset.image_empty] at hf
 
 /-! ### Opening a binder in a forgettability derivation -/
@@ -2278,7 +2279,7 @@ function-pointer binders of the declared field types.
 These are exactly the premises of `Forgettable-Adt`, so a folded ADT that is
 forgettable hands down forgettability to each of its instantiated field
 types. -/
-theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
+theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} [CoreRD D] (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
@@ -2326,10 +2327,10 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
       hD.ctor_noEmptyLifetime hd n hf,
       fun _ ha => ((hD.consistent hd).1 _ hctor f hf).1 ha,
       hD.ctor_outermostCS hd n hf⟩).1 Variance.le_refl rfl
-  have hfw : f.WellFormedLayout D T_d.tyVarCtx := by
+  have hfw : f.WellFormed D T_d.tyVarCtx := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-    exact (hD.wellFormedCtors hd _ hctor i hi).toLayout
-  refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ
+    exact hD.wellFormedCtors hd _ hctor i hi
+  refine Forgettable.substDeclCS_empty (Δ := Δ) hD hdecl Γ
     ⟨LftSubstOk.of_entailed hcons, ?_, le_of_eq hlen.symm,
       fun v hv => (hargs v hv).toWF (hτlc v hv) (hcsτ.2 v hv),
       hcallτ,

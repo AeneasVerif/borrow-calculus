@@ -1474,8 +1474,8 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                     (Value.dissolveAt ℓ₀ v_f inner) :=
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
                 transportForgettableBackward hD hinner.1 hdv rfl
-                  (hinner.2.forgettable_leftRec hD hinner.1.toBC
-                    hinner.1.toBC_closed
+                  (hinner.2.forgettable_leftRecCS hD hinner.1.toBC
+                    hinner.1.toBC_closed ((hinner.1.weak hD).toBC_CS)
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
                   CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1

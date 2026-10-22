@@ -207,8 +207,10 @@ private theorem PlaceEval.snapshot_constructor_aux
           apply BC.SharedSubtype.transRule (.resLoanActivate rfl rfl hnewRoot.1 hnewHead.1
             (hnewHead.1.symm.trans hnewHead.2.1))
           apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl .empty
-          exact .transRule (hf' _ _)
-            (.transRule ((htable.erase _ _ _).sharedL (Δ := Δ.toBC) Γ) hobs')
+          have hxW := (hnew.weak hΩ.declsWf).toBCWF
+          exact .transRule
+            ((hf' _ hΩ.declsWf ((htable.erase _ _ _).wellFormed hΩ.declsWf hxW)).2 _)
+            (.transRule ((htable.erase _ _ _).shared hΩ.declsWf hxW Γ) hobs')
   | base hP hout =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst_vars
@@ -319,6 +321,16 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hview := (htable.cml hrootk).1
       obtain ⟨xs, hroot, hle⟩ := hrootk.cyclicSnapshot_cml_shared bases
       rw [htable.decls] at hle
+      have hbw : (bases ℓ).WellFormed D Δ.toBC := by
+        rw [hentry]
+        exact ((Env.wellFormed_read_at hwf.bindingsWf hborrowk hΩ.declsWf).2.2.2.1.weak
+          hΩ.declsWf).toBCWF
+      have hlw := hview.wellFormed hΩ.declsWf hbw
+      have hrw : (latestFuture (bases ℓ) (List.replicate σs.length (bases.lview ℓ))).WellFormed
+          D Δ.toBC :=
+        latestFuture_bcWellFormed hbw fun τ hτ => by
+          obtain ⟨-, rfl⟩ := List.mem_replicate.mp hτ
+          exact hlw
       have hbase : BC.SharedSubtype D Δ.toBC Γ (bases ℓ)
           (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
         rw [hentry, hc]
@@ -326,14 +338,14 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hlatest : BC.SharedSubtype D Δ.toBC Γ
           (latestFuture (bases ℓ) (List.replicate σs.length (bases.lview ℓ) ++ xs))
           (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
-        refine .transRule (hle _ _) ?_
+        refine .transRule ((hle _ hΩ.declsWf hrw).2 _) ?_
         cases latestFuture_replicate_cases (bases ℓ) (bases.lview ℓ) σs.length with
         | inl he =>
             rw [he]
             exact hbase
         | inr he =>
             rw [he]
-            exact .transRule (hview.sharedL Γ) hbase
+            exact .transRule (hview.shared hΩ.declsWf hbw Γ) hbase
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       cases vis with

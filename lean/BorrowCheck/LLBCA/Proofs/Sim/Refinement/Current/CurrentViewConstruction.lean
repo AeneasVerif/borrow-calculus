@@ -217,7 +217,7 @@ theorem EnvWrite.current_constructor_refines
       (fun j hj hcj => by
         obtain rfl := hT.unique hd'
         exact (hcsτ j hj hcj))
-      (fun j hj => hwfτ _ (List.getElem_mem hj))
+      (fun j hj => hwfτ _ (List.getElem_mem hj)) hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

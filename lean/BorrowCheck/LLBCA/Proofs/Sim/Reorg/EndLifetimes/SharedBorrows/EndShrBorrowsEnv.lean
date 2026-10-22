@@ -512,16 +512,9 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
           BC.Value.WellFormed.mutBorrow_iff.mpr
             ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1, (hwf.2.2.2.1.weak hD).toBCWF,
               lftVar_LC_bind α []⟩
-        have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormedL D Δ.toBC :=
-          BC.Value.WellFormedL.mutBorrow_iff.mpr
-            ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1.toL, hwf.2.2.2.1.toBC⟩
-        have hmbc : (BC.Value.mutBorrow α p
-            (current.endHardShrBorrows (Γ.killSet Alpha)).toBC).Closed :=
-          ⟨lftVar_LC_bind α [], hwf.2.2.2.2.2.2.2.2.2.1.closed,
-            hresult.wellFormed.toBC_closed⟩
-        exact hmb.selfBot_of_subtypeRec hD ((BC.Subtype.wellFormedL_iff hD hmb hmbc).mpr hwmb)
-          hmbc ((hend.2 hv).2 hd) (hmb.wf_bwd hD hwmbF (BC.Value.WellFormedCS.mutBorrow_iff.mpr
+        exact hmb.selfBot_of_subtype hD (hmb.wf_bwd hD hwmbF (BC.Value.WellFormedCS.mutBorrow_iff.mpr
             ⟨hwf.2.2.2.2.2.2.2.2.2.1.toCS, (hresult.wellFormed.weak hD).toBC_CS⟩))
+          ((hend.2 hv).2 hd)
     | lit =>
         trivial
     | var name inner =>
@@ -1273,9 +1266,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hrv := Value.AllValidLifetimes.endHardShrBorrows (Ξ := Γ.killSet Alpha) hsv
     exact transportForgettableBackward hinv.wellFormed.declsWf
       hresult.wellFormed hrv rfl
-      (hresult.subtypeBack.forgettable_leftRec hinv.wellFormed.declsWf
+      (hresult.subtypeBack.forgettable_leftRecCS hinv.wellFormed.declsWf
         hresult.wellFormed.toBC
-        hresult.wellFormed.toBC_closed
+        hresult.wellFormed.toBC_closed ((hresult.wellFormed.weak hinv.wellFormed.declsWf).toBC_CS)
         (hsourceDrop.toBC hsourceWf))
   have hshared :=
     Env.SharedTransform.endHardShrBorrows

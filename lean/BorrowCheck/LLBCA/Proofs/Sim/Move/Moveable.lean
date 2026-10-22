@@ -288,7 +288,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.StructMoveable]
             refine ⟨lft_eq_none_of_dead hdead hal.1,
               BC.Value.SubMoveable.of_forgettable
-                (BC.Subtype.forgettable_leftRec hD hwf.2.2.2.1.toL hwf.2.2.2.1.closed
+                (BC.Subtype.forgettable_left hD hwf.2.2.2.1
                   (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest) hwf.2.2.2.1⟩
         | fakeMutLoan hv hd hinner =>
             subst hv

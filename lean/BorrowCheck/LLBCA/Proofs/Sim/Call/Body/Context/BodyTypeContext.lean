@@ -144,7 +144,7 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       BC.Forgettable D Δ Γ ∅ false τ)
     (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
       τ.Callable D Δ)
-    (ha : a.WellFormedLayout D f_d.tyVarCtx)
+    (ha : a.WellFormedLayout D f_d.tyVarCtx) (hcs : a.WellFormedCS D f_d.tyVarCtx)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)
       (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) :=
@@ -154,7 +154,7 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (fun _ hc => liftContext_caller_constraint hc))
     (callee_type_variable_wellFormed hσty hw)
     (callee_type_variable_names_wellFormed hσty hw)
-    (callee_type_variable_callableShape hσty hcall) ha h
+    (callee_type_variable_callableShape hσty hcall) ha hcs h
 
 end BorrowCheck.LLBCA.Call
 

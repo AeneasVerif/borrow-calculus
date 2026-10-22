@@ -534,6 +534,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
     (hlinks.returned_reservedRecords vis α'_l)
+    (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
+    (Env.AnnotationsWf.of_wellFormed hbindings₁)
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
     hwrite_b.returnedSymbolicOrigins hwrite_l

@@ -1059,7 +1059,7 @@ theorem Value.LayoutEquivalent.shape_eq {D : DeclCtx} {v w : Value}
       simp only [Value.shape, ih₀]
 
 /- One step of the strong induction on `Value.nodes` behind
-   `LayoutEquivalent.subtypeRec`: the structural induction handles every case
+   `LayoutEquivalent.subtypeRecCS`: the structural induction handles every case
    but the opened function-pointer bodies, which use `IH`. -/
 private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (N : Nat)
@@ -1406,39 +1406,6 @@ theorem Value.LayoutEquivalent.subtypeRecCS {D : DeclCtx} {v w : Value}
         intro v w hv h
         exact subtypeRec_aux hD N ihN h (by omega)
   exact key _ v w (Nat.lt_succ_self _) h
-
-/-- `Value.LayoutEquivalent.subtypeRecCS` without the `callable` part of
-    well-formedness, for the callers in the lifetime-insensitive (`WellFormedL`) world.
-
-    GAMMA-TODO(LayoutEq-callable): FALSE in general without `v.WellFormedCS D Δ` and
-    `w.WellFormedCS D Δ` (since round 3 the annotations of both sides must be well formed,
-    e.g. `⊥ fn(u32)` and `⊥ fn(⊥ u32)` are layout equivalent but not subtypes): two
-    layout variants of a function pointer that is not `callable`, or of a
-    `Callable`-marked ADT argument that is not, are not subtypes (Subtype-FnPtr and
-    Subtype-Adt need `callable`, Refl needs equality), e.g. `fn(⊥ u32)` against the same pointer with
-    another `⊥` annotation (machine-checked for the ADT form: `Tests/GammaCallableGaps.lean`,
-    `layoutEq_inconsistent`). Callers with full `well_formed` use `subtypeRecCS`/`subtype`
-    and compatibility no longer goes through subtyping (`shape_eq`). The
-    remaining callers only carry `WellFormedL` (Session 15 list in `reports/gamma-wp3.md`):
-    lifetime-context transport (`HR/LayoutRename` `Subtype/SharedSubtype/Forgettable.keep`,
-    used by `FreshBelowExtend`), namespace renaming (`ExpandSubtyping`, `SymbolsSubtyping`
-    field bridges, LLBCα `ExpandTyping`), `subtypeV`,
-    `forgettableV`, `Env.LayoutEquivalent.subtype_leftV` and the call simulation. Each needs
-    `WellFormedCS` of its source, which the `WellFormedL` recursions do not carry (and whose
-    preservation along subtyping holds forwards only). -/
-theorem Value.LayoutEquivalent.subtypeRecV {D : DeclCtx} {v w : Value}
-    (hD : D.WellFormed) (h : LayoutEquivalent D v w) :
-    ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-      v.ClosedIn [] → w.ClosedIn [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  fun Δ Γ Α hlc hlc' hv hw => h.subtypeRecCS hD Δ Γ Α hlc hlc' hv hw sorry sorry
-
-theorem Value.LayoutEquivalent.subtypeRec {D : DeclCtx} {v w : Value}
-    (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Α : LftSet) (hlc : v.ClosedIn []) (hlc' : w.ClosedIn []) (hv : v.WellFormedL D Δ)
-    (hw : w.WellFormedL D Δ) :
-    Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRecV hD Δ Γ Α hlc hlc' hv hw
 
 theorem Value.LayoutEquivalent.subtype {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)

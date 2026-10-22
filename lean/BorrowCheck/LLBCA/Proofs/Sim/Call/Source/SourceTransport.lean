@@ -301,15 +301,16 @@ theorem callee_sourceTransport
       (fun υ υ' hc => callee_copy_subst hc) he hwΩ
   have hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      τ.WellFormedLayout D f_d.tyVarCtx → BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
+      τ.WellFormedLayout D f_d.tyVarCtx → τ.WellFormedCS D f_d.tyVarCtx →
+      BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
       BC.Forgettable D Δ.toBC (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ) := by
-    intro Ξ τ inside hs ha hf'
+    intro Ξ τ inside hs ha hcs hf'
     simpa only [Finset.image_empty] using
       forgettable_subst hD f_d.typeVars.toFinset (hm Ξ hs) (type_variable_forget_support f_d)
         (type_variable_names_support f_d)
         (callee_type_variable_forgettable hD hσty hw hl hf
           (fun _ hc => liftContext_caller_constraint hc))
-        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha hf'
+        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha hcs hf'
   have hcallHook : ∀ (a : BC.Value), a.Callable D f_d.tyVarCtx →
       (a.subst σ).Callable D Δ.toBC := by
     intro a ha
@@ -351,7 +352,7 @@ theorem callee_sourceTransport
     simpa only [Finset.image_empty] using
       forgettable_subst (σ := ⟨g, σ.ty⟩) hD f_d.typeVars.toFinset hmor
         (type_variable_forget_support f_d) (type_variable_names_support f_d) hvars
-        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha.toLayout hfa
+        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha.toLayout ha.toCS hfa
   have hcall : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (g : String)
       (βs : List Lifetime) (υs : List BC.Value) (ops : List BC.Operand) (Out : Set BC.Outcome),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -372,9 +373,9 @@ theorem callee_sourceTransport
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
         callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
-          hw hl hf hcallτ ha.toLayout hsub
+          hw hl hf hcallτ ha.toLayout ha.toCS hsub
     · intro a inside ha hf'
-      exact hforget Ξ a inside hs ha.toLayout hf'
+      exact hforget Ξ a inside hs ha.toLayout ha.toCS hf'
     · intro a ha
       exact hcallHook a ha
   have hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (o : BC.Operand)
@@ -397,9 +398,9 @@ theorem callee_sourceTransport
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
         callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
-          hw hl hf hcallτ ha.toLayout hsub
+          hw hl hf hcallτ ha.toLayout ha.toCS hsub
     · intro a inside ha hf'
-      exact hforget Ξ a inside hs ha.toLayout hf'
+      exact hforget Ξ a inside hs ha.toLayout ha.toCS hf'
     · intro a ha
       exact hcallHook a ha
   have hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
@@ -413,7 +414,7 @@ theorem callee_sourceTransport
       (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc))
       (callee_type_variable_wellFormed hσty hw) htypes hcallv
-      (fun p hp => (hwΩ p hp).toLayout) he
+      (fun p hp => (hwΩ p hp).toWF) he
   have hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
       (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
     intro Ξ Ξ' hs he
@@ -568,7 +569,7 @@ theorem callee_sourceTransport
       (fun Ξ₀ hs₀ α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
       (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => hrv Ξ₀ E E' rv τ hs₀ hwE hE)
       hrawCall hrawCallPtr
-      (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toLayout hf')
+      (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toLayout hv.toCS hf')
       hreorgMapped hsubMapped hle hvalidMapped
     have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
     obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbols ρ)
@@ -605,10 +606,10 @@ theorem callee_sourceTransport
         _ = Ω := BC.Env.substSymbols_id Ω
     rw [hfix] at hinst
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
-    refine ⟨ρ, hρ, hchecking, hr.subtype_leftV hD (fun p hp => (hwa p hp).toL) ?_ hinst, hp⟩
+    refine ⟨ρ, hρ, hchecking, hr.subtype_leftV hD hwa ?_ hinst, hp⟩
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hD hwv (hwΩ q hq)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)

@@ -416,6 +416,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
     (hlinks.returned_reservedRecords vis α_l)
+    (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
+    (Env.AnnotationsWf.of_wellFormed hbindings₁)
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
       ∃ σ w, EnvRead Ω σ w ∧ a.At w := by

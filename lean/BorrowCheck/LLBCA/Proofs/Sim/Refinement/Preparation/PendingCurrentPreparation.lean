@@ -251,7 +251,8 @@ theorem EnvRead.prepare_pending_current_constructor
       (fun Ξ h => by
         rw [coeLft_eq_map] at h
         exact h.constructor hwf.declsWf hT hc hwc)
-  exact ⟨Ω', w, xs, hprep, .of_currentStep hstep hli hco, hstep, hlift⟩
+  exact ⟨Ω', w, xs, hprep, .of_currentStep hstep hli hco
+    (hview.wellFormedWF hwf.declsWf hvw), hstep, hlift⟩
 
 end BorrowCheck.LLBCA
 

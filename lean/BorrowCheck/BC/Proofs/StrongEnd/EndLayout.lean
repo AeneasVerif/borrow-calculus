@@ -390,7 +390,7 @@ theorem Value.EndLifetimes.wellFormedCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 /-- **`Subtype-FnPtr` between pointers with layout-equivalent dead-replaced forms**, in
     both directions and at every `Α`: the premises of the rule are layout equivalences
     between the opened components, which give subtyping in any context
-    (`Value.LayoutEquivalent.subtypeRec`). -/
+    (`Value.LayoutEquivalent.subtypeRecCS`). -/
 theorem Value.LayoutEquivalent.fnPtr_subtype_replaced {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {n n' : Nat} {C C' : List LftVarConstraint}
     {τs τs' : List Value} {τ τ' : Value} {γ : Lifetime}

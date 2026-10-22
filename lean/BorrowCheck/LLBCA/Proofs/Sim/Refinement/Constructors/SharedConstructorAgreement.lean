@@ -56,8 +56,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     assumption
   case transRule =>
     intro Γ v mid w hs ht ihs iht hD hw n hn
-    exact ihs hD hw n (iht hD ⟨(hs.closed_iff hD).mp hw.1, (hs.wellFormedL_iff hD hw.1).mp hw.2⟩
-      n hn)
+    exact ihs hD hw n (iht hD (hs.wf_fwd hD hw.toWF).toV n hn)
   case literalValue =>
     intro Γ v w lit hv hw hD hsrc n hn
     subst_vars
@@ -154,9 +153,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.common_source_cons_index
     {τs σs fields fields' : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ σ (.cons T c τs fields))
     (h' : BC.SharedSubtype D Δ Γ σ (.cons U n σs fields'))
-    (hD : D.WellFormed) (hw : σ.WellFormedL D Δ) (hcl : σ.Closed := by lcv_close) : c = n := by
-  have hc := constructorTag_shared h hD ⟨hcl, hw⟩ c (by simp only [constructorTag])
-  have hn := constructorTag_shared h' hD ⟨hcl, hw⟩ n (by simp only [constructorTag])
+    (hD : D.WellFormed) (hw : σ.WellFormedV D Δ) : c = n := by
+  have hc := constructorTag_shared h hD hw c (by simp only [constructorTag])
+  have hn := constructorTag_shared h' hD hw n (by simp only [constructorTag])
   exact Option.some.inj (hc.symm.trans hn)
 
 private def Value.consTransparentChild : Value → Option Value
@@ -322,7 +321,7 @@ theorem SharedSubtypeVT.cons_index_eq
       have hbase' := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm'
       have hleft := BC.SharedSubtype.transRule hbase hs.mutLoan_cons_inv.2
       have hright := BC.SharedSubtype.transRule hbase' hs'
-      exact hleft.common_source_cons_index hright hΩ.declsWf hw.toBC
+      exact hleft.common_source_cons_index hright hΩ.declsWf (hw.toBC_V hΩ.declsWf)
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot

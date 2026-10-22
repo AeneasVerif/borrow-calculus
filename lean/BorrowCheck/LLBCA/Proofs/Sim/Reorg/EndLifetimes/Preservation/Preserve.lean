@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
+public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
 public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -643,29 +644,25 @@ theorem Value.Frozen.write
 /-- Writing a value whose BC image is *below* the one it replaces lowers the BC
     image of the whole value, at every index.
 
-    Unlike `Value.EndWritePreserves.subtype` this needs no well-formedness at
-    all: `Value.toBC` reads only the head of each node the write rebuilds, and
+    Unlike `Value.EndWritePreserves.subtype` this needs no well-formedness of the
+    replacement: `Value.toBC` reads only the head of each node the write rebuilds, and
     every rule that reassembles it — `Subtype-Box`, `-MutableBorrow`,
     `-MutableLoan`, `-SharedLoan`, `-Tuple`, `-Cons` — is covariant in the child
-    alone. Consumers that only need the BC step back should use this rather than
-    carry a well-formedness obligation for the replacement. -/
-/- GAMMA-TODO(S21-Lworld-wf), for `write_subtype_back` and `write_subtype_forward`: the
-   rebuilt BC Subtype-ReservedLoan/MutableBorrow/Cons rules ask the `well_formed` of the
-   annotations the write leaves unchanged (promise, constructor arguments); the lemmas carry
-   no well-formedness of `source`. Fix: add `source.WeakWellFormed D Δ` (15 callers). -/
+    alone. Only the annotations the write leaves unchanged (promises, constructor
+    arguments) must be `well_formed`, which `source.AnnotationsWf` gives. -/
 theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target old new : Value} {P : PathElems}
     (hread : Read source P old)
     (hwrite : Write source P new target)
-    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC) :
+    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC) (hsw : source.AnnotationsWf D Δ.toBC) :
     BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
-  revert hread
+  revert hread hsw
   induction hwrite generalizing old Α with
   | @ifThenElse source new target current out s b τ_i_0 τ P Q hs hp ht hi ih =>
-      intro hr
+      intro hr hsw
       subst hs; subst hp; subst ht
       have hsub : BC.Subtype D Δ.toBC Γ Α out.toBC current.toBC :=
-        ih hback (hr.after_child rfl)
+        ih hback (hr.after_child rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1)
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false] using
@@ -674,7 +671,7 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa only [Value.toBC, if_true] using
             BC.Subtype.ifThenElse (s := s) (Α := Α) rfl rfl hsub (.refl rfl)
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hi ih =>
-      intro hr
+      intro hr hsw
       subst hs; subst hp; subst ht
       cases res with
       | false =>
@@ -683,29 +680,30 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (.refl rfl) sorry (ih hback (hr.after_child rfl)) (.refl rfl)
+            (.refl rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1) (ih hback (hr.after_child rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2.2.2))
+            (.refl rfl)
   | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih =>
-      intro hr
+      intro hr _
       subst hs; subst ht
       exact .refl (by simp only [Value.toBC])
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hi ih =>
-      intro hr
+      intro hr _
       subst hs; subst ht
       cases vis with
       | false | true => exact .refl (by simp only [Value.toBC])
   | @base value replacement out projs hP hout =>
-      intro hread
+      intro hread _
       subst_vars
       have hold : old = value := Read.det hread (.base rfl rfl)
       subst old
       exact hback.of_empty_alpha
   | @var source new target inner out name P Q hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @derefBox source new target inner out P Q hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -713,10 +711,10 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.box rfl rfl (ih hback hreadInner)
+        BC.Subtype.box rfl rfl (ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p current out P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -724,23 +722,23 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry
-          (ih hback hreadInner)
+        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1)
+          (ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2))
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @virtualMutLoan source new target inner out α₀ α τ_f τs P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @fakeMutLoan source new target inner out α P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -748,16 +746,16 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutLoan rfl rfl (.refl rfl) (ih hback hreadInner)
+        BC.Subtype.mutLoan rfl rfl (.refl rfl) (ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @bot source new target inner out τ P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @shrLoan source new target inner out vis ℓ α P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -766,13 +764,13 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst child
       cases vis with
       | false =>
-          simpa only [Value.toBC] using ih hback hreadInner
+          simpa only [Value.toBC] using ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw)
       | true =>
           simpa only [Value.toBC] using
-            BC.Subtype.shrLoan rfl rfl (.refl rfl) (ih hback hreadInner)
+            BC.Subtype.shrLoan rfl rfl (.refl rfl) (ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @fieldTuple source new target component out vs index P Q
       hsource hlookup hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -786,13 +784,13 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       by_cases hji : j = index
       · subst j
         simpa [List.getElem_map, List.getElem_set, hi, hget] using
-          ih hback hreadInner
+          ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw _ (List.mem_of_getElem? hlookup))
       · exact .refl (by
           simp [List.getElem_map,
             List.getElem_set_ne (fun h => hji h.symm)])
   | @fieldAdt source new target component out T n? cons αs τs vs index P Q
       hsource hlookup hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -808,12 +806,12 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => by simp only [Value.AnnotationsWf] at hsw; exact hsw.1 _ (List.getElem_mem _)) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
             simpa [List.getElem_map, List.getElem_set, hi, hget] using
-              ih hback hreadInner
+              ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2 _ (List.mem_of_getElem? hlookup))
           · exact .refl (by
               simp [List.getElem_map,
                 List.getElem_set_ne (fun h => hki h.symm)])
@@ -825,15 +823,15 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target old new : Value} {P : PathElems}
     (hread : Read source P old)
     (hwrite : Write source P new target)
-    (hfwd : BC.Subtype D Δ.toBC Γ ∅ old.toBC new.toBC) :
+    (hfwd : BC.Subtype D Δ.toBC Γ ∅ old.toBC new.toBC) (hsw : source.AnnotationsWf D Δ.toBC) :
     BC.Subtype D Δ.toBC Γ Α source.toBC target.toBC := by
-  revert hread
+  revert hread hsw
   induction hwrite generalizing old Α with
   | @ifThenElse source new target current out s b τ_i_0 τ P Q hs hp ht hi ih =>
-      intro hr
+      intro hr hsw
       subst hs; subst hp; subst ht
       have hsub : BC.Subtype D Δ.toBC Γ Α current.toBC out.toBC :=
-        ih hfwd (hr.after_child rfl)
+        ih hfwd (hr.after_child rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1)
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false] using
@@ -842,7 +840,7 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa only [Value.toBC, if_true] using
             BC.Subtype.ifThenElse (s := s) (Α := Α) rfl rfl hsub (.refl rfl)
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hi ih =>
-      intro hr
+      intro hr hsw
       subst hs; subst hp; subst ht
       cases res with
       | false =>
@@ -851,29 +849,30 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (.refl rfl) sorry (ih hfwd (hr.after_child rfl)) (.refl rfl)
+            (.refl rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1) (ih hfwd (hr.after_child rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2.2.2))
+            (.refl rfl)
   | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih =>
-      intro hr
+      intro hr _
       subst hs; subst ht
       exact .refl (by simp only [Value.toBC])
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hi ih =>
-      intro hr
+      intro hr _
       subst hs; subst ht
       cases vis with
       | false | true => exact .refl (by simp only [Value.toBC])
   | @base value replacement out projs hP hout =>
-      intro hread
+      intro hread _
       subst_vars
       have hold : old = value := Read.det hread (.base rfl rfl)
       subst old
       exact hfwd.of_empty_alpha
   | @var source new target inner out name P Q hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @derefBox source new target inner out P Q hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -881,10 +880,10 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.box rfl rfl (ih hfwd hreadInner)
+        BC.Subtype.box rfl rfl (ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p current out P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -892,23 +891,23 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry
-          (ih hfwd hreadInner)
+        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) (by simp only [Value.AnnotationsWf] at hsw; exact hsw.1)
+          (ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2))
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @virtualMutLoan source new target inner out α₀ α τ_f τs P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @fakeMutLoan source new target inner out α P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -916,16 +915,16 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutLoan rfl rfl (.refl rfl) (ih hfwd hreadInner)
+        BC.Subtype.mutLoan rfl rfl (.refl rfl) (ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @bot source new target inner out τ P Q
       hsource hP htarget hinner ih =>
-      intro _
+      intro _ _
       subst source
       subst htarget
       exact .refl (by simp only [Value.toBC])
   | @shrLoan source new target inner out vis ℓ α P Q
       hsource hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -934,13 +933,13 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst child
       cases vis with
       | false =>
-          simpa only [Value.toBC] using ih hfwd hreadInner
+          simpa only [Value.toBC] using ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw)
       | true =>
           simpa only [Value.toBC] using
-            BC.Subtype.shrLoan rfl rfl (.refl rfl) (ih hfwd hreadInner)
+            BC.Subtype.shrLoan rfl rfl (.refl rfl) (ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw))
   | @fieldTuple source new target component out vs index P Q
       hsource hlookup hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -954,13 +953,13 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       by_cases hji : j = index
       · subst j
         simpa [List.getElem_map, List.getElem_set, hi, hget] using
-          ih hfwd hreadInner
+          ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw _ (List.mem_of_getElem? hlookup))
       · exact .refl (by
           simp [List.getElem_map,
             List.getElem_set_ne (fun h => hji h.symm)])
   | @fieldAdt source new target component out T n? cons αs τs vs index P Q
       hsource hlookup hP htarget hinner ih =>
-      intro hread
+      intro hread hsw
       subst source
       subst P
       subst target
@@ -976,12 +975,12 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => by simp only [Value.AnnotationsWf] at hsw; exact hsw.1 _ (List.getElem_mem _)) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
             simpa [List.getElem_map, List.getElem_set, hi, hget] using
-              ih hfwd hreadInner
+              ih hfwd hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw.2 _ (List.mem_of_getElem? hlookup))
           · exact .refl (by
               simp [List.getElem_map,
                 List.getElem_set_ne (fun h => hki h.symm)])
@@ -1063,7 +1062,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hsubF := hpres.subtype
       have hcompat := (hsubF.toCompatRec hD hpres.wellFormed.toBC hpres.wellFormed.toBC_closed).trans hwf.2.2.2.2.1
       have hsub : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ out.toBC current.toBC :=
-        Value.write_subtype_back hread hw hns
+        Value.write_subtype_back hread hw hns hwf.2.2.2.1.annotationsWf
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed, hcompat,
         hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_, ?_, ?_⟩
       · intro hhidden
@@ -1079,17 +1078,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           hread hnw hnf hne hnfr hns hsv.2.2.2.2.1 hnv
         refine ⟨hcurrent.endable rfl, ?_⟩
         intro hd
-        have hmb : (BC.Value.mutBorrow α p out.toBC).WellFormedL D Δ.toBC :=
-          BC.Value.WellFormedL.mutBorrow_iff.mpr
-            ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1.toL, hpres.wellFormed.toBC⟩
         have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
-        have hmbc : (BC.Value.mutBorrow α p out.toBC).Closed :=
-          ⟨lftVar_LC_bind α [], hwf.2.2.2.2.2.2.2.2.2.1.closed, hpres.wellFormed.toBC_closed⟩
-        exact BC.Subtype.selfBot_of_subtypeRec hD hmb hmbc
-          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2.2.2.2.2.2.1
-            (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
+        exact BC.Subtype.selfBot_of_subtype hD
           (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1,
             (hpres.wellFormed.weak hD).toBCWF, lftVar_LC_bind α []⟩)
+          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2.2.2.2.2.2.1
+            (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
       · cases res with
         | false =>
             cases vis with
@@ -1244,7 +1238,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.2.2 hnv
       have hsub0 : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ out.toBC current.toBC :=
-        Value.write_subtype_back hreadInner hinner hnewSubtype
+        Value.write_subtype_back hreadInner hinner hnewSubtype hsourceWf.2.2.2.1.annotationsWf
       have hsub :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
             (.mutBorrow α τ_p out.toBC)
@@ -1312,7 +1306,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hnewSubtype hsv.2.2.2.2.2.2 hnv
       have houtType : HasType D Δ (Γ.killSet Alpha) ∅ out τ_c :=
         HasType.ofSubtypeBack
-          (Value.write_subtype_back hreadInner hinner hnewSubtype) hsourceWf.2.2.1
+          (Value.write_subtype_back hreadInner hinner hnewSubtype
+            hsourceWf.2.2.2.1.annotationsWf) hsourceWf.2.2.1
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
             hsourceWf.2.2.2.2.1, hsourceWf.2.2.2.2.2⟩,
@@ -1354,8 +1349,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) ∅ true out :=
         (transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_leftRec hD hpres.wellFormed.toBC
-            hpres.wellFormed.toBC_closed
+          (hpres.subtype.forgettable_leftRecCS hD hpres.wellFormed.toBC
+            hpres.wellFormed.toBC_closed ((hpres.wellFormed.weak hD).toBC_CS)
             (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha
           (fun _ _ => Or.inl rfl)
       refine
@@ -1419,8 +1414,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) Α false out :=
         transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_leftRec hD hpres.wellFormed.toBC
-            hpres.wellFormed.toBC_closed
+          (hpres.subtype.forgettable_leftRecCS hD hpres.wellFormed.toBC
+            hpres.wellFormed.toBC_closed ((hpres.wellFormed.weak hD).toBC_CS)
             (hsourceWf.1.toBC hsourceWf.2.2.1))
       refine
         ⟨⟨houtForget, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
@@ -1785,8 +1780,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (fun {Α'} {_} _ hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_leftRec hD hnewWf.toBC
-          hnewWf.toBC_closed
+        (BC.Subtype.forgettable_leftRecCS hD hnewWf.toBC
+          hnewWf.toBC_closed ((hnewWf.weak hD).toBC_CS)
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (hsourceWf.read_at hread))))
     hnewEndable hnewFrozen hnewSubtype hsrcVal hnewVal
 
@@ -1901,9 +1896,9 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
                   hpres.wellFormed houtVal rfl
-                  (hpres.subtype.forgettable_leftRec hD
+                  (hpres.subtype.forgettable_leftRecCS hD
                     hpres.wellFormed.toBC
-                    hpres.wellFormed.toBC_closed
+                    hpres.wellFormed.toBC_closed ((hpres.wellFormed.weak hD).toBC_CS)
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
           · have hpres :=
               Value.endWrite_preserves_transport_var (hidden := true) hD
@@ -1949,9 +1944,9 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
                   hpres.wellFormed houtVal rfl
-                  (hpres.subtype.forgettable_leftRec hD
+                  (hpres.subtype.forgettable_leftRecCS hD
                     hpres.wellFormed.toBC
-                    hpres.wellFormed.toBC_closed
+                    hpres.wellFormed.toBC_closed ((hpres.wellFormed.weak hD).toBC_CS)
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
 
 /-- Preserve the existing unconditional-Frozen environment interface. -/
@@ -2075,8 +2070,8 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (fun {Α'} {_} hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_leftRec hD hnewWf.toBC
-          hnewWf.toBC_closed
+        (BC.Subtype.forgettable_leftRecCS hD hnewWf.toBC
+          hnewWf.toBC_closed ((hnewWf.weak hD).toBC_CS)
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread))))
     hnewEndable hnewNoHard hnewFrozen hnewSubtype hval hnewVal
 

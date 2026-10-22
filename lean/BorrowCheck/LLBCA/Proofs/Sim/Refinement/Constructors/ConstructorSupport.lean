@@ -99,8 +99,7 @@ theorem ConstructorRefines.initial_supportRec
       simp only [List.map_map, Function.comp_def, LftVar.toFree?_ofOpt, List.map_id'] at h hlen
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
         (h i hi hi').initial_supportRec hD
-          ⟨TypeDecl.fieldTypes_closed_of_wellFormedV hD hT hw i hi',
-            TypeDecl.fieldTypes_wellFormedL hD hT hw.toL i hi'⟩)
+          (TypeDecl.fieldTypes_wellFormed hD hT hw.toWF i hi').toV)
       refine ⟨?_, ?_⟩
       · intro Γ hv
         refine BC.Value.AllValidLifetimes.ofUnfoldStep ?_

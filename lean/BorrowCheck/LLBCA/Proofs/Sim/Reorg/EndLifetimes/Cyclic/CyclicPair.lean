@@ -620,17 +620,17 @@ private theorem EndWriteData.reservedCurrent_subtype
     {s : ReservedShell} {current out old new : Value} {P : PathElems}
     (hd : EndWriteData D Δ Γ Alpha old new allowDead)
     (hr : Read (s.wrap current) P old) (hw : Write (s.wrap current) P new out)
-    (hn : P ≠ []) :
+    (hn : P ≠ []) (hcw : current.WeakWellFormed D Δ) :
     ∃ c', out = s.wrap c' ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ c'.toBC current.toBC := by
   obtain ⟨Q, c', hP, he, hwrite⟩ := hw.reservedShell_target hn
   subst P
   have hread := hr.after_child (s.childAt_loan current)
-  exact ⟨c', he, Value.write_subtype_back hread hwrite hd.newSubtype⟩
+  exact ⟨c', he, Value.write_subtype_back hread hwrite hd.newSubtype hcw.annotationsWf⟩
 
 private theorem Env.cyclicPair_cyclicResLoanTarget
-    (_hD : D.WellFormed)
-    (_hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hD : D.WellFormed)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hri : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwi : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
@@ -644,16 +644,18 @@ private theorem Env.cyclicPair_cyclicResLoanTarget
     (hr : EnvRead Ω π (.cyclicResLoan vis' ℓ' Α' β₀ β f ts current)) :
     ∃ π' c', EnvRead Ω₁ π' (.cyclicResLoan vis' ℓ' Α' β₀ β f ts c') ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ c'.toBC current.toBC := by
+  have hcw : current.WeakWellFormed D Δ :=
+    (hr.weak_value fun p hp => (hwf.bindingsWf p hp).weak hD).1
   obtain ⟨π', out, hout, hp, he | ⟨S, hn, hrS, hwS⟩ | ⟨S, hn, hrS, hwS⟩⟩ :=
     Env.cyclicPair_target_cases hb hri hwi hw hr (by simp) (by simp)
   · subst out
     exact ⟨π', current, hout, .refl rfl⟩
   · obtain ⟨c', he, hs⟩ := hdi.reservedCurrent_subtype
-      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn
+      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn hcw
     rw [he] at hout
     exact ⟨π', c', hout, hs⟩
   · obtain ⟨c', he, hs⟩ := hdo.reservedCurrent_subtype
-      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn
+      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn hcw
     rw [he] at hout
     exact ⟨π', c', hout, hs⟩
 
@@ -822,7 +824,8 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
       have hinnerRead : Read w_c R (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
         (Read.cyclicMutBorrow_child hreadS).2
       exact ⟨_, w, hout,
-        Value.write_subtype_back hinnerRead hinnerWrite hdataInner.newSubtype,
+        Value.write_subtype_back hinnerRead hinnerWrite hdataInner.newSubtype
+          (hread.weak_value fun p hp => (hbindingsWf p hp).weak hD).2.2.1.annotationsWf,
         .cycled hπ rfl⟩
   · obtain ⟨w, hout, hsub⟩ :=
       hwrite.cyclicMutBorrowTarget_subtype hD hbindingsWf hborrow

@@ -22,7 +22,7 @@ private theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
   h.toSharedRec hD (((h.wellFormedLayout_iff hD).mpr h₁.toLayout).toL)
     ((h.closed_iff hD).mpr (h₁.closed v₁))
 
-theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)

@@ -7,24 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- The bindings of the BC image of a simulated environment are well formed
-    outside their layout annotations (their lifetimes are valid). -/
-theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E)
-    (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedV D Δ.toBC := by
-  intro p hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
-  have hv := (hi.core.wellFormedAndLive.bindingsWf
-    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC_V
-  cases b with
-  | anon => simp at he
-  | named x =>
-      simp only [Option.some.injEq] at he
-      subst q
-      exact hv.substSymbols ν
-
 /-- A list of locally closed optional lifetimes consists of free lifetimes. -/
 theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
     (h : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α) :

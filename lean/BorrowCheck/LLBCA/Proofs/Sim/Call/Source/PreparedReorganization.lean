@@ -9,8 +9,7 @@ public import BorrowCheck.BC.Proofs.HR.ReorgLCv
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Direct reorganization preserves well-formedness outside the layout
-    annotations. -/
+/-- Direct reorganization preserves well-formedness. -/
 theorem directReorg_wellFormed_full {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
     (h : BC.DirectReorg D Δ Ξ Ω Ξ' Ω')
@@ -111,14 +110,14 @@ theorem directReorg_renameSymbols
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseTrue (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.toL hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseFalse (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.toL hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
@@ -137,14 +136,9 @@ theorem directReorg_renameSymbols
       refine .substLifetimes hi hf hΓ ?_
       rw [← hΩ, env_substSymbols_substLifetimes]
   | endLifetimes hg he hf hΓ =>
-      /- GAMMA-TODO(S23-Vworld-cs): `Endable.substSymbolsRec` now needs the `callable` shape
-         (`WellFormedCS`) of the bindings, but the reorganization transport of this file only
-         tracks `WellFormedV`. Fix: track the full `well_formed` of the bindings along
-         `DirectReorg` (`directReorg_wellFormed` in full: `Subtype.wf_fwd`,
-         `EndLifetimes.wf_fwd`, WF of the symbolic/conditional writes). -/
-      have hcs : ∀ p ∈ Ω.bindings, p.2.WellFormedCS D Δ := by sorry
       exact .endLifetimes hg
-        (he.substSymbolsRec hD (fun p hp => (hw p hp).2) (fun p hp => (hw p hp).1) hcs ρ)
+        (he.substSymbolsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1)
+          (fun p hp => (hw p hp).toCS) ρ)
         (hf.substSymbols ρ) hΓ
 
 theorem reorg_renameSymbols
@@ -361,7 +355,7 @@ theorem callee_directReorg
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
       subst Ξ'
-      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL
+      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).toL hw'.toL
         (envAccess_wellFormed hwΩ ha).1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) θ
       have hw'θ := hw'.substSymbols θ
       have hl'θ := (allValidLifetimes_substSymbols θ _ _).mpr hl'
@@ -376,7 +370,7 @@ theorem callee_directReorg
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
       subst Ξ'
-      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL
+      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).toL hw'.toL
         (envAccess_wellFormed hwΩ ha).1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) θ
       have hw'θ := hw'.substSymbols θ
       have hl'θ := (allValidLifetimes_substSymbols θ _ _).mpr hl'
@@ -418,9 +412,8 @@ theorem callee_directReorg
       subst Ξ'
       exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
         hcl _ hZ hwθ hg
-        (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).2) (fun p hp => (hwΩ p hp).1)
-          -- GAMMA-TODO(S23-Vworld-cs): `WellFormedCS` of the bindings (see `directReorg_renameSymbols`).
-          (by sorry) θ)
+        (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1)
+          (fun p hp => (hwΩ p hp).toCS) θ)
         (hfinish.substSymbols θ)
 /-- Compatibility name for prepared direct checking transport. -/
 alias callee_directReorg_checking := callee_directReorg
@@ -570,7 +563,7 @@ theorem callee_prepared_reorg
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact callee_wellFormedV_subst hD hnd hlenτ.symm hσty (fun τ hτ => (hw τ hτ).toV)
+    exact callee_wellFormedV_subst hD hnd hlenτ.symm hσty (fun τ hτ => (hw τ hτ).toV) hcall
       ((hwΩ r hr).substSymbols θ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :

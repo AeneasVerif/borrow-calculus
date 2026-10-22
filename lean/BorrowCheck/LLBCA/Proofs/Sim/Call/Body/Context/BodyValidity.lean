@@ -161,11 +161,12 @@ theorem callee_wellFormedV_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hargs : ∀ τ ∈ τs, τ.WellFormedV D Δ) (h : τ.WellFormedV D f_d.tyVarCtx) :
-    (τ.subst σ).WellFormedV D Δ := by
-  apply subst_wellFormedV hD hnd hlen hσty hargs h
-  intro a ha
-  exact List.mem_toFinset.mpr (wellFormedL_typeVars h.2 a ha)
+    (hargs : ∀ τ ∈ τs, τ.WellFormedV D Δ)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      τ_j.Callable D Δ)
+    (h : τ.WellFormedV D f_d.tyVarCtx) :
+    (τ.subst σ).WellFormedV D Δ :=
+  (callee_wellFormed_subst hD hnd hlen hσty (fun τ hτ => (hargs τ hτ).toWF) hcall h.toWF).toV
 
 
 end BorrowCheck.LLBCA.Call

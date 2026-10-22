@@ -64,7 +64,7 @@ theorem Access.write_shared_refinement
     (hs : SharedSubtype D Δ Γ new old)
     (hl : old.AllValidLifetimes Γ → new.AllValidLifetimes Γ)
     (hw : Write source Pi new target)
-    (hsource : source.AllValidLifetimes Γ) :
+    (hsource : source.AllValidLifetimes Γ) (hwf : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ := by
   induction ha generalizing target with
   | base hP hold hPi =>
@@ -84,7 +84,7 @@ theorem Access.write_shared_refinement
           cases hv
           cases hPi
           subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep (Value.WellFormed.box_iff.mp hwf)
           exact ⟨.box rfl rfl hs', BC.Value.AllValidLifetimes.ofUnfoldStep hl'⟩
       | derefMutBorrow hv hPi hout hw | derefShrBorrow hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -98,10 +98,9 @@ theorem Access.write_shared_refinement
           injection hv
           cases hPi
           subst_free
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2
-          -- GAMMA-TODO(R3-view-wf): SharedSubtype-MutableBorrow requires its target's promised
-          -- type to be `well_formed`; this lemma carries no well-formedness of `source`.
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry hs',
+          obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2 hwc
+          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
@@ -117,6 +116,7 @@ theorem Access.write_shared_refinement
           cases hPi
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+            (Value.WellFormed.shrBorrow_iff.mp hwf).1
           exact ⟨.shrBorrow rfl rfl (.refl rfl) hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -132,6 +132,7 @@ theorem Access.write_shared_refinement
           cases hPi
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+            (Value.WellFormed.mutLoan_iff.mp hwf).1
           exact ⟨.mutLoan rfl rfl (.refl rfl) hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -147,6 +148,7 @@ theorem Access.write_shared_refinement
           cases hPi
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+            (Value.WellFormed.shrLoan_iff.mp hwf).1
           exact ⟨.shrLoan rfl rfl hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -161,9 +163,9 @@ theorem Access.write_shared_refinement
           injection hv
           cases hPi
           subst_free
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1
-          -- GAMMA-TODO(R3-view-wf): as above (SharedSubtype-ReservedLoan).
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry hs' (.refl rfl),
+          obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1 hwc
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs' (.refl rfl),
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
                 hsource.unfoldStep.2.2.2.2⟩⟩
@@ -184,6 +186,7 @@ theorem Access.write_shared_refinement
           have hal := live_get hsource.unfoldStep i hi
           rw [hvalue] at hal
           obtain ⟨hs', hl'⟩ := ih hs hl hw hal
+            ((Value.WellFormed.tuple_iff.mp hwf) _ (List.mem_of_getElem? hget))
           exact ⟨.tuple rfl rfl (by simp) (shared_set hget hs'), BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
@@ -201,10 +204,10 @@ theorem Access.write_shared_refinement
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
           have hal := live_get hsource.unfoldStep i hi
           rw [hvalue] at hal
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hal
-          -- GAMMA-TODO(R3-view-wf): SharedSubtype-Cons requires the (unchanged) annotations to
-          -- be `well_formed`.
-          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+          obtain ⟨hwτ, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwf
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hal (hwυ _ (List.mem_of_getElem? hget))
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl)
+            (fun j hj => hwτ _ (List.getElem_mem hj)) (by simp)
             (shared_set hget hs'),
             BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -226,7 +229,8 @@ theorem Access.write_constructor_refinement
     (hl : source.AllValidLifetimes Γ)
     (hcs : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
       τs[j].Callable D Δ)
-    (hwfτ : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ) :
+    (hwfτ : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ)
+    (hwf : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
   ha.write_shared_refinement
     (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hcs hwfτ hc rfl rfl
@@ -235,7 +239,7 @@ theorem Access.write_constructor_refinement
       (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT
         (fun _ hα => LftLiveOptV_ofOpt.mp (h.unfoldStep.1 _ (List.mem_map_of_mem hα)))
         h.unfoldStep.2 c (τ := τ) hτ)))
-    hw hl
+    hw hl hwf
 
 end BorrowCheck.BC
 

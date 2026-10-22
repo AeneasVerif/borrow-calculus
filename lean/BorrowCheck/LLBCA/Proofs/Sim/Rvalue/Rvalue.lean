@@ -1339,14 +1339,30 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       hγΓ (BC.Value.lifetimes_allLive (hτv τ_j hτj) γ hm)
     have hγA : γ ∉ (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)).live :=
       BC.LftCtx.not_mem_extend_live hγΓ hγβ₁
-    refine ⟨βs₁, τ_j, hfr₁.mono fun x hx => by
-        simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
-        tauto, by rw [hend]; exact EmptyInst.refl γ τ_j (allLive_lftsSat_ne_none (hτl τ_j hτj)),
-      hτw τ_j hτj, fun hm => hmove j τ_j hj hm, fun hc => ?_⟩
+    refine ⟨βs₁, BC.Value.replaceDead
+        (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)) γ τ_j,
+      hfr₁.mono fun x hx => ?_, rfl, BC.Value.wellFormed_mapOptLifetimes hD _ (hτw τ_j hτj),
+      fun hm => isMoveable_mapOpt_of_callable _ (hcall τ_j hτj) (hmove j τ_j hj hm),
+      fun hc => ?_⟩
+    · rcases Finset.mem_union.mp hx with hx | hx
+      · simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
+        tauto
+      · have hx' := BC.Value.allLifetimes_mapOpt_substDead_subset _ γ τ_j hx
+        simp only [Finset.mem_insert, Finset.mem_union, Finset.mem_singleton] at hx' ⊢
+        tauto
     have hF₁ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
     rw [hE, BC.Value.substLifetimes_eq_self
       (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁
-    exact BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj) hF₁
+    have hF₂ := BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj)
+      (hτw τ_j hτj).toCS hF₁
+    rw [← BC.Value.mapOptLifetimes_id τ_j] at hF₂
+    -- the type argument is its own `replace_dead` instance outside the layout annotations
+    refine forgettable_mapOpt_agree hD (hτw τ_j hτj) (fun x hx => ?_)
+      (Or.inr ⟨Γ, hτl τ_j hτj⟩) hF₂
+    have hnd : ¬ BC.LftDead (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C))
+        (some x) := fun hd => BC.LftDead.some_iff.mp hd
+          (hliveE x (BC.Value.lifetimes_allLive (hτv τ_j hτj) x hx))
+    simp only [BC.LftCtx.substDead, if_neg hnd]
 
 private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {f : String} {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}

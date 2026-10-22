@@ -22,7 +22,7 @@ theorem subtype_of_namespaceRec
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v w : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormedL D Δ)
-    (hcv : v.Closed) (hcw : w.Closed)
+    (hcv : v.Closed) (hcw : w.Closed) (hcs : v.WellFormedCS D Δ)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w := by
   classical
@@ -31,6 +31,7 @@ theorem subtype_of_namespaceRec
   have hs' := hs.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols hcv.toLCv ν)
     (BC.Value.ClosedIn.substSymbols ν hcv) (BC.Value.ClosedIn.substSymbols ν hcw)
+    (BC.Value.WellFormedCS.substSymbols ν _ hcs)
   simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hs'
 
 
@@ -41,7 +42,7 @@ theorem subtype_of_namespace
     (hcw : w.Closed)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w :=
-  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.WellFormed.closed _ hw) hcw hs
+  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.WellFormed.closed _ hw) hcw hw.toCS hs
 
 theorem endable_of_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -82,6 +83,7 @@ theorem hasType_of_namespace_layout
   have hwt := (hs.wellFormedL_iff hD hcs).mp hws
   have hwτν := hwτ.substSymbols ν
   exact subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
+    (hw.weak hD).toBC_CS
     (.trans hs (hl.symm.subtypeRecCS hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
       ((hs.closed_iff hD).mp hcs) hwτν.toL hwt hwτν.toCS
       (hs.wf_fwd hD (((hw.weak hD).toBCWF).substSymbols ν)).toCS).2)

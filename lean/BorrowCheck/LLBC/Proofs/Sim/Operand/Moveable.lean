@@ -342,7 +342,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
       refine ⟨hsm.1, ?_⟩
-      exact BC.Subtype.forgettable_leftRec hD hw.2.2.2.1.toL hw.2.2.2.1.closed
+      exact BC.Subtype.forgettable_left hD hw.2.2.2.1
         (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]

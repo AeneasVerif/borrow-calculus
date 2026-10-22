@@ -139,10 +139,10 @@ private theorem literal_layout_compat {D : BC.DeclCtx} (lv : Literal) :
 theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {T : String} {n : Nat}
     {ts ts' vs vs' : List BC.Value} (hD : D.WellFormed)
-    (hw : (BC.Value.cons T n ts vs).WellFormedV D δ)
+    (hw : (BC.Value.cons T n ts vs).Closed ∧ (BC.Value.cons T n ts vs).WellFormedL D δ)
     (hh : List.Forall₂ (BC.Compat D) ts ts')
     (hv : List.Forall₂ (BC.Compat D) vs vs') :
-    (BC.Value.cons T n ts' vs').WellFormedV D δ := by
+    (BC.Value.cons T n ts' vs').Closed ∧ (BC.Value.cons T n ts' vs').WellFormedL D δ := by
   have hlist : ∀ {xs ys : List BC.Value}, List.Forall₂ (BC.Compat D) xs ys →
       BC.Values.ClosedIn [] xs → BC.Values.ClosedIn [] ys := by
     intro xs ys h hx

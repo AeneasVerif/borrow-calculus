@@ -39,7 +39,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       intro hw
       have hτ := envAccess_wellFormed hw ha
       refine ⟨?_, hτ, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
-        (.bot rfl (.refl rfl))⟩
+        (.bot rfl (.refl rfl)) (BC.Value.WellFormedCS.bot_iff.mpr hτ.toCS)⟩
       simp only [BC.Operand.subst]
       exact .move rfl (by simpa only [substCapa] using envAccess_subst hm hlive ha)
         (hmove _ hmv) (by simpa only [BC.Value.subst] using envWrite_subst hwrite)
@@ -56,14 +56,16 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Operand.subst, BC.Literal.Val.toType, BC.Value.subst]
         exact .lit rfl rfl rfl
-      · exact ⟨trivial, by simp only [BC.Literal.Val.toType, BC.Value.WellFormedL]⟩
+      · exact ⟨trivial, by simp only [BC.Literal.Val.toType, BC.Value.WellFormedL],
+          by simp only [BC.Literal.Val.toType, BC.Value.WellFormedCS.lit_iff]⟩
   | literalValue hop hτ he =>
       subst hop; subst hτ; subst he
       intro hw
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Operand.subst, BC.Value.subst]
         exact .literalValue rfl rfl rfl
-      · exact ⟨trivial, by simp only [BC.Value.WellFormedL]⟩
+      · exact ⟨trivial, by simp only [BC.Value.WellFormedL],
+          by simp only [BC.Value.WellFormedCS.lit_iff]⟩
   | tuple hop hτ henv hzero hlast htypes hs ih =>
       subst hop; subst hτ
       rename_i Ω Ω' ops τs Ωs
@@ -101,7 +103,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         intro k hk
         exact ((hcompat k hk).wellFormedL_iff hD
             (((hcompat k hk).closed_iff hD).mpr (hvals _ (List.getElem_mem hk)).1)).mpr
-            (hvals _ (List.getElem_mem hk)).2
+            (hvals _ (List.getElem_mem hk)).toL
       refine ⟨?_, ?_, hlast ▸ hstates ops.length (by omega)⟩
       · simp only [BC.Operand.subst, BC.Value.subst, hL]
         refine .cons (Ωs := Ωs.map (substEnv σ)) (τf := τf.map (BC.Value.subst σ))
@@ -127,7 +129,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         · intro k hk
           simpa only [List.getElem_map] using
             compat_subst_wfl hD (substClosed_of_wellFormed hwf) (hfields k (by simpa using hk))
-              (hvals _ (List.getElem_mem (by simpa using hk))).2 (hcompat k (by simpa using hk))
+              (hvals _ (List.getElem_mem (by simpa using hk))).toL (hcompat k (by simpa using hk))
       · have hfold : BC.Compat D (.cons T n τargs υs)
             (.adt T ((αs.map some).map BC.LftVar.ofOpt) τargs) := by
           exact .consAdt rfl rfl hd (by simpa using hα.symm) rfl
@@ -135,7 +137,8 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         have hconsC : (BC.Value.cons T n τargs υs).Closed :=
           ⟨BC.Values.LC_iff.mpr (fun v hv => (hargsWF v hv).closed),
             BC.Values.LC_iff.mpr (fun υ hυ => (hvals υ hυ).1)⟩
-        refine ⟨hconsC, ?_⟩
+        refine ⟨hconsC, ?_, BC.Value.WellFormedCS.cons_iff.mpr
+          ⟨fun v hv => (hargsWF v hv).toCS, fun υ hυ => (hvals υ hυ).toCS⟩⟩
         apply (hfold.wellFormedL_iff hD hconsC).mpr
         simp only [BC.Value.WellFormedL]
         exact ⟨⟨T_d, hd, by simpa using hα, hty⟩, fun v hv => (hargsWF v hv).toL⟩

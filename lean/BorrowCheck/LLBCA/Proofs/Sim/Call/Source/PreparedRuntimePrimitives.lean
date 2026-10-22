@@ -112,7 +112,8 @@ theorem runtime_subtype_framed
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
   have hs₀ := envSubtype_substSymbols η.symm hD hw
-    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) hs
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η)
+    (bindings_toBCWithSymbols_wellFormedCS hi.core.wellFormedAndLive η) hs
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hl₀ : BC.Env.AllValidLifetimes Γ (E_r.substSymbols η.symm) := by
     intro p hp
@@ -226,20 +227,9 @@ theorem runtime_end_framed
   rw [← hinput] at hl he
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
-  have hcs : ∀ p ∈ (E.toBCWithSymbols η).bindings, p.2.WellFormedCS D Δ.toBC := by
-    intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
-    have hv := ((hi.core.wellFormedAndLive.bindingsWf (b, v)
-      (Env.mem_bindings_of_mem_curFrame hm)).weak hD).toBCWF
-    cases b with
-    | anon => simp at he
-    | named x =>
-        simp only [Option.some.injEq] at he
-        subst he
-        exact (hv.substSymbols η).toCS
   have hl₀ := hl.substSymbolsRec hD hw
-    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) hcs η.symm
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η)
+    (bindings_toBCWithSymbols_wellFormedCS hi.core.wellFormedAndLive η) η.symm
   have he₀ := he.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
   obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=

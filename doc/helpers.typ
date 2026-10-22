@@ -1021,10 +1021,6 @@
 /// arguments τ⃗ and from Ω
 #let psubstfresh(sigma, fd, gamma, alphas, taus, omega) = $#box[#raw("fresh_subst")$(#sigma, #fd, #gamma, #alphas, #taus, #omega)$]$
 
-/// τ' ∈ {∅ ↦ γ}^?(τ): τ' is a γ-instance of τ (every ∅ replaced by γ, except
-/// that ∅ endpoints of function-pointer constraints may be kept)
-#let pemptyinst(g, t, u) = $#u in {emptyset |-> #g}^?\(#t\)$
-
 /// lifetimes(x): the lifetimes occurring in a type, a value or an environment
 #let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$
 

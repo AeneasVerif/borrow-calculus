@@ -464,14 +464,14 @@ theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
 
 /-- The header's variance transport itself: the two instantiations of any
     well-varianced declared type are related at the polarity `p`. -/
-theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
+theorem SubstHdr.transport [CoreRD D] {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D true p T_d f) :
     SharedSubtypeV D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hf.variance.substDeclShared hf.outerCS hdr.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
-    (fun j hj => (hdr.tyV j hj).mono hΓ)
+    (fun j hj _ => (hdr.tyV j hj).mono hΓ)
     hdr.wf hf.wf hf.arity hf.noEmpty
 
 /-! ### Inverting `WfVariance` at a known head
@@ -1515,7 +1515,7 @@ invariance at the top). At the variance-indexed level the two conditions become
 The existing variance-soundness theorem supplies the comparison; primitive
 shared transitivity supplies all four compositions without inspecting the
 arbitrary derivation. -/
-theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
+theorem SharedSubtype.substDeclTrans [CoreRD D] (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')

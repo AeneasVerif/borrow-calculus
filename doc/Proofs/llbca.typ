@@ -162,18 +162,18 @@ cal(D), #tobc($Delta$), Gamma tack.r
 #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
 where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature and the type
 arguments $#ov($tau_j$)$ are callable and have valid lifetimes ($#jallvalid($Gamma$, $dot$)$: live, or $emptyset$ once ended). Finally, for every lifetime $gamma$ fresh for $Gamma$ and every type argument $tau_j$, there
-are lifetimes $#ov($beta'$)$ and a $gamma$-instance $tau'_j$ (see _Eval-CallPtr-Body-Return_)
+are lifetimes $#ov($beta'$)$ and a type $tau'_j$
 such that
 $#pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union {gamma} union #plfts($tau_("fn",0)$) union #plfts($tau'_j$)$)$
 and
-$#pemptyinst($gamma$, $#tsubst(${beta |-> emptyset | Gamma' tack.r #ldead($beta$)}$, $tau_j$)$, $tau'_j$)$,
+$tau'_j = #preplacedead($Gamma'$, $gamma$, $tau_j$)$,
 where $tau_("fn",0) = #tfnptr($n$, $C_0$, $#ov($tau_k$)$, $tau$)$ and
 $Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$,
 $tau'_j$ is well formed, and $tau'_j$ satisfies the move and forget clauses of $f$ for $j$, as
 BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget clause being
 checked under $Gamma'_gamma$, which adds $gamma$ to $Gamma'$ below every live lifetime of
-$Gamma'$. The type argument is first ended in $Gamma'$, and the resulting $emptyset$ are then
-instantiated according to the $gamma$-instance relation: a lifetime killed by the constraints
+$Gamma'$. The dead lifetimes of the type argument in $Gamma'$ (in particular $emptyset$) are
+replaced with $gamma$, as in _Eval-CallPtr-Body-Return_: a lifetime killed by the constraints
 $C_0$ is thus treated as it will be once it has ended. At a call, the extension kills none of
 the lifetimes occurring in the (callable) type arguments: they are live and the opened
 constraints are satisfied by the live lifetime arguments of the call. $gamma$ is added after
@@ -4544,21 +4544,12 @@ parameters of $f$ are instantiated with any live lifetimes satisfying its constr
 lifetimes of the type arguments may have ended (they are $emptyset$). We thus
 allow a reorganization before the call, to introduce the lifetimes and the
 constraints we need (in practice: a fresh lifetime $gamma$ which is shorter than
-all the live lifetimes), and we replace the
-$emptyset$ lifetimes of the type arguments with $gamma$. After the call, we allow
+all the live lifetimes), and we replace all the dead lifetimes of the type arguments
+(in particular $emptyset$) with this single $gamma$
+($#preplacedead($Gamma_0$, $gamma$, $tau_j$)$, as in BC's _Subtype-FnPtr_). After the call, we allow
 a reorganization to go back to the original lifetime context $Gamma$ (in
 practice: we end $gamma$). As in #box[Eval-Call-Body-Return], the instantiation of a
-$#kw("Callable")$ type parameter must be callable and live (hence its $gamma$-instance keeps no $emptyset$). The type arguments are instantiated with _$gamma$-instances_:
-$#pemptyinst($gamma$, $tau$, $tau'$)$ holds when $tau'$ is obtained from $tau$ by
-replacing every occurrence of $emptyset$ with $gamma$, except that an endpoint
-$emptyset$ of a constraint of a function-pointer type may also be kept, and that the
-layout annotations (the type of a bottom, the type arguments of a constructor
-application) only need to be equal up to lifetimes. No single choice works for every
-constraint: once a lifetime $ell$ has ended, a constraint $emptyset <= kappa$ may come
-from an ended constraint $ell <= kappa$ (which must become $gamma <= kappa$ for the
-promise of a mutable borrow to stay below its current type) or from a trivial
-constraint written as such (which must stay trivial for the same reason), and the
-two cannot be distinguished.
+$#kw("Callable")$ type parameter must be callable and live.
 
 #figure(
   grid(
@@ -4797,8 +4788,8 @@ two cannot be distinguished.
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad forall j, thin #pemptyinst($gamma$, $tau_j$,
-          $sigma(#dat($f_d$, "typeVars", $j$))$)$,
+        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
+          #preplacedead($Gamma_0$, $gamma$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
@@ -4857,8 +4848,8 @@ two cannot be distinguished.
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad forall j, thin #pemptyinst($gamma$, $tau_j$,
-          $sigma(#dat($f_d$, "typeVars", $j$))$)$,
+        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
+          #preplacedead($Gamma_0$, $gamma$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,

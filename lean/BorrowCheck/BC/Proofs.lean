@@ -42,6 +42,7 @@ public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
+public import BorrowCheck.BC.Proofs.StrongEnd.TrivEq
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.Frozen
@@ -55,6 +56,11 @@ public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
+public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
+public import BorrowCheck.BC.Proofs.HR.CallPtrInst
+public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
+public import BorrowCheck.BC.Proofs.AllValidLive
+public import BorrowCheck.BC.Proofs.AllValidNoEmpty
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.CallableShape
 public import BorrowCheck.BC.Proofs.CallableShapeSubst

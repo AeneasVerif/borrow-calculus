@@ -1929,7 +1929,7 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
                   | fieldAdt hv _ _ _ => cases hv
             have hsub :=
               Value.write_subtype_back (Α := ∅) hreadOld hinnerWrite
-                hnewSubtype
+                hnewSubtype hvcWf.annotationsWf
             have htargetLook :
                 (Ω.update p.pos root').lookup q.pos = some root' := by
               rw [← hpos]

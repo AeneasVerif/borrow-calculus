@@ -152,7 +152,8 @@ theorem SourceConstructorRefines.refl {D : DeclCtx} {Γ : LftCtx} (v : Value) :
 theorem SourceConstructorRefines.of_currentStep
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : CurrentConstructorStep D Γ source target)
-    (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source) :
+    (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
+    (hwf : source.WellFormed D Δ) :
     SourceConstructorRefines D Γ source target := by
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
   generalize hleaf : Value.adt T (αs.map LftVar.ofOpt) τs = leaf at ha
@@ -165,27 +166,31 @@ theorem SourceConstructorRefines.of_currentStep
   | derefBox hv hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .box (ih hl.unfoldStep hco.box hw hleaf hcap)
+      exact .box (ih hl.unfoldStep hco.box (Value.WellFormed.box_iff.mp hwf) hw hleaf hcap)
   | derefMutBorrow hv hQ hPi hk ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .mutBorrow (ih hl.unfoldStep.2.2 (hco.mutBorrow hl) hw hleaf hcap)
+      have hr := Value.WellFormed.mutBorrow_iff.mp hwf
+      exact .mutBorrow (ih hl.unfoldStep.2.2 (hco.mutBorrow hl hr.2.1) hr.2.2.1 hw hleaf hcap)
   | derefSharedBorrow hv hQ hPi hk ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .shrBorrow (ih hl.unfoldStep.2 (hco.shrBorrow hl) hw hleaf hcap)
+      exact .shrBorrow (ih hl.unfoldStep.2 (hco.shrBorrow hl)
+        (Value.WellFormed.shrBorrow_iff.mp hwf).1 hw hleaf hcap)
   | enterMutableLoan hv hd hQ hPi ha ih =>
       subst hv; subst hPi
       rename_i leaf child α P Q Pi k
       rcases α with _ | α
       · obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
         exact .mutLoan (ih hl.unfoldStep.2
-          (hco.mono (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hw hleaf hcap)
+          (hco.mono (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
+          (Value.WellFormed.mutLoan_iff.mp hwf).1 hw hleaf hcap)
       · exact (hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.1)).elim
   | enterSharedLoan hv hk hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) hw hleaf hcap)
+      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.shrLoanLeft rfl rfl (.refl rfl)))
+        (Value.WellFormed.shrLoan_iff.mp hwf).1 hw hleaf hcap)
   | enterReservedLoan hv ha hk hQ hPi hacc ih =>
       subst hv; subst hPi
       rename_i leaf p current f a b P Q Pi k
@@ -196,21 +201,25 @@ theorem SourceConstructorRefines.of_currentStep
         | some b =>
             obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
             exact .resLoanCurrent ha (LftLiveOptV_free.mp hl.unfoldStep.2.1)
-              (ih hl.unfoldStep.2.2.2.1 (hco.resLoan_current hl) hw hleaf hcap)
+              (ih hl.unfoldStep.2.2.2.1
+                (hco.resLoan_current hl (Value.WellFormed.resLoan_iff.mp hwf).2.2.1)
+                (Value.WellFormed.resLoan_iff.mp hwf).2.2.2.1 hw hleaf hcap)
   | fieldTuple hv hi hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨old, out, hi', rfl, hw⟩ := hwrite.cons_inv
       cases Option.some.inj (hi.symm.trans hi')
       obtain ⟨hindex, rfl⟩ := List.getElem?_eq_some_iff.mp hi
       exact .tuple_at hindex (ih (Values.AllValidLifetimes.getElem hl.unfoldStep _ hindex)
-        (hco.tuple_field hindex hl.unfoldStep) hw hleaf hcap)
+        (hco.tuple_field hindex hl.unfoldStep)
+        (Value.WellFormed.tuple_iff.mp hwf _ (List.getElem_mem hindex)) hw hleaf hcap)
   | fieldCons hv hi hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨old, out, hi', rfl, hw⟩ := hwrite.cons_inv
       cases Option.some.inj (hi.symm.trans hi')
       obtain ⟨hindex, rfl⟩ := List.getElem?_eq_some_iff.mp hi
       exact .cons_at hindex (ih (Values.AllValidLifetimes.getElem hl.unfoldStep _ hindex)
-        (hco.cons_field hindex hl.unfoldStep) hw hleaf hcap)
+        (hco.cons_field hindex hl.unfoldStep (Value.WellFormed.cons_iff.mp hwf).1)
+        ((Value.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hindex)) hw hleaf hcap)
 
 private theorem shared_set_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {i : Nat}

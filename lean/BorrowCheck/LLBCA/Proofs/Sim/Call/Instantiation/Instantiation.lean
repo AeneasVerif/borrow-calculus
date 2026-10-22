@@ -189,50 +189,6 @@ theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   obtain ⟨β, -, rfl⟩ := List.mem_map.mp hα
   trivial
 
-private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}
-    {τs : List BC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hbinders : T_d.typeVars = f_d.binders.typeVars)
-    (hαs : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α)
-    (hlenτ : τs.length = f_d.typeVars.length)
-    (hargsWF : ∀ τ ∈ τs, τ.WellFormedV D Δ)
-    (hτ : τ.WellFormedV D f_d.tyVarCtx) :
-    (τ.substDecl T_d αs τs).WellFormedV D Δ :=
-  (adapter_wellFormedLayout hD hbinders hαs hlenτ (fun τ h => (hargsWF τ h).toLayout)
-    hτ.toLayout).toV
-
-/-- `subst_wellFormed` outside the layout annotations. -/
-theorem subst_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
-    (hlenτ : τs.length = f_d.typeVars.length)
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
-      τs[j]? = some (σ.applyTy a))
-    (hargsWF : ∀ τ ∈ τs, τ.WellFormedV D Δ)
-    (hτ : τ.WellFormedV D f_d.tyVarCtx)
-    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
-    (τ.subst σ).WellFormedV D Δ := by
-  classical
-  let T_d : BC.TypeDecl :=
-    { f_d.binders with
-      lifetimes := τ.allLifetimes.toList.map (fun α => ⟨α, .invariant⟩) }
-  let αs := τ.allLifetimes.toList.map (fun α => some (BC.LftVar.free (σ.applyLft α)))
-  have hnames : (T_d.lifetimes.map BC.LftBinder.name).Nodup := by
-    simpa [T_d, Function.comp_def] using Finset.nodup_toList τ.allLifetimes
-  have heq : τ.subst σ = τ.substDecl T_d αs τs := by
-    apply subst_eq_substDecl_of_support
-    · intro α hα
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (Finset.mem_toList.mpr hα)
-      have hi' : i < T_d.lifetimes.length := by simpa [T_d] using hi
-      have hlookup := BC.TypeDecl.lftArg_getElem (αs := αs) hnames hi'
-      simpa [T_d, αs, List.getElem?_eq_getElem hi] using hlookup
-    · intro a ha
-      exact tyArg_of_signature hnd hσty (List.mem_toFinset.mp (hscope ha))
-  rw [heq]
-  refine adapter_wellFormedV hD rfl (fun α hα => ?_) hlenτ hargsWF hτ
-  obtain ⟨β, -, rfl⟩ := List.mem_map.mp hα
-  trivial
-
 /-- `subst_wellFormed` for layouts: no callability premise is needed. -/
 theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}

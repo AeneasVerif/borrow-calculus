@@ -8,7 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
-public import BorrowCheck.BC.Proofs.HR.TrivEq
+public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd

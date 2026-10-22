@@ -20,31 +20,29 @@ theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Va
     (hv : v.WellFormedL D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
   Compat.ofShapeRec hv hw.toL ((h.closed_iff hD).mpr hw.closed) hw.closed h.shape_eq
 
-/-- `Value.LayoutEquivalent.compat` from well-formedness outside the layout
-    annotations. -/
+/-- `Value.LayoutEquivalent.compat` from the split form of well-formedness of the target
+    and recursive well-formedness of the source. -/
 theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w := by
   have hcw : w.Closed := by lcv_close
-  exact Compat.ofShapeRec hv hw.2 ((h.closed_iff hD).mpr hcw) hcw h.shape_eq
+  exact Compat.ofShapeRec hv hw.toL ((h.closed_iff hD).mpr hcw) hcw h.shape_eq
 
-/-- `Value.LayoutEquivalent.subtype` from well-formedness outside the layout
-    annotations. -/
+/-- `Value.LayoutEquivalent.subtype` in the split form of well-formedness. -/
 theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ) :
+    (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRecV hD Δ Γ Α (by lcv_close) (by lcv_close) hv.2 hw
+  h.subtype hD Δ Γ Α hv.toWF hw.toWF
 
-/-- `Value.LayoutEquivalent.forgettable` from well-formedness outside the
-    layout annotations. -/
+/-- Forgettability along a layout equivalence, in the split form of well-formedness. -/
 theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ)
+    (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
-  Forgettable.of_subtypeRecV hD hw ((h.closed_iff hD).mp hv.1) (h.subtypeV hD Δ Γ Α hv hw).2 hf
+  Forgettable.of_subtype hD hw.toWF (h.subtypeV hD Δ Γ Α hv hw).2 hf
 
 /-- A layout-related actual input can enter a canonical subtyping derivation. -/
 theorem Env.LayoutEquivalent.subtype_left
@@ -72,30 +70,15 @@ theorem Env.LayoutEquivalent.subtype_left
               (fun p hp => hcsa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 
-/-- `Env.LayoutEquivalent.subtype_left` from well-formedness outside the layout
-    annotations. -/
+/-- `Env.LayoutEquivalent.subtype_left` in the split form of well-formedness. -/
 theorem Env.LayoutEquivalent.subtype_leftV
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
-    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
-  unfold LayoutEquivalent EnvSubtype at *
-  generalize Ω_a.bindings = ps, Ω.bindings = qs, Ω'.bindings = rs at *
-  induction h generalizing rs with
-  | nil =>
-      cases hs with
-      | nil => exact .nil
-  | @cons p q ps qs hp htail ih =>
-      cases hs with
-      | cons hq hrest =>
-          refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
-          · have hwq := hw q (List.mem_cons_self ..)
-            have hwp := hwa p (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRecV hD Δ Γ ∅ (by lcv_close) (by lcv_close) hwq.2
-              hwp).2).trans hq.2
-          · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
-              (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
+    (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' :=
+  h.subtype_left hD (fun p hp => (hwa p hp).toL) (fun p hp => (hwa p hp).toCS)
+    (fun p hp => (hw p hp).toWF) hs
 
 private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Value}
     (hlen : vs.length = ws.length)

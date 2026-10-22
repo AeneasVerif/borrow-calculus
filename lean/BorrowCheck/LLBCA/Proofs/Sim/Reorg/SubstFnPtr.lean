@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtend
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.SigRename
 public import BorrowCheck.BC.Proofs.Callable
-public import BorrowCheck.LLBCA.Proofs.EmptyInst
+public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 @[expose] public section
 

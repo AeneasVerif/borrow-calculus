@@ -104,7 +104,8 @@ theorem CyclicRepr.OrdinaryBases.root_crb
 theorem CyclicRepr.toBC_subtype_empty
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
-    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ) :
+    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
+    (hD : D.WellFormed := by assumption) :
     BC.Subtype D Δ.toBC Γ ∅ w.toBC v.toBC := by
   cases v with
   | ifThenElse s b c τ_i_0 τ =>
@@ -113,7 +114,7 @@ theorem CyclicRepr.toBC_subtype_empty
         (.ifThenElse rfl rfl (.base rfl rfl))
       have hc := hr.toBC_subtype_empty hb' hv.1
       obtain ⟨F, hF⟩ := hτ
-      have hτ' : BC.Subtype D Δ.toBC Γ ∅ τ' τ := hF.leL Γ ∅
+      have hτ' : BC.Subtype D Δ.toBC Γ ∅ τ' τ := hF.le hD hv.2.1 Γ ∅
       simp only [Value.toBC]
       cases b with
       | false => exact .ifThenElse rfl rfl hτ' hc
@@ -309,7 +310,8 @@ theorem CyclicRepr.toBC_subtype
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
-    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ) :
+    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
+    (hD : D.WellFormed := by assumption) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC :=
   (h.toBC_subtype_empty hb hv).of_empty_alpha
 
@@ -341,7 +343,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, τ', rfl, hτ, hr⟩ := h.invert
       have hc := hr.toBC_sharedSubtype hD hv.1 hw.1
       obtain ⟨F, hF⟩ := hτ
-      have hτ' : BC.SharedSubtype D Δ.toBC Γ τ' τ := hF.sharedL Γ
+      have hτ' : BC.SharedSubtype D Δ.toBC Γ τ' τ := hF.shared hD (hv.weak hD).2.1 Γ
       simp only [Value.toBC]
       cases b with
       | false => exact .ifThenElse rfl rfl hτ' hc

@@ -144,7 +144,8 @@ theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α
     (hnames : ∀ x ∈ Δ'.toBC.names, ((conc x).getD (.var x)).WellFormed D Δ.toBC)
     (hcallv : ∀ x, BC.TyVarCallable Δ'.toBC x →
       x ∈ Δ'.toBC.names ∧ ((conc x).getD (.var x)).Callable D Δ.toBC)
-    (ha : a.WellFormedLayout D Δ'.toBC) (h : BC.Subtype D Δ'.toBC Γ Α a b) :
+    (ha : a.WellFormedLayout D Δ'.toBC) (hcs : a.WellFormedCS D Δ'.toBC)
+    (h : BC.Subtype D Δ'.toBC Γ Α a b) :
     BC.Subtype D Δ.toBC Γ Α (a.subst (unwrapSubst conc)) (b.subst (unwrapSubst conc)) := by
   have hm : FrozenForget.LftMorphism (Option.map (unwrapSubst conc).applyLft) Γ Γ := by
     refine ⟨rfl, fun {α β} hle => ?_, fun {α} hd => ?_⟩
@@ -152,7 +153,7 @@ theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α
       exact hle
     · rw [mapFree_unwrap]
       exact hd
-  have h' := subtype_subst hD B hm hfin hnamesB hvars hwfv hnames hcallv ha h
+  have h' := subtype_subst hD B hm hfin hnamesB hvars hwfv hnames hcallv ha hcs h
   have hΑ : Α.image (Option.map (BC.LftVar.rename (unwrapSubst conc).lft)) = Α := by
     conv_rhs => rw [← Finset.image_id (s := Α)]
     apply Finset.image_congr

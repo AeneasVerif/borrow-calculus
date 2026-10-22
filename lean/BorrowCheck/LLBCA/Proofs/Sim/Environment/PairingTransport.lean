@@ -24,7 +24,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
   have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
   exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
-    (BC.Forgettable.of_subtypeRecV h.declsWf hw.toBC hw.toBC_closed hs hf)
+    (BC.Forgettable.of_subtypeRecCS h.declsWf hw.toBC hw.toBC_closed ((hw.weak h.declsWf).toBC_CS) hs hf)
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/

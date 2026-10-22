@@ -586,7 +586,7 @@ theorem unfold_cons_layout
     (hr : ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i]) :
     BC.Value.LayoutEquivalent D (.cons T n ts (T_d.fieldTypes n αs ts))
       (.cons T n us (T_d.fieldTypes n αs us)) := by
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwt
+  obtain ⟨⟨U_d, hu, hα, hτ, -⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwt
   have hU := hd.unique hu
   subst U_d
   have hargs' := (BC.Value.WellFormedL.adt_iff.mp hwu).2
@@ -650,9 +650,11 @@ theorem folded_layout_front
         refine ⟨E, ?_⟩
         intro b' hb'
         exact ⟨he, hrE,
-          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a),
+          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a)
+            (cons_fieldTypes_wellFormedCS hD hd hwroot_a),
           envWrite_wellFormed hD (hwrites k b hget)
-            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)⟩
+            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)
+            (cons_fieldTypes_wellFormedCS hD hd hwroot)⟩
   choose Es hEs using hsteps
   exact ⟨us, Es, ha_a, fun k b hget => hEs k b hget⟩
 

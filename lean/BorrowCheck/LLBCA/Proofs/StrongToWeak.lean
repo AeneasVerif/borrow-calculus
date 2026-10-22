@@ -167,9 +167,9 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (`BC.Value.WellFormedV`). -/
 theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
-    (hw : v.WellFormed D Δ Γ Α allow) :
+    (hw : v.WellFormed D Δ Γ Α allow) (hD : D.WellFormed) :
     BC.Value.WellFormedV D Δ.toBC v.toBC :=
-  ⟨hw.toBC_closed, hw.toBC⟩
+  ⟨hw.toBC_closed, hw.toBC, (hw.weak hD).toBC_CS⟩
 
 /-- The BC image of a well-formed value with valid lifetimes is closed outside
     its layout annotations. -/

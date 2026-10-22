@@ -1,9 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.DeepTF.ReplaceDead — deep trans-free derivations between callable
   well-formed types, mapped along `replace_dead(Γ, γ, ·)` into `Γ.freshBelow γ`
-  (`SubtypeDTF.replaceDead`, `SharedDTF.replaceDead`, and their variance-indexed forms), and
-  the instantiation of a declared type at replaced arguments (`TypeDecl.replArgs`,
-  `Value.substDecl_mapOpt_repl`). Proof-only.
+  (`SubtypeDTF.replaceDead`, `SharedDTF.replaceDead`, and their variance-indexed forms; on
+  height certificates at the same height, `SubtypeDTFH.replaceDead` etc., as the headers of
+  the cut need). Proof-only. The instantiation of a declared type at replaced arguments
+  (`TypeDecl.replArgs`, `Value.substDecl_mapOpt_repl`), `fnCx`, `fnFx`,
+  `Value.substDecl_fnPtr_eq`, `fnPtr_inst_rw`, `Value.Callable.tyVarCallable_of_mem` and
+  `fresh_split`/`fresh_join` moved to `VarianceFnPtr.lean`, for the core variance transport.
 
   Between callable endpoints no rule with a `dead` premise applies (those rules relate
   loans, bottoms or symbolic values), and an ordering `Γ ⊢ α ≤ β` maps to
@@ -14,8 +17,7 @@
 
   The renaming of a deep shared derivation (`SharedDTF.renameU`) and the deep
   function-pointer rule from one opening (`SharedDTF.fnPtr_of_at`) were moved here from
-  `DeepTF/Completeness.lean`; `fnCx`, `fnFx`, `Value.substDecl_fnPtr_eq` and
-  `fnPtr_inst_rw` from `DeepTF/SubstDeclTrans.lean`.
+  `DeepTF/Completeness.lean`.
 -/
 module
 
@@ -434,230 +436,6 @@ theorem fnPtr_replaceDead_prems (P : LftCtx → Value → Value → Prop)
   · exact hW _ _ γ₂ _ _ ht₀ hle hlive (hopen _ fun y hy => hγ₂v₀ _ (hτ₀ y hy))
       (hopen _ fun y hy => hγ₂v₁ _ (hτ₁ y hy))
 
-/-! ### Function pointers under a declaration (moved from `DeepTF/SubstDeclTrans.lean`) -/
-
-/-- The opened constraints of an instantiated function pointer, at the extended
-    declaration. -/
-abbrev fnCx (T_d : TypeDecl) (C₀ : List LftVarConstraint) (βs : List Lifetime)
-    (αs : List (Option Lifetime)) : List LftOptConstraint :=
-  (LftVarConstraint.openFree (βs.map some) C₀).map
-    (LftOptConstraint.substArgs (T_d.extendLfts βs) (T_d.extendArgsOpt αs βs))
-
-/-- An opened component of a declared function pointer, instantiated at the
-    extended declaration. -/
-abbrev fnFx (T_d : TypeDecl) (x : Value) (βs : List Lifetime) (αs : List (Option Lifetime))
-    (τs : List Value) : Value :=
-  (x.openBody (βs.map some)).substDecl (T_d.extendLfts βs) ((T_d.extendArgsOpt αs βs).map LftVar.ofOpt)
-    τs
-
-theorem Value.substDecl_fnPtr_eq (T : TypeDecl) (m : Nat) (C : List LftVarConstraint)
-    (fs : List Value) (f : Value) (αs : List (Option LftVar)) (τs : List Value) :
-    (Value.fnPtr m C fs f).substDecl T αs τs = Value.fnPtr m
-      (T.substConstraints (αs.map (·.map (LftVar.shift 0))) C)
-      (fs.map (fun x => x.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))))
-      (f.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))) := by
-  simp only [Value.substDecl]
-
-/-- Opening the components of an instantiated function pointer. -/
-theorem fnPtr_inst_rw {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value}
-    {f₀ : Value} {βs : List Lifetime} (hT : ∀ γ ∈ βs, γ ∉ T_d.boundLifetimes)
-    (hγ : ∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes)
-    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀))
-    (αs : List (Option Lifetime)) {τs : List Value} (hτs : ∀ v ∈ τs, v.Closed) :
-    LftVarConstraint.openFree (βs.map some)
-        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀) =
-      fnCx T_d C₀ βs αs ∧
-    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
-        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀)) ∧
-    (∀ x ∈ fs, (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
-        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d x βs αs τs) ∧
-    (f₀.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
-        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d f₀ βs αs τs := by
-  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := m) (C := C₀)
-    (τs := fs) (τ := f₀)
-  have hC : ∀ γ ∈ βs, γ ∉ LftVarConstraint.lifetimes C₀ := fun γ hb hm => hγ γ hb (hCv γ hm)
-  exact ⟨LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs,
-    LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αs,
-    fun x hx => Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hfsv x hx γ hm))
-      αs hτs,
-    Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αs hτs⟩
-
-
-/-! ### Instantiation at replaced arguments -/
-
-/-- The lifetime arguments `ᾱ` mapped by `g`, padded to the arity of `T_d`, followed by
-    `g(∅)` for each of the extra binders `η⃗` (proof-only). Instantiating at them, in the
-    declaration extended by `η⃗` (the free lifetimes of a type that are not binders of
-    `T_d`, which instantiation sends to `∅`), is mapping the instantiation by `g`
-    (`Value.substDecl_mapOpt_repl`). -/
-def TypeDecl.replArgs (T_d : TypeDecl) (ηs : List Lifetime)
-    (g : Option Lifetime → Option Lifetime) (αs : List (Option Lifetime)) :
-    List (Option Lifetime) :=
-  (List.range T_d.lifetimes.length).map (fun i => g ((αs[i]?).getD none)) ++
-    ηs.map (fun _ => g none)
-
-theorem TypeDecl.lftArg_replArgs {T_d : TypeDecl} {ηs : List Lifetime}
-    (g : Option Lifetime → Option Lifetime) (αs : List (Option Lifetime)) {x : Lifetime}
-    (hx : x ∈ T_d.boundLifetimes ∨ (x ∈ ηs ∧ x ∉ T_d.boundLifetimes)) :
-    (T_d.extendLfts ηs).lftArg (T_d.replArgs ηs g αs) x = g (T_d.lftArg αs x) := by
-  simp only [TypeDecl.lftArg, TypeDecl.extendLfts, TypeDecl.replArgs, List.findIdx?_append]
-  cases h₁ : T_d.lifetimes.findIdx? (fun b => b.name = x) with
-  | some i =>
-      have hi : i < T_d.lifetimes.length := (List.findIdx?_eq_some_iff_getElem.mp h₁).1
-      simp only [Option.some_or]
-      rw [List.getElem?_append_left (by simpa using hi)]
-      simp [hi]
-  | none =>
-      have hxη : x ∈ ηs := by
-        rcases hx with hx | ⟨hx, -⟩
-        · exfalso
-          rw [List.findIdx?_eq_none_iff] at h₁
-          simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map] at hx
-          obtain ⟨b, hb, rfl⟩ := hx
-          simpa using h₁ b hb
-        · exact hx
-      cases h₂ : (ηs.map (fun β => (⟨β, .invariant⟩ : LftBinder))).findIdx?
-          (fun b => b.name = x) with
-      | none =>
-          exfalso
-          rw [List.findIdx?_eq_none_iff] at h₂
-          simpa using h₂ _ (List.mem_map_of_mem hxη)
-      | some j =>
-          have hj : j < ηs.length := by
-            simpa using (List.findIdx?_eq_some_iff_getElem.mp h₂).1
-          simp [List.getElem?_append_right, hj]
-
-/-- **Instantiation at replaced arguments.** Mapping an instantiation by `g` is the
-    instantiation, in `T_d` extended by the other free lifetimes `η⃗` of the type, at the
-    replaced arguments `T_d.replArgs η⃗ g ᾱ` and the mapped type arguments. -/
-theorem Value.substDecl_mapOpt_repl {T_d : TypeDecl} {ηs : List Lifetime}
-    (g : Option Lifetime → Option Lifetime)
-    {τ : Value} (hne : τ.noEmptyLifetime)
-    (hS : τ.allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset) (αs : List (Option Lifetime))
-    (τs : List Value) :
-    (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).mapOptLifetimes g =
-      τ.substDecl (T_d.extendLfts ηs) ((T_d.replArgs ηs g αs).map LftVar.ofOpt)
-        (τs.map (Value.mapOptLifetimes g)) := by
-  refine Value.substDecl_mapOpt g τ hne hS (fun x hx => ?_) (fun a => ?_)
-  · rw [← TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl, ← TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl,
-      LftVar.mapFree_ofOpt, TypeDecl.lftArg_replArgs g αs]
-    simp only [Finset.mem_union, List.mem_toFinset] at hx
-    by_cases hb : x ∈ T_d.boundLifetimes
-    · exact .inl hb
-    · exact .inr ⟨hx.resolve_left hb, hb⟩
-  · show _ = (T_d.tyArg (τs.map (Value.mapOptLifetimes g)) a).getD (.var a)
-    rw [TypeDecl.tyArg_map_ext]
-    cases T_d.tyArg τs a with
-    | none => simp [Value.mapOptLifetimes]
-    | some v => simp
-
-theorem TypeDecl.lftArg_eq_none_of_not_bound {L : Type} {T_d : TypeDecl} {αs : List (Option L)}
-    {x : Lifetime} (hx : x ∉ T_d.boundLifetimes) : T_d.lftArg αs x = none := by
-  have : T_d.lifetimes.findIdx? (fun b => b.name = x) = none := by
-    rw [List.findIdx?_eq_none_iff]
-    intro b hb
-    rw [decide_eq_false_iff_not]
-    intro hbx
-    apply hx
-    simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
-    exact ⟨b, hb, hbx⟩
-  simp [TypeDecl.lftArg, this]
-
-/-- A replaced argument is `γ` or one of the arguments. -/
-theorem TypeDecl.mem_replArgs_substDead {T_d : TypeDecl} {ηs : List Lifetime} {Γ : LftCtx}
-    {γ : Lifetime} {αs : List (Option Lifetime)} {x : Lifetime}
-    (h : some x ∈ T_d.replArgs ηs (Γ.substDead γ) αs) : x = γ ∨ some x ∈ αs := by
-  have hd : ∀ a : Option Lifetime, Γ.substDead γ a = some x → x = γ ∨ a = some x := by
-    intro a ha
-    by_cases hda : LftDead Γ a
-    · rw [LftCtx.substDead_of_dead hda] at ha
-      exact .inl (Option.some.inj ha).symm
-    · rw [LftCtx.substDead_of_not_dead hda] at ha
-      exact .inr ha
-  simp only [TypeDecl.replArgs, List.mem_append, List.mem_map, List.mem_range] at h
-  rcases h with ⟨i, -, hi⟩ | ⟨-, -, hi⟩
-  · rcases hd _ hi with h | h
-    · exact .inl h
-    · refine .inr ?_
-      cases hαi : αs[i]? with
-      | none => rw [hαi] at h; simp at h
-      | some a =>
-          rw [hαi, Option.getD_some] at h
-          subst h
-          exact List.mem_of_getElem? hαi
-  · rcases hd _ hi with h | h
-    · exact .inl h
-    · simp at h
-
-/-- The type variables outside the annotations of a `callable` type are `Callable`. -/
-theorem Value.Callable.tyVarCallable_of_mem {D : DeclCtx} {Δ : TyVarCtx} {x : Value}
-    (h : x.Callable D Δ) : ∀ a ∈ x.tyvars, TyVarCallable Δ a := by
-  induction h with
-  | lit he => subst he; simp [Value.tyvars]
-  | var he hv =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_singleton] at ha
-      subst ha
-      exact hv
-  | tuple he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | mutBorrow he _ _ ihp ihc =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_union] at ha
-      rcases ha with ha | ha
-      · exact ihp a ha
-      · exact ihc a ha
-  | shrBorrow he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars] at ha
-      exact ih a ha
-  | box he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars] at ha
-      exact ih a ha
-  | adt he _ _ _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | cons he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | fnPtr he _ _ _ ihs iht =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_union, foldl_union_mem] at ha
-      rcases ha with (ha | ⟨τ, hτ, ha⟩) | ha
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ihs i hi a (by rw [Value.openBody, Value.tyvars_openLft_eq]; exact ha)
-      · exact iht a (by rw [Value.openBody, Value.tyvars_openLft_eq]; exact ha)
-
-theorem Option.getD_map_mapOpt (o : Option Value) (a : String)
-    (g : Option Lifetime → Option Lifetime) :
-    (o.map (Value.mapOptLifetimes g)).getD (.var a) = (o.getD (.var a)).mapOptLifetimes g := by
-  cases o with
-  | none => simp [Value.mapOptLifetimes]
-  | some v => simp
-
 /-! ### Transport of derivations between callable types along `replace_dead` -/
 
 /-- The components of a `callable` type outside the layout annotations are `callable`. -/
@@ -851,30 +629,20 @@ theorem Value.allLifetimes_cons_sub {T : String} {n : Nat} {τs υs : List Value
     · rfl
     · rfl
 
-theorem fresh_split {γ : Lifetime} {G A B : Finset Lifetime} (h : γ ∉ G ∪ A ∪ B) :
-    γ ∉ G ∧ γ ∉ A ∧ γ ∉ B := by
-  simp only [Finset.mem_union, not_or] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
-
-theorem fresh_join {γ : Lifetime} {G A B : Finset Lifetime} (hG : γ ∉ G) (hA : γ ∉ A)
-    (hB : γ ∉ B) : γ ∉ G ∪ A ∪ B := by
-  simp only [Finset.mem_union, not_or]
-  exact ⟨⟨hG, hA⟩, hB⟩
-
 set_option maxHeartbeats 1000000 in
 mutual
 
-/-- **Transport along `replace_dead`** (proof-only, R4). A deep trans-free derivation
+/-- **Transport along `replace_dead`, height-preserving** (proof-only, R4). A deep trans-free derivation
     between `callable`, well-formed types at `Γ` gives one between their images under
     `replace_dead(Γ, γ, ·)` in `Γ.freshBelow γ`, for `γ` fresh, at any index. Between
     `callable` types no rule with a `dead` premise applies; orderings map by
     `LftLe.replaceDead`; a nested function pointer reuses its own premises
     (`fnPtr_replaceDead_prems`). -/
-theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {Α : LftSet} {a b : Value} {γ : Lifetime} : SubtypeDTF D Δ Γ Α a b → ∀ (Α' : LftSet),
+theorem SubtypeDTFH.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {Α : LftSet} {a b : Value} {γ : Lifetime} : SubtypeDTFH D Δ n Γ Α a b → ∀ (Α' : LftSet),
       γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes → a.Callable D Δ → b.Callable D Δ →
       a.WellFormed D Δ → b.WellFormed D Δ →
-      SubtypeDTF D Δ (Γ.freshBelow γ) Α' (a.mapOptLifetimes (Γ.substDead γ))
+      SubtypeDTFH D Δ n (Γ.freshBelow γ) Α' (a.mapOptLifetimes (Γ.substDead γ))
         (b.mapOptLifetimes (Γ.substDead γ))
 
   | .refl he => by
@@ -885,7 +653,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       intro Α' _ _ _ _ _
       subst he₀ he₁
       simpa [Value.mapOptLifetimes, Literal.Val.toType] using
-        (SubtypeDTF.literalValue (D := D) (Δ := Δ) (Γ := Γ.freshBelow γ) (Α := Α') (lit := l) rfl rfl)
+        (SubtypeDTFH.literalValue (D := D) (Δ := Δ) (Γ := Γ.freshBelow γ) (Α := Α') (lit := l) rfl rfl)
   | .shrBorrow he₀ he₁ hl h => by
       intro Α' hγ hca hcb hwa hwb
       subst he₀ he₁
@@ -893,7 +661,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.WellFormed.shrBorrow_iff] at hwa hwb
       simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
       exact .shrBorrow rfl rfl (LftLe.replaceDead hl γ)
-        (SharedDTF.replaceDead hD h (fresh_join hγΓ
+        (SharedDTFH.replaceDead hD h (fresh_join hγΓ
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hca.inv hcb.inv hwa.1 hwb.1)
@@ -903,7 +671,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
       simp only [Value.WellFormed.box_iff] at hwa hwb
       simp only [Value.mapOptLifetimes]
-      exact .box rfl rfl (SubtypeDTF.replaceDead hD h Α' (fresh_join hγΓ
+      exact .box rfl rfl (SubtypeDTFH.replaceDead hD h Α' (fresh_join hγΓ
         (fun hm => hγa (by simp only [Value.allLifetimes]; exact hm))
         (fun hm => hγb (by simp only [Value.allLifetimes]; exact hm))) hca.inv hcb.inv hwa hwb)
   | .tuple (τs := τs) (τs' := τs') he₀ he₁ hlen h => by
@@ -917,7 +685,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
       have hi' : i < τs.length := by simpa using hi
       simp only [List.getElem_map]
-      exact SubtypeDTF.replaceDead hD (h i hi') Α' (fresh_join hγΓ
+      exact SubtypeDTFH.replaceDead hD (h i hi') Α' (fresh_join hγΓ
         (fun hm => hγa (Value.allLifetimes_tuple_sub (List.getElem_mem _) hm))
         (fun hm => hγb (Value.allLifetimes_tuple_sub (List.getElem_mem _) hm)))
         (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
@@ -935,7 +703,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         exact LftComp.replaceDead (hα i (by simpa using hi)) γ
       · have hj' : j < τs.length := by simpa using hj
         simp only [List.getElem_map]
-        exact SubtypeVDTF.replaceDead hD (hτ j hj') (fresh_join hγΓ
+        exact SubtypeVDTFH.replaceDead hD (hτ j hj') (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_adt_sub (List.getElem_mem _) hm))
           (fun hm => hγb (Value.allLifetimes_adt_sub (List.getElem_mem _) hm)))
           (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _)) (hw j hj')
@@ -963,14 +731,14 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           (hwbτ _ (List.getElem_mem _))
       · have hk' : k < υs.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SubtypeDTF.replaceDead hD (h k hk') Α' (fresh_join hγΓ
+        exact SubtypeDTFH.replaceDead hD (h k hk') Α' (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_cons_sub (List.getElem_mem _) hm))
           (fun hm => hγb (Value.allLifetimes_cons_sub (List.getElem_mem _) hm)))
           (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
           (hwaυ _ (List.getElem_mem _)) (hwbυ _ (List.getElem_mem _))
       · simp only [List.getElem_map]
         exact (hw' j (by simpa using hj)).mapOpt hD _
-  | .consAdt (T_d := T_d) (n := n) (υs := υs) (τf := τf) he₀ he₁ hd hα hlenτ hc hcall hw' hn hf hlenυ h => by
+  | .consAdt (T_d := T_d) (i := n) (υs := υs) (τf := τf) he₀ he₁ hd hα hlenτ hc hcall hw' hn hf hlenυ h => by
       intro Α' hγ hca hcb hwa hwb
       subst he₀ he₁
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
@@ -1000,7 +768,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         exact (hw' j (by simpa using hj)).mapOpt hD _
       · have hk' : k < υs.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SubtypeDTF.replaceDead hD (h k hk') Α' (fresh_join hγΓ
+        exact SubtypeDTFH.replaceDead hD (h k hk') Α' (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_cons_sub (List.getElem_mem _) hm))
           (hγf _ (List.getElem_mem _)))
           (hca' _ (List.getElem_mem _)) (hcbf _ (List.getElem_mem _))
@@ -1031,7 +799,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           (hwbτ _ (List.getElem_mem _))
       · have hk' : k < τf.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SubtypeDTF.replaceDead hD (h k hk') Α' (fresh_join hγΓ
+        exact SubtypeDTFH.replaceDead hD (h k hk') Α' (fresh_join hγΓ
           (hγf _ (List.getElem_mem _))
           (fun hm => hγb (Value.allLifetimes_cons_sub (List.getElem_mem _) hm)))
           (hcaf _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
@@ -1069,7 +837,7 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           ← TypeDecl.fieldTypes_mapOpt hD hd hα' _ (Γ.substDead γ), List.getElem_map]
         have hk' : k < (T_d.fieldTypes 0 αs τs).length := by
           simpa [TypeDecl.fieldTypes] using hk
-        exact SubtypeDTF.replaceDead hD (h k hk') Α' (fresh_join hγΓ
+        exact SubtypeDTFH.replaceDead hD (h k hk') Α' (fresh_join hγΓ
           (hγfa _ (List.getElem_mem _)) (hγfb _ (List.getElem_mem _)))
           (hcaf _ (List.getElem_mem _)) (hcbf _ (List.getElem_mem _))
           (hwaf _ _) (hwbf _ _)
@@ -1077,12 +845,12 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         exact (hcall j (by simpa using hj) hcj).mapOpt _
       · simp only [List.getElem_map]
         exact (hw j (by simpa using hj)).mapOpt hD _
-  | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ') he₀ he₁ _ _ hlen L hsat hs ht _ => by
+  | .fnPtr (m := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ') he₀ he₁ _ _ hlen L hsat hs ht _ => by
       intro Α' hγ hca hcb hwa hwb
       subst he₀ he₁
-      have GEN := @fnPtr_replaceDead_prems (fun X a b => SubtypeDTF D Δ X ∅ a b) (fun ρ X a b h => by simpa using h.renameU ρ) (fun X X' z a b h hle hz ha hb => h.weakenX hle (by simpa using hz) (by simpa using ha)
+      have GEN := @fnPtr_replaceDead_prems (fun X a b => SubtypeDTFH D Δ _ X ∅ a b) (fun ρ X a b h => by simpa using h.rename ρ) (fun X X' z a b h hle hz ha hb => h.transportX hle (by simpa using hz) (by simpa using ha)
         (by simpa using hb) LftSet.lifetimes_empty) Γ _ C C' τs τs' τ τ' hlen L hsat hs ht γ hγ
-      refine .fnPtr (n := m) (C := LftVarConstraint.mapFree (Γ.substDead γ) C)
+      refine .fnPtr (m := m) (C := LftVarConstraint.mapFree (Γ.substDead γ) C)
         (C' := LftVarConstraint.mapFree (Γ.substDead γ) C')
         (τs := τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
         (τs' := τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
@@ -1106,11 +874,11 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.WellFormed.mutBorrow_iff] at hwa hwb
       simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
       exact .mutBorrow rfl rfl (LftLe.replaceDead hl γ)
-        (SubtypeDTF.replaceDead hD hp ∅ (fresh_join hγΓ
+        (SubtypeDTFH.replaceDead hD hp ∅ (fresh_join hγΓ
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hcbp hcap hwb.2.1 hwa.2.1)
-        (SubtypeDTF.replaceDead hD hc _ (fresh_join hγΓ
+        (SubtypeDTFH.replaceDead hD hc _ (fresh_join hγΓ
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hcac hcbc hwa.2.2.1 hwb.2.2.1)
@@ -1192,32 +960,32 @@ theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       subst he
       exact absurd hcb.head (by simp [Value.CSHead])
 
-/-- `SubtypeDTF.replaceDead`, variance-indexed. -/
-theorem SubtypeVDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {q : Variance} {a b : Value} {γ : Lifetime} : SubtypeVDTF D Δ Γ q a b →
+/-- `SubtypeDTFH.replaceDead`, variance-indexed. -/
+theorem SubtypeVDTFH.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {n : Nat} {q : Variance} {a b : Value} {γ : Lifetime} : SubtypeVDTFH D Δ n Γ q a b →
       γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes → a.Callable D Δ → b.Callable D Δ →
       a.WellFormed D Δ → b.WellFormed D Δ →
-      SubtypeVDTF D Δ (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
+      SubtypeVDTFH D Δ n (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
         (b.mapOptLifetimes (Γ.substDead γ))
   | .covariant h => by
       intro hγ hca hcb hwa hwb
-      exact .covariant (SubtypeDTF.replaceDead hD h ∅ hγ hca hcb hwa hwb)
+      exact .covariant (SubtypeDTFH.replaceDead hD h ∅ hγ hca hcb hwa hwb)
   | .contravariant h => by
       intro hγ hca hcb hwa hwb
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
-      exact .contravariant (SubtypeDTF.replaceDead hD h ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+      exact .contravariant (SubtypeDTFH.replaceDead hD h ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
   | .invariant h₁ h₂ => by
       intro hγ hca hcb hwa hwb
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
-      exact .invariant (SubtypeDTF.replaceDead hD h₁ ∅ hγ hca hcb hwa hwb)
-        (SubtypeDTF.replaceDead hD h₂ ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+      exact .invariant (SubtypeDTFH.replaceDead hD h₁ ∅ hγ hca hcb hwa hwb)
+        (SubtypeDTFH.replaceDead hD h₂ ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
 
-/-- `SubtypeDTF.replaceDead`, for shared subtyping. -/
-theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {a b : Value} {γ : Lifetime} : SharedDTF D Δ Γ a b →
+/-- `SubtypeDTFH.replaceDead`, for shared subtyping. -/
+theorem SharedDTFH.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {n : Nat} {a b : Value} {γ : Lifetime} : SharedDTFH D Δ n Γ a b →
       γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes → a.Callable D Δ → b.Callable D Δ →
       a.WellFormed D Δ → b.WellFormed D Δ →
-      SharedDTF D Δ (Γ.freshBelow γ) (a.mapOptLifetimes (Γ.substDead γ))
+      SharedDTFH D Δ n (Γ.freshBelow γ) (a.mapOptLifetimes (Γ.substDead γ))
         (b.mapOptLifetimes (Γ.substDead γ))
 
   | .refl he => by
@@ -1228,7 +996,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       intro _ _ _ _ _
       subst he₀ he₁
       simpa [Value.mapOptLifetimes, Literal.Val.toType] using
-        (SharedDTF.literalValue (D := D) (Δ := Δ) (Γ := Γ.freshBelow γ) (lit := l) rfl rfl)
+        (SharedDTFH.literalValue (D := D) (Δ := Δ) (Γ := Γ.freshBelow γ) (lit := l) rfl rfl)
   | .shrBorrow he₀ he₁ hl h => by
       intro hγ hca hcb hwa hwb
       subst he₀ he₁
@@ -1236,7 +1004,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       simp only [Value.WellFormed.shrBorrow_iff] at hwa hwb
       simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
       exact .shrBorrow rfl rfl (LftLe.replaceDead hl γ)
-        (SharedDTF.replaceDead hD h (fresh_join hγΓ
+        (SharedDTFH.replaceDead hD h (fresh_join hγΓ
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hca.inv hcb.inv hwa.1 hwb.1)
@@ -1246,7 +1014,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
       simp only [Value.WellFormed.box_iff] at hwa hwb
       simp only [Value.mapOptLifetimes]
-      exact .box rfl rfl (SharedDTF.replaceDead hD h (fresh_join hγΓ
+      exact .box rfl rfl (SharedDTFH.replaceDead hD h (fresh_join hγΓ
         (fun hm => hγa (by simp only [Value.allLifetimes]; exact hm))
         (fun hm => hγb (by simp only [Value.allLifetimes]; exact hm))) hca.inv hcb.inv hwa hwb)
   | .tuple (τs := τs) (τs' := τs') he₀ he₁ hlen h => by
@@ -1260,7 +1028,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
       have hi' : i < τs.length := by simpa using hi
       simp only [List.getElem_map]
-      exact SharedDTF.replaceDead hD (h i hi') (fresh_join hγΓ
+      exact SharedDTFH.replaceDead hD (h i hi') (fresh_join hγΓ
         (fun hm => hγa (Value.allLifetimes_tuple_sub (List.getElem_mem _) hm))
         (fun hm => hγb (Value.allLifetimes_tuple_sub (List.getElem_mem _) hm)))
         (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
@@ -1278,7 +1046,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
         exact LftComp.replaceDead (hα i (by simpa using hi)) γ
       · have hj' : j < τs.length := by simpa using hj
         simp only [List.getElem_map]
-        exact SharedVDTF.replaceDead hD (hτ j hj') (fresh_join hγΓ
+        exact SharedVDTFH.replaceDead hD (hτ j hj') (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_adt_sub (List.getElem_mem _) hm))
           (fun hm => hγb (Value.allLifetimes_adt_sub (List.getElem_mem _) hm)))
           (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _)) (hw j hj')
@@ -1306,14 +1074,14 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
           (hwbτ _ (List.getElem_mem _))
       · have hk' : k < υs.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SharedDTF.replaceDead hD (h k hk') (fresh_join hγΓ
+        exact SharedDTFH.replaceDead hD (h k hk') (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_cons_sub (List.getElem_mem _) hm))
           (fun hm => hγb (Value.allLifetimes_cons_sub (List.getElem_mem _) hm)))
           (hca' _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
           (hwaυ _ (List.getElem_mem _)) (hwbυ _ (List.getElem_mem _))
       · simp only [List.getElem_map]
         exact (hw' j (by simpa using hj)).mapOpt hD _
-  | .consAdt (T_d := T_d) (n := n) (υs := υs) (τf := τf) he₀ he₁ hd hα hlenτ hc hcall hw' hn hf hlenυ h => by
+  | .consAdt (T_d := T_d) (i := n) (υs := υs) (τf := τf) he₀ he₁ hd hα hlenτ hc hcall hw' hn hf hlenυ h => by
       intro hγ hca hcb hwa hwb
       subst he₀ he₁
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
@@ -1343,7 +1111,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
         exact (hw' j (by simpa using hj)).mapOpt hD _
       · have hk' : k < υs.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SharedDTF.replaceDead hD (h k hk') (fresh_join hγΓ
+        exact SharedDTFH.replaceDead hD (h k hk') (fresh_join hγΓ
           (fun hm => hγa (Value.allLifetimes_cons_sub (List.getElem_mem _) hm))
           (hγf _ (List.getElem_mem _)))
           (hca' _ (List.getElem_mem _)) (hcbf _ (List.getElem_mem _))
@@ -1374,7 +1142,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
           (hwbτ _ (List.getElem_mem _))
       · have hk' : k < τf.length := by simpa using hk
         simp only [List.getElem_map]
-        exact SharedDTF.replaceDead hD (h k hk') (fresh_join hγΓ
+        exact SharedDTFH.replaceDead hD (h k hk') (fresh_join hγΓ
           (hγf _ (List.getElem_mem _))
           (fun hm => hγb (Value.allLifetimes_cons_sub (List.getElem_mem _) hm)))
           (hcaf _ (List.getElem_mem _)) (hcb' _ (List.getElem_mem _))
@@ -1412,7 +1180,7 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
           ← TypeDecl.fieldTypes_mapOpt hD hd hα' _ (Γ.substDead γ), List.getElem_map]
         have hk' : k < (T_d.fieldTypes 0 αs τs).length := by
           simpa [TypeDecl.fieldTypes] using hk
-        exact SharedDTF.replaceDead hD (h k hk') (fresh_join hγΓ
+        exact SharedDTFH.replaceDead hD (h k hk') (fresh_join hγΓ
           (hγfa _ (List.getElem_mem _)) (hγfb _ (List.getElem_mem _)))
           (hcaf _ (List.getElem_mem _)) (hcbf _ (List.getElem_mem _))
           (hwaf _ _) (hwbf _ _)
@@ -1420,12 +1188,12 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
         exact (hcall j (by simpa using hj) hcj).mapOpt _
       · simp only [List.getElem_map]
         exact (hw j (by simpa using hj)).mapOpt hD _
-  | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ') he₀ he₁ _ _ hlen L hsat hs ht _ => by
+  | .fnPtr (m := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ') he₀ he₁ _ _ hlen L hsat hs ht _ => by
       intro hγ hca hcb hwa hwb
       subst he₀ he₁
-      have GEN := @fnPtr_replaceDead_prems (SharedDTF D Δ) (fun ρ X a b h => h.renameU ρ) (fun X X' z a b h hle hz ha hb => h.weakenX hle (by simpa using hz) (by simpa using ha)
+      have GEN := @fnPtr_replaceDead_prems (SharedDTFH D Δ _) (fun ρ X a b h => h.rename ρ) (fun X X' z a b h hle hz ha hb => h.transportX hle (by simpa using hz) (by simpa using ha)
         (by simpa using hb)) Γ _ C C' τs τs' τ τ' hlen L hsat hs ht γ hγ
-      refine .fnPtr (n := m) (C := LftVarConstraint.mapFree (Γ.substDead γ) C)
+      refine .fnPtr (m := m) (C := LftVarConstraint.mapFree (Γ.substDead γ) C)
         (C' := LftVarConstraint.mapFree (Γ.substDead γ) C')
         (τs := τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
         (τs' := τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
@@ -1449,11 +1217,11 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       simp only [Value.WellFormed.mutBorrow_iff] at hwa hwb
       simp only [Value.mapOptLifetimes, LftVar.mapFree_bind_free]
       exact .mutBorrow rfl rfl (LftLe.replaceDead hl γ)
-        (SharedDTF.replaceDead hD hp (fresh_join hγΓ
+        (SharedDTFH.replaceDead hD hp (fresh_join hγΓ
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hcbp hcap hwb.2.1 hwa.2.1)
-        (SharedDTF.replaceDead hD hc (fresh_join hγΓ
+        (SharedDTFH.replaceDead hD hc (fresh_join hγΓ
           (fun hm => hγa (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
           (fun hm => hγb (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)))
           hcac hcbc hwa.2.2.1 hwb.2.2.1)
@@ -1527,27 +1295,84 @@ theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       subst he
       exact absurd hca.head (by simp [Value.CSHead])
 
-/-- `SharedDTF.replaceDead`, variance-indexed. -/
-theorem SharedVDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {q : Variance} {a b : Value} {γ : Lifetime} : SharedVDTF D Δ Γ q a b →
+/-- `SharedDTFH.replaceDead`, variance-indexed. -/
+theorem SharedVDTFH.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {n : Nat} {q : Variance} {a b : Value} {γ : Lifetime} : SharedVDTFH D Δ n Γ q a b →
       γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes → a.Callable D Δ → b.Callable D Δ →
       a.WellFormed D Δ → b.WellFormed D Δ →
-      SharedVDTF D Δ (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
+      SharedVDTFH D Δ n (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
         (b.mapOptLifetimes (Γ.substDead γ))
   | .covariant h => by
       intro hγ hca hcb hwa hwb
-      exact .covariant (SharedDTF.replaceDead hD h hγ hca hcb hwa hwb)
+      exact .covariant (SharedDTFH.replaceDead hD h hγ hca hcb hwa hwb)
   | .contravariant h => by
       intro hγ hca hcb hwa hwb
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
-      exact .contravariant (SharedDTF.replaceDead hD h (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+      exact .contravariant (SharedDTFH.replaceDead hD h (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
   | .invariant h₁ h₂ => by
       intro hγ hca hcb hwa hwb
       obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
-      exact .invariant (SharedDTF.replaceDead hD h₁ hγ hca hcb hwa hwb)
-        (SharedDTF.replaceDead hD h₂ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+      exact .invariant (SharedDTFH.replaceDead hD h₁ hγ hca hcb hwa hwb)
+        (SharedDTFH.replaceDead hD h₂ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
 
 end
+
+/-! ### Transport along `replace_dead`, height-free forms -/
+
+/-- **Transport along `replace_dead`** (proof-only, R4). A deep trans-free derivation
+    between `callable`, well-formed types at `Γ` gives one between their images under
+    `replace_dead(Γ, γ, ·)` in `Γ.freshBelow γ`, for `γ` fresh, at any index
+    (`SubtypeDTFH.replaceDead` on a height certificate). -/
+theorem SubtypeDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {Α : LftSet} {a b : Value} {γ : Lifetime} (h : SubtypeDTF D Δ Γ Α a b) (Α' : LftSet)
+    (hγ : γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) (hca : a.Callable D Δ)
+    (hcb : b.Callable D Δ) (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ) :
+    SubtypeDTF D Δ (Γ.freshBelow γ) Α' (a.mapOptLifetimes (Γ.substDead γ))
+      (b.mapOptLifetimes (Γ.substDead γ)) :=
+  have ⟨_, hH⟩ := h.hasHeight
+  (SubtypeDTFH.replaceDead hD hH Α' hγ hca hcb hwa hwb).erase
+
+/-- `SubtypeDTF.replaceDead`, for shared subtyping. -/
+theorem SharedDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {a b : Value} {γ : Lifetime} (h : SharedDTF D Δ Γ a b)
+    (hγ : γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) (hca : a.Callable D Δ)
+    (hcb : b.Callable D Δ) (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ) :
+    SharedDTF D Δ (Γ.freshBelow γ) (a.mapOptLifetimes (Γ.substDead γ))
+      (b.mapOptLifetimes (Γ.substDead γ)) :=
+  have ⟨_, hH⟩ := h.hasHeight
+  (SharedDTFH.replaceDead hD hH hγ hca hcb hwa hwb).erase
+
+/-- `SubtypeDTF.replaceDead`, variance-indexed. -/
+theorem SubtypeVDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {q : Variance} {a b : Value} {γ : Lifetime} (h : SubtypeVDTF D Δ Γ q a b)
+    (hγ : γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) (hca : a.Callable D Δ)
+    (hcb : b.Callable D Δ) (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ) :
+    SubtypeVDTF D Δ (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
+      (b.mapOptLifetimes (Γ.substDead γ)) := by
+  obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
+  cases h with
+  | covariant h => exact .covariant (h.replaceDead hD ∅ hγ hca hcb hwa hwb)
+  | contravariant h =>
+      exact .contravariant (h.replaceDead hD ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+  | invariant h₁ h₂ =>
+      exact .invariant (h₁.replaceDead hD ∅ hγ hca hcb hwa hwb)
+        (h₂.replaceDead hD ∅ (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+
+/-- `SharedDTF.replaceDead`, variance-indexed. -/
+theorem SharedVDTF.replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {q : Variance} {a b : Value} {γ : Lifetime} (h : SharedVDTF D Δ Γ q a b)
+    (hγ : γ ∉ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) (hca : a.Callable D Δ)
+    (hcb : b.Callable D Δ) (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ) :
+    SharedVDTF D Δ (Γ.freshBelow γ) q (a.mapOptLifetimes (Γ.substDead γ))
+      (b.mapOptLifetimes (Γ.substDead γ)) := by
+  obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
+  cases h with
+  | covariant h => exact .covariant (h.replaceDead hD hγ hca hcb hwa hwb)
+  | contravariant h =>
+      exact .contravariant (h.replaceDead hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+  | invariant h₁ h₂ =>
+      exact .invariant (h₁.replaceDead hD hγ hca hcb hwa hwb)
+        (h₂.replaceDead hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
 
 end BorrowCheck.BC
 

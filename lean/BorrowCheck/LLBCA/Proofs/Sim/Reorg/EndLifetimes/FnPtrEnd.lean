@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillRelEnding
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.WellFormed
-public import BorrowCheck.LLBCA.Proofs.EmptyInst
+public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 @[expose] public section
 
@@ -439,49 +439,6 @@ theorem lftsSat_and {P Q : Option BC.LftVar → Prop} :
       intro h h'
       exact ⟨ih₀ h.1 h'.1, ih₁ h.2 h'.2⟩
 
-/-- **`γ`-instances along a swap.** A `γ₀`-instance of a type in which neither `γ`
-    nor `γ₀` occurs, renamed along the swap of `γ` and `γ₀`, is a `γ`-instance. -/
-theorem EmptyInst.swap {γ γ₀ : Lifetime} {τ τ' : BC.Value} (hγ : γ ∉ τ.lifetimes)
-    (hγ₀ : γ₀ ∉ τ.lifetimes) (h : EmptyInst γ₀ τ τ') :
-    EmptyInst γ τ (τ'.substLifetimes (Equiv.swap γ γ₀)) := by
-  let ρ : Lifetime → Lifetime := Equiv.swap γ γ₀
-  have hρ₀ : ρ γ₀ = γ := Equiv.swap_apply_right γ γ₀
-  have hρa : ∀ a, a ≠ γ → a ≠ γ₀ → ρ a = a := fun a h₁ h₂ => Equiv.swap_apply_of_ne_of_ne h₁ h₂
-  have hP := lftsSat_and ((BC.Value.lftsSat_ne_free_iff τ).mpr hγ)
-    ((BC.Value.lftsSat_ne_free_iff τ).mpr hγ₀)
-  have key := EmptyInst.mapOpt (γ₁ := γ₀) (γ := γ)
-    (P := fun α => α ≠ some (.free γ) ∧ α ≠ some (.free γ₀))
-    (g := fun α => α) (t := fun α => α) (m := Option.map ρ) ?hty ?hcon τ τ' hP h
-  · rw [BC.Value.mapOptLifetimesNoLayout_id, BC.Value.mapOptLifetimes_id] at key
-    rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact key
-  case hty =>
-    intro α hα
-    rcases α with _ | (a | b)
-    · simp [substEmptyLft, BC.LftVar.mapFree, BC.LftVar.ofOpt, BC.Lifetime.substEmpty, hρ₀]
-    · have h₁ : a ≠ γ := fun he => hα.1 (by rw [he])
-      have h₂ : a ≠ γ₀ := fun he => hα.2 (by rw [he])
-      simp [substEmptyLft, BC.LftVar.mapFree, BC.LftVar.ofOpt, BC.Lifetime.substEmpty,
-        hρa a h₁ h₂]
-    · simp [substEmptyLft, BC.LftVar.mapFree]
-  case hcon =>
-    intro α e hα he
-    rcases hα with rfl | ⟨a, rfl, hα⟩
-    · rcases he with rfl | ⟨-, rfl⟩
-      · left
-        simp [BC.LftVar.mapFree, BC.LftVar.ofOpt]
-      · right
-        refine ⟨by simp [BC.LftVar.mapFree, BC.LftVar.ofOpt], ?_⟩
-        simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, hρ₀]
-    · have h₁ : a ≠ γ := fun he => hα.1 (by rw [he])
-      have h₂ : a ≠ γ₀ := fun he => hα.2 (by rw [he])
-      rcases he with rfl | ⟨he, -⟩
-      · left
-        simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, hρa a h₁ h₂]
-      · cases he
-
-/-! ### The signature condition after ending -/
-
 /-- **The signature condition survives ending the lifetimes** (permissive mode):
     the instantiated signature is ended along (`FunDecl.sig_endLifetimes`), the
     bound lifetimes `β⃗` staying live, and shared subtyping is transported across
@@ -708,7 +665,6 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       (γ := γ₀) (X := (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∪ τ'_j₀.allLifetimes)
       ((BC.Value.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'').allLifetimes ∪
         {γ, γ₀})
-      (fun x hx => (BC.LftCtx.mem_lifetimes_iff_live K).mpr (hlive x hx))
       (fun x hx => Finset.mem_union_right _ hx)
       (fun x hx => Finset.mem_union_left _ (hCv x hx)) (by rwa [← Finset.union_assoc]) hinst₀
       hforget₀
@@ -731,8 +687,8 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     have hρ₀ : (Equiv.swap γ γ₀) γ₀ = γ := Equiv.swap_apply_right γ γ₀
     have hρa : ∀ a, a ≠ γ → a ≠ γ₀ → (Equiv.swap γ γ₀) a = a :=
       fun a h₁ h₂ => Equiv.swap_apply_of_ne_of_ne h₁ h₂
-    refine ⟨βs₁, τ'_j₀.substLifetimes (Equiv.swap γ γ₀), ⟨hfr₁.1, hfr₁.2.1, ?_⟩,
-      EmptyInst.swap (fun h => hγK' (hlE γ h)) (fun h => hγ₀K (hlE γ₀ h)) hinst₁, ?_, ?_, ?_⟩
+    refine ⟨βs₁, τ'_j₀.substLifetimes (Equiv.swap γ γ₀), ⟨hfr₁.1, hfr₁.2.1, ?_⟩, ?_, ?_, ?_,
+      ?_⟩
     · ext x
       simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false, not_and]
       intro hx hm
@@ -756,6 +712,17 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
           · rw [hρa y hyγ hyγ₀] at hyx
             subst hyx
             exact hxτ hy
+    · -- the swapped instance is the `replace_dead` instance at `γ`
+      rw [hinst₁, BC.Value.substLifetimes_eq_mapOpt]
+      refine BC.replaceDead_mapOpt_eq τ_j (by simp only [Option.map_some, hρ₀]) (fun x _ => ?_)
+      by_cases hd : BC.LftDead (K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
+          (BC.LftVarConstraint.mapFree K.endLft C₀))) (some x)
+      · simp only [BC.LftCtx.substDead, if_pos hd, Option.map_some, hρ₀]
+      · simp only [BC.LftCtx.substDead, if_neg hd, Option.map_some, Option.some.injEq]
+        have hl := BC.LftDead.some_iff.not_left.mp hd
+        rcases BC.LftLive.addLives_iff.mp (BC.LftCtx.live_extend_sub hl) with ha | ha
+        · exact hρa x (fun he => hγK' (he ▸ ha)) (fun he => hγ₀K (he ▸ ha))
+        · exact hρa x (hβ₁ x ha).1 (hβ₁ x ha).2.1
     · rw [BC.Value.substLifetimes_eq_mapOpt]
       exact BC.Value.wellFormed_mapOptLifetimes hD _ hw'₀
     · intro hm

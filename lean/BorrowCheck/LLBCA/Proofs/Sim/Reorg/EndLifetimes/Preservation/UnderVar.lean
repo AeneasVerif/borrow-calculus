@@ -112,6 +112,7 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
       intro π v d hr hdesc
       obtain ⟨ρ, before, d₀, hs, hdesc₀, hrel, hloc⟩ :=
         Env.resolveReserved_reserved_origin_location hl hb hd hwl hwb hto hlinks hr hdesc
+          (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
       refine ⟨ρ, before, d₀, hs, hdesc₀, hrel, ?_⟩
       rcases hloc with rfl | ⟨Q, R, rfl, rfl, hQ, hR⟩
       · exact Iff.rfl

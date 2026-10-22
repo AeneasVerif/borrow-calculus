@@ -2,7 +2,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillRelEnding
-public import BorrowCheck.BC.Proofs.HR.TrivEq
+public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.BC.Proofs.KillLifetimes
 
 @[expose] public section
 
