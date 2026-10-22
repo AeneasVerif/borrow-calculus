@@ -338,7 +338,9 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hdead' hd)
   exact ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa, by simp [lftDecl],
-    fun v hv => by simp at hv⟩
+    fun v hv => by simp at hv,
+    fun a hca => by rw [lftDecl_tyArg]; exact Value.Callable.var rfl hca,
+    fun a ha => Or.inr ha⟩
 
 /-- `keepIn F` only renames the layout annotations of a type whose other
     lifetimes lie in `F`. -/
@@ -361,7 +363,7 @@ theorem Subtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     Subtype D Δ Γ' Α τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := Subtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
-    (hw₀.toWF hc₀) (hw₁.toWF hc₁)
+    (hw₀.toLayout hc₀) (hw₁.toLayout hc₁)
   rw [image_keepArgs hΑ, substDecl_keepArgs, substDecl_keepArgs] at hs
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
@@ -383,7 +385,7 @@ theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     SharedSubtype D Δ Γ' τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := SharedSubtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
-    (hw₀.toWF hc₀) (hw₁.toWF hc₁)
+    (hw₀.toLayout hc₀) (hw₁.toLayout hc₁)
   rw [substDecl_keepArgs, substDecl_keepArgs] at hs
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
@@ -403,7 +405,7 @@ theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
     (h : Forgettable D Δ Γ Α inside τ) :
     Forgettable D Δ Γ' Α inside τ := by
-  have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) (hw.toWF hc)
+  have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) (hw.toLayout hc)
   rw [image_keepArgs hΑ, substDecl_keepArgs] at hs
   have he := Value.layoutEquivalent_keepIn hD hw hc hτ
   have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw hc

@@ -124,8 +124,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       change v.WellFormed D Δ Γ' Α allowDead
       exact value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
-      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
-      refine ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
+      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hcallA, hmlt, hfields⟩, hvs, hwt⟩ := h
+      refine ⟨⟨T_d, hd, hshape, hα, hτ, hcallA, hmlt, ?_⟩, ?_, hwt⟩
       · dsimp only
         intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
@@ -236,7 +236,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
 opaque payload, including payloads inside a held argument. -/
 theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {P : PathElems} {name : String}
-    (hw : v.WellFormed D Δ Γ Α allowDead) (hr : Read v P (.var name w)) :
+    (hw : v.WellFormed D Δ Γ Α allowDead) (hr : Read v P (.var name w))
+    (hD : D.WellFormed := by assumption) :
     w.Frozen Γ := by
   obtain ⟨Α', hv⟩ := hw.read hr
   obtain ⟨τ, ht, hv, htype, hf, hwt, hforget⟩ := hv

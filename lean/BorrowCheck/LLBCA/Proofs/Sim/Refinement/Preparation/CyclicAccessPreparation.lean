@@ -117,10 +117,10 @@ theorem MatchPreparation.finish_cyclic_observation
   have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
     (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
-    (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
+    (Env.wellFormed_read_at hwf₁.bindingsWf hwread hwf₁.declsWf)
     (hwf₁.allLive_of_envRead hwread) hl
     ((himage'.closed_iff hwf₁.declsWf).mp
-      ((Env.wellFormed_read_at hwf₁.bindingsWf hwread).weak hwf₁.declsWf).toBC_closed)
+      ((Env.wellFormed_read_at hwf₁.bindingsWf hwread hwf₁.declsWf).weak hwf₁.declsWf).toBC_closed)
     hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=

@@ -64,7 +64,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut (.box τ) π_r)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcompat : BC.Compat D τ_b (.box τ))
+    (hcompat : BC.Compat D τ_b (.box τ)) (hwb : τ_b.WellFormed D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π_r (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r' ∧
@@ -98,7 +98,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
   have hwfMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω₁) :=
-    wf_move_relocate hwf hto_box hcompat hwl hup hmut hnb
+    wf_move_relocate hwf hto_box hcompat hwb hwl hup hmut hnb
   have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
     Env.ClosedCycles.movePlace hclosed hpl hwl
       (Value.ClosedCycles.bot (by simp))
@@ -119,8 +119,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
   refine ⟨Ω₁.pushAnon v,
-    .free rfl hpl hforget_v
-      (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
+    .free rfl hpl hforget_v hcompat_v hwb
+      (hinv₀.overwritable_box_payload hpl hforget_v) hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
@@ -167,7 +167,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcompat : BC.Compat D τ_b (.box τ))
+    (hcompat : BC.Compat D τ_b (.box τ)) (hwb : τ_b.WellFormed D Δ.toBC)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
@@ -182,7 +182,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun hw hl => hw.compat_substSymbols hl ρ) hτwf hτc
   have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
   obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
-    free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwr₀
+    free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwb hwr₀
   refine ⟨Ω', heval, hinv', ?_, hframes, hvars'⟩
   unfold Env.toBCWithSymbols
   rw [himage, hback]

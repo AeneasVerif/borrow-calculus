@@ -23,7 +23,7 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames = Ω.outFrames := by
   cases h with
-  | move hop hp hm hcompat he =>
+  | move hop hp hm hcompat _ he =>
       exact write_outFrames_current (mutable_place_current hw hc hp) he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop

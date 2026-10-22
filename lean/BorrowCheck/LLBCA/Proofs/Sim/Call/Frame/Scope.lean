@@ -114,7 +114,7 @@ theorem scope_subtype (h : EnvSubtype D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   exact scope_of_frames_bindings h.frames (names_of_forall₂ h.forall₂)
 
-theorem scope_endLifetimes (h : Env.EndLifetimes D Γ Ω Ω') :
+theorem scope_endLifetimes (h : Env.EndLifetimes D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   exact scope_of_frames_bindings h.1 (names_of_forall₂ h.2)
 
@@ -223,7 +223,7 @@ theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
   | refl he => exact congrArg envScope he
   | step hd hr ih => exact ih.trans (scope_directRefine hd)
 
-theorem scope_rawEnvRepr (h : EnvEqModComp D Ω Ω') :
+theorem scope_rawEnvRepr (h : EnvEqModComp D Δ Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | empty hΩ hΩ' => subst hΩ; subst hΩ'; rfl
@@ -304,7 +304,7 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
 
 theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
-  | move hop hp hm hc hw => exact scope_write hw
+  | move hop hp hm hc _ hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
   | literalValue hop hv he => exact congrArg envScope he
@@ -331,8 +331,8 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
 theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
-  | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
-  | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
+  | mutBorrow he hp hc hv _ hb hg hf hw ho => exact scope_write hw
+  | resBorrow he hp hf ha hb hab hpc hpf hlp hlf _ _ hw hv => exact scope_write hw
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
   | shrBorrowBorrow he hc hp hr hl hg hpe hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
@@ -416,7 +416,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       cases hout
       rw [he, scope_pushAnon]
       exact (scope_write hw).trans (scope_rv hrv)
-  | free hs hp hf hover hc hw he ho =>
+  | free hs hp hf hc _ hover hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
@@ -441,7 +441,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
-  | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
+  | callBodyReturn hs hn hd hal htl hwargs _ hm hi hsl hst hzero hops hinputs hf hg ht he
       hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
@@ -453,12 +453,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans (congrArg envScope hzero))))
-  | callBodyStop hs hn hd hal htl hwargs hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
+  | callBodyStop hs hn hd hal htl hwargs _ hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf
   | callPtrOutOfFuel hs hn ho => simp [ho] at hout
-  | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσl hσt hops hinputs hwfσ hcons hf hg
+  | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσl hσt hops hinputs hwfσ hcons _ hf hg
       ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
       hfinal hr₁ ho =>
       rw [ho] at hout
@@ -472,7 +472,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans ((scope_op hop).trans (scope_reorg hr₀)))))
-  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
+  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

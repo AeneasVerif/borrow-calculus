@@ -1134,12 +1134,12 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
+  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hi)
+        hw1 hw2 (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
@@ -1153,8 +1153,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       injection hsource with _ _ _ _ hτf hτs
       subst_vars
       exact .cyclicMutLoan rfl hmem hshared
-  | bot hτ hcompat =>
-      exact .bot hτ (hcompatTarget hcompat)
+  | bot hτ hcompat hw1 =>
+      exact .bot hτ (hcompatTarget hcompat) hw1
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hinner)
@@ -1265,12 +1265,12 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
+  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hΓΓ' hi)
+        hw1 hw2 (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
@@ -1280,7 +1280,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | mutBorrow hsource hτ hle hpromise hinner =>
+  | mutBorrow hsource hτ hle hpromise hw1 hinner =>
       /- The cyclic borrow pins the shared core of the original borrowed
          value as its initial current view, and every shared view of that
          value is bounded by its shared core. -/
@@ -1289,9 +1289,9 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'
       rw [hcore] at hcoreLe
       exact .cyclicMutBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hpromise
-        hcoreLe
-  | bot hτ hcompat =>
-      exact .bot hτ (hcompatTarget hcompat)
+        hw1 hcoreLe
+  | bot hτ hcompat hw1 =>
+      exact .bot hτ (hcompatTarget hcompat) hw1
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
@@ -1387,7 +1387,8 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
 private theorem Env.cyclicPair_targetRootWf
     (hbindings :
       ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁) :
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
+    (hD : D.WellFormed := by assumption) :
     ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →
       Write root π_b.projs (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) out →
@@ -1707,6 +1708,7 @@ theorem Env.cyclicPairCreated
     hborrow.mutBorrow_inner_read hloan
   have hnosb₁ : Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.cyclicPair_noHardShrBorrow hborrow hwriteInner hwrite hnosb
+  have hD : D.WellFormed := hwf.declsWf
   obtain ⟨Α_l, hloanWf⟩ := hwf.wellFormed_read hloan
   obtain ⟨Α_b, hborrowWf⟩ := hwf.wellFormed_read hborrow
   have hlocalLoan :=

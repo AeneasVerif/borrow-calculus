@@ -16,7 +16,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (.mutBorrow (some γ) promise current)) : False := by
   cases h with
-  | resBorrow he hα hβ hm hf hs =>
+  | resBorrow he hα hβ hm hf _ hs =>
       cases he
       exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he

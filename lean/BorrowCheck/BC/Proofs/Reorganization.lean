@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Proofs.OpenClose
+public import BorrowCheck.BC.Proofs.WFReopen
 
 @[expose] public section
 
@@ -28,79 +29,103 @@ ADT's lifetime arguments, so on a value it holds of, `endLftArgs` is the
 identity (`endLftArgs_eq_self`) and no variance reasoning is needed. -/
 
 /-- Optional validity preserves the field, including the legal empty field. -/
-theorem Value.EndLifetimes.mutBorrow_valid {D : DeclCtx} {Γ : LftCtx}
+theorem Value.EndLifetimes.mutBorrow_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Value}
-    (hα : LftLiveOpt Γ α) (hp : τ_p.EndLifetimes D Γ τ'_p)
-    (hc : τ_c.EndLifetimes D Γ τ'_c) :
-    (Value.mutBorrow α τ_p τ_c).EndLifetimes D Γ (.mutBorrow α τ'_p τ'_c) := by
+    (hα : LftLiveOpt Γ α) (hp : τ_p.EndLifetimes D Δ Γ τ'_p)
+    (hc : τ_c.EndLifetimes D Δ Γ τ'_c) :
+    (Value.mutBorrow α τ_p τ_c).EndLifetimes D Δ Γ (.mutBorrow α τ'_p τ'_c) := by
   cases α with
   | none => exact .mutBorrowDead (α := none) rfl rfl .empty hp hc
   | some a => exact .mutBorrowLive rfl rfl hα hp hc
 
-theorem Value.EndLifetimes.shrBorrow_valid {D : DeclCtx} {Γ : LftCtx}
+theorem Value.EndLifetimes.shrBorrow_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
-    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
-    (Value.shrBorrow α τ).EndLifetimes D Γ (.shrBorrow α τ') := by
+    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Δ Γ τ') :
+    (Value.shrBorrow α τ).EndLifetimes D Δ Γ (.shrBorrow α τ') := by
   cases α with
   | none => exact .shrBorrowDead (α := none) rfl rfl .empty h
   | some a => exact .shrBorrowLive rfl rfl hα h
 
-theorem Value.EndLifetimes.mutLoan_valid {D : DeclCtx} {Γ : LftCtx}
+theorem Value.EndLifetimes.mutLoan_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
-    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
-    (Value.mutLoan α τ).EndLifetimes D Γ (.mutLoan α τ') := by
+    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Δ Γ τ') :
+    (Value.mutLoan α τ).EndLifetimes D Δ Γ (.mutLoan α τ') := by
   cases α with
   | none => exact .mutLoanDead (α := none) rfl rfl .empty h
   | some a => exact .mutLoanLive rfl rfl hα h
 
-theorem Value.EndLifetimes.shrLoan_valid {D : DeclCtx} {Γ : LftCtx}
+theorem Value.EndLifetimes.shrLoan_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ τ' : Value}
-    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Γ τ') :
-    (Value.shrLoan α τ).EndLifetimes D Γ (.shrLoan α τ') := by
+    (hα : LftLiveOpt Γ α) (h : τ.EndLifetimes D Δ Γ τ') :
+    (Value.shrLoan α τ).EndLifetimes D Δ Γ (.shrLoan α τ') := by
   cases α with
   | none => exact .shrLoanDead (α := none) rfl rfl .empty h
   | some a => exact .shrLoanLive rfl rfl hα h
 
-/-- A value whose inspected lifetimes are all valid is its own ending. -/
-theorem Value.EndLifetimes.refl_of_noLifetime {Γ : LftCtx} {τ : Value}
-    (hnone : τ.noLifetimeFor Γ) : τ.EndLifetimes D Γ τ := by
+/-- A well-formed value whose inspected lifetimes are all valid is its own
+    ending (well-formedness gives the `well_formed` premises of End-Bottom and
+    End-Cons on the annotations). -/
+theorem Value.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
+    {τ : Value} (hnone : τ.noLifetimeFor Γ) (hwf : τ.WellFormed D Δ) :
+    τ.EndLifetimes D Δ Γ τ := by
   induction hnone with
   | lit hv => subst hv; exact .lit rfl rfl
   | var hv => subst hv; exact .var rfl rfl
   | symbolic hv => subst hv; exact .symbolic rfl rfl
-  | bot hv => subst hv; exact .bot rfl rfl (.refl rfl)
-  | tuple hv _ ih => subst hv; exact .tuple rfl rfl rfl ih
-  | box hv _ ih => subst hv; exact .box rfl rfl ih
-  | ifThenElse hv _ _ ih₀ ih₁ => subst hv; exact .ifThenElse rfl rfl ih₀ ih₁
-  | mutBorrow hv hα _ _ ihp ihc => subst hv; exact .mutBorrow_valid hα ihp ihc
-  | shrBorrow hv hα _ ih => subst hv; exact .shrBorrow_valid hα ih
-  | mutLoan hv hα _ ih => subst hv; exact .mutLoan_valid hα ih
-  | shrLoan hv hα _ ih => subst hv; exact .shrLoan_valid hα ih
+  | bot hv =>
+      subst hv
+      exact .bot rfl rfl (.refl rfl) (Value.WellFormed.bot_iff.mp hwf)
+  | tuple hv _ ih =>
+      subst hv
+      have h := Value.WellFormed.tuple_iff.mp hwf
+      exact .tuple rfl rfl rfl (fun i hi => ih i hi (h _ (List.getElem_mem hi)))
+  | box hv _ ih => subst hv; exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf))
+  | ifThenElse hv _ _ ih₀ ih₁ =>
+      subst hv
+      have h := Value.WellFormed.ifThenElse_iff.mp hwf
+      exact .ifThenElse rfl rfl (ih₀ h.2.1) (ih₁ h.2.2)
+  | mutBorrow hv hα _ _ ihp ihc =>
+      subst hv
+      have h := Value.WellFormed.mutBorrow_iff.mp hwf
+      exact .mutBorrow_valid hα (ihp h.2.1) (ihc h.2.2.1)
+  | shrBorrow hv hα _ ih =>
+      subst hv; exact .shrBorrow_valid hα (ih (Value.WellFormed.shrBorrow_iff.mp hwf).1)
+  | mutLoan hv hα _ ih =>
+      subst hv; exact .mutLoan_valid hα (ih (Value.WellFormed.mutLoan_iff.mp hwf).1)
+  | shrLoan hv hα _ ih =>
+      subst hv; exact .shrLoan_valid hα (ih (Value.WellFormed.shrLoan_iff.mp hwf).1)
   | resBorrow hv hα hβ _ _ ihp ihf =>
       subst hv
+      have h := Value.WellFormed.resBorrow_iff.mp hwf
       exact .resBorrow rfl rfl (LftCtx.endLft_eq_self hα).symm (LftCtx.endLft_eq_self hβ).symm
-        ihp ihf
+        (ihp h.2.1) (ihf h.2.2.1)
   | resLoan hv hα hβ _ _ _ ihp ihc ihf =>
       subst hv
+      have h := Value.WellFormed.resLoan_iff.mp hwf
       exact .resLoan rfl rfl (LftCtx.endLft_eq_self hα).symm (LftCtx.endLft_eq_self hβ).symm
-        ihp ihc ihf
+        (ihp h.2.2.1) (ihc h.2.2.2.1) (ihf h.2.2.2.2.1)
   | adt hv hαs _ ih =>
       subst hv
-      exact .adt rfl rfl rfl (fun i hi => (LftCtx.endLft_eq_self (hαs i hi)).symm) rfl ih
+      have h := (Value.WellFormed.adt_iff.mp hwf).2.1
+      exact .adt rfl rfl rfl (fun i hi => (LftCtx.endLft_eq_self (hαs i hi)).symm) rfl
+        (fun j hj => ih j hj (h _ (List.getElem_mem hj)))
   | cons hv _ ih =>
       subst hv
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl ih
+      have h := Value.WellFormed.cons_iff.mp hwf
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun j hj => h.1 _ (List.getElem_mem hj)) rfl
+        (fun k hk => ih k hk (h.2.2 _ (List.getElem_mem hk)))
   | @fnPtr Γ v n C τs τ βs hv hfr hC _ _ ihs ih =>
       subst hv
       have hnd := hfr.2.1
       have hβ : ∀ β ∈ βs, β ∉ (Value.fnPtr n C τs τ).allLifetimes := fun β hβ =>
         hfr.not_mem_right hβ
+      obtain ⟨-, hwτs, hwτ⟩ := Value.WellFormed.fnPtr_at hD hwf hfr.1
       obtain ⟨hCl, hτsl, hτl⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
         (τs := τs) (τ := τ)
       refine .fnPtr (τs'' := τs.map (·.openBody (βs.map some))) rfl rfl hfr rfl (by simp) rfl
-        (fun k hk => ?_) (fun k hk => ?_) ih
+        (fun k hk => ?_) (fun k hk => ?_) (ih hwτ)
         (Value.closeBody_openBody hnd fun β hβ' h' => hβ β hβ' (hτl β h')).symm hC.closed ?_
-      · simpa only [List.getElem_map] using ihs k hk
+      · simpa only [List.getElem_map] using ihs k hk (hwτs _ (List.getElem_mem hk))
       · simp only [List.getElem_map]
         exact (Value.closeBody_openBody hnd fun β hβ' h' =>
           hβ β hβ' (hτsl _ (List.getElem_mem hk) β h')).symm
@@ -110,8 +135,8 @@ theorem Value.EndLifetimes.refl_of_noLifetime {Γ : LftCtx} {τ : Value}
 /-- Ending lifetimes makes every lifetime outside the layout annotations valid,
     and keeps the value closed outside its layout annotations: the lifetimes it
     introduces are free rule metavariables. -/
-private theorem Value.EndLifetimes.noLifetimeFor_closed
-    {Γ : LftCtx} {τ τ' : Value} (hend : τ.EndLifetimes D Γ τ') :
+private theorem Value.EndLifetimes.noLifetimeFor_closed {Δ : TyVarCtx}
+    {Γ : LftCtx} {τ τ' : Value} (hend : τ.EndLifetimes D Δ Γ τ') :
     τ'.noLifetimeFor Γ ∧ τ'.eraseLayout.ClosedIn [] := by
   induction hend with
   | symbolic he he' =>
@@ -211,7 +236,7 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
         intro out hmem
         obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hmem
         exact (ih k (by omega)).2
-  | cons hτ hτ' _ _ hlenυ _ ihυ =>
+  | cons hτ hτ' _ _ _ hlenυ _ ihυ =>
       subst_vars
       refine ⟨.cons rfl fun k hk => (ihυ k (by omega)).1, ?_⟩
       simp only [Value.eraseLayout, Value.ClosedIn, Values.LC_iff, List.forall_mem_map,
@@ -274,17 +299,17 @@ private theorem Value.EndLifetimes.noLifetimeFor_closed
           exact this
 
 /-- Ending makes every inspected lifetime valid. -/
-theorem Value.EndLifetimes.noLifetimeFor_right {Γ : LftCtx} {τ τ' : Value}
-    (hend : τ.EndLifetimes D Γ τ') : τ'.noLifetimeFor Γ :=
+theorem Value.EndLifetimes.noLifetimeFor_right {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (hend : τ.EndLifetimes D Δ Γ τ') : τ'.noLifetimeFor Γ :=
   hend.noLifetimeFor_closed.1
 
 /-- Ending makes every lifetime valid. -/
-theorem Value.EndLifetimes.allValid_right {Γ : LftCtx} {τ τ' : Value}
-    (h : τ.EndLifetimes D Γ τ') : τ'.AllValidLifetimes Γ :=
+theorem Value.EndLifetimes.allValid_right {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : τ.EndLifetimes D Δ Γ τ') : τ'.AllValidLifetimes Γ :=
   h.noLifetimeFor_right.allValid
 
-theorem Value.EndLifetimes.shape {Γ : LftCtx}
-    {τ τ' : Value} (h : τ.EndLifetimes D Γ τ') :
+theorem Value.EndLifetimes.shape {Δ : TyVarCtx} {Γ : LftCtx}
+    {τ τ' : Value} (h : τ.EndLifetimes D Δ Γ τ') :
     τ'.shape = τ.shape := by
   induction h with
   | symbolic he he' => subst_vars; rfl
@@ -338,7 +363,7 @@ theorem Value.EndLifetimes.shape {Γ : LftCtx}
       · simpa using hlen.symm
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj')
-  | cons hτ hτ' hlenτ hcompat _ _ _ =>
+  | cons hτ hτ' hlenτ hcompat _ _ _ _ =>
       subst_vars
       -- `Value.shape` sends a constructor application to the shape of its ADT
       simp only [Value.shape, Shape.adt.injEq, true_and]
@@ -349,7 +374,7 @@ theorem Value.EndLifetimes.shape {Γ : LftCtx}
   | box hτ hτ' _ ih =>
       subst_vars
       simp only [Value.shape, ih]
-  | bot hτ hτ' hc =>
+  | bot hτ hτ' hc _ =>
       subst_vars
       simpa only [Value.shape] using hc.toShape.symm
   | fnPtr hτ hτ' _ _ _ hlen' _ hcl _ hcl₀ _ _ ihs ih =>
@@ -367,13 +392,13 @@ theorem Value.EndLifetimes.shape {Γ : LftCtx}
     two endings of the same type need not be syntactically equal; but ending
     preserves the memory layout (`Value.EndLifetimes.shape`), so they are always
     compatible. -/
-theorem Value.EndLifetimes.mutBorrow_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.mutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ_p τ_c out : Value}
-    (h : (Value.mutBorrow α τ_p τ_c).EndLifetimes D Γ out) :
+    (h : (Value.mutBorrow α τ_p τ_c).EndLifetimes D Δ Γ out) :
     ∃ τ'_p τ'_c,
       out = .mutBorrow (LftCtx.endLft Γ α) τ'_p τ'_c ∧
-      τ_p.EndLifetimes D Γ τ'_p ∧
-      τ_c.EndLifetimes D Γ τ'_c := by
+      τ_p.EndLifetimes D Δ Γ τ'_p ∧
+      τ_c.EndLifetimes D Δ Γ τ'_c := by
   cases h with
   | mutBorrowDead hτ hτ' hmem hp hc =>
       injection hτ with hα
@@ -387,9 +412,9 @@ theorem Value.EndLifetimes.mutBorrow_inv {Γ : LftCtx}
       exact ⟨_, _, by simp [LftCtx.endLft, LftLiveNonempty.not_dead hnot], hp, hc⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.lit_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.lit_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {l : Literal.Ty} {out : Value}
-    (h : (Value.lit l).EndLifetimes D Γ out) :
+    (h : (Value.lit l).EndLifetimes D Δ Γ out) :
     out = .lit l := by
   cases h with
   | lit hsource hout =>
@@ -398,9 +423,9 @@ theorem Value.EndLifetimes.lit_inv {Γ : LftCtx}
       rfl
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.var_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.var_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {name : String} {out : Value}
-    (h : (Value.var name).EndLifetimes D Γ out) :
+    (h : (Value.var name).EndLifetimes D Δ Γ out) :
     out = .var name := by
   cases h with
   | var hsource hout =>
@@ -409,13 +434,13 @@ theorem Value.EndLifetimes.var_inv {Γ : LftCtx}
       rfl
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.tuple_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.tuple_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {τs : List Value} {out : Value}
-    (h : (Value.tuple τs).EndLifetimes D Γ out) :
+    (h : (Value.tuple τs).EndLifetimes D Δ Γ out) :
     ∃ τe, out = .tuple τe ∧
       ∃ _hlen : τs.length = τe.length,
         ∀ i (hi : i < τs.length),
-          τs[i].EndLifetimes D Γ (τe[i]'(by omega)) := by
+          τs[i].EndLifetimes D Δ Γ (τe[i]'(by omega)) := by
   cases h with
   | tuple hsource hout hlen hcomponents =>
       injection hsource with hτ
@@ -423,9 +448,9 @@ theorem Value.EndLifetimes.tuple_inv {Γ : LftCtx}
       exact ⟨_, rfl, hlen, hcomponents⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.fnPtr_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.fnPtr_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ out : Value}
-    (h : (Value.fnPtr n C τs τ).EndLifetimes D Γ out) :
+    (h : (Value.fnPtr n C τs τ).EndLifetimes D Δ Γ out) :
     ∃ C' τe τ', out = .fnPtr n C' τe τ' ∧ τs.length = τe.length := by
   cases h with
   | fnPtr hsource hout _ _ _ hlen' =>
@@ -434,10 +459,10 @@ theorem Value.EndLifetimes.fnPtr_inv {Γ : LftCtx}
       exact ⟨_, _, _, rfl, hlen'⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.box_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.box_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {τ out : Value}
-    (h : (Value.box τ).EndLifetimes D Γ out) :
-    ∃ τ', out = .box τ' ∧ τ.EndLifetimes D Γ τ' := by
+    (h : (Value.box τ).EndLifetimes D Δ Γ out) :
+    ∃ τ', out = .box τ' ∧ τ.EndLifetimes D Δ Γ τ' := by
   cases h with
   | box hsource hout hinner =>
       injection hsource with hτ
@@ -445,22 +470,22 @@ theorem Value.EndLifetimes.box_inv {Γ : LftCtx}
       exact ⟨_, rfl, hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.bot_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.bot_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {τ out : Value}
-    (h : (Value.bot τ).EndLifetimes D Γ out) :
+    (h : (Value.bot τ).EndLifetimes D Δ Γ out) :
     ∃ τ', out = .bot τ' ∧ Compat D τ τ' := by
   cases h with
-  | bot hsource hout hcompat =>
+  | bot hsource hout hcompat _ =>
       injection hsource with hτ
       subst_vars
       exact ⟨_, rfl, hcompat⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.shrBorrow_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.shrBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ out : Value}
-    (h : (Value.shrBorrow α τ).EndLifetimes D Γ out) :
+    (h : (Value.shrBorrow α τ).EndLifetimes D Δ Γ out) :
     ∃ τ', out = .shrBorrow (LftCtx.endLft Γ α) τ' ∧
-      τ.EndLifetimes D Γ τ' := by
+      τ.EndLifetimes D Δ Γ τ' := by
   cases h with
   | shrBorrowDead hsource hout hmem hinner =>
       injection hsource with hα
@@ -474,11 +499,11 @@ theorem Value.EndLifetimes.shrBorrow_inv {Γ : LftCtx}
       exact ⟨_, by simp [LftCtx.endLft, LftLiveNonempty.not_dead hnot], hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.mutLoan_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ out : Value}
-    (h : (Value.mutLoan α τ).EndLifetimes D Γ out) :
+    (h : (Value.mutLoan α τ).EndLifetimes D Δ Γ out) :
     ∃ τ', out = .mutLoan (LftCtx.endLft Γ α) τ' ∧
-      τ.EndLifetimes D Γ τ' := by
+      τ.EndLifetimes D Δ Γ τ' := by
   cases h with
   | mutLoanDead hsource hout hmem hinner =>
       injection hsource with hα
@@ -492,11 +517,11 @@ theorem Value.EndLifetimes.mutLoan_inv {Γ : LftCtx}
       exact ⟨_, by simp [LftCtx.endLft, LftLiveNonempty.not_dead hnot], hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.shrLoan_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.shrLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ out : Value}
-    (h : (Value.shrLoan α τ).EndLifetimes D Γ out) :
+    (h : (Value.shrLoan α τ).EndLifetimes D Δ Γ out) :
     ∃ τ', out = .shrLoan (LftCtx.endLft Γ α) τ' ∧
-      τ.EndLifetimes D Γ τ' := by
+      τ.EndLifetimes D Δ Γ τ' := by
   cases h with
   | shrLoanDead hsource hout hmem hinner =>
       injection hsource with hα
@@ -510,13 +535,13 @@ theorem Value.EndLifetimes.shrLoan_inv {Γ : LftCtx}
       exact ⟨_, by simp [LftCtx.endLft, LftLiveNonempty.not_dead hnot], hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.adt_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {αs : List (Option Lifetime)} {τs : List Value} {out : Value}
-    (h : (Value.adt T (αs.map LftVar.ofOpt) τs).EndLifetimes D Γ out) :
+    (h : (Value.adt T (αs.map LftVar.ofOpt) τs).EndLifetimes D Δ Γ out) :
     ∃ τe, out = .adt T ((endLftArgs Γ αs).map LftVar.ofOpt) τe ∧
       ∃ _hlen : τs.length = τe.length,
         ∀ j (hj : j < τs.length),
-          τs[j].EndLifetimes D Γ (τe[j]'(by omega)) := by
+          τs[j].EndLifetimes D Δ Γ (τe[j]'(by omega)) := by
   cases h with
   | adt hsource hout hlenα hαs hlen hargs =>
       injection hsource with hT hα hτ
@@ -525,19 +550,19 @@ theorem Value.EndLifetimes.adt_inv {Γ : LftCtx}
       exact ⟨_, by rw [endLftArgs_of_pointwise hlenα hαs], hlen, hargs⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.EndLifetimes.cons_inv {Γ : LftCtx}
+theorem Value.EndLifetimes.cons_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {n : Nat}
     {τs υs : List Value} {out : Value}
-    (h : (Value.cons T n τs υs).EndLifetimes D Γ out) :
+    (h : (Value.cons T n τs υs).EndLifetimes D Δ Γ out) :
     ∃ τe υe, out = .cons T n τe υe ∧
       ∃ _hlenτ : τs.length = τe.length,
       ∃ _hlenυ : υs.length = υe.length,
         (∀ j (hj : j < τs.length),
           Compat D τs[j] (τe[j]'(by omega))) ∧
         ∀ k (hk : k < υs.length),
-          υs[k].EndLifetimes D Γ (υe[k]'(by omega)) := by
+          υs[k].EndLifetimes D Δ Γ (υe[k]'(by omega)) := by
   cases h with
-  | cons hsource hout hlenτ hargs hlenυ hfields =>
+  | cons hsource hout hlenτ hargs _ hlenυ hfields =>
       injection hsource with hT hn hτ hυ
       subst_vars
       exact ⟨_, _, rfl, hlenτ, hlenυ, hargs, hfields⟩
@@ -659,8 +684,8 @@ private theorem resBorrowEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
 /-- **Ending lifetimes keeps a type closed.** The lifetimes it produces are free,
     and `End-Bottom`/`End-Cons` only replace layout annotations by compatible
     types. -/
-theorem Value.EndLifetimes.closed {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {τ τ' : Value} (h : τ.EndLifetimes D Γ τ') : τ.Closed → τ'.Closed := by
+theorem Value.EndLifetimes.closed {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {τ τ' : Value} (h : τ.EndLifetimes D Δ Γ τ') : τ.Closed → τ'.Closed := by
   induction h with
   | lit hτ hτ' => subst hτ hτ'; exact id
   | var hτ hτ' => subst hτ hτ'; exact id
@@ -677,7 +702,7 @@ theorem Value.EndLifetimes.closed {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx
         LftVar.LC_ofOpt, implies_true, true_and, List.forall_mem_iff_forall_getElem]
       intro hc i hi
       exact ih i (by omega) (hc i (by omega))
-  | cons hτ hτ' hlenτ hcompat hlenυ _ ih =>
+  | cons hτ hτ' hlenτ hcompat _ hlenυ _ ih =>
       subst hτ hτ'
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff,
         List.forall_mem_iff_forall_getElem]
@@ -738,7 +763,7 @@ theorem Value.EndLifetimes.closed {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx
       subst hτ hτ'
       simp only [Value.Closed, Value.ClosedIn] at ih ⊢
       exact ih
-  | bot hτ hτ' hc =>
+  | bot hτ hτ' hc _ =>
       subst hτ hτ'
       simp only [Value.Closed, Value.ClosedIn]
       exact (Compat.closed_iff hD hc).mp
@@ -776,7 +801,7 @@ Constructor annotations are compared by compatibility; only fields are ended.
 The simultaneous induction supplies field compatibility at strict sub-derivations,
 and the constructor case routes through its declared empty-lifetime layout. -/
 theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {τ τ' : Value} (h : τ.EndLifetimes D Γ τ')
+    {Γ : LftCtx} {τ τ' : Value} (h : τ.EndLifetimes D Δ Γ τ')
     (hc : τ.Closed := by lcv_close) :
     (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
       (τ.WellFormedL D Δ → Compat D τ τ') := by
@@ -842,7 +867,7 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
         fun hw => .adt rfl rfl hlenα hlen (fun j hj =>
           (ih j hj).2 ((Value.WellFormedL.adt_iff.mp hw).2 τs[j]
             (List.getElem_mem hj)))⟩
-  | @cons _ _ _ T n τs τs' υs υs' he he' hlenτ hτ hlenυ _ ihυ =>
+  | @cons _ _ _ T n τs τs' υs υs' he he' hlenτ hτ _ hlenυ _ ihυ =>
       intro hc
       subst he; subst he'
       have ihυ := fun k hk => ihυ k hk (by lcv_close)
@@ -923,7 +948,7 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
       have ih := ih (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.box_iff] using ih.1,
         fun hw => .box rfl rfl (ih.2 (Value.WellFormedL.box_iff.mp hw))⟩
-  | bot he he' hcompat =>
+  | bot he he' hcompat _ =>
       intro hc
       subst he; subst he'
       exact ⟨by simpa only [Value.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hcompat,
@@ -995,7 +1020,7 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
 
 /-- Well-formedness is preserved by lifetime ending. -/
 theorem Value.EndLifetimes.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {τ τ' : Value} (h : τ.EndLifetimes D Γ τ')
+    {Γ : LftCtx} {τ τ' : Value} (h : τ.EndLifetimes D Δ Γ τ')
     (hc : τ.Closed := by lcv_close) :
     τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ :=
   (h.wellFormedL_compat hD hc).1
@@ -1003,8 +1028,8 @@ theorem Value.EndLifetimes.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx}
 theorem Compat.endLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx}
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Compat D τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Γ τ'₀)
-    (h₁ : τ₁.EndLifetimes D Γ τ'₁) :
+    (h₀ : τ₀.EndLifetimes D Δ Γ τ'₀)
+    (h₁ : τ₁.EndLifetimes D Δ Γ τ'₁) :
     Compat D τ'₀ τ'₁ :=
   Compat.trans ((h₀.wellFormedL_compat hD (Δ := Δ)).2 hw.toL).symm
     (h.trans ((h₁.wellFormedL_compat hD (Δ := Δ) ((h.closed_iff hD).mp (hw.closed τ₀))).2

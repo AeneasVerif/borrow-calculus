@@ -10,61 +10,69 @@ namespace BorrowCheck.LLBCA
 mutual
 
 theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
+    (hw : v.WeakWellFormed D Δ) : EqModComp D Δ v v := by
   cases v with
   | lit q lv => exact .lit rfl rfl
   | ifThenElse s b v τ_i_0 τ =>
-      exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
-  | fnPtr f τs τ_fn => exact .fnPtr rfl (.refl rfl) rfl
+      exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl) hw.2.1
+  | fnPtr f τs τ_fn => exact .fnPtr rfl (.refl rfl) hw.2.1 rfl
   | resLoan =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)
+        hw.2.2.2.1 hw.2.2.2.2.1 (fun t ht => (hw.2.2.2.2.2 t ht).1)
   | resBorrow =>
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (fun t ht => (hw.2.2.2.2.2 t ht).2)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2) hw.2.1 hw.2.2.1 (fun t ht => (hw.2.2.2.2.2 t ht).1)
   | activatedResLoan =>
+      have hh := BC.Value.WellFormed.resLoan_iff.mp hw.1
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-        (EqModComp.refl_weak hw.2.1)
+        hh.2.2.1 hh.2.2.2.1 hh.2.2.2.2.1 (EqModComp.refl_weak hw.2.1)
   | activatedResBorrow =>
-      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)
+      have hh := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl) hh.2.1 hh.2.2.1
         (EqModComp.refl_weak hw.2.1)
   | cyclicResLoan =>
       exact .cyclicResLoan rfl rfl (.refl rfl)
-        (fun t ht => (hw.2.2 t ht).2) (EqModComp.refl_weak hw.1)
+        (fun t ht => (hw.2.2 t ht).2) hw.2.1 (fun t ht => (hw.2.2 t ht).1)
+        (EqModComp.refl_weak hw.1)
   | cyclicResBorrow =>
       exact .cyclicResBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (fun t ht => (hw.2.2.2.2.2 t ht).2)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2) hw.2.2.2.2.1 hw.2.1
+        (fun t ht => (hw.2.2.2.2.2 t ht).1)
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       exact .var rfl (EqModComp.refl_weak hv) rfl
   | tuple vs => exact .tuple rfl (EqModCompList.refl_weak hw) rfl
   | box v => exact .box rfl (EqModComp.refl_weak (v := v) hw) rfl
   | mutLoan vis ℓ α₀ α τ ts =>
-      exact .mutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
+      exact .mutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) hw.1 (fun t ht => (hw.2 t ht).1) rfl
   | mutBorrow ℓ α₀ α τ v =>
-      exact .mutBorrow rfl (.refl rfl) (EqModComp.refl_weak hw.2.1) rfl
+      exact .mutBorrow rfl (.refl rfl) hw.2.2.1 (EqModComp.refl_weak hw.2.1) rfl
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-      exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
+      exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl) hw.2.2.2.1 hw.2.2.2.2.1
         (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>
       exact .virtualMutLoan rfl (EqModComp.refl_weak hw.1) (.refl rfl)
-        (fun t ht => (hw.2.2.2 t ht).2) rfl
+        (fun t ht => (hw.2.2.2 t ht).2) hw.2.2.1 (fun t ht => (hw.2.2.2 t ht).1) rfl
   | fakeMutLoan α v => exact .fakeMutLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
   | shrLoan vis ℓ α v => exact .shrLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
-  | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
+  | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) hw.2.1 hw.2.2 rfl
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
-      exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
-  | deadMutBorrow α τ_p_0 tp τ_c_0 tc => exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) rfl
-  | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl (.refl rfl) rfl
+      exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) hw.1
+        (fun t ht => (hw.2 t ht).1) rfl
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) hw.2.1 hw.2.2.1 rfl
+  | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl (.refl rfl) hw.1 rfl
   | bot ov τ =>
       cases ov with
-      | none => exact .bot rfl (.refl rfl) (.none rfl rfl) rfl
+      | none => exact .bot rfl (.refl rfl) hw (.none rfl rfl) rfl
       | some v =>
-          exact .bot rfl (.refl rfl) (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
+          exact .bot rfl (.refl rfl) hw.2.2 (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
   | adt T n cons αs ts vs =>
-      obtain ⟨Td, hd, hshape, hα, _⟩ := hw.1
+      obtain ⟨Td, hd, hshape, hα, -, hcall, -⟩ := hw.1
       refine .adt rfl hshape hshape ?_ ?_ rfl
-        (fun _ _ => .refl rfl) (EqModCompList.refl_weak hw.2.1) rfl
+        (fun _ _ => .refl rfl) (EqModCompList.refl_weak hw.2.1)
+        (fun j hj => hw.2.2 _ (List.getElem_mem hj)) (fun hc => ⟨Td, hd, hcall hc⟩) rfl
       · intro βs hβ γs he
         have hβ : βs = αs := by simpa using hβ
         exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
@@ -73,7 +81,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
 termination_by sizeOf v
 
 theorem EqModCompList.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
-    (hw : Values.WeakWellFormed D Δ vs) : EqModCompList D vs vs := by
+    (hw : Values.WeakWellFormed D Δ vs) : EqModCompList D Δ vs vs := by
   cases vs with
   | nil => exact .nil rfl rfl
   | cons v vs =>
@@ -85,7 +93,7 @@ end
 theorem EqModCompList.set_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {i : Nat} {v w : Value}
     (hw : Values.WeakWellFormed D Δ vs) (hg : vs[i]? = some v)
-    (hr : EqModComp D v w) : EqModCompList D vs (vs.set i w) := by
+    (hr : EqModComp D Δ v w) : EqModCompList D Δ vs (vs.set i w) := by
   induction vs generalizing i with
   | nil => simp at hg
   | cons u us ih =>
@@ -100,28 +108,32 @@ theorem EqModCompList.set_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems}
     (h : Write v P new out) (hw : v.WeakWellFormed D Δ)
-    (hr : Read v P old) (hnew : EqModComp D old new) :
-    EqModComp D v out := by
+    (hr : Read v P old) (hnew : EqModComp D Δ old new) :
+    EqModComp D Δ v out := by
   induction h generalizing old with
   | ifThenElse hv hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .ifThenElse rfl rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl)
+      exact .ifThenElse rfl rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl) hw.2.1
   | resLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (ih hw.1 (hr.after_child rfl) hnew)
+        hw.2.2.2.1 hw.2.2.2.2.1 (fun t ht => (hw.2.2.2.2.2 t ht).1)
   | activatedResLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
+      have hh := BC.Value.WellFormed.resLoan_iff.mp hw.1
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-        (ih hw.2.1 (hr.after_child rfl) hnew)
+        hh.2.2.1 hh.2.2.2.1 hh.2.2.2.2.1 (ih hw.2.1 (hr.after_child rfl) hnew)
   | activatedResBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)
+      have hh := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl) hh.2.1 hh.2.2.1
         (ih hw.2.1 (hr.after_child rfl) hnew)
   | cyclicResLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .cyclicResLoan rfl rfl (.refl rfl)
-        (fun t ht => (hw.2.2 t ht).2) (ih hw.1 (hr.after_child rfl) hnew)
+        (fun t ht => (hw.2.2 t ht).2) hw.2.1 (fun t ht => (hw.2.2 t ht).1)
+        (ih hw.1 (hr.after_child rfl) hnew)
   | base hP hout =>
       subst hP; subst hout
       have he := hr.det (.base rfl rfl)
@@ -136,15 +148,15 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .box rfl (ih hw (hr.after_child rfl) hnew) rfl
   | derefMutBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .mutBorrow rfl (.refl rfl) (ih hw.2.1 (hr.after_child rfl) hnew) rfl
+      exact .mutBorrow rfl (.refl rfl) hw.2.2.1 (ih hw.2.1 (hr.after_child rfl) hnew) rfl
   | cyclicMutBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
+      exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl) hw.2.2.2.1 hw.2.2.2.2.1
         (ih hw.2.2.1 (hr.after_child rfl) hnew) rfl
   | virtualMutLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .virtualMutLoan rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl)
-        (fun t ht => (hw.2.2.2 t ht).2) rfl
+        (fun t ht => (hw.2.2.2 t ht).2) hw.2.2.1 (fun t ht => (hw.2.2.2 t ht).1) rfl
   | fakeMutLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .fakeMutLoan rfl (ih hw (hr.after_child rfl) hnew) rfl
@@ -153,17 +165,18 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .shrLoan rfl (ih hw (hr.after_child rfl) hnew) rfl
   | bot hv hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .bot rfl (.refl rfl) (.some rfl (ih hw.2.1 (hr.after_child rfl) hnew) rfl) rfl
+      exact .bot rfl (.refl rfl) hw.2.2 (.some rfl (ih hw.2.1 (hr.after_child rfl) hnew) rfl) rfl
   | fieldTuple hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .tuple rfl (EqModCompList.set_weak hw hg
         (ih (hw.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
   | fieldAdt hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
-      obtain ⟨Td, hd, hshape, hα, _⟩ := hw.1
+      obtain ⟨Td, hd, hshape, hα, -, hcall, -⟩ := hw.1
       refine .adt rfl hshape hshape ?_ ?_ rfl
         (fun _ _ => .refl rfl) (EqModCompList.set_weak hw.2.1 hg
-        (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
+        (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew))
+        (fun j hj => hw.2.2 _ (List.getElem_mem hj)) (fun hc => ⟨Td, hd, hcall hc⟩) rfl
       · intro βs hβ γs he
         simp at hβ
         exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
@@ -171,7 +184,7 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact Option.some.inj (hx.symm.trans hy)
 
 theorem EnvEqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) : EnvEqModComp D Ω Ω := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) : EnvEqModComp D Δ Ω Ω := by
   cases Ω with
   | mk elems =>
       induction elems with
@@ -189,8 +202,8 @@ theorem EnvEqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
 theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
     {i : Nat} {v w : Value}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (hl : Ω.lookup i = some v) (hr : EqModComp D v w) :
-    EnvEqModComp D Ω (Ω.update i w) := by
+    (hl : Ω.lookup i = some v) (hr : EqModComp D Δ v w) :
+    EnvEqModComp D Δ Ω (Ω.update i w) := by
   cases Ω with
   | mk elems =>
       induction elems generalizing i with

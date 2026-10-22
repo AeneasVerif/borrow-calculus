@@ -282,6 +282,7 @@ theorem LftCtx.frozen_mem_live (Γ : LftCtx) {α : Lifetime}
   Γ.frozenLive hα
 
 /-- The empty lifetime context. -/
+@[typst "sym.emptyset"]
 def LftCtx.empty : LftCtx :=
   { live := ∅
     frozen := ∅
@@ -484,6 +485,82 @@ def LftCtx.Le (Γ Γ' : LftCtx) : Prop :=
   (∀ α, LftLive Γ α → LftLive Γ' α) ∧
   (∀ α, α ∈ Γ.frozen → α ∈ Γ'.frozen) ∧
   (∀ α β, LftLe Γ α β → LftLe Γ' α β)
+
+open Classical in
+/-- Kill all derivable predecessors of `Alpha` in the live and frozen sets,
+    removing every constraint with a killed endpoint. All tests use `Γ`. -/
+@[typst "lkillset" [true, true] false]
+noncomputable def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
+  { live := Γ.live.filter (fun β => ¬ ∃ α ∈ Alpha, LftLe Γ (some β) (some α))
+    frozen := Γ.frozen.filter (fun β => ¬ ∃ α ∈ Alpha,
+      LftLe Γ (some β) (some α))
+    constraints := Γ.constraints.filter (fun c => ¬ ∃ γ ∈ Alpha,
+      LftLe Γ (some c.shorter) (some γ) ∨
+      LftLe Γ (some c.longer) (some γ))
+    frozenLive := by grind
+    liveValid := by grind }
+
+/-- `kill(Γ, α?)`: `kill(Γ, {α})` for a non-empty `α`, and `Γ` for `∅`. -/
+@[typst "lkill" [true, true] false]
+noncomputable def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
+  | some α => Γ.killSet {α}
+  | none => Γ
+
+open Classical in
+/-- `Γ ∪ {β⃗, C}`: extend `Γ` with the fresh lifetimes `β⃗` opening a
+    function-pointer binder, together with the (opened) constraints `C`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Extending a lifetime
+    context*). The constraints `γ ≤ γ'` of `C` between live lifetimes are added,
+    and every live `γ` constrained by `γ ≤ γ'^?` with `γ'^?` dead is killed. The
+    constraints are between optional free lifetimes (`γ ≤ γ'^?` in the
+    reference, `doc/BC/01-grammar.typ`, ⚠ Convention). -/
+@[typst "lextend" [true, true, true] false]
+noncomputable def LftCtx.extend (Γ : LftCtx) (βs : List Lifetime)
+    (C : List LftOptConstraint) : LftCtx :=
+  let live₁ := Γ.live ∪ βs.toFinset
+  let added : Finset LftConstraint :=
+    (C.filterMap (fun c =>
+      match c.shorter, c.longer with
+      | some γ, some γ' => some (⟨γ, γ'⟩ : LftConstraint)
+      | _, _ => none)).toFinset.filter (fun c => c.shorter ∈ live₁ ∧ c.longer ∈ live₁)
+  let Γ₁ : LftCtx :=
+    { live := live₁
+      frozen := Γ.frozen
+      constraints := Γ.constraints ∪ added
+      frozenLive := by
+        intro α hα
+        exact Finset.mem_union_left _ (Γ.frozenLive hα)
+      liveValid := by
+        intro c hc
+        rcases Finset.mem_union.mp hc with hc | hc
+        · exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
+            Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
+        · exact (Finset.mem_filter.mp hc).2 }
+  Γ₁.killSet (Γ₁.live.filter (fun γ =>
+    ∃ c ∈ C, c.shorter = some γ ∧ LftDead Γ₁ c.longer))
+
+/-- `Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}`: `Γ` extended with a fresh live lifetime `γ`
+    placed below every live lifetime of `Γ` (the context `Γ'` of Subtype-FnPtr and
+    SharedSubtype-FnPtr, `doc/BC/06-subtyping.typ`). -/
+@[typst "lfreshbelow" [true, true] false]
+def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) : LftCtx where
+  live := insert γ Γ.live
+  frozen := Γ.frozen
+  constraints := Γ.constraints ∪ Γ.live.image (fun l => (⟨γ, l⟩ : LftConstraint))
+  frozenLive := fun _ hα => Finset.mem_insert_of_mem (Γ.frozenLive hα)
+  liveValid := by
+    intro c hc
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact ⟨Finset.mem_insert_of_mem (Γ.liveValid c hc).1,
+        Finset.mem_insert_of_mem (Γ.liveValid c hc).2⟩
+    · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
+      exact ⟨Finset.mem_insert_self _ _, Finset.mem_insert_of_mem hl⟩
+
+/-- `Γ ∪ {β⃗} ::= Γ ∪ {β⃗, {}}`: extend `Γ` with the live lifetimes `β⃗`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "laddlivev" [true, true] false]
+noncomputable def LftCtx.addLives (Γ : LftCtx) (βs : List Lifetime) : LftCtx :=
+  Γ.extend βs []
 
 /-! ### DocGen annotations -/
 attribute [typst "lconstr"] LftConstraint.mk

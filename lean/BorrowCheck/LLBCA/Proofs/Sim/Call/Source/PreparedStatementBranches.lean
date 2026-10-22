@@ -308,7 +308,7 @@ theorem Value.substDecl_layout_args
     (ht : ∀ v ∈ ts, v.WellFormedV D Δ)
     (hu : ∀ v ∈ us, v.WellFormedL D Δ)
     (hr : ∀ i (hi : i < ts.length), LayoutEquivalent D ts[i] us[i]) :
-    ∀ v : Value, v.WellFormed D T_d.boundTyVarCtx →
+    ∀ v : Value, v.WellFormedLayout D T_d.boundTyVarCtx →
       LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) := by
   have hshape : ts.map Value.shape = us.map Value.shape := by
     apply List.ext_getElem (by simpa only [List.length_map] using hlen')
@@ -324,12 +324,12 @@ theorem Value.substDecl_layout_args
     exact ((hr i (hlen' ▸ hi)).closed_iff hD).mp (ht _ (List.getElem_mem _)).closed
   exact substDecl_layout_argsRec hD v _ ts us
     ⟨hlen, hlen', fun w hw => (ht w hw).toL, hu, fun w hw => (ht w hw).closed, hcu, hshape, hr⟩
-    hv.toL hv.closed
+    hv.toL (hv.closed _)
 
 theorem TypeDecl.fieldTypes_layout_args
     {D : DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ts us : List Value} {n : Nat}
-    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length = ts.length) (hlen' : ts.length = us.length)
     (ht : ∀ v ∈ ts, v.WellFormedV D Δ) (hu : ∀ v ∈ us, v.WellFormedL D Δ)
     (hr : ∀ i (hi : i < ts.length), Value.LayoutEquivalent D ts[i] us[i])
@@ -337,12 +337,9 @@ theorem TypeDecl.fieldTypes_layout_args
     Value.LayoutEquivalent D (T_d.fieldTypes n αs ts)[k]
       ((T_d.fieldTypes n αs us)[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  have hctor : T_d.ctor n ∈ T_d.constructors := by
-    simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
-    exact List.getElem_mem hn
   have hk' : k < (T_d.ctor n).fields.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-  have hw := (hD.1 T T_d hd).2.1 _ hctor k hk'
+  have hw := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using
     Value.substDecl_layout_args hD hlen hlen' ht hu hr _ hw
 
@@ -582,7 +579,7 @@ theorem unfold_cons_compat
 theorem unfold_cons_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option BC.Lifetime)} {ts us : List BC.Value} {n : Nat}
-    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hwt : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ)
     (hwu : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) us).WellFormedL D Δ)
     (hlen : ts.length = us.length)
@@ -599,7 +596,7 @@ theorem unfold_cons_layout
       (hargs _ (List.getElem_mem hi))).symm
   · simp only [BC.TypeDecl.fieldTypes, List.length_map]
   · intro k hk
-    exact BC.TypeDecl.fieldTypes_layout_args hD hd hn hτ hlen hargs hargs' hr k hk
+    exact BC.TypeDecl.fieldTypes_layout_args hD hd hτ hlen hargs hargs' hr k hk
 
 theorem folded_layout_front
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
@@ -647,7 +644,7 @@ theorem folded_layout_front
         cases hb
     | some b =>
         have hn := hbounds k (BC.PartialMap.mem_of_getElem? hget)
-        have hnew := (unfold_cons_layout hD hd hn hwroot_a hwroot_c.toL hlen hargs).trans
+        have hnew := (unfold_cons_layout hD hd hwroot_a hwroot_c.toL hlen hargs).trans
           (hbridge _ hn)
         obtain ⟨E, he, hrE⟩ := hr.write hnew (hwrites_c k b hget)
         refine ⟨E, ?_⟩

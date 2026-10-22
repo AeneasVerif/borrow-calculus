@@ -92,7 +92,9 @@ theorem Write.same_path_shared
       subst hP
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hw' hs)
+      -- GAMMA-TODO(R3-view-wf): the rebuilt rule asks the (unchanged) promise/annotations to be
+      -- `well_formed`; these write-pullback lemmas carry no well-formedness of the source.
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry (ih hw' hs)
   | derefShrBorrow hv hP hout hw ih =>
       subst hv
       subst hP
@@ -114,7 +116,9 @@ theorem Write.same_path_shared
   | resLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ih hw' hs) (.refl rfl)
+      -- GAMMA-TODO(R3-view-wf): the rebuilt rule asks the (unchanged) promise/annotations to be
+      -- `well_formed`; these write-pullback lemmas carry no well-formedness of the source.
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry (ih hw' hs) (.refl rfl)
   | fieldTuple hv hi hP hout hw ih =>
       subst hv
       subst hP
@@ -133,7 +137,9 @@ theorem Write.same_path_shared
       have heq := Option.some.inj (hi.symm.trans hget)
       subst old
       have hs' := ih hw' hs
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+      -- GAMMA-TODO(R3-view-wf): the rebuilt rule asks the (unchanged) promise/annotations to be
+      -- `well_formed`; these write-pullback lemmas carry no well-formedness of the source.
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
 
 /-- Relate writes at independently constructed initial/current paths. -/
@@ -170,7 +176,8 @@ theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
-  exact .mutBorrow rfl rfl hle hc (h hwInner hwInner' hs)
+  -- GAMMA-TODO(R3-view-wf): as in `Write.same_path_shared`.
+  exact .mutBorrow rfl rfl hle hc sorry (h hwInner hwInner' hs)
 
 theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
@@ -195,7 +202,8 @@ theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hi⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hi'⟩ := hw'.cons_inv
-  exact .resLoan rfl rfl ha hb hp (h hi hi' hs) hf
+  -- GAMMA-TODO(R3-view-wf): as in `Write.same_path_shared`.
+  exact .resLoan rfl rfl ha hb hp sorry (h hi hi' hs) hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -270,7 +278,8 @@ theorem WriteRelated.replace_cons
   rw [← heq'] at hwInner'
   have hinner := h hwInner hwInner' hs
   simp only [List.set_set]
-  exact .cons rfl rfl hlenτ hcompat (by simpa using hlen)
+  -- GAMMA-TODO(R3-view-wf): as in `Write.same_path_shared`.
+  exact .cons rfl rfl hlenτ hcompat (fun _ _ => sorry) (by simpa using hlen)
     (SharedSubtype.set_pair hlen hfields hinner)
 
 end BorrowCheck.BC

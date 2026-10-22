@@ -152,10 +152,10 @@ theorem DirectReorgEnd.var_payload_property_of_closed
   intro ρ name payload
   cases h with
   | deadMutBorrow hr hw =>
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1) (by simp [Call.varPayloads])
   | deadShrBorrow hr hw =>
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact step hr hw (fun hf => frozen_not_dead hlocal.1 hf.1) (by simp [Call.varPayloads])
   | shrBorrowKeep hr hd hl hw =>
       exact step hr hw (fun hf => frozen_not_dead hd hf.2.2.1) (by simp [Call.varPayloads])
@@ -195,7 +195,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         hqno (by simp [Call.varPayloads])
       exact hwb.var_payload_property hp hbno (by simpa only [Call.varPayloads] using hprop)
   | cyclicMutBorrow hb hl hd hwb hs hos hseq hwl =>
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hlocal.2.1 hf.1)
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => hf)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=
@@ -211,7 +211,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         rw [Call.sequence_varPayloads hseq] at hm
         exact hb.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | cyclicMutBorrowKeep hr hw =>
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1)
         (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | cyclicMutLoan hr hd hw =>
@@ -236,7 +236,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       subst_vars
       apply step hr hw
       · intro hf
-        have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+        have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
         exact frozen_not_dead hlocal.1 hf.1
       · simpa only [Call.varPayloads] using hr.var_payload_property hp
   | @activatedResBorrow π α α' β β' p f current hr heα heβ hw =>

@@ -229,13 +229,14 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
         (h₁.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   | _, _, _, _, _, .symbolicLeft he h, _, _, hΓ, hΓZ, _, hz₁, hzA =>
       .symbolicLeft he (h.transportX hΓ hΓZ avoid_lit hz₁ hzA)
-  | _, _, _, _, _, .mutBorrow he₀ he₁ hl hp hc, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+  | _, _, _, _, _, .mutBorrow he₀ he₁ hl hp hc hwN, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .mutBorrow rfl rfl (hΓ.lftLe hl (by avoid_lft hz₁))
         (hp.transportX hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
         ((hc.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_filterLe hΓZ _ _)).retarget
           (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_leExcept hΓ hΓZ)))
+        hwN
   | _, _, _, _, _, .shrBorrow he₀ he₁ hl h, _, _, hΓ, hΓZ, hz₀, hz₁, _ => by
       subst he₀ he₁
       exact .shrBorrow rfl rfl (hΓ.lftLe hl (by avoid_lft hz₁))
@@ -249,7 +250,7 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
       exact .shrLoan rfl rfl (hΓ.lftLe hl (by avoid_lft hz₀))
         (h.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
-  | _, _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+  | _, _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf hwN, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀))
         (hp.transportX hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
@@ -257,30 +258,36 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
           (LftSet.lifetimes_filterLe hΓZ _ _)).retarget
           (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_leExcept hΓ hΓZ)))
         (hf.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
-  | _, _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+        hwN
+  | _, _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf hwN, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
         ((hp.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_filterLe hΓZ _ _)).retarget
           (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_leExcept hΓ hΓZ)))
         (hf.transportX hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
-  | _, _, _, _, _, .resLoanLeft he hpc hcf hs hce hguard h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+        hwN
+  | _, _, _, _, _, .resLoanLeft he hpc hcf hs hce hguard h hwN, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he
       obtain ⟨e', hs', hce', hg'⟩ := resLoanLeft_transportX hs hce hguard hΓ hΓZ
         (by avoid_sub hz₀) (by avoid_sub hz₀) hzA
       exact .resLoanLeft rfl hpc hcf hs' hce' hg'
         (h.transportX hΓ hΓZ (by avoid_re hz₀) hz₁ hzA)
+        hwN
   | _, _, _, _, _, .resBorrowLeft he hd h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he
       exact .resBorrowLeft rfl (hΓ.lftDead hd (by avoid_lft hz₀))
         (h.transportX hΓ hΓZ (by avoid_re hz₀) hz₁ hzA)
-  | _, _, _, _, _, .resLoanRight he hd hpc hcf h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+  | _, _, _, _, _, .resLoanRight he hd hpc hcf h hwN₁ hwN₂, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he
       exact .resLoanRight rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
         (h.transportX hΓ hΓZ hz₀ (by avoid_re hz₁) hzA)
-  | _, _, _, _, _, .resBorrowRight he h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+        hwN₁
+        hwN₂
+  | _, _, _, _, _, .resBorrowRight he h hwN, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he
       exact .resBorrowRight rfl (h.transportX hΓ hΓZ hz₀ (by avoid_re hz₁) hzA)
+        hwN
   | _, _, _, _, _, .shrLoanSubsumed he₀ he₁ hm hl h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .shrLoanSubsumed rfl rfl hm (hΓ.lftLe hl (by avoid_lft hz₀))
@@ -292,9 +299,10 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
       subst he₀ he₁
       exact .tuple rfl rfl hlen (fun i hi =>
         (h i hi).transportX hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
-  | _, _, _, _, _, .bot he₀ he₁ hf hc, Γ', Z, hΓ, hΓZ, hz₀, _, hzA => by
+  | _, _, _, _, _, .bot he₀ he₁ hf hc hwN, Γ', Z, hΓ, hΓZ, hz₀, _, hzA => by
       subst he₀
       exact .bot rfl he₁ ((subtypeBlock_leExcept (D := D) (Δ := Δ)).2.2 hf Γ' Z hΓ hΓZ hz₀ hzA) hc
+        hwN
   | _, _, _, _, _, .mutLoanDeadLeft he₀ he₁ hd h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
@@ -315,59 +323,65 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
       subst he₀ he₁
       exact .shrLoanRight rfl rfl (h.transportX hΓ hΓZ hz₀ (by avoid_sub hz₁)
         (LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
-  | _, _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h, _, _, hΓ, hΓZ, hz₀, hz₁, _ => by
+  | _, _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN, _, _, hΓ, hΓZ, hz₀, hz₁, _ => by
       subst he₀ he₁
       exact .adt rfl rfl hd hlenα
         (fun i hi => (hα i hi).leExcept hΓ (avoid_lfts' hz₀ _ (List.getElem_mem _))
           (avoid_lfts' hz₁ _ (List.getElem_mem _)))
         hlenτ (fun j hj => (h j hj).transportX hΓ hΓZ (avoid_args' hz₀ _ (List.getElem_mem _))
           (avoid_args' hz₁ _ (List.getElem_mem _)))
-  | _, _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+        hcall
+        hwN'
+        hwN
+  | _, _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h hwN', _, _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       subst he₀ he₁
       exact .cons rfl rfl hlenτ hc hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
-  | _, _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁,
+        hwN'
+  | _, _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hn hτf hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁,
       hzA => by
       subst he₀ he₁ hτf
-      exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ (fun k hk =>
+      exact .consAdt rfl rfl hd hlenα hlenτ hc
+        (fun j hj hcj => (hcs j hj hcj)) hwf hn rfl hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ (by avoid_get hz₀)
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)) hzA)
-  | _, _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h, _, _, hΓ, hΓZ, hz₀,
+  | _, _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN', _, _, hΓ, hΓZ, hz₀,
       hz₁, hzA => by
       subst he₀ he₁ hτf
       exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ
           (avoid_fieldTypes' (avoid_lfts' hz₀) (avoid_args' hz₀) _ (List.getElem_mem _))
           (by avoid_get hz₁) hzA)
-  | _, _, _, _, _, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h, _, _, hΓ, hΓZ, hz₀,
+        hcN
+        hwN
+        hwN'
+  | _, _, _, _, _, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN, _, _, hΓ, hΓZ, hz₀,
       hz₁, hzA => by
       subst he₀ he₁
-      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc (fun k hk =>
+      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc
+        (fun j hj hcj => (hcs j hj hcj)) hwf (fun k hk =>
         (h k hk).transportX hΓ hΓZ
           (avoid_fieldTypes' (avoid_lfts' hz₀) (avoid_args' hz₀) _ (List.getElem_mem _))
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)) hzA)
-  | _, Γ, _, _, _, .fnPtr (C := C) (C' := C') he₀ he₁ hlen L hc hs h, _, Z, hΓ, hΓZ, hz₀, hz₁,
-      _ => by
-      subst he₀ he₁
-      obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.allLifetimes_fnPtr_components (n := _) (C := C)
-        (τs := _) (τ := _)
-      obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.allLifetimes_fnPtr_components (n := _) (C := C')
-        (τs := _) (τ := _)
-      refine .fnPtr rfl rfl hlen (L ∪ Γ.lifetimes ∪ Z)
-        (fun βs hfr => fnPtrX_cond hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx))
-          (fun x hx hz => hz₀ x hz (hC₀ x hx)) (hc βs hfr.x_back))
-        (fun βs hfr k hk => (hs βs hfr.x_back k hk).transportX
-          (fnPtrX_ctx hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx)))
-          (fnPtrX_live hΓZ hfr.x_ctx _)
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₁ z hz (hτs₁ _ (List.getElem_mem _) z hm)))
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₀ z hz (hτs₀ _ (List.getElem_mem _) z hm)))
-          LftSet.lifetimes_empty)
-        (fun βs hfr => (h βs hfr.x_back).transportX
-          (fnPtrX_ctx hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx)))
-          (fnPtrX_live hΓZ hfr.x_ctx _)
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₀ z hz (hτ₀ z hm)))
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₁ z hz (hτ₁ z hm)))
-          LftSet.lifetimes_empty)
+        hcN
+        hwN
+  | _, _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+      -- the rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`, `collapse`)
+      obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ'.live
+      have := (SubtypeDTFH.fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN).collapse le_rfl
+        (LftMorph.ofLeExcept hΓ hΓZ hz) (fun β hβ => by
+          obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hβ
+          refine Or.inr ⟨a, ha, ?_⟩
+          rcases a with _ | a
+          · exact .refl rfl
+          · have haZ : ∀ x ∈ _, x ≠ a := fun x hx he => hzA x hx (by
+              subst he
+              simp only [LftSet.lifetimes, Finset.mem_biUnion]
+              exact ⟨some x, ha, by simp⟩)
+            simp only [Option.map_some, if_neg fun hm => haZ a hm rfl]
+            exact .refl rfl)
+      rwa [Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
+        Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this
 
 theorem SubtypeVDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
     ∀ {n : Nat} {Γ : LftCtx} {q : Variance} {v w : Value},
@@ -389,11 +403,12 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
     (∀ z ∈ Z, z ∉ w.allLifetimes) → SharedDTFH D Δ n Γ' v w
   | _, _, _, _, .refl he, _, _, _, _, _, _ => .refl he
   | _, _, _, _, .literalValue he₀ he₁, _, _, _, _, _, _ => .literalValue he₀ he₁
-  | _, _, _, _, .mutBorrow he₀ he₁ hl hp hc, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+  | _, _, _, _, .mutBorrow he₀ he₁ hl hp hc hwN, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .mutBorrow rfl rfl (hΓ.lftLe hl (by avoid_lft hz₁))
         (hp.transportX hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀))
         (hc.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
+        hwN
   | _, _, _, _, .shrBorrow he₀ he₁ hl h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .shrBorrow rfl rfl (hΓ.lftLe hl (by avoid_lft hz₁))
@@ -405,16 +420,18 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, _, .shrLoan he₀ he₁ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .shrLoan rfl rfl (h.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
-  | _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+  | _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf hwN, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
         (hp.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
         (hf.transportX hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀))
-  | _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+        hwN
+  | _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf hwN, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀)) hp
         (hc.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
         (hf.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
+        hwN
   | _, _, _, _, .symbolicLeft he h, _, _, hΓ, hΓZ, _, hz₁ =>
       .symbolicLeft he (h.transportX hΓ hΓZ avoid_lit hz₁)
   | _, _, _, _, .resBorrowLeft he hd h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
@@ -424,13 +441,18 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, _, .resBorrowRightF he h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he
       exact .resBorrowRightF rfl (h.transportX hΓ hΓZ hz₀ (by avoid_re hz₁))
-  | _, _, _, _, .resLoanLeft he hpc hcf h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+  | _, _, _, _, .resLoanLeft he hpc hcf h hwN, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he
-      exact .resLoanLeft rfl hpc hcf (h.transportX hΓ hΓZ (by avoid_re hz₀) hz₁)
-  | _, _, _, _, .resLoanRightF he hd hpc hcf h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+      refine .resLoanLeft rfl hpc hcf (h.transportX hΓ hΓZ (by avoid_re hz₀) hz₁) ?_
+      rcases hwN with hd | hwp
+      · exact .inl (hΓ.lftDead hd (by avoid_lft hz₀))
+      · exact .inr hwp
+  | _, _, _, _, .resLoanRightF he hd hpc hcf h hwN₁ hwN₂, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he
       exact .resLoanRightF rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
         (h.transportX hΓ hΓZ hz₀ (by avoid_re hz₁))
+        hwN₁
+        hwN₂
   | _, _, _, _, .box he₀ he₁ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .box rfl rfl (h.transportX hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
@@ -438,7 +460,8 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
       subst he₀ he₁
       exact .tuple rfl rfl hlen (fun i hi =>
         (h i hi).transportX hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
-  | _, _, _, _, .bot he₀ he₁ hc, _, _, _, _, _, _ => .bot he₀ he₁ hc
+  | _, _, _, _, .bot he₀ he₁ hc hwN, _, _, _, _, _, _ => .bot he₀ he₁ hc
+      hwN
   | _, _, _, _, .mutLoanDeadLeft he₀ he₁ hd h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
@@ -453,55 +476,54 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, _, .shrLoanRight he₀ he₁ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .shrLoanRight rfl rfl (h.transportX hΓ hΓZ hz₀ (by avoid_sub hz₁))
-  | _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+  | _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .adt rfl rfl hd hlenα
         (fun i hi => (hα i hi).leExcept hΓ (avoid_lfts' hz₀ _ (List.getElem_mem _))
           (avoid_lfts' hz₁ _ (List.getElem_mem _)))
         hlenτ (fun j hj => (h j hj).transportX hΓ hΓZ (avoid_args' hz₀ _ (List.getElem_mem _))
           (avoid_args' hz₁ _ (List.getElem_mem _)))
-  | _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+        hcall
+        hwN'
+        hwN
+  | _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h hwN', _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁
       exact .cons rfl rfl hlenτ hc hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
-  | _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
+        hwN'
+  | _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hn hτf hlenυ h, _, _, hΓ, hΓZ, hz₀, hz₁ => by
       subst he₀ he₁ hτf
-      exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ (fun k hk =>
+      exact .consAdt rfl rfl hd hlenα hlenτ hc
+        (fun j hj hcj => (hcs j hj hcj)) hwf hn rfl hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ (by avoid_get hz₀)
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)))
-  | _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h, _, _, hΓ, hΓZ, hz₀,
+  | _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN', _, _, hΓ, hΓZ, hz₀,
       hz₁ => by
       subst he₀ he₁ hτf
       exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ (fun k hk =>
         (h k hk).transportX hΓ hΓZ
           (avoid_fieldTypes' (avoid_lfts' hz₀) (avoid_args' hz₀) _ (List.getElem_mem _))
           (by avoid_get hz₁))
-  | _, _, _, _, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h, _, _, hΓ, hΓZ, hz₀,
+        hcN
+        hwN
+        hwN'
+  | _, _, _, _, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN, _, _, hΓ, hΓZ, hz₀,
       hz₁ => by
       subst he₀ he₁
-      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc (fun k hk =>
+      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc
+        (fun j hj hcj => (hcs j hj hcj)) hwf (fun k hk =>
         (h k hk).transportX hΓ hΓZ
           (avoid_fieldTypes' (avoid_lfts' hz₀) (avoid_args' hz₀) _ (List.getElem_mem _))
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)))
-  | _, Γ, _, _, .fnPtr (C := C) (C' := C') he₀ he₁ hlen L hc hs h, _, Z, hΓ, hΓZ, hz₀, hz₁ => by
-      subst he₀ he₁
-      obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.allLifetimes_fnPtr_components (n := _) (C := C)
-        (τs := _) (τ := _)
-      obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.allLifetimes_fnPtr_components (n := _) (C := C')
-        (τs := _) (τ := _)
-      refine .fnPtr rfl rfl hlen (L ∪ Γ.lifetimes ∪ Z)
-        (fun βs hfr => fnPtrX_cond hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx))
-          (fun x hx hz => hz₀ x hz (hC₀ x hx)) (hc βs hfr.x_back))
-        (fun βs hfr k hk => (hs βs hfr.x_back k hk).transportX
-          (fnPtrX_ctx hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx)))
-          (fnPtrX_live hΓZ hfr.x_ctx _)
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₁ z hz (hτs₁ _ (List.getElem_mem _) z hm)))
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₀ z hz (hτs₀ _ (List.getElem_mem _) z hm))))
-        (fun βs hfr => (h βs hfr.x_back).transportX
-          (fnPtrX_ctx hΓ hfr.x_ctx (fun x hx hz => hz₁ x hz (hC₁ x hx)))
-          (fnPtrX_live hΓZ hfr.x_ctx _)
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₀ z hz (hτ₀ z hm)))
-          (fnPtrX_open hfr.x_ctx (fun z hz hm => hz₁ z hz (hτ₁ z hm))))
+        hcN
+        hwN
+  | _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁ => by
+      -- the rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`, `collapse`)
+      obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ'.live
+      have := (SharedDTFH.fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN).collapse le_rfl
+        (LftMorph.ofLeExcept hΓ hΓZ hz)
+      rwa [Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
+        Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this
   | _, _, _, _, .symbolicElim he₀ he₁, _, _, _, _, _, _ => .symbolicElim he₀ he₁
   | _, _, _, _, .symbolicSubtype he₀ he₁ h, _, _, hΓ, hΓZ, _, _ =>
       .symbolicSubtype he₀ he₁ (h.transportX hΓ hΓZ avoid_lit avoid_lit)

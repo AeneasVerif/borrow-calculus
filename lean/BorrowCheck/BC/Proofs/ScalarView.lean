@@ -43,9 +43,14 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
       | i32 n => cases he
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight
   | box | tuple | bot
-  | adt | cons | consAdt | adtStruct | fnPtr =>
+  | adt | cons | consAdt | adtStruct =>
     intros
     subst_vars
+    trivial
+  case fnPtr =>
+    intros
+    rename_i he₁ _ _ _ _ _ _ _ _ _ _ _
+    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
     trivial
   case resLoan =>
     intros

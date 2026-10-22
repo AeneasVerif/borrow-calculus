@@ -194,7 +194,7 @@ theorem Env.WellFormed.snapshot_bounds_read
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmb (hr.append hq)
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
-        exact ⟨hcw.2.2.2.1.toBC, ht⟩
+        exact ⟨(hcw.2.2.2.1.weak hΩ.declsWf).toBCWF, ht⟩
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmb (hr.append hq)
@@ -297,7 +297,7 @@ theorem Value.cyclicSnapshot_pairs
     show BC.Subtype D Δ.toBC Γ ∅ _ (bases ℓ)
     rw [htable]
     exact hpayloadRepr.toBC_subtype_empty
-      (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1
+      (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1 (hcw.weak hD)
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, ts₀, rfl, -, hcurrent⟩ := hsub.invert_back
@@ -313,7 +313,7 @@ theorem Value.cyclicSnapshot_pairs
     have hcw := (hv.read_at hold).2.2.2.1
     have hbc := (hb.subread hold).subread_at (Read.cyclicResLoan rfl rfl (.base rfl rfl)) rfl
     have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_subtype_empty
-      (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1
+      (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1 (hcw.weak hD)
     exact ⟨Q, b, fb₀, fb, p, _, hborrow', hdec.trans ht, hf⟩
 
 end BorrowCheck.LLBCA

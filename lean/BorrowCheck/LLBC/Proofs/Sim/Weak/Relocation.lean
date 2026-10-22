@@ -262,11 +262,10 @@ theorem EnvWrite.weak_extract
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
+    (hc : BC.Compat D v.toBC τ) (hτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hw : EnvWrite Ω π (.bot none τ) Ω') :
     (Env.consAnon v Ω').WeakWellFormed D Δ Γ := by
   have hv := hs.read hr
-  have hτ : BC.Value.WellFormed D Δ.toBC τ := BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨(hc.closed_iff hs.declsWf).mp hv.toBC_closed, (BC.Compat.wellFormedL_iff hs.declsWf hc).mp hv.toBC⟩
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm

@@ -506,8 +506,12 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         have hmb : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (.mutBorrow α p (current.endHardShrBorrows (Γ.killSet Alpha)).toBC)
             (.mutBorrow α p current.toBC) :=
-          .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2.2.2.2.2.2.1
             (hresult.subtypeBack.mono_alpha (Finset.empty_subset _))
+        have hwmbF : (BC.Value.mutBorrow α p current.toBC).WellFormed D Δ.toBC :=
+          BC.Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1, (hwf.2.2.2.1.weak hD).toBCWF,
+              lftVar_LC_bind α []⟩
         have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormedL D Δ.toBC :=
           BC.Value.WellFormedL.mutBorrow_iff.mpr
             ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1.toL, hwf.2.2.2.1.toBC⟩
@@ -516,7 +520,8 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
           ⟨lftVar_LC_bind α [], hwf.2.2.2.2.2.2.2.2.2.1.closed,
             hresult.wellFormed.toBC_closed⟩
         exact hmb.selfBot_of_subtypeRec hD ((BC.Subtype.wellFormedL_iff hD hmb hmbc).mpr hwmb)
-          hmbc ((hend.2 hv).2 hd)
+          hmbc ((hend.2 hv).2 hd) (hmb.wf_bwd hD hwmbF (BC.Value.WellFormedCS.mutBorrow_iff.mpr
+            ⟨hwf.2.2.2.2.2.2.2.2.2.1.toCS, (hresult.wellFormed.weak hD).toBC_CS⟩))
     | lit =>
         trivial
     | var name inner =>
@@ -1182,10 +1187,11 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hendTarget : BC.Env.EndLifetimes D (Γ.killSet Alpha)
+    (hendTarget : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r
       (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
+  have hD : D.WellFormed := hinv.wellFormed.declsWf
   let Γ' := Γ.killSet Alpha
   have hdead : ∀ α, ¬ BC.LftLive Γ' α → BC.LftDead Γ' (some α) :=
     fun _ hα => .mem hα

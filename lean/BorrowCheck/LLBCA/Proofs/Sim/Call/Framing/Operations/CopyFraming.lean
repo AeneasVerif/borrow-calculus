@@ -72,9 +72,9 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | literalValue hs ht htags => exact .literalValue hs ht htags
   | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
   | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
-  | ifThenElse hs ht hc hcompat hvalid ih =>
+  | ifThenElse hs ht hc hcompat hvalid hwf ih =>
       exact .ifThenElse hs ht ih hcompat
-        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
+        (BC.Value.AllValidLifetimes.monoLive hlive hvalid) hwf
   | var hs ht hc h ih => exact .var hs ht hc ih
   | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
   | tuple hs ht hl h ih => exact .tuple hs ht hl ih
@@ -127,7 +127,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by
     intro p hp P name w hr
     exact Value.Frozen.mono (Γ := Ξ) (fun _ h => h)
-      (var_payload_frozen_of_wf (hout.bindingsWf p hp) hr)
+      (var_payload_frozen_of_wf (hout.bindingsWf p hp) hr (hD := hw.declsWf))
   have houtVarsΓ : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ := by
     intro p hp P name w hr

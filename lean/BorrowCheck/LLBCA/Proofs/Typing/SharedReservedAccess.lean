@@ -34,7 +34,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ha => ih₁ (ih₀ ha)
-  | resLoan hs ht hα hβ hp hc hf ihc ihf =>
+  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha
@@ -98,8 +98,11 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
-  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs | fnPtr hs =>
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs
+      simp only [SharedReservedRoot, false_implies]
+  | fnPtr _ _ _ _ _ hv₀ =>
+      obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hv₀
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 

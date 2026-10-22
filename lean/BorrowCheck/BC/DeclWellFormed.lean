@@ -195,6 +195,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
   T_d.forget.length = T_d.typeVars.length ∧
+  T_d.callable.length = T_d.typeVars.length ∧
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
@@ -350,19 +351,11 @@ def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-! ### The type-variable context induced by the clauses -/
 
-/-- The type-variable context of a declaration: its bound type variables, with
-    the `Move` constraints of its move clause and the `Forget` constraints of its
-    forget clause.
-
-    The reference builds a separate context for the moveability condition
-    (carrying the move clause) and for the forgettability condition (carrying
-    the forget clause). Here a single context carries both, and is used for
-    both conditions. This is equivalent:
-    moveability only ever reads `Move` constraints and the forgettable
-    judgement only ever reads `Forget` constraints, so no clause is observable
-    by another condition. The `has Callable` condition does not use this
-    context: it assumes all type variables callable
-    (`TypeDecl.tyVarCtxAllCallable`). -/
+/-- `Δ(T_d)`: the type-variable context of a declaration — its bound type
+    variables, with the `Move` constraints of its move clause, the `Forget`
+    constraints of its forget clause and the `Callable` constraints of its
+    callability clause (`doc/BC/14-adt.typ`). -/
+@[typst "dtyvarctx" [true] false]
 def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }
     constraints :=
@@ -371,13 +364,17 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
             C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩) ∨
         (∃ i, ∃ _ : i < T_d.typeVars.length,
             T_d.forget[i]? = some true ∧
-            c = ⟨(T_d.typeVars[i]).name, .forget⟩) } }
+            c = ⟨(T_d.typeVars[i]).name, .forget⟩) ∨
+        (∃ i, ∃ _ : i < T_d.typeVars.length,
+            T_d.callable[i]? = some true ∧
+            c = ⟨(T_d.typeVars[i]).name, .callable⟩) } }
 
-/-- `T_d.tyVarCtx` with all type variables considered callable, for the
-    `has Callable` condition (`doc/BC/14-adt.typ`). -/
+/-- `typeVars ∪ {a : Callable | a ∈ typeVars}`: the bound type variables of the
+    declaration, all `Callable`, for the well-formed callability conditions
+    (`doc/BC/14-adt.typ`). -/
 def TypeDecl.tyVarCtxAllCallable (T_d : TypeDecl) : TyVarCtx :=
-  { names := T_d.tyVarCtx.names
-    constraints := T_d.tyVarCtx.constraints ∪
+  { names := { a | a ∈ T_d.boundTypeVars }
+    constraints :=
       { c | ∃ i, ∃ _ : i < T_d.typeVars.length,
           c = ⟨(T_d.typeVars[i]).name, .callable⟩ } }
 
@@ -411,17 +408,15 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       C[j]? = some true →
       (T_d.typeVars[j]).variance ≠ .contravariant)
 
-/-- *Well-formed callability conditions*: if the declaration has the `has Callable`
-    marker, all its declared field types must be callable assuming all type
-    variables are callable (`Δ := T_d.typeVars`, all considered callable;
-    `TypeDecl.tyVarCtxAllCallable`), in the lifetime context of the declaration, in
-    which all its lifetimes are live (`Γ := T_d.lifetimes ∪
-    T_d.lifetimeConstraints`). See `doc/BC/14-adt.typ`. -/
-def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl)
-    (hconsistent : T_d.Consistent) : Prop :=
+/-- *Well-formed callability conditions*: if the declaration has the
+    `has Callable` marker, every declared field `τ_k` of every constructor is
+    callable when all the type variables are callable
+    (`TypeDecl.tyVarCtxAllCallable`).
+    See `doc/BC/14-adt.typ`. -/
+def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.hasCallable = true →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      τ.Callable D T_d.tyVarCtxAllCallable (T_d.lftCtx hconsistent)
+    ∀ Ctor ∈ T_d.constructors, ∀ τ_k ∈ Ctor.fields,
+      τ_k.Callable D T_d.tyVarCtxAllCallable
 
 /-- All declared field types must be forgettable outside an indirection
     under the mandatory forget constraints, and every type
@@ -442,19 +437,12 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
 
 /-! ### Well-formed constructors -/
 
-/-- The bare type-variable context of a declaration: only the type variables it
-    binds, with no constraint. `Value.WellFormed` only ever looks at the names,
-    so the moveability and forgettability clauses that `TypeDecl.tyVarCtx` adds
-    are not needed here. -/
-def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=
-  { names := { a | a ∈ T_d.boundTypeVars }, constraints := ∅ }
-
 /-- A declaration has *well-formed constructors* when every declared field of
-    every constructor is well formed at the binders of the declaration:
-    the conditions to check are exactly those of `Value.WellFormed`. -/
+    every constructor is well formed at the binders of the declaration, in
+    `Δ(T_d)`. -/
 def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
-    C.fields[i].WellFormed D T_d.boundTyVarCtx
+    C.fields[i].WellFormed D T_d.tyVarCtx
 
 /-! ### Well-formed type declaration -/
 
@@ -466,7 +454,7 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WellFormedCtors D ∧
   T_d.WfVarianceCond D ∧
   T_d.WfMoveable D ∧
-  T_d.WfCallable D hconsistent ∧
+  T_d.WfCallable D ∧
   T_d.WfForgettable D hconsistent
 
 /-! ### Well-formed function declarations

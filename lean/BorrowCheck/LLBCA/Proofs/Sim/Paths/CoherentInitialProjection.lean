@@ -42,7 +42,7 @@ theorem InitialLoanPath.reverse_of_coherent
               (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
           have hback := ih hh.2.2.2.2.1 hl.unfoldStep.2.2.2.2 (hc.mono hforward)
           exact .transRule (.mutLoanRight rfl rfl (hback.mono (Ctx.Le.kill_self Γ none)))
-            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
 
 theorem InitialLoanPath.project_coherent_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected target : Value}
@@ -62,13 +62,12 @@ theorem EnvRead.project_initial_loan
     {pre : Path} {v : Value} {source projected target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hv : SharedSubtypeVT D Δ Γ v source)
-    (hl : source.AllValidLifetimes Γ) (hlc : source.ClosedIn [])
+    (hl : source.AllValidLifetimes Γ)
     (hp : BC.InitialLoanPath Γ source projected)
     (hs : BC.SharedSubtype D Δ.toBC Γ source target) :
     BC.SharedSubtype D Δ.toBC Γ projected target := by
   have hw : source.WellFormed D Δ.toBC :=
-    BC.Value.WellFormedL.toWF
-      (hv.wellFormed hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr)) hlc
+    hv.wellFormedWF hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr)
   have hc : BC.AccessCoherent D Δ.toBC Γ source := hwf.accessCoherent hacyc hr hv
   exact hp.project_coherent_view hw hl hc hs
 

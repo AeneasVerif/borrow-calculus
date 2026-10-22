@@ -84,7 +84,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .ifThenElse) rfl)
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih h
+    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp _ hi ih h
     subst v; subst v'
     have hc : c'.ReadProperty (rootLinked D Δ Γ Ω) := ih (h.child (e := .deref) rfl)
     have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
@@ -196,7 +196,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
+      hv hv' hshape hshape' hlenT hc _ ht hlen hs hf ih h
     subst v; subst v'
     apply Value.ReadProperty.of_children trivial
     intro e c he

@@ -296,7 +296,7 @@ theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, -, hn, hfields⟩, hvalues, hargs⟩ := h
   obtain ⟨hlen, hcompat, htyped⟩ := hfields _ rfl
   have ha : ((αs.getD (List.replicate T_d.lifetimes.length none)).map
       BC.LftVar.ofOpt).length = T_d.lifetimes.length := by
@@ -332,7 +332,7 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, -, hn, hfields⟩, hvalues, hargs⟩ := h
   obtain ⟨hlen, hcompat⟩ := hfields _ rfl
   have ha : ((αs.getD (List.replicate T_d.lifetimes.length none)).map
       BC.LftVar.ofOpt).length = T_d.lifetimes.length := by

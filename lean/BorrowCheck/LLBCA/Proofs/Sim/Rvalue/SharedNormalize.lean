@@ -181,13 +181,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   intro Γ Ω V p v π β τ hwf hacyc hVsub hVcard hpl hrel hal hβlive hzr
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
-  | resLoan hv ha hb hp hc hm hs ih =>
+  | resLoan hv ha hb hp _ hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
       rw [← htarget] at hs
       exact (hs.resLoan_future_not_liveShrBorrow hnotDead hβlive).elim
-  | resBorrow hv ha hb hm hf hs =>
+  | resBorrow hv ha hb hm hf _ hs =>
       have he := hs.toShape
       rw [← htarget] at he
       simp only [BC.Value.shape] at he

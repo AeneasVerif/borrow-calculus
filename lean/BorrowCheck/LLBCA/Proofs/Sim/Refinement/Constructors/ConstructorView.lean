@@ -99,7 +99,9 @@ theorem Access.write_shared_refinement
           cases hPi
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs',
+          -- GAMMA-TODO(R3-view-wf): SharedSubtype-MutableBorrow requires its target's promised
+          -- type to be `well_formed`; this lemma carries no well-formedness of `source`.
+          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
@@ -160,7 +162,8 @@ theorem Access.write_shared_refinement
           cases hPi
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs' (.refl rfl),
+          -- GAMMA-TODO(R3-view-wf): as above (SharedSubtype-ReservedLoan).
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry hs' (.refl rfl),
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
                 hsource.unfoldStep.2.2.2.2⟩⟩
@@ -199,7 +202,10 @@ theorem Access.write_shared_refinement
           have hal := live_get hsource.unfoldStep i hi
           rw [hvalue] at hal
           obtain ⟨hs', hl'⟩ := ih hs hl hw hal
-          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set hget hs'),
+          -- GAMMA-TODO(R3-view-wf): SharedSubtype-Cons requires the (unchanged) annotations to
+          -- be `well_formed`.
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+            (shared_set hget hs'),
             BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
@@ -217,10 +223,13 @@ theorem Access.write_constructor_refinement
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hlenα : αs.length = T_d.lifetimes.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
-    (hl : source.AllValidLifetimes Γ) :
+    (hl : source.AllValidLifetimes Γ)
+    (hcs : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ)
+    (hwfτ : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
   ha.write_shared_refinement
-    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
+    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hcs hwfτ hc rfl rfl
       (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
     (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
       (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT

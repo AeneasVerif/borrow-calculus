@@ -129,7 +129,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -244,7 +244,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
   hinv.toReorgInvariantOf hgroup
     (Endable.endableOrNoHard (Env.SimInvariant.endable_of_toBC

@@ -64,10 +64,14 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   have hwf : Env.WellFormedAndLive D Δ Γ Ω' := by
     simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
   obtain ⟨η, hc, hv, hs⟩ := SharedSubtypeVT.source_constructor_pullback
-    hwf hi.borrowDepAcyclic hr' hw hl hlb ((hb.closed_iff hwf.declsWf).mp hw.closed) hb hctor
+    hwf hi.borrowDepAcyclic hr' hl hlb ((hb.closed_iff hwf.declsWf).mp hw.closed) hb hctor
     hold₀ hnew
-  obtain ⟨hlife, hfrozen⟩ := hc.initial_supportRec hwf.declsWf hw
-  exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hw, .transRule hs ht, hlife, hfrozen, hc⟩
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hwF : initial.WellFormed D Δ.toBC :=
+    hold.wellFormedWF hwfΩ.declsWf (Env.wellFormed_read_at hwfΩ.bindingsWf hr hwfΩ.declsWf)
+  obtain ⟨hlife, hfrozen⟩ := hc.initial_supportRec hwf.declsWf hwF
+  exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hwF, .transRule hs ht, hlife, hfrozen, hc⟩
 
 theorem MatchPreparation.read_resLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -110,7 +114,7 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hbelow : BC.SharedSubtype D Δ.toBC Γ η current)
     (htarget : BC.SharedSubtype D Δ.toBC Γ η target)
     (hα : BC.LftGe Γ (some a) a') (hβ : BC.LftLe Γ b b')
-    (hp : BC.Compat D promise promise')
+    (hp : BC.Compat D promise promise') (hwp' : promise'.WellFormed D Δ.toBC)
     (hf : BC.SharedSubtype D Δ.toBC Γ future future')
     (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
@@ -128,8 +132,10 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hvF := BC.Value.WellFormed.resLoan_iff.mp
+    (hview.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf))
   obtain ⟨view, hm, hα₀, hβ₀, hp₀, hc₀, hf₀⟩ :=
-    hview.pending_current hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr)
+    hview.pending_current hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
       (hwf.allLive_of_envRead hr) ha
   obtain ⟨w', xs, hr'⟩ := hprep.preparation.read_resLoan hr
   cases (hr'.append (.resLoan rfl rfl (.base rfl rfl))).det hwread
@@ -138,11 +144,11 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     · rw [hv]
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hv)
-  refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm'
-      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf₀),
+  refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hvF.2.2.1 hnew hm'
+      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hvF.2.2.1 (.refl rfl) hf₀),
     .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl rfl) (.refl rfl)
-      (.refl rfl) hbelow (.refl rfl),
-    .resLoan (α := some a) (β := b) rfl rfl hα hβ hp htarget hf, ?_, ?_,
+      (.refl rfl) hvF.2.2.1 hbelow (.refl rfl),
+    .resLoan (α := some a) (β := b) rfl rfl hα hβ hp hwp' htarget hf, ?_, ?_,
     hprep.refinement.preserves hinv, hprep.toBC_eq⟩
   · intro Ξ h
     exact (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, hl Ξ h.unfoldStep.2.2.2.1, h.unfoldStep.2.2.2.2⟩)
@@ -200,7 +206,7 @@ theorem EnvRead.prepare_pending_current_constructor
   subst out
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   have hvl := hwf.allLive_of_envRead hr
   obtain ⟨view, hm, hα₀, hβ₀, hp₀, hc₀, hf₀⟩ :=
     hview.pending_current hwf.declsWf hvw hvl (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
@@ -224,8 +230,8 @@ theorem EnvRead.prepare_pending_current_constructor
     Call.prepare_shared_constructor_supported hinv hpc hrchild hT hc₀
   have hwc := hc₀.wellFormed hwf.declsWf hvw.2.2.2.1
   obtain ⟨hbelow, htarget, hlife⟩ :=
-    hcurrent.constructor_common_refinement_of_subtype hwf.declsWf hT hc hwc
-      (hc₀.closed hwf.declsWf hvw.2.2.2.1)
+    hcurrent.constructor_common_refinement_of_subtype hwf.declsWf hT hc
+      (hc₀.wellFormedWF hwf.declsWf hvw.2.2.2.1)
   have hstep : BC.CurrentConstructorStep D Γ
       (.resLoan (some a) promise (.adt T αs τs) b future)
       (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) :=
@@ -239,7 +245,9 @@ theorem EnvRead.prepare_pending_current_constructor
   rw [← coeLft_eq_map αs] at hbelow hlife
   obtain ⟨xs, hlift⟩ := hprep.lift_pending_current hinv hr hview
     (BC.LftLiveOptV_free.mp hli.unfoldStep.1) hr' hnew
-    hbelow htarget hα hβ hpromise hfuture hlife
+    hbelow htarget hα hβ hpromise
+    (BC.Value.WellFormed.resLoan_iff.mp (hsub.wf_fwd hwf.declsWf (hview.wellFormedWF hwf.declsWf hvw))).2.2.1
+    hfuture hlife
       (fun Ξ h => by
         rw [coeLft_eq_map] at h
         exact h.constructor hwf.declsWf hT hc hwc)

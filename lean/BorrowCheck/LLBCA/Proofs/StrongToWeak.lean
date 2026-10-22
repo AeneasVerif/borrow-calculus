@@ -94,8 +94,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         hpin.wf_fwd hD hf, hp, strong_sequence_weak hD hs hp hts⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hshape, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hcall, hn, hf⟩, hvs, hh⟩ := h
+      refine ⟨⟨Td, hd, hshape, hα, ht, hcall, hn, ?_⟩, hvs.weak hD, hh⟩
       dsimp only
       intro fields he
       have hfields := hf fields he

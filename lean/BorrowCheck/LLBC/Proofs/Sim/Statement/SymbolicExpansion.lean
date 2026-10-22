@@ -232,11 +232,15 @@ private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         t.WellFormed D Δ.toBC ∧ BC.Compat D (τ.expandFn s b) t) ∧
     BC.Compat D (latestFuture τ ts)
       (latestFuture (τ.expandFn s b) (ts.map (BC.Value.expandFn s b))) := by
-  have hL := repr_futures hD (metadata_compat s b τ hw.1.toV).symm (by
+  have hL := repr_futures (metadata_compat s b τ hw.1.toV).symm (by
       intro t ht
       obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
       exact (metadata_compat s b τ hw.1.toV).trans
         ((hw.2 t₀ ht₀).2.trans (metadata_compat s b t₀ ((hw.2 t₀ ht₀).1).toV).symm))
+    (wellFormed_expand hD s b hw.1) (by
+      intro t ht
+      obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
+      exact wellFormed_expand hD s b (hw.2 t₀ ht₀).1)
     hw
   refine ⟨⟨wellFormed_expand hD s b hw.1, fun t ht => ⟨?_, (hL.1.2 t ht).2⟩⟩, hL.2⟩
   obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
@@ -250,11 +254,13 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hargs : ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i])
     (hchildren : Values.WeakWellFormed D Δ ws)
     (hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC))
-    (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC) :
+    (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC)
+    (hcall' : ∀ j (hj : j < ts.length) (hj' : j < ts'.length),
+      ts[j].Callable D Δ.toBC → ts'[j].Callable D Δ.toBC) :
     (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ ∧
       BC.Compat D (Value.adt T n cons αs ts vs).toBC
         (Value.adt T n cons αs ts' ws).toBC := by
-  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩ := hw
+  obtain ⟨⟨Td, hd, hshape, hα, ht, hcA, hn, hf⟩, hvs, hargsWf⟩ := hw
   have hchoose : (αs.getD (List.replicate Td.lifetimes.length none)).length =
       Td.lifetimes.length := by
     cases αs with
@@ -279,7 +285,9 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hs := hheader.toShape
     simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
   have hnew : (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ := by
-    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW'⟩
+    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht,
+      fun hc j hj hcj => hcall' j (by omega) hj (hcA hc j (by omega) hcj), hn, ?_⟩,
+      hchildren, hargsW'⟩
     dsimp only
     intro fields he
     subst fields
@@ -301,7 +309,7 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [List.get_eq_getElem, List.getElem_map] at hchild
     exact hchild.symm.trans ((hf i hiv hif').trans hfield)
   have hold : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ :=
-    ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
+    ⟨⟨Td, hd, hshape, hα, ht, hcA, hn, hf⟩, hvs, hargsWf⟩
   exact ⟨hnew, (repr_adt_fold hd hold).trans (hheader.trans (repr_adt_fold hd hnew).symm)⟩
 
 mutual
@@ -530,16 +538,19 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       cases cons with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
-          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_
+          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_ ?_
           · intro i hi
             simp only [List.getElem_map]
             exact (metadata_compat s b _ (((hw.2.2 _ (List.getElem_mem hi)))).toV).symm
           · intro τ hτ
             obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
             exact wellFormed_expand hD s b (hw.2.2 τ₀ h₀)
+          · intro j hj hj' h
+            simpa only [List.getElem_map] using h.expandFn s b
       | true =>
           simp only [↓reduceIte]
           exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2
+            (fun _ _ _ h => h)
   | bot ov τ =>
       cases ov with
       | none =>

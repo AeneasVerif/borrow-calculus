@@ -297,3 +297,13 @@ $
     Gamma_1 tack.r #ldead($gamma'^?$)}.
 $
 We write $#laddlivev($Gamma$, $#ov($beta$)$) ::= #lextend($Gamma$, $#ov($beta$)$, ${}$)$.
+
+*Replacing the dead lifetimes:* $#preplacedead($Gamma$, $gamma$, $tau$)$ replaces by $gamma$
+every optional lifetime of $tau$ that is dead in $Gamma$, including in the
+lifetime constraints of function pointers. That is, we define $#preplacedead($Gamma$, $gamma$, $dot$)$
+on optional lifetimes:
+$
+  #preplacedead($Gamma$, $gamma$, $alpha^?$) ::= #kw("if") thin
+    Gamma tack.r #ldead($alpha^?$) thin #kw("then") thin gamma thin #kw("else") thin alpha^?
+$
+and we lift this function to types.

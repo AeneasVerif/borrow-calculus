@@ -248,7 +248,7 @@ theorem callee_sourceTransport
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcallτ : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC Γ)
+      τ.Callable D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
   have hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ := fun τ hτ => (hlLive τ hτ).allValid
@@ -274,6 +274,7 @@ theorem callee_sourceTransport
     change a ∈ f_d.typeVars at ha
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
+  have hcallv := callee_type_variable_callableShape hσty hcallτ
   have hsourceLive (Ξ : BC.LftCtx)
       (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) :
       ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α :=
@@ -282,7 +283,7 @@ theorem callee_sourceTransport
     liftContext_source_morphism hσlft hfresh (hsourceLive Ξ hs)
   have hwv (τ : BC.Value) (hτ : τ.WellFormed D f_d.tyVarCtx) :
       (τ.subst σ).WellFormed D Δ.toBC :=
-    callee_wellFormed_subst hD hwf.2.1 hlenτ.symm hσty hw hτ
+    callee_wellFormed_subst hD hwf.2.1 hlenτ.symm hσty hw hcallτ hτ
   have hlv (Ξ : BC.LftCtx) (τ : BC.Value) (hτ : τ.AllValidLifetimes Ξ) :
       (τ.subst σ).AllValidLifetimes (liftContext Γ Ξ σ.applyLft) :=
     callee_allValid_subst hσty hfallback hcl hl hτ
@@ -300,17 +301,18 @@ theorem callee_sourceTransport
       (fun υ υ' hc => callee_copy_subst hc) he hwΩ
   have hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      τ.WellFormed D f_d.tyVarCtx → BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
+      τ.WellFormedLayout D f_d.tyVarCtx → BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
       BC.Forgettable D Δ.toBC (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ) := by
     intro Ξ τ inside hs ha hf'
     simpa only [Finset.image_empty] using
       forgettable_subst hD f_d.typeVars.toFinset (hm Ξ hs) (type_variable_forget_support f_d)
+        (type_variable_names_support f_d)
         (callee_type_variable_forgettable hD hσty hw hl hf
           (fun _ hc => liftContext_caller_constraint hc))
-        (callee_type_variable_wellFormed hσty hw) htypes ha hf'
-  have hcallHook : ∀ (Ξ : BC.LftCtx) (a : BC.Value), a.Callable D f_d.tyVarCtx Ξ →
-      (a.subst σ).Callable D Δ.toBC (liftContext Γ Ξ σ.applyLft) := by
-    intro Ξ a ha
+        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha hf'
+  have hcallHook : ∀ (a : BC.Value), a.Callable D f_d.tyVarCtx →
+      (a.subst σ).Callable D Δ.toBC := by
+    intro a ha
     exact callee_callable_subst hσty hcl hcallτ ha
   have hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -327,13 +329,13 @@ theorem callee_sourceTransport
       (fun υ υ' hc => callee_copy_subst hc)
       (fun υ υ' hu hss =>
         sharedSubtype_subst hD f_d.typeVars.toFinset (hm Ξ hs)
-          (type_variable_forget_support f_d)
+          (type_variable_forget_support f_d) (type_variable_names_support f_d)
           (callee_type_variable_forgettable hD hσty hw hl hf
             (fun _ hc => liftContext_caller_constraint hc))
-          (callee_type_variable_wellFormed hσty hw) htypes hu hss)
+          (callee_type_variable_wellFormed hσty hw) htypes hcallv hu hss)
       ((liftContext Γ Ξ σ.applyLft).live ∪ BC.Values.allLifetimes τs)
       (fun a => (hZτ a).trans Finset.subset_union_right) ?_
-      (fun a ha hc => hcallHook Ξ a hc) he hwΩ
+      (fun a ha hc => hcallHook a hc) he hwΩ
     intro Ξ₁ βs C g a hβ hmor ha hfa
     have hvars : ∀ x, BC.TyVarForget f_d.tyVarCtx x →
         BC.Forgettable D Δ.toBC ((liftContext Γ Ξ σ.applyLft).extend βs C) ∅ false
@@ -348,8 +350,8 @@ theorem callee_sourceTransport
       simp
     simpa only [Finset.image_empty] using
       forgettable_subst (σ := ⟨g, σ.ty⟩) hD f_d.typeVars.toFinset hmor
-        (type_variable_forget_support f_d) hvars
-        (callee_type_variable_wellFormed hσty hw) htypes ha hfa
+        (type_variable_forget_support f_d) (type_variable_names_support f_d) hvars
+        (callee_type_variable_wellFormed hσty hw) htypes hcallv ha.toLayout hfa
   have hcall : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (g : String)
       (βs : List Lifetime) (υs : List BC.Value) (ops : List BC.Operand) (Out : Set BC.Outcome),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -370,11 +372,11 @@ theorem callee_sourceTransport
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
         callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
-          hw hl hf ha.toWF hsub
+          hw hl hf hcallτ ha.toLayout hsub
     · intro a inside ha hf'
-      exact hforget Ξ a inside hs ha.toWF hf'
+      exact hforget Ξ a inside hs ha.toLayout hf'
     · intro a ha
-      exact hcallHook Ξ a ha
+      exact hcallHook a ha
   have hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (o : BC.Operand)
       (βs : List Lifetime) (ops : List BC.Operand) (Out : Set BC.Outcome),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -390,15 +392,16 @@ theorem callee_sourceTransport
     apply evalCallPtr_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)) hcl
       hwv (fun υ hu => callee_moveable_subst hσty hmove hu)
-      (fun υ υ' hc => callee_copy_subst hc) ?_ ?_ ?_ he hwΩ
+      (fun υ υ' hc => callee_copy_subst hc) ?_ ?_ ?_
+      (fun υ hu => callee_allLive_subst hσty hfallback hcl hlLive hu) he hwΩ
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
         callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
-          hw hl hf ha.toWF hsub
+          hw hl hf hcallτ ha.toLayout hsub
     · intro a inside ha hf'
-      exact hforget Ξ a inside hs ha.toWF hf'
+      exact hforget Ξ a inside hs ha.toLayout hf'
     · intro a ha
-      exact hcallHook Ξ a ha
+      exact hcallHook a ha
   have hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
@@ -406,11 +409,11 @@ theorem callee_sourceTransport
       BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω') := by
     intro Ξ Ω Ω' hs hwΩ he
     exact envSubtype_subst hD f_d.typeVars.toFinset (hm Ξ hs)
-      (type_variable_forget_support f_d)
+      (type_variable_forget_support f_d) (type_variable_names_support f_d)
       (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc))
-      (callee_type_variable_wellFormed hσty hw) htypes
-      (fun p hp => (hwΩ p hp).toWF) he
+      (callee_type_variable_wellFormed hσty hw) htypes hcallv
+      (fun p hp => (hwΩ p hp).toLayout) he
   have hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
       (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
     intro Ξ Ξ' hs he
@@ -543,7 +546,7 @@ theorem callee_sourceTransport
           (liftContext Γ Ξ₁ σ.applyLft)
           (instantiateEnvWithSymbols ν σ (E'.substSymbols ρ)) :=
       callee_reorg_instantiateRenamed ν ρ η hη hρ.1 havoid hD hwv
-        hσlft hσty hfallback hfresh hs₀ hw hl heargs hf hwE hE
+        hσlft hσty hfallback hfresh hs₀ hw hl heargs hf hcallτ hwE hE
     have hsubMapped (Ξ₀ : BC.LftCtx) (E E' : BC.Env)
         (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
         (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -565,7 +568,7 @@ theorem callee_sourceTransport
       (fun Ξ₀ hs₀ α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
       (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => hrv Ξ₀ E E' rv τ hs₀ hwE hE)
       hrawCall hrawCallPtr
-      (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toWF hf')
+      (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toLayout hf')
       hreorgMapped hsubMapped hle hvalidMapped
     have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
     obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbols ρ)
@@ -594,7 +597,7 @@ theorem callee_sourceTransport
   · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hc' hwa hr
     obtain ⟨ρ, hρ, hchecking, hinst, hp⟩ :=
       callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
-        hw hl hf hν hprepared hs hwΩ he
+        hw hl hf hcallτ hν hprepared hs hwΩ he
     have hfix : Ω.substSymbols ρ = Ω := by
       calc
         Ω.substSymbols ρ = Ω.substSymbols id :=
@@ -605,7 +608,7 @@ theorem callee_sourceTransport
     refine ⟨ρ, hρ, hchecking, hr.subtype_leftV hD (fun p hp => (hwa p hp).toL) ?_ hinst, hp⟩
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hD hwv (hwΩ q hq)
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)
@@ -615,7 +618,7 @@ theorem callee_sourceTransport
     simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
       callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
-        hw hl heargs hf hν₀ himport hprepared hwΩ he
+        hw hl heargs hf hcallτ hν₀ himport hprepared hwΩ he
     have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
       intro a s hs
       by_cases ha : a ∈ f_d.typeVars
@@ -643,7 +646,7 @@ theorem callee_sourceTransport
       exact hb
     obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
       callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
-        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
+        hcallτ hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
     rw [hconj] at hlayout
     exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
       hs', hwΩ', hprepared'⟩

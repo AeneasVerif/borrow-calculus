@@ -89,7 +89,7 @@ theorem EnvWrite.refine_cyclicBase_raw
             exact hread
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1.toV)
+          (hcf.subtypeRec hwf.declsWf (hroot.read_at hread hwf.declsWf).2.2.2.2.2.2.1)
       have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
@@ -166,7 +166,7 @@ theorem EnvWrite.refine_cyclicBase
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
-  have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   obtain ⟨hnewwf, hback, hfrozen, hlive⟩ := cyclicResBorrow_refine_local hwf.declsWf hlocal hcf
   have hall (Ξ : BC.LftCtx) {A : BC.LftSet}
       (h : (Value.cyclicResBorrow ℓ A b₀ β future₀ future old suffix).AllValidLifetimes Ξ) :
@@ -201,7 +201,7 @@ theorem EnvWrite.refine_cyclicBase
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1.toV)
+          (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
@@ -298,7 +298,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
     exact hp.1
-  have hcurrentW := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
+  have hcurrentW := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
   have hparity : Ω.CyclicResPairsUnderVar :=
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
   have hnewFrozen (Ξ : BC.LftCtx)
@@ -310,7 +310,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
   have hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ := by
     intro b hb P name payload hread
-    obtain ⟨τ, hτ, hc, ht, hf, hτwf, hforget⟩ := (hwf.bindingsWf b hb).read_at hread
+    obtain ⟨τ, hτ, hc, ht, hf, hτwf, hforget⟩ := (hwf.bindingsWf b hb).read_at hread hwf.declsWf
     exact hf
   have hpayloads : ∀ Ξ,
       (∀ b ∈ Ω.bindings, ∀ {P name payload},
@@ -373,7 +373,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs
       have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
-        (hnewFrozen Γ hvars) hroot
+        (hcurrentW.weak hwf.declsWf).toBCWF (hnewFrozen Γ hvars) hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := hall Γ (hwf.allLive_of_envRead hrootRead)
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by

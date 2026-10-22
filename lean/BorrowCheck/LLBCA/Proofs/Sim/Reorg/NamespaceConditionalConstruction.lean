@@ -41,18 +41,21 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | bot hs ht hc
   | adt hs ht hD hn hl hm hi ih
   | cons hs ht hn hc hm hi ih
-  | consAdt hs ht hD hα hn hc hi hf hm hr ihr | fnPtr hs ht =>
+  | consAdt hs ht hD hα hn hc hi hf hm hr ihr =>
       subst ht
+      cases hw
+  | fnPtr _ _ _ _ _ _ ht =>
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes ht
       cases hw
   | mutLoan hs ht hl hi ih
   | shrLoan hs ht hi ih =>
       subst hs; subst ht
       exact ih hw
-  | resLoan hs ht ha hb hc hi hf ihi ihf =>
+  | resLoan hs ht ha hb hc _ hi hf ihi ihf =>
       subst hs; subst ht
       exact ihf hw
   | resLoanActivate hs ht hd hp hf
-  | resLoanDeadRight hs ht hd hp hf =>
+  | resLoanDeadRight hs ht hd hp hf _ _ =>
       subst hs; subst ht
       exact hw
   | mutLoanDeadLeft hs ht hd hi ih
@@ -63,7 +66,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | shrLoanRight hs ht hi ih =>
       subst hs; subst ht
       exact ih hw
-  | adtStruct hs ht hd hn hf hi ih =>
+  | adtStruct hs ht hd hn hf hi ih _ _ _ =>
       subst ht
       cases hw
   | symbolicElim hs ht =>
@@ -181,7 +184,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst heq
       exact (sharedView_not_copyable hwf hclosed hacyc hread hm hi
         (.symbolic rfl) (.symbolic rfl)).elim
-  | resBorrow hs ha hb hm hc hi =>
+  | resBorrow hs ha hb hm hc _ hi =>
       subst hs
       subst heq
       have hall := hwf.allLive_of_envRead hread
@@ -189,7 +192,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
         fun hd => (BC.LftDead.leDead hd ha).not_live hall.1
       exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hi).copy
         (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
-  | resLoan hs ha hb hc hi hm hj ih =>
+  | resLoan hs ha hb hc _ hi hm hj ih =>
       subst hs
       subst heq
       have hall := hwf.allLive_of_envRead hread

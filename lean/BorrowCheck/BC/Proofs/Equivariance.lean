@@ -62,15 +62,6 @@ theorem Fresh.exists_perm {n : Nat} {βs βs' : List Lifetime} {X : Finset Lifet
     simp only [Equiv.trans_apply]
     rw [Lifetime.swapList_fix hxβ hxγ, Lifetime.swapList_fix hxγ hxβ']
 
-/-- Renaming a function pointer keeps a fresh choice of opening lifetimes fresh. -/
-theorem Fresh.substLifetimes_fnPtr (ρ : Equiv.Perm Lifetime) {Γ : LftCtx} {n : Nat}
-    {βs : List Lifetime} {τ : Value}
-    (h : Fresh n βs (Γ.lifetimes ∪ τ.allLifetimes)) :
-    Fresh n (βs.map ρ) ((Γ.substLifetimes ρ).lifetimes ∪ (τ.substLifetimes ρ).allLifetimes) := by
-  have := h.substLifetimes ρ
-  rwa [Finset.image_union, ← LftCtx.lifetimes_substLifetimes,
-    ← Value.allLifetimes_substLifetimes] at this
-
 /-- A permutation fixing the lifetimes of a context and of a value leaves them
     unchanged. -/
 theorem substLifetimes_eq_self_of_fix {ρ : Equiv.Perm Lifetime} {Γ : LftCtx} {τ : Value}
@@ -353,62 +344,6 @@ theorem Value.noLifetimeFor.substLifetimes :
       exact hfr.substLifetimes_fnPtr ρ
     · rw [← LftVarConstraint.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
       exact LftVarConstraint.forall_substLifetimes ρ (fun _ h => hα h) hC
-    · have hi' : i < τs.length := by simpa using hi
-      rw [List.getElem_map, ← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ihs i hi'
-    · rw [← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ih
-
-/-! ### `callable` -/
-
-/-- Callability is invariant under renaming along a permutation, for a liveness
-    predicate invariant under renaming. -/
-theorem Value.CallableAt.substLifetimes {D : DeclCtx} {Δ : TyVarCtx}
-    {live : LftCtx → Option Lifetime → Prop}
-    (hl : ∀ Γ α, live Γ α → live (Γ.substLifetimes ρ) (α.map ρ)) :
-    ∀ (τ : Value) {Γ : LftCtx}, τ.CallableAt D Δ (live := live) Γ →
-      (τ.substLifetimes ρ).CallableAt D Δ (live := live) (Γ.substLifetimes ρ) := by
-  intro τ Γ h
-  induction h with
-  | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
-  | var heq hv => subst heq; simp only [Value.substLifetimes]; exact .var rfl hv
-  | tuple heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .tuple rfl (fun i hi => by
-      simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | @mutBorrow Γ v α τ_p τ_c heq hlv _ _ ihp ihc =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutBorrow rfl (hl Γ α hlv) ihp ihc
-  | @shrBorrow Γ v α τ heq hlv _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrBorrow rfl (hl Γ α hlv) ih
-  | box heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .box rfl ih
-  | @adt Γ v T T_d αs τs heq hd hc hαs _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    exact .adt rfl hd hc
-      (fun i hi => by
-        rw [List.getElem_map]
-        exact hl Γ _ (hαs i (by simpa using hi)))
-      (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .cons rfl (fun k hk => by
-      simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | @fnPtr Γ v n C τs τ βs heq hfr _ _ ihs ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun i hi => ?_) ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
     · have hi' : i < τs.length := by simpa using hi
       rw [List.getElem_map, ← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
       exact ihs i hi'
@@ -875,32 +810,34 @@ theorem Value.noLifetimeFor.fnPtr_forall {Γ : LftCtx} {n : Nat}
     rwa [(fnPtr_fresh_swap_open hβ hΓ hτρ).1, (fnPtr_fresh_swap_open hβ hΓ hτρ).2] at this
 
 /-- Callability of a function pointer holds at every fresh choice of opening
-    lifetimes, for a liveness predicate invariant under renaming. -/
-theorem Value.CallableAt.fnPtr_forall {D : DeclCtx} {Δ : TyVarCtx}
-    {live : LftCtx → Option Lifetime → Prop}
-    (hl : ∀ (ρ : Equiv.Perm Lifetime) Γ α, live Γ α →
-      live (Γ.substLifetimes ρ) (α.map ρ))
-    {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value}
-    (h : (Value.fnPtr n C τs τ).CallableAt D Δ (live := live) Γ) {βs' : List Lifetime}
-    (hfr' : Fresh n βs' (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes)) :
-    (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).CallableAt D Δ (live := live) (Γ.addLives βs')) ∧
-      (τ.openBody (βs'.map some)).CallableAt D Δ (live := live) (Γ.addLives βs') := by
+    lifetimes. -/
+theorem Value.Callable.fnPtr_forall {D : DeclCtx} {Δ : TyVarCtx}
+    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value}
+    (h : (Value.fnPtr n C τs τ).Callable D Δ) {βs' : List Lifetime}
+    (hfr' : Fresh n βs' (Value.fnPtr n C τs τ).allLifetimes) :
+    (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).Callable D Δ) ∧
+      (τ.openBody (βs'.map some)).Callable D Δ := by
   obtain ⟨βs, hfr, hτs, hτ⟩ : ∃ βs : List Lifetime,
-      Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
-      (∀ k (hk : k < τs.length),
-        Value.CallableAt D Δ (live := live) (Γ.addLives βs) (τs[k].openBody (βs.map some))) ∧
-      Value.CallableAt D Δ (live := live) (Γ.addLives βs) (τ.openBody (βs.map some)) := by
+      Fresh n βs (Value.fnPtr n C τs τ).allLifetimes ∧
+      (∀ k (hk : k < τs.length), Value.Callable D Δ (τs[k].openBody (βs.map some))) ∧
+      Value.Callable D Δ (τ.openBody (βs.map some)) := by
     cases h with
     | fnPtr heq hfr hτs hτ => cases heq; exact ⟨_, hfr, hτs, hτ⟩
     | _ => cases ‹_ = _›
-  obtain ⟨ρ, hβ, hΓ, -, hτsρ, hτρ⟩ := fnPtr_fresh_swap hfr hfr'
+  obtain ⟨ρ, hβ, hfix⟩ := hfr.exists_perm hfr'
+  obtain ⟨-, hτsl, hτl⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
+    (τ := τ)
+  have hopen : ∀ x : Value, (∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C τs τ).allLifetimes) →
+      (x.openBody (βs.map some)).substLifetimes ρ = x.openBody (βs'.map some) := by
+    intro x hx
+    rw [Value.substLifetimes_openBody, Value.substLifetimes_eq_self fun a ha => hfix a (hx a ha),
+      hβ]
   refine ⟨fun τ' hτ' => ?_, ?_⟩
   · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ'
-    have := Value.CallableAt.substLifetimes ρ (hl ρ) _ (hτs k hk)
-    rwa [(fnPtr_fresh_swap_open hβ hΓ (hτsρ _ hτ')).1,
-      (fnPtr_fresh_swap_open hβ hΓ (hτsρ _ hτ')).2] at this
-  · have := Value.CallableAt.substLifetimes ρ (hl ρ) _ hτ
-    rwa [(fnPtr_fresh_swap_open hβ hΓ hτρ).1, (fnPtr_fresh_swap_open hβ hΓ hτρ).2] at this
+    have := Value.Callable.substLifetimes ρ _ (hτs k hk)
+    rwa [hopen _ (hτsl _ hτ')] at this
+  · have := Value.Callable.substLifetimes ρ _ hτ
+    rwa [hopen _ hτl] at this
 
 
 end BorrowCheck.BC

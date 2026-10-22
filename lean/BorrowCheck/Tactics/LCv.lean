@@ -43,6 +43,7 @@ private def lcvBundles : List (Name × List Name) :=
     (`BorrowCheck.BC.SubstHdrT, [`BorrowCheck.BC.SubstHdrT.shared]),
     (`BorrowCheck.BC.SubstHdr, [`BorrowCheck.BC.SubstHdr.wf]),
     (`BorrowCheck.BC.SubstHdrD, [`BorrowCheck.BC.SubstHdrD.wf]),
+    (`BorrowCheck.BC.SubstWfOkC, [`BorrowCheck.BC.SubstWfOkC.toSubstWfOk]),
     (`BorrowCheck.BC.SubstWfOk,
       [`BorrowCheck.BC.SubstWfOk.closedArgs, `BorrowCheck.BC.SubstWfOk.closedArgs']),
     (`BorrowCheck.BC.Value.WellFormedV, [`BorrowCheck.BC.Value.WellFormedV.closed]),

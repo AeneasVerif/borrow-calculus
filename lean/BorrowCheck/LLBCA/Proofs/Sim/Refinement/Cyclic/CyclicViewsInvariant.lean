@@ -181,9 +181,9 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨vis', d, rfl, -, hd⟩ := hloan.invert
-    have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf
+    have hwout₀ := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf
       (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
-    have hwout₁ := Env.wellFormed_read_at hbindings
+    have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π_l, vis', β, d, hl', hle,
       hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩

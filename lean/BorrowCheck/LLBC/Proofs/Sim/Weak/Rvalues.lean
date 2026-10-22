@@ -15,12 +15,12 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (Env.consAnon v Ω').ClosedCycles := by
   cases h with
   | op hrv hop => exact hop.closed_preserves hc
-  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid hwP hβ hα hfresh hw hv =>
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw Value.ClosedCycles.mutLoan hn).consAnon
         (Value.ClosedCycles.mutBorrow hv)
-  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv =>
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.resLoan hv) hn).consAnon Value.ClosedCycles.resBorrow
@@ -51,7 +51,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       have hheld := hop.closed_preserves hc
       exact hheld.tail_consAnon.consAnon hheld.head_consAnon.box
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv; subst hΩ
       refine hc.consAnon (Value.ClosedCycles.of_children trivial ?_)
       intro e w hch
@@ -65,9 +65,11 @@ theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {f : String} {f_d : BC.FunDecl} {κs : List BC.LftVar} {τs : List BC.Value}
     {βs : List Lifetime} (hD : D.WellFormed) (hf : D.HasFunDecl f f_d)
     (hlτ : τs.length = f_d.typeVars.length)
-    (hwτ : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hwτ : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hcallτ : ∀ τ ∈ τs, τ.Callable D Δ.toBC)
+    (hcs : (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).Callable D Δ.toBC) :
     (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC :=
-  BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwτ
+  BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwτ hcallτ hcs
 
 theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
@@ -78,13 +80,11 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hb := hs.bindingsWf
   cases h with
   | op hrv hop => exact hop.weak_bindings_preserves hD hΔ hb
-  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid hwP hβ hα hfresh hw hv =>
       rename_i p vc tp π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
-      have htp : tp.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(hcompat.closed_iff hD).mpr hvc.toBC_closed,
-          (BC.Compat.wellFormedL_iff hD hcompat).mpr hvc.toBC⟩
+      have htp : tp.WellFormed D Δ.toBC := hwP
       have hnew : (Value.mutLoan true ℓ α α tp []).WeakWellFormed D Δ :=
         ⟨htp, by simp⟩
       have hcomp : BC.Compat D vc.toBC (Value.mutLoan true ℓ α α tp []).toBC := by
@@ -92,16 +92,12 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         exact (BC.Compat.mutLoan (α := some α) rfl hcompat).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
       exact ⟨hcompat.symm, hvc, htp, .refl rfl, htp⟩
-  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv =>
       rename_i p vc tp tf π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
-      have htp : tp.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(hpc.closed_iff hD).mpr hvc.toBC_closed,
-          (hpc.wellFormedL_iff hD).mpr hvc.toBC⟩
-      have htf : tf.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(hpf.closed_iff hD).mp htp.closed,
-          (hpf.wellFormedL_iff hD).mp htp.toL⟩
+      have htp : tp.WellFormed D Δ.toBC := hwP
+      have htf : tf.WellFormed D Δ.toBC := hwF
       have hnew : (Value.resLoan true ℓ α (some α) tp vc true β β tf []).WeakWellFormed D Δ :=
         ⟨hvc, hpc.symm, hpf, htp, htf, by simp⟩
       have hcomp : BC.Compat D vc.toBC (Value.resLoan true ℓ α (some α) tp vc true β β tf []).toBC := by
@@ -159,15 +155,16 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
   | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
-      hwτ _ _ _ _ hv hΩ =>
+      hwτ _ _ hcallτ hcallsig _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
           (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
         exact .refl rfl
       have hwfn : τ_fn.WellFormed D Δ.toBC := by
-        rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
-        exact fnPtr_sig_wellFormed hD hf hlτ hwτ
+        have hcs := hcallsig
+        rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf] at hcs ⊢
+        exact fnPtr_sig_wellFormed hD hf hlτ hwτ hcallτ hcs
       exact WeakOperands.bindings_cons hb ⟨hwτ, hwfn, _, hf,
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hwfn⟩
@@ -178,10 +175,10 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩
   cases h with
-  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
+  | mutBorrow hrv hp hc hvalid hwP hβ hα hfresh hw hv =>
       subst hv
       exact Env.freshMutable_weak hs.1 hp.read_at_output
-        (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hc hw
+        (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hc hwP hw
   | op he | resBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
   | boolNeg he | u32Add he | new he | fnPtr he => cases he
 
@@ -191,10 +188,11 @@ theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩
   cases h with
-  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv =>
       subst hv
       exact Env.freshReserved_weak hs.1 hp.read_at_output
-        (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hpc hpf hw
+        (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hpc hpf hwP hwF
+        hw
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
   | boolNeg he | u32Add he | new he | fnPtr he => cases he
 

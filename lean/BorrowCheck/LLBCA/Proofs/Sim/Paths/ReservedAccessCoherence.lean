@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
 
 @[expose] public section
 
@@ -47,6 +48,12 @@ theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Valu
   intro σ P Pi α p c' f hl hs ha hα
   exact h (σ := .box σ) (BC.Value.AllValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
 
+/- GAMMA-TODO(S21-Lworld-wf), for `mutBorrow`, `resLoan_current` and `cons_field` below:
+   re-wrapping a shared view of the child with the unchanged outer annotations uses the
+   rebuilt SharedSubtype-MutableBorrow/ReservedLoan/Cons rules, which ask those annotations
+   (promise, constructor arguments) `well_formed`; the lemmas only know the coherence of the
+   whole value. Fix: add the `well_formed` of the whole value as a hypothesis (callers carry
+   `WellFormedL`/`WellFormedV` today). -/
 theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {p c : Value}
     (h : AccessCoherent D Δ Γ (.mutBorrow (some a) p c))
@@ -54,7 +61,7 @@ theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f hlσ hs ha hα
   exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
-    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) hs)
+    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) sorry hs)
     (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -73,7 +80,7 @@ theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
   exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
-    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs
+    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry hs
       (.refl rfl))
     (.enterReservedLoan (α := some _) rfl (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
       (.inr (.inl rfl)) rfl rfl ha) hα
@@ -117,7 +124,8 @@ theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .cons T n args (vs.set i σ))
     (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
-    (.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (coherent_shared_set hi hs))
+    (.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
+      (coherent_shared_set hi hs))
     (.fieldCons (f := i) rfl (by simp [hi]) rfl rfl ha) hα
 
 end BorrowCheck.BC
@@ -132,27 +140,28 @@ private theorem no_live_reserved_empty_future
     {α : Lifetime} {p c f : BC.Value} (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f))
     (htc : (BC.Value.resLoan (some α) p c none f).Closed) : False := by
-  have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hw := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
-  have ht := hs.wellFormed hwf.declsWf hw
+  have htW := SharedSubtypeVT.wellFormedWF hwf.declsWf hw hs
   cases hs with
-  | resLoan he ha hb hp hc hm hs =>
+  | resLoan he ha hb hp hwp hc hm hs =>
       subst v
-      have hview := (hs.wellFormedL_iff hwf.declsWf ((hs.closed_iff hwf.declsWf).mpr htc)).mpr ht
-      rcases hs.resLoan_initial_casesRec hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
+      rcases hs.resLoan_initial_cases (hs.wf_bwd hwf.declsWf htW
+          ((hw.weak hwf.declsWf).resLoanView_CS hwf.declsWf hwp hc hm))
+          (BC.Value.WellFormed.resLoan_iff.mp htW).2.2.1 hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
       · exact (hd.leDead hb).not_live hv.2.2.1
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
       subst v
       exact ((hs.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
-  | resBorrow he ha hb hm hf hs =>
+  | resBorrow he ha hb hm hf _ hs =>
       exact hs.resBorrow_not_live_resLoan (b := none) hα
-  | activatedResLoan he htarget hd hp hc hi =>
+  | activatedResLoan he htarget hd hp _ hc hi =>
       injection htarget with hα'
       rw [BC.LftVar.some_free_eq_monadLift] at hα'
       subst hα'
       exact hd.not_live hα
-  | resLoanDeadRight htarget hd hp hf hi =>
+  | resLoanDeadRight htarget hd hp hf _ _ hi =>
       injection htarget with hα'
       rw [BC.LftVar.some_free_eq_monadLift] at hα'
       subst hα'
@@ -191,7 +200,7 @@ private theorem no_live_reserved_empty_future
       subst v
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
+      have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
       have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf hw.2.2.2.1.toL
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
@@ -234,7 +243,7 @@ theorem Env.WellFormedAndLive.no_live_reserved_empty_future
     (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False :=
   BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα hs
-    (hs.closed hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr))
+    (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
 theorem Env.WellFormedAndLive.accessCoherent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -243,7 +252,7 @@ theorem Env.WellFormedAndLive.accessCoherent
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
-  have hv := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hs' := SharedSubtypeVT.trans hwf.declsWf hv hs hview
   obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
     v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr

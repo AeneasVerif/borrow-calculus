@@ -335,8 +335,8 @@ theorem Value.WeakWellFormed.eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} :
       ⟨Value.WeakWellFormed.eraseCyclicSets (v := w) h.1, h.2.1, h.2.2.1.eraseCyclicSets,
         h.2.2.2⟩
   | .adt _ _ _ _ _ vs, h => by
-      obtain ⟨⟨T_d, hd, hc, hαs, hτs, hn, hfields⟩, hvs, hτ⟩ := h
-      refine ⟨⟨T_d, hd, hc, hαs, hτs, hn, ?_⟩,
+      obtain ⟨⟨T_d, hd, hc, hαs, hτs, hcall, hn, hfields⟩, hvs, hτ⟩ := h
+      refine ⟨⟨T_d, hd, hc, hαs, hτs, hcall, hn, ?_⟩,
         Values.WeakWellFormed.eraseCyclicSets (vs := vs) hvs, hτ⟩
       intro αs' τf hτf
       obtain ⟨hlen, hk⟩ := hfields τf hτf

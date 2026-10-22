@@ -18,10 +18,14 @@ namespace BorrowCheck.BC
 /-- **An ending of a type without lifetimes of the ending context is a subtyping
     equivalent of it** (it only changes layout annotations). -/
 theorem Value.EndLifetimes.subtype_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx}
-    (hD : D.WellFormed) {Ξ : LftCtx} {τ τ' : Value} (hend : τ.EndLifetimes D Ξ τ')
+    (hD : D.WellFormed) {Ξ : LftCtx} {τ τ' : Value} (hend : τ.EndLifetimes D Δ Ξ τ')
     (hno : τ.noLifetimeFor Ξ) (hw : τ.WellFormedL D Δ) (Γ : LftCtx) (Α : LftSet) :
     Subtype D Δ Γ Α τ τ' ∧ Subtype D Δ Γ Α τ' τ := by
-  /- Port gap of the open-binders port (the statement does not depend on E9): only used by
+  /- FALSE as stated since the callable change (machine-checked:
+     `Tests/GammaCallableGaps.lean`, `trivEq_inconsistent`: `P2<⊥ u32>` ends to
+     `P2<⊥ (mutLoan γ u32)>`, and Subtype-Adt needs `callable` at the marked parameter;
+     needs `WellFormedCS` instead of `WellFormedL`, cf. LayoutEq-callable).
+     Port gap of the open-binders port (the statement does not depend on E9): only used by
      the pointer-call simulation (`Sim/Call/CallPtr.lean`, B18), which is false for the
      current LLBCα rules (counterexample E9), and not reachable from the top-level simulation
      theorems; not ported (old proof through `TrivEquivalent`:

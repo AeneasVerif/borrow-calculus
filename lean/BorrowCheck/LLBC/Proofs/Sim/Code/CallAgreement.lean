@@ -74,8 +74,9 @@ theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       BC.Compat D ((τ.subst σ).subst Δ.layoutSubst)
         (τ.subst (LLBC.FunDecl.callSubst fd αs_l τs_l)) := by
   intro τ hτ
-  have ht := Call.declared_types_subst_wellFormed hD hwf hlen hσ hargs τ hτ
-  apply value_compat_of_erasure hD (hΔ.layout_type hD ht)
+  have ht := Call.declared_types_subst_wellFormedLayout hD hwf hlen hσ
+    (fun τ hτ => (hargs τ hτ).toLayout) τ hτ
+  apply value_compat_of_erasureLayout hD (hΔ.layout_typeLayout hD ht)
   apply observe_value
   intro a ha
   exact call_type_images hlen hσ hcode a

@@ -31,7 +31,7 @@ def tyDDTF (T_d : TypeDecl) (τs : List Value) (j : Nat)
 /-- Header data relating two instantiations of `T_d`, for the deep forms. -/
 structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (αs αs' : List (Option Lifetime)) (τs τs' : List Value) (G : Nat → Bool) : Prop where
-  wf : SubstWfOk D T_d Δ τs τs'
+  wf : SubstWfOkC D T_d Δ τs τs'
   lft : ∀ l (hl : l < T_d.lifetimes.length),
     LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -128,38 +128,44 @@ theorem SubstHdrD.lftAt (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' :
       (T_d.lftArg αs' (T_d.lifetimes[i]).name) :=
   LftComp.of_le hq ((hdr.lft i hi).mono hΓ)
 
-theorem SubstHdrD.compat (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) :
+/-- `SubstHdrD.compat` for a declared well-formed layout (e.g. an annotation). -/
+theorem SubstHdrD.compatL (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
+    (hg : g.WellFormedLayout D T_d.tyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  Value.compat_substDecl hdr.wf hg
+  Value.compat_substDecl hdr.wf.toSubstWfOk hg.toBound
+
+theorem SubstHdrD.compat (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
+    (hg : g.WellFormed D T_d.tyVarCtx) :
+    Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
+  Value.compat_substDecl hdr.wf.toSubstWfOk hg.toLayoutBound
 
 theorem SubstHdrD.wfInst (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
-  Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
+    (hg : g.WellFormed D T_d.tyVarCtx) : (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
+  Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toLayoutBound.toL
     hdr.wf.closed (hg.closed g)
 
 theorem SubstHdrD.wfInst' (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
-  Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
+    (hg : g.WellFormed D T_d.tyVarCtx) : (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
+  Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toLayoutBound.toL
     hdr.wf.closed' (hg.closed g)
 
 /-- The header's regular variance transport. -/
 theorem SubstHdrD.transport (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {f : Value} (hf : WfDeclTyG D G p T_d f) :
     SubtypeVDTF D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  (hf.ty.variance.substDeclBothD.2 rfl) hdr.wf.shape
+  ((hf.ty.variance.substDeclBothD hf.ty.outerCS).2 rfl) hdr.wf.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj hm => (hdr.tyV j hj (hf.guard j hj hm)).mono hΓ)
-    (fun j hj => (hdr.styV j hj).mono hΓ)
+    (fun j hj _ => (hdr.styV j hj).mono hΓ)
     hdr.wf hf.ty.wf hf.ty.arity hf.ty.noEmpty
 
 /-- The header's shared variance transport. -/
 theorem SubstHdrD.stransport (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {f : Value} (hf : WfDeclTyS D p T_d f) :
     SharedVDTF D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  hf.ty.variance.substDeclBothD.1 hdr.wf.shape
+  (hf.ty.variance.substDeclBothD hf.ty.outerCS).1 hdr.wf.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
-    (fun j hj => (hdr.styV j hj).mono hΓ)
+    (fun j hj _ => (hdr.styV j hj).mono hΓ)
     hdr.wf hf.ty.wf hf.ty.arity hf.ty.noEmpty
 
 /-- The `f = .var a` case of the regular transport. -/
@@ -314,7 +320,7 @@ theorem WfDeclTyG.adt_inv {U : String} {U_d : TypeDecl}
 
 theorem WfDeclTyG.cons_inv {U : String} {n : Nat} {gs ws : List Value}
     (h : WfDeclTyG D G p T_d (.cons U n gs ws)) :
-    (∀ g ∈ gs, g.WellFormed D T_d.boundTyVarCtx) ∧
+    (∀ g ∈ gs, g.WellFormedLayout D T_d.tyVarCtx) ∧
       ∀ k (hk : k < ws.length), WfDeclTyG D G p T_d ws[k] := by
   obtain ⟨hargs, hws⟩ := h.ty.cons_inv
   exact ⟨hargs, fun k hk => ⟨hws k hk, guard_sub (X := Value.tyvars)
@@ -648,7 +654,7 @@ theorem WfDeclTyG.fieldType (hD : D.WellFormed) {U : String} {U_d : TypeDecl}
   have hn : n < U_d.constructors.length := TypeDecl.lt_of_fieldTypes hk
   have hwf := hD.ctor_wellFormed hd n (List.getElem_mem hk)
   simp only [TypeDecl.fieldTypes, List.getElem_map] at hm
-  obtain ⟨i, hi, -, hx⟩ := Value.tyvars_substDecl (βs := βs) (υs := υs) (by omega) _ hwf.toL _ hm
+  obtain ⟨i, hi, -, hx⟩ := Value.tyvars_substDecl (βs := βs) (υs := υs) (by omega) _ hwf.toLayoutBound.toL _ hm
   exact Value.tyvars_adt_sub (List.getElem_mem (by omega)) hx
 
 theorem WfDeclTyS.box_inv {g : Value} (h : WfDeclTyS D p T_d (.box g)) :
@@ -696,9 +702,9 @@ theorem WfDeclTyS.resLoan_inv {α β : Option LftVar} {gp gc gf : Value}
     ∃ i, ∃ hi : i < T_d.lifetimes.length, ∃ j, ∃ hj : j < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ β = some (T_d.lifetimes[j]).name ∧
       p ≤ (T_d.lifetimes[i]).variance ∧ p.reverse ≤ (T_d.lifetimes[j]).variance ∧
-      gp.WellFormed D T_d.boundTyVarCtx ∧
+      gp.WellFormed D T_d.tyVarCtx ∧
       WfDeclTyS D p T_d gc ∧ WfDeclTyS D p T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h.ty
+  obtain ⟨hv, hw, hne, hsc, hocs⟩ := h.ty
   rw [Value.WellFormed.resLoan_iff] at hw
   simp only [Value.noEmptyLifetime] at hne
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2.2.1
@@ -715,8 +721,10 @@ theorem WfDeclTyS.resLoan_inv {α β : Option LftVar} {gp gc gf : Value}
         (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
       exact ⟨i, hi, j, hj, hαi, hβj, hαle, hβle, hw.2.2.1,
         ⟨⟨hc, hw.2.2.2.1, hne.2.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩, ⟨⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩⟩
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩, ⟨⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTyS.resBorrow_inv {α β : Option LftVar} {gp gf : Value}
@@ -725,7 +733,7 @@ theorem WfDeclTyS.resBorrow_inv {α β : Option LftVar} {gp gf : Value}
       α = some (T_d.lifetimes[i]).name ∧ β = some (T_d.lifetimes[j]).name ∧
       p.reverse ≤ (T_d.lifetimes[i]).variance ∧ p ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTyS D p T_d gp ∧ WfDeclTyS D p.reverse T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h.ty
+  obtain ⟨hv, hw, hne, hsc, hocs⟩ := h.ty
   rw [Value.WellFormed.resBorrow_iff] at hw
   simp only [Value.noEmptyLifetime] at hne
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.1
@@ -741,14 +749,16 @@ theorem WfDeclTyS.resBorrow_inv {α β : Option LftVar} {gp gf : Value}
       obtain ⟨j, hj, hβj, hβle⟩ := hℓ'.binder_of_ofOpt hne.2.1
         (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
       exact ⟨i, hi, j, hj, hαi, hβj, hαle, hβle, ⟨⟨hp, hw.2.1, hne.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩,
         ⟨⟨hf, hw.2.2.1, hne.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩⟩
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTyS.cons_inv {U : String} {n : Nat} {gs ws : List Value}
     (h : WfDeclTyS D p T_d (.cons U n gs ws)) :
-    (∀ g ∈ gs, g.WellFormed D T_d.boundTyVarCtx) ∧
+    (∀ g ∈ gs, g.WellFormedLayout D T_d.tyVarCtx) ∧
       ∀ k (hk : k < ws.length), WfDeclTyS D p T_d ws[k] := by
   obtain ⟨hargs, hws⟩ := h.ty.cons_inv
   exact ⟨hargs, fun k hk => ⟨hws k hk⟩⟩
@@ -789,6 +799,9 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ (τs'[j]'(hlenτ ▸ hj)).Callable D Δ)
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ)
     (htyV : ∀ j (hj : j < τs.length), G j = true →
       SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj)))
     (hstyV : ∀ j (hj : j < τs.length),
@@ -837,8 +850,8 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  refine ⟨hwf, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩
+  refine ⟨SubstWfOkC.of_positional hndt hwf hlenτ hcall hargs hargs', TypeDecl.lftArg_bridge hndl hlenα hα,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro j hj hG
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1, (hin j hj hlt).2, hvar j hj hlt]
@@ -980,8 +993,9 @@ theorem SubstHdrD.addLives (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {γ
     · rcases Finset.mem_union.mp hz with hz | hz
       · exact TypeDecl.tyArg_getD_avoid hτZ' _ z hz
       · exact hA.2.2 z hz
-  refine ⟨⟨hdr.wf.decls, hdr.wf.len, hdr.wf.len', hdr.wf.args, hdr.wf.args', hdr.wf.shape,
-      hdr.wf.closed, hdr.wf.closed'⟩, ?_, fun j hj hG => ?_, fun j hj => ?_,
+  refine ⟨⟨⟨hdr.wf.decls, hdr.wf.len, hdr.wf.len', hdr.wf.args, hdr.wf.args', hdr.wf.shape,
+      hdr.wf.closed, hdr.wf.closed'⟩, hdr.wf.callable, hdr.wf.callable', hdr.wf.argsWF,
+      hdr.wf.argsWF'⟩, ?_, fun j hj hG => ?_, fun j hj => ?_,
     fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_, fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_,
     fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_, fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_,
     fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_, fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_,

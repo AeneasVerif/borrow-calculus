@@ -85,27 +85,10 @@ theorem InitialLoanPath.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v 
       subst he
       have hh := Value.WellFormed.resLoan_iff.mp hw
       apply SharedSubtype.transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
+        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hh.2.2.1 (.refl rfl)
+          (.refl rfl))
       exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
         (.mutLoanDeadLeft rfl rfl hd (ih hh.2.2.2.2.1))
-
-theorem InitialLoanPath.toSharedRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
-    (h : InitialLoanPath Γ v w) (hw : v.WellFormedL D Δ) : SharedSubtype D Δ Γ v w := by
-  induction h with
-  | refl he => exact .refl he.symm
-  | mutLoan he hd hi ih =>
-      subst he
-      exact .mutLoanDeadLeft rfl rfl hd (ih (Value.WellFormedL.mutLoan_iff.mp hw))
-  | shrLoan he hi ih =>
-      subst he
-      exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw))
-  | resLoan he hd hi ih =>
-      subst he
-      have hh := Value.WellFormedL.resLoan_iff.mp hw
-      apply SharedSubtype.transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
-      exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-        (.mutLoanDeadLeft rfl rfl hd (ih hh.2.2.2.2))
 
 /-- A property of the free lifetime of a coerced optional lifetime. -/
 theorem LftVar.exists_monadLift_iff {a : Option Lifetime} {P : Option Lifetime → Prop} :
@@ -164,7 +147,7 @@ private theorem FutureObservation.backward
   | shrLoan hs ht hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.closed_monadLift _, ih ho.2⟩
-  | resLoan hs ht hα hβ hp hc hf ihc ihf =>
+  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.closed_monadLift _,
         LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.2.1).leDead hβ), ihf ho.2.2⟩
@@ -188,19 +171,19 @@ private theorem FutureObservation.backward
   | shrLoanRight hs ht hi ih =>
       subst hs; subst ht
       exact fun ho => ih ho.2
-  | mutBorrow hs ht hl hc hi ih =>
+  | mutBorrow hs ht hl hc hwf hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.exists_monadLift_iff.mpr (fun hd => LftVar.exists_monadLift_iff.mp ho.1 (hd.leDead hl)),
-        .transRule (.mutBorrow rfl rfl hl hc hi) ho.2⟩
+        .transRule (.mutBorrow rfl rfl hl hc hwf hi) ho.2⟩
   | shrBorrow hs ht hl hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.exists_monadLift_iff.mpr (fun hd => LftVar.exists_monadLift_iff.mp ho.1 (hd.leDead hl)),
         .transRule (.shrBorrow rfl rfl hl hi) ho.2⟩
-  | resBorrow hs ht hα hβ hp hf ih =>
+  | resBorrow hs ht hα hβ hp hf hwf ih =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.1).leDead hα),
         LftVar.exists_monadLift_iff.mpr (fun hd => LftVar.exists_monadLift_iff.mp ho.2.1 (hd.leDead hβ)),
-        .transRule (.resBorrow rfl rfl hα hβ hp hf) ho.2.2⟩
+        .transRule (.resBorrow rfl rfl hα hβ hp hf hwf) ho.2.2⟩
   | resBorrowActivate hs ht hd =>
       subst hs; subst ht
       exact fun ho => ⟨LftVar.exists_monadLift_iff.mpr hd, ho.1,
@@ -218,26 +201,26 @@ private theorem FutureObservation.backward
       subst ht
       intro ho
       exact ho.elim
-  | adt hs ht hT hlenα hα hlenτ hτ _ =>
+  | adt hs ht hT hlenα hα hlenτ hτ hwf hcall _ =>
       subst hs; subst ht
-      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτ) ho
-  | cons hs ht hlenτ hτ hlenf hf ih =>
+      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτ hwf hcall) ho
+  | cons hs ht hlenτ hτ hwf hlenf hf ih =>
       subst hs; subst ht
-      exact fun ho => .transRule (.cons rfl rfl hlenτ hτ hlenf hf) ho
-  | consAdt hs ht hT hα hlenτ hτ hn hfields hlenf hf ih =>
+      exact fun ho => .transRule (.cons rfl rfl hlenτ hτ hwf hlenf hf) ho
+  | consAdt hs ht hT hα hlenτ hτ hcs hwf' hn hfields hlenf hf ih =>
       subst hs; subst ht
-      exact fun ho => .transRule (.consAdt rfl rfl hT hα hlenτ hτ hn hfields hlenf hf) ho
-  | adtStruct hs ht hT hα hone hlenτ hτ hfields hlenf hf ih =>
+      exact fun ho => .transRule (.consAdt rfl rfl hT hα hlenτ hτ hcs hwf' hn hfields hlenf hf) ho
+  | adtStruct hs ht hT hα hone hlenτ hτ hcall hwfs hwfs' hfields hlenf hf ih =>
       subst hs; subst ht
-      exact fun ho => .transRule (.adtStruct rfl rfl hT hα hone hlenτ hτ hfields hlenf hf) ho
-  | fnPtr hs ht =>
-      subst ht
+      exact fun ho => .transRule (.adtStruct rfl rfl hT hα hone hlenτ hτ hcall hwfs hwfs' hfields hlenf hf) ho
+  | fnPtr _ _ _ _ _ _ hv₁ =>
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
       exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 private theorem FutureObservation.toShared
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (h : FutureObservation D Δ Γ target source) (hw : source.WellFormedL D Δ) :
+    (h : FutureObservation D Δ Γ target source) (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source target := by
   cases source with
   | symbolic => exact h.elim
@@ -246,22 +229,22 @@ private theorem FutureObservation.toShared
       obtain ⟨a, rfl, hd⟩ := h.1
       rw [← LftVar.monadLift_eq_ofOpt]
       exact .mutLoanDeadLeft rfl rfl hd
-        (FutureObservation.toShared h.2 (Value.WellFormedL.mutLoan_iff.mp hw))
+        (FutureObservation.toShared h.2 (Value.WellFormed.mutLoan_iff.mp hw).1)
   | shrLoan α c =>
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h.1
       rw [← LftVar.monadLift_eq_ofOpt]
       exact .shrLoanLeft rfl rfl
-        (FutureObservation.toShared (source := c) h.2 (Value.WellFormedL.shrLoan_iff.mp hw))
+        (FutureObservation.toShared (source := c) h.2 (Value.WellFormed.shrLoan_iff.mp hw).1)
   | resLoan α p c β f =>
-      have hh := Value.WellFormedL.resLoan_iff.mp hw
+      have hh := Value.WellFormed.resLoan_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h.1
       obtain ⟨b, rfl, hd⟩ := h.2.1
       rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       apply SharedSubtype.transRule
         (.resLoan (α' := none) (β' := b) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
-          (.refl rfl) (.refl rfl))
+          hh.2.2.1 (.refl rfl) (.refl rfl))
       exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-        (.mutLoanDeadLeft rfl rfl hd (FutureObservation.toShared h.2.2 hh.2.2.2.2))
+        (.mutLoanDeadLeft rfl rfl hd (FutureObservation.toShared h.2.2 hh.2.2.2.2.1))
   | mutBorrow | shrBorrow => exact h.2
   | resBorrow => exact h.2.2
   | box | tuple | adt | cons => exact h
@@ -279,9 +262,9 @@ private theorem FutureObservation.along
   | shrLoan he hi ih => subst he; exact ih h.2
   | resLoan he hd hi ih => subst he; exact ih h.2.2
 
-theorem InitialLoanPath.project_observationRec
+theorem InitialLoanPath.project_observation
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected target : Value}
-    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormedL D Δ)
+    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormed D Δ)
     (h : SharedSubtype D Δ Γ source target)
     (hl : target.AllValidLifetimes Γ)
     (ho : match target with
@@ -304,18 +287,7 @@ theorem InitialLoanPath.project_observationRec
         | some a => exact ⟨⟨some a, rfl, fun hd => hd.not_live ha⟩, .refl rfl⟩
     | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr => cases ho
   exact (FutureObservation.along hp (FutureObservation.backward h ht)).toShared
-    (hp.wellFormedL hw)
-
-theorem InitialLoanPath.project_observation
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected target : Value}
-    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormed D Δ)
-    (h : SharedSubtype D Δ Γ source target)
-    (hl : target.AllValidLifetimes Γ)
-    (ho : match target with
-      | .box _ | .tuple _ | .adt .. | .cons .. | .mutBorrow (some _) _ _ | .shrBorrow (some _) _ => True
-      | _ => False) :
-    SharedSubtype D Δ Γ projected target :=
-  hp.project_observationRec hw.toL h hl ho
+    (hp.wellFormed hw)
 
 theorem InitialLoanPath.borrowCurrent_eq {Γ : LftCtx} {source target : Value}
     (h : InitialLoanPath Γ source target) : source.borrowCurrent = target.borrowCurrent := by
@@ -365,7 +337,7 @@ private theorem LiveInitialLoan.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | resLoan hs ht hα hβ hp hc hf ihc ihf =>
+  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       intro ho
       obtain ⟨a, b, ha, hb, ho⟩ := ho
@@ -417,8 +389,8 @@ private theorem LiveInitialLoan.backward
       subst ht
       intro ho
       exact ho.elim
-  | fnPtr hs ht =>
-      subst ht
+  | fnPtr _ _ _ _ _ _ hv₁ =>
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
       exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
@@ -471,7 +443,7 @@ private theorem LiveInitialLoan.toShared
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
     {promise current future source : Value}
     (h : LiveInitialLoan D Δ Γ observer promise current future source)
-    (hw : source.WellFormed D Δ) :
+    (hw : source.WellFormed D Δ) (hwp : promise.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future) := by
   cases source with
   | symbolic => exact h.elim
@@ -481,58 +453,27 @@ private theorem LiveInitialLoan.toShared
       rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b] at hw ⊢
       rcases h with h | ⟨hd, h⟩
       · exact .resLoan (α' := some observer) (β' := none) rfl rfl h.2.1 (.deadLe h.2.2.1)
-          h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2
+          h.2.2.2.1 hwp h.2.2.2.2.1 h.2.2.2.2.2
       · exact .transRule ((InitialLoanPath.resLoan rfl hd (.refl rfl)).toShared hw)
-          (LiveInitialLoan.toShared h (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1)
+          (LiveInitialLoan.toShared h (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hwp)
   | mutLoan α c =>
       obtain ⟨a, rfl, hd⟩ := h.1
       rw [← LftVar.monadLift_eq_ofOpt a] at hw ⊢
       exact .mutLoanDeadLeft rfl rfl hd
-        (LiveInitialLoan.toShared h.2 (Value.WellFormed.mutLoan_iff.mp hw).1)
+        (LiveInitialLoan.toShared h.2 (Value.WellFormed.mutLoan_iff.mp hw).1 hwp)
   | shrLoan α c =>
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h.1
       rw [← LftVar.monadLift_eq_ofOpt a] at hw ⊢
       exact .shrLoanLeft rfl rfl
-        (LiveInitialLoan.toShared (source := c) h.2 (Value.WellFormed.shrLoan_iff.mp hw).1)
+        (LiveInitialLoan.toShared (source := c) h.2 (Value.WellFormed.shrLoan_iff.mp hw).1 hwp)
   | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
       exact h.elim
 termination_by sizeOf source
 
-private theorem LiveInitialLoan.toSharedRec
+theorem SharedSubtype.resLoan_initial_lens
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
     {promise current future source : Value}
-    (h : LiveInitialLoan D Δ Γ observer promise current future source)
-    (hw : source.WellFormedL D Δ) :
-    SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future) := by
-  cases source with
-  | symbolic => exact h.elim
-  | ifThenElse s a b => exact h.elim
-  | resLoan α p c β f =>
-      obtain ⟨a, b, rfl, rfl, h⟩ := h
-      rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b] at hw ⊢
-      rcases h with h | ⟨hd, h⟩
-      · exact .resLoan (α' := some observer) (β' := none) rfl rfl h.2.1 (.deadLe h.2.2.1)
-          h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2
-      · exact .transRule ((InitialLoanPath.resLoan rfl hd (.refl rfl)).toSharedRec hw)
-          (LiveInitialLoan.toSharedRec h (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2)
-  | mutLoan α c =>
-      obtain ⟨a, rfl, hd⟩ := h.1
-      rw [← LftVar.monadLift_eq_ofOpt a] at hw ⊢
-      exact .mutLoanDeadLeft rfl rfl hd
-        (LiveInitialLoan.toSharedRec h.2 (Value.WellFormedL.mutLoan_iff.mp hw))
-  | shrLoan α c =>
-      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h.1
-      rw [← LftVar.monadLift_eq_ofOpt a] at hw ⊢
-      exact .shrLoanLeft rfl rfl
-        (LiveInitialLoan.toSharedRec (source := c) h.2 (Value.WellFormedL.shrLoan_iff.mp hw))
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
-      exact h.elim
-termination_by sizeOf source
-
-theorem SharedSubtype.resLoan_initial_lensRec
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
-    {promise current future source : Value}
-    (hw : source.WellFormedL D Δ) (hl : LftLive Γ observer)
+    (hw : source.WellFormed D Δ) (hwp : promise.WellFormed D Δ) (hl : LftLive Γ observer)
     (h : SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future)) :
     ∃ f, InitialLoanPath Γ source f ∧ SharedSubtype D Δ Γ f future ∧
       ∀ f', SharedSubtype D Δ Γ f f' →
@@ -540,23 +481,15 @@ theorem SharedSubtype.resLoan_initial_lensRec
   obtain ⟨α, p, c, β, f, hp, hα, hβ, hpromise, hcurrent, hfuture⟩ :=
     h.resLoan_initial_projection hl
   exact ⟨f, hp.trans (.resLoan rfl hβ (.refl rfl)), hfuture,
-    fun f' hf => .transRule (hp.toSharedRec hw)
-      (.resLoan (α' := some observer) (β' := none) rfl rfl hα (.deadLe hβ) hpromise hcurrent hf)⟩
-
-theorem SharedSubtype.resLoan_initial_lens
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
-    {promise current future source : Value}
-    (hw : source.WellFormed D Δ) (hl : LftLive Γ observer)
-    (h : SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future)) :
-    ∃ f, InitialLoanPath Γ source f ∧ SharedSubtype D Δ Γ f future ∧
-      ∀ f', SharedSubtype D Δ Γ f f' →
-        SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none f') :=
-  h.resLoan_initial_lensRec hw.toL hl
+    fun f' hf => .transRule (hp.toShared hw)
+      (.resLoan (α' := some observer) (β' := none) rfl rfl hα (.deadLe hβ) hpromise hwp
+        hcurrent hf)⟩
 
 theorem SharedSubtype.resLoan_initial_cases
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
     {α β : Option Lifetime} {p c f promise current future : Value}
-    (hw : (Value.resLoan α p c β f).WellFormed D Δ) (hl : LftLive Γ observer)
+    (hw : (Value.resLoan α p c β f).WellFormed D Δ) (hwp : promise.WellFormed D Δ)
+    (hl : LftLive Γ observer)
     (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resLoan (some observer) promise current none future)) :
     (LftDead Γ β ∧ LftGe Γ α (some observer) ∧ Compat D p promise ∧
       SharedSubtype D Δ Γ c current ∧ SharedSubtype D Δ Γ f future) ∨
@@ -568,48 +501,7 @@ theorem SharedSubtype.resLoan_initial_cases
   obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp hb
   rcases ho with ho | ⟨hd, ho⟩
   · exact .inl ⟨ho.2.2.1, ho.2.1, ho.2.2.2⟩
-  · exact .inr ⟨hd, ho.toShared (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1⟩
-
-theorem SharedSubtype.resLoan_initial_casesRec
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
-    {α β : Option Lifetime} {p c f promise current future : Value}
-    (hw : (Value.resLoan α p c β f).WellFormedL D Δ) (hl : LftLive Γ observer)
-    (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resLoan (some observer) promise current none future)) :
-    (LftDead Γ β ∧ LftGe Γ α (some observer) ∧ Compat D p promise ∧
-      SharedSubtype D Δ Γ c current ∧ SharedSubtype D Δ Γ f future) ∨
-    (LftDead Γ β ∧ SharedSubtype D Δ Γ f (.resLoan (some observer) promise current none future)) := by
-  have ho := LiveInitialLoan.backward h ⟨some observer, none, rfl, rfl,
-    .inl ⟨fun hd => hd.not_live hl, .refl rfl, .empty, .refl rfl, .refl rfl, .refl rfl⟩⟩
-  obtain ⟨a, b, ha, hb, ho⟩ := ho
-  obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp ha
-  obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp hb
-  rcases ho with ho | ⟨hd, ho⟩
-  · exact .inl ⟨ho.2.2.1, ho.2.1, ho.2.2.2⟩
-  · exact .inr ⟨hd, ho.toSharedRec (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2⟩
-
-theorem SharedSubtype.resLoan_future_lensRec
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option LftVar} {promise current future source : Value}
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
-    (hi : (Value.resLoan α promise current none future).WellFormedV D Δ)
-    (hl : (Value.resLoan α promise current none future).AllValidLifetimes Γ)
-    (h : SharedSubtype D Δ Γ source (.resLoan α promise current none future)) :
-    ∃ f, InitialLoanPath Γ source f ∧ SharedSubtype D Δ Γ f future ∧
-      ∀ f', SharedSubtype D Δ Γ f' future → SharedSubtype D Δ Γ f f' →
-        SharedSubtype D Δ Γ source (.resLoan α promise current none f') := by
-  rcases α with _ | α | b
-  · refine ⟨source, .refl rfl,
-      .transRule h ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
-        (.refl rfl)).toSharedRec hi.2), ?_⟩
-    intro f' hf hs
-    have hh := Value.WellFormedV.resLoan_iff.mp hi
-    have hcomp := hf.toCompatRec_target hD hh.2.2.2.2.1.2
-    exact .transRule (.mutLoanRight (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
-      (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
-        ((hh.1.symm.trans hh.2.1).trans hcomp.symm))
-  · obtain ⟨f, hp, hf, rebuild⟩ := h.resLoan_initial_lensRec hw (Value.AllValidLifetimes_resLoan.mp hl).1.toFree?
-    exact ⟨f, hp, hf, fun f' _ hh => rebuild f' hh⟩
-  · exact (LftVar.LC_nil_iff.mp (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.2.1 b rfl).elim
+  · exact .inr ⟨hd, ho.toShared (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hwp⟩
 
 theorem SharedSubtype.resLoan_future_lens
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -620,8 +512,21 @@ theorem SharedSubtype.resLoan_future_lens
     (h : SharedSubtype D Δ Γ source (.resLoan α promise current none future)) :
     ∃ f, InitialLoanPath Γ source f ∧ SharedSubtype D Δ Γ f future ∧
       ∀ f', SharedSubtype D Δ Γ f' future → SharedSubtype D Δ Γ f f' →
-        SharedSubtype D Δ Γ source (.resLoan α promise current none f') :=
-  h.resLoan_future_lensRec hD hw.toL hi.toV hl
+        SharedSubtype D Δ Γ source (.resLoan α promise current none f') := by
+  have hh := Value.WellFormed.resLoan_iff.mp hi
+  rcases α with _ | α | b
+  · refine ⟨source, .refl rfl,
+      .transRule h ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+        (.refl rfl)).toShared hi), ?_⟩
+    intro f' hf hs
+    have hcomp := hf.toCompatRec_target hD hh.2.2.2.2.1.toL
+    exact .transRule (.mutLoanRight (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
+      (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
+        ((hh.1.symm.trans hh.2.1).trans hcomp.symm) hh.2.2.1 hh.2.2.2.1)
+  · obtain ⟨f, hp, hf, rebuild⟩ :=
+      h.resLoan_initial_lens hw hh.2.2.1 (Value.AllValidLifetimes_resLoan.mp hl).1.toFree?
+    exact ⟨f, hp, hf, fun f' _ hh => rebuild f' hh⟩
+  · exact (LftVar.LC_nil_iff.mp hh.2.2.2.2.2.1 b rfl).elim
 
 end BorrowCheck.BC
 

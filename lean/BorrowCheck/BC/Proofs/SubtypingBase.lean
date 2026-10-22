@@ -7,6 +7,7 @@ public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.Shapes
 public import BorrowCheck.BC.Proofs.SubtypingRec
+public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -318,13 +319,13 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       exact fun _ hx => hx
   case resLoan =>
       intros
-      rename_i he₀ he₁ _ _ _ _ _ _ _ ihf x hx
+      rename_i he₀ he₁ _ _ _ _ _ _ _ _ ihf x hx
       subst he₀
       subst he₁
       exact ihf x hx
   case resBorrow =>
       intros
-      rename_i he₁ _ _ _ _ _ _ x hx
+      rename_i he₁ _ _ _ _ _ _ _ x hx
       subst he₁
       simp [Value.adtArity] at hx
   case resLoanActivate =>
@@ -340,7 +341,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       simp [Value.adtArity] at hx
   case resLoanDeadRight =>
       intros
-      rename_i he₀ he₁ _ _ _ x hx
+      rename_i he₀ he₁ _ _ _ _ _ x hx
       subst he₀
       subst he₁
       exact hx
@@ -353,7 +354,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       intro _ _ _ _ _ _ _ ih₀ ih₁ x hx
       exact ih₀ x (ih₁ x hx)
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ x hx
       subst he₁
       simp [Value.adtArity] at hx
   case shrBorrow =>
@@ -384,7 +385,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       subst he₁
       simp [Value.adtArity] at hx
   case bot =>
-      intro _ _ _ _ _ _ _ he₁ _ _ _ x hx
+      intro _ _ _ _ _ _ _ he₁ _ _ _ _ x hx
       subst he₁
       simp [Value.adtArity] at hx
   case mutLoanDeadLeft =>
@@ -413,28 +414,28 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       simp only [Value.adtArity] at hx
       exact ih x hx
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ _ _ x hx
       subst he₀; subst he₁
       simp only [Value.adtArity, List.length_map] at hx ⊢
       rw [hlenα, hlenτ]
       exact hx
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlenτ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlenτ _ _ _ _ _ x hx
       subst he₀; subst he₁
       simpa only [Value.adtArity, hlenτ] using hx
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
-      subst he₁
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
       simp [Value.adtArity] at hx
   case covariant | contravariant | invariant => intros; trivial
   case fVar | fBox | fTuple | fLit | fMutBorrow
@@ -489,13 +490,13 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     exact ih₀ x hx
   case resLoan =>
     intros
-    rename_i he₀ he₁ _ _ _ _ _ _ ihf x hx
+    rename_i he₀ he₁ _ _ _ _ _ _ _ ihf x hx
     subst he₀
     subst he₁
     exact ihf x hx
   case resBorrow =>
     intros
-    rename_i he₁ _ _ _ _ _ _ x hx
+    rename_i he₁ _ _ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case resLoanActivate =>
@@ -511,7 +512,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     simp [Value.adtArity] at hx
   case resLoanDeadRight =>
     intros
-    rename_i he₀ he₁ _ _ _ x hx
+    rename_i he₀ he₁ _ _ _ _ _ x hx
     subst he₀
     subst he₁
     exact hx
@@ -521,8 +522,8 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     simp [Value.adtArity] at hx
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
-    subst he₁
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
+    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
     simp [Value.adtArity] at hx
   case refl =>
     intro _ _ _ he x hx
@@ -532,7 +533,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     intro _ _ _ _ _ _ ih₀ ih₁ x hx
     exact ih₀ x (ih₁ x hx)
   case mutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case shrBorrow =>
@@ -558,7 +559,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     simp [Value.adtArity] at hx
   case bot =>
-    intro _ _ _ _ _ _ he₁ _ x hx
+    intro _ _ _ _ _ _ he₁ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case mutLoanDeadLeft =>
@@ -582,23 +583,23 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     exact ih x hx
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ _ _ x hx
     subst he₀
     subst he₁
     simpa only [Value.adtArity, List.length_map, hlenα, hlenτ] using hx
   case cons =>
-    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenτ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenτ _ _ _ _ _ x hx
     subst he₀
     subst he₁
     simpa only [Value.adtArity, hlenτ] using hx
   case consAdt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ _ x hx
     subst he₀
     subst he₁
     unfold DeclCtx.HasTypeDecl at hd
     simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case adtStruct =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ _ _ _ x hx
     subst he₀
     subst he₁
     unfold DeclCtx.HasTypeDecl at hd
@@ -1045,13 +1046,13 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case sRefl => intro _ _ _ heq; subst heq; rfl
   case sResLoan =>
       intros
-      rename_i he₀ he₁ _ _ _ _ _ ihc _
+      rename_i he₀ he₁ _ _ _ _ _ _ ihc _
       subst he₀
       subst he₁
       simpa only [Value.shape] using ihc
   case sResBorrow =>
       intros
-      rename_i he₀ he₁ _ _ _ _ ihp ihf
+      rename_i he₀ he₁ _ _ _ _ _ ihp ihf
       subst he₀
       subst he₁
       simp only [Value.shape, ihp, ihf]
@@ -1068,7 +1069,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       simp only [Value.shape]
   case sResLoanDeadRight =>
       intros
-      rename_i he₀ he₁ _ _ hcf
+      rename_i he₀ he₁ _ _ hcf _ _
       subst he₀
       subst he₁
       simpa only [Value.shape] using hcf.toShape.symm
@@ -1082,7 +1083,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       intro _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
   case sMutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ihp ihc
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc
       subst he0; subst he1
       simp only [Value.shape, ihp, ihc]
   case sShrBorrow =>
@@ -1110,7 +1111,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro i hi hi'
         simpa only [List.getElem_map] using ih i (by simpa using hi)
   case sBot =>
-      intro _ _ _ _ _ he0 he1 hc
+      intro _ _ _ _ _ he0 he1 hc _
       subst he0; subst he1
       simpa only [Value.shape] using hc.toShape
   case sMutLoanDeadLeft =>
@@ -1126,7 +1127,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       intro _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.shape] using ih
   case sAdt =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ hlenτ _ ihs
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ hlenτ _ _ _ ihs
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1134,7 +1135,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using ihs j (by simpa using hj)
   case sCons =>
-      intros; rename_i he0 he1 hlenτ hargs _ _ _
+      intros; rename_i he0 he1 hlenτ hargs _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1142,7 +1143,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case sConsAdt =>
-      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _
+      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1150,7 +1151,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case sAdtStruct =>
-      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _
+      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1161,8 +1162,11 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
-      subst he0; subst he1
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
+      have hs0 := congrArg Value.shape he0
+      have hs1 := congrArg Value.shape he1
+      rw [Value.shape_mapOptLifetimes] at hs0 hs1
+      rw [hs0, hs1]
       simp only [Value.shape_openBody] at ihs' ih'
       simp only [Value.shape, Shape.fnPtr.injEq, ih', and_true]
       apply List.ext_getElem
@@ -1194,13 +1198,13 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i he₀; subst he₀; rfl
   case resLoan =>
       intros
-      rename_i he₀ he₁ _ _ _ _ _ _ ihc _
+      rename_i he₀ he₁ _ _ _ _ _ _ _ ihc _
       subst he₀
       subst he₁
       simpa only [Value.shape] using ihc
   case resBorrow =>
       intros
-      rename_i he₀ he₁ _ _ _ _ ihp ihf
+      rename_i he₀ he₁ _ _ _ _ _ ihp ihf
       subst he₀
       subst he₁
       simp only [Value.shape, ihp, ihf]
@@ -1217,7 +1221,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       simp only [Value.shape]
   case resLoanDeadRight =>
       intros
-      rename_i he₀ he₁ _ _ hcf
+      rename_i he₀ he₁ _ _ hcf _ _
       subst he₀
       subst he₁
       simpa only [Value.shape] using hcf.toShape.symm
@@ -1231,7 +1235,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i ih₀ ih₁
       exact ih₀.trans ih₁
   case mutBorrow =>
-      intros; rename_i he0 he1 _ _ _ ihp ihc
+      intros; rename_i he0 he1 _ _ _ _ ihp ihc
       subst he0; subst he1
       simp only [Value.shape, ihp, ihc]
   case shrBorrow =>
@@ -1263,7 +1267,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro i hi hi'
         simpa only [List.getElem_map] using ih i (by simpa using hi)
   case bot =>
-      intros; rename_i he0 he1 _ hc _
+      intros; rename_i he0 he1 _ hc _ _
       subst he0; subst he1
       simpa only [Value.shape] using hc.toShape.symm
   case mutLoanDeadLeft =>
@@ -1287,7 +1291,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       subst he0; subst he1
       simpa only [Value.shape] using ih
   case adt =>
-      intros; rename_i he0 he1 _ _ _ hlenτ _ ih
+      intros; rename_i he0 he1 _ _ _ hlenτ _ _ _ ih
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1295,7 +1299,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj)
   case cons =>
-      intros; rename_i he0 he1 hlenτ hargs _ _ _
+      intros; rename_i he0 he1 hlenτ hargs _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1303,7 +1307,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case consAdt =>
-      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _
+      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1311,7 +1315,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case adtStruct =>
-      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _
+      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _ _ _ _
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1336,8 +1340,11 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
-      subst he0; subst he1
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
+      have hs0 := congrArg Value.shape he0
+      have hs1 := congrArg Value.shape he1
+      rw [Value.shape_mapOptLifetimes] at hs0 hs1
+      rw [hs0, hs1]
       simp only [Value.shape_openBody] at ihs' ih'
       simp only [Value.shape, Shape.fnPtr.injEq, ih', and_true]
       apply List.ext_getElem
@@ -1776,12 +1783,12 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fIfThenElse => intros; trivial
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf Α'' hΑ''
-      exact .resLoan he₀ he₁ hα hβ hp (ihc _ (LftSet.filterLe_change hΑ''))
+      intros; rename_i he₀ he₁ hα hβ hp hwf _ _ _ ihc ihf Α'' hΑ''
+      exact .resLoan he₀ he₁ hα hβ hp hwf (ihc _ (LftSet.filterLe_change hΑ''))
         (ihf Α'' hΑ'')
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ hf ihp _ Α'' hΑ''
-      exact .resBorrow he₀ he₁ hα hβ (ihp _ (LftSet.filterLe_change hΑ'')) hf
+      intros; rename_i he₀ he₁ hα hβ _ hf hwf ihp _ Α'' hΑ''
+      exact .resBorrow he₀ he₁ hα hβ (ihp _ (LftSet.filterLe_change hΑ'')) hf hwf
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hcf hf _ _ _
       exact .resLoanActivate he₀ he₁ hd hcf hf
@@ -1789,8 +1796,8 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hd _ _
       exact .resBorrowActivate he₀ he₁ hd
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd hpc hcf _ _
-      exact .resLoanDeadRight he₀ he₁ hd hpc hcf
+      intros; rename_i he₀ he₁ hd hpc hcf hwp hwc _ _
+      exact .resLoanDeadRight he₀ he₁ hd hpc hcf hwp hwc
   case resBorrowRight =>
       intros; rename_i he₀ he₁ _ _
       exact .resBorrowRight he₀ he₁
@@ -1800,8 +1807,8 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i ih₀ ih₁ Α'' hΑ''
       exact .transRule (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
   case mutBorrow =>
-      intros; rename_i he₀ he₁ hge hp _ _ ihc Α'' hΑ''
-      exact .mutBorrow he₀ he₁ hge hp (ihc _ (LftSet.filterLe_change hΑ''))
+      intros; rename_i he₀ he₁ hge hp hwf _ _ ihc Α'' hΑ''
+      exact .mutBorrow he₀ he₁ hge hp hwf (ihc _ (LftSet.filterLe_change hΑ''))
   case shrBorrow =>
       intros; rename_i he₀ he₁ hge hss _ _
       exact .shrBorrow he₀ he₁ hge hss
@@ -1829,9 +1836,10 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlen _ ih Α'' hΑ''
       exact .tuple he₀ he₁ hlen (fun i hi => ih i hi Α'' hΑ'')
   case bot =>
-      intros; rename_i he₀ he₁ hforget hcompat _ Α'' hΑ''
+      intros; rename_i he₀ he₁ hforget hcompat hwf _ Α'' hΑ''
       exact .bot he₀ he₁
         (hforget.change_alpha (fun β hβ => Forgettable.alpha_of_mem_or_dead (hΑ'' β hβ))) hcompat
+        hwf
   case mutLoanDeadLeft =>
       intros; rename_i he₀ he₁ hdead _ ih Α'' hΑ''
       exact .mutLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
@@ -1858,18 +1866,18 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact Or.inl (Finset.mem_insert_of_mem hmem)
         · exact Or.inr hdead
   case adt =>
-      intros; rename_i he₀ he₁ hd hlenα hlft hlenτ hargs _ _ _
-      exact .adt he₀ he₁ hd hlenα hlft hlenτ hargs
+      intros; rename_i he₀ he₁ hd hlenα hlft hlenτ hargs hcontra hcall _ _ _
+      exact .adt he₀ he₁ hd hlenα hlft hlenτ hargs hcontra hcall
   case cons =>
-      intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ Α'' hΑ''
-      exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
+      intros; rename_i he₀ he₁ hlenτ hargs hwf hlenυ _ ihυ Α'' hΑ''
+      exact .cons he₀ he₁ hlenτ hargs hwf hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hcall hwf' hn hfields hlenυ _ ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hcall hwf' hn hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hcall hwf hwf' hfields hlenυ _ ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hargs hcall hwf hwf' hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -1887,8 +1895,8 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h _ _ _ _
-      exact .fnPtr he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h
+      intros; rename_i hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h _ _ _ _
+      exact .fnPtr hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h
   case fFnPtr => intros; trivial
 
 /-- After killing `α`, every member of a filter below `α` is dead, so a

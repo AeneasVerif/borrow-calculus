@@ -89,185 +89,186 @@ abbrev Values.noLifetimeFor
     (Γ : LftCtx) (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.noLifetimeFor Γ
 
-@[rules "LLBCα lifetime-ending rules", "EndValue", typst "jend" [true, true, true, true]]
-inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
+@[rules "LLBCα lifetime-ending rules", "EndValue", typst "jend" [true, true, true, true, true]]
+inductive Value.EndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Value → Value → Prop where
   | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)} {l : Literal},
       v = .lit q l →
       v' = .lit q l →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v v'
   | var : ∀ {v v' v_inner v'_inner : Value} {name : String},
       v = .var name v_inner →
       v' = .var name v'_inner →
-      EndLifetimes D Γ v_inner v'_inner →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v_inner v'_inner →
+      EndLifetimes D Δ Γ v v'
   | mutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .mutLoan vis ℓ α₀ α τ_f τs →
       v' = .mutLoan vis ℓ α₀ α τ'_f τs' →
-      τ_f.EndLifetimes D Γ τ'_f →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      EndLifetimes D Γ v v'
+        BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      EndLifetimes D Δ Γ v v'
   | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       v' = .cyclicMutLoan vis ℓ (BC.LftSet.validIn Γ Α_c) α τ'_f τs' →
-      τ_f.EndLifetimes D Γ τ'_f →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      EndLifetimes D Γ v v'
+        BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      EndLifetimes D Δ Γ v v'
   | fakeMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α : Option Lifetime},
       v = .fakeMutLoan α v₀ →
       v' = .fakeMutLoan α v'₀ →
-      EndLifetimes D Γ v₀ v'₀ →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v₀ v'₀ →
+      EndLifetimes D Δ Γ v v'
   | shrLoan : ∀ {v v' v₀ v'₀ : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       v' = .shrLoan vis ℓ α v'₀ →
-      EndLifetimes D Γ v₀ v'₀ →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v₀ v'₀ →
+      EndLifetimes D Δ Γ v v'
   | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ₀ τ'₀ τ τ' : BC.Value},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
-      τ₀.EndLifetimes D Γ τ'₀ →
-      τ.EndLifetimes D Γ τ' →
-      EndLifetimes D Γ v v'
+      τ₀.EndLifetimes D Δ.toBC Γ τ'₀ →
+      τ.EndLifetimes D Δ.toBC Γ τ' →
+      EndLifetimes D Δ Γ v v'
   | deadShrBorrow : ∀ {v v' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ τ τ' : BC.Value},
       v = .deadShrBorrow α τ₀ τ →
       v' = .deadShrBorrow α τ'₀ τ' →
-      τ₀.EndLifetimes D Γ τ'₀ →
-      τ.EndLifetimes D Γ τ' →
-      EndLifetimes D Γ v v'
+      τ₀.EndLifetimes D Δ.toBC Γ τ'₀ →
+      τ.EndLifetimes D Δ.toBC Γ τ' →
+      EndLifetimes D Δ Γ v v'
   | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
       {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ'_f_0 τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       v' = .resBorrow res ℓ α₀ α τ'_p τs' β₀ β τ'_f_0 τ'_f →
-      τ_p.EndLifetimes D Γ τ'_p →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      τ_f_0.EndLifetimes D Γ τ'_f_0 →
-      τ_f.EndLifetimes D Γ τ'_f →
-      EndLifetimes D Γ v v'
+      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      τ_f_0.EndLifetimes D Δ.toBC Γ τ'_f_0 →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
+      EndLifetimes D Δ Γ v v'
   | activatedResBorrow : ∀ {v v' v_b v'_b : Value} {α β : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       v' = .activatedResBorrow α τ'_p β τ'_f v'_b →
-      τ_p.EndLifetimes D Γ τ'_p → τ_f.EndLifetimes D Γ τ'_f →
-      EndLifetimes D Γ v_b v'_b →
-      EndLifetimes D Γ v v'
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p → τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
+      EndLifetimes D Δ Γ v_b v'_b →
+      EndLifetimes D Δ Γ v v'
   | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β : Option Lifetime} {τ_f_0 τ'_f_0 τ_f τ'_f τ_p τ'_p : BC.Value}
       {τs τs' : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       v' = .cyclicResBorrow ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ'_f_0 τ'_f τ'_p τs' →
-      τ_p.EndLifetimes D Γ τ'_p →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      τ_f_0.EndLifetimes D Γ τ'_f_0 →
-      τ_f.EndLifetimes D Γ τ'_f →
-      EndLifetimes D Γ v v'
+      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      τ_f_0.EndLifetimes D Δ.toBC Γ τ'_f_0 →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
+      EndLifetimes D Δ Γ v v'
   | resLoan : ∀ {v v' v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' →
-      τ_p.EndLifetimes D Γ τ'_p → EndLifetimes D Γ v_c v'_c →
-      τ_f.EndLifetimes D Γ τ'_f →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p → EndLifetimes D Δ Γ v_c v'_c →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      EndLifetimes D Γ v v'
+      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      EndLifetimes D Δ Γ v v'
   | activatedResLoan : ∀ {v v' v_l v'_l : Value} {α β : Option Lifetime}
       {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l →
-      τ_p.EndLifetimes D Γ τ'_p → τ_c.EndLifetimes D Γ τ'_c →
-      τ_f.EndLifetimes D Γ τ'_f → EndLifetimes D Γ v_l v'_l →
-      EndLifetimes D Γ v v'
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p → τ_c.EndLifetimes D Δ.toBC Γ τ'_c →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f → EndLifetimes D Δ Γ v_l v'_l →
+      EndLifetimes D Δ Γ v v'
   | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
       v' = .cyclicResLoan vis ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ'_f τs' v'_c →
-      τ_f.EndLifetimes D Γ τ'_f →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      EndLifetimes D Γ v_c v'_c →
-      EndLifetimes D Γ v v'
+      (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      EndLifetimes D Δ Γ v_c v'_c →
+      EndLifetimes D Δ Γ v v'
   | box : ∀ {v v' v₀ v'₀ : Value},
       v = .box v₀ →
       v' = .box v'₀ →
-      EndLifetimes D Γ v₀ v'₀ →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v₀ v'₀ →
+      EndLifetimes D Δ Γ v v'
   /-- EndValue-Bottom-None: as in BC, the stored BC type is only a
-      memory-layout witness, so it may be replaced by any compatible type. -/
+      memory-layout witness, so it may be replaced by any well-formed compatible
+      type. -/
   | botNone : ∀ {v v' : Value} {τ τ' : BC.Value},
       v = .bot none τ →
       v' = .bot none τ' →
-      BC.Compat D τ τ' →
-      EndLifetimes D Γ v v'
+      BC.Compat D τ τ' → BC.Value.WellFormed D Δ.toBC τ' →
+      EndLifetimes D Δ Γ v v'
   /-- EndValue-Bottom-Some -/
   | botSome : ∀ {v v' v₀ v'₀ : Value} {τ τ' : BC.Value},
       v = .bot (some v₀) τ →
       v' = .bot (some v'₀) τ' →
-      EndLifetimes D Γ v₀ v'₀ →
-      BC.Compat D τ τ' →
-      EndLifetimes D Γ v v'
+      EndLifetimes D Δ Γ v₀ v'₀ →
+      BC.Compat D τ τ' → BC.Value.WellFormed D Δ.toBC τ' →
+      EndLifetimes D Δ Γ v v'
   | tuple : ∀ {v v' : Value} {vs vs' : List Value},
       v = .tuple vs →
       v' = .tuple vs' →
       (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length),
-        EndLifetimes D Γ vs[i] vs'[i]) →
-      EndLifetimes D Γ v v'
+        EndLifetimes D Δ Γ vs[i] vs'[i]) →
+      EndLifetimes D Δ Γ v v'
   | mutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       v' = .mutBorrow ℓ α₀ α τ'_p_0 τ'_p v'_c →
-      τ_p_0.EndLifetimes D Γ τ'_p_0 →
-      τ_p.EndLifetimes D Γ τ'_p →
-      EndLifetimes D Γ v_c v'_c →
-      EndLifetimes D Γ v v'
+      τ_p_0.EndLifetimes D Δ.toBC Γ τ'_p_0 →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p →
+      EndLifetimes D Δ Γ v_c v'_c →
+      EndLifetimes D Δ Γ v v'
   | deadMutBorrow : ∀ {v v' : Value} {α : Option Lifetime}
       {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       v' = .deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c →
-      τ_p_0.EndLifetimes D Γ τ'_p_0 →
-      τ_p.EndLifetimes D Γ τ'_p →
-      τ_c_0.EndLifetimes D Γ τ'_c_0 →
-      τ_c.EndLifetimes D Γ τ'_c →
-      EndLifetimes D Γ v v'
+      τ_p_0.EndLifetimes D Δ.toBC Γ τ'_p_0 →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p →
+      τ_c_0.EndLifetimes D Δ.toBC Γ τ'_c_0 →
+      τ_c.EndLifetimes D Δ.toBC Γ τ'_c →
+      EndLifetimes D Δ Γ v v'
   | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       v' = .cyclicMutBorrow ℓ (BC.LftSet.validIn Γ Α_c) α τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c →
-      τ_p_0.EndLifetimes D Γ τ'_p_0 →
-      τ_p.EndLifetimes D Γ τ'_p →
-      τ_c_0.EndLifetimes D Γ τ'_c_0 →
-      τ_c.EndLifetimes D Γ τ'_c →
-      EndLifetimes D Γ v_c v'_c →
-      EndLifetimes D Γ v v'
+      τ_p_0.EndLifetimes D Δ.toBC Γ τ'_p_0 →
+      τ_p.EndLifetimes D Δ.toBC Γ τ'_p →
+      τ_c_0.EndLifetimes D Δ.toBC Γ τ'_c_0 →
+      τ_c.EndLifetimes D Δ.toBC Γ τ'_c →
+      EndLifetimes D Δ Γ v_c v'_c →
+      EndLifetimes D Δ Γ v v'
   | virtualMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .virtualMutLoan α₀ α v₀ τ_f τs →
       v' = .virtualMutLoan α₀ α v'₀ τ'_f τs' →
-      EndLifetimes D Γ v₀ v'₀ →
-      τ_f.EndLifetimes D Γ τ'_f →
+      EndLifetimes D Δ Γ v₀ v'₀ →
+      τ_f.EndLifetimes D Δ.toBC Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
-      EndLifetimes D Γ v v'
+        BC.Value.EndLifetimes D Δ.toBC Γ τs[i] τs'[i]) →
+      EndLifetimes D Δ Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
@@ -276,19 +277,20 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), αs'[i] = Γ.endLft αs[i]) →
       (hlenτ : τs.length = ρs.length) →
-      (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
+      (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Δ.toBC Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
-      EndLifetimes D Γ v v'
+      (∀ k (hk : k < υs.length), EndLifetimes D Δ Γ υs[k] υs'[k]) →
+      EndLifetimes D Δ Γ v v'
   | cons : ∀ {v v' : Value} {T : String} {n : Nat}
       {τs ρs : List BC.Value} {υs υs' : List Value},
       v = .adt T n true none τs υs →
       v' = .adt T n true none ρs υs' →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] ρs[j]) →
+      (∀ j (hj : j < ρs.length), BC.Value.WellFormed D Δ.toBC ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
-      EndLifetimes D Γ v v'
+      (∀ k (hk : k < υs.length), EndLifetimes D Δ Γ υs[k] υs'[k]) →
+      EndLifetimes D Δ Γ v v'
   /-- EndValue-FnPtr: the dead lifetimes of the type arguments are replaced by
       `∅` (the type arguments only change through their lifetimes), and the
       visible type and the pinned initial visible type are ended. -/
@@ -298,18 +300,18 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       v' = .fnPtr f τs' τ'_fn τ'_fn_0 →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), τs'[j] = τs[j].endDeadLifetimes Γ) →
-      BC.Value.EndLifetimes D Γ τ_fn τ'_fn →
-      BC.Value.EndLifetimes D Γ τ_fn_0 τ'_fn_0 →
-      EndLifetimes D Γ v v'
+      BC.Value.EndLifetimes D Δ.toBC Γ τ_fn τ'_fn →
+      BC.Value.EndLifetimes D Δ.toBC Γ τ_fn_0 τ'_fn_0 →
+      EndLifetimes D Δ Γ v v'
 
   | ifThenElse : ∀ {source target v v' : Value} {s : SymbolId} {b : Bool}
       {τ_i_0 τ'_i_0 τ τ' : BC.Value},
       source = .ifThenElse s b v τ_i_0 τ →
       target = .ifThenElse s b v' τ'_i_0 τ' →
-      EndLifetimes D Γ v v' →
-      BC.Value.EndLifetimes D Γ τ_i_0 τ'_i_0 →
-      BC.Value.EndLifetimes D Γ τ τ' →
-      EndLifetimes D Γ source target
+      EndLifetimes D Δ Γ v v' →
+      BC.Value.EndLifetimes D Δ.toBC Γ τ_i_0 τ'_i_0 →
+      BC.Value.EndLifetimes D Δ.toBC Γ τ τ' →
+      EndLifetimes D Δ Γ source target
 
 @[typst "pnolft" [true, true] false]
 def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
@@ -328,14 +330,14 @@ def Env.frames (Ω : Env) : List Bool :=
     | .frame => true
     | .binding _ _ => false
 
-@[typst "jend" [true, true, true, true]]
-def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
+@[typst "jend" [true, true, true, true, true]]
+def Env.EndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Ω.frames = Ω'.frames ∧
   List.Forall₂
     (fun p p' =>
       p.1 = p'.1 ∧
-      Value.EndLifetimes D Γ p.2 p'.2)
+      Value.EndLifetimes D Δ Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "lsubst" [true, true] false]
@@ -843,7 +845,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
       Ω_e.ClosedCycles →
-      Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω' →
+      Env.EndLifetimes D Δ (Γ.killSet Α) Ω_e Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshSymbolic : ∀ {s : SymbolId} {p : BC.Place} {π : Path}
       {q : Option (SymbolId × Bool)} {v_lit : Literal},

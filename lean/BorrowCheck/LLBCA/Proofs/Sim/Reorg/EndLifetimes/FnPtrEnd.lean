@@ -84,7 +84,7 @@ theorem BC.KillRel.endDead (Ξ : BC.LftCtx) :
     type. -/
 theorem BC.Value.EndLifetimes.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
     (Ξ : BC.LftCtx) {τ : BC.Value} (hw : τ.WellFormed D Δ) :
-    τ.EndLifetimes D Ξ (τ.endDeadLifetimes Ξ) :=
+    τ.EndLifetimes D Δ Ξ (τ.endDeadLifetimes Ξ) :=
   FrozenForget.killRel_endLifetimes hD hw (BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hw)
     (BC.KillRel.endDead Ξ τ)
 
@@ -262,9 +262,10 @@ theorem BC.LftVarConstraint.lifetimes_mapFree_endLft {Ξ : BC.LftCtx} {x : Lifet
 
 /-- **The constraints of an ended function-pointer type** are the original ones
     with their dead free lifetimes replaced by `∅` (`End-FnPtr`). -/
-theorem BC.Value.EndLifetimes.fnPtr_constraints {D : BC.DeclCtx} {Ξ : BC.LftCtx} {n : Nat}
+theorem BC.Value.EndLifetimes.fnPtr_constraints {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx}
+    {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ out : BC.Value}
-    (h : (BC.Value.fnPtr n C τs τ).EndLifetimes D Ξ out) :
+    (h : (BC.Value.fnPtr n C τs τ).EndLifetimes D Δ Ξ out) :
     ∃ τs' τ', out = .fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C) τs' τ' := by
   cases h with
   | fnPtr hsource hout hfr hΓ' hlen hlen' hends hτs' hend₀ hτ'₀ hcl hC' =>
@@ -490,8 +491,9 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {τ_fn_0 τ'_fn_0 : BC.Value}
     (hf : D.HasFunDecl f f_d) (hlτ : τs.length = f_d.typeVars.length)
     (hwfs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hcsτ : ∀ τ ∈ τs, τ.Callable D Δ.toBC)
     (hw₀ : BC.Value.WellFormed D Δ.toBC τ_fn_0)
-    (h : FnPtrSig D Δ K true f_d τs τ_fn_0) (hend : BC.Value.EndLifetimes D K τ_fn_0 τ'_fn_0) :
+    (h : FnPtrSig D Δ K true f_d τs τ_fn_0) (hend : BC.Value.EndLifetimes D Δ.toBC K τ_fn_0 τ'_fn_0) :
     FnPtrSig D Δ K true f_d (τs.map (BC.Value.endDeadLifetimes K)) τ'_fn_0 := by
   obtain ⟨n, C₀, τs_fn, τ', rfl, βs, κs, hfr, hlenκ, hsub, hcall⟩ := h
   obtain ⟨C', τe, τ'', rfl, -⟩ := hend.fnPtr_inv
@@ -512,23 +514,41 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     rw [List.map_map]
     exact List.map_congr_left fun τ hτ =>
       ((BC.Value.EndLifetimes.endDead hD K (hwfs τ hτ)).shape).symm
-  have hends : ∀ j (hj : j < τs.length), BC.Value.EndLifetimes D (K.addLives βs) τs[j]
+  have hends : ∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Δ.toBC (K.addLives βs) τs[j]
       ((τs.map (BC.Value.endDeadLifetimes K))[j]'(by simpa using hj)) := by
     intro j hj
     simp only [List.getElem_map]
     rw [← BC.Value.endDead_addLives (Ξ := K) (fun β hb => hτβ β hb _ (List.getElem_mem hj))]
     exact BC.Value.EndLifetimes.endDead hD _ (hwfs _ (List.getElem_mem hj))
-  have hsigEnd := BC.FunDecl.sig_endLifetimes hD hf hβ (κs := κs) hok (by simp) hends
-  have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs κs hlτ hwfs
+  have hcsE : ∀ v ∈ τs.map (BC.Value.endDeadLifetimes K), v.Callable D Δ.toBC := by
+    intro v hv
+    obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hv
+    exact (BC.Value.EndLifetimes.endDead hD K (hwfs τ hτ)).callable hD (hwfs τ hτ).toL
+      (hwfs τ hτ).closed (hcsτ τ hτ)
+  have hsigEnd := BC.FunDecl.sig_endLifetimes hD hf hβ (κs := κs) hok hwfsE hcsE (by simp) hends
+  have hwsig := BC.FunDecl.sig_wellFormedLayout hD hf (Δ := Δ.toBC) βs κs hlτ (fun τ hτ => (hwfs τ hτ).toLayout)
   refine ⟨n, C', τe, τ'', rfl, βs, BC.endLftArgs (K.addLives βs) κs, hfr.mono ?_,
     by simp [BC.endLftArgs, hlenκ],
-    BC.SharedSubtype.endLifetimesRec hD (BC.EndCtx.refl K) hsub hwsig.toL hsigEnd hend
-      hwsig.closed hw₀.closed, ?_⟩
+    BC.SharedSubtype.endLifetimesRec hD (BC.EndCtx.refl K) hsub hwsig.toL
+      (BC.FunDecl.sig_wellFormed hD hf βs κs hlτ hwfs hcsτ hcall.1).toCS hsigEnd hend
+      (hwsig.closed _) hw₀.closed, ?_⟩
   · intro x hx
     rcases Finset.mem_union.mp hx with h | h
     · exact Finset.mem_union_left _ h
     · exact Finset.mem_union_right _ (BC.Values.allLifetimes_map_endDead h)
-  · simp only [if_true] at hcall ⊢
+  · have hdrop : BC.Value.LftDrop (fun _ => True) (f_d.sig βs κs τs)
+        (f_d.sig βs (BC.endLftArgs (K.addLives βs) κs) (τs.map (BC.Value.endDeadLifetimes K))) := by
+      refine BC.FunDecl.sig_lftDrop f_d βs (by simp [BC.endLftArgs]) (fun i hi hi' => ?_)
+        (by simp) (fun i hi hi' => ?_)
+      · simp only [BC.endLftArgs, List.getElem_map]
+        by_cases hd : BC.LftDead (K.addLives βs) κs[i]
+        · exact Or.inl (if_pos hd)
+        · exact Or.inr ⟨if_neg hd, fun _ _ => trivial⟩
+      · simp only [List.getElem_map]
+        exact (self_lftDrop_endDead K τs[i]).mono (fun _ _ => trivial)
+    refine ⟨BC.Value.Callable.ofLftDrop _ hcall.1 hdrop, ?_⟩
+    have hcall := hcall.2
+    simp only [if_true] at hcall ⊢
     have h₁ : (BC.endLftArgs (K.addLives βs) κs).map K.endLft = κs.map K.endLft := by
       simp only [BC.endLftArgs, List.map_map, Function.comp_def,
         BC.LftCtx.endLft_endLft_addLives]
@@ -556,8 +576,8 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     {K : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ K Α allowDead)
-    (hτ : BC.Value.EndLifetimes D K τ_fn τ'_fn)
-    (hτ₀ : BC.Value.EndLifetimes D K τ_fn_0 τ'_fn_0) :
+    (hτ : BC.Value.EndLifetimes D Δ.toBC K τ_fn τ'_fn)
+    (hτ₀ : BC.Value.EndLifetimes D Δ.toBC K τ_fn_0 τ'_fn_0) :
     (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes K)) τ'_fn τ'_fn_0).WellFormed D Δ K Α
       allowDead := by
   obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, hsigP, hwτ, hwfs, hsym, hvalid, hmove, hforget,
@@ -595,8 +615,13 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     | true => exact ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
     | false =>
         simp only [Bool.false_eq_true, if_false] at hvalid
-        exact FnPtrSig.toPermissive hvalid ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
-  have hsigE := hsig₀.endDead hD hf hlτ hwfs hw₀ hτ₀
+        exact FnPtrSig.toPermissive hD hf (fun τ hτ => (hwfs τ hτ).closed)
+          ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
+  have hcsE : ∀ v ∈ τs.map (BC.Value.endDeadLifetimes K), v.Callable D Δ.toBC := by
+    intro v hv
+    obtain ⟨τ₀, hτ₀', rfl⟩ := List.mem_map.mp hv
+    exact BC.Value.Callable.ofLftDrop _ (hcall τ₀ hτ₀') (self_lftDrop_endDead K τ₀)
+  have hsigE := hsig₀.endDead hD hf hlτ hwfs hcall hw₀ hτ₀
   have hsigT : FnPtrSig D Δ K allowDead f_d (τs.map (BC.Value.endDeadLifetimes K))
       (.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'') := by
     cases allowDead with
@@ -606,10 +631,10 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
         have hvalidE : ∀ τ ∈ τs.map (BC.Value.endDeadLifetimes K), τ.AllValidLifetimes K := by
           rw [fnPtrArgs_endDead_self hvalid]
           exact hvalid
-        obtain ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, hcall', -⟩ :=
-          hsigE.validArgs hD hf (by simpa using hlτ) hwfsE hvalidE (hτ₀.wf_fwd hD hw₀)
+        obtain ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, hcall', hvs', -⟩ :=
+          hsigE.validArgs hD hf (by simpa using hlτ) hwfsE hcsE hvalidE (hτ₀.wf_fwd hD hw₀)
             hτ₀.allValid_right
-        exact ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, by simpa using hcall'⟩
+        exact ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, hcall', by simpa using hvs'⟩
   obtain ⟨n₁, C₁, τs₁, τ₁, heq₁, hsigP₁⟩ := hsigT
   injection heq₁ with hn hC hτs₁ hτ₁
   subst hn hC hτs₁ hτ₁
@@ -645,7 +670,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     have hτβ : ∀ β ∈ βs₁, β ∉ τ₀.allLifetimes := fun β hβ hm => hfr₁.not_mem hβ
       (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_union_right _
         (BC.Values.mem_foldl_allLifetimes hτ₀mem hm))))
-    have hend : BC.Value.EndLifetimes D (K.addLives βs₁) τ₀ (τ₀.endDeadLifetimes K) := by
+    have hend : BC.Value.EndLifetimes D Δ.toBC (K.addLives βs₁) τ₀ (τ₀.endDeadLifetimes K) := by
       rw [← BC.Value.endDead_addLives hτβ]
       exact BC.Value.EndLifetimes.endDead hD _ (hwfs τ₀ hτ₀mem)
     have hctx := BC.EndCtx.of_live_sub (Γ := K.extend βs₁
@@ -660,9 +685,10 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       · exact Finset.mem_union_right _ hx
     · exact Finset.mem_union_left _ (Finset.mem_union_right _
         (Finset.mem_union_right _ (BC.Values.allLifetimes_map_endDead hx)))
-  · -- callability of the instantiation of the mode
-    rw [hS]
-    exact hcall
+  · -- callability of the type arguments
+    intro τ hτ
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact BC.Value.Callable.ofLftDrop _ (hcall τ₀ hτ₀) (self_lftDrop_endDead K τ₀)
   · -- the `γ`-instances
     rw [hS]
     intro γ hγK j τ_j hj
@@ -746,7 +772,8 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       rw [BC.LftCtx.substLifetimes_freshBelow _ hρ₀ hfixE, Finset.image_empty] at hρ
       exact hρ
   · -- the pinned initial visible type
-    exact hpin.endLifetimesRec hD (BC.EndCtx.refl K) hw₀.toL hτ₀ hτ hw₀.closed hwτ.closed
+    exact hpin.endLifetimesRec hD (BC.EndCtx.refl K) hw₀.toL hw₀.toCS hτ₀ hτ hw₀.closed
+      hwτ.closed
   · -- the shape of the visible type
     obtain ⟨n₂, C₂, τs₂, τ₂, rfl⟩ := hshape
     obtain ⟨C₃, τe₃, τ₃, rfl, -⟩ := hτ.fnPtr_inv

@@ -143,11 +143,11 @@ theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
     (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
-    (hc : BC.Compat D τ_b (.box τ))
+    (hc : BC.Compat D τ_b (.box τ)) (hwb : τ_b.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
   have hfixed : StatementSimulation D Δ Γ Ω n s o :=
-    StatementCases.free_case he hp ht hf hover hc hw hΩ ho
+    StatementCases.free_case he hp ht hf hover hc hwb hw hΩ ho
   subst s
   intro sl hcode hs Ω_l hEnv
   rw [BC.Statement.subst] at hcode

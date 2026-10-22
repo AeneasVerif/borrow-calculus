@@ -73,9 +73,9 @@ structure Constructor where
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability and forgettability
-    clauses as sets of constraints on named parameters (`a : Move`,
-    `a : Forget`, `a : ∅`); here each clause is a *list* with one boolean entry
+    content. The reference writes the moveability, forgettability and
+    callability clauses as sets of constraints on named parameters (`a : Move`,
+    `a : Forget`, `a : Callable`, `a : ∅`); here each clause is a *list* with one boolean entry
     per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
     `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
@@ -93,11 +93,17 @@ structure TypeDecl where
   /-- Mandatory forget constraints: one boolean per type parameter, requiring
       forgettability outside an indirection when true. -/
   forget : List Bool
+  /-- Mandatory callability clause: one boolean per type parameter, marking it
+      `Callable` when true (`doc/BC/14-adt.typ`). The reference's
+      `T_d.callable[j]` is encoded as `T_d.callable[j]? = some true`, as for
+      `forget`; Consistency makes the lookup total. -/
+  callable : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
   /-- The optional `has Callable` marker: when present, the type is callable
-      if its lifetimes are live and all its type arguments are callable;
-      its absence means the type is *not* callable (`doc/BC/09-callable.typ`). -/
+      if all its type arguments are callable; its absence means the type is
+      *not* callable
+      (`doc/BC/09-callable.typ`). -/
   hasCallable : Bool
 
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
@@ -196,6 +202,7 @@ def TypeDecl.default : TypeDecl where
   constructors := []
   move := none
   forget := []
+  callable := []
   lifetimeConstraints := ∅
   hasCallable := false
 
@@ -461,11 +468,7 @@ def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
 /-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
     type variables, with the `Move` constraints of its move clause, the
     `Forget` constraints of its forget clause and the `Callable` constraints of
-    its callable clause. As for `TypeDecl.tyVarCtx`, one context carries all the
-    clauses: moveability only ever reads `Move` constraints, the forgettable
-    judgement only ever reads `Forget` constraints and callability only ever
-    reads `Callable` constraints, so no clause is observable by another
-    condition. -/
+    its callable clause (`doc/BC/15-functions.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
   { names := { a | a ∈ f_d.typeVars }

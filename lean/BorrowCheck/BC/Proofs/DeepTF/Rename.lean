@@ -7,80 +7,12 @@
 module
 
 public import BorrowCheck.BC.Proofs.DeepTF.Height
+public import BorrowCheck.BC.Proofs.LftMorph
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
-section
-variable (ρ : Equiv.Perm Lifetime)
-
-/-- Lifetimes fresh for a renamed avoided set come from lifetimes fresh for the
-    original one. -/
-theorem Fresh.rename_back {n : Nat} {βs' : List Lifetime} {L : Finset Lifetime}
-    {Γ : LftCtx} {a b : Value}
-    (h : Fresh n βs' (L.image ρ ∪ (Γ.substLifetimes ρ).lifetimes ∪
-      (a.substLifetimes ρ).allLifetimes ∪ (b.substLifetimes ρ).allLifetimes)) :
-    Fresh n (βs'.map ρ.symm) (L ∪ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) := by
-  have := Fresh.substLifetimes ρ.symm h
-  rwa [LftCtx.lifetimes_substLifetimes, Value.allLifetimes_substLifetimes,
-    Value.allLifetimes_substLifetimes, Finset.image_union, Finset.image_union,
-    Finset.image_union, Finset.image_image, Finset.image_image, Finset.image_image,
-    Finset.image_image, Equiv.symm_comp_self, Finset.image_id, Finset.image_id,
-    Finset.image_id, Finset.image_id] at this
-
-/-- Renaming the opened context of a function-pointer premise. -/
-theorem LftCtx.extend_openFree_rename (Γ : LftCtx) (βs' : List Lifetime)
-    (C : List LftVarConstraint) :
-    (Γ.extend (βs'.map ρ.symm) (LftVarConstraint.openFree ((βs'.map ρ.symm).map some) C)).substLifetimes ρ =
-      (Γ.substLifetimes ρ).extend βs'
-        (LftVarConstraint.openFree (βs'.map some) (LftVarConstraint.substLifetimes ρ C)) := by
-  rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, List.map_map,
-    Equiv.self_comp_symm, List.map_id]
-
-/-- Renaming an opened component of a function pointer. -/
-theorem Value.openBody_rename (βs' : List Lifetime) (τ : Value) :
-    (τ.openBody ((βs'.map ρ.symm).map some)).substLifetimes ρ =
-      (τ.substLifetimes ρ).openBody (βs'.map some) := by
-  rw [Value.substLifetimes_openBody]
-  simp only [List.map_map, Function.comp_def, Equiv.apply_symm_apply, List.map_id']
-
-/-- Renaming the side conditions of a function-pointer premise. -/
-theorem fnPtr_cond_rename {Γ : LftCtx} (βs' : List Lifetime) {C C' : List LftVarConstraint}
-    (hc : LftVarConstraint.Closed (LftVarConstraint.openBody ((βs'.map ρ.symm).map some) C') ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody ((βs'.map ρ.symm).map some) C) ∧
-      (Γ.extend (βs'.map ρ.symm)
-        (LftVarConstraint.openFree ((βs'.map ρ.symm).map some) C')).SatisfiesList
-        (LftVarConstraint.openFree ((βs'.map ρ.symm).map some) C)) :
-    LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some)
-        (LftVarConstraint.substLifetimes ρ C')) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some)
-        (LftVarConstraint.substLifetimes ρ C)) ∧
-      ((Γ.substLifetimes ρ).extend βs'
-        (LftVarConstraint.openFree (βs'.map some) (LftVarConstraint.substLifetimes ρ C'))).SatisfiesList
-        (LftVarConstraint.openFree (βs'.map some) (LftVarConstraint.substLifetimes ρ C)) := by
-  obtain ⟨hC', hC, hsat⟩ := hc
-  have hcl : ∀ C₀ : List LftVarConstraint,
-      LftVarConstraint.Closed (LftVarConstraint.openBody ((βs'.map ρ.symm).map some) C₀) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some)
-        (LftVarConstraint.substLifetimes ρ C₀)) := by
-    intro C₀ h₀
-    rw [← LftVarConstraint.closed_substLifetimes_iff (f := ρ),
-      LftVarConstraint.substLifetimes_openBody] at h₀
-    simpa only [List.map_map, Function.comp_def, Equiv.apply_symm_apply, List.map_id'] using h₀
-  refine ⟨hcl C' hC', hcl C hC, ?_⟩
-  intro c hc
-  have heq : LftVarConstraint.openFree (βs'.map some) (LftVarConstraint.substLifetimes ρ C) =
-      LftOptConstraint.substLifetimes ρ
-        (LftVarConstraint.openFree ((βs'.map ρ.symm).map some) C) := by
-    rw [LftVarConstraint.substLifetimes_openFree]
-    simp only [List.map_map, Function.comp_def, Equiv.apply_symm_apply, List.map_id']
-  rw [heq] at hc
-  obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc
-  rw [← LftCtx.extend_openFree_rename]
-  exact LftLe.substLifetimes ρ (hsat c₀ hc₀)
-
-end
 
 mutual
 
@@ -115,7 +47,7 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       have ih := h.rename ρ
       simp only [Value.substLifetimes] at ih ⊢
       exact .symbolicLeft rfl ih
-  | _, _, _, _, _, .mutBorrow he₀ he₁ hl hp hc => by
+  | _, _, _, _, _, .mutBorrow he₀ he₁ hl hp hc hwN => by
       subst he₀ he₁
       have ihp := hp.rename ρ
       have ihc := hc.rename ρ
@@ -123,6 +55,7 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .mutBorrow rfl rfl (LftLe.substLifetimesR ρ hl) ihp
         (ihc.retarget (LftSet.filterLe_image_subst_retarget ρ))
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, _, .shrBorrow he₀ he₁ hl h => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -137,21 +70,23 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       rw [Finset.image_insert] at ih
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoan rfl rfl (LftLe.substLifetimesR ρ hl) ih
-  | _, _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf => by
+  | _, _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf hwN => by
       subst he₀ he₁
       have ihp := hp.rename ρ
       simp only [Finset.image_empty] at ihp
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resLoan rfl rfl (LftLe.substLifetimesR ρ hα) (LftLe.substLifetimesR ρ hβ) ihp
         ((hc.rename ρ).retarget (LftSet.filterLe_image_subst_retarget ρ)) (hf.rename ρ)
-  | _, _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf => by
+        (Value.WellFormed.substLifetimes ρ hwN)
+  | _, _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf hwN => by
       subst he₀ he₁
       have ihf := hf.rename ρ
       simp only [Finset.image_empty] at ihf
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resBorrow rfl rfl (LftLe.substLifetimesR ρ hα) (LftLe.substLifetimesR ρ hβ)
         ((hp.rename ρ).retarget (LftSet.filterLe_image_subst_retarget ρ)) ihf
-  | _, _, _, _, _, .resLoanLeft he hpc hcf hs hce hguard h => by
+        (Value.WellFormed.substLifetimes ρ hwN)
+  | _, _, _, _, _, .resLoanLeft he hpc hcf hs hce hguard h hwN => by
       subst he
       have ih := h.rename ρ
       have hs' := ((subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 hs (σ := ρ)).change_alpha
@@ -161,22 +96,26 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resLoanLeft rfl (Compat.substLifetimes ρ hpc) (Compat.substLifetimes ρ hcf) hs'
         (Compat.substLifetimes ρ hce) hg ih
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, _, .resBorrowLeft he hd h => by
       subst he
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resBorrowLeft rfl (LftDead.substLifetimesR ρ hd) ih
-  | _, _, _, _, _, .resLoanRight he hd hpc hcf h => by
+  | _, _, _, _, _, .resLoanRight he hd hpc hcf h hwN₁ hwN₂ => by
       subst he
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resLoanRight rfl (LftDead.substLifetimesR ρ hd) (Compat.substLifetimes ρ hpc)
         (Compat.substLifetimes ρ hcf) ih
-  | _, _, _, _, _, .resBorrowRight he h => by
+        (Value.WellFormed.substLifetimes ρ hwN₁)
+        (Value.WellFormed.substLifetimes ρ hwN₂)
+  | _, _, _, _, _, .resBorrowRight he h hwN => by
       subst he
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resBorrowRight rfl ih
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, _, .shrLoanSubsumed he₀ he₁ hm hl h => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -191,10 +130,11 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       simp only [Value.substLifetimes]
       exact .tuple rfl rfl (by simpa using hlen) (fun i hi => by
         simpa only [List.getElem_map] using (h i (by simpa using hi)).rename ρ)
-  | _, _, _, _, _, .bot he₀ he₁ hf hc => by
+  | _, _, _, _, _, .bot he₀ he₁ hf hc hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes]
       exact .bot rfl rfl (Forgettable.substLifetimesR ρ hf) (Compat.substLifetimes ρ hc)
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, _, .mutLoanDeadLeft he₀ he₁ hd h => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -219,7 +159,7 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       rw [Finset.image_insert] at ih
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanRight rfl rfl ih
-  | _, _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h => by
+  | _, _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .adt rfl rfl hd (by simpa using hlenα)
@@ -229,7 +169,17 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
         (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using (h j (by simpa using hj)).rename ρ)
-  | _, _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h => by
+        (fun j hj hcj => by
+          have hc := hcall j (by simpa using hj) hcj
+          simp only [List.getElem_map]
+          exact ⟨hc.1.substLifetimes _ _, hc.2.substLifetimes _ _⟩)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
+  | _, _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h hwN' => by
       subst he₀ he₁
       simp only [Value.substLifetimes]
       exact .cons rfl rfl (by simpa using hlenτ)
@@ -238,17 +188,26 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
-  | _, _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h => by
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
+  | _, _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hn hτf hlenυ h => by
       subst he₀ he₁ hτf
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using Compat.substLifetimes ρ (hc j (by simpa using hj)))
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcs j (by simpa using hj) hcj).substLifetimes ρ _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwf j (by simpa using hj)))
         hn (TypeDecl.fieldTypes_substLifetimes (σ := ρ) rfl)
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
-  | _, _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h => by
+  | _, _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN' => by
       subst he₀ he₁ hτf
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .adtStruct rfl rfl hd (by simpa using hlenα) hone (by simpa using hlenτ)
@@ -258,15 +217,36 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcN j (by simpa using hj) hcj).substLifetimesMap _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
   | _, _, _, _, _, .adtStructAdt (T_d := T_d) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-      he₀ he₁ hd hone hlenα hlenα' hlenτ hc h => by
+      he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adtStructAdt rfl rfl hd hone (by simpa using hlenα) (by simpa using hlenα')
         (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using Compat.substLifetimes ρ (hc j (by simpa using hj)))
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcs j (by simpa using hj) hcj).substLifetimes ρ _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwf j (by simpa using hj)))
         (fun k hk => ?_)
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcN j (by simpa using hj) hcj).substLifetimesMap _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
       have e₀ := TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := 0) (αs := αs) (τs := τs)
         (σ := ρ) rfl
       have e₁ := TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := 0) (αs := αs')
@@ -276,7 +256,7 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
       simp only [e₀, e₁, List.getElem_map]
       exact ih
   | _, _, _, _, _, .fnPtr (m := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
-      (τ' := τ') he₀ he₁ hlen L hc hs h => by
+      (τ' := τ') he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
       subst he₀ he₁
       have e₀ : (Value.fnPtr m C τs τ).substLifetimes ρ = .fnPtr m
           (LftVarConstraint.substLifetimes ρ C) (τs.map (Value.substLifetimes ρ))
@@ -286,16 +266,29 @@ theorem SubtypeDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifeti
           (LftVarConstraint.substLifetimes ρ C') (τs'.map (Value.substLifetimes ρ))
           (τ'.substLifetimes ρ) := by
         simp [Value.substLifetimes, LftVarConstraint.substLifetimes]
-      refine .fnPtr e₀ e₁ (by simpa using hlen) (L.image ρ) (fun βs' hfr' => ?_)
-        (fun βs' hfr' k hk => ?_) (fun βs' hfr' => ?_)
-      · exact fnPtr_cond_rename ρ βs' (hc _ (Fresh.rename_back ρ hfr'))
-      · have ih := (hs _ (Fresh.rename_back ρ hfr') k (by simpa using hk)).rename ρ
+      refine .fnPtr e₀ e₁ (hcs.substLifetimes _ _) (hcs'.substLifetimes _ _)
+        (by simpa using hlen) (L.image ρ) (fun γ' hγ' βs' hfr' => ?_)
+        (fun γ' hγ' βs' hfr' k hk => ?_) (fun γ' hγ' βs' hfr' => ?_)
+        (by simpa using Value.WellFormed.substLifetimes ρ hwN)
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        rw [LftVarConstraint.mapFree_substDead_rename, LftVarConstraint.mapFree_substDead_rename,
+          LftCtx.freshBelow_rename]
+        exact fnPtr_cond_rename ρ βs'
+          (hc _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr'))
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        have ih := (hs _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr') k
+          (by simpa using hk)).rename ρ
         rw [LftCtx.extend_openFree_rename, Value.openBody_rename, Value.openBody_rename,
           Finset.image_empty] at ih
-        simpa only [List.getElem_map] using ih
-      · have ih := (h _ (Fresh.rename_back ρ hfr')).rename ρ
+        simp only [List.getElem_map, Value.mapOpt_substDead_rename,
+          LftVarConstraint.mapFree_substDead_rename, LftCtx.freshBelow_rename]
+        exact ih
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        have ih := (h _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr')).rename ρ
         rw [LftCtx.extend_openFree_rename, Value.openBody_rename, Value.openBody_rename,
           Finset.image_empty] at ih
+        simp only [Value.mapOpt_substDead_rename, LftVarConstraint.mapFree_substDead_rename,
+          LftCtx.freshBelow_rename]
         exact ih
 
 theorem SubtypeVDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetime) :
@@ -326,10 +319,11 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       simpa [Value.substLifetimes, Literal.Val.toType] using
         (SharedDTFH.literalValue (D := D) (Δ := Δ) (n := _)
           (Γ := Γ.substLifetimes ρ) (lit := l) rfl rfl)
-  | _, _, _, _, .mutBorrow he₀ he₁ hl hp hc => by
+  | _, _, _, _, .mutBorrow he₀ he₁ hl hp hc hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .mutBorrow rfl rfl (LftLe.substLifetimesR ρ hl) (hp.rename ρ) (hc.rename ρ)
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, .shrBorrow he₀ he₁ hl h => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -342,16 +336,18 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoan rfl rfl (h.rename ρ)
-  | _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf => by
+  | _, _, _, _, .resBorrow he₀ he₁ hα hβ hp hf hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resBorrow rfl rfl (LftLe.substLifetimesR ρ hα) (LftLe.substLifetimesR ρ hβ)
         (hp.rename ρ) (hf.rename ρ)
-  | _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf => by
+        (Value.WellFormed.substLifetimes ρ hwN)
+  | _, _, _, _, .resLoan he₀ he₁ hα hβ hp hc hf hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resLoan rfl rfl (LftLe.substLifetimesR ρ hα) (LftLe.substLifetimesR ρ hβ)
         (Compat.substLifetimes ρ hp) (hc.rename ρ) (hf.rename ρ)
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, .symbolicLeft he h => by
       subst he
       have ih := h.rename ρ
@@ -367,17 +363,23 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resBorrowRightF rfl ih
-  | _, _, _, _, .resLoanLeft he hpc hcf h => by
+  | _, _, _, _, .resLoanLeft he hpc hcf h hwN => by
       subst he
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
-      exact .resLoanLeft rfl (Compat.substLifetimes ρ hpc) (Compat.substLifetimes ρ hcf) ih
-  | _, _, _, _, .resLoanRightF he hd hpc hcf h => by
+      refine .resLoanLeft rfl (Compat.substLifetimes ρ hpc) (Compat.substLifetimes ρ hcf) ih ?_
+      rcases hwN with hd | ⟨t, hpt, hwt⟩
+      · exact .inl (LftDead.substLifetimesR ρ hd)
+      · exact .inr ⟨t.substLifetimes ρ, Compat.substLifetimes ρ hpt,
+          Value.WellFormed.substLifetimes ρ hwt⟩
+  | _, _, _, _, .resLoanRightF he hd hpc hcf h hwN₁ hwN₂ => by
       subst he
       have ih := h.rename ρ
       simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
       exact .resLoanRightF rfl (LftDead.substLifetimesR ρ hd) (Compat.substLifetimes ρ hpc)
         (Compat.substLifetimes ρ hcf) ih
+        (Value.WellFormed.substLifetimes ρ hwN₁)
+        (Value.WellFormed.substLifetimes ρ hwN₂)
   | _, _, _, _, .box he₀ he₁ h => by
       subst he₀ he₁
       simp only [Value.substLifetimes]
@@ -387,10 +389,11 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       simp only [Value.substLifetimes]
       exact .tuple rfl rfl (by simpa using hlen) (fun i hi => by
         simpa only [List.getElem_map] using (h i (by simpa using hi)).rename ρ)
-  | _, _, _, _, .bot he₀ he₁ hc => by
+  | _, _, _, _, .bot he₀ he₁ hc hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes]
       exact .bot rfl rfl (Compat.substLifetimes ρ hc)
+        (Value.WellFormed.substLifetimes ρ hwN)
   | _, _, _, _, .mutLoanDeadLeft he₀ he₁ hd h => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -409,7 +412,7 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanRight rfl rfl (h.rename ρ)
-  | _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h => by
+  | _, _, _, _, .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .adt rfl rfl hd (by simpa using hlenα)
@@ -419,7 +422,17 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
         (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using (h j (by simpa using hj)).rename ρ)
-  | _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h => by
+        (fun j hj hcj => by
+          have hc := hcall j (by simpa using hj) hcj
+          simp only [List.getElem_map]
+          exact ⟨hc.1.substLifetimes _ _, hc.2.substLifetimes _ _⟩)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
+  | _, _, _, _, .cons he₀ he₁ hlenτ hc hlenυ h hwN' => by
       subst he₀ he₁
       simp only [Value.substLifetimes]
       exact .cons rfl rfl (by simpa using hlenτ)
@@ -428,17 +441,26 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
-  | _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h => by
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
+  | _, _, _, _, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hn hτf hlenυ h => by
       subst he₀ he₁ hτf
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using Compat.substLifetimes ρ (hc j (by simpa using hj)))
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcs j (by simpa using hj) hcj).substLifetimes ρ _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwf j (by simpa using hj)))
         hn (TypeDecl.fieldTypes_substLifetimes (σ := ρ) rfl)
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
-  | _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h => by
+  | _, _, _, _, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN' => by
       subst he₀ he₁ hτf
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       exact .adtStruct rfl rfl hd (by simpa using hlenα) hone (by simpa using hlenτ)
@@ -448,15 +470,36 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
         (by simpa using hlenυ)
         (fun k hk => by
           simpa only [List.getElem_map] using (h k (by simpa using hk)).rename ρ)
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcN j (by simpa using hj) hcj).substLifetimesMap _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN' j (by simpa using hj)))
   | _, _, _, _, .adtStructAdt (T_d := T_d) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-      he₀ he₁ hd hone hlenα hlenα' hlenτ hc h => by
+      he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN => by
       subst he₀ he₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adtStructAdt rfl rfl hd hone (by simpa using hlenα) (by simpa using hlenα')
         (by simpa using hlenτ)
         (fun j hj => by
           simpa only [List.getElem_map] using Compat.substLifetimes ρ (hc j (by simpa using hj)))
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcs j (by simpa using hj) hcj).substLifetimes ρ _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwf j (by simpa using hj)))
         (fun k hk => ?_)
+        (fun j hj hcj => by
+          simpa only [List.getElem_map] using
+            (hcN j (by simpa using hj) hcj).substLifetimesMap _)
+        (fun j hj => by
+          simpa only [List.getElem_map] using
+            Value.WellFormed.substLifetimes ρ (hwN j (by simpa using hj)))
       have e₀ := TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := 0) (αs := αs) (τs := τs)
         (σ := ρ) rfl
       have e₁ := TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := 0) (αs := αs')
@@ -466,7 +509,7 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
       simp only [e₀, e₁, List.getElem_map]
       exact ih
   | _, _, _, _, .fnPtr (m := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
-      (τ' := τ') he₀ he₁ hlen L hc hs h => by
+      (τ' := τ') he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
       subst he₀ he₁
       have e₀ : (Value.fnPtr m C τs τ).substLifetimes ρ = .fnPtr m
           (LftVarConstraint.substLifetimes ρ C) (τs.map (Value.substLifetimes ρ))
@@ -476,14 +519,27 @@ theorem SharedDTFH.rename {D : DeclCtx} {Δ : TyVarCtx} (ρ : Equiv.Perm Lifetim
           (LftVarConstraint.substLifetimes ρ C') (τs'.map (Value.substLifetimes ρ))
           (τ'.substLifetimes ρ) := by
         simp [Value.substLifetimes, LftVarConstraint.substLifetimes]
-      refine .fnPtr e₀ e₁ (by simpa using hlen) (L.image ρ) (fun βs' hfr' => ?_)
-        (fun βs' hfr' k hk => ?_) (fun βs' hfr' => ?_)
-      · exact fnPtr_cond_rename ρ βs' (hc _ (Fresh.rename_back ρ hfr'))
-      · have ih := (hs _ (Fresh.rename_back ρ hfr') k (by simpa using hk)).rename ρ
+      refine .fnPtr e₀ e₁ (hcs.substLifetimes _ _) (hcs'.substLifetimes _ _)
+        (by simpa using hlen) (L.image ρ) (fun γ' hγ' βs' hfr' => ?_)
+        (fun γ' hγ' βs' hfr' k hk => ?_) (fun γ' hγ' βs' hfr' => ?_)
+        (by simpa using Value.WellFormed.substLifetimes ρ hwN)
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        rw [LftVarConstraint.mapFree_substDead_rename, LftVarConstraint.mapFree_substDead_rename,
+          LftCtx.freshBelow_rename]
+        exact fnPtr_cond_rename ρ βs'
+          (hc _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr'))
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        have ih := (hs _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr') k
+          (by simpa using hk)).rename ρ
         rw [LftCtx.extend_openFree_rename, Value.openBody_rename, Value.openBody_rename] at ih
-        simpa only [List.getElem_map] using ih
-      · have ih := (h _ (Fresh.rename_back ρ hfr')).rename ρ
+        simp only [List.getElem_map, Value.mapOpt_substDead_rename,
+          LftVarConstraint.mapFree_substDead_rename, LftCtx.freshBelow_rename]
+        exact ih
+      · rw [LftCtx.freshBelow_rename] at hfr'
+        have ih := (h _ (Lifetime.not_mem_rename_back ρ hγ') _ (Fresh.rename_back ρ hfr')).rename ρ
         rw [LftCtx.extend_openFree_rename, Value.openBody_rename, Value.openBody_rename] at ih
+        simp only [Value.mapOpt_substDead_rename, LftVarConstraint.mapFree_substDead_rename,
+          LftCtx.freshBelow_rename]
         exact ih
   | _, _, _, _, .symbolicElim he₀ he₁ => by
       subst he₀ he₁

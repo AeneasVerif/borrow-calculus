@@ -37,7 +37,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro hD w hw he
       subst hv
       exact ih hD hw.1 (ToLLBC.cases_iff.mp he)
-  | ifThenElse hv hv' hi hcompat hvalid ih =>
+  | ifThenElse hv hv' hi hcompat hvalid _ ih =>
       intro hD w hw he
       subst hv; subst hv'
       obtain ⟨w', hc, ht⟩ := ih hD hw.1 (ToLLBC.cases_iff.mp he)

@@ -18,8 +18,7 @@ renaming compatible with the context transports the function-pointer clause.
   lifetimes is fresh for the renamed result (`BC.Value.substLifetimes_closeBody_fresh`);
   hence an instantiated signature renames to an instantiated signature
   (`BC.FunDecl.sig_substLifetimes_fresh`).
-* Callability is transported along any lifetime map preserving validity
-  (`BC.Value.CallableAt.mapOpt`).
+* Callability is transported along any lifetime map (`BC.Value.Callable.mapOpt`).
 * A compatible renaming extends to a compatible renaming of the context with a fresh
   lifetime placed below the live ones, sending it to a given fresh lifetime
   (`LftSubstCompat.freshBelow_renaming`).
@@ -86,18 +85,18 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
       f_d.sig γs' (αs.map (Option.map g)) (τs.map (BC.Value.substLifetimes g)) := by
   have hwf := hD.2 f f_d hf
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
-      τ.WellFormed D f_d.binders.boundTyVarCtx := by
+      τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
     have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
       · exact Or.inr rfl)
-    exact (BC.Value.WellFormed.names_congr (BC.FunDecl.binders_boundTyVarCtx_names f_d) τ).mpr
-      hτwf
+    exact BC.Value.WellFormedLayout.names_mono
+      (fun _ h => (BC.FunDecl.binders_boundTyVarCtx_names f_d) ▸ h) τ hτwf.toLayout
   have hclosed : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       (τ.substDecl f_d.binders (αs.map BC.LftVar.ofOpt) τs).Closed := fun τ hτ =>
-    BC.Value.LC_substDecl τ [] _ τs (hdecl τ hτ).closed
+    BC.Value.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
       (fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα) (BC.Values.LC_iff.mpr hτs)
   have hlen : γs.length = γs'.length := by rw [← hmap, List.length_map]
   simp only [BC.FunDecl.sig, BC.Value.substLifetimes_fnPtr] at hfr ⊢
@@ -126,117 +125,6 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
   · rw [BC.Value.substLifetimes_closeBody_fresh (hclosed f_d.output (by simp)) g hmap hnd
         (fun x hx hm => hfr x hx (hτ' x hm)),
       BC.Value.substDecl_substLifetimes, ofOpt_map_rename', List.map_map]
-
-/-! ### Callability along lifetime maps -/
-
-/-- **Callability is transported along any lifetime map preserving validity.** The
-    binder of a function pointer is reopened at lifetimes fresh for the image, the
-    map sending the original opening lifetimes to them. -/
-theorem BC.Value.CallableAt.mapOpt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {τ : BC.Value} (h : τ.CallableAt (live := BC.LftLiveOpt) D Δ Γ) :
-    ∀ {Γ' : LftCtx} {g : Option Lifetime → Option Lifetime},
-      (∀ a, BC.LftLiveOpt Γ a → BC.LftLiveOpt Γ' (g a)) →
-      (τ.mapOptLifetimes g).CallableAt (live := BC.LftLiveOpt) D Δ Γ' := by
-  induction h with
-  | lit he =>
-      intro Γ' g _
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      exact .lit rfl
-  | var he hv =>
-      intro Γ' g _
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      exact .var rfl hv
-  | tuple he _ ih =>
-      intro Γ' g hg
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      exact .tuple rfl fun i hi => by
-        simpa only [List.getElem_map] using ih i (by simpa using hi) hg
-  | @mutBorrow Γ v α τ_p τ_c he hα _ _ ihp ihc =>
-      intro Γ' g hg
-      subst he
-      refine .mutBorrow (α := g α) ?_ (hg _ hα) (ihp hg) (ihc hg)
-      simp only [BC.Value.mapOptLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.mapFree_ofOpt]
-  | @shrBorrow Γ v α τ he hα _ ih =>
-      intro Γ' g hg
-      subst he
-      refine .shrBorrow (α := g α) ?_ (hg _ hα) (ih hg)
-      simp only [BC.Value.mapOptLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.mapFree_ofOpt]
-  | box he _ ih =>
-      intro Γ' g hg
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      exact .box rfl (ih hg)
-  | @adt Γ v T T_d αs τs he hd hc hαs _ ih =>
-      intro Γ' g hg
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      have hαs' : (αs.map BC.LftVar.ofOpt).map (BC.LftVar.mapFree g) =
-          (αs.map g).map BC.LftVar.ofOpt := by
-        simp only [List.map_map, Function.comp_def, BC.LftVar.mapFree_ofOpt]
-      rw [hαs']
-      exact .adt rfl hd hc (fun i hi => by
-          have := hg _ (hαs i (by simpa using hi))
-          simp only [List.getElem_map]
-          exact this)
-        (fun j hj => by simpa only [List.getElem_map] using ih j (by simpa using hj) hg)
-  | cons he _ ih =>
-      intro Γ' g hg
-      subst he
-      simp only [BC.Value.mapOptLifetimes]
-      exact .cons rfl fun k hk => by
-        simpa only [List.getElem_map] using ih k (by simpa using hk) hg
-  | @fnPtr Γ v n C τs τ βs he hfr _ _ ihs ih =>
-      intro Γ' g hg
-      subst he
-      obtain ⟨βs', hfr'⟩ := BC.Fresh.exists
-        (Γ'.lifetimes ∪ ((BC.Value.fnPtr n C τs τ).mapOptLifetimes g).allLifetimes) n
-      have hlen : βs.length = βs'.length := by rw [hfr.1, hfr'.1]
-      let g' : Option Lifetime → Option Lifetime := fun o => match o with
-        | some a => if hm : a ∈ βs then
-            some (βs'[βs.idxOf a]'(by rw [← hlen]; exact List.idxOf_lt_length_iff.mpr hm))
-          else g (some a)
-        | none => g none
-      have hmap : (βs.map some).map g' = βs'.map some := by
-        apply List.ext_getElem (by simp [hlen])
-        intro i h₁ h₂
-        simp only [List.getElem_map, g', dif_pos (List.getElem_mem _)]
-        congr 1
-        congr 1
-        exact hfr.2.1.idxOf_getElem i _
-      have hout : ∀ x, x ∉ βs → g' (some x) = g (some x) := fun x hx => by
-        simp only [g', dif_neg hx]
-      have hg' : ∀ a, BC.LftLiveOpt (Γ.addLives βs) a → BC.LftLiveOpt (Γ'.addLives βs') (g' a) := by
-        intro a ha
-        rcases a with _ | a
-        · exact BC.LftLiveOpt.addLives (hg none trivial)
-        · by_cases hm : a ∈ βs
-          · simp only [g', dif_pos hm]
-            exact BC.LftLive.addLives_iff.mpr (Or.inr (List.getElem_mem _))
-          · rw [hout a hm]
-            refine BC.LftLiveOpt.addLives (hg _ ?_)
-            exact (BC.LftLive.addLives_iff.mp ha).resolve_right hm
-      obtain ⟨-, hlτs, hlτ⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C)
-        (τs := τs) (τ := τ)
-      have hopen : ∀ x : BC.Value, (∀ y ∈ x.allLifetimes, y ∈ (BC.Value.fnPtr n C τs τ).allLifetimes) →
-          (x.openBody (βs.map some)).mapOptLifetimes g' =
-            (x.mapOptLifetimes g).openBody (βs'.map some) := by
-        intro x hx
-        rw [BC.Value.openBody, BC.Value.mapOptLifetimes_openLft, hmap,
-          BC.Value.mapOptLifetimes_congr (f := g') (g := g) rfl x fun y hy =>
-            hout y fun hm => hfr.not_mem hm (Finset.mem_union_right _ (hx y hy))]
-        rfl
-      simp only [BC.Value.mapOptLifetimes]
-      refine .fnPtr rfl (by simpa only [BC.Value.mapOptLifetimes] using hfr') (fun k hk => ?_) ?_
-      · have hk' : k < τs.length := by simpa using hk
-        have := ihs k hk' hg'
-        rw [hopen _ (hlτs _ (List.getElem_mem hk'))] at this
-        simpa only [List.getElem_map] using this
-      · have := ih hg'
-        rw [hopen _ hlτ] at this
-        exact this
 
 /-! ### A fresh lifetime below the live ones -/
 

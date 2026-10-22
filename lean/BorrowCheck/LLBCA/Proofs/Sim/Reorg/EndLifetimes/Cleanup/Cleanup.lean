@@ -144,14 +144,14 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
 
 theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
-    {Q : PathElems} {w : Value} (hr : Read v Q w) :
+    {Q : PathElems} {w : Value} (hr : Read v Q w) (hD : D.WellFormed := by assumption) :
     w.PendingFutureValid Γ :=
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
 theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
     (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid Γ := by
   intro π v hr
-  exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr)
+  exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf)
 
 private theorem Write.pendingFutureValid_root {v v' new : Value} {Q : PathElems}
     (h : Write v Q new v') (hq : Q ≠ []) (hv : v.PendingFutureValid Γ) :

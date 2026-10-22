@@ -79,7 +79,7 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := h.bindingsWf (b_mem, _) h_mem
-      exact hroot.read hinner
+      exact hroot.read hinner h.declsWf
 
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
@@ -102,7 +102,7 @@ theorem EnvRead.loanSet_subset {Ω : Env} {ρ : Path} {v : Value}
 
 theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) :
+    (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed := by assumption) :
     v.MutLoanLinked D Δ Γ := by
   intro Q vis ℓ α₀ α τ_f τs hread
   obtain ⟨Α', hloan⟩ := h.read hread

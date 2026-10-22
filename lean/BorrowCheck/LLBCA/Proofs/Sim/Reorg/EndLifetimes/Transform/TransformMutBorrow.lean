@@ -59,12 +59,12 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
-  | resLoanDeadRight ht hd hp hf hi =>
+  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
+        hwN1 hwN2 (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
@@ -75,13 +75,13 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
-  | mutBorrow hv hτ hle hpromise hinner =>
+  | mutBorrow hv hτ hle hpromise hwN1 hinner =>
       injection hv
       subst_vars
       exact .mutBorrow rfl rfl hle hpromise
-        (h.sharedView hΓΓ' hinner)
-  | bot hτ hcompat =>
-      exact .bot hτ (hcompatTarget hcompat)
+        hwN1 (h.sharedView hΓΓ' hinner)
+  | bot hτ hcompat hwN1 =>
+      exact .bot hτ (hcompatTarget hcompat) hwN1
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
@@ -91,7 +91,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hinner)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
-  | deadMutBorrow hv hτ hle hp hc => cases hv
+  | deadMutBorrow hv hτ hle hp hwN1 hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
@@ -132,7 +132,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
        filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+        BC.Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl) htargetWf.2.2.2.2
           h.subtypeBack.of_empty_alpha
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
     placeEval := ?_

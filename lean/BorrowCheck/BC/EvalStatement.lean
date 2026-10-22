@@ -117,6 +117,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EnvAccess Γ Ω p .mut (.box τ) π →
       Forgettable D Δ Γ ∅ false τ →
       Compat D τ_b (.box τ) →
+      Value.WellFormed D Δ τ_b →
       EnvWrite Ω π (.bot τ_b) Ω' →
       Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
@@ -191,7 +192,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ ∅ false τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-        τ_j.Callable D Δ Γ) →
+        τ_j.Callable D Δ) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →
@@ -207,7 +208,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
       arguments. The call instantiates the lifetimes bound by the pointer type
       with the live lifetimes `α⃗`, which must satisfy its constraints, and the
-      instantiated input and output types must be callable. The premise
+      instantiated input and output types must be callable, with live
+      lifetimes. The premise
       `closed(open(α⃗, C))` is a Lean-only artefact: `Γ ⊢ C` is only defined on
       constraints between optional free lifetimes (`doc/BC/01-grammar.typ`,
       ⚠ Convention), to which `open` converts them
@@ -227,8 +229,10 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       τ'_out = τ_out.openBody (αs.map some) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (αs.map some) C) →
       Γ.SatisfiesList (LftVarConstraint.openFree (αs.map some) C) →
-      (∀ τ'_k ∈ τs', τ'_k.Callable D Δ Γ) →
-      τ'_out.Callable D Δ Γ →
+      (∀ τ'_k ∈ τs', τ'_k.Callable D Δ) →
+      (∀ τ'_k ∈ τs', Value.AllLiveLifetimes Γ τ'_k) →
+      τ'_out.Callable D Δ →
+      Value.AllLiveLifetimes Γ τ'_out →
       m = ops.length →
       m = τs.length →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →

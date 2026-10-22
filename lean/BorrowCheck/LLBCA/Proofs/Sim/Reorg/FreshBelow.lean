@@ -133,17 +133,19 @@ theorem LftCtx.endableLifetimeCtx_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ 
   | mem hn => exact hn hα'
 
 /-- BC `End` is the identity on an environment none of whose lifetimes ends. -/
-theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Γ : LftCtx}
-    {Ω : Env} (hnone : ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ) :
-    Env.EndLifetimes D Γ Ω Ω := by
+theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hD : D.WellFormed) (hnone : ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ)
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
+    Env.EndLifetimes D Δ Γ Ω Ω := by
   unfold Env.EndLifetimes
-  generalize Ω.bindings = ps at hnone
+  generalize Ω.bindings = ps at hnone hwf
   induction ps with
   | nil => exact .nil
   | cons p ps ih =>
-      exact .cons ⟨rfl, Value.EndLifetimes.refl_of_noLifetime
-        (hnone p List.mem_cons_self)⟩
-        (ih (fun q hq => hnone q (List.mem_cons_of_mem _ hq)))
+      exact .cons ⟨rfl, Value.EndLifetimes.refl_of_noLifetime hD
+        (hnone p List.mem_cons_self) (hwf p List.mem_cons_self)⟩
+        (ih (fun q hq => hnone q (List.mem_cons_of_mem _ hq))
+          (fun q hq => hwf q (List.mem_cons_of_mem _ hq)))
 
 /-! ### Transfer of BC operand evaluation to `Γ.freshBelow γ` -/
 
@@ -407,10 +409,21 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := BC.LftCtx.killSet_freshBelow hγ
+  have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
+    intro p hp
+    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
+    have hmem := Env.mem_bindings_of_mem_curFrame hm
+    have hv := ((hinv.core.wellFormedAndLive.bindingsWf (b, v) hmem).weak hinv.core.wellFormedAndLive.declsWf).toBCWF
+    cases b with
+    | anon => simp at he
+    | named x =>
+        simp only [Option.some.injEq] at he
+        exact he ▸ hv
   obtain ⟨Ω', hreorg, hinv', hto⟩ :=
     reorganization_endLifetimes_sim_of hinv (BC.LftCtx.endableLifetimeCtx_freshBelow hγ)
       (by rw [hk]; exact hendable)
-      (BC.Env.EndLifetimes.refl_of_noLifetime (by rw [hk]; exact hnone))
+      (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
+        hwfBC)
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩

@@ -383,22 +383,22 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
         (fun i hi => by
           have := ih i (by omega) _ (hget i hi (by omega))
           simpa using this)
-  | mutBorrow hv hτ hα hcompat _ ih =>
+  | mutBorrow hv hτ hα hcompat hw1 _ ih =>
       intro v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he
-      exact .mutBorrow rfl hτ hα hcompat (ih _ hu)
-  | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
+      exact .mutBorrow rfl hτ hα hcompat hw1 (ih _ hu)
+  | cyclicMutBorrow hv hτ hα hpromise hw1 hcurrent =>
       intro v' he
       subst hv
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets he
-      exact .cyclicMutBorrow rfl hτ hα hpromise hcurrent
-  | deadMutBorrow hv hτ hα hpromise hcurrent =>
+      exact .cyclicMutBorrow rfl hτ hα hpromise hw1 hcurrent
+  | deadMutBorrow hv hτ hα hpromise hw1 hcurrent =>
       intro v' he
       subst hv
       obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
         (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadMutBorrow rfl hτ hα hpromise hcurrent
+      exact .deadMutBorrow rfl hτ hα hpromise hw1 hcurrent
   | shrBorrow hv hτ hα hshared =>
       intro v' he
       subst hv
@@ -418,30 +418,30 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       subst hv
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets he
       exact .cyclicMutLoan rfl hmem hshared
-  | resLoan hv ha hb hp hi hmem hs ih =>
+  | resLoan hv ha hb hp hw1 hi hmem hs ih =>
       intro v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he
-      exact .resLoan rfl ha hb hp (ih _ hu) hmem hs
-  | resBorrow hv ha hb hmem hf hs =>
+      exact .resLoan rfl ha hb hp hw1 (ih _ hu) hmem hs
+  | resBorrow hv ha hb hmem hf hw1 hs =>
       intro v' he
       subst hv
-      exact .resBorrow (Value.eq_resBorrow_of_eraseCyclicSets he) ha hb hmem hf hs
+      exact .resBorrow (Value.eq_resBorrow_of_eraseCyclicSets he) ha hb hmem hf hw1 hs
   | cyclicResLoan hv hb hmem hs =>
       intro v' he
       subst hv
       obtain ⟨Α', u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he
       exact .cyclicResLoan rfl hb hmem hs
-  | cyclicResBorrow hv ht hb hmem hf hc =>
+  | cyclicResBorrow hv ht hb hmem hf hw1 hc =>
       intro v' he
       subst hv
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets he
-      exact .cyclicResBorrow rfl ht hb hmem hf hc
-  | activatedResLoan hv ht hd hp hc hi ih =>
+      exact .cyclicResBorrow rfl ht hb hmem hf hw1 hc
+  | activatedResLoan hv ht hd hp hw1 hc hi ih =>
       intro v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_activatedResLoan_of_eraseCyclicSets he
-      exact .activatedResLoan rfl ht hd hp hc (ih _ hu)
+      exact .activatedResLoan rfl ht hd hp hw1 hc (ih _ hu)
   | activatedResBorrow hv ht hi ih =>
       intro v' he
       subst hv
@@ -487,19 +487,19 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_box_of_eraseCyclicSets he
       exact .box rfl hτ (ih _ hu)
-  | botBot hv hτ hcompat =>
+  | botBot hv hτ hcompat hw1 =>
       intro v' he
       subst hv
       obtain ⟨c', rfl⟩ := Value.eq_botOpt_of_eraseCyclicSets he
-      exact .botBot rfl hτ hcompat
+      exact .botBot rfl hτ hcompat hw1
   | botEnter hv _ ih =>
       intro v' he
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_bot_of_eraseCyclicSets he
       exact .botEnter rfl (ih _ hu)
-  | bot hτ hcompat =>
+  | bot hτ hcompat hw1 =>
       intro v' he
-      exact .bot hτ (hcompat.of_eraseCyclicSets he)
+      exact .bot hτ (hcompat.of_eraseCyclicSets he) hw1
   | shrLoanLeft hv _ ih =>
       intro v' he
       subst hv
@@ -511,25 +511,25 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | shrLoanRight hτ _ ih =>
       intro v' he
       exact .shrLoanRight hτ (ih _ he)
-  | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
+  | resLoanDeadRight hτ hdead hpc hcf hw1 hw2 hinner ih =>
       intro v' he
-      exact .resLoanDeadRight hτ hdead hpc hcf (ih _ he)
+      exact .resLoanDeadRight hτ hdead hpc hcf hw1 hw2 (ih _ he)
   | resBorrowRight hτ hinner ih =>
       intro v' he
       exact .resBorrowRight hτ (ih _ he)
-  | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hw1 hw2 hm hfield hlen _ ih =>
       intro v' he
       subst hv
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-      exact .adt rfl hτ hd hlenα hlenτ hcompat hm hfield (by omega)
+      exact .adt rfl hτ hd hlenα hlenτ hcompat hw1 hw2 hm hfield (by omega)
         (fun k hk hk' => ih k (by omega) hk' _ (hget k hk (by omega)))
-  | cons hv hτ hlenτ hcompat hlen _ ih =>
+  | cons hv hτ hlenτ hcompat hw1 hlen _ ih =>
       intro v' he
       subst hv
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-      exact .cons rfl hτ hlenτ hcompat (by omega)
+      exact .cons rfl hτ hlenτ hcompat hw1 (by omega)
         (fun k hk => by
           have := ih k (by omega) _ (hget k hk (by omega))
           simpa using this)
@@ -768,8 +768,8 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
         obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-        obtain ⟨⟨T_d, hd, hcons, hα, hτ, hk, hfields⟩, hwfs, hbs⟩ := hwf
-        refine ⟨⟨T_d, hd, hcons, hα, hτ, hk, fun τf hτf => ?_⟩, ?_, hbs⟩
+        obtain ⟨⟨T_d, hd, hcons, hα, hτ, hcall, hk, hfields⟩, hwfs, hbs⟩ := hwf
+        refine ⟨⟨T_d, hd, hcons, hα, hτ, hcall, hk, fun τf hτf => ?_⟩, ?_, hbs⟩
         case refine_1 =>
           obtain ⟨hl, hcompat, hty⟩ := hfields τf hτf
           refine ⟨by omega, fun i hi hi' => ?_, fun hc i hi hi' => ?_⟩

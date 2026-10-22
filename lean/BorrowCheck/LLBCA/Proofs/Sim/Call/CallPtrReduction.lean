@@ -260,7 +260,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
     {Γ : BC.LftCtx} {a b : BC.Value}
     (hab : ∀ Α, BC.Subtype D Δ Γ Α a b) :
     ∀ {v o o' : BC.Value} {P : BC.PathElems}, BC.Write v P a o → BC.Write v P b o' →
-      o.WellFormedV D Δ → ∀ Α, BC.Subtype D Δ Γ Α o o' := by
+      o.WellFormed D Δ → ∀ Α, BC.Subtype D Δ Γ Α o o' := by
   intro v o o' P hw₁ hw₂
   induction hw₁ generalizing o' with
   | base hp ho =>
@@ -281,7 +281,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             injection hp' with _ hPi
             subst hτ hPi ho'
             intro hwo Α
-            exact .box rfl rfl (ih hab hinner' (BC.Value.WellFormedV.box_iff.mp hwo) Α)
+            exact .box rfl rfl (ih hab hinner' (BC.Value.WellFormed.box_iff.mp hwo) Α)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -304,7 +304,8 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             subst hα hτp hτc hPi ho'
             intro hwo Α
             exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (ih hab hinner' (BC.Value.WellFormedV.mutBorrow_iff.mp hwo).2.2.1 _)
+              (BC.Value.WellFormed.mutBorrow_iff.mp hwo).2.1
+              (ih hab hinner' (BC.Value.WellFormed.mutBorrow_iff.mp hwo).2.2.1 _)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -327,7 +328,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             subst hα hτ hPi ho'
             intro hwo Α
             exact .mutLoan rfl rfl (.refl rfl)
-              (ih hab hinner' (BC.Value.WellFormedV.mutLoan_iff.mp hwo).1 Α)
+              (ih hab hinner' (BC.Value.WellFormed.mutLoan_iff.mp hwo).1 Α)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -349,8 +350,8 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
-            have hwi := (BC.Value.WellFormedV.shrBorrow_iff.mp hwo).1
-            exact .shrBorrow rfl rfl (.refl rfl) ((ih hab hinner' hwi ∅).toSharedRec hD hwi.2)
+            have hwi := (BC.Value.WellFormed.shrBorrow_iff.mp hwo).1
+            exact .shrBorrow rfl rfl (.refl rfl) ((ih hab hinner' hwi ∅).toSharedRec hD hwi.toL)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -373,7 +374,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             subst hα hτ hPi ho'
             intro hwo Α
             exact .shrLoan rfl rfl (.refl rfl)
-              (ih hab hinner' (BC.Value.WellFormedV.shrLoan_iff.mp hwo).1 _)
+              (ih hab hinner' (BC.Value.WellFormed.shrLoan_iff.mp hwo).1 _)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -396,7 +397,8 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             subst hα hτp hτc hβ hτf hPi ho'
             intro hwo Α
             exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-              (ih hab hinner' (BC.Value.WellFormedV.resLoan_iff.mp hwo).2.2.2.1 _) (.refl rfl)
+              (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.1
+              (ih hab hinner' (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.2.1 _) (.refl rfl)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -426,7 +428,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             by_cases hji : j = i
             · subst hji
               simp only [List.getElem_set_self]
-              rw [BC.Value.WellFormedV.tuple_iff] at hwo
+              rw [BC.Value.WellFormed.tuple_iff] at hwo
               exact ih hab hinner' (hwo _ (List.getElem_mem (by simpa using hj))
                 |> (by simpa only [List.getElem_set_self] using ·)) Α
             · simp only [List.getElem_set_ne (Ne.symm hji)]
@@ -455,11 +457,13 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             injection hg' with hτ
             subst hτ
             intro hwo Α
-            refine .cons rfl rfl rfl (fun j _ => .refl rfl) (by simp) (fun j hj => ?_)
+            refine .cons rfl rfl rfl (fun j _ => .refl rfl)
+              (fun j hj => (BC.Value.WellFormed.cons_iff.mp hwo).1 _ (List.getElem_mem hj))
+              (by simp) (fun j hj => ?_)
             by_cases hji : j = i
             · subst hji
               simp only [List.getElem_set_self]
-              rw [BC.Value.WellFormedV.cons_iff] at hwo
+              rw [BC.Value.WellFormed.cons_iff] at hwo
               exact ih hab hinner' (hwo.2.2 _ (List.getElem_mem (by simpa using hj))
                 |> (by simpa only [List.getElem_set_self] using ·)) Α
             · simp only [List.getElem_set_ne (Ne.symm hji)]
@@ -483,7 +487,7 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyV
     {Γ : BC.LftCtx} {a b : BC.Value} {E Ω₁ Ω₂ : BC.Env} {π : BC.Path}
     (hab : ∀ Α, BC.Subtype D Δ Γ Α a b)
     (h₁ : BC.EnvWrite E π a Ω₁) (h₂ : BC.EnvWrite E π b Ω₂)
-    (hw : ∀ q ∈ Ω₁.bindings, q.2.WellFormedV D Δ) :
+    (hw : ∀ q ∈ Ω₁.bindings, q.2.WellFormed D Δ) :
     BC.EnvSubtype D Δ Γ Ω₁ Ω₂ := by
   cases h₁ with
   | @base root o hl hw₁ he₁ =>
@@ -496,7 +500,7 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyV
           | none => simp only [BC.Env.lookup, hg, Option.map_none, reduceCtorEq] at hl
           | some q =>
               obtain ⟨x, υ⟩ := q
-              have hwo : o.WellFormedV D Δ := by
+              have hwo : o.WellFormed D Δ := by
                 apply hw (x, o)
                 simp only [BC.Env.update, hg]
                 exact List.mem_set (List.getElem?_eq_some_iff.mp hg).1 _

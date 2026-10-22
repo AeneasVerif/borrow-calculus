@@ -6,6 +6,7 @@
 module
 
 public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Env
 public import BorrowCheck.BC.Termination
 public import BorrowCheck.DocGen.Attr
@@ -17,10 +18,11 @@ namespace BorrowCheck.BC
 /-- `well_formed(𝒟, Δ, τ)`: every type variable mentioned by `τ` is bound by `Δ`,
     the promised and current types of every mutable borrow and the two branches
     of every conditional are compatible, every ADT type and every ADT
-    constructor have the proper number of arguments, and every constructor
-    application has fields compatible with the types declared by the type
-    declaration. The binder of a function pointer is opened with arbitrary
-    lifetimes. See `doc/BC/12-well-formed.typ`.
+    constructor have the proper number of arguments, the type arguments of an
+    ADT at its `Callable`-marked parameters and every function-pointer type
+    are callable, and every constructor application has fields compatible with the
+    types declared by the type declaration. The binder of a function pointer is
+    opened with arbitrary lifetimes. See `doc/BC/12-well-formed.typ`.
 
     The reference defines `well_formed` by equations; it is mechanized as an
     inductive judgement with one constructor per equation. Its lifetime
@@ -47,6 +49,8 @@ inductive Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
       T_d.lifetimes.length = αs.length →
       T_d.typeVars.length = τs.length →
       (∀ τ ∈ τs, WellFormed D Δ τ) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs[j]) →
       WellFormed D Δ v
   | cons : ∀ {v : Value} {T : String} {n : Nat} {τs υs : List Value} {T_d : TypeDecl},
       v = .cons T n τs υs →
@@ -111,6 +115,7 @@ inductive Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where
   | fnPtr : ∀ {v : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value}
       {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
+      Value.Callable D Δ (.fnPtr n C τs τ) →
       βs.length = n →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
       (∀ τ_k ∈ τs, WellFormed D Δ (τ_k.openBody (βs.map some))) →

@@ -124,11 +124,11 @@ theorem cyclicResBorrow_refine_local
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
   have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
-  have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV)
+  have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1)
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
-    | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV
+    | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1
     | cons head tail => exact .refl rfl
   have hlastS := hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)
   have hlastC := (hlastS.closed_iff hD).mp hw.2.2.2.2.2.2.1.closed
@@ -136,12 +136,12 @@ theorem cyclicResBorrow_refine_local
   have hnewC := ((hback Γ ∅).closed_iff hD).mpr hlastC
   have hcomp := (hback Γ ∅).toCompatRec hD (((hback Γ ∅).wellFormedL_iff hD hnewC).mpr hlastW)
     hnewC
-  obtain ⟨hl, hf⟩ := hcf.initial_supportRec hD hw.2.2.2.2.2.2.1.toV
+  obtain ⟨hl, hf⟩ := hcf.initial_supportRec hD hw.2.2.2.2.2.2.1
   refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hw.2.2.2.1, hseq, hw.2.2.2.2.2.1, hnewW,
     hw.2.2.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hw.2.2.2.2.2.1 (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -163,12 +163,11 @@ theorem cyclicResBorrow_rebase_local
     {suffix : List BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
-    (hs : BC.Subtype D Δ.toBC Γ ∅ new old) :
+    (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC) :
     (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).WellFormed D Δ Γ Α allow ∧
       (∀ Α', BC.Subtype D Δ.toBC Γ Α'
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) := by
-  have hnewW : new.WellFormed D Δ.toBC := hs.wf_bwd hD hw.2.2.2.2.2.2.1
   have hseq := hw.2.2.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
   have hback : BC.Subtype D Δ.toBC Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by
@@ -182,7 +181,8 @@ theorem cyclicResBorrow_rebase_local
     hw.2.2.2.2.2.2.2⟩, ?_⟩
   intro Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback.mono_alpha (Finset.empty_subset _))
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hw.2.2.2.2.2.1
+    (hback.mono_alpha (Finset.empty_subset _))
 
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -190,12 +190,13 @@ theorem Write.rebase_cyclicBase_image
     {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
-    (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
+    (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
+    (hfut : future.WellFormed D Δ.toBC) :
     ∀ Α, BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   apply hw.subtype_back_at hr
   intro Α
   simp only [Value.toBC]
-  apply BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  apply BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hfut
   cases suffix with
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
   | cons head tail => exact .refl rfl
@@ -241,6 +242,7 @@ theorem Write.rebase_cyclicBase_forgettable
     (htarget : target.WellFormed D Δ Γ Αwf allow)
     (hf : Forgettable D Δ Γ Α inside source) :
     Forgettable D Δ Γ Α inside target := by
+  have hfut : future.WellFormed D Δ.toBC := (hsource.read_at hread).2.2.2.2.2.1
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite
   induction hwrite generalizing Α Αwf allow inside with
   | base hp hout =>
@@ -300,7 +302,7 @@ theorem Write.rebase_cyclicBase_forgettable
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       cases hf with
       | ifThenElse hv => cases hv
       | mutBorrow hv ht hi =>
@@ -315,7 +317,7 @@ theorem Write.rebase_cyclicBase_forgettable
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       cases hf with
       | ifThenElse hv => cases hv
       | resLoan hv ht hi hf =>
@@ -479,7 +481,7 @@ theorem Write.refine_cyclicBase_forgettable
     (hf : Forgettable D Δ Γ Α inside source) :
     Forgettable D Δ Γ Α inside target := by
   exact hwrite.rebase_cyclicBase_forgettable hD hread
-    (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toV) hsource htarget hf
+    (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1) hsource htarget hf
 
 theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -488,18 +490,19 @@ theorem Write.rebase_cyclicBase_wellFormed
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
+    (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC)
     (hvar : PathElem.var ∈ P → BCValueAllFrozenDeep Γ new)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Α allow) :
     target.WellFormed D Δ Γ Α allow := by
+  have hfut : future.WellFormed D Δ.toBC := (hsource.read_at hread).2.2.2.2.2.1
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite
   induction hwrite generalizing Α allow with
   | base hp hout =>
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      exact (cyclicResBorrow_rebase_local hD hsource hs).1
+      exact (cyclicResBorrow_rebase_local hD hsource hs hnewW).1
   | derefBox hv hp hout hw ih | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) (fun h => hvar (List.mem_cons_of_mem _ h)) hsource rfl
@@ -507,7 +510,7 @@ theorem Write.rebase_cyclicBase_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget⟩ := hsource
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have htyped' := BC.Subtype.trans (hb Α) htyped
       have hnewf : Value.Frozen Γ (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) →
           Value.Frozen Γ (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) := by
@@ -521,20 +524,20 @@ theorem Write.rebase_cyclicBase_wellFormed
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
       exact ⟨hsource.1, (hb ∅).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hsource.2.2.1, hc', hsource.2.2.2.2⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       exact ⟨hsource.1, hsource.2.1, .trans (hb ∅) hsource.2.2.1,
         ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl, hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
       obtain ⟨ha, hb₀, hab, hc, hcomp, hfuture, hseq, hhidden, hrest⟩ := hsource
       refine ⟨ha, hb₀, hab, hc', (hb ∅).toCompatRec hD hc'.toBC |>.trans hcomp,
@@ -552,20 +555,20 @@ theorem Write.rebase_cyclicBase_wellFormed
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       exact ⟨hsource.1, hsource.2.1,
         ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.1 rfl,
         .trans (hb Α) hsource.2.2.2⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       exact ⟨hsource.1, ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.1 rfl,
         .trans (hb Α) hsource.2.2⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
       have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.1 hc' hsource.2.2.2.2.1
       exact ⟨hc', hsource.2.1, .trans ((hb Α).mono (BC.Ctx.Le.kill_self Γ _)) hsource.2.2.1,
@@ -577,7 +580,7 @@ theorem Write.rebase_cyclicBase_wellFormed
   | bot hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.1 rfl
       have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.2.2.1 hc' hsource.1
       exact ⟨hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
@@ -594,13 +597,13 @@ theorem Write.rebase_cyclicBase_wellFormed
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
-      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hsource
+      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hcallA, hc, hfields⟩, hvalues, hhead⟩ := hsource
       have hs := Values.WellFormed.get hvalues i hi
       rw [he] at hs
       have hn := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hs rfl
-      have hb := hw.rebase_cyclicBase_image hr ‹BC.Subtype D Δ.toBC Γ ∅ new old›
+      have hb := hw.rebase_cyclicBase_image hr ‹BC.Subtype D Δ.toBC Γ ∅ new old› hfut
       have hcomp := (hb Α).toCompatRec hD hn.toBC
-      refine ⟨⟨Td, hT, hshape, hαs, hτs, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
+      refine ⟨⟨Td, hT, hshape, hαs, hτs, hcallA, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
       dsimp only
       intro types ht
       obtain ⟨hlen, hcompatible, htyped⟩ := hfields types ht
@@ -625,7 +628,7 @@ theorem Write.rebase_cyclicBase_wellFormed
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image hr hs hfut
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
       exact ⟨hc', hsource.2.1, (hb Α).toCompatRec hD hc'.toBC |>.trans hsource.2.2.1,
         hsource.2.2.2⟩
@@ -644,11 +647,11 @@ theorem Write.refine_cyclicBase_wellFormed
     target.WellFormed D Δ Γ Α allow := by
   have hlocal := hsource.read_at hread
   apply hwrite.rebase_cyclicBase_wellFormed hD hread
-    (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1.toV) ?_ hsource
+    (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1) (hcf.wellFormed hD hlocal.2.2.2.2.2.2.1) ?_ hsource
   intro hvar
   obtain ⟨Q, S, name, payload, hprefix, htail, hpath⟩ := hread.var_ancestor hvar
   obtain ⟨τ, hτ, hchild, htyped, hpayload, hτwf, hforget⟩ := hsource.read_at hprefix
-  exact (hcf.initial_supportRec hD hlocal.2.2.2.2.2.2.1.toV).2 Γ
+  exact (hcf.initial_supportRec hD hlocal.2.2.2.2.2.2.1).2 Γ
     (hpayload.read htail).2.2.2.2.1
 
 theorem Write.toBC_eq_of_same

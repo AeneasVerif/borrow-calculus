@@ -45,8 +45,10 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ hD _ k hk
-    subst hv₁
+    intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ hD _ k hk
+    subst hΓ_fb
+    unfold BC.Value.replaceDead at hv₀ hv₁
+    obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
     simp [constructorTag] at hk
   case refl =>
     intros
@@ -79,12 +81,17 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn ⊢
     exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case resLoan =>
-    intro Γ v w a a' b b' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf hD hsrc n hn
+    intro Γ v w a a' b b' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact ihf hD (BC.Value.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
-  case resLoanActivate | resLoanDeadRight =>
+  case resLoanActivate =>
     intro Γ v w a b p c f hv hw hd hpc hcf hD hsrc n hn
+    subst_vars
+    rw [constructorTag.eq_def] at hn ⊢
+    exact hn
+  case resLoanDeadRight =>
+    intro Γ v w a b p c f hv hw hd hpc hcf _ _ hD hsrc n hn
     subst_vars
     rw [constructorTag.eq_def] at hn ⊢
     exact hn
@@ -104,17 +111,18 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn
     exact ih hD hsrc n hn
   case adt =>
-    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt ht ih hD hsrc n hn
+    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt ht _ _ ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn
   case cons =>
-    intro Γ v w T index ts ts' fields fields' hv hw hlt ht hlf hf ih hD hsrc n hn
+    intro Γ v w T index ts ts' fields fields' hv hw hlt ht _ hlf hf ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn
   case consAdt =>
-    intro Γ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi hf hlf hs ih hD hsrc n hn
+    intro Γ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs _ _ hi hf hlf hs ih hD hsrc
+      n hn
     subst_vars
     simp only [constructorTag] at hn ⊢
     split at hn
@@ -126,7 +134,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       simpa only [hz] using hn
     · cases hn
   case adtStruct =>
-    intro Γ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs hf hlf hs ih hD hsrc n hn
+    intro Γ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs _ _ _ hf hlf hs ih hD hsrc n hn
     subst_vars
     have hex : ∃ td', D.HasTypeDecl T td' ∧ td'.constructors.length = 1 :=
       ⟨td, hd, hone⟩
@@ -266,7 +274,7 @@ theorem SharedSubtypeVT.cons_index_eq
       exact hs.cons_index_eq hΩ
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
-  | resLoan hv ha hb hp hc hm hs =>
+  | resLoan hv ha hb hp _ hc hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).2.2.1
       have hfalse : False :=
@@ -276,7 +284,7 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       have hl := (hΩ.allLive_of_envRead hr).1
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
-  | resBorrow hv ha hb hm hf hs =>
+  | resBorrow hv ha hb hm hf _ hs =>
       have hh := hs.toShape
       simp only [BC.Value.shape, reduceCtorEq] at hh
   | virtualMutLoanSkip hv hs =>
@@ -309,7 +317,7 @@ theorem SharedSubtypeVT.cons_index_eq
       obtain ⟨τ_view, hm', hs'⟩ := h'.cml_cons_future
       obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, child, hb, htype⟩ := hΩ.cmlToCmb hr
       have hc := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hw := Env.wellFormed_read_at hΩ.bindingsWf hc
+      have hw := Env.wellFormed_read_at hΩ.bindingsWf hc hΩ.declsWf
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm
       have hbase' := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm'
       have hleft := BC.SharedSubtype.transRule hbase hs.mutLoan_cons_inv.2

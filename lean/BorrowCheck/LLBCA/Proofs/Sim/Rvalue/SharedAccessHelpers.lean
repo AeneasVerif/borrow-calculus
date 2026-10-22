@@ -126,17 +126,17 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
     (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
   revert hb
   induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
-  | fnPtr hv hw =>
-      subst hv
+  | fnPtr _ _ _ _ _ hv =>
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv
       exact fun hb => by simp only [sharedAccessBlockedAux] at hb
-  | resLoan hv hw ha hb hp hc hf ihc ihf =>
+  | resLoan hv hw ha hb hp _ hc hf ihc ihf =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       cases checkCurrent with
       | false => exact fun hs => ⟨trivial, fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
       | true => exact fun hs => ⟨BC.LftDead.leDead hs.1 ha,
           fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
-  | resBorrow hv hw ha hb hp hf ih =>
+  | resBorrow hv hw ha hb hp hf _ ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hs => BC.LftDead.leDead hs hb
@@ -148,7 +148,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact id
-  | resLoanDeadRight hv hw hd hpc hcf =>
+  | resLoanDeadRight hv hw hd hpc hcf _ _ =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       cases checkCurrent with
@@ -160,7 +160,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       exact id
   | refl he => subst he; exact id
   | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ => exact fun hb => ih₁₂ (ih₀₁ hb)
-  | mutBorrow hv hw hle hc hs ih =>
+  | mutBorrow hv hw hle hc _ hs ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hb => BC.LftDead.leDead hb hle
@@ -194,7 +194,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux]
       exact ih
-  | bot hv hw hc =>
+  | bot hv hw hc _ =>
       subst hw
       exact fun _ => trivial
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
@@ -382,6 +382,42 @@ theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
       exact ih ((BC.Value.WellFormedL.cons_iff.mp hwf).2.2 _
         (List.mem_of_getElem? hlookup))
 
+/-- `BC.Access.wellFormed` for well-formedness proper: `Access` never descends into a
+    type annotation. -/
+theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (hacc : BC.Access Γ τ P k τ' Pi)
+    (hwf : BC.Value.WellFormed D Δ τ) :
+    BC.Value.WellFormed D Δ τ' := by
+  induction hacc with
+  | enterReservedLoan hv hl hk hp hi hs ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.resLoan_iff.mp hwf).2.2.2.1
+  | base _ hout _ => subst hout; exact hwf
+  | derefBox hv _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.box_iff.mp hwf)
+  | derefMutBorrow hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.mutBorrow_iff.mp hwf).2.2.1
+  | derefSharedBorrow hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.shrBorrow_iff.mp hwf).1
+  | enterMutableLoan hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.mutLoan_iff.mp hwf).1
+  | enterSharedLoan hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.shrLoan_iff.mp hwf).1
+  | fieldTuple hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.tuple_iff.mp hwf _
+        (List.mem_of_getElem? hlookup))
+  | fieldCons hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih ((BC.Value.WellFormed.cons_iff.mp hwf).2.2 _
+        (List.mem_of_getElem? hlookup))
+
 theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
     {τ σ : BC.Value}
@@ -405,7 +441,7 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
-      obtain ⟨_, hreadWf⟩ := hroot.read hinner
+      obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
       exact hreadWf.shared_toBC hwf.declsWf
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base

@@ -3,7 +3,8 @@
   and recursive (lifetime-insensitive) well-formedness.
 
   `Value.WellFormedV D Δ τ` is `τ.Closed ∧ τ.WellFormedL D Δ`, equivalent to
-  `Value.WellFormed D Δ τ` (`Value.WellFormed.iff_closed_L`). It used to weaken the
+  `Value.WellFormedLayout D Δ τ` (`Value.WellFormedLayout.iff_closed_L`); with
+  the `callable` part `Value.WellFormedCS`, it gives `Value.WellFormed`. It used to weaken the
   closedness to `LCv []` (closedness outside the layout annotations); that version
   is not preserved by the closed-world lemmas (compatibility, subtyping and
   instantiation are only well behaved on closed values) and was retired in
@@ -36,8 +37,15 @@ theorem Value.WellFormedV.closed {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
 theorem Value.WellFormedV.toLCv {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormedV D Δ) : τ.LCv [] := Value.ClosedIn.toLCv h.1
 
+theorem Value.WellFormedV.toLayout {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+    (h : τ.WellFormedV D Δ) : τ.WellFormedLayout D Δ := h.2.toLayout h.1
+
+theorem Value.WellFormedLayout.toV {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+    (h : τ.WellFormedLayout D Δ) : τ.WellFormedV D Δ :=
+  ⟨h.closed _, h.toL⟩
+
 theorem Value.WellFormedV.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
-    (h : τ.WellFormedV D Δ) : τ.WellFormed D Δ := h.2.toWF h.1
+    (h : τ.WellFormedV D Δ) (hcs : τ.WellFormedCS D Δ) : τ.WellFormed D Δ := h.2.toWF h.1 hcs
 
 @[simp] theorem Value.WellFormedV.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
     (Value.tuple τs).WellFormedV D Δ ↔ ∀ τ ∈ τs, τ.WellFormedV D Δ := by

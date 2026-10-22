@@ -328,7 +328,7 @@ private theorem env_substLifetimes_symbolic_root (f : Lifetime → Lifetime)
   exact hv.trans (congrArg some hs')
 
 private theorem env_ending_valid {D : BC.DeclCtx} {Ξ Ξ₀ : BC.LftCtx} {Ω Ω' : BC.Env}
-    (h : BC.Env.EndLifetimes D Ξ Ω Ω') (hv : BC.Env.AllValidLifetimes Ξ₀ Ω) :
+    (h : BC.Env.EndLifetimes D Δ Ξ Ω Ω') (hv : BC.Env.AllValidLifetimes Ξ₀ Ω) :
     BC.Env.AllValidLifetimes Ξ Ω' := by
   cases Ω with
   | mk xs =>
@@ -363,7 +363,7 @@ private theorem foldl_symbols_congr :
 /-- Ending lifetimes does not create a symbolic root. -/
 private theorem env_endLifetimes_symbolic_root {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {Ω Ω' : BC.Env} {s : BC.SymbolId} {l : BC.Literal.Ty}
-    (h : BC.Env.EndLifetimes D Ξ Ω Ω') (he : Ω'.lookup 0 = some (.symbolic s l)) :
+    (h : BC.Env.EndLifetimes D Δ Ξ Ω Ω') (he : Ω'.lookup 0 = some (.symbolic s l)) :
     Ω.lookup 0 = some (.symbolic s l) := by
   obtain ⟨xs⟩ := Ω
   obtain ⟨ys⟩ := Ω'

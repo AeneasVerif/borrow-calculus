@@ -649,6 +649,10 @@ theorem Value.Frozen.write
     `-MutableLoan`, `-SharedLoan`, `-Tuple`, `-Cons` — is covariant in the child
     alone. Consumers that only need the BC step back should use this rather than
     carry a well-formedness obligation for the replacement. -/
+/- GAMMA-TODO(S21-Lworld-wf), for `write_subtype_back` and `write_subtype_forward`: the
+   rebuilt BC Subtype-ReservedLoan/MutableBorrow/Cons rules ask the `well_formed` of the
+   annotations the write leaves unchanged (promise, constructor arguments); the lemmas carry
+   no well-formedness of `source`. Fix: add `source.WeakWellFormed D Δ` (15 callers). -/
 theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target old new : Value} {P : PathElems}
     (hread : Read source P old)
@@ -679,7 +683,7 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (.refl rfl) (ih hback (hr.after_child rfl)) (.refl rfl)
+            (.refl rfl) sorry (ih hback (hr.after_child rfl)) (.refl rfl)
   | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih =>
       intro hr
       subst hs; subst ht
@@ -720,7 +724,7 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry
           (ih hback hreadInner)
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c P Q
       hsource hP htarget hinner ih =>
@@ -804,7 +808,7 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
@@ -847,7 +851,7 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (.refl rfl) (ih hfwd (hr.after_child rfl)) (.refl rfl)
+            (.refl rfl) sorry (ih hfwd (hr.after_child rfl)) (.refl rfl)
   | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih =>
       intro hr
       subst hs; subst ht
@@ -888,7 +892,7 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry
           (ih hfwd hreadInner)
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c P Q
       hsource hP htarget hinner ih =>
@@ -972,7 +976,7 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
@@ -1082,7 +1086,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         have hmbc : (BC.Value.mutBorrow α p out.toBC).Closed :=
           ⟨lftVar_LC_bind α [], hwf.2.2.2.2.2.2.2.2.2.1.closed, hpres.wellFormed.toBC_closed⟩
         exact BC.Subtype.selfBot_of_subtypeRec hD hmb hmbc
-          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
+          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2.2.2.2.2.2.1
+            (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
+          (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1,
+            (hpres.wellFormed.weak hD).toBCWF, lftVar_LC_bind α []⟩)
       · cases res with
         | false =>
             cases vis with
@@ -1091,7 +1098,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         | true =>
             simpa only [Value.toBC] using
               BC.Subtype.resLoan (Α := Α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                (hsub.mono_alpha (Finset.empty_subset _)) (.refl rfl)
+                hwf.2.2.2.2.2.2.2.2.2.1 (hsub.mono_alpha (Finset.empty_subset _)) (.refl rfl)
       · intro Α' inside hside hf
         cases hf with
         | resLoan hv hty hcurrent hfuture =>
@@ -1242,7 +1249,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
             (.mutBorrow α τ_p out.toBC)
             (.mutBorrow α τ_p current.toBC) :=
-        .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hsourceWf.2.2.2.2
           (hsub0.mono_alpha (Finset.empty_subset _))
       have hshape :
           out.toBC.shape = τ_p.shape :=
@@ -1545,7 +1552,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
       obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
-        hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
+        hcallS, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
       let childHidden := if cons then hidden else true
@@ -1596,7 +1603,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) Α
             allowDead := by
         simp only [Value.WellFormed]
-        refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
+        refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcallS, hnnlt, ?_⟩,
           hfieldsWf', hfieldsWf.2⟩
         · intro τf hτf
           obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1671,7 +1678,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl)
+            (fun j hj => hfieldsWf.2 _ (List.getElem_mem hj)) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k

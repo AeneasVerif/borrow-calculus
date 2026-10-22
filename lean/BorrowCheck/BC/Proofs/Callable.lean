@@ -2,8 +2,7 @@
   BorrowCheck.BC.Proofs.Callable — monotonicity of callability and of
   endability.
 
-  `Value.CallableAt` is monotone in its two liveness predicates. Endability is
-  preserved by a context weakening that kills no lifetime (dead lifetimes of
+  Endability is preserved by a context weakening that kills no lifetime (dead lifetimes of
   the weaker context are already dead): its premises only read deadness, the
   subtyping judgement and the forgettable judgement.
 -/
@@ -24,23 +23,6 @@ public import BorrowCheck.BC.Proofs.Moveable
 @[expose] public section
 
 namespace BorrowCheck.BC
-
-/-- Callability is monotone in the liveness predicates. -/
-theorem Value.CallableAt.mono {D : DeclCtx} {Δ : TyVarCtx}
-    {live live' : LftCtx → Option Lifetime → Prop} (hl : ∀ Γ α, live Γ α → live' Γ α) :
-    ∀ (τ : Value) (Γ : LftCtx), τ.CallableAt D Δ (live := live) Γ →
-      τ.CallableAt D Δ (live := live') Γ := by
-  intro τ Γ h
-  induction h with
-  | lit he => exact .lit he
-  | var he hv => exact .var he hv
-  | tuple he _ ih => exact .tuple he ih
-  | mutBorrow he hα _ _ ihp ihc => exact .mutBorrow he (hl _ _ hα) ihp ihc
-  | shrBorrow he hα _ ih => exact .shrBorrow he (hl _ _ hα) ih
-  | box he _ ih => exact .box he ih
-  | adt he hd hc hαs _ ih => exact .adt he hd hc (fun i hi => hl _ _ (hαs i hi)) ih
-  | cons he _ ih => exact .cons he ih
-  | fnPtr he hfr _ _ ihs ih => exact .fnPtr he hfr ihs ih
 
 /-- Every lifetime of a type with valid lifetimes is live. -/
 theorem Value.AllValidLifetimes.live_of_mem {Γ : LftCtx} {α : Lifetime}
@@ -76,13 +58,6 @@ theorem TypeDecl.sharedArgs_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   simp only [List.length_map] at hj
   simp only [List.getElem_map]
   exact (hτ j hj).toShape
-
-/-- Mapping the free part of an optional lifetime keeps it locally closed. -/
-theorem LftVar.LC_mapFree (g : Option Lifetime → Option Lifetime) {A : List Nat} :
-    ∀ {α : Option LftVar}, LftVar.ClosedIn A α → LftVar.ClosedIn A (LftVar.mapFree g α)
-  | none, _ => LftVar.LC_ofOpt A (g none)
-  | some (.free α), _ => LftVar.LC_ofOpt A (g (some α))
-  | some (.bound _), h => h
 
 /-- Mapping the free lifetimes of constraints keeps them locally closed. -/
 theorem LftVarConstraint.LC_mapFree {g : Option Lifetime → Option Lifetime} {A : List Nat}
@@ -356,62 +331,13 @@ theorem Value.AllValidLifetimes.endDead {Γ Γ' Ξ : LftCtx}
 
 
 
-/-- Well-formedness only depends on the names of the type-variable context. -/
+/-- Well-formedness only depends on the names and the `Callable` constraints of the
+    type-variable context. -/
 theorem Value.WellFormed.names_congr {D : DeclCtx} {Δ Δ' : TyVarCtx}
-    (hn : Δ.names = Δ'.names) (v : Value) :
-    v.WellFormed D Δ ↔ v.WellFormed D Δ' := by
-  revert v
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intros; simp only [Value.WellFormed.lit_iff]
-  case var => intro a; simp only [Value.WellFormed.var_iff, hn]
-  case symbolic => intros; simp only [Value.WellFormed.symbolic_iff]
-  case tuple =>
-    intro τs ih
-    simp only [Value.WellFormed.tuple_iff]
-    exact forall₂_congr fun τ hτ => ih τ hτ
-  case mutBorrow =>
-    intro α τ_p τ_c ihp ihc
-    simp only [Value.WellFormed.mutBorrow_iff, ihp, ihc]
-  case shrBorrow =>
-    intro α τ ih
-    simp only [Value.WellFormed.shrBorrow_iff, ih]
-  case mutLoan =>
-    intro α τ ih
-    simp only [Value.WellFormed.mutLoan_iff, ih]
-  case shrLoan =>
-    intro α τ ih
-    simp only [Value.WellFormed.shrLoan_iff, ih]
-  case resLoan =>
-    intro α τ_p τ_c β τ_f ihp ihc ihf
-    simp only [Value.WellFormed.resLoan_iff, ihp, ihc, ihf]
-  case resBorrow =>
-    intro α τ_p β τ_f ihp ihf
-    simp only [Value.WellFormed.resBorrow_iff, ihp, ihf]
-  case box =>
-    intro τ ih
-    simp only [Value.WellFormed.box_iff, ih]
-  case bot =>
-    intro τ ih
-    simp only [Value.WellFormed.bot_iff, ih]
-  case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁
-    simp only [Value.WellFormed.ifThenElse_iff, ih₀, ih₁]
-  case adt =>
-    intro T αs τs ih
-    simp only [Value.WellFormed.adt_iff]
-    rw [forall₂_congr fun τ hτ => ih τ hτ]
-  case cons =>
-    intro T n τs υs ihτ ihυ
-    simp only [Value.WellFormed.cons_iff]
-    rw [forall₂_congr fun τ hτ => ihτ τ hτ, forall₂_congr fun υ hυ => ihυ υ hυ]
-  case fnPtr =>
-    intro n C τs τ _ _ ihop
-    simp only [Value.WellFormed.fnPtr_iff]
-    refine exists_congr fun βs => and_congr_right fun _ => and_congr_right fun _ => ?_
-    exact and_congr (forall₂_congr fun τ' hτ' => (ihop 0 (βs.map some)).1 τ' hτ')
-      (ihop 0 (βs.map some)).2
-
+    (hn : Δ.names = Δ'.names) (hc : ∀ a, TyVarCallable Δ a ↔ TyVarCallable Δ' a) (v : Value) :
+    v.WellFormed D Δ ↔ v.WellFormed D Δ' :=
+  ⟨Value.WellFormed.names_mono (fun _ h => hn ▸ h) (fun a h => (hc a).mp h) v,
+    Value.WellFormed.names_mono (fun _ h => hn ▸ h) (fun a h => (hc a).mpr h) v⟩
 
 /-- Live lifetimes are valid. -/
 theorem Value.AllLiveLifetimes.allValid {Γ : LftCtx} :
@@ -507,12 +433,6 @@ theorem Values.AllLiveLifetimes.endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     {τs : List Value} (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ) : Values.Endable D Δ Γ τs :=
   fun τ hτ => Value.AllLiveLifetimes.endable τ (hw τ hτ) (h τ hτ)
-
-/-- Callability implies callability where `∅` is considered live. -/
-theorem Value.Callable.callableAtValid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
-    (h : τ.Callable D Δ Γ) :
-    τ.CallableAt D Δ (live := LftLiveOpt) Γ :=
-  Value.CallableAt.mono (fun _ _ h => LftLiveNonempty.valid h) τ Γ h
 
 /-- A value locally closed under no binder is locally closed under one binder. -/
 theorem Value.LC_single_of_nil {τ : Value} (h : τ.ClosedIn []) (n : Nat) : τ.ClosedIn [n] := by
@@ -622,7 +542,7 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sResLoan =>
-    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ ih hr
+    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ ih hr
     subst he he'
     exact ih hr
   case sResLoanActivate =>
@@ -630,16 +550,17 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact hr
   case sResLoanDeadRight =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
+    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ _ _ hr
     subst he he'
     exact hr
   case sBot =>
-    intro Γ v₀ v₁ τ τ_p _ he' _ _
+    intro Γ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
   case sFnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
-    subst_vars
+    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
   case sLiteralValue | sMutBorrow | sShrBorrow | sResBorrow | sResBorrowActivate
     | sResBorrowRight | sBox | sTuple
@@ -715,7 +636,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sResLoan =>
-    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ ih hr
+    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hr.1.leDead hge, fun hd => ih (hr.2 (hd.leDead hle))⟩
@@ -725,7 +646,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact hr.2
   case sResLoanDeadRight =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ hr
+    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ _ _ hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hd, hr⟩
@@ -750,12 +671,13 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sBot =>
-    intro Γ v₀ v₁ τ τ_p _ he' _ _
+    intro Γ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
   case sFnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
-    subst_vars
+    obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
   case sLiteralValue | sMutBorrow | sShrBorrow | sResBorrow | sResBorrowActivate
     | sResBorrowRight | sBox | sTuple
@@ -802,54 +724,6 @@ theorem Copy.fnSubView {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ τ
   | fnPtr hs ht =>
       subst hs ht
       exact ⟨⟨_, _, _, _, rfl⟩, hv⟩
-
-/-- Mapping the free part of a lifetime by the option lift of a renaming is
-    renaming it. -/
-@[simp] theorem LftVar.mapFree_map (σ : Lifetime → Lifetime) (α : Option LftVar) :
-    LftVar.mapFree (Option.map σ) α = α.map (LftVar.rename σ) := by
-  rcases α with _ | (a | b)
-  · rfl
-  · rfl
-  · rfl
-
-/-- A lifetime renaming is the lifetime map of its option lift. -/
-theorem Value.substLifetimes_eq_mapOpt (σ : Lifetime → Lifetime) :
-    ∀ τ : Value, τ.substLifetimes σ = τ.mapOptLifetimes (Option.map σ) := by
-  intro τ
-  induction τ using Value.induct with
-  | lit => simp only [Value.substLifetimes, Value.mapOptLifetimes]
-  | var => simp only [Value.substLifetimes, Value.mapOptLifetimes]
-  | tuple τs ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes]
-      rw [List.map_congr_left ih]
-  | mutBorrow α p c ihp ihc =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ihp, ihc, LftVar.mapFree_map]
-  | shrBorrow α τ ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ih, LftVar.mapFree_map]
-  | mutLoan α τ ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ih, LftVar.mapFree_map]
-  | shrLoan α τ ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ih, LftVar.mapFree_map]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ihp, ihc, ihf, LftVar.mapFree_map]
-  | resBorrow α p β f ihp ihf =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ihp, ihf, LftVar.mapFree_map]
-  | box τ ih => simp only [Value.substLifetimes, Value.mapOptLifetimes, ih]
-  | adt T αs τs ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes]
-      rw [show LftVar.mapFree (Option.map σ) = Option.map (LftVar.rename σ) from
-        funext (LftVar.mapFree_map σ), List.map_congr_left ih]
-  | cons T n τs υs iht ihυ =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes]
-      rw [List.map_congr_left iht, List.map_congr_left ihυ]
-  | bot τ ih => simp only [Value.substLifetimes, Value.mapOptLifetimes, ih]
-  | fnPtr n C τs τ ihs ih =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ih, LftVarConstraint.mapFree,
-        LftVar.mapFree_map]
-      rw [List.map_congr_left ihs]
-  | symbolic => simp only [Value.substLifetimes, Value.mapOptLifetimes]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.substLifetimes, Value.mapOptLifetimes, ih₀, ih₁]
 
 /-- Moveability is preserved by a lifetime map that fixes `∅`. -/
 theorem Value.isMoveable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}

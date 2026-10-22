@@ -190,8 +190,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
       Forgettable D Δ Γ ∅ false v →
-      Overwritable Ω v →
       BC.Compat D τ_b (.box v.toBC) →
+      BC.Value.WellFormed D Δ.toBC τ_b →
+      Overwritable Ω v →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Γ Ω' →
@@ -289,6 +290,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+        BC.Value.Callable D Δ.toBC τ_j ∧ BC.Value.AllLiveLifetimes Γ τ_j) →
       m = ops.length →
       m = f_d.inputs.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
@@ -337,6 +340,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+        BC.Value.Callable D Δ.toBC τ_j ∧ BC.Value.AllLiveLifetimes Γ τ_j) →
       m = ops.length →
       m = f_d.inputs.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
@@ -411,6 +416,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
+      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → f_d.callableClause j = true →
+        BC.Value.Callable D Δ.toBC (σ.applyTy a) ∧
+          BC.Value.AllLiveLifetimes Γ₀ (σ.applyTy a)) →
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
@@ -469,6 +477,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
+      (∀ (j : Nat) a, f_d.typeVars[j]? = some a → f_d.callableClause j = true →
+        BC.Value.Callable D Δ.toBC (σ.applyTy a) ∧
+          BC.Value.AllLiveLifetimes Γ₀ (σ.applyTy a)) →
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →

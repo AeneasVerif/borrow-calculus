@@ -70,7 +70,7 @@ theorem SubtypeTF.normalize_observation
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw).1
         hl.unfoldStep.2 hlt (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) ho
       exact ⟨.shrLoanSubsumed rfl rfl hm ha hn, ht, .shrLoanRight rfl rfl hb⟩
-  | resLoanLeft hs hpc hcf hcs hce hf hi =>
+  | resLoanLeft hs hpc hcf hcs hce hf hi hwL =>
       subst hs
       rename_i a b p c f e
       have hpos : 0 < sizeOf (LftVar.ofOpt a) := by
@@ -92,7 +92,7 @@ theorem SubtypeTF.normalize_observation
           | none =>
           have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
             .transRule
-              (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hcs (.refl rfl))
+              (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hrl.2.2.1 hcs (.refl rfl))
               (.resLoanActivate (β := none) rfl rfl .empty (hce.symm.trans hcf) hf)
           have hsw : (Value.mutLoan none f).WellFormed D Δ :=
             Value.WellFormed.mutLoan_iff.mpr ⟨hfw, LftVar.LC_none []⟩
@@ -100,7 +100,7 @@ theorem SubtypeTF.normalize_observation
           have hforward := hstep.toShared hD hw
           obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt (hco.mono hforward) ho
           exact ⟨.trans hstep hn, ht,
-            .transRule hb (.resLoanDeadRight rfl rfl .empty hpc hcf)⟩
+            .transRule hb (.resLoanDeadRight rfl rfl .empty hpc hcf hrl.2.2.1 hrl.2.2.2.1)⟩
   | resBorrowLeft hs hd hi =>
       subst hs
       rename_i a b p f

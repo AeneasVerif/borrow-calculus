@@ -443,14 +443,14 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
   | @deadMutBorrow π α τp₀ τp τc₀ τc hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have he := dead_valid_none hlocal.2.1 hv.1
       subst α
       rfl
   | @deadShrBorrow π α τ₀ τ hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have he := dead_valid_none hlocal.1 hv.1
       subst α
       rfl
@@ -489,7 +489,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrowKeep hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
-      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       rw [dead_valid_none hlocal.2.1 hv.1]
   | cyclicMutLoan hr hd hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩

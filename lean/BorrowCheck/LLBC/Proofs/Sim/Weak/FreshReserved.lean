@@ -38,18 +38,12 @@ theorem Env.freshReserved_weak
     {γ : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hpf : BC.Compat D p f)
+    (hp : p.WellFormed D Δ.toBC) (hf : f.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω') :
     (Env.consAnon (.resBorrow true ℓ α α p [] β γ f f) Ω').WeakWellFormed D Δ Γ := by
   let loan : Value := .resLoan true ℓ α (some α) p v true β β f []
   let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr
-  have hcl : p.Closed ∧ f.Closed := by
-    have hpc' := (hpc.closed_iff hs.declsWf).mpr hv.toBC_closed
-    exact ⟨hpc', (hpf.closed_iff hs.declsWf).mp hpc'⟩
-  have hp := BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨hcl.1, (hpc.wellFormedL_iff hs.declsWf).mpr hv.toBC⟩
-  have hf := BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨hcl.2, (hpf.wellFormedL_iff hs.declsWf).mp hp.toL⟩
   have hloan : loan.WeakWellFormed D Δ := ⟨hv, hpc.symm, hpf, hp, hf, by simp⟩
   have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, .refl rfl, hf, by simp⟩
   have hc : BC.Compat D v.toBC loan.toBC := by
@@ -255,12 +249,12 @@ theorem Env.freshMutable_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {p : BC.Value} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
-    (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC)
+    (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hp : p.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α p []) Ω') :
     (Env.consAnon (.mutBorrow ℓ α β p p v) Ω').WeakWellFormed D Δ Γ := by
   obtain ⟨Ωres, hres⟩ := hr.write_exists
     (new := .resLoan true ℓ α (some α) p v true α α p [])
-  have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hres
+  have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hp hp hres
   let rb : Value := .resBorrow true ℓ α α p [] α β p p
   let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p [])
   let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p p v)

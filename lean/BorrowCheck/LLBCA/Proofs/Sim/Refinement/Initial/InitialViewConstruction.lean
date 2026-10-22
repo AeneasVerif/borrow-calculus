@@ -34,9 +34,9 @@ theorem Write.initial_wellFormed
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
-    (hD : D.WellFormed)
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀)
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
@@ -52,7 +52,6 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := hsub.wf_bwd hD hsrc.2.2.1
       exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
@@ -133,10 +132,10 @@ theorem Write.initial_wellFormed
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, hfields⟩, hvals, hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
+      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, ?_⟩,
         Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
       dsimp only
       intro τf hf
@@ -177,10 +176,14 @@ theorem EnvWrite.initialRefine
     Refine D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
+  have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
   have hcurrent := BC.SharedSubtype.transRule hsub hold.2.1
+  have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
+    obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
+    exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf
+      (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))) hwf.declsWf) hv
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
@@ -203,7 +206,7 @@ theorem EnvWrite.initialRefine
             have heq := Option.some.inj (hlook'.symm.trans hlook)
             simpa only [heq] using hr
       have hrel := InitialViews.of_write hr hsub hw
-      have hwout := hw.initial_wellFormed hwf.declsWf hr hsub hfrozen
+      have hwout := hw.initial_wellFormed hr hsub hnewwf hfrozen
         (hwf.bindingsWf _ hmem)
       have halout := (hwf.allLive_of_envRead hroot).write hw
         (hnewlive Γ (hwf.allLive_of_envRead hborrow))

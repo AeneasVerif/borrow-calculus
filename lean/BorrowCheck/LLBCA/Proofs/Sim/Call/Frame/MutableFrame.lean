@@ -110,7 +110,7 @@ theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   cases h with
-  | move hop hp hm hcompat he => exact mutable_write_outer_bindings hw hc hp he
+  | move hop hp hm hcompat _ he => exact mutable_write_outer_bindings hw hc hp he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
   | literalValue hop hv he => cases hop

@@ -9,23 +9,24 @@ public import BorrowCheck.BC.Proofs.Moveable
 namespace BorrowCheck.BC
 
 theorem Value.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
-    (hD : D.WellFormed) (h : LayoutEquivalent D v w)
+    (h : LayoutEquivalent D v w)
     (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
-  (h.subtype hD Δ .empty ∅ hv hw).1.toCompat hD hv
+  Compat.ofShape hv hw h.shape_eq
 
 /-- Layout equivalence implies compatibility once the target is fully
     well-formed and the source recursively well-formed. -/
 theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
-  ((h.symm.subtypeRec hD Δ .empty ∅ hw.closed (by lcv_close) hw.toL hv).1.toCompatRec hD hw.toL).symm
+  Compat.ofShapeRec hv hw.toL ((h.closed_iff hD).mpr hw.closed) hw.closed h.shape_eq
 
 /-- `Value.LayoutEquivalent.compat` from well-formedness outside the layout
     annotations. -/
 theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w :=
-  ((h.symm.subtypeRecV hD Δ .empty ∅ (by lcv_close) (by lcv_close) hw.2 hv).1.toCompatRec hD hw.2).symm
+    (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w := by
+  have hcw : w.Closed := by lcv_close
+  exact Compat.ofShapeRec hv hw.2 ((h.closed_iff hD).mpr hcw) hcw h.shape_eq
 
 /-- `Value.LayoutEquivalent.subtype` from well-formedness outside the layout
     annotations. -/
@@ -50,6 +51,7 @@ theorem Env.LayoutEquivalent.subtype_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
+    (hcsa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedCS D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
   unfold LayoutEquivalent EnvSubtype at *
@@ -64,9 +66,10 @@ theorem Env.LayoutEquivalent.subtype_left
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
             have hwp := hwa p (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.closed (by lcv_close) hwq.toL
-              hwp).2).trans hq.2
+            exact ((hp.2.symm.subtypeRecCS hD Δ Γ ∅ hwq.closed (by lcv_close) hwq.toL
+              hwp hwq.toCS (hcsa p (List.mem_cons_self ..))).2).trans hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
+              (fun p hp => hcsa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 
 /-- `Env.LayoutEquivalent.subtype_left` from well-formedness outside the layout

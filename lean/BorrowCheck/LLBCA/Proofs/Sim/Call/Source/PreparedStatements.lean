@@ -875,13 +875,13 @@ theorem env_wellFormed_substSymbols
   exact (hw q hq).substSymbols ρ
 
 theorem env_wellFormed_subst
-    {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ω : BC.Env} {σ : BC.Subst}
+    {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ω : BC.Env} {σ : BC.Subst} (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ → (v.subst σ).WellFormed D Δ')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     ∀ p ∈ (substEnv σ Ω).bindings, p.2.WellFormedV D Δ' := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact LLBCA.Call.subst_wellFormedV_of_full hσ q.2 (hw q hq)
+  exact LLBCA.Call.subst_wellFormedV_of_full hD hσ q.2 (hw q hq)
 
 /-- Instantiating a symbol-free type by a symbol-free substitution yields a
     symbol-free type. -/
@@ -915,8 +915,8 @@ theorem compat_instantiateRenamed
   have hcθ := hc.substSymbolsRec hv.2 hw.2 hv.1.toLCv hw.1.toLCv θ
   have hcσ := compat_subst_wfl (σ := σ) hD (substClosed_of_wellFormed hσ)
     (hv.substSymbols θ).toL (hw.substSymbols θ).toL hcθ
-  have hvσ := subst_wellFormedV_of_full hσ _ (hv.substSymbols θ)
-  have hwσ := subst_wellFormedV_of_full hσ _ (hw.substSymbols θ)
+  have hvσ := subst_wellFormedV_of_full hD hσ _ (hv.substSymbols θ)
+  have hwσ := subst_wellFormedV_of_full hD hσ _ (hw.substSymbols θ)
   have hcη := hcσ.substSymbolsRec hvσ.2 hwσ.2 hvσ.1.toLCv hwσ.1.toLCv η
   have hconj (v : BC.Value) :
       ((v.substSymbols θ).subst σ).substSymbols η =
@@ -924,11 +924,6 @@ theorem compat_instantiateRenamed
     rw [← BC.Value.substSymbols_comp]
     exact instantiateValueWithSymbols_conjugate ν σ η hη (v.substSymbols ρ)
   simpa only [hconj] using hcη
-
-theorem wellFormed_names_congr {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx}
-    (hn : Δ.names = Δ'.names) (v : BC.Value) :
-    v.WellFormed D Δ ↔ v.WellFormed D Δ' :=
-  BC.Value.WellFormed.names_congr hn v
 
 theorem substFunDecl_substSymbols_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
@@ -946,7 +941,7 @@ theorem substFunDecl_substSymbols_layout
     simp only [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx, BC.FunDecl.binders,
       BC.TypeDecl.boundTypeVars, Set.mem_ofPred_eq, List.mem_toFinset, List.mem_map]
     simp
-  have hw' := (wellFormed_names_congr hnames v).mp hw
+  have hw' := BC.Value.WellFormedLayout.names_mono (fun _ h => hnames ▸ h) v hw.toLayout
   have hok : BC.SubstWfOk D f_d.binders Δ τs (τs.map (BC.Value.substSymbols ρ)) := by
     refine ⟨hD, hlen', by simpa only [List.length_map] using hlen',
       fun τ hτ => (hwargs τ hτ).toL, ?_, ?_, fun τ hτ => (hwargs τ hτ).closed, ?_⟩
@@ -963,7 +958,7 @@ theorem substFunDecl_substSymbols_layout
   have hmap : αs.map (fun α => some (BC.LftVar.free α)) = (αs.map some).map BC.LftVar.ofOpt := by
     simp only [List.map_map, Function.comp_def, BC.LftVar.ofOpt, Option.map_some]
   simp only [BC.Value.substFunDecl, hmap]
-  exact BC.Value.substDecl_substSymbols_layoutEquivalent ρ hok hw'.toL hw'.closed hs
+  exact BC.Value.substDecl_substSymbols_layoutEquivalent ρ hok hw'.toL (hw'.closed _) hs
 
 
 theorem abort_state_pair_env_eq {r : BC.Result} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}

@@ -40,7 +40,8 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
     $ #nrule(
       name: [Rv-MutableBorrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
-      $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)
+        quad #pwellformed($cal(D)$, $Delta$, $tau_p$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
@@ -53,6 +54,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $#jcompat($cal(D)$, $tau_p$, $tau_c$)
         quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
       $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
+      $#pwellformed($cal(D)$, $Delta$, $tau_p$) quad #pwellformed($cal(D)$, $Delta$, $tau_f$)$,
       $#jwrite($Omega$, $pi$,
         $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
@@ -104,8 +106,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
         quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
-      $forall j, thin #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
-      $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
+      $forall j, thin #pcallable($cal(D)$, $Delta$, $tau_j$)$,
+      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)
+        quad #jalllive($Gamma$, $tau_"fn"$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#efnptr($f$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
     ) $),

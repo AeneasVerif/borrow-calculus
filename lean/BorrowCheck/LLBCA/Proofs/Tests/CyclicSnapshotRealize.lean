@@ -18,8 +18,8 @@ variable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 example : Value.Realized D Γ
     (.mutLoan true ℓ₂ γ γ (.shrLoan (some h) (.lit .u32)) [])
     (.mutLoan true ℓ₂ γ γ (.shrLoan (some h) (.lit .u32)) [.lit .u32]) :=
-  .mutLoan rfl rfl (Or.inr ⟨.lit .u32, rfl, {some (.free h)},
-    .shrLoanDrop ⟨some (.free h), Finset.mem_singleton_self _, .refl rfl⟩ .refl⟩)
+  .mutLoan rfl rfl (Or.inr ⟨.lit .u32, rfl, {some h},
+    .shrLoanDrop ⟨some h, Finset.mem_singleton_self _, .refl rfl⟩ .refl⟩)
 
 example : (Value.mutLoan true ℓ₂ γ γ (.shrLoan (some h) (.lit .u32)) [.lit .u32]).toBC =
     .mutLoan (some γ) (.lit .u32) := by
@@ -31,8 +31,8 @@ example : (Value.mutLoan true ℓ₂ γ γ (.shrLoan (some h) (.lit .u32)) [.lit
 example : Value.Realized D Γ
     (.activatedResLoan (some α) p c β (.shrLoan (some h) (.lit .u32)) v_l)
     (.activatedResLoan (some α) p c β (.lit .u32) v_l) :=
-  .activatedResLoan rfl rfl ⟨{some (.free h)},
-    .shrLoanDrop ⟨some (.free h), Finset.mem_singleton_self _, .refl rfl⟩ .refl⟩
+  .activatedResLoan rfl rfl ⟨{some h},
+    .shrLoanDrop ⟨some h, Finset.mem_singleton_self _, .refl rfl⟩ .refl⟩
 
 example : (Value.activatedResLoan (some α) p c β (.lit .u32) v_l).toBC =
     .resLoan (some α) p c β (.lit .u32) := by

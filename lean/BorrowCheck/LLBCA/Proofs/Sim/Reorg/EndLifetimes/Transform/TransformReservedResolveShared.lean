@@ -365,7 +365,7 @@ private theorem resolve_read_wellFormed
   rcases resolve_read_image hwf hl hb hdisj hwl hwb hto hlinks hr with hn | ⟨ht, he⟩
   · rw [Value.resolveReservedAt_id hn]
     exact hwf.wellFormed_read hr
-  · exact ⟨_, Env.wellFormed_read_at hbindings ht⟩
+  · exact ⟨_, Env.wellFormed_read_at hbindings ht hwf.declsWf⟩
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_read_toBC {π : Path} {v : Value} (hr : EnvRead Ω π v) :
@@ -380,8 +380,8 @@ variable {Αs : BC.LftSet} (hcurrent : HasType D Δ Γ ∅ current p)
 include hwf hl hb hcurrent hsequence in
 private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     SharedSubtypeVT D Δ Γ returned τ := by
-  have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
-  have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb
+  have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
+  have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb hwf.declsWf
   have hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
     .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
@@ -434,19 +434,19 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact ih i hi hΓ (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | mutBorrow hv ht hge hc hs ih =>
+  | mutBorrow hv ht hge hc hw1 hs ih =>
       intro hΓ π hr
       subst hv
-      exact .mutBorrow rfl ht hge hc (ih hΓ (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))))
-  | cyclicMutBorrow hv ht hge hc hs =>
+      exact .mutBorrow rfl ht hge hc hw1 (ih hΓ (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))))
+  | cyclicMutBorrow hv ht hge hc hw1 hs =>
       intro hΓ π hr
       subst hv
-      exact .cyclicMutBorrow rfl ht hge hc hs
-  | deadMutBorrow hv ht hge hc hs =>
+      exact .cyclicMutBorrow rfl ht hge hc hw1 hs
+  | deadMutBorrow hv ht hge hc hw1 hs =>
       intro hΓ π hr
       subst hv
       rw [resolve_deadMutBorrow]
-      exact .deadMutBorrow rfl ht hge hc hs
+      exact .deadMutBorrow rfl ht hge hc hw1 hs
   | shrBorrow hv ht hge hs =>
       intro hΓ π hr
       subst hv
@@ -480,11 +480,11 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .box rfl ht (ih hΓ (hr.append (.derefBox rfl rfl (.base rfl rfl))))
-  | botBot hv ht hc =>
+  | botBot hv ht hc hw1 =>
       intro hΓ π hr
       subst hv
       rw [resolve_bot]
-      exact .botBot rfl ht hc
+      exact .botBot rfl ht hc hw1
   | virtualMutLoanSkip hv hs ih =>
       intro hΓ π hr
       subst hv
@@ -509,22 +509,22 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .activatedResBorrowSkip rfl (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | activatedResLoan hv ht hd hp hc hs ih =>
+  | activatedResLoan hv ht hd hp hw1 hc hs ih =>
       intro hΓ π hr
       subst hv
-      exact .activatedResLoan rfl ht hd hp hc (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
+      exact .activatedResLoan rfl ht hd hp hw1 hc (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
   | activatedResBorrow hv ht hs ih =>
       intro hΓ π hr
       subst hv
       exact .activatedResBorrow rfl ht (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | resLoan hv ha hb' hp hc hm hs ih =>
+  | resLoan hv ha hb' hp hw1 hc hm hs ih =>
       intro hΓ π hr
       subst hv
-      exact .resLoan rfl ha hb' hp (ih hΓ (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hm hs
-  | resBorrow hv ha hb' hm hf hs =>
+      exact .resLoan rfl ha hb' hp hw1 (ih hΓ (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hm hs
+  | resBorrow hv ha hb' hm hf hw1 hs =>
       intro hΓ π hr
       subst hv
-      exact .resBorrow rfl ha hb' hm hf hs
+      exact .resBorrow rfl ha hb' hm hf hw1 hs
   | cyclicResLoan hv hle hm hs =>
       intro hΓ π hr
       subst hv
@@ -532,7 +532,7 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       split
       · exact .mutLoan rfl hle hm hs
       · exact .cyclicResLoan rfl hle hm hs
-  | cyclicResBorrow hv ht hge hm hc hs =>
+  | cyclicResBorrow hv ht hge hm hc hw1 hs =>
       intro hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt]
@@ -543,35 +543,35 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
         have he := hr.det hb
         obtain ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResBorrow.inj he
         have hbase := resolve_returned_view hwf hl hb hcurrent hsequence hm
-        have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
+        have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
-        exact .mutBorrow rfl rfl hge hc
+        exact .mutBorrow rfl rfl hge hc hw1
           (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ) hs)
-      · exact .cyclicResBorrow rfl ht hge hm hc hs
-  | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>
+      · exact .cyclicResBorrow rfl ht hge hm hc hw1 hs
+  | adt hv ht hd hα hlenτ hcompat hw1 hw2 hn hf hlen hs ih =>
       intro hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .adt rfl ht hd hα hlenτ hcompat hn hf (by simpa using hlen) ?_
+      refine .adt rfl ht hd hα hlenτ hcompat hw1 hw2 hn hf (by simpa using hlen) ?_
       intro i hi hi'
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact ih i hi hi' hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | cons hv ht hlenτ hcompat hlen hs ih =>
+  | cons hv ht hlenτ hcompat hw1 hlen hs ih =>
       intro hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .cons rfl ht hlenτ hcompat (by simpa using hlen) ?_
+      refine .cons rfl ht hlenτ hcompat hw1 (by simpa using hlen) ?_
       intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact ih i hi hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | bot ht hc =>
+  | bot ht hc hw1 =>
       intro hΓ π hr
-      exact .bot ht (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr] using hc)
-  | resLoanDeadRight ht hd hp hc hs ih =>
+      exact .bot ht (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr] using hc) hw1
+  | resLoanDeadRight ht hd hp hc hw1 hw2 hs ih =>
       intro hΓ π hr
-      exact .resLoanDeadRight ht hd hp hc (ih hΓ hr)
+      exact .resLoanDeadRight ht hd hp hc hw1 hw2 (ih hΓ hr)
   | resBorrowRight ht hs ih =>
       intro hΓ π hr
       exact .resBorrowRight ht (ih hΓ hr)

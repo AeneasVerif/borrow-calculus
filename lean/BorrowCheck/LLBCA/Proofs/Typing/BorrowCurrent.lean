@@ -44,6 +44,28 @@ theorem Value.borrowCurrent_allValid {Γ : LftCtx} {source current : Value}
   | .fnPtr .. => cases he
 termination_by sizeOf source
 
+/-- The current annotation of a well-formed borrow head is well formed. -/
+theorem Value.borrowCurrent_wellFormed {D : DeclCtx} {Δ : TyVarCtx} {source current : Value}
+    (h : source.WellFormed D Δ) (he : source.borrowCurrent = some current) :
+    current.WellFormed D Δ := by
+  match source with
+  | .symbolic .. | .ifThenElse .. => cases he
+  | .mutBorrow α p c =>
+      cases Option.some.inj he
+      exact (Value.WellFormed.mutBorrow_iff.mp h).2.2.1
+  | .resBorrow α p β f =>
+      cases Option.some.inj he
+      exact (Value.WellFormed.resBorrow_iff.mp h).2.1
+  | .mutLoan α c =>
+      exact Value.borrowCurrent_wellFormed (Value.WellFormed.mutLoan_iff.mp h).1 he
+  | .shrLoan α c =>
+      exact Value.borrowCurrent_wellFormed (Value.WellFormed.shrLoan_iff.mp h).1 he
+  | .resLoan α p c β f =>
+      exact Value.borrowCurrent_wellFormed (Value.WellFormed.resLoan_iff.mp h).2.2.2.2.1 he
+  | .lit .. | .var .. | .tuple .. | .box .. | .shrBorrow .. | .adt .. | .cons .. | .bot ..
+  | .fnPtr .. => cases he
+termination_by sizeOf source
+
 theorem Value.borrowCurrent_frozen {Γ : LftCtx} {source current : Value}
     (h : LLBCA.BCValueAllFrozenDeep Γ source) (he : source.borrowCurrent = some current) :
     LLBCA.BCValueAllFrozenDeep Γ current := by
@@ -89,20 +111,20 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases ht
       cases Option.some.inj hproj
       exact ⟨.refl rfl, .refl rfl⟩
-  | mutBorrow hs ho hl hp hc ihp ihc =>
+  | mutBorrow hs ho hl hp hc hwf ihp ihc =>
       subst hs
       have hx := ht.trans ho
       injection hx
       subst_free
       cases Option.some.inj hproj
-      refine ⟨.mutBorrow rfl rfl hl hp (.refl rfl), hc.retarget_alpha ?_⟩
+      refine ⟨.mutBorrow rfl rfl hl hp (.refl rfl) hwf, hc.retarget_alpha ?_⟩
       intro γ hγ
       obtain ⟨_, _, δ, hδ, hγδ⟩ := LftSet.mem_filterLe.mp hγ
       exact Or.inr ⟨δ, hδ, hγδ⟩
-  | resLoanLeft hs hpc hcf hcs hce hf hi ih =>
+  | resLoanLeft hs hpc hcf hcs hce hf hi hwL ih =>
       subst hs
       obtain ⟨hi', hout⟩ := ih hβ hproj ht
-      exact ⟨.resLoanLeft rfl hpc hcf hcs hce hf hi', hout⟩
+      exact ⟨.resLoanLeft rfl hpc hcf hcs hce hf hi' hwL, hout⟩
   | resBorrowLeft hs hd hi ih =>
       subst hs
       obtain ⟨hi', hout⟩ := ih hβ hproj ht
@@ -153,7 +175,8 @@ noncomputable def Value.currentIdx (Γ : LftCtx) (Α : LftSet) : Value → LftSe
 theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {source promise current selected : Value} {β : Lifetime}
     (h : SubtypeTF D Δ Γ Α source (.mutBorrow (some β) promise current))
-    (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
+    (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected)
+    (hwp : promise.WellFormed D Δ) :
     Subtype D Δ Γ (source.currentIdx Γ Α) selected current ∧
       ∀ c', Subtype D Δ Γ (source.currentIdx Γ Α) selected c' →
         Subtype D Δ Γ Α source (.mutBorrow (some β) promise c') := by
@@ -172,38 +195,38 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases he
       cases ht
       cases Option.some.inj hproj
-      exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc'⟩
-  | mutBorrow hs ho hl hp hc ihp ihc =>
+      exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hc'⟩
+  | mutBorrow hs ho hl hp hc hwf ihp ihc =>
       subst hs
       have hx := ht.trans ho
       injection hx
       subst_free
       cases Option.some.inj hproj
       simp only [Value.currentIdx, LftVar.toFree?_monadLift]
-      exact ⟨hc.toSubtype, fun c' hc' => .mutBorrow rfl rfl hl hp.toSubtype hc'⟩
-  | resLoanLeft hs hpc hcf hcs hce hf hi ih =>
+      exact ⟨hc.toSubtype, fun c' hc' => .mutBorrow rfl rfl hl hp.toSubtype hwp hc'⟩
+  | resLoanLeft hs hpc hcf hcs hce hf hi hwL ih =>
       subst hs
-      obtain ⟨hcur, hrep⟩ := ih hβ hproj ht
+      obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp ht
       refine ⟨hcur, fun c' hc' => .transRule ?_ (hrep c' hc')⟩
-      exact (SubtypeTF.resLoanLeft rfl hpc hcf hcs hce hf (.refl rfl)).toSubtype
+      exact (SubtypeTF.resLoanLeft rfl hpc hcf hcs hce hf (.refl rfl) hwL).toSubtype
   | resBorrowLeft hs hd hi ih =>
       subst hs
-      obtain ⟨hcur, hrep⟩ := ih hβ hproj ht
+      obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp ht
       refine ⟨hcur, fun c' hc' => .transRule ?_ (hrep c' hc')⟩
       exact (SubtypeTF.resBorrowLeft rfl hd (.refl rfl)).toSubtype
   | mutLoanDeadLeft hs ho hd hi ih =>
       subst hs
-      obtain ⟨hcur, hrep⟩ := ih hβ hproj (ht.trans ho)
+      obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp (ht.trans ho)
       refine ⟨hcur, fun c' hc' => .transRule ?_ (hrep c' hc')⟩
       exact (SubtypeTF.mutLoanDeadLeft rfl rfl hd (.refl rfl)).toSubtype
   | shrLoanDeadLeft hs ho hd hi ih =>
       subst hs
-      obtain ⟨hcur, hrep⟩ := ih hβ hproj (ht.trans ho)
+      obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp (ht.trans ho)
       refine ⟨hcur, fun c' hc' => .transRule ?_ (hrep c' hc')⟩
       exact (SubtypeTF.shrLoanDeadLeft rfl rfl hd (.refl rfl)).toSubtype
   | shrLoanSubsumed hs ho hm hl hi ih =>
       subst hs
-      obtain ⟨hcur, hrep⟩ := ih hβ hproj (ht.trans ho)
+      obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp (ht.trans ho)
       refine ⟨hcur, fun c' hc' => .transRule ?_ (hrep c' hc')⟩
       exact (SubtypeTF.shrLoanSubsumed rfl rfl hm hl (.refl rfl)).toSubtype
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
@@ -219,11 +242,12 @@ theorem Subtype.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {source promise current selected : Value} {β : Lifetime}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (h : Subtype D Δ Γ Α source (.mutBorrow (some β) promise current))
-    (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
+    (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected)
+    (hwp : promise.WellFormed D Δ) :
     Subtype D Δ Γ (source.currentIdx Γ Α) selected current ∧
       ∀ c', Subtype D Δ Γ (source.currentIdx Γ Α) selected c' →
         Subtype D Δ Γ Α source (.mutBorrow (some β) promise c') :=
-  (h.toTransFree hD hw).borrowCurrent_idx hβ hproj
+  (h.toTransFree hD hw).borrowCurrent_idx hβ hproj hwp
 
 private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (observer : Lifetime) (promise current : Value) : Value → Prop
@@ -261,12 +285,12 @@ private theorem CurrentObservation.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | mutBorrow hs ht hl hc hi ihc ih =>
+  | mutBorrow hs ht hl hc _ hi ihc ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
         .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
-  | resBorrow hs ht hα hβ hp hf ihp ihf =>
+  | resBorrow hs ht hα hβ hp hf _ ihp ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
@@ -278,7 +302,7 @@ private theorem CurrentObservation.backward
   | shrLoan hs ht hi ih =>
       subst hs; subst ht
       exact ih
-  | resLoan hs ht hα hβ hp hc hf ihc ihf =>
+  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
@@ -313,9 +337,12 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc
-  | fnPtr hs ht =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc =>
       subst ht
+      intro ho
+      exact ho.elim
+  | fnPtr _ _ _ _ _ _ hv₁ =>
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
       intro ho
       exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial

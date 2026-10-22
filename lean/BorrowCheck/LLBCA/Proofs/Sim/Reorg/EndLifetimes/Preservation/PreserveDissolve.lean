@@ -131,7 +131,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α_l restored else restored).toBC
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).toBC := by
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
@@ -148,7 +148,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
         (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl rfl) (.refl rfl)
+    exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl rfl) hborrowWf.2.2.2.2.1 (.refl rfl)
   have hborrowFrozen :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).Frozen (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen (Γ.killSet Alpha) := by
@@ -362,11 +362,11 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
        `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
        restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
     (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
     hinv.preserve_dissolve_local_dead hborrow hloan hdisj hβPending
@@ -500,7 +500,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow (by
         intro hf
-        have hb := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+        have hb := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         exact dissolveFrozenOpt_not_dead hf.1 hb.2.1))
       (hinv.wellFormed.envRead_no_var_of_not_frozen hloan (fun hf => hf))
       (by simp only [Call.varPayloads]) (by simp only [Call.varPayloads])

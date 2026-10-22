@@ -92,7 +92,7 @@ theorem cyclic_snapshot_support
   have hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ := by
     intro b hb Q name w hr
-    exact var_payload_frozen_of_wf (hwf.bindingsWf b hb) hr
+    exact var_payload_frozen_of_wf (hwf.bindingsWf b hb) hr hwf.declsWf
   exact (snapshot_binding_provenance hinv htable hvars).1
 
 theorem cyclic_snapshot_root_support

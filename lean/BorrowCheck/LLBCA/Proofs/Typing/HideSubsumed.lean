@@ -521,13 +521,13 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
-      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hsource
+      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hcall, hc, hfields⟩, hvalues, hhead⟩ := hsource
       have hs := Values.WellFormed.get hvalues i hi
       rw [he] at hs
       have hn := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr Γ
       have hcomp := (hb Α).toCompatRec hD hn.toBC
-      refine ⟨⟨Td, hT, hshape, hαs, hτs, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
+      refine ⟨⟨Td, hT, hshape, hαs, hτs, hcall, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
       dsimp only
       intro types ht
       obtain ⟨hlen, hcompatible, htyped⟩ := hfields types ht

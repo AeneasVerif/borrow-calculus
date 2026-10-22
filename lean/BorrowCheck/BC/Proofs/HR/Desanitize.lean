@@ -58,7 +58,17 @@ theorem TypeDecl.fieldTypes_forgettableV {D : DeclCtx} (hD : D.WellFormed)
       T_d.forget[j]? = some true → Forgettable D Δ Γ ∅ false τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Forgettable D Δ Γ ∅ false τ :=
-  TypeDecl.fieldTypes_forgettableLC hD hd hlen hargs (Values.LC_iff.mp hτlc) hlft hvars n hτ
+  /- GAMMA-TODO(Forget-adt-callable): `TypeDecl.fieldTypes_forgettableLC` needs the
+     arguments `τs` `callable` at the `Callable`-marked parameters of `T` and their
+     `callable` part of `well_formed` (`Value.WellFormedCS`): the variance transport of
+     the declared header compares the ADTs of the field by Subtype-Adt, and the
+     instantiation needs well-formed arguments. Both follow from `well_formed` of
+     `T<αs, τs>`, but this variant and its callers only carry `WellFormedL`:
+     `SnapErasure.forgettable` (BC), LLBCα `TransportForgettableBackward` and
+     `Reorg/EndLifetimes/Schedule` (views of LLBCα values, cf. D2/D4). The
+     Transitivity Subtype-Cons-Adt case uses `fieldTypes_forgettableLC` directly. -/
+  TypeDecl.fieldTypes_forgettableLC hD hd hlen hargs (Values.LC_iff.mp hτlc) hlft hvars
+    sorry sorry n hτ
 
 end BorrowCheck.BC
 

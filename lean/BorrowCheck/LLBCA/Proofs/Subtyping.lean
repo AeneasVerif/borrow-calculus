@@ -66,17 +66,17 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutBorrow =>
     intros
     subst_vars
-    exact .mutBorrow rfl rfl (by assumption) (by assumption)
+    exact .mutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
       (by aesop)
   case deadMutBorrow =>
     intros
     subst_vars
-    exact .deadMutBorrow rfl rfl (by assumption)
+    exact .deadMutBorrow rfl rfl (by assumption) (by assumption)
       (by assumption) (by assumption)
   case cyclicMutBorrow =>
     intros
     subst_vars
-    exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
+    exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicMutLoan =>
     intros
     subst_vars
@@ -146,15 +146,15 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case bot =>
     intros
     subst_vars
-    exact .bot rfl rfl (by aesop) (by assumption) (by assumption)
+    exact .bot rfl rfl (by aesop) (by assumption) (by assumption) (by assumption)
   case botBotEmpty =>
     intros
     subst_vars
-    exact .botBotEmpty rfl rfl (by assumption)
+    exact .botBotEmpty rfl rfl (by assumption) (by assumption)
   case botBotValue =>
     intros
     subst_vars
-    exact .botBotValue rfl rfl (by assumption) (by aesop)
+    exact .botBotValue rfl rfl (by assumption) (by assumption) (by aesop)
       (by assumption) (by assumption)
   case virtualMutLoanRight =>
     intros
@@ -177,10 +177,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
     intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs'
-      hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih Λ hΛ
+      hv hv' hshape hshape' hlenτ hcompat hwf hsub hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
-    exact .adt rfl rfl hshape hshape' hlenτ hcompat hsub hlen
+    exact .adt rfl rfl hshape hshape' hlenτ hcompat hwf hsub hlen
       (fun k hk =>
         ih k hk
           ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
@@ -200,12 +200,12 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case lit => intros; trivial
   case resLoan =>
     intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
-      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
-    exact .resLoan hv hv' ha hb hp
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hwp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
+    exact .resLoan hv hv' ha hb hp hwp
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
   case resBorrow =>
     intros
-    exact .resBorrow (by assumption) (by assumption) (by assumption)
+    exact .resBorrow (by assumption) (by assumption) (by assumption) (by assumption)
       (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicResLoan =>
     intros
@@ -213,7 +213,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by assumption) (by assumption) (by assumption)
   case cyclicResBorrow =>
     intros
-    exact .cyclicResBorrow (by assumption) (by assumption) (by assumption)
+    exact .cyclicResBorrow (by assumption) (by assumption) (by assumption) (by assumption)
       (by assumption) (by assumption) (by assumption)
   case activatedResLoan =>
     intros
@@ -233,7 +233,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by aesop) (by assumption)
   case activatedResLoanRight =>
     intros
-    exact .activatedResLoanRight (by assumption) (by assumption) (by assumption)
+    exact .activatedResLoanRight (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)
       (by assumption) (by assumption)
   case activatedResBorrowRight =>
     intros

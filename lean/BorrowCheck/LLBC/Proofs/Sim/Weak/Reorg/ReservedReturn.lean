@@ -257,6 +257,7 @@ theorem Env.reservedReturn_weak
   have hbareCover := hbare.loanSet_cover hcutCover hcurrentCover
   obtain ⟨Ωhole, herase⟩ := hbare.readback.write_exists (new := .bot none cut.toBC)
   have hsHeld := herase.weak_extract hsBare hbare.readback (.refl rfl)
+    (hsBare.read hbare.readback).toBCWF
   have hholeCover := (herase.loanSet_subset_of_nil (by simp [Value.loans])).trans hbareCover
   have hsP := hsp.held_weak hholeCover hsHeld
   have hsF := hsf.held_weak hholeCover hsP

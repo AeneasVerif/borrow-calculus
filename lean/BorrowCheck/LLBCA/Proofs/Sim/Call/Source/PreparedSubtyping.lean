@@ -179,10 +179,13 @@ theorem envSubtype_instantiateWithSymbols
     (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hnamesB : ∀ x ∈ Δ_d.names, x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
+    (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
+      x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_d)
     (hsub : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (instantiateEnvWithSymbols ν σ Ω)
@@ -196,13 +199,13 @@ theorem envSubtype_instantiateWithSymbols
   have hnames : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ := fun x hx => by
     simpa only [BC.Value.subst, BC.Subst.applyTy] using
       hσ (.var x) (BC.Value.WellFormed.var_iff.mpr hx)
-  have hs₁ := envSubtype_subst hD B hm hbound hvars hwf hnames
-    (fun p hp => (hw₀ p hp).toWF) hs₀
+  have hs₁ := envSubtype_subst hD B hm hbound hnamesB hvars hwf hnames hcallv
+    (fun p hp => (hw₀ p hp).toLayout) hs₀
   have hw₁ : ∀ p ∈ (substEnv σ (Ω.substSymbols η.symm)).bindings,
       p.2.WellFormedV D Δ := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact subst_wellFormedV_of_full hσ q.2 (hw₀ q hq)
+    exact subst_wellFormedV_of_full hD hσ q.2 (hw₀ q hq)
   have hs₂ := envSubtype_renameSymbols η hD hw₁ hs₁
   simpa only [instantiateEnvWithSymbols_conjugate ν σ η hη] using hs₂
 
@@ -281,6 +284,8 @@ theorem callee_prepared_envSubtype
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hcallargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ.toBC)
     {ν : SymbolId → SymbolId} {F K : Finset SymbolId} {Ξ : BC.LftCtx}
     {Ω Ω' : BC.Env}
     (hν : Function.Injective ν) (hp : PreparedSourceNamespace F K Ω)
@@ -300,12 +305,13 @@ theorem callee_prepared_envSubtype
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hs α ha))
   apply envSubtype_instantiateWithSymbols ν η hη hD f_d.typeVars.toFinset hm
-    (type_variable_forget_support f_d)
+    (type_variable_forget_support f_d) (type_variable_names_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf
       (fun _ hc => liftContext_caller_constraint hc))
     (callee_type_variable_wellFormed hσty hw)
   · intro τ hτ
-    exact callee_wellFormed_subst hD hnd hlenτ.symm hσty hw hτ
+    exact callee_wellFormed_subst hD hnd hlenτ.symm hσty hw hcallargs hτ
+  · exact callee_type_variable_callableShape hσty hcallargs
   · simpa only [hfix] using hwΩ
   · exact hr
 

@@ -20,25 +20,6 @@ private theorem uniformBound {N : Nat} {P : Fin N → Nat → Prop} (h : ∀ i, 
     (hmono : ∀ i n m, n ≤ m → P i n → P i m) : ∃ n, ∀ i, P i n :=
   finiteUniformBound hmono h
 
-/-- Two fresh openings of a function-pointer premise are exchanged by a
-    permutation fixing the context and the pointers. -/
-theorem fnPtr_rechoose {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint} {X : Finset Lifetime}
-    {β₀ βs : List Lifetime} (hX : ∀ x ∈ LftVarConstraint.lifetimes C', x ∈ X)
-    (h₀ : Fresh m β₀ (Γ.lifetimes ∪ X)) (h₁ : Fresh m βs (Γ.lifetimes ∪ X)) :
-    ∃ ρ : Equiv.Perm Lifetime,
-      (Γ.extend β₀ (LftVarConstraint.openFree (β₀.map some) C')).substLifetimes ρ =
-        Γ.extend βs (LftVarConstraint.openFree (βs.map some) C') ∧
-      ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
-        (x.openBody (β₀.map some)).substLifetimes ρ = x.openBody (βs.map some) := by
-  obtain ⟨ρ, hmap, hfix⟩ := h₀.exists_perm h₁
-  refine ⟨ρ, ?_, fun x hx => ?_⟩
-  · rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hmap,
-      LftCtx.substLifetimes_eq_self ρ (fun y hy => hfix y (Finset.mem_union_left _ hy)),
-      LftVarConstraint.substLifetimes_eq_self
-        (fun y hy => hfix y (Finset.mem_union_right _ (hX y hy)))]
-  · rw [Value.substLifetimes_openBody, hmap,
-      Value.substLifetimes_eq_self (fun y hy => hfix y (Finset.mem_union_right _ (hx y hy)))]
-
 /-- The avoided set of a premise, without the extra cofinite part. -/
 theorem Fresh.drop_mid {n : Nat} {βs : List Lifetime} {L L' G A B : Finset Lifetime}
     (h : Fresh n βs (L ∪ L' ∪ G ∪ A ∪ B)) : Fresh n βs (L ∪ G ∪ A ∪ B) :=
@@ -67,11 +48,11 @@ theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
   | .symbolicLeft he h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .symbolicLeft he h⟩
-  | .mutBorrow he₀ he₁ hl hp hc =>
+  | .mutBorrow he₀ he₁ hl hp hc hwN =>
       have ⟨n₀, hp⟩ := hp.hasHeight
       have ⟨n₁, hc⟩ := hc.hasHeight
       ⟨max n₀ n₁ + 1, .mutBorrow he₀ he₁ hl (hp.widen (Nat.le_max_left ..))
-        (hc.widen (Nat.le_max_right ..))⟩
+        (hc.widen (Nat.le_max_right ..)) hwN⟩
   | .shrBorrow he₀ he₁ hl h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrBorrow he₀ he₁ hl h⟩
@@ -81,28 +62,28 @@ theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
   | .shrLoan he₀ he₁ hl h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrLoan he₀ he₁ hl h⟩
-  | .resLoan he₀ he₁ hα hβ hp hc hf =>
+  | .resLoan he₀ he₁ hα hβ hp hc hf hwN =>
       have ⟨np, hp⟩ := hp.hasHeight
       have ⟨nc, hc⟩ := hc.hasHeight
       have ⟨nf, hf⟩ := hf.hasHeight
       ⟨np + nc + nf + 1, .resLoan he₀ he₁ hα hβ (hp.widen (by omega)) (hc.widen (by omega))
-        (hf.widen (by omega))⟩
-  | .resBorrow he₀ he₁ hα hβ hp hf =>
+        (hf.widen (by omega)) hwN⟩
+  | .resBorrow he₀ he₁ hα hβ hp hf hwN =>
       have ⟨np, hp⟩ := hp.hasHeight
       have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega))⟩
-  | .resLoanLeft he hpc hcf hs hce hguard h =>
+      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega)) hwN⟩
+  | .resLoanLeft he hpc hcf hs hce hguard h hwN =>
       have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanLeft he hpc hcf hs hce hguard h⟩
+      ⟨n + 1, .resLoanLeft he hpc hcf hs hce hguard h hwN⟩
   | .resBorrowLeft he hd h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .resBorrowLeft he hd h⟩
-  | .resLoanRight he hd hpc hcf h =>
+  | .resLoanRight he hd hpc hcf h hwN₁ hwN₂ =>
       have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanRight he hd hpc hcf h⟩
-  | .resBorrowRight he h =>
+      ⟨n + 1, .resLoanRight he hd hpc hcf h hwN₁ hwN₂⟩
+  | .resBorrowRight he h hwN =>
       have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resBorrowRight he h⟩
+      ⟨n + 1, .resBorrowRight he h hwN⟩
   | .shrLoanSubsumed he₀ he₁ hm hl h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrLoanSubsumed he₀ he₁ hm hl h⟩
@@ -113,7 +94,7 @@ theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
       ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
-  | .bot he₀ he₁ hf hc => ⟨1, .bot he₀ he₁ hf hc⟩
+  | .bot he₀ he₁ hf hc hwN => ⟨1, .bot he₀ he₁ hf hc hwN⟩
   | .mutLoanDeadLeft he₀ he₁ hd h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .mutLoanDeadLeft he₀ he₁ hd h⟩
@@ -129,60 +110,78 @@ theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
   | .shrLoanRight he₀ he₁ h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrLoanRight he₀ he₁ h⟩
-  | .adt he₀ he₁ hd hlenα hα hlenτ h =>
+  | .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeVDTFH.widen h hnm)
-      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩)⟩
-  | .cons he₀ he₁ hlenτ hc hlenυ h =>
+      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩) hcall hwN' hwN⟩
+  | .cons he₀ he₁ hlenτ hc hlenυ h hwN' =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ h =>
+      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩) hwN'⟩
+  | .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hi hτf hlenυ h =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
+      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN' =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
+      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩) hcN hwN hwN'⟩
+  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => hs ⟨k, hk⟩)⟩
+      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => hs ⟨k, hk⟩) hcN hwN⟩
   | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ')
-      he₀ he₁ hlen L hc hs h => by
-      have hex := Fresh.exists (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes) m
+      he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
+      have hexγ := Lifetime.exists_fresh (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes)
+      have hγ₀ := Classical.choose_spec hexγ
+      have hex := Fresh.exists (L ∪ (Γ.freshBelow (Classical.choose hexγ)).lifetimes ∪
+        v.allLifetimes ∪ w.allLifetimes) m
       have hβ₀ := Classical.choose_spec hex
       have hN₁ := uniformBound (P := fun (i : Fin τs.length) N =>
-          SubtypeDTFH D Δ N (Γ.extend (Classical.choose hex) (LftVarConstraint.openFree
-            ((Classical.choose hex).map some) C')) ∅
-            (τs'[i.val]'(by omega) |>.openBody ((Classical.choose hex).map some))
-            (τs[i.val].openBody ((Classical.choose hex).map some)))
-        (fun i => (hs _ hβ₀ i.val i.isLt).hasHeight)
+          SubtypeDTFH D Δ N ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+            (LftVarConstraint.openFree ((Classical.choose hex).map some)
+              (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))) ∅
+            ((τs'[i.val]'(by omega)).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
+              |>.openBody ((Classical.choose hex).map some))
+            ((τs[i.val]).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
+              |>.openBody ((Classical.choose hex).map some)))
+        (fun i => (hs _ hγ₀ _ hβ₀ i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      have hN₂ := (h _ hβ₀).hasHeight
+      have hN₂ := (h _ hγ₀ _ hβ₀).hasHeight
       obtain ⟨N₁, hN₁⟩ := hN₁
       obtain ⟨N₂, hN₂⟩ := hN₂
       generalize Classical.choose hex = β₀ at hβ₀ hN₁ hN₂
+      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hN₁ hN₂
       have hcomp₀ := Value.allLifetimes_fnPtr_components (n := m) (C := C) (τs := τs) (τ := τ)
       have hcomp₁ := Value.allLifetimes_fnPtr_components (n := m) (C := C') (τs := τs') (τ := τ')
       rw [← he₀] at hcomp₀
       rw [← he₁] at hcomp₁
       obtain ⟨-, hτs₀, hτ₀⟩ := hcomp₀
       obtain ⟨hC₁, hτs₁, hτ₁⟩ := hcomp₁
-      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hlen (L ∪ β₀.toFinset)
-        (fun βs hfr => hc βs hfr.drop_mid) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)⟩
-      · obtain ⟨ρ, hctx, hopen⟩ := fnPtr_rechoose (Γ := Γ) (C' := C')
+      have hγX : ∀ δ, δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
+          δ ∉ Γ.lifetimes ∪ (v.allLifetimes ∪ w.allLifetimes) := fun δ hδ hm => hδ (by
+        simp only [Finset.mem_union] at hm ⊢
+        tauto)
+      have hγL : ∀ δ, δ ∉ (L ∪ β₀.toFinset) ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
+          δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes := fun δ hδ hm => hδ (by
+        simp only [Finset.mem_union] at hm ⊢
+        tauto)
+      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen (L ∪ β₀.toFinset)
+        (fun γ hγ βs hfr => hc γ (hγL γ hγ) βs hfr.drop_mid) (fun γ hγ βs hfr k hk => ?_)
+        (fun γ hγ βs hfr => ?_) hwN⟩
+      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
           (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) hβ₀.regroup hfr.drop_mid.regroup
+          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
+          hβ₀.regroup hfr.drop_mid.regroup
         have ih := (SubtypeDTFH.widen (hN₁ ⟨k, hk⟩) (Nat.le_max_left N₁ N₂)).rename ρ
         rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
             (hτs₁ _ (List.getElem_mem (by omega)) y hy)),
           hopen _ (fun y hy => Finset.mem_union_left _ (hτs₀ _ (List.getElem_mem hk) y hy)), Finset.image_empty] at ih
         exact ih
-      · obtain ⟨ρ, hctx, hopen⟩ := fnPtr_rechoose (Γ := Γ) (C' := C')
+      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
           (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) hβ₀.regroup hfr.drop_mid.regroup
+          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
+          hβ₀.regroup hfr.drop_mid.regroup
         have ih := (hN₂.widen (Nat.le_max_right N₁ N₂)).rename ρ
         rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hτ₀ y hy)),
           hopen _ (fun y hy => Finset.mem_union_right _ (hτ₁ y hy)), Finset.image_empty] at ih
@@ -205,11 +204,11 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} : SharedDTF D Δ Γ v w → ∃ n, SharedDTFH D Δ n Γ v w
   | .refl he => ⟨1, .refl he⟩
   | .literalValue he₀ he₁ => ⟨1, .literalValue he₀ he₁⟩
-  | .mutBorrow he₀ he₁ hl hp hc =>
+  | .mutBorrow he₀ he₁ hl hp hc hwN =>
       have ⟨n₀, hp⟩ := hp.hasHeight
       have ⟨n₁, hc⟩ := hc.hasHeight
       ⟨max n₀ n₁ + 1, .mutBorrow he₀ he₁ hl (hp.widen (Nat.le_max_left ..))
-        (hc.widen (Nat.le_max_right ..))⟩
+        (hc.widen (Nat.le_max_right ..)) hwN⟩
   | .shrBorrow he₀ he₁ hl h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrBorrow he₀ he₁ hl h⟩
@@ -219,14 +218,14 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .shrLoan he₀ he₁ h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrLoan he₀ he₁ h⟩
-  | .resBorrow he₀ he₁ hα hβ hp hf =>
+  | .resBorrow he₀ he₁ hα hβ hp hf hwN =>
       have ⟨np, hp⟩ := hp.hasHeight
       have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega))⟩
-  | .resLoan he₀ he₁ hα hβ hp hc hf =>
+      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega)) hwN⟩
+  | .resLoan he₀ he₁ hα hβ hp hc hf hwN =>
       have ⟨nc, hc⟩ := hc.hasHeight
       have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨nc + nf + 1, .resLoan he₀ he₁ hα hβ hp (hc.widen (by omega)) (hf.widen (by omega))⟩
+      ⟨nc + nf + 1, .resLoan he₀ he₁ hα hβ hp (hc.widen (by omega)) (hf.widen (by omega)) hwN⟩
   | .symbolicLeft he h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .symbolicLeft he h⟩
@@ -236,12 +235,12 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .resBorrowRightF he h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .resBorrowRightF he h⟩
-  | .resLoanLeft he hpc hcf h =>
+  | .resLoanLeft he hpc hcf h hwN =>
       have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanLeft he hpc hcf h⟩
-  | .resLoanRightF he hd hpc hcf h =>
+      ⟨n + 1, .resLoanLeft he hpc hcf h hwN⟩
+  | .resLoanRightF he hd hpc hcf h hwN₁ hwN₂ =>
       have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanRightF he hd hpc hcf h⟩
+      ⟨n + 1, .resLoanRightF he hd hpc hcf h hwN₁ hwN₂⟩
   | .box he₀ he₁ h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .box he₀ he₁ h⟩
@@ -249,7 +248,7 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
       ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
-  | .bot he₀ he₁ hc => ⟨1, .bot he₀ he₁ hc⟩
+  | .bot he₀ he₁ hc hwN => ⟨1, .bot he₀ he₁ hc hwN⟩
   | .mutLoanDeadLeft he₀ he₁ hd h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .mutLoanDeadLeft he₀ he₁ hd h⟩
@@ -262,60 +261,78 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .shrLoanRight he₀ he₁ h =>
       have ⟨n, h⟩ := h.hasHeight
       ⟨n + 1, .shrLoanRight he₀ he₁ h⟩
-  | .adt he₀ he₁ hd hlenα hα hlenτ h =>
+  | .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedVDTFH.widen h hnm)
-      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩)⟩
-  | .cons he₀ he₁ hlenτ hc hlenυ h =>
+      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩) hcall hwN' hwN⟩
+  | .cons he₀ he₁ hlenτ hc hlenυ h hwN' =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ h =>
+      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩) hwN'⟩
+  | .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hi hτf hlenυ h =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
+      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h hcN hwN hwN' =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
+      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩) hcN hwN hwN'⟩
+  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN =>
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => hs ⟨k, hk⟩)⟩
+      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => hs ⟨k, hk⟩) hcN hwN⟩
   | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ')
-      he₀ he₁ hlen L hc hs h => by
-      have hex := Fresh.exists (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes) m
+      he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
+      have hexγ := Lifetime.exists_fresh (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes)
+      have hγ₀ := Classical.choose_spec hexγ
+      have hex := Fresh.exists (L ∪ (Γ.freshBelow (Classical.choose hexγ)).lifetimes ∪
+        v.allLifetimes ∪ w.allLifetimes) m
       have hβ₀ := Classical.choose_spec hex
       have hN₁ := uniformBound (P := fun (i : Fin τs.length) N =>
-          SharedDTFH D Δ N (Γ.extend (Classical.choose hex) (LftVarConstraint.openFree
-            ((Classical.choose hex).map some) C'))
-            (τs'[i.val]'(by omega) |>.openBody ((Classical.choose hex).map some))
-            (τs[i.val].openBody ((Classical.choose hex).map some)))
-        (fun i => (hs _ hβ₀ i.val i.isLt).hasHeight)
+          SharedDTFH D Δ N ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+            (LftVarConstraint.openFree ((Classical.choose hex).map some)
+              (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C')))
+            ((τs'[i.val]'(by omega)).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
+              |>.openBody ((Classical.choose hex).map some))
+            ((τs[i.val]).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
+              |>.openBody ((Classical.choose hex).map some)))
+        (fun i => (hs _ hγ₀ _ hβ₀ i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      have hN₂ := (h _ hβ₀).hasHeight
+      have hN₂ := (h _ hγ₀ _ hβ₀).hasHeight
       obtain ⟨N₁, hN₁⟩ := hN₁
       obtain ⟨N₂, hN₂⟩ := hN₂
       generalize Classical.choose hex = β₀ at hβ₀ hN₁ hN₂
+      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hN₁ hN₂
       have hcomp₀ := Value.allLifetimes_fnPtr_components (n := m) (C := C) (τs := τs) (τ := τ)
       have hcomp₁ := Value.allLifetimes_fnPtr_components (n := m) (C := C') (τs := τs') (τ := τ')
       rw [← he₀] at hcomp₀
       rw [← he₁] at hcomp₁
       obtain ⟨-, hτs₀, hτ₀⟩ := hcomp₀
       obtain ⟨hC₁, hτs₁, hτ₁⟩ := hcomp₁
-      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hlen (L ∪ β₀.toFinset)
-        (fun βs hfr => hc βs hfr.drop_mid) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)⟩
-      · obtain ⟨ρ, hctx, hopen⟩ := fnPtr_rechoose (Γ := Γ) (C' := C')
+      have hγX : ∀ δ, δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
+          δ ∉ Γ.lifetimes ∪ (v.allLifetimes ∪ w.allLifetimes) := fun δ hδ hm => hδ (by
+        simp only [Finset.mem_union] at hm ⊢
+        tauto)
+      have hγL : ∀ δ, δ ∉ (L ∪ β₀.toFinset) ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
+          δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes := fun δ hδ hm => hδ (by
+        simp only [Finset.mem_union] at hm ⊢
+        tauto)
+      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen (L ∪ β₀.toFinset)
+        (fun γ hγ βs hfr => hc γ (hγL γ hγ) βs hfr.drop_mid) (fun γ hγ βs hfr k hk => ?_)
+        (fun γ hγ βs hfr => ?_) hwN⟩
+      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
           (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) hβ₀.regroup hfr.drop_mid.regroup
+          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
+          hβ₀.regroup hfr.drop_mid.regroup
         have ih := (SharedDTFH.widen (hN₁ ⟨k, hk⟩) (Nat.le_max_left N₁ N₂)).rename ρ
         rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
             (hτs₁ _ (List.getElem_mem (by omega)) y hy)),
           hopen _ (fun y hy => Finset.mem_union_left _ (hτs₀ _ (List.getElem_mem hk) y hy))] at ih
         exact ih
-      · obtain ⟨ρ, hctx, hopen⟩ := fnPtr_rechoose (Γ := Γ) (C' := C')
+      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
           (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) hβ₀.regroup hfr.drop_mid.regroup
+          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
+          hβ₀.regroup hfr.drop_mid.regroup
         have ih := (hN₂.widen (Nat.le_max_right N₁ N₂)).rename ρ
         rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hτ₀ y hy)),
           hopen _ (fun y hy => Finset.mem_union_right _ (hτ₁ y hy))] at ih

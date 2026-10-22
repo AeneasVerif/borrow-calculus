@@ -75,7 +75,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     False := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | resLoan hv ha hb hp hc hm hs =>
+  | resLoan hv ha hb hp _ hc hm hs =>
       cases hv
       exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
   | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
@@ -204,7 +204,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       subst source
       obtain ⟨τ_view, hm, hview⟩ := hs.cml_adt_future
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild
+      have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild hΩ.declsWf
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hborrow hm
       have hsource := BC.SharedSubtype.transRule hbase hview
       subst P

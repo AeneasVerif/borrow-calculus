@@ -28,8 +28,8 @@ theorem MatchPreparation.shared_image_bound
       have hwf' : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
-      have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
-      have hww := Env.wellFormed_read_at hwf'.bindingsWf hr'
+      have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
+      have hww := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
       exact ⟨w, hr', (hv.toBC_shared hwf.declsWf hvw hww).transRule hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
@@ -476,6 +476,7 @@ theorem SharedSubtypeVT.cons_fields
     (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types)) :
     ∃ hlenτ : τs.length = σs.length,
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
+      (∀ j (hj : j < σs.length), BC.Value.WellFormed D Δ.toBC σs[j]) ∧
       ∃ hlen : values.length = types.length,
         ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
   cases h with
@@ -484,7 +485,7 @@ theorem SharedSubtypeVT.cons_fields
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
-  | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hlen, hs⟩
+  | cons hv ht hlenτ hh hwσ hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hwσ, hlen, hs⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -518,12 +519,12 @@ theorem MatchPreparation.rebuild_cons
   obtain ⟨w, hroot, q, as, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨cons, αs, values, rfl⟩
   obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
   cases hroot.det hroot'
-  obtain ⟨hlenτ, hh, hlen, hfields⟩ := hsold.cons_fields
+  obtain ⟨hlenτ, hh, hwσ, hlen, hfields⟩ := hsold.cons_fields
   have hiw : i < ws.length := by omega
   have heq := (hroot.append
     (Read.fieldAdt rfl (List.getElem?_eq_getElem hiw) rfl (.base rfl rfl))).det hr'
   subst child
-  refine ⟨_, hroot, .cons rfl rfl hlenτ hh (by simpa using hlen) ?_⟩
+  refine ⟨_, hroot, .cons rfl rfl hlenτ hh hwσ (by simpa using hlen) ?_⟩
   intro j hj
   by_cases heq : j = i
   · subst j

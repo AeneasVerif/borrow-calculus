@@ -152,16 +152,24 @@ private theorem liveNonempty_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
   | some a, h => exact hlive a h
 
 /-- Actual ending derivations commute with total substitution when substituted
-type variables have no metadata left to end in the selected target context. -/
-theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
+type variables have no metadata left to end in the selected target context.
+
+GAMMA-TODO(S22-endsubst-wf): BC End-Cons and End-Bottom now ask the `well_formed` of the
+ended argument / bottom types; after the substitution this needs their `well_formed` in the
+target type-variable context `Δ'`, i.e. a transport of `well_formed` along `σ` (and along the
+renamed substitutions of the function-pointer case). Fix: thread the instantiation facts
+(`value_subst_wellFormed`'s `htypes`/`hσcall`, closed under the lifetime renamings) through
+this lemma and `callee_endLifetimes_subst`/`callee_reorg_end`. -/
+theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
+    {σ : BC.Subst}
     (hD : D.WellFormed)
     (hdead : ∀ {α : Option Lifetime}, BC.LftDead Ξ α → BC.LftDead Γ (α.map σ.lft))
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hvars : ∀ a, (σ.applyTy a).AllValidLifetimes Γ)
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
     (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
-    {τ τ' : BC.Value} (h : τ.EndLifetimes D Ξ τ') :
-    τ.ArityOk D → (τ.subst σ).EndLifetimes D Γ (τ'.subst σ) := by
+    {τ τ' : BC.Value} (h : τ.EndLifetimes D Δ Ξ τ') :
+    τ.ArityOk D → (τ.subst σ).EndLifetimes D Δ' Γ (τ'.subst σ) := by
   induction h generalizing σ Γ with
   | symbolic hs ht =>
       intro ha
@@ -366,7 +374,7 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst]
-      exact BC.Value.EndLifetimes.refl_of_noLifetime (hvars a).noLifetimeFor
+      exact BC.Value.EndLifetimes.refl_of_noLifetime hD (hvars a).noLifetimeFor sorry
   | tuple hτ hτ' hlen hs ih =>
       rename_i τs τs'
       intro ha
@@ -391,14 +399,14 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ (ha.get i hi')
-  | cons hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
+  | cons hτ hτ' hlenτ hsτ hwτs hlenυ hsυ ihυ =>
       rename_i T n τs τs' υs υs'
       intro ha
       subst hτ; subst hτ'
       obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
       simp only [BC.Value.subst]
       refine .cons rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
-        (by simpa only [List.length_map] using hlenυ) ?_
+        (fun _ _ => sorry) (by simpa only [List.length_map] using hlenυ) ?_
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using compat_subst_of_closed hD hcl (haτ.get i hi') (hsτ i hi')
@@ -472,7 +480,7 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst]
-      exact .bot rfl rfl (compat_subst_of_closed hD hcl ha hc)
+      exact .bot rfl rfl (compat_subst_of_closed hD hcl ha hc) sorry
 
 end BorrowCheck.LLBCA.Call
 

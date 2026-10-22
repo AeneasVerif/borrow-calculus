@@ -274,7 +274,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           cases he
   | free p =>
       cases hbc with
-      | free he hacc hdrop hcompat hwr hOut =>
+      | free he hacc hdrop hcompat hwb hwr hOut =>
           simp only [statementWithSymbols] at he
           injection he with hp
           subst hp
@@ -285,7 +285,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact Call.var_payload_frozen_of_wf
               (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
           obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
-            Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwr
+            Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwb hwr
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
           simp only [Set.mem_singleton_iff, himage]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he

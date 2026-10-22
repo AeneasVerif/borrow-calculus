@@ -195,11 +195,11 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hc : Ω.ClosedCycles := hinv.closedCycles
   have hbc₀ := hbc
   cases hbc with
-  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwp hwf hwr =>
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
+        rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwp hwf hwr
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | op hrv ho =>
@@ -207,11 +207,11 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
         rvOp_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
-  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
+  | mutBorrow hrv hacc hcompat hwfτ hwp hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
+        rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hwp hβ hαβ hwr
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>

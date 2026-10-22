@@ -77,7 +77,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hread
-        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl rfl) rfl)
+        (.shrBorrow rfl (hs.toCompatRec hD hsb.2.2.1.toL).symm (.refl rfl) hsb.2.2.1 hsb.2.2.2 rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
@@ -87,7 +87,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hsb
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       have hrepr := hwrite.raw_repr (hw _ hb₀) hspine.read
-        (.shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hsb.2.2.2.toL).symm rfl)
+        (.shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hsb.2.2.2.toL).symm hsb.2.2.1 hsb.2.2.2 rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)

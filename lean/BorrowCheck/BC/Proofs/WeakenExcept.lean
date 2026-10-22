@@ -11,7 +11,7 @@ open scoped Classical
 /-!
 # Weakening along a fresh extension
 
-`(W)` of the investigation report (`reports/investigation-uncertain-sorries.md`):
+`(W)` of the investigation report:
 the subtyping judgements hold in `Γ ∪ {β⃗, C}` as soon as they hold in `Γ` and `β⃗`
 does not occur in `Γ`, in the compared types nor in the index `Α`, for every `C`.
 
@@ -522,181 +522,123 @@ theorem fnPtr_leExcept_setup {Γ Γ'' : LftCtx} {Z : Finset Lifetime}
       LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix₁ x (hC₁ x hx)),
       LftCtx.substLifetimes_symm']
 
+/-- A weakening except on `Z` (with `Z` dead in the source) is a collapse morphism:
+    the lifetimes of `Z` are sent to a lifetime `z` dead in the target. -/
+theorem LftMorph.ofLeExcept {Z : Finset Lifetime} {Γ Γ'' : LftCtx}
+    (hle : Ctx.LeExcept Z Γ Γ'') (hΓZ : ∀ z ∈ Z, z ∉ Γ.live) {z : Lifetime}
+    (hz : z ∉ Γ''.live) :
+    LftMorph (Option.map (fun x => if x ∈ Z then z else x)) Γ Γ'' := by
+  refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ⟨insert z Z, fun x hx => ?_⟩⟩
+  · have h1 : k.shorter ∉ Z := fun hm => hΓZ _ hm (Γ.liveValid _ hk).1
+    have h2 : k.longer ∉ Z := fun hm => hΓZ _ hm (Γ.liveValid _ hk).2
+    simp only [Option.map_some, if_neg h1, if_neg h2]
+    exact hle.1 k hk
+  · by_cases hxZ : x ∈ Z
+    · simp only [Option.map_some, if_pos hxZ]
+      exact .mem hz
+    · simp only [Option.map_some, if_neg hxZ]
+      exact hle.2 x hxZ hx
+  · simp only [Finset.mem_insert, not_or] at hx
+    refine ⟨by simp only [Option.map_some, if_neg hx.2], fun a ha => ?_⟩
+    rcases a with _ | a
+    · cases ha
+    · simp only [Option.map_some, Option.some.injEq] at ha
+      split at ha
+      · exact absurd ha.symm hx.1
+      · rw [ha]
+
 /-- **`SharedSubtype-FnPtr` across a weakening except on `Z`.** -/
 theorem SharedSubtype.fnPtr_of_leExcept {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ'' : LftCtx} {Z : Finset Lifetime}
-    (hle : Ctx.LeExcept Z Γ Γ'') (hΓZ : ∀ z ∈ Z, z ∉ Γ.live) {n : Nat}
+    (hle : Ctx.LeExcept Z Γ Γ'') (hΓZ : ∀ z ∈ Z, z ∉ Γ.live) {τ_fn τ'_fn : Value}
+    {γ : Lifetime} {n : Nat}
     {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hz₀ : ∀ z ∈ Z, z ∉ (Value.fnPtr n C τs τ).allLifetimes)
-    (hz₁ : ∀ z ∈ Z, z ∉ (Value.fnPtr n C' τs' τ').allLifetimes)
+    (hz₀ : ∀ z ∈ Z, z ∉ τ_fn.allLifetimes)
+    (hz₁ : ∀ z ∈ Z, z ∉ τ'_fn.allLifetimes)
+    (hcs : τ_fn.Callable D Δ) (hcs' : τ'_fn.Callable D Δ) (hwf' : τ'_fn.WellFormed D Δ)
+    (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
+    (hv₀ : τ_fn.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ)
+    (hv₁ : τ'_fn.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C' τs' τ')
     (hlen : τs.length = τs'.length)
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C' τs' τ').allLifetimes))
+    (hfr : Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ τ_fn.allLifetimes ∪
+      τ'_fn.allLifetimes))
     (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
     (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
-    (hsat : (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+    (hsat : ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
       (LftVarConstraint.openFree (βs.map some) C))
     (hargs : ∀ k (hk : k < τs.length) (Γ₂ : LftCtx) (Z₂ : Finset Lifetime),
-      Ctx.LeExcept Z₂ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
-      (∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
+      Ctx.LeExcept Z₂ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
+      (∀ z ∈ Z₂, z ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
       (∀ z ∈ Z₂, z ∉ ((τs'[k]'(hlen ▸ hk)).openBody (βs.map some)).allLifetimes) →
       (∀ z ∈ Z₂, z ∉ (τs[k].openBody (βs.map some)).allLifetimes) →
       SharedSubtype D Δ Γ₂ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some)))
     (hret : ∀ (Γ₂ : LftCtx) (Z₂ : Finset Lifetime),
-      Ctx.LeExcept Z₂ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
-      (∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
+      Ctx.LeExcept Z₂ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
+      (∀ z ∈ Z₂, z ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
       (∀ z ∈ Z₂, z ∉ (τ.openBody (βs.map some)).allLifetimes) →
       (∀ z ∈ Z₂, z ∉ (τ'.openBody (βs.map some)).allLifetimes) →
       SharedSubtype D Δ Γ₂ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
-    SharedSubtype D Δ Γ'' (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
-  obtain ⟨βs', ρ, Z₂, hfr', hmap, hfix₀, hfix₁, hext, hZ₂β, hZ₂Γ, hZ₂₀, hZ₂₁, hρext⟩ :=
-    fnPtr_leExcept_setup hle hΓZ hz₀ hz₁ hfr
-  obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
-    (τ := τ)
-  obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C') (τs := τs')
-    (τ := τ')
-  have hΓd : ∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live :=
-    fun z hz hl => (LftCtx.mem_extend_live hl).elim (hZ₂Γ z hz) (hZ₂β z hz)
-  have hopenZ : ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ (Value.fnPtr n C τs τ).allLifetimes ∨
-      y ∈ (Value.fnPtr n C' τs' τ').allLifetimes) →
-      ∀ z ∈ Z₂, z ∉ (x.openBody (βs.map some)).allLifetimes := by
-    intro x hx z hz hm
-    rcases Value.mem_allLifetimes_openBody hm with h | h
-    · rcases hx z h with h' | h'
-      · exact hZ₂₀ z hz h'
-      · exact hZ₂₁ z hz h'
-    · exact hZ₂β z hz h
-  have hclosed : ∀ C₀ : List LftVarConstraint, (∀ x ∈ LftVarConstraint.lifetimes C₀, ρ x = x) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some) C₀) := by
-    intro C₀ hfix h
-    rw [← LftVarConstraint.closed_substLifetimes_iff (f := ρ),
-      LftVarConstraint.substLifetimes_openBody, hmap,
-      LftVarConstraint.substLifetimes_eq_self hfix] at h
-    exact h
-  have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ y = y) →
-      (x.openBody (βs.map some)).substLifetimes ρ = x.openBody (βs'.map some) := by
-    intro x hx
-    rw [Value.substLifetimes_openBody, hmap, Value.substLifetimes_eq_self hx]
-  have hsat' : (Γ''.extend βs' (LftVarConstraint.openFree (βs'.map some) C')).SatisfiesList
-      (LftVarConstraint.openFree (βs'.map some) C) := by
-    intro c hc
-    have hc' : c ∈ LftOptConstraint.substLifetimes ρ
-        (LftVarConstraint.openFree (βs.map some) C) := by
-      rw [LftVarConstraint.substLifetimes_openFree, hmap,
-        LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix₀ x (hC₀ x hx))]
-      exact hc
-    obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc'
-    rw [← hρext]
-    refine LftLe.substLifetimes ρ (hext.lftLe (hsat c₀ hc₀) fun z hz he => ?_)
-    rcases (LftVarConstraint.openFree_endpoints hc₀).1 z he with h | h
-    · exact hZ₂β z hz h
-    · exact hZ₂₀ z hz (hC₀ z h)
-  refine .fnPtr rfl rfl hlen hfr' (hclosed C' (fun x hx => hfix₁ x (hC₁ x hx)) hC') rfl
-    (hclosed C (fun x hx => hfix₀ x (hC₀ x hx)) hC) hsat' ?_ ?_
-  · intro k hk
-    have hk' : k < τs'.length := hlen ▸ hk
-    have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1
-      (hargs k hk _ Z₂ hext hΓd
-        (hopenZ _ fun y hy => Or.inr (hτs₁ _ (List.getElem_mem hk') y hy))
-        (hopenZ _ fun y hy => Or.inl (hτs₀ _ (List.getElem_mem hk) y hy))) (σ := ρ)
-    rw [hρext, hopen _ (fun y hy => hfix₁ y (hτs₁ _ (List.getElem_mem hk') y hy)),
-      hopen _ (fun y hy => hfix₀ y (hτs₀ _ (List.getElem_mem hk) y hy))] at h
-    exact h
-  · have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1
-      (hret _ Z₂ hext hΓd (hopenZ _ fun y hy => Or.inl (hτ₀ y hy))
-        (hopenZ _ fun y hy => Or.inr (hτ₁ y hy))) (σ := ρ)
-    rw [hρext, hopen _ (fun y hy => hfix₀ y (hτ₀ y hy)),
-      hopen _ (fun y hy => hfix₁ y (hτ₁ y hy))] at h
-    exact h
+    SharedSubtype D Δ Γ'' τ_fn τ'_fn := by
+  -- the source rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`)
+  obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ''.live
+  have hsrc : SharedSubtype D Δ Γ τ_fn τ'_fn :=
+    .fnPtr hcs hcs' hwf' hγ rfl hv₀ hv₁ hlen hfr hC' rfl hC hsat
+      (fun k hk => hargs k hk _ ∅ ((Ctx.Le.refl _).leExcept ∅) (by simp) (by simp) (by simp))
+      (hret _ ∅ ((Ctx.Le.refl _).leExcept ∅) (by simp) (by simp) (by simp))
+  have := hsrc.collapse (LftMorph.ofLeExcept hle hΓZ hz)
+  rwa [Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
+    Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this
 
 /-- **`Subtype-FnPtr` across a weakening except on `Z`.** -/
 theorem Subtype.fnPtr_of_leExcept {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ'' : LftCtx} {Z : Finset Lifetime}
-    (hle : Ctx.LeExcept Z Γ Γ'') (hΓZ : ∀ z ∈ Z, z ∉ Γ.live) {n : Nat}
+    (hle : Ctx.LeExcept Z Γ Γ'') (hΓZ : ∀ z ∈ Z, z ∉ Γ.live) {τ_fn τ'_fn : Value}
+    {γ : Lifetime} {n : Nat}
     {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hz₀ : ∀ z ∈ Z, z ∉ (Value.fnPtr n C τs τ).allLifetimes)
-    (hz₁ : ∀ z ∈ Z, z ∉ (Value.fnPtr n C' τs' τ').allLifetimes)
+    (hz₀ : ∀ z ∈ Z, z ∉ τ_fn.allLifetimes)
+    (hz₁ : ∀ z ∈ Z, z ∉ τ'_fn.allLifetimes)
+    (hcs : τ_fn.Callable D Δ) (hcs' : τ'_fn.Callable D Δ) (hwf' : τ'_fn.WellFormed D Δ)
+    (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
+    (hv₀ : τ_fn.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C τs τ)
+    (hv₁ : τ'_fn.mapOptLifetimes (Γ.substDead γ) = .fnPtr n C' τs' τ')
     (hlen : τs.length = τs'.length)
-    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-      (Value.fnPtr n C' τs' τ').allLifetimes))
+    (hfr : Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ τ_fn.allLifetimes ∪
+      τ'_fn.allLifetimes))
     (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
     (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
-    (hsat : (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+    (hsat : ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
       (LftVarConstraint.openFree (βs.map some) C))
     (hargs : ∀ k (hk : k < τs.length) (Γ₂ : LftCtx) (Z₂ : Finset Lifetime),
-      Ctx.LeExcept Z₂ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
-      (∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
+      Ctx.LeExcept Z₂ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
+      (∀ z ∈ Z₂, z ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
       (∀ z ∈ Z₂, z ∉ ((τs'[k]'(hlen ▸ hk)).openBody (βs.map some)).allLifetimes) →
       (∀ z ∈ Z₂, z ∉ (τs[k].openBody (βs.map some)).allLifetimes) →
       Subtype D Δ Γ₂ ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some)))
     (hret : ∀ (Γ₂ : LftCtx) (Z₂ : Finset Lifetime),
-      Ctx.LeExcept Z₂ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
-      (∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
+      Ctx.LeExcept Z₂ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ₂ →
+      (∀ z ∈ Z₂, z ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')).live) →
       (∀ z ∈ Z₂, z ∉ (τ.openBody (βs.map some)).allLifetimes) →
       (∀ z ∈ Z₂, z ∉ (τ'.openBody (βs.map some)).allLifetimes) →
       Subtype D Δ Γ₂ ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
-    ∀ {Α : LftSet}, Subtype D Δ Γ'' Α (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
+    ∀ {Α : LftSet}, Subtype D Δ Γ'' Α τ_fn τ'_fn := by
   intro Α
-  obtain ⟨βs', ρ, Z₂, hfr', hmap, hfix₀, hfix₁, hext, hZ₂β, hZ₂Γ, hZ₂₀, hZ₂₁, hρext⟩ :=
-    fnPtr_leExcept_setup hle hΓZ hz₀ hz₁ hfr
-  obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
-    (τ := τ)
-  obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C') (τs := τs')
-    (τ := τ')
-  have hΓd : ∀ z ∈ Z₂, z ∉ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).live :=
-    fun z hz hl => (LftCtx.mem_extend_live hl).elim (hZ₂Γ z hz) (hZ₂β z hz)
-  have hopenZ : ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ (Value.fnPtr n C τs τ).allLifetimes ∨
-      y ∈ (Value.fnPtr n C' τs' τ').allLifetimes) →
-      ∀ z ∈ Z₂, z ∉ (x.openBody (βs.map some)).allLifetimes := by
-    intro x hx z hz hm
-    rcases Value.mem_allLifetimes_openBody hm with h | h
-    · rcases hx z h with h' | h'
-      · exact hZ₂₀ z hz h'
-      · exact hZ₂₁ z hz h'
-    · exact hZ₂β z hz h
-  have hclosed : ∀ C₀ : List LftVarConstraint, (∀ x ∈ LftVarConstraint.lifetimes C₀, ρ x = x) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some) C₀) := by
-    intro C₀ hfix h
-    rw [← LftVarConstraint.closed_substLifetimes_iff (f := ρ),
-      LftVarConstraint.substLifetimes_openBody, hmap,
-      LftVarConstraint.substLifetimes_eq_self hfix] at h
-    exact h
-  have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ y = y) →
-      (x.openBody (βs.map some)).substLifetimes ρ = x.openBody (βs'.map some) := by
-    intro x hx
-    rw [Value.substLifetimes_openBody, hmap, Value.substLifetimes_eq_self hx]
-  have hsat' : (Γ''.extend βs' (LftVarConstraint.openFree (βs'.map some) C')).SatisfiesList
-      (LftVarConstraint.openFree (βs'.map some) C) := by
-    intro c hc
-    have hc' : c ∈ LftOptConstraint.substLifetimes ρ
-        (LftVarConstraint.openFree (βs.map some) C) := by
-      rw [LftVarConstraint.substLifetimes_openFree, hmap,
-        LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix₀ x (hC₀ x hx))]
-      exact hc
-    obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc'
-    rw [← hρext]
-    refine LftLe.substLifetimes ρ (hext.lftLe (hsat c₀ hc₀) fun z hz he => ?_)
-    rcases (LftVarConstraint.openFree_endpoints hc₀).1 z he with h | h
-    · exact hZ₂β z hz h
-    · exact hZ₂₀ z hz (hC₀ z h)
-  refine .fnPtr rfl rfl hlen hfr' (hclosed C' (fun x hx => hfix₁ x (hC₁ x hx)) hC') rfl
-    (hclosed C (fun x hx => hfix₀ x (hC₀ x hx)) hC) hsat' ?_ ?_
-  · intro k hk
-    have hk' : k < τs'.length := hlen ▸ hk
-    have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1
-      (hargs k hk _ Z₂ hext hΓd
-        (hopenZ _ fun y hy => Or.inr (hτs₁ _ (List.getElem_mem hk') y hy))
-        (hopenZ _ fun y hy => Or.inl (hτs₀ _ (List.getElem_mem hk) y hy))) (σ := ρ)
-    rw [hρext, hopen _ (fun y hy => hfix₁ y (hτs₁ _ (List.getElem_mem hk') y hy)),
-      hopen _ (fun y hy => hfix₀ y (hτs₀ _ (List.getElem_mem hk) y hy)),
-      Finset.image_empty] at h
-    exact h
-  · have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1
-      (hret _ Z₂ hext hΓd (hopenZ _ fun y hy => Or.inl (hτ₀ y hy))
-        (hopenZ _ fun y hy => Or.inr (hτ₁ y hy))) (σ := ρ)
-    rw [hρext, hopen _ (fun y hy => hfix₀ y (hτ₀ y hy)),
-      hopen _ (fun y hy => hfix₁ y (hτ₁ y hy)), Finset.image_empty] at h
-    exact h
+  -- the source rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`)
+  obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ''.live
+  have hsrc : Subtype D Δ Γ Α τ_fn τ'_fn :=
+    .fnPtr hcs hcs' hwf' hγ rfl hv₀ hv₁ hlen hfr hC' rfl hC hsat
+      (fun k hk => hargs k hk _ ∅ ((Ctx.Le.refl _).leExcept ∅) (by simp) (by simp) (by simp))
+      (hret _ ∅ ((Ctx.Le.refl _).leExcept ∅) (by simp) (by simp) (by simp))
+  have := hsrc.collapse (LftMorph.ofLeExcept hle hΓZ hz)
+  rw [Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
+    Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this
+  refine this.change_alpha fun β hβ => ?_
+  obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hβ
+  rcases a with _ | a
+  · exact Or.inl ha
+  · by_cases haZ : a ∈ Z
+    · right
+      simp only [Option.map_some, if_pos haZ]
+      exact .mem hz
+    · left
+      simpa only [Option.map_some, if_neg haZ] using ha
 
 /-! ### Renaming `Z` away from a middle type -/
 
@@ -887,17 +829,17 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         (ih₁ Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case sRefl => intros; rename_i heq _ _ _ _ _ _; exact SharedSubtype.refl heq
   case sResLoan =>
-      intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he₀ he₁ hα hβ hp hwp _ _ ihc ihf Γ' Z hΓ hΓZ hz₀ hz₁
       subst he₀ he₁
-      exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀)) hp
+      exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀)) hp hwp
         (ihc Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
         (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case sResBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he₀ he₁ hα hβ _ _ hwf ihp ihf Γ' Z hΓ hΓZ hz₀ hz₁
       subst he₀ he₁
       exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
         (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
-        (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀))
+        (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀)) hwf
   case sResLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf Γ' Z hΓ hΓZ hz₀ hz₁
       subst he₀ he₁
@@ -907,9 +849,9 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst he₀ he₁
       exact .resBorrowActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
   case sResLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd hpc hcf Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he₀ he₁ hd hpc hcf hwp hwc Γ' Z hΓ hΓZ hz₀ hz₁
       subst he₀ he₁
-      exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
+      exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf hwp hwc
   case sResBorrowRight =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _
       exact .resBorrowRight he₀ he₁
@@ -940,10 +882,10 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         Value.substLifetimes_eq_self fun x hx => hfix' x (by simp [hx]),
         Value.substLifetimes_eq_self fun x hx => hfix' x (by simp [hx])] at h'
   case sMutBorrow =>
-      intros; rename_i he0 he1 hle _ _ ihp ihc Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he0 he1 hle _ hwf _ ihp ihc Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1
       exact SharedSubtype.mutBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
-        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀))
+        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀)) hwf
         (ihc Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case sShrBorrow =>
       intros; rename_i he0 he1 hlt _ ih Γ' Z hΓ hΓZ hz₀ hz₁
@@ -969,8 +911,8 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       exact SharedSubtype.tuple rfl rfl hlen (fun i hi =>
         ih i hi Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
   case sBot =>
-      intros; rename_i he0 he1 hcompat _ _ _ _ _ _
-      exact SharedSubtype.bot he0 he1 hcompat
+      intros; rename_i he0 he1 hcompat hwf _ _ _ _ _ _
+      exact SharedSubtype.bot he0 he1 hcompat hwf
   case sMutLoanDeadLeft =>
       intros; rename_i he0 he1 hdead _ ih Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1
@@ -991,30 +933,31 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       exact SharedSubtype.shrLoanRight rfl rfl (ih Γ' Z hΓ hΓZ hz₀ (by avoid_sub hz₁))
   case sAdt =>
       intros
-      rename_i he0 he1 hd hlenα hlft hlenτ _ ihs Γ' Z hΓ hΓZ hz₀ hz₁
+      rename_i he0 he1 hd hlenα hlft hlenτ _ hcontra hcall ihs Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1
       exact SharedSubtype.adt rfl rfl hd hlenα
         (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
           (avoid_lfts hz₁ _ (List.getElem_mem _)))
         hlenτ (fun j hj => ihs j hj Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
+        hcontra hcall
   case sCons =>
-      intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he0 he1 hlenτ hargs hwf hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1
-      exact SharedSubtype.cons rfl rfl hlenτ hargs hlenυ
+      exact SharedSubtype.cons rfl rfl hlenτ hargs hwf hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
   case sConsAdt =>
-      intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1 hfields
-      exact SharedSubtype.consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
+      exact SharedSubtype.consAdt rfl rfl hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀)
           (avoid_fieldTypes (avoid_lfts hz₁) (fun τ hτ z hz hm => hz₁ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)))
   case sAdtStruct =>
       intros
-      rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
+      rename_i he0 he1 hd hlenα hone hlenτ hargs hcall hwf hwf' hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
       subst he0 he1 hfields
-      exact SharedSubtype.adtStruct rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
+      exact SharedSubtype.adtStruct rfl rfl hd hlenα hone hlenτ hargs hcall hwf hwf' rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ
           (avoid_fieldTypes (avoid_lfts hz₀) (fun τ hτ z hz hm => hz₀ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
@@ -1028,10 +971,12 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i _ _ ih ih' Γ' Z hΓ hΓZ hz₀ hz₁
       exact .invariant (ih Γ' Z hΓ hΓZ hz₀ hz₁) (ih' Γ' Z hΓ hΓZ hz₁ hz₀)
   case sFnPtr =>
-      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
-        Γ'' Z hle hΓZ hz₀ hz₁
-      subst hv₀ hv₁ hΓ'
-      exact SharedSubtype.fnPtr_of_leExcept hle hΓZ hz₀ hz₁ hlen hfr hC' hC hsat
+      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
+        ihret Γ'' Z hle hΓZ hz₀ hz₁
+      subst hΓ_fb
+      unfold Value.replaceDead at hv₀ hv₁
+      subst hΓ'
+      exact SharedSubtype.fnPtr_of_leExcept hle hΓZ hz₀ hz₁ hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hC hsat
         (fun k hk Γ₂ Z₂ h₁ h₂ h₃ h₄ => ihargs k hk Γ₂ Z₂ h₁ h₂ h₃ h₄)
         (fun Γ₂ Z₂ h₁ h₂ h₃ h₄ => ihret Γ₂ Z₂ h₁ h₂ h₃ h₄)
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
@@ -1053,22 +998,22 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         (ih₁ Γ' Z hΓ hΓZ (by avoid_sub hzv) hzA)
   case refl => intros; rename_i he₀ _ _ _ _ _ _ _; exact .refl he₀
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he₀ he₁ hα hβ _ hwp _ _ ihp ihc ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁
       exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀))
-        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
+        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty) hwp
         ((ihc Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_filterLe hΓZ _ _)).change_alpha
           (LftSet.filterLe_leExcept hΓ hΓZ))
         (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he₀ he₁ hα hβ _ _ hwf ihp ihf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁
       exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
         ((ihp Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_filterLe hΓZ _ _)).change_alpha
           (LftSet.filterLe_leExcept hΓ hΓZ))
-        (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
+        (ihf Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty) hwf
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hcf _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁
@@ -1081,9 +1026,9 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst he₀ he₁
       exact .resBorrowActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd hpc hcf Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he₀ he₁ hd hpc hcf hwp hwc Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁
-      exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
+      exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf hwp hwc
   case resBorrowRight =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ _
       exact .resBorrowRight he₀ he₁
@@ -1128,10 +1073,10 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         Value.substLifetimes_eq_self fun x hx => hfix' x (by simp [hx]),
         LftSet.image_eq_self fun x hx => hfix' x (by simp [hx])] at h'
   case mutBorrow =>
-      intros; rename_i he0 he1 hle _ _ ihp ihc Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he0 he1 hle _ hwf _ ihp ihc Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
       exact .mutBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
-        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty)
+        (ihp Γ' Z hΓ hΓZ (by avoid_sub hz₁) (by avoid_sub hz₀) LftSet.lifetimes_empty) hwf
         ((ihc Γ' Z hΓ hΓZ (by avoid_sub hz₀) (by avoid_sub hz₁)
           (LftSet.lifetimes_filterLe hΓZ _ _)).change_alpha
           (LftSet.filterLe_leExcept hΓ hΓZ))
@@ -1166,9 +1111,9 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       exact .tuple rfl rfl hlen (fun i hi =>
         ih i hi Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case bot =>
-      intros; rename_i he0 he1 _ hcompat ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he0 he1 _ hcompat hwf ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
-      exact .bot rfl rfl (ih Γ' Z hΓ hΓZ hz₀ hzA) hcompat
+      exact .bot rfl rfl (ih Γ' Z hΓ hΓZ hz₀ hzA) hcompat hwf
   case mutLoanDeadLeft =>
       intros; rename_i he0 he1 hdead _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
@@ -1196,31 +1141,32 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         (LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
   case adt =>
       intros
-      rename_i he0 he1 hd hlenα hlft hlenτ _ ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hlft hlenτ _ hcontra hcall ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
       exact .adt rfl rfl hd hlenα
         (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
           (avoid_lfts hz₁ _ (List.getElem_mem _)))
         hlenτ (fun j hj => ih j hj Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁))
+        hcontra hcall
   case cons =>
-      intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      intros; rename_i he0 he1 hlenτ hargs hwf hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1
-      exact .cons rfl rfl hlenτ hargs hlenυ
+      exact .cons rfl rfl hlenτ hargs hwf hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case consAdt =>
-      intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
+      intros; rename_i he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁
         hzA
       subst he0 he1 hfields
-      exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
+      exact .consAdt rfl rfl hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀)
           (avoid_fieldTypes (avoid_lfts hz₁) (fun τ hτ z hz hm => hz₁ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
   case adtStruct =>
       intros
-      rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hone hlenτ hargs hcall hwf hwf' hfields hlenυ _ ihυ Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1 hfields
-      exact .adtStruct rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
+      exact .adtStruct rfl rfl hd hlenα hone hlenτ hargs hcall hwf hwf' rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ
           (avoid_fieldTypes (avoid_lfts hz₀) (fun τ hτ z hz hm => hz₀ z hz (by
             simp only [Value.allLifetimes, Finset.mem_union]
@@ -1284,10 +1230,12 @@ theorem subtypeBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             exact Or.inr (Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
   case fBot => intros; rename_i hv _ _ _ _ _ _; exact .bot hv
   case fnPtr =>
-      intro Γ Γ' Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
-        Γ'' Z hle hΓZ hz₀ hz₁ _
-      subst hv₀ hv₁ hΓ'
-      exact Subtype.fnPtr_of_leExcept hle hΓZ hz₀ hz₁ hlen hfr hC' hC hsat
+      intro Γ Γ_fb Γ' Α v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
+        ihret Γ'' Z hle hΓZ hz₀ hz₁ _
+      subst hΓ_fb
+      unfold Value.replaceDead at hv₀ hv₁
+      subst hΓ'
+      exact Subtype.fnPtr_of_leExcept hle hΓZ hz₀ hz₁ hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hC hsat
         (fun k hk Γ₂ Z₂ h₁ h₂ h₃ h₄ => ihargs k hk Γ₂ Z₂ h₁ h₂ h₃ h₄ LftSet.lifetimes_empty)
         (fun Γ₂ Z₂ h₁ h₂ h₃ h₄ => ihret Γ₂ Z₂ h₁ h₂ h₃ h₄ LftSet.lifetimes_empty)
   case fFnPtr => intros; exact .fnPtr (by assumption)

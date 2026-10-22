@@ -160,10 +160,14 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
   case fSymbolic => intros; intros; trivial
   case fIfThenElse => intros; intros; trivial
   case fFnPtr => intros; intros; trivial
-  case fnPtr => intros; intros; subst_vars; exact .fnPtr rfl
+  case fnPtr =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
+      intros; intros
+      obtain ⟨_, _, _, h⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+      exact .fnPtr h
   case resLoan =>
       intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
-        ha hb' hα hβ hp hc hf ihp ihc ihf hwa hwb hca hcb Γ' Α' ins hΓ hΑ hb
+        ha hb' hα hβ hp _ hc hf ihp ihc ihf hwa hwb hca hcb Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'
       have hw := Value.WellFormedL.resLoan_iff.mp hwa
       have hw' := Value.WellFormedL.resLoan_iff.mp hwb
@@ -197,7 +201,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | _ => simp only [reduceCtorEq] at *
   case resBorrow =>
       intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_f τ'_f
-        ha hb' hα hβ hp hf ihp ihf hwa hwb hca hcb Γ' Α' ins hΓ hΑ hb
+        ha hb' hα hβ hp hf _ ihp ihf hwa hwb hca hcb Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'
       have hw := Value.WellFormedL.resBorrow_iff.mp hwa
       have hw' := Value.WellFormedL.resBorrow_iff.mp hwb
@@ -230,7 +234,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       subst ha; subst hb'
       exact .resBorrow rfl hb
   case resLoanDeadRight =>
-      intros; intros; rename_i ha hb' hd _ _ _ _ _ _ _ _ _ hΓ _ hb
+      intros; intros; rename_i ha hb' hd _ _ _ _ _ _ _ _ _ _ _ hΓ _ hb
       subst ha; subst hb'
       cases hb with
       | resLoan he _ hfuture =>
@@ -254,7 +258,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       subst he₀
       exact hb
   case mutBorrow =>
-      intro Γ₀ _ _ _ α _ τ_p _ τ_c _ ha hb' hle hp hc _ ihc hwa hwb hca hcb Γ' _ _ hΓ _ hb
+      intro Γ₀ _ _ _ α _ τ_p _ τ_c _ ha hb' hle hp _ hc _ ihc hwa hwb hca hcb Γ' _ _ hΓ _ hb
       subst ha; subst hb'
       obtain ⟨_, _, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hwa
       obtain ⟨_, _, hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hwb
@@ -355,7 +359,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               hΓ hΑ (hforget i (by grind)))
       | _ => simp only [reduceCtorEq] at *
   case bot =>
-      intro _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ _ _ _ hΓ hΑ _
+      intro _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ _ _ _ _ hΓ hΑ _
       subst ha
       exact ((hforget.mono hΓ).change_indices).change_alpha hΑ
   case mutLoanDeadLeft =>
@@ -416,12 +420,12 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           · exact hΑ γ hγ
       | _ => simp only [reduceCtorEq] at *
   case adt =>
-      intro Γ₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hα hlenτ hτ ihτ hwa hwb₀ hca hcb
+      intro Γ₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hα hlenτ hτ hwc hcall ihτ hwa hwb₀ hca hcb
         Γ' _ ins hΓ _ hb
       subst ha; subst hb'
       have hwb :=
         ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hd hlenα hα hlenτ
-            hτ).wellFormedL_iff hD).mp hwa
+            hτ hwc hcall).wellFormedL_iff hD).mp hwa
       obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
       obtain ⟨⟨T_dw, hdw, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormedL.adt_iff.mp hwa
       rw [hdw.unique hd] at hlenαd hlenτd
@@ -482,7 +486,11 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               (fun j hj hp _ _ _ hΓ' hf =>
                 (hIH j hj).1 hp (hwτs _ (List.getElem_mem hj)) hΓ' hf)
               (fun j hj hp _ _ _ hΓ' hf =>
-                (hIH j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
+                (hIH j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf) hcall
+              -- GAMMA-TODO(Forget-back-argsWF): the header needs the type arguments
+              -- `well_formed`; this induction carries only `WellFormedL` and closure, so
+              -- their `callable` side conditions (`WellFormedCS`) are not available.
+              sorry sorry
           refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
           intro k hk
           have hk' : k < (T_d.ctor 0).fields.length := by
@@ -491,7 +499,8 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             ⟨hD.ctor_wfVariance hd 0 (List.getElem_mem hk'),
               hD.ctor_wellFormed hd 0 (List.getElem_mem hk'),
               hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk'),
-              hD.ctor_lftScoped hd 0 (List.getElem_mem hk')⟩
+              hD.ctor_lftScoped hd 0 (List.getElem_mem hk'),
+              hD.ctor_outermostCS hd 0 (List.getElem_mem hk')⟩
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
           simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -500,7 +509,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           simp only [TypeDecl.fieldTypes, List.getElem_map]
       | _ => simp only [reduceCtorEq] at *
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ ha hb' hlenArgs hcompat hlenυ _ ihfields hwa hwb hca hcb _ _ _ hΓ hΑ hb
+      intro _ _ _ _ _ _ _ _ _ _ ha hb' hlenArgs hcompat _ hlenυ _ ihfields hwa hwb hca hcb _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       obtain ⟨_, ⟨T_d, hd, hlenτ, -⟩, hwυ⟩ := Value.WellFormedL.cons_iff.mp hwa
       obtain ⟨_, _, hwυ'⟩ := Value.WellFormedL.cons_iff.mp hwb
@@ -516,13 +525,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hτf hlenυ hfields
-        ihfields hwa hwb₀ hca hcb Γ' Α' ins hΓ hΑ hb
+      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hcs hwf' hn hτf hlenυ
+        hfields ihfields hwa hwb₀ hca hcb Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
       obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
         Value.WellFormedL.cons_iff.mp hwa
       rw [hdc.unique hd] at hlenf hlenτ
-      have hwb := ((Subtype.consAdt rfl rfl hd hlenα hlenArgs hcompat hn rfl
+      have hwb := ((Subtype.consAdt rfl rfl hd hlenα hlenArgs hcompat hcs hwf' hn rfl
         hlenυ hfields).wellFormedL_iff hD).mp hwa
       obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormedL.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτ'
@@ -544,7 +553,10 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                `TypeDecl.fieldTypes_forgettableLC` needs. -/
             intro τ hτmem
             exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm
-              hwτs' hcb.2 hent hfg n hτmem).change_indices.of_empty_alpha
+              hwτs' hcb.2 hent hfg (fun j hj hcj => (hcs j hj hcj))
+              (fun v hv => by
+                obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+                exact (hwf' j hj).toCS) n hτmem).change_indices.of_empty_alpha
         | struct hb2 hdb _ _ hone hτf2 hfg =>
             injection hb2 with hT hα hτ
             rw [LftVar.map_ofOpt_inj] at hα
@@ -563,13 +575,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       have hk' : k < (T_d.fieldTypes n αs' τs').length := by
         simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
-      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hwb.toWF hcb₀)
+      have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwb.toLayout hcb₀)
         k hk'
       exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hfield.toL
-        (hca.2 _ (List.getElem_mem hk)) hfield.closed hΓ hΑ
+        (hca.2 _ (List.getElem_mem hk)) (hfield.closed _) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat hτf hlenυ _
+      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat _ _ _ hτf hlenυ _
         ihfields hwa hwb hca hcb Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
       obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormedL.adt_iff.mp hwa).1
@@ -588,9 +600,9 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           subst hT; subst hn2; subst hυ
           refine .struct rfl hd (by simpa using hlenα) hlenτ hone rfl ?_
           intro k hk
-          have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hwa.toWF hca) k hk
+          have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwa.toLayout hca) k hk
           exact ihfields k hk hfield.toL (hwυ' _ (List.getElem_mem (by omega)))
-            hfield.closed (hcb.2 _ (List.getElem_mem (by omega))) hΓ hΑ
+            (hfield.closed _) (hcb.2 _ (List.getElem_mem (by omega))) hΓ hΑ
             (hfg k (by omega))
       | _ => simp only [reduceCtorEq] at *
   case covariant =>
@@ -661,11 +673,11 @@ theorem Forgettable.of_subtypeRecV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Value.LayoutEquivalent.forgettable {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormed D Δ) (hw : w.WellFormedL D Δ) (hcw : w.Closed)
+    (hv : v.WellFormedLayout D Δ) (hw : w.WellFormedL D Δ) (hcw : w.Closed)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
   Forgettable.of_subtypeRecLC hD hw hcw
-    (h.subtypeRecV hD Δ Γ Α hv.closed hcw hv.toL hw).2 hf
+    (h.subtypeRecV hD Δ Γ Α (hv.closed _) hcw hv.toL hw).2 hf
 
 /-- `Forgettable.of_subtypeRecV` for a well-formed source. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -683,9 +695,10 @@ so it can be swapped for any compatible type: the source is forgettable by
 private theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {a b c : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : Subtype D Δ Γ Α a (.bot b)) (hcompat : Compat D a c) :
+    (h : Subtype D Δ Γ Α a (.bot b)) (hcompat : Compat D a c)
+    (hwc : c.WellFormed D Δ) :
     Subtype D Δ Γ Α a (.bot c) :=
-  .bot rfl rfl (Forgettable.of_subtype hD hwa h (.bot rfl)) (Compat.symm hcompat)
+  .bot rfl rfl (Forgettable.of_subtype hD hwa h (.bot rfl)) (Compat.symm hcompat) hwc
 
 /-- A value below its own bottom is forgettable. -/
 private theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -29,7 +29,7 @@ theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hw : v.WellFormed D Δ (Γ.freshBelow γ) Α allowDead)
     (hl : v.AllValidLifetimes (Γ.freshBelow γ))
     (hs : BC.Subtype D Δ.toBC (Γ.freshBelow γ) Α' v.toBC T)
-    (hT : BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ T) :
+    (hT : BC.CallWF D Δ.toBC Γ T) :
     v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on
     generalizing v Α Α' allowDead T with

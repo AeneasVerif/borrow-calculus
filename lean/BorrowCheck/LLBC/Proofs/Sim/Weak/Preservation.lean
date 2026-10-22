@@ -97,8 +97,8 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild' := ih hchild hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      obtain ⟨Td, hd, hshape, hα, ht, hindex, hfields⟩ := hheader
-      refine ⟨⟨Td, hd, hshape, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
+      obtain ⟨Td, hd, hshape, hα, ht, hcallA, hindex, hfields⟩ := hheader
+      refine ⟨⟨Td, hd, hshape, hα, ht, hcallA, hindex, ?_⟩, hvs.set hchild', htype⟩
       dsimp only
       intro τf he
       obtain ⟨hlen, hf⟩ := hfields τf he
@@ -139,14 +139,11 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
+    (hc : BC.Compat D v.toBC τ) (hτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   have hv := hs.1.read hp.read_at_output
-  have hbot : (Value.bot none τ).WeakWellFormed D Δ := by
-    show BC.Value.WellFormed D Δ.toBC τ
-    exact BC.Value.WellFormed.iff_closed_L.mpr
-      ⟨(hc.closed_iff hs.1.declsWf).mp hv.toBC_closed,
-        (BC.Compat.wellFormedL_iff hs.1.declsWf hc).mp hv.toBC⟩
+  have hbot : (Value.bot none τ).WeakWellFormed D Δ := hτ
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
@@ -281,7 +278,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
-  | ifThenElse hv hv' hc hcompat hvalid ih =>
+  | ifThenElse hv hv' hc hcompat hvalid _ ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)

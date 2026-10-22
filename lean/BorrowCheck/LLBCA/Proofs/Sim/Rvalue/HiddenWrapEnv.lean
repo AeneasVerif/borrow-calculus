@@ -322,7 +322,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           cases hv'
           exact .var hout hτ hc
       | _ => simp_all
-  | mutBorrow hv hτ hge hcompat hin ih =>
+  | mutBorrow hv hτ hge hcompat hpw hin ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -330,19 +330,19 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       | derefMutBorrow hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .mutBorrow hout hτ hge hcompat
+          exact .mutBorrow hout hτ hge hcompat hpw
             (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
-  | cyclicMutBorrow hv hτ hge hcompat hsub =>
+  | cyclicMutBorrow hv hτ hge hcompat hpw hsub =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
       | cyclicMutBorrow hv' hp hout hi =>
           cases hv'
-          exact .cyclicMutBorrow hout hτ hge hcompat hsub
+          exact .cyclicMutBorrow hout hτ hge hcompat hpw hsub
       | _ => simp_all
-  | deadMutBorrow hv hτ hge hcompat hsub =>
+  | deadMutBorrow hv hτ hge hcompat _ hsub =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -456,7 +456,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
   | resBorrowRight hτ _ ih =>
       intro S v' hS hr hw
       exact .resBorrowRight hτ (ih hS hr hw)
-  | resLoan hv hge hle hcompat hin hmem hsub ih =>
+  | resLoan hv hge hle hcompat hpw hin hmem hsub ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -464,7 +464,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       | resLoan hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .resLoan hout hge hle hcompat (hwrap_combine hin ih (hr.after_child rfl) hi)
+          exact .resLoan hout hge hle hcompat hpw (hwrap_combine hin ih (hr.after_child rfl) hi)
             hmem hsub
       | _ => simp_all
   | cyclicResLoan hv hle hmem hsub =>
@@ -476,7 +476,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           cases hv'
           exact .cyclicResLoan hout hle hmem hsub
       | _ => simp_all
-  | activatedResLoan hv hτ hdead hcompat hsub hin ih =>
+  | activatedResLoan hv hτ hdead hcompat hpw hsub hin ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -484,7 +484,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       | activatedResLoan hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .activatedResLoan hout hτ hdead hcompat hsub
+          exact .activatedResLoan hout hτ hdead hcompat hpw hsub
             (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
   | activatedResLoanSkip hv hin ih =>
@@ -497,9 +497,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp
           exact .activatedResLoanSkip hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
-  | resLoanDeadRight hτ hdead hc₁ hc₂ _ ih =>
+  | resLoanDeadRight hτ hdead hc₁ hc₂ hpw₁ hpw₂ _ ih =>
       intro S v' hS hr hw
-      exact .resLoanDeadRight hτ hdead hc₁ hc₂ (ih hS hr hw)
+      exact .resLoanDeadRight hτ hdead hc₁ hc₂ hpw₁ hpw₂ (ih hS hr hw)
   | box hv hτ hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -531,14 +531,14 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
       | _ => simp_all
-  | botBot hv hτ hc =>
+  | botBot hv hτ hc hbw =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
       | bot hv' hp hout hi =>
           cases hv'
-          exact .botBot hout hτ hc
+          exact .botBot hout hτ hc hbw
       | _ => simp_all
   | botEnter hv hin ih =>
       intro S v' hS hr hw
@@ -550,9 +550,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp
           exact .botEnter hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
-  | bot hτ hc =>
+  | bot hτ hc hbw =>
       intro S v' hS hr hw
-      refine .bot hτ ?_
+      refine .bot hτ ?_ hbw
       simpa only [CompatType, hwrap_toBC hr hw] using hc
   | shrLoanLeft hv hin ih =>
       intro S v' hS hr hw
@@ -570,7 +570,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
   | shrLoanRight hτ _ ih =>
       intro S v' hS hr hw
       exact .shrLoanRight hτ (ih hS hr hw)
-  | adt hv hτ hD hlenα hlenτ hcompτ hn hf hlen hall ih =>
+  | adt hv hτ hD hlenα hlenτ hcompτ hwτ hcall hn hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -579,7 +579,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           cases hv'
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
-          refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hf (by simpa using hlen)
+          refine .adt rfl hτ hD hlenα hlenτ hcompτ hwτ hcall hn hf (by simpa using hlen)
             (fun j hj hj' => ?_)
           by_cases hji : j = i
           · subst hji
@@ -592,7 +592,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj) hj'
       | _ => simp_all
-  | cons hv hτ hlenτ hcompτ hlen hall ih =>
+  | cons hv hτ hlenτ hcompτ hwτ hlen hall ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -601,7 +601,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           cases hv'
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
-          refine .cons rfl hτ hlenτ hcompτ (by simpa using hlen) (fun j hj => ?_)
+          refine .cons rfl hτ hlenτ hcompτ hwτ (by simpa using hlen) (fun j hj => ?_)
           by_cases hji : j = i
           · subst hji
             simp only [List.getElem_set_self]

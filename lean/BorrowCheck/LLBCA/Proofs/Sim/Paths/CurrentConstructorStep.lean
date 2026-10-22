@@ -20,10 +20,10 @@ theorem CurrentConstructorStep.sharedSubtype
     (hw : source.WellFormed D Δ) (hl : source.AllValidLifetimes Γ) :
     SharedSubtype D Δ Γ target source := by
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
-  have hleaf := ha.wellFormed hw.toL
+  have hleaf := ha.wellFormedWF hw
   obtain ⟨hb, ht, hvalid⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
-      (Γ := Γ) hD hT hc hleaf (ha.closed (hw.closed _))
+      (Γ := Γ) hD hT hc hleaf
   exact (ha.write_shared_refinement hb (hvalid Γ) hwrite hl).1
 
 theorem CurrentConstructorStep.initial_support
@@ -33,12 +33,12 @@ theorem CurrentConstructorStep.initial_support
     (∀ Ξ, source.AllValidLifetimes Ξ → target.AllValidLifetimes Ξ) ∧
     (∀ Ξ, LLBCA.BCValueAllFrozenDeep Ξ source → LLBCA.BCValueAllFrozenDeep Ξ target) := by
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
-  have hleaf := ha.wellFormed hw.toL
+  have hleaf := ha.wellFormedWF hw
   obtain ⟨hb, ht, hvalid⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
-      (Γ := Γ) hD hT hc hleaf (ha.closed (hw.closed _))
+      (Γ := Γ) hD hT hc hleaf
   exact ha.write_initial_support hwrite hvalid
-    (fun Ξ h => h.constructor hD hT hc hleaf)
+    (fun Ξ h => h.constructor hD hT hc hleaf.toL)
 
 end BorrowCheck.BC
 

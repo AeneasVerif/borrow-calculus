@@ -340,11 +340,13 @@ structure WfDeclTy (D : DeclCtx) (shared : Bool) (p : Variance) (T_d : TypeDecl)
   /-- the type is well varianced for `T_d` -/
   variance : WfVariance D shared p T_d f
   /-- the type is well formed at `T_d`'s own binders -/
-  wf : f.WellFormed D T_d.boundTyVarCtx
+  wf : f.WellFormed D T_d.tyVarCtx
   /-- no empty lifetime occurs in the type (`TypeDecl.Consistent`) -/
   noEmpty : f.noEmptyLifetime
   /-- every lifetime of the type is a binder of `T_d` (`TypeDecl.Consistent`) -/
   lftScoped : ∀ a ∈ f.allLifetimes, a ∈ T_d.boundLifetimes
+  /-- the well-formed callability conditions (i′) at the type -/
+  outerCS : f.OutermostCS D T_d.tyVarCtx
 
 /-- A binder of `T_d`, as a lifetime, is bound by `T_d`. -/
 theorem TypeDecl.freeLifetimes_binder {T_d : TypeDecl} {j : Nat} (hj : j < T_d.lifetimes.length) :
@@ -370,7 +372,7 @@ theorem WfDeclTy.arity {shared p} {T_d : TypeDecl} {f : Value}
     `T_d`, with the type-argument premises already composed and Γ-generalized. -/
 structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop where
-  wf : SubstWfOk D T_d Δ τs τs'
+  wf : SubstWfOkC D T_d Δ τs τs'
   lft : ∀ l (hl : l < T_d.lifetimes.length),
     LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -437,27 +439,27 @@ theorem SubstHdr.shape {Γ : LftCtx} {T_d : TypeDecl}
 theorem SubstHdr.compat {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) :
+    (hg : g.WellFormed D T_d.tyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  Value.compat_substDecl hdr.wf hg
+  Value.compat_substDecl hdr.wf.toSubstWfOk hg.toLayoutBound
 
 /-- Either instantiation of a well-formed declared type is recursively well
     formed in the ambient context. -/
 theorem SubstHdr.wfInst {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
-    {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
+    {g : Value} (hg : g.WellFormed D T_d.tyVarCtx) :
     (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
-  Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
+  Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toLayoutBound.toL
     hdr.wf.closed (hg.closed g)
 
 /-- `SubstHdr.wfInst` for the second instantiation. -/
 theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
-    {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
+    {g : Value} (hg : g.WellFormed D T_d.tyVarCtx) :
     (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
-  Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
+  Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toLayoutBound.toL
     hdr.wf.closed' (hg.closed g)
 
 /-- The header's variance transport itself: the two instantiations of any
@@ -467,7 +469,7 @@ theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D true p T_d f) :
     SharedSubtypeV D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  hf.variance.substDeclShared hdr.shape
+  hf.variance.substDeclShared hf.outerCS hdr.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
     hdr.wf hf.wf hf.arity hf.noEmpty
@@ -606,7 +608,8 @@ theorem WfDeclTy.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g :=
   ⟨h.variance.box_inv, Value.WellFormed.box_iff.mp h.wf,
     (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne),
-    h.scoped_sub (fun x hx => by simpa only [Value.allLifetimes] using hx)⟩
+    h.scoped_sub (fun x hx => by simpa only [Value.allLifetimes] using hx),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩
 
 theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfDeclTy D shared p T_d (.tuple gs)) :
@@ -615,12 +618,13 @@ theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     Value.WellFormed.tuple_iff.mp h.wf gs[i] (List.getElem_mem hi),
     (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne gs[i] (List.getElem_mem hi)),
     h.scoped_sub (fun x hx => by
-      simp only [Value.allLifetimes]; exact Values.mem_foldl_allLifetimes (List.getElem_mem hi) hx)⟩
+      simp only [Value.allLifetimes]; exact Values.mem_foldl_allLifetimes (List.getElem_mem hi) hx),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩
 
 /-- The promise side of a mutable borrow is well formed. -/
 private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option LftVar}
     {gp gc : Value} (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
-    gp.WellFormed D T_d.boundTyVarCtx :=
+    gp.WellFormed D T_d.tyVarCtx :=
   (Value.WellFormed.mutBorrow_iff.mp h.wf).2.1
 
 /-- A non-empty optional free lifetime is a lifetime. -/
@@ -657,7 +661,8 @@ theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
     (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
   exact ⟨i, hi, hα, hle, ⟨hg, hw.2.2.1, hne.2.2,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
 
 theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -675,7 +680,8 @@ theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
     (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
   exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
 
 theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -693,7 +699,8 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
     (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
   exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
 
 theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Value}
     (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g := by
@@ -704,7 +711,8 @@ theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Valu
   have hv := h.variance
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   exact ⟨hv.shrLoan_inv, hw.1, hne.2,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩
 
 theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -722,7 +730,8 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
     (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
   exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
 
 theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
@@ -735,7 +744,8 @@ theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
   have hv := h.variance
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   exact ⟨hv.mutBorrow_inv_promise, hw.2.1, hne.2.1,
-    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {U_d : TypeDecl}
@@ -761,7 +771,8 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), hne.2 gs[j] (List.getElem_mem hj),
       h.scoped_sub (fun x hx => by
         simp only [Value.allLifetimes, Finset.mem_union]
-        exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hj) hx))⟩⟩
+        exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hj) hx)),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
   have hi' : i < (cs.map LftVar.toFree?).length := by simpa using hi
   have heq : cs[i] = LftVar.ofOpt (cs.map LftVar.toFree?)[i] := by
     rw [List.getElem_map]
@@ -776,14 +787,15 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
 theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
     {gs ws : List Value}
     (h : WfDeclTy D shared p T_d (.cons U n gs ws)) :
-    (∀ g ∈ gs, g.WellFormed D T_d.boundTyVarCtx) ∧
+    (∀ g ∈ gs, g.WellFormedLayout D T_d.tyVarCtx) ∧
       ∀ k (hk : k < ws.length), WfDeclTy D shared p T_d ws[k] := by
   obtain ⟨hargs, -, hυ⟩ := Value.WellFormed.cons_iff.mp h.wf
-  exact ⟨hargs, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk),
+  exact ⟨fun g hg => (hargs g hg).toLayout, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk),
     (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2 ws[k] (List.getElem_mem hk)),
     h.scoped_sub (fun x hx => by
       simp only [Value.allLifetimes, Finset.mem_union]
-      exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hk) hx))⟩⟩
+      exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hk) hx)),
+    h.outerCS.child (by simp [Value.outermostChildren])⟩⟩
 
 theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
     {α β : Option LftVar} {gp gc gf : Value}
@@ -792,7 +804,7 @@ theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
       p ≤ (T_d.lifetimes[i]).variance ∧ p.reverse ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTy D false p.reverse T_d gp ∧ WfDeclTy D false p T_d gc ∧ WfDeclTy D false p T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h
+  obtain ⟨hv, hw, hne, hsc, hocs⟩ := h
   cases hv with
   | resLoan he hℓ hℓ' hp hc hf =>
       injection he
@@ -807,10 +819,13 @@ theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
         (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
       exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle,
         ⟨hp trivial, hw.2.2.1, hne.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩, ⟨hc, hw.2.2.2.1, hne.2.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩, ⟨hc, hw.2.2.2.1, hne.2.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩,
         ⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
@@ -820,7 +835,7 @@ theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
       p.reverse ≤ (T_d.lifetimes[i]).variance ∧ p ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTy D false p T_d gp ∧ WfDeclTy D false p.reverse T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h
+  obtain ⟨hv, hw, hne, hsc, hocs⟩ := h
   cases hv with
   | resBorrow he hℓ hℓ' hp hf =>
       injection he
@@ -834,15 +849,17 @@ theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       obtain ⟨j, hj, rfl, hβle⟩ := hℓ'.free_of_LC
         (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
       exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1, hne.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩,
         ⟨hf, hw.2.2.1, hne.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto),
+          hocs.child (by simp [Value.outermostChildren])⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- The `shared = true` weakening, lifted to the bundle. -/
 theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
-  ⟨h.variance.shared_mono, h.wf, h.noEmpty, h.lftScoped⟩
+  ⟨h.variance.shared_mono, h.wf, h.noEmpty, h.lftScoped, h.outerCS⟩
 
 /-- A lifetime bound by `U_d` is the name of one of `U_d`'s binders. -/
 private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
@@ -1248,6 +1265,18 @@ theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
 
 
 
+/-- The well-formed callability conditions (i′) at the declared field types of any
+    constructor index. -/
+theorem DeclCtx.WellFormed.ctor_outermostCS (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    τ.OutermostCS D U_d.tyVarCtx :=
+  hD.fieldOutermostCS hd (by
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : U_d.constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn) hτ
+
 /-- The instantiated field types of an ADT occurring in a `WfDeclTy` type are
     `WfDeclTy` (`WfVariance.substDecl_comp`), at any flag `sh` reachable from the
     flag `shared` of the ADT. -/
@@ -1268,7 +1297,7 @@ private theorem WfDeclTy.fieldType_aux (hD : D.WellFormed) {shared sh : Bool} {T
   have hne := hadt.noEmpty
   simp only [Value.noEmptyLifetime] at hne
   refine ⟨?_, TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk,
-    TypeDecl.fieldTypes_noEmptyLifetime hD hd hlα.symm ?_ hne.2 (List.getElem_mem hk), ?_⟩
+    TypeDecl.fieldTypes_noEmptyLifetime hD hd hlα.symm ?_ hne.2 (List.getElem_mem hk), ?_, ?_⟩
   · have hres := WfVariance.substDecl_comp hnd hndt hlα hcl hlτ hυ hυc _ _
       (Nat.lt_succ_self _) hg (ext := []) (by simp) (by simp) hflag
     rw [TypeDecl.extendLfts_nil, TypeDecl.extendArgsOpt_nil hlα, Variance.compose_covariant]
@@ -1293,6 +1322,12 @@ private theorem WfDeclTy.fieldType_aux (hD : D.WellFormed) {shared sh : Bool} {T
         simp only [Value.allLifetimes, Finset.mem_union]
         right
         exact Values.mem_foldl_allLifetimes hv hmem))
+  · simp only [TypeDecl.fieldTypes, List.getElem_map]
+    exact Value.OutermostCS.substDecl βs hυc
+      (VarCallableHyp.of_positional hndt (le_of_eq hlτ.symm)
+        (fun j hj hc => hadt.outerCS.adt hd hj hc))
+      (fun v hv => hadt.outerCS.child hv) _ _ (Nat.lt_succ_self _)
+      (hD.ctor_outermostCS hd n (List.getElem_mem hk'))
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
@@ -1323,7 +1358,7 @@ theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
     WfDeclTy D true .covariant U_d τ :=
   ⟨(hD.ctor_wfVariance hd n hτ).shared_mono, hD.ctor_wellFormed hd n hτ,
-    hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hτ⟩
+    hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hτ, hD.ctor_outermostCS hd n hτ⟩
 
 /-- The `shared = false` companion of `WfDeclTy.fieldType`. -/
 theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
@@ -1386,7 +1421,10 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     (hpreRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        SharedSubtype D Δ Γ' τs[j] w → SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w) :
+        SharedSubtype D Δ Γ' τs[j] w → SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w)
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ (τs'[j]'(by omega)).Callable D Δ)
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SubstHdr D Δ Γ T_d αs αs' τs τs' := by
   have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       tyD T_d τs j hj = τs[j] ∧ tyD T_d τs' j hj = τs'[j]'(by omega) := by
@@ -1405,7 +1443,8 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  refine ⟨hwf, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
+  refine ⟨SubstWfOkC.of_positional hndt hwf hlenτ hcall hargs hargs', TypeDecl.lftArg_bridge hndl hlenα hα,
+    ?_, ?_, ?_, ?_⟩
   · intro j hj hp Γ' w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]

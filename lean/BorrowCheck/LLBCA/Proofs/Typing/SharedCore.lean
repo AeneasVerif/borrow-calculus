@@ -41,7 +41,7 @@ theorem Value.sharedCore_toBC
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c v_c =>
       obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hwfP hshr
   | box c =>
       simp only [Value.sharedCore, Value.toBC]
       exact .box rfl rfl (c.sharedCore_toBC hD hw)
@@ -54,7 +54,7 @@ theorem Value.sharedCore_toBC
         (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw i hiv))
   | mutBorrow ℓ a₀ α p₀ p c =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl hw.1 (hw.2.2.1.toSharedRec hD hw.2.2.2.2.toL)
+      exact .mutBorrow rfl rfl hw.1 (hw.2.2.1.toSharedRec hD hw.2.2.2.2.toL) hw.2.2.2.2
         (c.sharedCore_toBC hD hw.2.2.2.1)
   | shrBorrow ℓ a₀ initial α current =>
       simp only [Value.sharedCore, Value.toBC]
@@ -62,7 +62,7 @@ theorem Value.sharedCore_toBC
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hwfP hshr
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow rfl rfl (BC.LftLe.refl rfl) hw.2.2.1
@@ -111,14 +111,17 @@ theorem Value.sharedCore_toBC
       have ht := hw.2.2.toSharedRec hD hw.2.1.toBC
       exact .transRule (.transRule hi ht)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)
+            (BC.Value.WellFormed.resBorrow_iff.mp hw.1).2.2.1))
   | activatedResLoan α p c β f child =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.2.1
       have ht := hw.2.2.2.toSharedRec hD hw.2.2.1.toBC
       have hh := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
       exact .transRule (.transRule hi ht)
-        (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1))
+        (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1)
+          (BC.Value.WellFormed.resLoan_iff.mp hw.2.1).2.2.1
+          (BC.Value.WellFormed.resLoan_iff.mp hw.2.1).2.2.2.1)
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       have hp := (hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
         hw.2.2.2.2.2.2.2.1.toL
@@ -126,23 +129,24 @@ theorem Value.sharedCore_toBC
       cases res_b with
       | false =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .transRule (.resBorrow rfl rfl hw.1 hw.2.1 hp hf)
+          exact .transRule (.resBorrow rfl rfl hw.1 hw.2.1 hp hf hw.2.2.2.2.2.2.2.2.1)
             (.resBorrowActivate rfl rfl (hw.2.2.2.1 rfl))
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .resBorrow rfl rfl hw.1 hw.2.1 hp hf
+          exact .resBorrow rfl rfl hw.1 hw.2.1 hp hf hw.2.2.2.2.2.2.2.2.1
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       simp only [Value.sharedCore, Value.toBC]
       have hp := (hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
         hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.1.toL) hp
+      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.1.toL)
+        hw.2.2.2.2.2.1 hp
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       have hi := child.sharedCore_toBC hD hw.2.2.2.1
       have hf := (hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
       cases res with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .resLoan rfl rfl hw.1 hw.2.1 (.refl rfl) hi hf
+          exact .resLoan rfl rfl hw.1 hw.2.1 (.refl rfl) hw.2.2.2.2.2.2.2.2.2.1 hi hf
       | false =>
           have hp := hw.2.2.2.2.1
           have hpf := hw.2.2.2.2.2.1
@@ -150,7 +154,7 @@ theorem Value.sharedCore_toBC
               (.resLoan (some a₀) p (child.sharedCore D) (some b₀) f)
               (.mutLoan β (latestFuture f ts)) := .transRule
             (.resLoan (α := some a₀) (β := some b₀) rfl rfl (.deadLe .empty) (.refl rfl)
-              (.refl rfl) hi (.refl rfl))
+              (.refl rfl) hw.2.2.2.2.2.2.2.2.2.1 hi (.refl rfl))
             (.transRule (.resLoanActivate rfl rfl .empty hp.symm (hp.trans hpf))
               (.mutLoan rfl rfl hw.2.1 hf))
           cases vis with
@@ -171,7 +175,8 @@ theorem Value.sharedCore_toBC
   | adt T n cons as args vs =>
       have hcore : BC.SharedSubtype D Δ.toBC Γ
           (.cons T n args (vs.map (Value.sharedCore D))) (.cons T n args (vs.map Value.toBC)) := by
-        refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+        refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+          (fun j hj => hw.2.2 _ (List.getElem_mem hj)) (by simp) ?_
         intro i hi
         have hiv : i < vs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using
@@ -179,7 +184,7 @@ theorem Value.sharedCore_toBC
       cases cons with
       | true => simpa only [Value.sharedCore, Value.toBC] using hcore
       | false =>
-          obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
+          obtain ⟨⟨Td, hT, hshape, hαs, hτs, hcall, hc, hfields⟩, hvalues, hhead⟩ := hw
           cases as with
           | none => cases hshape.mpr rfl
           | some as =>
@@ -187,8 +192,10 @@ theorem Value.sharedCore_toBC
               simp only [Value.sharedCore, Value.toBC]
               apply BC.SharedSubtype.transRule hcore
               rw [coeLft_eq_map]
-              refine .consAdt rfl rfl hT (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
-                (fun _ _ => .refl rfl) hc rfl (by simpa using hlen) ?_
+              refine .consAdt rfl rfl hT
+                (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
+                (fun _ _ => .refl rfl) (hcall rfl)
+                (fun j hj => hhead _ (List.getElem_mem hj)) hc rfl (by simpa using hlen) ?_
               intro i hi
               have hiv : i < vs.length := by simpa only [List.length_map] using hi
               simpa only [List.getElem_map] using
@@ -199,7 +206,7 @@ theorem Value.sharedCore_toBC
       | some child =>
           simp only [Value.sharedCore, Value.toBC]
           have hi := child.sharedCore_toBC hD hw.2.2.1
-          exact .bot rfl rfl ((hi.toCompatRec_target hD hw.2.2.1.toBC).trans hw.2.1)
+          exact .bot rfl rfl ((hi.toCompatRec_target hD hw.2.2.1.toBC).trans hw.2.1) hw.2.2.2
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_toBC hD hw.1
       cases b with
@@ -221,7 +228,8 @@ decreasing_by
 
 theorem Value.sharedCore_shared
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)
-    {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow) :
+    {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed := by assumption) :
     SharedSubtypeVT D Δ Γ v (v.sharedCore D) := by
   cases v with
   | fnPtr f τs τ_fn τ_fn_0 =>
@@ -251,13 +259,15 @@ theorem Value.sharedCore_shared
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw i hi)
   | mutBorrow ℓ a₀ α p₀ p child =>
       exact .mutBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
-        (child.sharedCore_shared D Δ Γ hw.2.2.2.1)
+        (hw.2.2.1.wf_fwd hD hw.2.2.2.2) (child.sharedCore_shared D Δ Γ hw.2.2.2.1)
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-      exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
+        (hw.2.2.2.2.2.2.1.wf_fwd hD hw.2.2.2.2.1) (.refl rfl)
   | shrBorrow ℓ a₀ initial α current =>
       exact .shrBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-      exact .deadMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .deadMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
+        (hw.2.2.2.2.1.wf_fwd hD hw.2.2.1) (.refl rfl)
   | deadShrBorrow α τ₀ τ =>
       exact .deadShrBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
   | virtualMutLoan a₀ a child f ts =>
@@ -277,14 +287,15 @@ theorem Value.sharedCore_shared
         (.mutLoanDeadLeft rfl (by simp only [Value.sharedCore]) .empty (.refl rfl))
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       exact .resBorrow rfl (.refl rfl) (.refl rfl) List.mem_cons_self (.refl rfl)
+        (hw.2.2.2.2.2.2.1.wf_fwd hD hw.2.2.2.2.2.2.2.2.1)
         (.refl (by simp only [Value.sharedCore]; rfl))
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-      exact .resLoan rfl (.refl rfl) (.refl rfl) (.refl rfl)
+      exact .resLoan rfl (.refl rfl) (.refl rfl) (.refl rfl) hw.2.2.2.2.2.2.2.2.2.1
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1) List.mem_cons_self
         (.refl (by simp only [Value.sharedCore]; rfl))
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       exact .cyclicResBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl)
-        List.mem_cons_self (.refl rfl) (.refl rfl)
+        List.mem_cons_self (.refl rfl) (hw.2.2.2.1.wf_fwd hD hw.2.2.2.2.2.1) (.refl rfl)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
       exact .cyclicResLoan rfl (.refl rfl) List.mem_cons_self
         (.refl (by simp only [Value.sharedCore]; rfl))
@@ -296,13 +307,14 @@ theorem Value.sharedCore_shared
         SharedSubtypeVT.activatedResBorrowSkip rfl (child.sharedCore_shared D Δ Γ hw.2.1)
   | adt T n cons as args vs =>
       simp only [Value.sharedCore]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+        (fun j hj => hw.2.2 _ (List.getElem_mem hj)) (by simp) ?_
       intro i hi
       simpa only [List.getElem_map] using
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.2.1 i hi)
   | bot child τ =>
       cases child with
-      | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl rfl)
+      | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl rfl) hw
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
@@ -495,22 +507,22 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .box rfl rfl (ih hw hΓ)
-  | mutBorrow hv ht hα hp hs ih =>
+  | mutBorrow hv ht hα hp hwN1 hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .mutBorrow rfl rfl hα hp (ih hw.2.2.2.1 hΓ)
-  | cyclicMutBorrow hv ht hα hp hs =>
+      exact .mutBorrow rfl rfl hα hp hwN1 (ih hw.2.2.2.1 hΓ)
+  | cyclicMutBorrow hv ht hα hp hwN1 hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .mutBorrow rfl rfl hα hp hs
+      exact .mutBorrow rfl rfl hα hp hwN1 hs
   | shrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .shrBorrow rfl rfl hα hs
-  | deadMutBorrow hv ht hα hp hs =>
+  | deadMutBorrow hv ht hα hp hwN1 hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .mutBorrow rfl rfl hα hp hs
+      exact .mutBorrow rfl rfl hα hp hwN1 hs
   | deadShrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -545,24 +557,26 @@ theorem SharedSubtypeVT.toSharedCore_le
   | shrLoanRight ht hs ih =>
       subst ht
       exact .shrLoanRight rfl rfl (ih hw hΓ)
-  | bot ht hc =>
+  | bot ht hc hwN1 =>
       subst ht
       have hcore := Value.sharedCore_toBC hD hw
-      exact .bot rfl rfl ((hcore.toCompatRec_target hD hw.toBC).trans hc)
+      exact .bot rfl rfl ((hcore.toCompatRec_target hD hw.toBC).trans hc) hwN1
   | resBorrowRight ht hi ih =>
       subst ht
       exact .transRule (ih hw hΓ)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)
+            (BC.Value.WellFormed.mutBorrow_iff.mp (hi.wellFormedWF hD hw)).2.1))
   | activatedResBorrow hv ht hi ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.1 hΓ)
         (.transRule (.resBorrowRight rfl rfl)
-          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
-  | resLoanDeadRight ht hd hp hf hi ih =>
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)
+            (BC.Value.WellFormed.mutBorrow_iff.mp (hi.wellFormedWF hD hw.2.1)).2.1))
+  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi ih =>
       subst ht
-      exact .transRule (ih hw hΓ) (.resLoanDeadRight rfl rfl hd hp hf)
+      exact .transRule (ih hw hΓ) (.resLoanDeadRight rfl rfl hd hp hf hwN1 hwN2)
   | mutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
@@ -578,21 +592,21 @@ theorem SharedSubtypeVT.toSharedCore_le
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
       exact .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ)) hs
-  | resLoan hv hα hβ hp hc hm hs ih =>
+  | resLoan hv hα hβ hp hwN1 hc hm hs ih =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 hΓ) (hf.mono hΓ)) hs
-  | resBorrow hv hα hβ hm hf hs =>
+      exact .transRule (.resLoan rfl rfl hα hβ hp hwN1 (ih hw.2.2.2.1 hΓ) (hf.mono hΓ)) hs
+  | resBorrow hv hα hβ hm hf hwN1 hs =>
       subst hv
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ) hf) hs
-  | cyclicResBorrow hv ht hβ hm hf hs =>
+      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ) hf hwN1) hs
+  | cyclicResBorrow hv ht hβ hm hf hwN1 hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hβ hf (.transRule (hp.mono hΓ) hs)
+      exact .mutBorrow rfl rfl hβ hf hwN1 (.transRule (hp.mono hΓ) hs)
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
@@ -611,32 +625,34 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .shrLoanRight rfl rfl (ih hw.2 hΓ)
-  | activatedResLoan hv ht hd hp hc hi ih =>
+  | activatedResLoan hv ht hd hp hwN1 hc hi ih =>
       subst hv; subst ht
-      have htarget := SharedSubtypeVT.wellFormed hD hw (.activatedResLoan rfl rfl hd hp hc hi)
-      have hh := BC.Value.WellFormedL.resLoan_iff.mp htarget
+      have htarget :=
+        (SharedSubtypeVT.activatedResLoan rfl rfl hd hp hwN1 hc hi).wellFormedWF hD hw
+      have hh := BC.Value.WellFormed.resLoan_iff.mp htarget
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.2.1 hΓ)
-        (.resLoanDeadRight rfl rfl hd hh.1 (hh.1.symm.trans hh.2.1))
-  | botBot hv ht hc =>
+        (.resLoanDeadRight rfl rfl hd hh.1 (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
+  | botBot hv ht hc hwN1 =>
       subst hv; subst ht
       have hcore := Value.sharedCore_toBC hD hw
       have hcompat := hcore.toCompatRec_target hD hw.toBC
       simp only [Value.toBC] at hcompat
-      exact .bot rfl rfl (hcompat.trans (.bot rfl hc))
-  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs hv ht hd hlenα hlenτ hcompat hn hfields hlen hs ih =>
+      exact .bot rfl rfl (hcompat.trans (.bot rfl hc)) hwN1
+  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs hv ht hd hlenα hlenτ hcompat hcall hwτ hn hfields hlen hs ih =>
       subst hv; subst ht
       subst hfields
       simp only [Value.sharedCore]
-      refine .consAdt rfl rfl hd hlenα hlenτ hcompat hn rfl (by simp only [List.length_map]; omega) ?_
+      refine .consAdt rfl rfl hd hlenα hlenτ hcompat hcall hwτ hn rfl
+        (by simp only [List.length_map]; omega) ?_
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
       exact ih i hi (by omega) (Values.WellFormed.get hw.2.1 i hi) hΓ
-  | @cons Γc _ _ T n cons αs? τs τs' vs μs hv ht hlenτ hcompat hlen hs ih =>
+  | @cons Γc _ _ T n cons αs? τs τs' vs μs hv ht hlenτ hcompat hwτ hlen hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      refine .cons rfl rfl hlenτ hcompat (by simp only [List.length_map]; omega) ?_
+      refine .cons rfl rfl hlenτ hcompat hwτ (by simp only [List.length_map]; omega) ?_
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi

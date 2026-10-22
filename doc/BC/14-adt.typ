@@ -7,9 +7,8 @@ every constructor has a list of fields.
 A #kw("where") block gathers the constraints that the lifetime and type
 variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
-moveable under some conditions over its type parameters), and an optional
-#kw("Callable") marker (if present, it means the ADT is callable
-if all its lifetime parameters are live and all its type parameters are callable).
+moveable under some conditions over its type parameters), an optional
+#kw("Callable") marker, and _callability_ clauses (@sec-callable).
 We unify structures and enumerations: a structure is an enumeration with a single
 constructor.
 
@@ -24,6 +23,7 @@ $
     align: left,
     kw("where"), $#ov($#kw("lifetime_constraint")$),$,
     [], $#ov($#kw("forget_clause")$)$,
+    [], $#ov($#kw("callable_clause")$)$,
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Move") thin #kw("if") thin
         #ov($#kw("move_clause")$) )^?$),
@@ -49,6 +49,8 @@ $
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
   #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
+  #kw("callable_clause") ::=& a : #kw("Callable") | a : emptyset
+    && "callability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
 $
 
@@ -67,8 +69,13 @@ the type to be moveable, and which ones must be forgettable for the type to be
 forgettable.
 
 The optional #kw("Callable") marker states whether the whole
-ADT itself can eventually be callable: if present, it is callable if all its lifetime
-arguments are live and all its type arguments are callable.
+ADT itself can eventually be callable: if present, it is callable if all
+its type arguments are callable.
+The callability clause (about the type parameters, not to be confused
+with the #kw("Callable") marker that applies to the whole ADT)
+constrain the type parameters that must _always_ be callable (this is
+an invariant we must preserve):
+$a : #kw("Callable")$ marks $a$ as callable, $a : emptyset$ does not.
 
 The moveability and forgettability clauses and the #kw("Callable") marker
 are used, respectively, by the
@@ -80,8 +87,8 @@ themselves to be well formed is defined in the rest of this section.
 The lifetimes and type parameters are annotated with a variance, which indicates
 how they may evolve when subtyping elements of $Tau$.
 
-We sometimes use $Tau$ to refer to a *type*, and sometimes to a *type
-declaration*. We write $#dlookup($cal(D)$, $Tau$) = T_d$ to state that
+We sometimes use $Tau$ to refer to a _type_, and sometimes to a _type
+declaration_. We write $#dlookup($cal(D)$, $Tau$) = T_d$ to state that
 looking up $Tau$ in $cal(D)$ gives type declaration $T_d$.
 Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "constructors")$: the constructors of $T_d$;
@@ -98,10 +105,18 @@ Given a type declaration $T_d$ we write:
   index $i$ must be moveable.
 - $#dfield($T_d$, "hasCallable")$: the boolean stating whether $T_d$ has the
   #kw("Callable") marker.
+- $#dfield($T_d$, "callable")$: the (mandatory) callability clause of $T_d$;
+  $#dat($T_d$, "callable", $i$)$ is the boolean stating whether the type variable
+  of index $i$ is marked #kw("Callable").
 - $#dfield($T_d$, "forget")$: the (mandatory) forget clause of $T_d$;
   $#dat($T_d$, "forget", $i$)$ is the boolean stating whether the type variable
   of index $i$ must satisfy #kw("Forget").
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
+
+We write $#dtyvarctx($T_d$)$ for the type-variable context of $T_d$: it binds
+the type variables of $T_d$, carrying the #kw("Move") constraints of its move
+clause (if any), the #kw("Forget") constraints of its forget clause and the
+#kw("Callable") constraints of its callability clause.
 
 We also write, for a declaration $T_d$ instantiated at the arguments
 $#ov($alpha^?_i$)$ and $#ov($tau_j$)$,
@@ -141,7 +156,7 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;
-- the forgettability clause, and the moveability
+- the forgettability and callability clauses, and the moveability
   clause when present, have a length equal to the number of type parameters
   (recall that we model these clauses as lists).
 
@@ -154,7 +169,9 @@ forall #dcons($T_d$, $n$), thin forall i, quad
   #pwellformed($cal(D)$, $#dtyvarctx($T_d$)$,
     $#dconsfield($T_d$, $n$, $i$)$),
 $
-where $#dtyvarctx($T_d$)$ is the type-variable context initialized with the variables bound by $T_d$.
+In particular, every type
+variable occurring in a function-pointer type, or in an argument at a #kw("Callable")-marked
+parameter of an ADT, must be marked #kw("Callable").
 
 == Well-formed variance conditions
 
@@ -322,12 +339,11 @@ the declared variance).
 
 == Well-formed moveability conditions
 
-If the type declaration $T_d$ has a move clause $C$, then, posing
-$Delta := #dfield($T_d$, "typeVars") union C$, we require that for every
+If the type declaration $T_d$ has a move clause $C$, then we require that for every
 constructor $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that
 constructor:
 $
-#pmoveable($cal(D)$, $Delta$, $tau_k$)
+#pmoveable($cal(D)$, $#dtyvarctx($T_d$)$, $tau_k$)
 $
 (all the fields of all the constructors are moveable, assuming that the variables
 declared as requiring moveability are moveable).
@@ -355,12 +371,11 @@ type, and we should never need a promised type to be moveable.
 == Well-formed forgettability conditions
 
 Let $C = #dfield($T_d$, "forget")$. Posing
-$Delta := #dfield($T_d$, "typeVars") union C$ and
 $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
 $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
 $
-#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_k$)
+#jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$, $Gamma$, $emptyset$, $#kw("false")$, $tau_k$)
 $
 (all the fields of all the constructors are forgettable,
 assuming that the selected type variables are themselves forgettable, and
@@ -394,19 +409,16 @@ but we prefer not to, especially as we should never need a contravariant type to
 
 == Well-formed callability conditions
 
-If $#dfield($T_d$, "hasCallable")$ holds then, posing
-$Delta := #dfield($T_d$, "typeVars")$, all considered callable, and
-$Gamma := #dfield($T_d$, "lifetimes") union
-  #dfield($T_d$, "lifetimeConstraints")$ (all the lifetimes of $T_d$ are live in $Gamma$ with
-  the proper constraints),
-we require that for every constructor $#dcons($T_d$, $n$)$ and every declared field
-$tau_k$ of that constructor:
+If $#dfield($T_d$, "hasCallable")$ holds, posing
+$Delta := #dfield($T_d$, "typeVars") union {a : #kw("Callable") | a in #dfield($T_d$, "typeVars")}$
+(we mark _all_ type variables as callable, not only the ones that are declared
+as callable by the type declaration),
+we require that for every constructor
+$#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
 $
-#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_k$)
+#pcallable($cal(D)$, $Delta$, $tau_k$)
 $
-(all the fields of all the constructors are callable, assuming that _all_ the type
-variables are callable - for an ADT to be callable, all types used inside it must
-be callable).
+(all the fields are callable, assuming that all the type variables are callable).
 
 == Well-formed type declaration
 

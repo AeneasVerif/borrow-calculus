@@ -41,6 +41,10 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
     TyVarForget Δ name →
     ∃ τ, Δ.types name = some τ ∧
       BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ false τ
+  /-- Callable constraints agree with their concretizations. -/
+  callable : ∀ {name : String},
+    TyVarCallable Δ name →
+    ∃ τ, Δ.types name = some τ ∧ τ.Callable D BC.TyVarCtx.empty
 
 theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
     TyVarCtx.WellFormed D TyVarCtx.empty Γ where
@@ -51,6 +55,7 @@ theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
   copy := fun h => h.elim
   move := fun h => h.elim
   forget := fun h => h.elim
+  callable := fun h => h.elim
 
 /-- Only the frozen and forget clauses depend on the lifetime context. -/
 theorem TyVarCtx.WellFormed.withLifetimes
@@ -70,6 +75,7 @@ theorem TyVarCtx.WellFormed.withLifetimes
   copy := h.copy
   move := h.move
   forget := hforget
+  callable := h.callable
 
 end BorrowCheck.LLBCA
 

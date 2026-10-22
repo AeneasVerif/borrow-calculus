@@ -17,6 +17,8 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     (hd : D.HasFunDecl f f_d) (hα : αs_l.length = f_d.lifetimes.length)
     (hτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hcallargs : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      BC.Value.Callable D Δ.toBC τ_j)
     (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hst : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hz : Ωs 0 = Ω)
@@ -50,7 +52,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
   have htypeRel := Program.erased_list_relation htypesCode
   have hτ_l : τs_l.length = f_d.typeVars.length :=
     htypeRel.length_eq.symm.trans (by simpa only [List.length_map] using hτ)
-  have htypes := declared_types_subst_wellFormed hs.declsWf hwf hτ hst hwargs
+  have htypes := declared_types_subst_wellFormed hs.declsWf hwf hτ hst hwargs hcallargs
   have hframeState : ExecutionState D Δ Γ.freeze
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) :=
     weak_callee_entry (by simpa only [← hi] using hheld) htypes
@@ -110,6 +112,8 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ))
     (hwfσ : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a))
+    (hcallσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → f_d.callableClause j = true →
+      BC.Value.Callable D Δ.toBC (σ.applyTy a) ∧ BC.Value.AllLiveLifetimes Γ₀ (σ.applyTy a))
     (hΓ : Γ₁ = Γ₀.freeze)
     (hsub : EnvSubtype D Δ Γ₁
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1))) Ω_e)
@@ -152,8 +156,15 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
           (σ.applyTy f_d.typeVars[j]).eraseLifetimes from rfl,
         EmptyInst.eraseLifetimes _ _ hσj]
       exact BC.Value.eraseLifetimes_subst_mapOpt _ _ _
+  have hcallargs : ∀ j τ_j, (f_d.typeVars.map σ.applyTy)[j]? = some τ_j →
+      f_d.callableClause j = true → BC.Value.Callable D Δ.toBC τ_j := by
+    intro j τ_j hj hcj
+    simp only [List.getElem?_map, Option.map_eq_some_iff] at hj
+    obtain ⟨a, ha, rfl⟩ := hj
+    exact (hcallσ j a ha hcj).1
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
-    (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl
+    (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hcallargs hm hi
+    hst rfl
     hops hinputs hΓ hsub hbody ih htypesCode hopsCode hs hEnv
 
 end BorrowCheck.LLBCA.Call

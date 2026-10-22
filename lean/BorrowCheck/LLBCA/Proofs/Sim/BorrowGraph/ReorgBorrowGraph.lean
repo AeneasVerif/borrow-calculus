@@ -290,7 +290,7 @@ private theorem Values.borrowGraph_transport {R : LoanId → LoanId → Prop}
 
 /-- Lifetime metadata ending leaves the zero-distance graph unchanged. -/
 theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
+    {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Δ Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
   | ifThenElse hv hw hi hi₀ ht ih => subst hv; subst hw; exact ih
@@ -320,7 +320,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | virtualMutLoan hv hw hinner hf hlen hviews ih
   | fakeMutLoan hv hw hinner ih
   | shrLoan hv hw hinner ih
-  | botSome hv hw hinner hcompat ih =>
+  | botSome hv hw hinner hcompat _ ih =>
       subst hv
       subst hw
       exact ih
@@ -341,7 +341,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
-  | cons hv hw hlenτ hcompat hlen hfields ih =>
+  | cons hv hw hlenτ hcompat _ hlen hfields ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -379,7 +379,7 @@ theorem EnvSubtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem Env.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
-    (h : Env.EndLifetimes D Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
+    (h : Env.EndLifetimes D Δ Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
   apply Env.borrowBound_bindings_iff.mpr
   exact List.Forall₂.borrowBound h.2 (fun hrel => hrel.2.borrowBound.2)
     (Env.borrowBound_bindings_iff.mp hb)
@@ -611,7 +611,7 @@ theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Metadata ending preserves the whole environment's counted graph. -/
 theorem Env.EndLifetimes.borrowDepAcyclic {D : BC.DeclCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.EndLifetimes D Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
+    (h : Env.EndLifetimes D Δ Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
   have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) := h.borrowBound @hbase

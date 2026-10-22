@@ -55,7 +55,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
   case deadMutBorrow =>
-      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp hc
+      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp _ hc
       subst_vars
       simp only [Value.namespaceAtoms, List.Subset.refl]
   case deadShrBorrow =>
@@ -1043,7 +1043,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       have hwt_v : Value.WellFormed D Δ Γ ∅ v :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hmut_v : v.MutLoanLinked D Δ Γ :=
-        hwt_v.mutLoanLinked
+        hwt_v.mutLoanLinked (hD := hwf.declsWf)
       have hborrow_v : v.MutBorrowLinked D Δ Γ Ω :=
         hwf.mutBorrowLinked_of_envRead hread
       have hshared_v : v.SharedBorrowLinked D Δ Γ Ω :=
@@ -1144,7 +1144,7 @@ private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       have hwt_v : Value.WellFormed D Δ Γ ∅ v :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hmut_v : v.MutLoanLinked D Δ Γ :=
-        hwt_v.mutLoanLinked
+        hwt_v.mutLoanLinked (hD := hwf.declsWf)
       have hborrow_v : v.MutBorrowLinked D Δ Γ Ω :=
         hwf.mutBorrowLinked_of_envRead hread
       have hshared_v : v.SharedBorrowLinked D Δ Γ Ω :=

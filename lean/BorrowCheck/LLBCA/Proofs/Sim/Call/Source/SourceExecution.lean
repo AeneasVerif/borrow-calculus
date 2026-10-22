@@ -180,13 +180,13 @@ private theorem source_statement_step
         obtain ⟨out, he, hi, hn, hf⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
       cases htarget with
-      | free he hacc hdrop hcompat hwr hOut =>
+      | free he hacc hdrop hcompat hwb hwr hOut =>
           injection he with hp
           subst hp
           subst C
           rename_i τ π τ_b Ω_r'
           obtain ⟨E', heval, hinv', himage, hframes, hv'⟩ :=
-            free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwr
+            free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwb hwr
           have hmem : BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft)
               (E'.toBCWithSymbols ν) ∈
               ({BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft) Ω_r'} :
@@ -644,10 +644,10 @@ private theorem source_statement_step
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
   | callPtr p op αs ops =>
-    /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-       the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see
-       `callPtr_bc_reduction`);
-       not ported to the open-binders rules pending the owner's decision on E9. -/
+    /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
+       pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
+       counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
+       (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
     sorry
 
 /-- The source block chooses a prepared reorganization before its head. -/

@@ -331,7 +331,7 @@ theorem source_folded_branch
     exact ⟨BC.Values.LC_iff.mp hlci.2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩),
       (BC.Value.WellFormedL.adt_iff.mp hwi).2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩)⟩
   have hbridge := source_unfold_cons_layout ν σ η hη hD hσc hd hc hwroot hiargs
-  have hnew := (unfold_cons_layout hD hd hc hi hwi hlen hargs).trans hbridge
+  have hnew := (unfold_cons_layout hD hd hi hwi hlen hargs).trans hbridge
   have hwrite := source_env_write ν σ η hη hw hwout hwnew he
   obtain ⟨Ω_a', hwrite', hlayout⟩ := hb.write hnew hwrite
   exact ⟨Ω_a', hwrite', hlayout, hwout⟩
@@ -439,7 +439,7 @@ theorem source_unfold_symbols_subset
     (BC.Value.cons T c ts (T_d.fieldTypes c αs ts)).symbols ⊆
       (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).symbols := by
   intro s hs
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hsym⟩ :=
+  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hcallableLen, hsym⟩ :=
     hD.consistent hd
   have hctor : T_d.ctor c ∈ T_d.constructors := by
     simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hc, Option.getD_some]

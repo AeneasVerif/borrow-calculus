@@ -603,8 +603,8 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hc : target.toBC = vs[i].toBC := by
         rw [hget]
         exact hiddenWrap_toBC hinner hw
-      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
-      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hn, fun τf hτf => ?_⟩,
+      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hcall, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
+      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hcall, hn, fun τf hτf => ?_⟩,
         Values.WellFormed.set hvs hi ?_, hτwf⟩
       · obtain ⟨hlen, hcompat, hfold⟩ := hall τf hτf
         refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hc' k hk hk' => ?_⟩
@@ -780,7 +780,7 @@ theorem hiddenWrapSite_enterLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hpath : HiddenWrapPath root π.projs (.shrLoan vis ℓ βl v))
     (hle : BC.LftLe Γ (some β) βl) :
     HiddenWrapSite Γ Ω β (π ++ [PathElem.loan]) v := by
-  have hwfL := Value.WellFormed.read_at (hwf.root_wellFormed hlook) hpath.read
+  have hwfL := Value.WellFormed.read_at (hwf.root_wellFormed hlook) hpath.read hwf.declsWf
   refine ⟨root, by simpa using hlook,
     by simpa using hpath.append (.shrLoan .base), ?_⟩
   rw [Path.append_projs, Value.alphaAt_append hpath.read]

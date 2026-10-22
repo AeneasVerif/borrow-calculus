@@ -52,14 +52,14 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     intro π vis ℓ Α_c β₀ β f ts current hr
     obtain ⟨Α, hc⟩ := hwf.wellFormed_read
       (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-    exact ⟨π, vis, β, ts, current, hr, .refl hc.to_allowDead⟩
+    exact ⟨π, vis, β, ts, current, hr, .refl (hc.to_allowDead hwf.declsWf)⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     obtain ⟨Α, hwfInner⟩ :=
       hwf.wellFormed_read
         (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π, vis, α, inner, hread, .refl rfl,
-      Value.SharedTransform.refl hwfInner.to_allowDead⟩
+      Value.SharedTransform.refl (hwfInner.to_allowDead hwf.declsWf)⟩
   sharedBorrowOrigin := by
     intro π ℓ α₀ τ₀ β τ hread
     exact ⟨π, β, τ, hread, .refl rfl, .refl rfl⟩
@@ -69,7 +69,7 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
       hwf.wellFormed_read
         (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     exact ⟨π, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread,
-      Value.SharedTransform.refl hwfInner.to_allowDead⟩
+      Value.SharedTransform.refl (hwfInner.to_allowDead hwf.declsWf)⟩
 }
 
 private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
@@ -113,7 +113,7 @@ theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool} {Α₀ : BC.LftSet}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α₀ allowDead)
     {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) :
+    (hread : EnvRead Ω π v) (hD : D.WellFormed := by assumption) :
     ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
@@ -498,7 +498,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
           (hi.append (.cyclicResLoan rfl rfl (.base rfl rfl)))))
       exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q else Q), vis', β', ts', current,
         hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
-        .refl hc.to_allowDead⟩
+        .refl (hc.to_allowDead hwf.declsWf)⟩
     · obtain ⟨c₁, hr₁, h₁⟩ := hwrite_b.cyclicResLoanTarget_outside
         hwf.declsWf hwf.bindingsWf hborrow hborrowTransform htargetRootWf_b hr hp
       have hl₁ := (hwrite_b.read_disjoint hdisj.symm).mpr hloan
@@ -533,7 +533,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         hwrite_l.read_written.append
           (Read.givenBack_inner_intro htarget),
         hle, hsteps.toSharedTransform hwf.declsWf
-          hinnerWf.to_allowDead⟩
+          (hinnerWf.to_allowDead hwf.declsWf)⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside
           hwf.declsWf hwf.bindingsWf hborrow hborrowTransform
@@ -584,7 +584,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         β', σ_p_0, σ_p, σ_c_0, σ_c, v_c,
         hwrite_l.read_written.append
           (Read.givenBack_inner_intro htarget),
-        Value.SharedTransform.refl hinnerWf.to_allowDead⟩
+        Value.SharedTransform.refl (hinnerWf.to_allowDead hwf.declsWf)⟩
     · obtain ⟨v₁_c, hread₁, ht₀₁⟩ :=
         hwrite_b.cyclicMutBorrowTarget_outside
           hwf.declsWf hwf.bindingsWf hborrow hborrowTransform

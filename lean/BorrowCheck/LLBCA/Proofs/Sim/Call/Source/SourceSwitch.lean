@@ -69,13 +69,13 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
-  | resLoan hv ha hb hp hc hm hs ih =>
+  | resLoan hv ha hb hp _ hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hm hf hs =>
+  | resBorrow hv ha hb hm hf _ hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
@@ -256,14 +256,14 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
-  | resLoan hv ha hb hp hc hm hs ih =>
+  | resLoan hv ha hb hp _ hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hm hf hs =>
+  | resBorrow hv ha hb hm hf _ hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])

@@ -88,12 +88,12 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     Value.WellFormedL.cons_iff.mp hw
   have hcts : ∀ t ∈ ts, t.Closed := Values.LC_iff.mp hc.1
   have hcvs : ∀ t ∈ vs, t.Closed := Values.LC_iff.mp hc.2
-  have hargs' : ∀ t ∈ ts', t.WellFormed D δ := by
+  have hargs' : ∀ t ∈ ts', t.WellFormedLayout D δ := by
     intro t hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
-    exact ((hh.get hi' hi).wellFormed_iff hD).mp
-      ((hargs _ (List.getElem_mem hi')).toWF (hcts _ (List.getElem_mem hi')))
+    exact ((hh.get hi' hi).wellFormedLayout_iff hD).mp
+      ((hargs _ (List.getElem_mem hi')).toLayout (hcts _ (List.getElem_mem hi')))
   have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
       vs'.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
@@ -103,7 +103,7 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
     have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length := by omega
     have ht := TypeDecl.fieldTypes_compat_of_args hD hd ht hh.length_eq
-      (fun t ht => (hargs t ht).toWF (hcts t ht)) hargs'
+      (fun t ht => (hargs t ht).toLayout (hcts t ht)) hargs'
       (fun j hj => hh.get hj (by rw [← hh.length_eq]; exact hj)) i hif hi
     exact ht.symm.trans ((hfields i hif hiv).trans (hv.get hiv hi'))
   · intro v hv'

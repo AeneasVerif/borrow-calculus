@@ -137,7 +137,7 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
   have hwf := hinv₁.core.wellFormedAndLive
   have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
     simp [Env.consAnonList, Env.bindings_consAnon]
-  have hzero := hrv.zeroLoans (hwf.bindingsWf _ hmem).to_allowDead
+  have hzero := hrv.zeroLoans ((hwf.bindingsWf _ hmem).to_allowDead hwf.declsWf)
     (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
   have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
     hinv₁.borrowDepAcyclic

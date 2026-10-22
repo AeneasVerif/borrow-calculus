@@ -1005,8 +1005,8 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hto : v_c.toBC = τ_c)
     (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
-    (hclτ : τ_p.Closed)
     (hcompat : BC.Compat D τ_p τ_c)
+    (hwfτp : BC.Value.WellFormed D Δ.toBC τ_p)
     (hα : LftLive Γ α)
     (hβ : LftLive Γ β)
     (hαβ : LftGe Γ (some α) (some β))
@@ -1050,10 +1050,6 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             hwfOld.mutRead hreadV
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
-            BC.Value.WellFormedL.toWF
-              ((BC.Compat.wellFormedL_iff hwf.declsWf hcompat).mpr (hto ▸ hwfCurrent.toBC))
-              hclτ
           have hwfLoan :
               (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan

@@ -116,6 +116,7 @@ HasDeadBorrow-Box
 HasDeadBorrow-Cons
 HasDeadBorrow-FnPtr-Constraint
 HasDeadBorrow-FnPtr-Input
+HasDeadBorrow-FnPtr-NotCallable
 HasDeadBorrow-FnPtr-Output
 HasDeadBorrow-IfThenElse-Left
 HasDeadBorrow-IfThenElse-Right

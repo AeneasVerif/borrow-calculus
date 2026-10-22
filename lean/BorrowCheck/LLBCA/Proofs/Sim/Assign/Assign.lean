@@ -244,7 +244,7 @@ theorem assign_sim_realization_of_namespace
             change WellFormedVal D Δ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁
-              hto_dest (BC.Compat.refl rfl) hbotHeld
+              hto_dest (BC.Compat.refl rfl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
               (hmut.consAnonList (held := [v_rv]))
               (BC.PathElems.bot_not_mem_toLLBCA Pi)

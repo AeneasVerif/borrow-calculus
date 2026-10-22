@@ -114,7 +114,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     simp
   have hwhole := hrel
   induction hrel generalizing τ Pi pre ρ P₀ with
-  | resLoanDeadRight ht hd hp hf hi ih =>
+  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi ih =>
       subst ht
       cases hacc with
       | base hP hτ hPi =>
@@ -137,7 +137,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
       | enterSharedLoan hs | enterReservedLoan hs | fieldTuple hs | fieldCons hs => cases hs
-  | resLoan hv ha hb hp hc hm hs ih =>
+  | resLoan hv ha hb hp hwN1 hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
@@ -168,7 +168,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             · cases hb'
             · cases hγk
               exact .inr (.inr (.inr ⟨δ, hk', BC.LftLe.trans hγ ha⟩))
-  | resBorrow hv ha hb hm hf hs =>
+  | resBorrow hv ha hb hm hf hwN1 hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
@@ -202,7 +202,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         hal.2.2.1 halσ (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hacc hi
       exact ⟨va, π', .enterActivatedResBorrow rfl he, ht, hl⟩
-  | activatedResLoan hv ht hd hp hc hl ih =>
+  | activatedResLoan hv ht hd hp hwN1 hc hl ih =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -221,7 +221,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | _ => simp only [reduceCtorEq] at *
-  | @cyclicResBorrow Γ₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
+  | @cyclicResBorrow Γ₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf _ hc =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -323,7 +323,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           clear decr
           simp only [reduceCtorEq] at *
   | @mutBorrow _ _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c
-      hv hσ hge hc hcur _ =>
+      hv hσ hge hc hwN1 hcur _ =>
       subst hv
       subst hσ
       subst σ₀
@@ -331,7 +331,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl,
-            .mutBorrow rfl rfl hge hc hcur, hal⟩
+            .mutBorrow rfl rfl hge hc hwN1 hcur, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with e₁ e₂ e₃
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
@@ -520,7 +520,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | deadMutBorrow hv hσ hge hp hshared =>
+  | deadMutBorrow hv hσ hge hp hwN1 hshared =>
       subst hv
       subst hσ
       subst σ₀
@@ -542,7 +542,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | cyclicMutBorrow hv hσ hge hp hshared =>
+  | cyclicMutBorrow hv hσ hge hp hwN1 hshared =>
       /- A cyclic mutable borrow is a *dead* mutable borrow that still holds
          its value, so this case mirrors `deadMutBorrow`: `Value.WellFormed`
          gives `LftDead Γ α`, `hge` pushes it down to the BC lifetime `β`, and
@@ -808,7 +808,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | botBot hv hσ hcompat =>
+  | botBot hv hσ hcompat hwN1 =>
       subst hv
       subst hσ
       subst σ₀
@@ -823,7 +823,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | bot hσ hcompat =>
+  | bot hσ hcompat hwN1 =>
       subst hσ
       subst σ₀
       cases hacc with
@@ -886,7 +886,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           clear decr
           simp only [reduceCtorEq] at *
   | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs
-      hv hσ hlenτ hcompat hlen hcomponents ih =>
+      hv hσ hlenτ hcompat hwτ hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀

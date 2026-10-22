@@ -335,14 +335,14 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (Env.consAnon v Ω').BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
   cases he with
-  | resBorrow hrv hp hfresh hlα hlβ hle hpc hpf hpv hfv hw hv =>
+  | resBorrow hrv hp hfresh hlα hlβ hle hpc hpf hpv hfv _ _ hw hv =>
       subst v
       intro id n hd
       exact ha.borrow_reserved hp.read_at_output hfresh hw hu hd
   | op hrv hop =>
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       exact hop.borrowBound @hbase
-  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid _ hlive hge hfresh hw hv =>
       subst hv
       intro id n hd
       exact ha.borrow_mutable hp.read_at_output hfresh hw hu hd
@@ -386,7 +386,7 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
-  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv
       subst hΩ
       refine @Env.BorrowBound.acyclic_of_origin _ _ ?_ @ha

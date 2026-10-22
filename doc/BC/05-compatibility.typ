@@ -1,18 +1,16 @@
 #import "../helpers.typ": *
 == Compatibility <sec-compatibility>
 
-#todo[I don't like this compatibility predicate, but we need something like this to allow writing, e.g., a mutable borrow for alpha to a local containing a mutable borrow for beta, while forbidding, e.g., writing a bool to a u32. Similarly, we need it to control writing to $bot$ (we can write any value to $bot$, which means we could move a value from a place then write to this place to turn, e.g., a u32 into a bool).
-
-A possibility I considered was to find a way of expressing it in terms of subtyping (by taking into account the erased lifetimes). This works with lifetimes, but there remains the issue of $bot$.
-
-My expectation is that the compatibility premise in the assignment rule will only be
-necessary in the proof that models the heap (as long as we don't talk about the heap and
-value sizes, there is no need for the compatibility predicate).]
-
 The compatibility judgement $jcompat(cal(D), tau_1, tau_2)$ states that two types have the same memory layout, ignoring lifetimes.
 This is an equivalence relation: it is reflexive (`Compat-Refl`), symmetric (`Compat-Symm`) and
 transitive (`Compat-Trans`). We need this to assess, for instance, whether we're allowing to write
 a value to a place (we must not be able to change a place from, e.g., a bool into a u32).
+
+#info[I don't like this compatibility predicate, but we need something like this to allow
+writing, e.g., a mutable borrow for alpha to a local containing a mutable borrow for
+beta, while forbidding, e.g., writing a bool to a u32. Similarly, we need it to control
+writing to $bot$ (we can write any value to $bot$, which means we could move a value from
+a place then write to this place to turn, e.g., a u32 into a bool).]
 
 *Example:* writing to a bottom value.
 

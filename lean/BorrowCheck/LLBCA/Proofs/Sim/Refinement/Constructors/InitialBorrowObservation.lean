@@ -51,12 +51,12 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       exact .activatedResBorrowSkip rfl hs
   | activatedResBorrowSkip he hs =>
       subst v
-      have hold' := hold.activatedResBorrow_constructor hlold trivial (hold.wellFormed hD hw)
+      have hold' := hold.activatedResBorrow_constructor hlold trivial (hold.wellFormedWF hD hw)
       exact .activatedResBorrowSkip rfl
         (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold' hlold hlnew hs)
   | activatedResLoanSkip he hs =>
       subst v
-      have hold' := hold.activatedResLoan_constructor hlold trivial (hold.wellFormed hD hw)
+      have hold' := hold.activatedResLoan_constructor hlold trivial (hold.wellFormedWF hD hw)
       exact .activatedResLoanSkip rfl
         (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.2.1 hv.2.2.1 hold' hlold hlnew hs)
   | virtualMutLoanSkip he hs
@@ -70,7 +70,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       have hbaseOld := hold.cml_constructor_base rfl hw hD hlold trivial
       have hbaseNew := hwhole.cml_constructor_base rfl hw hD hlnew trivial
-      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.2.1.toL
+      have hbase := hbaseNew.resBorrow_to_mutBorrow hD hw.2.2.2.1
         (BC.Value.ClosedIn.toLCv hw.2.2.2.1.closed) hβl hbaseOld
         (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)
       exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
@@ -78,7 +78,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
       subst v
       exact (((hs.mutLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.1).elim
-  | resLoan he hge hle hc hi hm hs =>
+  | resLoan he hge hle hc _ hi hm hs =>
       subst v
       exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht
@@ -129,7 +129,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | resBorrowRight he hc =>
           obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
           exact hc.activatedResBorrow_constructor (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨ht.unfoldStep.2.1, ht.unfoldStep.2.2.2, ht.unfoldStep.2.2.1⟩)
-            trivial (hc.wellFormed hD hw)
+            trivial (hc.wellFormedWF hD hw)
       | lit he htarget => cases htarget
       | var he htarget | mutBorrow he htarget | cyclicMutBorrow he htarget
       | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget

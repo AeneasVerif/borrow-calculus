@@ -53,7 +53,7 @@ theorem SourceConstructorRefines.reverse_subtype
               exact .inl hg.2.2
             · exact .inr (hg.mutBorrow hl)
           exact .mutBorrow (α := some a) (β := some a) rfl rfl (.refl rfl) (.refl rfl)
-            (hc.reverse_subtype hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hl.unfoldStep.2.2 hs' hguard)
+            (Value.WellFormed.mutBorrow_iff.mp hw).2.1 (hc.reverse_subtype hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hl.unfoldStep.2.2 hs' hguard)
   | shrBorrow a c =>
       cases a with
       | none => exact (he (h.eq_of_opaque trivial)).elim
@@ -111,7 +111,7 @@ theorem SourceConstructorRefines.reverse_subtype
                     (LftLiveOptV_free.mp hl.unfoldStep.1)
                     (fun hd => hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.2.1))
                 exact .resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl
-                  (.refl rfl) (.refl rfl) (.refl rfl)
+                  (.refl rfl) (.refl rfl) (.refl rfl) (Value.WellFormed.resLoan_iff.mp hw).2.2.1
                   (hc.reverse_subtype hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
                     hl.unfoldStep.2.2.2.1 hcurrent (.inr (hg.resLoan_current (β := some _) hl)))
                   (.refl rfl)
@@ -132,6 +132,7 @@ theorem SourceConstructorRefines.reverse_subtype
                 .inl hlegacy⟩
             · exact ⟨hp.project_coherent_view hw hl hg hn, .inr (hg.mono (hp.toShared hw))⟩
           exact .resLoan (β := none) (β' := none) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+            (Value.WellFormed.resLoan_iff.mp hw).2.2.1
             (.refl rfl) (hc.reverse_subtype hD hfw hl.unfoldStep.2.2.2.2 hchild.1 hchild.2)
   | resBorrow a p b f =>
       cases b with
@@ -159,7 +160,7 @@ theorem SourceConstructorRefines.reverse_subtype
           exact .resBorrow (α := a₀) (α' := a₀) (β := some b) (β' := some b) rfl rfl (.refl rfl)
             (.refl rfl)
             (hc.reverse_subtype hD (Value.WellFormed.resBorrow_iff.mp hw).2.1 hl.unfoldStep.2.2.1 hs' hguard)
-            (.refl rfl)
+            (.refl rfl) (Value.WellFormed.resBorrow_iff.mp hw).2.2.1
   | tuple vs =>
       obtain ⟨ws, rfl, hlen, hfields⟩ := h.tuple_inv
       obtain ⟨vs', heq, hlen', hsubs⟩ := hs.tuple_source (by intros; simp) (by intros; simp) (by intros; simp)
@@ -177,8 +178,9 @@ theorem SourceConstructorRefines.reverse_subtype
         (Values.AllValidLifetimes.getElem hl.unfoldStep i hi) (hsubs i hi) hguard
   | cons T n args vs =>
       obtain ⟨ws, rfl, hlen, hfields⟩ := h.cons_inv
-      obtain ⟨_, _, hargs, hsubs⟩ := hs.cons_components hD hw.toL hw.closed
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen ?_
+      obtain ⟨_, _, hargs, hsubs⟩ := hs.cons_components hD hw
+      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+        (fun j hj => (Value.WellFormed.cons_iff.mp hw).1 _ (List.getElem_mem hj)) hlen ?_
       intro i hi
       have hi' : i < ws.length := by omega
       have hguard : ConstructorRefines D vs[i] ws[i] ∨ AccessCoherent D Δ Γ vs[i] := by
@@ -196,18 +198,24 @@ theorem SourceConstructorRefines.reverse_subtype
       · subst new
         simp only [map_toFree?_map_ofOpt] at hlen hfields
         obtain ⟨_, Td', hT', hone, hn0, hargs, hsubs⟩ :=
-          hs.folded_cons_components hD hw.toL hw.closed
+          hs.folded_cons_components hD hw
         cases hT.unique hT'
         subst n
         have hα : as.length = Td.lifetimes.length := by
-          obtain ⟨⟨Td', hT', hα, hτ⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hw
+          obtain ⟨⟨Td', hT', hα, hτ, -⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hw
           cases hT.unique hT'
           simpa only [List.length_map] using hα.symm
+        obtain ⟨⟨Td'', hT'', -, -, hcallA⟩, hwargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+        cases hT.unique hT''
         have hnorm : SharedSubtype D Δ Γ (.adt T (as.map LftVar.ofOpt) args)
             (.cons T 0 args (Td.fieldTypes 0 as args)) :=
-          .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+          .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) hcallA
+            (fun j hj => hwargs _ (List.getElem_mem hj)) (fun j hj => hwargs _ (List.getElem_mem hj))
+            rfl rfl (fun _ _ => .refl rfl)
         have hnormLive := ((ConstructorRefines.fold (c := 0) hT (by omega)).initial_support hD hw).1 Γ hl
-        refine .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl hlen ?_
+        refine .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) hcallA
+          (fun j hj => hwargs _ (List.getElem_mem hj)) (fun j hj => hwargs _ (List.getElem_mem hj))
+          rfl hlen ?_
         intro i hi
         have hi' : i < fields.length := by omega
         have hguard : ConstructorRefines D (Td.fieldTypes 0 as args)[i] fields[i] ∨

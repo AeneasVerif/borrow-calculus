@@ -35,7 +35,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
-        ``BC.EvalOp, ``BC.Value.CallableAt, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.EvalOp, ``BC.Value.Callable, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,

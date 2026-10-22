@@ -9,11 +9,15 @@ public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.SubtypingBase
 public import BorrowCheck.BC.Proofs.Rename
 public import BorrowCheck.BC.Proofs.SubtypingRename
+public import BorrowCheck.BC.Proofs.LftMorph
+public import BorrowCheck.BC.Proofs.SubtypingCollapse
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.DeclWellFormed
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
+public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.SigRename
@@ -31,10 +35,12 @@ public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.DeepTF.SubstEmpty
+public import BorrowCheck.BC.Proofs.DeepTF.Collapse
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.MoveTransport
 public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
+public import BorrowCheck.BC.Proofs.StrongEnd.EndLayout
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.SnapErase
@@ -44,11 +50,15 @@ public import BorrowCheck.BC.Proofs.ExpandGraph
 public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.HR.Closing
+public import BorrowCheck.BC.Proofs.HR.ClosingFill
 public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.Equivariance
+public import BorrowCheck.BC.Proofs.CallableShape
+public import BorrowCheck.BC.Proofs.CallableShapeSubst
+public import BorrowCheck.BC.Proofs.WellFormedCS
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 
 @[expose] public section

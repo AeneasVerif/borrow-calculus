@@ -19,9 +19,9 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
     {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ target : BC.Value}
     (hdead : BC.LftDead Ξ α)
-    (h : BC.Value.EndLifetimes D Ξ
+    (h : BC.Value.EndLifetimes D Δ Ξ
       (.shrBorrow α τ) target) :
-    BC.Value.EndLifetimes D Ξ
+    BC.Value.EndLifetimes D Δ Ξ
       (.shrBorrow none τ) target := by
   cases h with
   | shrBorrowDead hsource htarget hmem' hinner =>
@@ -37,10 +37,10 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
 
 private theorem BC.Value.EndLifetimes.conditional_inv
     {Ξ : BC.LftCtx} {s : SymbolId} {left right target : BC.Value}
-    (h : BC.Value.EndLifetimes D Ξ (.ifThenElse s left right) target) :
+    (h : BC.Value.EndLifetimes D Δ Ξ (.ifThenElse s left right) target) :
     ∃ left' right', target = .ifThenElse s left' right' ∧
-      BC.Value.EndLifetimes D Ξ left left' ∧
-      BC.Value.EndLifetimes D Ξ right right' := by
+      BC.Value.EndLifetimes D Δ Ξ left left' ∧
+      BC.Value.EndLifetimes D Δ Ξ right right' := by
   cases h with
   | ifThenElse hs ht hl hr =>
       cases hs
@@ -58,8 +58,8 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : v.AllValidLifetimes Γ)
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
-    (hend : v.toBC.EndLifetimes D (Γ.killSet Alpha) target) :
-    (v.endHardShrBorrows (Γ.killSet Alpha)).toBC.EndLifetimes D (Γ.killSet Alpha) target := by
+    (hend : v.toBC.EndLifetimes D Δ.toBC (Γ.killSet Alpha) target) :
+    (v.endHardShrBorrows (Γ.killSet Alpha)).toBC.EndLifetimes D Δ.toBC (Γ.killSet Alpha) target := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v target Α with
   | h n ih =>
@@ -133,7 +133,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   simpa using hiSource
                 omega
               have hcomponent :
-                  BC.Value.EndLifetimes D (Γ.killSet Alpha)
+                  BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
                     vs[i].toBC
                     (targetTypes.get ⟨i, hiTarget⟩) := by
                 convert hcomponents i (by simpa using hiSource) using 1
@@ -154,7 +154,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         exact hend
     | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
         have hend' :
-            BC.Value.EndLifetimes D (Γ.killSet Alpha)
+            BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
               (.mutBorrow α τ_p current.toBC) target := by
           simpa only [Value.toBC] using hend
         obtain ⟨targetPromise, targetCurrent, rfl,
@@ -177,7 +177,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | fakeMutLoan α current =>
         have hend' :
-            BC.Value.EndLifetimes D (Γ.killSet Alpha)
+            BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
               (.mutLoan α current.toBC) target := by
           simpa only [Value.toBC] using hend
         obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
@@ -202,7 +202,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                BC derivation is the payload's verbatim and the index is
                unchanged. -/
             have hend' :
-                BC.Value.EndLifetimes D (Γ.killSet Alpha) current.toBC target := by
+                BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha) current.toBC target := by
               simpa only [Value.toBC] using hend
             have hendCurrent' :=
               ih (sizeOf current) (by
@@ -212,7 +212,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
               hendCurrent'
         | true =>
             have hend' :
-                BC.Value.EndLifetimes D (Γ.killSet Alpha)
+                BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
                   (.shrLoan α current.toBC) target := by
               simpa only [Value.toBC] using hend
             obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
@@ -235,7 +235,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=
             .leDead (hdead α₀ hα₀) hwf.1
           have hend' :
-              BC.Value.EndLifetimes D (Γ.killSet Alpha)
+              BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
                 (.shrBorrow α τ) target := by
             simpa only [Value.toBC] using hend
           simpa [Value.endHardShrBorrows, hα₀, Value.toBC] using
@@ -277,7 +277,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             | some lfts => simpa [Value.endHardShrBorrows, Value.toBC] using hend
         | true =>
             cases hend with
-            | cons hsource htarget hlenτ hcomponentsτ hlenυ
+            | cons hsource htarget hlenτ hcomponentsτ hwτ hlenυ
                 hcomponentsυ =>
                 rename_i targetTypes targetFields
                 simp only [Value.toBC] at hsource
@@ -287,7 +287,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   Values.endHardShrBorrows_eq_map]
                 simp only [Value.toBC]
                 refine BC.Value.EndLifetimes.cons rfl rfl hlenτ
-                  hcomponentsτ (by simpa using hlenυ)
+                  hcomponentsτ hwτ (by simpa using hlenυ)
                   (fun k hk => ?_)
                 have hkSource : k < vs.length := by simpa using hk
                 have hcomponent :=
@@ -308,8 +308,8 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
       (∀ p ∈ bl, p.2.AllValidLifetimes Γ) →
       (∀ p ∈ bl, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead) →
       ∀ targets : List (String × BC.Value),
-        BC.Env.EndLifetimes D (Γ.killSet Alpha) ⟨bindingsToBC bl⟩ ⟨targets⟩ →
-        BC.Env.EndLifetimes D (Γ.killSet Alpha)
+        BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) ⟨bindingsToBC bl⟩ ⟨targets⟩ →
+        BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
           ⟨bindingsToBC
             (bl.map (fun p => (p.1, p.2.endHardShrBorrows (Γ.killSet Alpha))))⟩
           ⟨targets⟩ := by
@@ -353,8 +353,8 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
     (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) allowDead)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
-    BC.Env.EndLifetimes D (Γ.killSet Alpha)
+    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC target) :
+    BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC target := by
   cases target with
   | mk targets =>

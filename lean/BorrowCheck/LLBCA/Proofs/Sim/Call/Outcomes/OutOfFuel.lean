@@ -15,6 +15,8 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      BC.Value.Callable D Δ.toBC τ_j ∧ BC.Value.AllLiveLifetimes Γ τ_j)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
@@ -30,7 +32,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := ops.length) (Ωs := Ωs) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
+    rfl rfl hdecl hlenα hlenτ hwargs hcall rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk x τ hget
     exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
@@ -51,6 +53,8 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      BC.Value.Callable D Δ.toBC τ_j ∧ BC.Value.AllLiveLifetimes Γ τ_j)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
@@ -67,7 +71,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   let Ω_c := FunDecl.envCall f_d σ υs
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
-    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs hcall rfl hlenops hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)

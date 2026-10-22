@@ -7,9 +7,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
 namespace BorrowCheck.LLBCA
 
-theorem EnvEqModComp.lookup {D : BC.DeclCtx} {Ω Ω' : Env}
-    (h : EnvEqModComp D Ω Ω') (i : Nat) :
-    Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i) := by
+theorem EnvEqModComp.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
+    (h : EnvEqModComp D Δ Ω Ω') (i : Nat) :
+    Option.Rel (EqModComp D Δ) (Ω.lookup i) (Ω'.lookup i) := by
   induction h generalizing i with
   | empty hΩ hΩ' =>
       subst hΩ; subst hΩ'
@@ -28,10 +28,10 @@ theorem EnvEqModComp.lookup {D : BC.DeclCtx} {Ω Ω' : Env}
           simpa only [Env.lookup, Env.bindings, List.filterMap_cons,
             List.getElem?_cons_succ] using ih i
 
-theorem EnvRead.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
-    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i))
+theorem EnvRead.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
+    (hR : ∀ i, Option.Rel (EqModComp D Δ) (Ω.lookup i) (Ω'.lookup i))
     {π : Path} {v : Value} (hr : EnvRead Ω π v) :
-    ∃ w, EnvRead Ω' π w ∧ EqModComp D v w := by
+    ∃ w, EnvRead Ω' π w ∧ EqModComp D Δ v w := by
   cases hr with
   | base hl hr =>
       have h := hR π.pos
@@ -45,10 +45,10 @@ theorem EnvRead.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
               obtain ⟨u, hu, hrel⟩ := hs.read hr
               exact ⟨u, .base hl' hu, hrel⟩
 
-theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
-    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i))
+theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
+    (hR : ∀ i, Option.Rel (EqModComp D Δ) (Ω.lookup i) (Ω'.lookup i))
     {π : Path} {w : Value} (hr : EnvRead Ω' π w) :
-    ∃ v, EnvRead Ω π v ∧ EqModComp D v w := by
+    ∃ v, EnvRead Ω π v ∧ EqModComp D Δ v w := by
   cases hr with
   | base hl hr =>
       have h := hR π.pos
@@ -74,37 +74,37 @@ def Value.cyclicSet? : Value → Option BC.LftSet
     This is what the weak simulation invariant needs: `Env.ClosedCycles` and
     `Env.WeakWellFormed` pair a cyclic loan with its cyclic borrow *at the same
     stored set*, so a refinement must not move the two sets apart. -/
-theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
-    (h : EqModComp D v w) : v.cyclicSet? = w.cyclicSet? := by
+theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {v w : Value}
+    (h : EqModComp D Δ v w) : v.cyclicSet? = w.cyclicSet? := by
   cases h with
   | lit hv hw => subst hv; subst hw; rfl
   | var hv _ hw => subst hv; subst hw; rfl
   | tuple hv _ hw => subst hv; subst hw; rfl
   | box hv _ hw => subst hv; subst hw; rfl
-  | mutLoan hv _ _ hw => subst hv; subst hw; rfl
-  | mutBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadMutBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | cyclicMutLoan hv _ _ hw => subst hv; subst hw; rfl
-  | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
-  | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
+  | mutLoan hv _ _ _ _ hw => subst hv; subst hw; rfl
+  | mutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
+  | deadMutBorrow hv _ _ _ _ hw => subst hv; subst hw; rfl
+  | cyclicMutLoan hv _ _ _ _ hw => subst hv; subst hw; rfl
+  | cyclicMutBorrow hv _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | virtualMutLoan hv _ _ _ _ _ hw => subst hv; subst hw; rfl
   | fakeMutLoan hv _ hw => subst hv; subst hw; rfl
-  | fnPtr hv _ hw => subst hv; subst hw; rfl
+  | fnPtr hv _ _ hw => subst hv; subst hw; rfl
   | shrLoan hv _ hw => subst hv; subst hw; rfl
-  | shrBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadShrBorrow hv _ hw => subst hv; subst hw; rfl
+  | shrBorrow hv _ _ _ _ hw => subst hv; subst hw; rfl
+  | deadShrBorrow hv _ _ hw => subst hv; subst hw; rfl
   | resBorrow hv hw => subst hv; subst hw; rfl
   | activatedResBorrow hv hw => subst hv; subst hw; rfl
   | cyclicResBorrow hv hw => subst hv; subst hw; rfl
   | resLoan hv hw => subst hv; subst hw; rfl
   | activatedResLoan hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
-  | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
-  | bot hv _ _ hw => subst hv; subst hw; rfl
+  | adt hv _ _ _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | bot hv _ _ _ hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 
 theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)
-    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
+    (hR : ∀ i, Option.Rel (EqModComp D Δ) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.WeakWellFormed D Δ Γ := by
   refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
@@ -179,9 +179,9 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain rfl : Ab = Al := by simpa only [Value.cyclicSet?, Option.some.injEq] using hAb
     exact hf.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hf')
 
-theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
+theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     (hs : Ω.ClosedCycles)
-    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
+    (hR : ∀ i, Option.Rel (EqModComp D Δ) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.ClosedCycles := by
   constructor
   · intro π vis ℓ Α_c α tf ts hr
@@ -208,12 +208,12 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     exact ⟨π_l, vis, β_l, f_l', ts_l', c', hl', hpre⟩
 
 theorem EnvEqModComp.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : EnvEqModComp D Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
+    {Ω Ω' : Env} (h : EnvEqModComp D Δ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     Ω'.WeakWellFormed D Δ Γ :=
   hs.raw_repr h.lookup
 
-theorem EnvEqModComp.closedCycles {D : BC.DeclCtx} {Ω Ω' : Env}
-    (h : EnvEqModComp D Ω Ω') (hs : Ω.ClosedCycles) : Ω'.ClosedCycles :=
+theorem EnvEqModComp.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
+    (h : EnvEqModComp D Δ Ω Ω') (hs : Ω.ClosedCycles) : Ω'.ClosedCycles :=
   hs.raw_repr h.lookup
 
 end BorrowCheck.LLBCA

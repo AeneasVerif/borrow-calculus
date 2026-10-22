@@ -547,7 +547,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (Value.adt T n? true αs τs υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
+          obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hcallADT, hmatch⟩, hwfυs, hwfa⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ Α := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -556,7 +556,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
-          refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, ?_⟩,
+          refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hcallADT, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf', hwfa⟩
           obtain ⟨hnlt, hrest⟩ := hmatch
           refine ⟨hnlt, fun τf hτf => ?_⟩
@@ -1626,7 +1626,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {v : Value} {i : Nat} {Pi : PathElems} {τ_v τ_h : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hto : v.toBC = τ_v)
-    (hcompat : BC.Compat D τ_h τ_v)
+    (hcompat : BC.Compat D τ_h τ_v) (hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ v) :
@@ -1660,15 +1660,6 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          /- Compatibility only relates free lifetimes, so the annotation is as
-             closed as the moved value's view. -/
-          have hclτ_h : τ_h.Closed := (BC.Compat.closed_iff hwf.declsWf hcompat).mpr
-            (by rw [← hto]; exact (hwfMoved.weak hwf.declsWf).toBC_closed)
-          have hwfτ_hL : BC.Value.WellFormedL D Δ.toBC τ_h :=
-            (BC.Compat.wellFormedL_iff hwf.declsWf hcompat hclτ_h).mpr
-              (hto ▸ hwfMoved.toBC)
-          have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
-            BC.Value.WellFormed.iff_closed_L.mpr ⟨hclτ_h, hwfτ_hL⟩
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by

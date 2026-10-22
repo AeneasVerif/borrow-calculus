@@ -213,7 +213,7 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     Env.WellFormed D Δ Γ Ω true where
   declsWf := h.declsWf
   tyVarsWf := h.tyVarsWf
-  bindingsWf := fun p hp => (h.bindingsWf p hp).mono_allowDead
+  bindingsWf := fun p hp => (h.bindingsWf p hp).mono_allowDead h.declsWf
   mlToMb := h.mlToMb
   mbToMl := h.mbToMl
   cmlToCmb := h.cmlToCmb
@@ -240,7 +240,7 @@ private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ 
     {Γ : LftCtx} {Ω : Env}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {π : Path} {v : Value} {τ : BC.Value}
-    (hread : EnvRead Ω π (.bot (some v) τ)) :
+    (hread : EnvRead Ω π (.bot (some v) τ)) (hD : D.WellFormed := by assumption) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v := by
   cases hread with
   | base hlook hr =>
@@ -254,7 +254,7 @@ private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : T
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v :=
-  Env.virtualBottomForgettable_of_bindingsWf h.bindingsWf hread
+  Env.virtualBottomForgettable_of_bindingsWf h.bindingsWf hread h.declsWf
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
@@ -266,10 +266,10 @@ private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
-      Read v P (.virtualMutLoan α₀ α w τ_f τs) →
+      Read v P (.virtualMutLoan α₀ α w τ_f τs) → D.WellFormed →
       BC.LftLe Γ (some α₀) (some α) ∧
         ∃ Α' : BC.LftSet, subtypeSequence D Δ Γ Α' τ_f τs := by
-  intro P α₀ α w τ_f τs hread
+  intro P α₀ α w τ_f τs hread hD
   obtain ⟨Α', htarget⟩ := hwf.read hread
   exact ⟨htarget.2.1, Α', htarget.2.2.2.1⟩
 
@@ -277,7 +277,7 @@ private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α)
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
+    (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) (hD : D.WellFormed) :
     ∃ Α' : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α' w τ_f := by
   obtain ⟨Α', htarget⟩ := hwf.read hread
   exact ⟨Α', htarget.2.2.1⟩
@@ -293,7 +293,7 @@ private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.vmlLinked hinner
+      exact hroot.vmlLinked hinner hwf.declsWf
 
 private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
@@ -305,7 +305,7 @@ private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.vmlTyped hinner
+      exact hroot.vmlTyped hinner hwf.declsWf
 
 /-! ### UNICITY, derived per-kind forms
 
@@ -756,7 +756,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   outerFrozen : Env.OuterFramesFrozen Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω' Ω'_r
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable. -/
@@ -779,7 +779,7 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.read hinner
+      exact hroot.read hinner hwf.declsWf
 
 theorem Env.WellFormed.crlCurrentForgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
@@ -800,7 +800,7 @@ theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVar
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.read hinner
+      exact hroot.read hinner hwf.declsWf
 
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
@@ -811,7 +811,7 @@ theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
-      exact hroot.read hinner
+      exact hroot.read hinner hwf.declsWf
 
 theorem Env.AllValidLifetimes.read
     {Γ : LftCtx} {Ω : Env}

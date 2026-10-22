@@ -626,7 +626,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc _ hw =>
       intro Ω_l h hs hEnv
       subst hop
       exact move_transfer h hEnv hp hm hc hw
@@ -717,7 +717,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc _ hw =>
       intro Ω_l h hEnv
       subst hop
       exact weak_move_transfer h hEnv hp hm hc hw

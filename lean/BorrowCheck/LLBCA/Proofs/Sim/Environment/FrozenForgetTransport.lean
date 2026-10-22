@@ -20,7 +20,7 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
       BC.SharedSubtype D Δ Γ_f a' b' := by
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
-  exact h.endLifetimesRec hD hm.endCtx hwa.toL
+  exact h.endLifetimesRec hD hm.endCtx hwa.toL hwa.toCS
     (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
     (BC.Value.WellFormed.closed _ hwa)
     (BC.Value.WellFormed.closed _ hwb)
@@ -36,7 +36,7 @@ theorem subtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
       BC.Subtype D Δ Γ_f (Α.image Ξ.endLft) a' b' := by
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
-  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa.toL
+  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa.toL hwa.toCS
     (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
     (BC.Value.WellFormed.closed _ hwa)
     (BC.Value.WellFormed.closed _ hwb)
@@ -61,11 +61,12 @@ theorem sharedSubtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     ∀ {a' b' : BC.Value}, a.WellFormedL D Δ → b.WellFormedL D Δ →
       a'.WellFormedL D Δ → b'.WellFormedL D Δ →
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' → a.Closed → b.Closed → a'.Closed → b'.Closed →
+      a.WellFormedCS D Δ → a'.WellFormedCS D Δ → b'.WellFormedCS D Δ →
       BC.SharedSubtype D Δ Γ_f a' b' := by
-  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb'
-  exact h.endLifetimesRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hD hwa hwa' hra hca hca')
-    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') hca hcb
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb' hcsa hcsa' hcsb'
+  exact h.endLifetimesRec hD hm.endCtx hwa hcsa
+    (killRel_endLifetimesRec hD hwa hwa' hra hca hca' hcsa')
+    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb' hcsb') hca hcb
 
 /-- `subtype_morphism` under structural well-formedness only. -/
 theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -75,11 +76,12 @@ theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     ∀ {a' b' : BC.Value}, a.WellFormedL D Δ → b.WellFormedL D Δ →
       a'.WellFormedL D Δ → b'.WellFormedL D Δ →
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' → a.Closed → b.Closed → a'.Closed → b'.Closed →
+      a.WellFormedCS D Δ → a'.WellFormedCS D Δ → b'.WellFormedCS D Δ →
       BC.Subtype D Δ Γ_f (Α.image Ξ.endLft) a' b' := by
-  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb'
-  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hD hwa hwa' hra hca hca')
-    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') hca hcb
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb' hcsa hcsa' hcsb'
+  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa hcsa
+    (killRel_endLifetimesRec hD hwa hwa' hra hca hca' hcsa')
+    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb' hcsb') hca hcb
 
 /-- `forgettable_morphism` under structural well-formedness only. -/
 theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -87,11 +89,11 @@ theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     {inside : Bool} {τ : BC.Value} (h : BC.Forgettable D Δ Γ Α inside τ) :
     ∀ Γ_f, LftMorphism (killOptFree Ξ) Γ Γ_f →
     ∀ {σ : BC.Value}, τ.WellFormedL D Δ → σ.WellFormedL D Δ →
-      BC.KillRel Ξ τ σ → τ.Closed → σ.Closed →
+      BC.KillRel Ξ τ σ → τ.Closed → σ.Closed → τ.WellFormedCS D Δ → σ.WellFormedCS D Δ →
       BC.Forgettable D Δ Γ_f (Α.image Ξ.endLft) inside σ := by
-  intro Γ_f hm σ hwτ hwσ hr hcτ hcσ
-  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwτ
-    (killRel_endLifetimesRec hD hwτ hwσ hr hcτ hcσ) hcτ
+  intro Γ_f hm σ hwτ hwσ hr hcτ hcσ hcsτ hcsσ
+  exact h.endLifetimesCtx_imageRec hD hm.endCtx hwτ hcsτ
+    (killRel_endLifetimesRec hD hwτ hwσ hr hcτ hcσ hcsσ) hcτ
 
 /-- The free lifetimes of a type whose inspected lifetimes are frozen are frozen. -/
 theorem _root_.BorrowCheck.BC.Value.AllFrozen.lifetimes_frozen {Γ : BC.LftCtx} {τ : BC.Value}

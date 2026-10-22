@@ -94,7 +94,8 @@ theorem EnvRead.sharedCore_facts
     (hr : EnvRead Ω pre v) :
     (v.sharedCore D).WellFormedL D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
       BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D) := by
-  have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hD := hwf.declsWf
+  have hw := Env.wellFormed_read_at hwf.bindingsWf hr hD
   have hc := v.sharedCore_shared D Δ Γ hw
   exact ⟨hc.wellFormed hwf.declsWf hw, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),
     hwf.accessCoherent hacyc hr hc⟩
@@ -103,7 +104,7 @@ theorem EnvRead.sharedCore_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v) :
     (v.sharedCore D).Closed :=
-  ((Env.wellFormed_read_at hwf.bindingsWf hr).weak hwf.declsWf).sharedCore_closed
+  ((Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).weak hwf.declsWf).sharedCore_closed
 
 theorem PlaceEval.sharedCorePrefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -158,7 +159,7 @@ theorem PlaceEval.sharedCorePrefix
   | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ Α_c α β τ_p_0 τ_p τ_bc_0 τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
       subst hv
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
+      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread hwf.declsWf
       have hb := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hborrow List.mem_cons_self
       obtain ⟨hcw, hcl, hcc⟩ := hread.sharedCore_facts hwf hacyc
       simp only [Value.sharedCore]
@@ -185,7 +186,7 @@ private theorem EnvRead.sharedCore_sourceDepth
     (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ Γ v τ)
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
     (v.sharedCore D).sourceDepth = some n :=
-  hs.sharedCore_sourceDepth hwf.declsWf v (Env.wellFormed_read_at hwf.bindingsWf hr)
+  hs.sharedCore_sourceDepth hwf.declsWf v (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
     (hwf.allLive_of_envRead hr) (hr.sharedCore_facts hwf hacyc).2.2 htl hd
 
 /-- Shared views move forward along a zero-projection continuation whose
@@ -221,37 +222,37 @@ theorem PlaceEval.sharedCore_observation_forward
   | derefShrBorrow hv hl hk hp ih => cases hP
   | enterSharedLoan hv hk hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterVirtualMutLoan hv hk hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterFakeMutLoan hv hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterVirtualBottom hv hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterActivatedResLoan hv hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
   | enterActivatedResBorrow hv hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hD rfl hw) htbase (hs.coreChild_skip hD rfl hw)
         (by simpa only [Value.sharedCore] using hout)
@@ -270,9 +271,9 @@ theorem PlaceEval.sharedCore_observation_forward
       omega
   | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ Α_c α β τ_p_0 τ_p τ_bc_0 τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
       subst hv
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
+      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread hwf.declsWf
       have hb := hwf.toWellFormed.cml_payload_view hD hr hborrow List.mem_cons_self
       have forward : ∀ {σ : BC.Value},
           SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) σ →

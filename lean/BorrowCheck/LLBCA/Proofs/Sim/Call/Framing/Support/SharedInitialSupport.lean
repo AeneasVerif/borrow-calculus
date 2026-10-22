@@ -28,17 +28,17 @@ theorem prepare_initial_access_supported
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   obtain ⟨π_l, vis, β, v_l, hloan, hle, hv⟩ := hwf.sbToSl hr
   have hr_p := hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))
   have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
     hwf.accessCoherent hinv.borrowDepAcyclic hr_p hv
   have hall := hwf.allLive_of_envRead hr
   obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel⟩ :=
-    hw.2.1.initial_access hwf.declsWf hw.2.2.1.toL (hw.2.2.1.closed _) hall.2.1 hco
+    hw.2.1.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco
       hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans hwf.declsWf
-    (Env.wellFormed_read_at hwf.bindingsWf hr_p) hv he
+    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) hv he
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread
     obtain ⟨hR, heq⟩ := hread.shrBorrow_eq

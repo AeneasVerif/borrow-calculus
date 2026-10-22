@@ -8,45 +8,31 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.BC
 
-private theorem InitialLoanPath.wellFormedV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v w : Value} (h : InitialLoanPath Γ v w) (hw : v.WellFormedV D Δ) : w.WellFormedV D Δ := by
-  induction h with
-  | refl he => subst he; exact hw
-  | mutLoan he hd hi ih =>
-      subst he
-      exact ih (Value.WellFormedV.mutLoan_iff.mp hw).1
-  | shrLoan he hi ih =>
-      subst he
-      exact ih (Value.WellFormedV.shrLoan_iff.mp hw).1
-  | resLoan he hd hi ih =>
-      subst he
-      exact ih (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1
-
 /-- Constructor information can be projected through an actual initial loan
     path when the projected source already supports the old annotation. -/
 theorem ConstructorRefines.project_loan_pathRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {initial target source projected : Value}
     (h : ConstructorRefines D initial target) (hD : D.WellFormed)
-    (hi : initial.WellFormedV D Δ) (hli : initial.AllValidLifetimes Γ)
-    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormedV D Δ)
+    (hi : initial.WellFormed D Δ) (hli : initial.AllValidLifetimes Γ)
+    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormed D Δ)
     (hold : SharedSubtype D Δ Γ projected initial)
     (hnew : SharedSubtype D Δ Γ source target) :
     SharedSubtype D Δ Γ projected target := by
-  have hl := (h.initial_supportRec hD hi).1 Γ hli
-  have ht := (hnew.wellFormedL_iff hD).mp hw.toL
+  have hl := (h.initial_supportRec hD hi.toV).1 Γ hli
+  have ht := hnew.wf_fwd hD hw
   unfold ConstructorRefines at h
   split at h
   case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
-      exact hp.project_observationRec hw.toL hnew hl trivial
+      exact hp.project_observation hw hnew hl trivial
   case h_4 =>
-      have hc := h.project_loan_pathRec hD (Value.WellFormedV.mutLoan_iff.mp hi).1
+      have hc := h.project_loan_pathRec hD (Value.WellFormed.mutLoan_iff.mp hi).1
         hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
           (.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
       exact .mutLoanRight rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormedV.shrLoan_iff.mp hi).2
-      have hc := h.project_loan_pathRec hD (Value.WellFormedV.shrLoan_iff.mp hi).1
+      obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormed.shrLoan_iff.mp hi).2
+      have hc := h.project_loan_pathRec hD (Value.WellFormed.shrLoan_iff.mp hi).1
         hli.unfoldStep.2 hp hw (.transRule hold (.shrLoanLeft rfl rfl (.refl rfl)))
           (.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl)))
       exact .shrLoanRight rfl rfl hc
@@ -54,38 +40,40 @@ theorem ConstructorRefines.project_loan_pathRec
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       rename_i old α p c new
       obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed
-        (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.2.1
+        (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.2.1
       have hnewFuture : SharedSubtype D Δ Γ source new :=
         .transRule hnew ((InitialLoanPath.resLoan (α := α) (β := none) rfl .empty
-          (.refl rfl)).toSharedRec ht)
+          (.refl rfl)).toShared ht)
       rcases α with _ | α
       · have holdFuture : SharedSubtype D Δ Γ projected old :=
           .transRule hold ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
-            (.refl rfl)).toSharedRec hi.2)
-        have hc := h.project_loan_pathRec hD (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.1
+            (.refl rfl)).toShared hi)
+        have hc := h.project_loan_pathRec hD (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.1
           hli.unfoldStep.2.2.2.2 hp hw holdFuture hnewFuture
-        have hh := Value.WellFormedL.resLoan_iff.mp ht
+        have hh := Value.WellFormed.resLoan_iff.mp ht
         exact .transRule (.mutLoanRight (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ none)))
-          (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+          (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1)
+            hh.2.2.1 hh.2.2.2.1)
       · obtain ⟨f, hf, hfold, rebuild⟩ :=
-          hold.resLoan_initial_lensRec (hp.wellFormedL hw.toL) (LftLiveOptV_free.mp hli.unfoldStep.1)
-        have hc := h.project_loan_pathRec hD (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.1
+          hold.resLoan_initial_lens (hp.wellFormed hw) (Value.WellFormed.resLoan_iff.mp hi).2.2.1
+            (LftLiveOptV_free.mp hli.unfoldStep.1)
+        have hc := h.project_loan_pathRec hD (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.1
           hli.unfoldStep.2.2.2.2 (hp.trans hf) hw hfold hnewFuture
         exact rebuild new hc
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed
-        (Value.WellFormedV.resBorrow_iff.mp hi).2.2.2.1
-      obtain ⟨b, hb⟩ := LftVar.LC_nil_exists (Value.WellFormedV.resBorrow_iff.mp hi).2.2.2.2
+        (Value.WellFormed.resBorrow_iff.mp hi).2.2.2.1
+      obtain ⟨b, hb⟩ := LftVar.LC_nil_exists (Value.WellFormed.resBorrow_iff.mp hi).2.2.2.2
       cases b with
       | none => cases hb
       | some b =>
           cases hb
           obtain ⟨c, hc, hcurrent, rebuild⟩ :=
-            hold.resBorrow_initial_projectionRec (hp.wellFormedL hw.toL) (hp.wellFormedV hw).toLCv
+            hold.resBorrow_initial_projectionRec hD (hp.wellFormed hw) (hp.wellFormed hw).toV.toLCv
               (LftLiveOptV_free.mp hli.unfoldStep.2.1)
           obtain ⟨c', hc', hnewCurrent, rebuild'⟩ :=
-            hnew.resBorrow_initial_projectionRec hw.toL hw.toLCv (LftLiveOptV_free.mp hl.unfoldStep.2.1)
+            hnew.resBorrow_initial_projectionRec hD hw hw.toV.toLCv (LftLiveOptV_free.mp hl.unfoldStep.2.1)
           have he : c = c' := Option.some.inj
             (hc.symm.trans (hp.borrowCurrent_eq.symm.trans hc'))
           subst c'
@@ -108,7 +96,7 @@ theorem ConstructorRefines.project_loan_path
     (hold : SharedSubtype D Δ Γ projected initial)
     (hnew : SharedSubtype D Δ Γ source target) :
     SharedSubtype D Δ Γ projected target :=
-  h.project_loan_pathRec hD hi.toV hli hp hw.toV hold hnew
+  h.project_loan_pathRec hD hi hli hp hw hold hnew
 
 end BorrowCheck.BC
 

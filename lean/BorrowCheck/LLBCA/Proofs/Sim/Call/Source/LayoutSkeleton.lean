@@ -270,6 +270,213 @@ theorem BC.Value.LayoutEquivalent.allValid_iff {D : BorrowCheck.BC.DeclCtx} {v w
     v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ := by
   rw [BC.Value.allValid_skel v, BC.Value.allValid_skel w, BC.Value.LayoutEquivalent.skel_eq h]
 
+/-- Liveness only depends on the skeleton. -/
+theorem BC.Value.allLive_skel :
+    ∀ (τ : BC.Value) {Γ : BC.LftCtx},
+      τ.AllLiveLifetimes Γ ↔ (BC.Value.skel τ).AllLiveLifetimes Γ := by
+  have hlist : ∀ {τs : List BC.Value},
+      (∀ τ ∈ τs, ∀ {Γ : BC.LftCtx},
+        τ.AllLiveLifetimes Γ ↔ (BC.Value.skel τ).AllLiveLifetimes Γ) →
+      ∀ {Γ : BC.LftCtx}, (∀ τ ∈ τs, τ.AllLiveLifetimes Γ) ↔
+        ∀ τ ∈ τs.map BC.Value.skel, τ.AllLiveLifetimes Γ := by
+    intro τs ih Γ
+    constructor
+    · intro h τ' hτ'
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
+      exact (ih τ hτ).mp (h τ hτ)
+    · intro h τ hτ
+      exact (ih τ hτ).mpr (h _ (List.mem_map_of_mem hτ))
+  intro τ
+  induction τ using BorrowCheck.BC.Value.induct_open with
+  | lit | var | symbolic => intro Γ; simp only [BC.Value.skel]
+  | bot =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_bot, BC.Value.AllLiveLifetimes_bot]
+  | tuple τs ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_tuple, BC.Value.AllLiveLifetimes_tuple]
+      exact hlist ih
+  | mutBorrow α p c ihp ihc =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_mutBorrow, BC.Value.AllLiveLifetimes_mutBorrow]
+      exact and_congr Iff.rfl (and_congr ihp ihc)
+  | shrBorrow α p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_shrBorrow, BC.Value.AllLiveLifetimes_shrBorrow]
+      exact and_congr Iff.rfl ih
+  | mutLoan α p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_mutLoan, BC.Value.AllLiveLifetimes_mutLoan]
+      exact and_congr Iff.rfl ih
+  | shrLoan α p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_shrLoan, BC.Value.AllLiveLifetimes_shrLoan]
+      exact and_congr Iff.rfl ih
+  | resLoan α p c β f ihp ihc ihf =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_resLoan, BC.Value.AllLiveLifetimes_resLoan]
+      exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr ihp (and_congr ihc ihf)))
+  | resBorrow α p β f ihp ihf =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_resBorrow, BC.Value.AllLiveLifetimes_resBorrow]
+      exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr ihp ihf))
+  | box p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_box, BC.Value.AllLiveLifetimes_box]
+      exact ih
+  | adt T αs τs ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_adt, BC.Value.AllLiveLifetimes_adt]
+      exact and_congr Iff.rfl (hlist ih)
+  | cons T n τs υs _ ihυ =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_cons, BC.Value.AllLiveLifetimes_cons]
+      exact hlist ihυ
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllLiveLifetimes_ifThenElse, BC.Value.AllLiveLifetimes_ifThenElse]
+      exact and_congr ih₀ ih₁
+  | fnPtr n C τs τ _ _ ihopen =>
+      intro Γ
+      obtain ⟨βs, hβlen, hβnd, hβout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
+        (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).allLifetimes ∪
+          (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).allLifetimes) n
+      have hβ₁ : BorrowCheck.BC.Fresh n βs
+          (Γ.lifetimes ∪ (BorrowCheck.BC.Value.fnPtr n C τs τ).allLifetimes) :=
+        fresh_of_out hβlen hβnd fun x hx hX =>
+          hβout x hx (Finset.mem_union_left _ hX)
+      have hβ₂ : BorrowCheck.BC.Fresh n βs
+          (Γ.lifetimes ∪ (BC.Value.skel (BorrowCheck.BC.Value.fnPtr n C τs τ)).allLifetimes) :=
+        fresh_of_out hβlen hβnd fun x hx hX => by
+          rcases Finset.mem_union.mp hX with h | h
+          · exact hβout x hx (Finset.mem_union_left _ (Finset.mem_union_left _ h))
+          · exact hβout x hx (Finset.mem_union_right _ h)
+      obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
+      constructor
+      · intro h
+        obtain ⟨hC, hτs₁, hτ₁⟩ := BorrowCheck.BC.Value.AllLiveLifetimes.fnPtr_forall h hβ₁
+        simp only [BC.Value.skel] at hβ₂ ⊢
+        refine .fnPtr rfl hβ₂ hC (fun i hi => ?_) ?_
+        · have hi' : i < τs.length := by simpa using hi
+          rw [List.getElem_map, ← BC.Value.skel_openBody]
+          exact (ihτs _ (List.getElem_mem hi')).mp (hτs₁ _ (List.getElem_mem hi'))
+        · rw [← BC.Value.skel_openBody]
+          exact ihτ.mp hτ₁
+      · intro h
+        simp only [BC.Value.skel] at h hβ₂
+        obtain ⟨hC, hτs₁, hτ₁⟩ := BorrowCheck.BC.Value.AllLiveLifetimes.fnPtr_forall h hβ₂
+        refine .fnPtr rfl hβ₁ hC (fun i hi => ?_) ?_
+        · refine (ihτs _ (List.getElem_mem hi)).mpr ?_
+          rw [BC.Value.skel_openLft]
+          exact hτs₁ _ (List.mem_map_of_mem (List.getElem_mem hi))
+        · refine ihτ.mpr ?_
+          rw [BC.Value.skel_openLft]
+          exact hτ₁
+
+/-- Liveness is invariant under layout equivalence. -/
+theorem BC.Value.LayoutEquivalent.allLive_iff {D : BorrowCheck.BC.DeclCtx} {v w : BC.Value}
+    (h : BorrowCheck.BC.Value.LayoutEquivalent D v w) (Γ : BC.LftCtx) :
+    v.AllLiveLifetimes Γ ↔ w.AllLiveLifetimes Γ := by
+  rw [BC.Value.allLive_skel v, BC.Value.allLive_skel w, BC.Value.LayoutEquivalent.skel_eq h]
+
+/-- Liveness does not depend on symbol names. -/
+theorem BC.Value.allLive_substSymbols (ρ : SymbolId → SymbolId) :
+    ∀ (τ : BC.Value) {Γ : BC.LftCtx}, τ.AllLiveLifetimes Γ →
+      (τ.substSymbols ρ).AllLiveLifetimes Γ := by
+  intro τ
+  induction τ using BorrowCheck.BC.Value.induct_open with
+  | lit =>
+      intro _ _
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      exact .lit rfl
+  | var =>
+      intro _ _
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      exact .var rfl
+  | symbolic =>
+      intro _ _
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      exact .symbolic rfl
+  | bot =>
+      intro _ _
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      exact .bot rfl
+  | tuple τs ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_tuple] at h ⊢
+      intro τ' hτ'
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
+      exact ih τ hτ (h τ hτ)
+  | mutBorrow α p c ihp ihc =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_mutBorrow] at h ⊢
+      exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α p ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_shrBorrow] at h ⊢
+      exact ⟨h.1, ih h.2⟩
+  | mutLoan α p ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_mutLoan] at h ⊢
+      exact ⟨h.1, ih h.2⟩
+  | shrLoan α p ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_shrLoan] at h ⊢
+      exact ⟨h.1, ih h.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_resLoan] at h ⊢
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_resBorrow] at h ⊢
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+  | box p ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_box] at h ⊢
+      exact ih h
+  | adt T αs τs ih =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_adt] at h ⊢
+      refine ⟨h.1, fun τ' hτ' => ?_⟩
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
+      exact ih τ hτ (h.2 τ hτ)
+  | cons T n τs υs _ ihυ =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_cons] at h ⊢
+      intro υ' hυ'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihυ υ hυ (h υ hυ)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Γ h
+      simp only [BorrowCheck.BC.Value.substSymbols]
+      rw [BC.Value.AllLiveLifetimes_ifThenElse] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | fnPtr n C τs τ _ _ ihopen =>
+      intro Γ h
+      obtain ⟨βs, hfr, hC, hτs, hτ⟩ := BorrowCheck.BC.Value.AllLiveLifetimes_fnPtr.mp h
+      obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
+      have hfr' : BorrowCheck.BC.Fresh n βs
+          (Γ.lifetimes ∪ ((BorrowCheck.BC.Value.fnPtr n C τs τ).substSymbols ρ).allLifetimes) := by
+        rwa [BorrowCheck.BC.Value.allLifetimes_substSymbols]
+      simp only [BorrowCheck.BC.Value.substSymbols] at hfr' ⊢
+      refine .fnPtr rfl hfr' hC (fun i hi => ?_) ?_
+      · have hi' : i < τs.length := by simpa using hi
+        rw [List.getElem_map, ← BorrowCheck.BC.Value.substSymbols_openBody]
+        exact ihs _ (List.getElem_mem hi') (hτs _ (List.getElem_mem hi'))
+      · rw [← BorrowCheck.BC.Value.substSymbols_openBody]
+        exact ih hτ
+
 end BorrowCheck.LLBCA
 
 end

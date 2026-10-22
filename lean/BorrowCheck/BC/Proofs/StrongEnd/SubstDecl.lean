@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.BC.Proofs.EndCongr
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
+public import BorrowCheck.BC.Proofs.CallableShapeSubst
 
 @[expose] public section
 
@@ -22,6 +23,53 @@ lookup whose default is the empty lifetime, which `LftCtx.endLft` fixes. So
 ending an instantiated declared type can reach the instantiation of the ended
 arguments. Constructor layout arguments are compared
 by compatibility rather than semantically ended. -/
+
+/-- The side conditions on the *target* type arguments of an instantiation that make the
+    instantiated layout annotations well formed (proof-only): the annotations are well
+    formed in `Δ₁`, whose variables are binders of `T_d`, and the arguments at its
+    `Callable` variables are `callable`. -/
+structure AnnOk (D : DeclCtx) (T_d : TypeDecl) (Δ₁ Δ : TyVarCtx) (τs' : List Value) : Prop where
+  len : T_d.typeVars.length ≤ τs'.length
+  argsWF : ∀ v ∈ τs', v.WellFormed D Δ
+  vars : ∀ a ∈ Δ₁.names, a ∈ T_d.boundTypeVars ∨ a ∈ Δ.names
+  callable : ∀ a, TyVarCallable Δ₁ a → ((T_d.tyArg τs' a).getD (.var a)).Callable D Δ
+
+/-- A type well formed in `Δ₁`, instantiated at arguments satisfying `AnnOk`, is well
+    formed. -/
+theorem AnnOk.wfInst {D : DeclCtx} {T_d : TypeDecl} {Δ₁ Δ : TyVarCtx} {τs' : List Value}
+    (h : AnnOk D T_d Δ₁ Δ τs') (hD : D.WellFormed) {σ : Value} (hσ : σ.WellFormed D Δ₁)
+    (αs : List (Option Lifetime)) :
+    (σ.substDecl T_d (αs.map LftVar.ofOpt) τs').WellFormed D Δ :=
+  (Value.WellFormed.substTy_of hD h.len h.argsWF h.vars h.callable σ hσ).of_eraseFree hD
+    (Value.eraseFree_substDecl (fun v hv => (h.argsWF v hv).closed) σ _
+      (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα))
+
+/-- `AnnOk` from `SubstWfOkC`, at the `Callable`-annotated context of the declaration. -/
+theorem SubstWfOkC.annOk {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx} {τs τs' : List Value}
+    (hok : SubstWfOkC D T_d Δ τs τs') : AnnOk D T_d T_d.tyVarCtx Δ τs' :=
+  ⟨le_of_eq hok.len', hok.argsWF', fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha),
+    hok.callable'⟩
+
+/-- `AnnOk` at the `Callable`-annotated context of a declared type, from the positional
+    facts on its arguments. -/
+theorem AnnOk.of_positional {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {Δ : TyVarCtx} {τs' : List Value}
+    (hlen : T_d.typeVars.length = τs'.length) (hwf : ∀ v ∈ τs', v.WellFormed D Δ)
+    (hcall : ∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
+      τs'[j].Callable D Δ) :
+    AnnOk D T_d T_d.tyVarCtx Δ τs' := by
+  refine ⟨le_of_eq hlen, hwf, fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha),
+    fun a ha => ?_⟩
+  simp only [TyVarCallable, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
+  rcases ha with ⟨_, _, _, _, _, heq⟩ | ⟨_, _, _, heq⟩ | ⟨i, hi, hci, heq⟩
+  · exact absurd heq (by simp)
+  · exact absurd heq (by simp)
+  injection heq with hname
+  subst hname
+  have hlt : i < τs'.length := by omega
+  rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi, List.getElem?_eq_getElem hlt,
+    Option.getD_some]
+  exact hcall i hlt hci
 
 private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Γ : LftCtx}
     {αs : List (Option Lifetime)} {α : Lifetime} :
@@ -60,34 +108,36 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     components of function pointers. -/
 private theorem Value.substDecl_endLifetimesRec :
     ∀ τ : Value, ∀ {T_d : TypeDecl} {Γ : LftCtx},
-      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed →
+      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → ∀ {Δ₁ : TyVarCtx}, τ.WellFormed D Δ₁ →
       ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
-        SubstWfOk D T_d Δ τs τs' → (hlen : τs.length = τs'.length) →
-        (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
-        Value.EndLifetimes D Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+        SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
+        (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
+        Value.EndLifetimes D Δ Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
           (τ.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs') := by
   have hlist : ∀ vs : List Value,
       (∀ v ∈ vs, ∀ {T_d : TypeDecl} {Γ : LftCtx},
-        v.WellFormedL D T_d.boundTyVarCtx → v.Closed →
+        v.WellFormedL D T_d.boundTyVarCtx → v.Closed → ∀ {Δ₁ : TyVarCtx}, v.WellFormed D Δ₁ →
         ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
-          SubstWfOk D T_d Δ τs τs' → (hlen : τs.length = τs'.length) →
-          (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
-          Value.EndLifetimes D Γ (v.substDecl T_d (αs.map LftVar.ofOpt) τs)
+          SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
+          (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
+          Value.EndLifetimes D Δ Γ (v.substDecl T_d (αs.map LftVar.ofOpt) τs)
             (v.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs')) →
       ∀ {T_d : TypeDecl} {Γ : LftCtx},
       (∀ v ∈ vs, v.WellFormedL D T_d.boundTyVarCtx) → (∀ v ∈ vs, v.Closed) →
+      ∀ {Δ₁ : TyVarCtx}, (∀ v ∈ vs, v.WellFormed D Δ₁) →
       ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
-        SubstWfOk D T_d Δ τs τs' → (hlen : τs.length = τs'.length) →
-        (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
+        SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
+        (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
         ∀ i (hi : i < (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
-          Value.EndLifetimes D Γ (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[i]
+          Value.EndLifetimes D Δ Γ (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[i]
             ((vs.map (Value.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs'))[i]'(by
               simpa using hi)) := by
-    intro vs ih T_d Γ hwf hcl Δ αs τs τs' hok hlen hends i hi
+    intro vs ih T_d Γ hwf hcl Δ₁ hW Δ αs τs τs' hok hann hlen hends i hi
     simp only [List.getElem_map]
     exact ih _ (List.getElem_mem (by simpa using hi))
       (hwf _ (List.getElem_mem (by simpa using hi)))
-      (hcl _ (List.getElem_mem (by simpa using hi))) hok hlen hends
+      (hcl _ (List.getElem_mem (by simpa using hi)))
+      (hW _ (List.getElem_mem (by simpa using hi))) hok hann hlen hends
   have hargsCl : ∀ (αs : List (Option Lifetime)), ∀ α ∈ αs.map LftVar.ofOpt,
       LftVar.ClosedIn [] α := fun _ _ hα => LftVar.closed_of_mem_map_ofOpt hα
   have hcompat : ∀ {T_d : TypeDecl} {Δ : TyVarCtx} {αs αs' : List (Option Lifetime)}
@@ -105,49 +155,55 @@ private theorem Value.substDecl_endLifetimesRec :
   refine Value.induct_open ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
     ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cSymbolic =>
-      intro s l T_d Γ _ _ Δ αs τs τs' _ _ _
+      intro s l T_d Γ _ _ _ _ Δ αs τs τs' _ _ _ _
       simp only [Value.substDecl]
       exact .symbolic rfl rfl
   case cIfThenElse =>
-      intro s τ₀ τ₁ ih₀ ih₁ T_d Γ hw hc Δ αs τs τs' hok hlen hends
+      intro s τ₀ τ₁ ih₀ ih₁ T_d Γ hw hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       rw [Value.WellFormedL.ifThenElse_iff] at hw
+      rw [Value.WellFormed.ifThenElse_iff] at hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
-      exact .ifThenElse rfl rfl (ih₀ hw.2.1 hc.1 hok hlen hends) (ih₁ hw.2.2 hc.2 hok hlen hends)
+      exact .ifThenElse rfl rfl (ih₀ hw.2.1 hc.1 hW.2.1 hok hann hlen hends)
+        (ih₁ hw.2.2 hc.2 hW.2.2 hok hann hlen hends)
   case cResLoan =>
-      intro a _ _ b _ ihp ihc ihf T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a _ _ b _ ihp ihc ihf T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.resLoan_iff.mp hwf
+      have hW' := Value.WellFormed.resLoan_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       obtain ⟨b', rfl⟩ := hfree hc.2.2.2.1
       simp only [Value.substDecl, ← LftVar.monadLift_eq_ofOpt, TypeDecl.substLftVar_bind,
         TypeDecl.bind_lftArg_endLftArgs]
       exact .resLoan rfl rfl rfl rfl
-        (ihp hw.2.2.1 hc.2.1 hok hlen hends) (ihc hw.2.2.2.1 hc.2.2.1 hok hlen hends)
-        (ihf hw.2.2.2.2 hc.2.2.2.2 hok hlen hends)
+        (ihp hw.2.2.1 hc.2.1 hW'.2.2.1 hok hann hlen hends)
+        (ihc hw.2.2.2.1 hc.2.2.1 hW'.2.2.2.1 hok hann hlen hends)
+        (ihf hw.2.2.2.2 hc.2.2.2.2 hW'.2.2.2.2.1 hok hann hlen hends)
   case cResBorrow =>
-      intro a _ b _ ihp ihf T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a _ b _ ihp ihf T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.resBorrow_iff.mp hwf
+      have hW' := Value.WellFormed.resBorrow_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       obtain ⟨b', rfl⟩ := hfree hc.2.2.1
       simp only [Value.substDecl, ← LftVar.monadLift_eq_ofOpt, TypeDecl.substLftVar_bind,
         TypeDecl.bind_lftArg_endLftArgs]
-      exact .resBorrow rfl rfl rfl rfl (ihp hw.2.1 hc.2.1 hok hlen hends)
-        (ihf hw.2.2 hc.2.2.2 hok hlen hends)
+      exact .resBorrow rfl rfl rfl rfl (ihp hw.2.1 hc.2.1 hW'.2.1 hok hann hlen hends)
+        (ihf hw.2.2 hc.2.2.2 hW'.2.2.1 hok hann hlen hends)
   case cLit =>
-      intro _ T_d Γ _ _ Δ αs τs τs' _ _ _
+      intro _ T_d Γ _ _ _ _ Δ αs τs τs' _ _ _ _
       simp only [Value.substDecl]
       exact .lit rfl rfl
   case cBot =>
       -- `End-Bottom` accepts any compatible annotation, and the two
       -- instantiations of a well-formed closed declared type are compatible
-      intro τ_b _ T_d Γ hwf hc Δ αs τs τs' hok _ _
+      intro τ_b _ T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann _ _
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
       exact .bot rfl rfl (hcompat hok (Value.WellFormedL.bot_iff.mp hwf) hc)
+        (hann.wfInst hok.decls (Value.WellFormed.bot_iff.mp hW) _)
   case cVar =>
-      intro a T_d Γ _ _ Δ αs τs τs' _ hlen hends
+      intro a T_d Γ _ _ _ _ Δ αs τs τs' _ _ hlen hends
       simp only [Value.substDecl, TypeDecl.tyArg]
       split
       · rename_i j _
@@ -161,16 +217,17 @@ private theorem Value.substDecl_endLifetimesRec :
           exact .var rfl rfl
       · exact .var rfl rfl
   case cTuple =>
-      intro vs ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro vs ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
       exact .tuple rfl rfl (by simp)
-        (hlist vs ih (Value.WellFormedL.tuple_iff.mp hwf) (Values.LC_iff.mp hc) hok hlen hends)
+        (hlist vs ih (Value.WellFormedL.tuple_iff.mp hwf) (Values.LC_iff.mp hc)
+          (Value.WellFormed.tuple_iff.mp hW) hok hann hlen hends)
   case cFnPtr =>
-    intro n C υs υ _ _ ihopen T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+    intro n C υs υ _ _ ihopen T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
     have hD := hok.decls
-    have hwfP : (Value.fnPtr n C υs υ).WellFormed D T_d.boundTyVarCtx :=
-      Value.WellFormed.iff_closed_L.mpr ⟨hc, hwf⟩
+    have hwfP : (Value.fnPtr n C υs υ).WellFormedLayout D T_d.boundTyVarCtx :=
+      Value.WellFormedLayout.iff_closed_L.mpr ⟨hc, hwf⟩
     have hτsc : τs.map (Value.shiftLft 0) = τs := by
       conv_rhs => rw [← List.map_id τs]
       exact List.map_congr_left fun v hv => Value.shiftLft_of_LC v [] 0 (hok.closed v hv) (by simp)
@@ -201,13 +258,15 @@ private theorem Value.substDecl_endLifetimesRec :
     obtain ⟨hCv, hυsv, hυv⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
       (τs := υs) (τ := υ)
     have hlenβ : βs.length = n := hβ.1
-    obtain ⟨hCcl, hυswf, hυwf⟩ := Value.WellFormed.fnPtr_at hD hwfP hlenβ
+    obtain ⟨hCcl, hυswf, hυwf⟩ := Value.WellFormedLayout.fnPtr_at hD hwfP hlenβ
     -- the extended declaration and the context with the opening lifetimes live
     let T_d' := T_d.extendLfts βs
     let Γ' := Γ.addLives βs
     have hok' : SubstWfOk D T_d' Δ τs τs' :=
       ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
-    have hends' : ∀ j (hj : j < τs.length), Value.EndLifetimes D Γ' τs[j] (τs'[j]'(by omega)) :=
+    have hann' : AnnOk D T_d' Δ₁ Δ τs' := ⟨hann.len, hann.argsWF, hann.vars, hann.callable⟩
+    obtain ⟨-, hWs, hWr⟩ := Value.WellFormed.fnPtr_at hD hW hlenβ
+    have hends' : ∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ' τs[j] (τs'[j]'(by omega)) :=
       fun j hj => (hends j hj).addLives_fresh fun β hb => hβτs β hb j hj
     have hagree : Γ.AgreeOn Γ' K := fun x hx => by
       rw [LftCtx.addLives_live]
@@ -276,7 +335,10 @@ private theorem Value.substDecl_endLifetimesRec :
       rw [ha, hb, TypeDecl.substLftVar_ofOpt, TypeDecl.substLftVar_ofOpt]
     have hfrA : Fresh n βs (Γ.lifetimes ∪
         ((Value.fnPtr n C υs υ).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes) :=
-      hβ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
+      hβ.mono fun x hx => by
+        clear hann hann' hWs hWr hW
+        simp only [Finset.mem_union] at hx ⊢
+        tauto
     simp only [Value.substDecl] at hfrA ⊢
     refine .fnPtr rfl rfl hfrA rfl
       (τs'' := υs.map fun w => (w.substDecl T_d
@@ -294,7 +356,7 @@ private theorem Value.substDecl_endLifetimesRec :
       have hw := hυswf _ (List.getElem_mem hk')
       exact (ihopen 0 (βs.map some)).1 _ (List.getElem_mem hk')
         (show (υs[k].openBody (βs.map some)).WellFormedL D T_d'.boundTyVarCtx from hw.toL)
-        hw.closed hok' hlen hends'
+        hw.closed (hWs _ (List.getElem_mem hk')) hok' hann' hlen hends'
     · simp only [List.getElem_map]
       refine (Value.closeBody_openBody hβ.2.1 fun β hb hm => hβA β hb ?_).symm
       simp only [Value.substDecl, Value.allLifetimes, Finset.mem_union]
@@ -303,7 +365,7 @@ private theorem Value.substDecl_endLifetimesRec :
     · rw [hopen αs τs _ hυv hok.closed, hopen (endLftArgs Γ αs) τs' _ hυv hok.closed', ← hext]
       exact (ihopen 0 (βs.map some)).2
         (show (υ.openBody (βs.map some)).WellFormedL D T_d'.boundTyVarCtx from hυwf.toL)
-        hυwf.closed hok' hlen hends'
+        hυwf.closed hWr hok' hann' hlen hends'
     · refine (Value.closeBody_openBody hβ.2.1 fun β hb hm => hβA β hb ?_).symm
       simp only [Value.substDecl, Value.allLifetimes, Finset.mem_union]
       exact Or.inr hm
@@ -340,89 +402,98 @@ private theorem Value.substDecl_endLifetimesRec :
         TypeDecl.substLftVar_ofOpt, LftVar.toFree?_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       rfl
   case cMutBorrow =>
-      intro a τ_p τ_c ihp ihc T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a τ_p τ_c ihp ihc T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.mutBorrow_iff.mp hwf
+      have hW' := Value.WellFormed.mutBorrow_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Value.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
       · rw [LftCtx.endLft, if_pos hmem]
         exact .mutBorrowDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
-          (ihp hw.2.1 hc.2.1 hok hlen hends) (ihc hw.2.2 hc.2.2 hok hlen hends)
+          (ihp hw.2.1 hc.2.1 hW'.2.1 hok hann hlen hends) (ihc hw.2.2 hc.2.2 hW'.2.2.1 hok hann hlen hends)
       · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .mutBorrowLive rfl rfl
           ((LftLiveOpt.of_not_dead hmem).liveNonempty_of_not_dead hmem)
-          (ihp hw.2.1 hc.2.1 hok hlen hends) (ihc hw.2.2 hc.2.2 hok hlen hends)
+          (ihp hw.2.1 hc.2.1 hW'.2.1 hok hann hlen hends) (ihc hw.2.2 hc.2.2 hW'.2.2.1 hok hann hlen hends)
   case cShrBorrow =>
-      intro a τ ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a τ ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.shrBorrow_iff.mp hwf
+      have hW' := Value.WellFormed.shrBorrow_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Value.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
       · rw [LftCtx.endLft, if_pos hmem]
         exact .shrBorrowDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
       · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .shrBorrowLive rfl rfl
           ((LftLiveOpt.of_not_dead hmem).liveNonempty_of_not_dead hmem)
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
   case cMutLoan =>
-      intro a τ ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a τ ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.mutLoan_iff.mp hwf
+      have hW' := Value.WellFormed.mutLoan_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Value.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
       · rw [LftCtx.endLft, if_pos hmem]
         exact .mutLoanDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
       · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .mutLoanLive rfl rfl
           ((LftLiveOpt.of_not_dead hmem).liveNonempty_of_not_dead hmem)
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
   case cShrLoan =>
-      intro a τ ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro a τ ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.shrLoan_iff.mp hwf
+      have hW' := Value.WellFormed.shrLoan_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Value.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
       · rw [LftCtx.endLft, if_pos hmem]
         exact .shrLoanDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
       · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .shrLoanLive rfl rfl
           ((LftLiveOpt.of_not_dead hmem).liveNonempty_of_not_dead hmem)
-          (ih hw hc.2 hok hlen hends)
+          (ih hw hc.2 hW'.1 hok hann hlen hends)
   case cBox =>
-      intro τ ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro τ ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
-      exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hwf) hc hok hlen hends)
+      exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hwf) hc
+        (Value.WellFormed.box_iff.mp hW) hok hann hlen hends)
   case cAdt =>
-      intro U βs fs ih T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro U βs fs ih T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := (Value.WellFormedL.adt_iff.mp hwf).2
+      have hW' := (Value.WellFormed.adt_iff.mp hW).2.1
       simp only [Value.Closed, Value.ClosedIn] at hc
       have hβs := LftVar.map_ofOpt_toFree?_of_closed hc.1
       rw [← hβs]
       simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .adt rfl rfl (by simp) (fun i hi => ?_) (by simp)
-        (hlist fs ih hw (Values.LC_iff.mp hc.2) hok hlen hends)
+        (hlist fs ih hw (Values.LC_iff.mp hc.2) hW' hok hann hlen hends)
       simp only [List.getElem_map]
       exact TypeDecl.bind_lftArg_endLftArgs _
   case cCons =>
-      intro T n vs υs ihτ ihυ T_d Γ hwf hc Δ αs τs τs' hok hlen hends
+      intro T n vs υs ihτ ihυ T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
       have hw := Value.WellFormedL.cons_iff.mp hwf
+      have hW' := Value.WellFormed.cons_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
-      refine .cons rfl rfl (by simp) ?_ (by simp)
-        (hlist υs ihυ hw.2.2 (Values.LC_iff.mp hc.2) hok hlen hends)
-      intro j hj
-      simp only [List.length_map] at hj
+      refine .cons rfl rfl (by simp) ?_ (fun j hj => ?_) (by simp)
+        (hlist υs ihυ hw.2.2 (Values.LC_iff.mp hc.2) hW'.2.2 hok hann hlen hends)
+      · intro j hj
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact hcompat hok (hw.1 _ (List.getElem_mem hj))
+          (Values.LC_iff.mp hc.1 _ (List.getElem_mem hj))
       simp only [List.getElem_map]
-      exact hcompat hok (hw.1 _ (List.getElem_mem hj))
-        (Values.LC_iff.mp hc.1 _ (List.getElem_mem hj))
+      exact hann.wfInst hok.decls (hW'.1 _ (List.getElem_mem (by simpa using hj))) _
 
 /-- Instantiating a *declared* type commutes with normalization in `Γ`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
@@ -430,14 +501,14 @@ private theorem Value.substDecl_endLifetimesRec :
 theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     {Γ : LftCtx}
     {αs : List (Option Lifetime)} {τs τs' : List Value}
-    (hok : SubstWfOk D T_d Δ τs τs')
+    (hok : SubstWfOk D T_d Δ τs τs') {Δ₁ : TyVarCtx} (hann : AnnOk D T_d Δ₁ Δ τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) :
-    ∀ τ : Value, τ.WellFormed D T_d.boundTyVarCtx →
-      Value.EndLifetimes D Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) :
+    ∀ τ : Value, τ.WellFormedLayout D T_d.boundTyVarCtx → τ.WellFormed D Δ₁ →
+      Value.EndLifetimes D Δ Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
         (τ.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs') :=
-  fun τ hw => Value.substDecl_endLifetimesRec τ hw.toL hw.closed hok hlen hends
+  fun τ hw hW => Value.substDecl_endLifetimesRec τ hw.toL (hw.closed _) hW hok hann hlen hends
 
 /-- The instantiated field types of a constructor commute with lifetime
     ending. -/
@@ -445,13 +516,14 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     {Γ : LftCtx} {n : Nat}
     {αs : List (Option Lifetime)} {τs τs' τf : List Value}
     (hctors : T_d.WellFormedCtors D) (hok : SubstWfOk D T_d Δ τs τs')
+    (hann : AnnOk D T_d T_d.tyVarCtx Δ τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega)))
+      Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega)))
     (h : T_d.fieldTypes n αs τs = τf) :
     ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Γ αs) τs').length,
       ∀ k (hk : k < τf.length),
-        Value.EndLifetimes D Γ τf[k]
+        Value.EndLifetimes D Δ Γ τf[k]
           ((T_d.fieldTypes n (endLftArgs Γ αs) τs')[k]'(by omega)) := by
   subst h
   simp only [TypeDecl.fieldTypes]
@@ -463,7 +535,8 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     | none => rw [hn] at hk'; simp at hk'
     | some C => simpa using List.mem_of_getElem? hn
   simp only [List.getElem_map]
-  exact Value.substDecl_endLifetimes hok hlen hends _ (hctors _ hmemC k hk')
+  exact Value.substDecl_endLifetimes hok hann hlen hends _
+    (hctors _ hmemC k hk').toLayoutBound (hctors _ hmemC k hk')
 
 end BorrowCheck.BC
 

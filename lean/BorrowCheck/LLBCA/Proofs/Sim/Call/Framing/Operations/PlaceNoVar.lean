@@ -42,7 +42,7 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hl hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
       exact read_no_var_of_not_frozen
-        (var_payload_frozen_of_wf (hw.bindingsWf _ hb)) hn hr
+        (fun hr' => var_payload_frozen_of_wf (hw.bindingsWf _ hb) hr' hw.declsWf) hn hr
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -50,7 +50,7 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     PathElem.var ∉ π.projs := by
-  have hv := Env.wellFormed_read_at hw.bindingsWf hr
+  have hv := Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf
   have hd : BC.LftDead Γ β := by
     simp only [Value.WellFormed] at hv
     exact hv.2.1

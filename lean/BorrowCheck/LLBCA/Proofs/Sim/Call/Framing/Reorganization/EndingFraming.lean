@@ -26,7 +26,7 @@ private theorem payloads_frozen_flatMap {Γ : BC.LftCtx} {vs vs' : List Value}
 its original frozen provenance when the caller's frozen names remain live. -/
 theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Value}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
-    (h : Value.EndLifetimes D Ξ v v')
+    (h : Value.EndLifetimes D Δ Ξ v v')
     (hf : ∀ w ∈ varPayloads v, w.Frozen Γ) :
     ∀ w ∈ varPayloads v', w.Frozen Γ := by
   induction h with
@@ -91,14 +91,14 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlυ ih hf
-  | cons hs ht hlτ hτ hlv hv ih =>
+  | cons hs ht hlτ hτ _ hlv hv ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlv ih hf
-  | botNone hs ht hc =>
+  | botNone hs ht hc _ =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
-  | botSome hs ht hv hc ih =>
+  | botSome hs ht hv hc _ ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
@@ -117,7 +117,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
 theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     {v v' : Value}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
-    (h : Value.EndLifetimes D Ξ v v')
+    (h : Value.EndLifetimes D Δ Ξ v v')
     (hf : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ) :
     ∀ {P name w}, Read v' P (.var name w) → w.Frozen Γ := by
   intro P name w hr
@@ -129,7 +129,7 @@ theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
 theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     {Ω Ω' : Env}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
-    (he : Env.EndLifetimes D Ξ Ω Ω')
+    (he : Env.EndLifetimes D Δ Ξ Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
   have hp := he.2
@@ -147,7 +147,7 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
 separate from the stronger frozen-payload predicate used for type variables. -/
 theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     {Ω Ω' : Env}
-    (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
+    (he : Env.EndLifetimes D Δ Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by
   have hp := Env.forall₂_outFrames_bindings Ω.elems Ω'.elems he.1 he.2
   have hn : ∀ p ∈ Ω.outFrames.bindings, p.2.noLifetimeFor Ξ :=

@@ -254,11 +254,11 @@ theorem SubtypeVDTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : V
   SubtypeVDTF.of_both (.refl rfl) (.refl rfl)
 
 theorem SubtypeVDTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {a b : Value} (hc : Compat D a b) :
+    {a b : Value} (hc : Compat D a b) (wa : a.WellFormed D Δ) (wb : b.WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.bot a) (.bot b) :=
   SubtypeVDTF.of_both
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)))
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
+    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) wb)
+    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) wa)
 
 theorem SubtypeVDTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ τ' : Value} (h : SubtypeVDTF D Δ Γ p τ τ') :
@@ -283,42 +283,49 @@ theorem SubtypeVDTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : 
     {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : SubtypeVDTF D Δ Γ p.reverse τ_p τ'_p)
-    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c) :
+    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c)
+    (wp : τ_p.WellFormed D Δ) (wp' : τ'_p.WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
-  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha)
-  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha)
+  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha wp')
+  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha wp)
   · exact .invariant
-      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1.of_empty_alpha)
-      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha)
+      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1.of_empty_alpha wp')
+      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha wp)
 
 theorem SubtypeVDTF.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
     (hp : SubtypeVDTF D Δ Γ p.reverse τ_p τ'_p)
-    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c) (hf : SubtypeVDTF D Δ Γ p τ_f τ'_f) :
+    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c) (hf : SubtypeVDTF D Δ Γ p τ_f τ'_f)
+    (wp : τ_p.WellFormed D Δ) (wp' : τ'_p.WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
-  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov.of_empty_alpha hf.out_cov)
-  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra.of_empty_alpha hf.out_contra)
+  | covariant =>
+      exact .covariant
+        (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov.of_empty_alpha hf.out_cov wp')
+  | contravariant =>
+      exact .contravariant
+        (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra.of_empty_alpha hf.out_contra wp)
   | invariant =>
       exact .invariant
-        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1.of_empty_alpha hf.out_inv.1)
-        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2)
+        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1.of_empty_alpha hf.out_inv.1 wp')
+        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2 wp)
 
 theorem SubtypeVDTF.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
-    (hp : SubtypeVDTF D Δ Γ p τ_p τ'_p) (hf : SubtypeVDTF D Δ Γ p.reverse τ_f τ'_f) :
+    (hp : SubtypeVDTF D Δ Γ p τ_p τ'_p) (hf : SubtypeVDTF D Δ Γ p.reverse τ_f τ'_f)
+    (wf : τ_f.WellFormed D Δ) (wf' : τ'_f.WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
   | covariant =>
-      exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra)
+      exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra wf')
   | contravariant =>
-      exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra.of_empty_alpha hf.out_cov)
+      exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra.of_empty_alpha hf.out_cov wf)
   | invariant =>
-      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2)
-        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1)
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2 wf')
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1 wf)
 
 theorem SubtypeVDTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
@@ -361,17 +368,22 @@ theorem SubtypeVDTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varianc
       LftComp Γ (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeVDTF D Δ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+      SubtypeVDTF D Δ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), U_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (w : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ)
+    (w' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.adt U (αs.map LftVar.ofOpt) τs) (.adt U (αs'.map LftVar.ofOpt) τs') := by
+  have hcall' := Value.Callable.adtArgs_symm hlenτ hcall
   cases p
-  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ)
-  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ hcall w' w)
+  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_ hcall' w w')
     · intro i hi
       exact LftComp.of_reverse (hα i (by omega))
     · intro j hj
       exact SubtypeVDTF.of_reverse (hτ j (by omega))
-  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_)
-      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_ hcall w' w)
+      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_ hcall' w w')
     · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
     · exact fun j hj => SubtypeVDTF.of_le Variance.le_invariant (hτ j hj)
     · exact fun i hi =>
@@ -387,20 +399,22 @@ theorem SubtypeVDTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varia
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hlen : υs.length = υs'.length)
-    (h : ∀ k (hk : k < υs.length), SubtypeVDTF D Δ Γ p υs[k] υs'[k]) :
+    (h : ∀ k (hk : k < υs.length), SubtypeVDTF D Δ Γ p υs[k] υs'[k])
+    (w : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ)
+    (w' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ) :
     SubtypeVDTF D Δ Γ p (.cons U n τs υs) (.cons U n τs' υs') := by
   cases p with
   | covariant =>
-      exact .covariant (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_cov)
+      exact .covariant (.cons rfl rfl hlenτ hτ hlen (fun k hk => (h k hk).out_cov) w')
   | contravariant =>
       exact .contravariant (.cons rfl rfl hlenτ.symm
         (fun j hj => (hτ j (by omega)).symm) hlen.symm
-        fun k hk => (h k (by omega)).out_contra)
+        (fun k hk => (h k (by omega)).out_contra) w)
   | invariant =>
       exact .invariant
-        (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_inv.1)
+        (.cons rfl rfl hlenτ hτ hlen (fun k hk => (h k hk).out_inv.1) w')
         (.cons rfl rfl hlenτ.symm (fun j hj => (hτ j (by omega)).symm)
-          hlen.symm fun k hk => (h k (by omega)).out_inv.2)
+          hlen.symm (fun k hk => (h k (by omega)).out_inv.2) w)
 
 theorem SubtypeVDTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ps : Nat → Variance} {τs τs' : List Value} (hlen : τs.length = τs'.length)

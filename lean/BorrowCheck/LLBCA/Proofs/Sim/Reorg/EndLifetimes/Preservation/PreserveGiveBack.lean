@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
+public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveHard
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
@@ -145,7 +146,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hcurrentCompat :
       BC.Compat D current.toBC τ_p := hborrowWf.2.1
   have hpromiseCompat :
@@ -161,7 +162,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
     ⟨hpromiseCompat, .empty, hborrowWf.2.2.2.2, hwfc, hborrowWf.2.2.1, hcoreShared,
-      hcoreShared.wf_bwd hinv.wellFormed.declsWf hwfc⟩
+      htoCore ▸ (hborrowWf.2.2.2.1.weak hinv.wellFormed.declsWf).sharedCore_wf
+        hinv.wellFormed.declsWf⟩
   have hdeadEnd :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Endable
@@ -183,7 +185,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     simp only [Value.toBC]
     rw [htoCurrent]
     exact .mutBorrow rfl rfl (.deadLe hαPending)
-      (.refl rfl) (.refl rfl)
+      (.refl rfl) hborrowWf.2.2.2.2 (.refl rfl)
   have hbval := hinv.allValid.read hborrow
   have hcurVal : current.AllValidLifetimes Γ := hbval.2.2.2.2
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
@@ -408,9 +410,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
+  have hD : D.WellFormed := hinv.wellFormed.declsWf
   obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
     hinv.preserve_giveBack_local_dead hborrow hloan hdisj hα₀ hαPending
       htoCurrent htoCore hwrite_b htoRestored hrestoredWf
@@ -446,7 +449,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
       htoCurrent ▸ (hsourceWf.2.2.2.1.weak hinv.wellFormed.declsWf).toBCWF
     exact ⟨hpromiseCompat, .empty, hsourceWf.2.2.2.2, hwfc, hsourceWf.2.2.1, hcoreShared,
-      hcoreShared.wf_bwd hinv.wellFormed.declsWf hwfc⟩
+      htoCore ▸ (hsourceWf.2.2.2.1.weak hinv.wellFormed.declsWf).sharedCore_wf
+        hinv.wellFormed.declsWf⟩
   have hborrowShared :=
     Value.SharedTransform.returnMutBorrow hinv.wellFormed.declsWf
       hα₀
@@ -645,7 +649,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hdead : BC.LftDead (Γ.killSet Alpha) α := by

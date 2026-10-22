@@ -45,7 +45,7 @@ theorem Env.WeakWellFormed.giveBack_extracted
   have herase : EnvWrite Ω (π_b ++ P) (.bot none v.toBC) Ωhole :=
     EnvWrite.append hb heraseChild hparent
   have hread := hb.append hchild
-  have hheld := herase.weak_extract hs hread (.refl rfl)
+  have hheld := herase.weak_extract hs hread (.refl rfl) (hs.read hread).toBCWF
   have hreserve := herase.loanSet_subset_of_nil (by simp [Value.loans])
   have hrefined := hseq.held_weak hreserve hheld
   have hlHole := (EnvWrite.read_disjoint hparent hdisj).mpr hl
@@ -133,8 +133,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
   have hcore := hv.2.1.sharedCore_compat
   have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
     ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBCWF, hv.2.2.2.1, hv.2.2.2.2, hcore,
-      BC.Value.WellFormed.iff_closed_L.mpr ⟨hv.2.1.sharedCore_closed,
-        (BC.Compat.wellFormedL_iff hs.declsWf hcore hv.2.1.sharedCore_closed).mpr hv.2.1.toBC⟩⟩
+      hcore.wf_bwd hs.declsWf hv.2.1.toBCWF hv.2.1.sharedCore_CS⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.derefMutBorrow rfl rfl (.base rfl rfl))
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl

@@ -147,9 +147,12 @@ theorem callee_wellFormed_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ) (h : τ.WellFormed D f_d.tyVarCtx) :
+    (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      τ_j.Callable D Δ)
+    (h : τ.WellFormed D f_d.tyVarCtx) :
     (τ.subst σ).WellFormed D Δ := by
-  apply subst_wellFormed hD hnd hlen hσty hargs h
+  apply subst_wellFormed hD hnd hlen hσty hargs hcall h
   intro a ha
   exact List.mem_toFinset.mpr (wellFormed_typeVars h a ha)
 

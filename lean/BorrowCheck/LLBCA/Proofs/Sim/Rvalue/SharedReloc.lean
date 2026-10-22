@@ -744,7 +744,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
-          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwfRoot.2.2.2.2.2.2.2.2.2.1
             ?_ (List.prefix_refl _) hwfRoot.2.2.2.2.2.2.1 ?_ ?_ ?_
             hwfRoot.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hk] using hinnerSub
@@ -819,7 +819,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.Subtype.refl rfl)
+            (BC.LftLe.refl rfl) (BC.Subtype.refl rfl) hwfRoot.2.2.2.2
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
@@ -1005,8 +1005,8 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (by simp) (by simp) rfl
-            (fun _ _ => .refl rfl) (by simp) (by simp)
-            (fun j hj => ?_) (by simp)
+            (fun _ _ => .refl rfl) (fun j hj => hwfRoot.2.2 _ (List.getElem_mem hj)) (by simp)
+            (by simp) (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j
             have hother :
@@ -1384,7 +1384,7 @@ private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
   exact ⟨rfl, fun _ hforget => hforget, Subtype.refl rfl,
     hwf.allLive_of_envRead hread,
     hwfv,
-    hwfv.mutLoanLinked,
+    hwfv.mutLoanLinked (hD := hwf.declsWf),
     hwf.mutBorrowLinked_of_envRead hread,
     hwf.sharedBorrowLinked_of_envRead hread⟩
 
@@ -1451,7 +1451,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
   have htargetRel :
       BindingRetargets D Δ Γ Ω (b, old) (b, out) := by
     exact ⟨rfl, fun hAnon _ => hforget hAnon, hsub, halOut, hwfOut,
-      hwfOut.mutLoanLinked, hmutOut, hsharedOut⟩
+      hwfOut.mutLoanLinked (hD := hwf.declsWf), hmutOut, hsharedOut⟩
   have htail :
       RetargetedBindings D Δ Γ Ω
         (Ω.loanSet ∪ out.loanSet) tail tail := by

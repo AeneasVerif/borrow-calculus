@@ -635,12 +635,12 @@ theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
   | .shrLoan true _ _ w, Α, hall, h =>
       ⟨by simp, Value.WellFormed.dropDeadHidden hD w hall.2 h.2⟩
   | .adt _ _ _ αs _ vs, _Α, hall, h => by
-      obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hfields⟩ := h.1
+      obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hcall, hlt, hfields⟩ := h.1
       have hfieldsLive : Values.AllValidLifetimes Γ vs := by
         cases αs with
         | none => exact hall
         | some lfts => exact hall.2.2
-      refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hlt, ?_⟩,
+      refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcall, hlt, ?_⟩,
         Values.WellFormed.dropDeadHidden hD vs hfieldsLive h.2.1, h.2.2⟩
       dsimp only
       intro τf hτf
@@ -688,7 +688,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
   | .fnPtr .., _, _, _ => .refl rfl
   | .resBorrow .., _, _, _ | .cyclicResBorrow .., _, _, _ => .refl rfl
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, Λ, h =>
-      .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+      .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) h.2.2.2.2.2.2.2.2.2.1
         (Subtype.dropDeadHidden c h.2.2.2.1) ⟨[], by simp⟩ h.2.2.2.2.2.2.1
         (fun hv => (h.2.2.2.2.2.2.2.1 hv).1)
         (fun hv => Forgettable.dropDeadHidden c (h.2.2.2.2.2.2.2.1 hv).2.2)
@@ -710,7 +710,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
   | .deadShrBorrow _ _ _, _, _, _ => .refl rfl
   | .bot none _, _, _, _ => .refl rfl
   | .mutBorrow _ _ _ _ _ c, Α, Λ, h =>
-      .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+      .mutBorrow rfl rfl (.refl rfl) (.refl rfl) h.2.2.2.2
         (Subtype.dropDeadHidden c h.2.2.2.1)
   | .fakeMutLoan _ w, Α, Λ, h =>
       .fakeMutLoan rfl rfl (.refl rfl) (Subtype.dropDeadHidden w h)
@@ -727,7 +727,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       .shrLoan rfl rfl (.refl rfl) (by simp)
         (Subtype.dropDeadHidden w h.2)
   | .bot (some w) _, Α, Λ, h =>
-      .botBotValue rfl rfl (.refl rfl) (Subtype.dropDeadHidden w h.2.2.1)
+      .botBotValue rfl rfl (.refl rfl) h.2.2.2 (Subtype.dropDeadHidden w h.2.2.1)
         (Forgettable.dropDeadHidden w h.1)
         (CompatType.dropDeadHidden h.2.1)
   | .virtualMutLoan _ _ w _ _, Α, Λ, h => by
@@ -742,9 +742,9 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       rw [Values.dropDeadHidden_getElem hi]
       exact Subtypes.dropDeadHidden vs h i hi _
   | .adt T n cons αs τs vs, Α, Λ, h => by
-      obtain ⟨T_d, hd, hshape, hα, hτ, hlt, hfields⟩ := h.1
+      obtain ⟨T_d, hd, hshape, hα, hτ, hcall, hlt, hfields⟩ := h.1
       refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl hshape hshape
-        rfl (fun _ _ => .refl rfl) ?_ (by simp) (fun k hk => ?_) (fun hcons => ?_)
+        rfl (fun _ _ => .refl rfl) (fun j hj => h.2.2 _ (List.getElem_mem hj)) ?_ (by simp) (fun k hk => ?_) (fun hcons => ?_)
       · intro lfts lfts' hleft hright
         have he := Option.some.inj (hleft.symm.trans hright)
         subst lfts'
@@ -755,7 +755,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
         cases αs with
         | none => simp at hshape
         | some lfts =>
-            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, ?_⟩
+            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, hcall rfl, ?_⟩
             intro τf hτf k hk hk'
             obtain ⟨_, _, htyped⟩ := hfields τf (by simpa only [Option.getD_some] using hτf)
             have hk₀ : k < vs.length := by simpa using hk
@@ -1145,7 +1145,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           fun _ hforget => Forgettable.dropDeadHidden v hforget,
           Subtype.dropDeadHidden v hwt_v,
           Value.AllValidLifetimes.dropDeadHidden hal_v,
-          hwt_out, hwt_out.mutLoanLinked,
+          hwt_out, hwt_out.mutLoanLinked (hD := hwf.declsWf),
           hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden⟩
         (Subtype.dropDeadHidden v hwt_v)
         (ih (pre ++ [(b, v)]) _ hbindings_tail)

@@ -15,7 +15,7 @@ theorem Subtype.selfBot_iff_forgettable {v : Value}
   · intro hs
     exact Forgettable.of_subtype hD hw hs (.bot rfl)
   · intro hf
-    exact .bot rfl rfl hf (.refl rfl)
+    exact .bot rfl rfl hf (.refl rfl) hw
 
 theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
     (hD : D.WellFormed) (hw : (Value.mutBorrow α p c).WellFormed D Δ)
@@ -50,22 +50,25 @@ theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value
   | ifThenElse he => cases he
 
 theorem Subtype.mutBorrow_selfBot {α : Option Lifetime} {p c : Value}
-    (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
+    (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c)
+    (hw : (Value.mutBorrow α p c).WellFormed D Δ) :
     Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) :=
-  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf) (.refl rfl)
+  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf) (.refl rfl) hw
 
 theorem Subtype.selfBot_of_subtype {a b : Value}
     (hD : D.WellFormed) (hw : a.WellFormed D Δ)
     (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b)) :
     Subtype D Δ Γ Α a (.bot a) :=
-  .bot rfl rfl (Forgettable.of_subtype hD hw (.transRule hs hg) (.bot rfl)) (.refl rfl)
+  .bot rfl rfl (Forgettable.of_subtype hD hw (.transRule hs hg) (.bot rfl)) (.refl rfl) hw
 
 /-- `Subtype.selfBot_of_subtype` under structural well-formedness only. -/
 theorem Subtype.selfBot_of_subtypeRec {a b : Value}
     (hD : D.WellFormed) (hw : a.WellFormedL D Δ) (hlc : a.Closed)
-    (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b)) :
+    (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b))
+    (hwf : a.WellFormed D Δ) :
     Subtype D Δ Γ Α a (.bot a) :=
   .bot rfl rfl (Forgettable.of_subtypeRecV hD hw hlc (.transRule hs hg) (.bot rfl)) (.refl rfl)
+    hwf
 
 /-- The obligation `Endable-ReservedLoan` puts on a dead reserved loan. -/
 theorem Value.Endable.resLoan_bot {α β : Option Lifetime} {p c f : Value}

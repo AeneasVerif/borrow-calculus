@@ -349,6 +349,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
               BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+                hwf.2.2.2.2.2.2.2.2.2.1
                 (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)) (.refl rfl)
     | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
@@ -487,7 +488,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           ⟨hwf.1, hcompat, hwf.2.2.1, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
-            BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
@@ -657,10 +658,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs
               (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
+          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcallA,
             hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
+          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcallA, hnnlt, ?_⟩,
             hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -710,7 +711,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         | true =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map, Value.toBC]
-            exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+            exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
+              (fun _ _ => hwf.2.2 _ (List.getElem_mem _)) (by simp)
               (fun k hk => by
                 have hkSource : k < vs.length := by simpa using hk
                 simpa only [List.getElem_map] using

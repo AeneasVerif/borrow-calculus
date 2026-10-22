@@ -19,6 +19,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.HR.Closing
+public import BorrowCheck.BC.Proofs.HR.ClosingFill
 public import BorrowCheck.Tactics.CasesProp
 
 @[expose] public section
@@ -84,6 +85,18 @@ private theorem tvsan (hD : D.WellFormed) {Γ : LftCtx} {p : Variance} {v w : Va
   | contravariant h => exact .contravariant (tsan₀ hD h hw hv)
   | invariant h₀ h₁ => exact .invariant (tsan₀ hD h₀ hv hw) (tsan₀ hD h₁ hw hv)
 
+private theorem wsan {x : Value} (h : x.WellFormed D Δ) : (x.sanitize []).WellFormed D Δ := by
+  rw [Value.sanitize_of_LC x [] (h.closed _)]
+  exact h
+
+private theorem wsanL {τs : List Value}
+    (h : ∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) :
+    ∀ j (hj : j < (τs.map (·.sanitize [])).length),
+      Value.WellFormed D Δ (τs.map (·.sanitize []))[j] := by
+  intro j hj
+  simp only [List.getElem_map]
+  exact wsan (h j (by simpa using hj))
+
 end ClosedRecHelpers
 
 set_option hygiene false in
@@ -100,8 +113,10 @@ local macro "fin1" : tactic => `(tactic| (
     simp only [Value.sanitize, LftVar.sanitize_bind_free, LftVar.map_sanitize_ofOpt]
       at hws hls ⊢))
 
-/-- **Induction between locally closed values.** -/
-theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+/-- **Induction between locally closed values**, with the transitivity cases also given
+    the (sanitized) derivation of their first half, e.g. to transport a property of the
+    source to the intermediate value along it. -/
+theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (P₁ : LftCtx → Value → Value → Prop)
     (P₂ : LftCtx → Variance → Value → Value → Prop)
     (P₃ : LftCtx → LftSet → Value → Value → Prop)
@@ -109,10 +124,12 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (P₅ : LftCtx → LftSet → Bool → Value → Prop)
     (htrans₁ : ∀ {Γ : LftCtx} {u v w : Value},
       u.WellFormedL D Δ → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] → P₁ Γ u v → P₁ Γ v w → P₁ Γ u w)
+      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] → SharedSubtype D Δ Γ u v →
+      P₁ Γ u v → P₁ Γ v w → P₁ Γ u w)
     (htrans₃ : ∀ {Γ : LftCtx} {Α : LftSet} {u v w : Value},
       u.WellFormedL D Δ → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] → P₃ Γ Α u v → P₃ Γ Α v w → P₃ Γ Α u w) :
+      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] → Subtype D Δ Γ Α u v →
+      P₃ Γ Α u v → P₃ Γ Α v w → P₃ Γ Α u w) :
     SubtypeBlock.Cases D Δ
       (fun Γ v w _ => v.WellFormedL D Δ → w.WellFormedL D Δ →
         v.ClosedIn [] → w.ClosedIn [] → P₁ Γ v w)
@@ -228,7 +245,8 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     have hcu := (h₀.closed_iff hD).mp hcl₀
     obtain ⟨hws, hwus, hls, hlus⟩ := fin₂ hD hw hwu
     obtain ⟨hws', hls'⟩ := fin₁ hD hw'
-    exact htrans₁ hws hwus hws' hls hlus hls' (ih₀ hw hwu (by lcv_close) (by lcv_close)) (ih₁ hwu hw' (by lcv_close) (by lcv_close))
+    exact htrans₁ hws hwus hws' hls hlus hls' (ssan hD h₀ hw hwu)
+      (ih₀ hw hwu (by lcv_close) (by lcv_close)) (ih₁ hwu hw' (by lcv_close) (by lcv_close))
   case sLiteralValue =>
     intro Γ v w lit he₀ he₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -246,12 +264,12 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
       exact m_sLiteralValue (lit := .i32 n) rfl rfl hws hws' hls hls'
   case sMutBorrow =>
-    intro Γ v w α β p p' c c' he₀ he₁ hl hp hc ihp ihc hw hw' hcl₀ hcl₁
+    intro Γ v w α β p p' c c' he₀ he₁ hl hp hwf hc ihp ihc hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, hwp, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
     obtain ⟨-, hwp', hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hw'
     fin2
-    exact m_sMutBorrow rfl rfl hl (ssan hD hp hwp' hwp) (ssan hD hc hwc hwc')
+    exact m_sMutBorrow rfl rfl hl (ssan hD hp hwp' hwp) (wsan hwf) (ssan hD hc hwc hwc')
       (fun _ _ _ _ => ihp hwp' hwp (by lcv_close) (by lcv_close)) (fun _ _ _ _ => ihc hwc hwc' (by lcv_close) (by lcv_close)) hws hws' hls hls'
   case sShrBorrow =>
     intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hcl₀ hcl₁
@@ -278,13 +296,13 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     exact m_sShrLoan rfl rfl (ssan hD ht hwτ hwτ') (fun _ _ _ _ => ih hwτ hwτ' (by lcv_close) (by lcv_close))
       hws hws' hls hls'
   case sResBorrow =>
-    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hcl₀ hcl₁
+    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf hwT ihp ihf hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, hwp, hwf⟩ := Value.WellFormedL.resBorrow_iff.mp hw
     obtain ⟨-, hwp', hwf'⟩ := Value.WellFormedL.resBorrow_iff.mp hw'
     fin2
     exact m_sResBorrow rfl rfl hl₀ hl₁ (ssan hD hp hwp hwp')
-      (ssan hD hf hwf' hwf) (fun _ _ _ _ => ihp hwp hwp' (by lcv_close) (by lcv_close)) (fun _ _ _ _ => ihf hwf' hwf (by lcv_close) (by lcv_close))
+      (ssan hD hf hwf' hwf) (wsan hwT) (fun _ _ _ _ => ihp hwp hwp' (by lcv_close) (by lcv_close)) (fun _ _ _ _ => ihf hwf' hwf (by lcv_close) (by lcv_close))
       hws hws' hls hls'
   case sResBorrowActivate =>
     intro Γ v w α β p f he₀ he₁ hd hw hw' hcl₀ hcl₁
@@ -297,12 +315,12 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     exact m_sResBorrowRight rfl rfl hws hws' hls hls'
   case sResLoan =>
-    intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc hf ihc ihf hw hw' hcl₀ hcl₁
+    intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hwT hc hf ihc ihf hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, -, hwp, hwc, hwf⟩ := Value.WellFormedL.resLoan_iff.mp hw
     obtain ⟨-, -, -, hwc', hwf'⟩ := Value.WellFormedL.resLoan_iff.mp hw'
     fin2
-    exact m_sResLoan rfl rfl hl₀ hl₁ (Compat.sanitize hD hp)
+    exact m_sResLoan rfl rfl hl₀ hl₁ (Compat.sanitize hD hp) (wsan hwT)
       (ssan hD hc hwc hwc') (ssan hD hf hwf hwf') (fun _ _ _ _ => ihc hwc hwc' (by lcv_close) (by lcv_close))
       (fun _ _ _ _ => ihf hwf hwf' (by lcv_close) (by lcv_close)) hws hws' hls hls'
   case sResLoanActivate =>
@@ -313,12 +331,12 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     exact m_sResLoanActivate rfl rfl hd (Compat.sanitize hD hpc)
       (Compat.sanitize hD hcf) hws hws' hls hls'
   case sResLoanDeadRight =>
-    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hcl₀ hcl₁
+    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hwT₀ hwT₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormedL.resLoan_iff.mp hw'
     fin2
     exact m_sResLoanDeadRight rfl rfl hd (Compat.sanitize hD hpc)
-      (Compat.sanitize hD hcf) hws hws' hls hls'
+      (Compat.sanitize hD hcf) (wsan hwT₀) (wsan hwT₁) hws hws' hls hls'
   case sBox =>
     intro Γ v w τ τ' he₀ he₁ ht ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -343,11 +361,11 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact fun _ _ _ _ => ih i hi (hwv _ (List.getElem_mem hi))
         (hww _ (List.getElem_mem (hlen ▸ hi))) (by lcv_close) (by lcv_close)
   case sBot =>
-    intro Γ v w τ τ_p he₀ he₁ hc hw hw' hcl₀ hcl₁
+    intro Γ v w τ τ_p he₀ he₁ hc hwT hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     have hwτ := Value.WellFormedL.bot_iff.mp hw'
     fin2
-    exact m_sBot rfl rfl (Compat.sanitize hD hc) hws hws' hls hls'
+    exact m_sBot rfl rfl (Compat.sanitize hD hc) (wsan hwT) hws hws' hls hls'
   case sMutLoanDeadLeft =>
     intro Γ v w α τ τ' he₀ he₁ hd ht ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -379,13 +397,14 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     exact m_sShrLoanRight rfl rfl (ssan hD ht hw hwτ') (fun _ _ _ _ => ih hw hwτ' (by lcv_close) (by lcv_close))
       hws hws' hls hls'
   case sAdt =>
-    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hcl₀ hcl₁
+    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht hwc hcall ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     have hwv := (Value.WellFormedL.adt_iff.mp hw).2
     have hww := (Value.WellFormedL.adt_iff.mp hw').2
     fin2
     refine m_sAdt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_) (by simpa using hlen)
-      (fun j hj => ?_) (fun j hj => ?_) hws hws' hls hls'
+      (fun j hj => ?_) (fun j hj => ?_) (fun j hj hcj => ?_) (fun j hj => ?_)
+      hws hws' hls hls'
     · exact hl i hi
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -393,19 +412,29 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         (hww _ (List.getElem_mem (hlen ▸ hj)))
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
+      exact wsan (hwc j hj)
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      rw [← Value.sanitizeW_none_eq, ← Value.sanitizeW_none_eq]
+      exact ⟨(hcall j hj hcj).1.sanitizeW, (hcall j hj hcj).2.sanitizeW⟩
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
       exact fun _ _ _ _ => ih j hj (hwv _ (List.getElem_mem hj))
         (hww _ (List.getElem_mem (hlen ▸ hj))) (by lcv_close) (by lcv_close)
   case sCons =>
-    intro Γ v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ v w T n ts us vs ws he₀ he₁ hlent ht hwT hlenv hv ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨hwt, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
     obtain ⟨-, -, hww⟩ := Value.WellFormedL.cons_iff.mp hw'
     fin2
-    refine m_sCons rfl rfl (by simpa using hlent) (fun j hj => ?_) (by simpa using hlenv)
-      (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
+    refine m_sCons rfl rfl (by simpa using hlent) (fun j hj => ?_) (fun j hj => ?_)
+      (by simpa using hlenv) (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
       exact Compat.sanitize hD (ht j hj)
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      exact wsan (hwT j hj)
     · simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact ssan hD (hv k hk) (hwv _ (List.getElem_mem hk))
@@ -415,13 +444,23 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk))
         (hww _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case sConsAdt =>
-    intro Γ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hcs hwf' hn hf hlenv hv ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨hwt, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
     have harity := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw'
     fin2
     refine m_sConsAdt (τf := (T_d.fieldTypes n αs us).map (Value.sanitize [])) rfl rfl hd
-      (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_) hn
+      (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_)
+      (fun j hj hcj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwf' j hj).closed _)]
+        exact hcs j hj hcj)
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwf' j hj).closed _)]
+        exact hwf' j hj) hn
       (TypeDecl.sanitize_fieldTypes hD hd n αs us).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -434,7 +473,8 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (harity k (hlenv ▸ hk)) (by lcv_close) (by lcv_close)
   case sAdtStruct =>
-    intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hcs hwT hwT' hf hlenv hv ih
+      hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     have hwt := (Value.WellFormedL.adt_iff.mp hw).2
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw'
@@ -442,6 +482,19 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     refine m_sAdtStruct (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl rfl hd
       (by simpa using hlenα) hone (by simpa using hlent) (fun j hj => ?_)
+      (fun j hj hcj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwT j hj).closed _)]
+        exact hcs j hj hcj)
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact wsan (hwT j hj))
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact wsan (hwT' j hj))
       (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -454,54 +507,21 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case sFnPtr =>
-    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+    intro Γ Γ_fb Γ' v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl hΓ'
+      hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
+    subst hΓ_fb
+    unfold Value.replaceDead at hv₀ hv₁
+    subst hΓ'
+    rw [Value.sanitize_of_LC v [] hcl₀, Value.sanitize_of_LC w [] hcl₁]
+    -- the opened components are closed, so sanitizing leaves them unchanged
+    exact m_sFnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hCcl hsat hs h
+      (fun k hk hw₁ hw₀ hc₁ hc₀ => by
+        have ih' := ihs k hk hw₁ hw₀ hc₁ hc₀
+        rwa [Value.sanitize_of_LC _ [] hc₁, Value.sanitize_of_LC _ [] hc₀] at ih')
+      (fun hw₀ hw₁ hc₀ hc₁ => by
+        have ih' := ih hw₀ hw₁ hc₀ hc₁
+        rwa [Value.sanitize_of_LC _ [] hc₀, Value.sanitize_of_LC _ [] hc₁] at ih')
       hw hw' hcl₀ hcl₁
-    subst he₀; subst he₁; subst hΓ'
-    have hβ : (βs.map some).length = n := by simpa only [List.length_map] using hfr.1
-    obtain ⟨-, hτs₀, hτ₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcl₀).mp hw
-    obtain ⟨-, hτs₁, hτ₁⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcl₁).mp hw'
-    have hcl₀' := hcl₀
-    have hcl₁' := hcl₁
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl₀' hcl₁'
-    have hsan : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
-        Value.fnPtr n (LftVarConstraint.sanitize [n] C) (τs.map (Value.sanitize [n]))
-          (τ.sanitize [n]) = (Value.fnPtr n C τs τ).sanitize [] := fun _ _ _ => by
-      simp only [Value.sanitize]
-    -- the opened constraints are closed, so sanitizing leaves them unchanged
-    have hC := fun {C} => LftVarConstraint.openBody_sanitize_of_closed (C := C) hβ
-    have hF := fun {C} => LftVarConstraint.openFree_sanitize_of_closed (C := C) hβ
-    fin2
-    refine m_sFnPtr (βs := βs) rfl rfl (by simpa only [List.length_map] using hlen) ?_ ?_ rfl
-      ?_ ?_ ?_ ?_ ?_ ?_ hws hws' hls hls'
-    · rw [hsan, hsan, Value.allLifetimes_sanitize, Value.allLifetimes_sanitize]
-      exact hfr
-    · rw [hC hC'cl]
-      exact hC'cl
-    · rw [hC hCcl]
-      exact hCcl
-    · rw [hF hC'cl, hF hCcl]
-      exact hsat
-    · intro k hk
-      have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      simp only [List.getElem_map]
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact ssan hD (hs k hk') (hτs₁ _ (List.getElem_mem (hlen ▸ hk')))
-        (hτs₀ _ (List.getElem_mem hk'))
-    · rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact ssan hD h hτ₀ hτ₁
-    · intro k hk
-      have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih' := ihs k hk' (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk'))
-        (Value.LC_openLft hβ _ [] (hcl₁'.2.1 _ (List.getElem_mem (hlen ▸ hk'))))
-        (Value.LC_openLft hβ _ [] (hcl₀'.2.1 _ (List.getElem_mem hk')))
-      simp only [List.getElem_map]
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact fun _ _ _ _ => ih'
-    · have ih' := ih hτ₀ hτ₁ (Value.LC_openLft hβ _ [] hcl₀'.2.2)
-        (Value.LC_openLft hβ _ [] hcl₁'.2.2)
-      beta_reduce
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact fun _ _ _ _ => ih'
   case sSymbolicElim =>
     intro Γ v w s l he₀ he₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -546,7 +566,8 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     have hcu := (h₀.closed_iff hD).mp hcl₀
     obtain ⟨hws, hwus, hls, hlus⟩ := fin₂ hD hw hwu
     obtain ⟨hws', hls'⟩ := fin₁ hD hw'
-    exact htrans₃ hws hwus hws' hls hlus hls' (ih₀ hw hwu (by lcv_close) (by lcv_close)) (ih₁ hwu hw' (by lcv_close) (by lcv_close))
+    exact htrans₃ hws hwus hws' hls hlus hls' (tsan hD h₀ hw hwu)
+      (ih₀ hw hwu (by lcv_close) (by lcv_close)) (ih₁ hwu hw' (by lcv_close) (by lcv_close))
   case literalValue =>
     intro Γ Α v w lit he₀ he₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -564,13 +585,13 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
       exact m_literalValue (lit := .i32 n) rfl rfl hws hws' hls hls'
   case mutBorrow =>
-    intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc ihp ihc hw hw' hcl₀ hcl₁
+    intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hwT hc ihp ihc hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, hwp, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
     obtain ⟨-, hwp', hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hw'
     have ihp' := ihp hwp' hwp (by lcv_close) (by lcv_close)
     fin2
-    exact m_mutBorrow rfl rfl hl (tsan₀ hD hp hwp' hwp)
+    exact m_mutBorrow rfl rfl hl (tsan₀ hD hp hwp' hwp) (wsan hwT)
       ((tsan hD hc hwc hwc'))
       (fun _ _ _ _ => ihp') (fun _ _ _ _ => (ihc hwc hwc' (by lcv_close) (by lcv_close)))
       hws hws' hls hls'
@@ -600,14 +621,14 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     exact m_shrLoan rfl rfl hl ht' (fun _ _ _ _ => ih') hws hws' hls hls'
   case resBorrow =>
-    intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hcl₀ hcl₁
+    intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf hwT ihp ihf hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, hwp, hwf⟩ := Value.WellFormedL.resBorrow_iff.mp hw
     obtain ⟨-, hwp', hwf'⟩ := Value.WellFormedL.resBorrow_iff.mp hw'
     have ihf' := ihf hwf' hwf (by lcv_close) (by lcv_close)
     fin2
     exact m_resBorrow rfl rfl hl₀ hl₁
-      ((tsan hD hp hwp hwp')) (tsan₀ hD hf hwf' hwf)
+      ((tsan hD hp hwp hwp')) (tsan₀ hD hf hwf' hwf) (wsan hwT)
       (fun _ _ _ _ => (ihp hwp hwp' (by lcv_close) (by lcv_close))) (fun _ _ _ _ => ihf')
       hws hws' hls hls'
   case resBorrowActivate =>
@@ -621,13 +642,14 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     exact m_resBorrowRight rfl rfl hws hws' hls hls'
   case resLoan =>
-    intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc hf ihp ihc ihf hw hw' hcl₀ hcl₁
+    intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hwT hc hf ihp ihc ihf hw hw'
+      hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, -, hwp, hwc, hwf⟩ := Value.WellFormedL.resLoan_iff.mp hw
     obtain ⟨-, -, hwp', hwc', hwf'⟩ := Value.WellFormedL.resLoan_iff.mp hw'
     have ihp' := ihp hwp' hwp (by lcv_close) (by lcv_close)
     fin2
-    exact m_resLoan rfl rfl hl₀ hl₁ (tsan₀ hD hp hwp' hwp)
+    exact m_resLoan rfl rfl hl₀ hl₁ (tsan₀ hD hp hwp' hwp) (wsan hwT)
       ((tsan hD hc hwc hwc')) (tsan hD hf hwf hwf')
       (fun _ _ _ _ => ihp') (fun _ _ _ _ => (ihc hwc hwc' (by lcv_close) (by lcv_close)))
       (fun _ _ _ _ => ihf hwf hwf' (by lcv_close) (by lcv_close)) hws hws' hls hls'
@@ -645,12 +667,12 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     exact m_resLoanActivate rfl rfl hd (Compat.sanitize hD hc) hf'
       (fun _ _ => ih') hws hws' hls hls'
   case resLoanDeadRight =>
-    intro Γ Α v w α β p c f he₀ he₁ hd hpc hcf hw hw' hcl₀ hcl₁
+    intro Γ Α v w α β p c f he₀ he₁ hd hpc hcf hwT₀ hwT₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormedL.resLoan_iff.mp hw'
     fin2
     exact m_resLoanDeadRight rfl rfl hd (Compat.sanitize hD hpc)
-      (Compat.sanitize hD hcf) hws hws' hls hls'
+      (Compat.sanitize hD hcf) (wsan hwT₀) (wsan hwT₁) hws hws' hls hls'
   case shrLoanSubsumed =>
     intro Γ Α v w α β τ τ' he₀ he₁ hmem hl ht ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -682,11 +704,11 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact fun _ _ _ _ => ih i hi (hwv _ (List.getElem_mem hi))
         (hww _ (List.getElem_mem (hlen ▸ hi))) (by lcv_close) (by lcv_close)
   case bot =>
-    intro Γ Α v w τ τ_b he₀ he₁ hf hc ih hw hw' hcl₀ hcl₁
+    intro Γ Α v w τ τ_b he₀ he₁ hf hc hwT ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     have hwb := Value.WellFormedL.bot_iff.mp hw'
     fin2
-    exact m_bot rfl rfl (fsan hD hf hw) (Compat.sanitize hD hc) (fun _ _ => ih hw (by lcv_close))
+    exact m_bot rfl rfl (fsan hD hf hw) (Compat.sanitize hD hc) (wsan hwT) (fun _ _ => ih hw (by lcv_close))
       hws hws' hls hls'
   case mutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hcl₀ hcl₁
@@ -727,13 +749,14 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     exact m_shrLoanRight rfl rfl ht' (fun _ _ _ _ => ih') hws hws' hls hls'
   case adt =>
-    intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hcl₀ hcl₁
+    intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht hwc hcall ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     have hwv := (Value.WellFormedL.adt_iff.mp hw).2
     have hww := (Value.WellFormedL.adt_iff.mp hw').2
     fin2
     refine m_adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_) (by simpa using hlen)
-      (fun j hj => ?_) (fun j hj => ?_) hws hws' hls hls'
+      (fun j hj => ?_) (fun j hj => ?_) (fun j hj hcj => ?_) (fun j hj => ?_)
+      hws hws' hls hls'
     · exact hl i hi
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -741,19 +764,29 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         (hww _ (List.getElem_mem (hlen ▸ hj)))
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
+      exact wsan (hwc j hj)
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      rw [← Value.sanitizeW_none_eq, ← Value.sanitizeW_none_eq]
+      exact ⟨(hcall j hj hcj).1.sanitizeW, (hcall j hj hcj).2.sanitizeW⟩
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
       exact fun _ _ _ _ => ih j hj (hwv _ (List.getElem_mem hj))
         (hww _ (List.getElem_mem (hlen ▸ hj))) (by lcv_close) (by lcv_close)
   case cons =>
-    intro Γ Α v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ Α v w T n ts us vs ws he₀ he₁ hlent ht hwT hlenv hv ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
     obtain ⟨hwt, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
     obtain ⟨-, -, hww⟩ := Value.WellFormedL.cons_iff.mp hw'
     fin2
-    refine m_cons rfl rfl (by simpa using hlent) (fun j hj => ?_) (by simpa using hlenv)
-      (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
+    refine m_cons rfl rfl (by simpa using hlent) (fun j hj => ?_) (fun j hj => ?_)
+      (by simpa using hlenv) (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
       exact Compat.sanitize hD (ht j hj)
+    · simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      exact wsan (hwT j hj)
     · simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact tsan hD (hv k hk) (hwv _ (List.getElem_mem hk))
@@ -763,13 +796,23 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk))
         (hww _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case consAdt =>
-    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ Α v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hcs hwf' hn hf hlenv hv ih hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     obtain ⟨hwt, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw
     have harity := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw'
     fin2
     refine m_consAdt (τf := (T_d.fieldTypes n αs us).map (Value.sanitize [])) rfl rfl hd
-      (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_) hn
+      (by simpa using hlenα) (by simpa using hlent) (fun j hj => ?_)
+      (fun j hj hcj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwf' j hj).closed _)]
+        exact hcs j hj hcj)
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwf' j hj).closed _)]
+        exact hwf' j hj) hn
       (TypeDecl.sanitize_fieldTypes hD hd n αs us).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -782,7 +825,8 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (hwv _ (List.getElem_mem hk)) (harity k (hlenv ▸ hk)) (by lcv_close) (by lcv_close)
   case adtStruct =>
-    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hcl₀ hcl₁
+    intro Γ Α v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hcs hwT hwT' hf hlenv hv ih
+      hw hw' hcl₀ hcl₁
     subst he₀; subst he₁; subst hf
     have hwt := (Value.WellFormedL.adt_iff.mp hw).2
     obtain ⟨-, -, hwv⟩ := Value.WellFormedL.cons_iff.mp hw'
@@ -790,6 +834,19 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin2
     refine m_adtStruct (τf := (T_d.fieldTypes 0 αs ts).map (Value.sanitize [])) rfl rfl hd
       (by simpa using hlenα) hone (by simpa using hlent) (fun j hj => ?_)
+      (fun j hj hcj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Value.sanitize_of_LC _ [] ((hwT j hj).closed _)]
+        exact hcs j hj hcj)
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact wsan (hwT j hj))
+      (fun j hj => by
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact wsan (hwT' j hj))
       (TypeDecl.sanitize_fieldTypes hD hd 0 αs ts).symm (by simpa using hlenv)
       (fun k hk => ?_) (fun k hk => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -802,54 +859,21 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case fnPtr =>
-    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+    intro Γ Γ_fb Γ' Α v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl
+      hΓ' hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
+    subst hΓ_fb
+    unfold Value.replaceDead at hv₀ hv₁
+    subst hΓ'
+    rw [Value.sanitize_of_LC v [] hcl₀, Value.sanitize_of_LC w [] hcl₁]
+    -- the opened components are closed, so sanitizing leaves them unchanged
+    exact m_fnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hCcl hsat hs h
+      (fun k hk hw₁ hw₀ hc₁ hc₀ => by
+        have ih' := ihs k hk hw₁ hw₀ hc₁ hc₀
+        rwa [Value.sanitize_of_LC _ [] hc₁, Value.sanitize_of_LC _ [] hc₀] at ih')
+      (fun hw₀ hw₁ hc₀ hc₁ => by
+        have ih' := ih hw₀ hw₁ hc₀ hc₁
+        rwa [Value.sanitize_of_LC _ [] hc₀, Value.sanitize_of_LC _ [] hc₁] at ih')
       hw hw' hcl₀ hcl₁
-    subst he₀; subst he₁; subst hΓ'
-    have hβ : (βs.map some).length = n := by simpa only [List.length_map] using hfr.1
-    obtain ⟨-, hτs₀, hτ₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcl₀).mp hw
-    obtain ⟨-, hτs₁, hτ₁⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcl₁).mp hw'
-    have hcl₀' := hcl₀
-    have hcl₁' := hcl₁
-    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl₀' hcl₁'
-    have hsan : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
-        Value.fnPtr n (LftVarConstraint.sanitize [n] C) (τs.map (Value.sanitize [n]))
-          (τ.sanitize [n]) = (Value.fnPtr n C τs τ).sanitize [] := fun _ _ _ => by
-      simp only [Value.sanitize]
-    -- the opened constraints are closed, so sanitizing leaves them unchanged
-    have hC := fun {C} => LftVarConstraint.openBody_sanitize_of_closed (C := C) hβ
-    have hF := fun {C} => LftVarConstraint.openFree_sanitize_of_closed (C := C) hβ
-    fin2
-    refine m_fnPtr (βs := βs) rfl rfl (by simpa only [List.length_map] using hlen) ?_ ?_ rfl
-      ?_ ?_ ?_ ?_ ?_ ?_ hws hws' hls hls'
-    · rw [hsan, hsan, Value.allLifetimes_sanitize, Value.allLifetimes_sanitize]
-      exact hfr
-    · rw [hC hC'cl]
-      exact hC'cl
-    · rw [hC hCcl]
-      exact hCcl
-    · rw [hF hC'cl, hF hCcl]
-      exact hsat
-    · intro k hk
-      have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      simp only [List.getElem_map]
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact tsan₀ hD (hs k hk') (hτs₁ _ (List.getElem_mem (hlen ▸ hk')))
-        (hτs₀ _ (List.getElem_mem hk'))
-    · rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact tsan₀ hD h hτ₀ hτ₁
-    · intro k hk
-      have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih' := ihs k hk' (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk'))
-        (Value.LC_openLft hβ _ [] (hcl₁'.2.1 _ (List.getElem_mem (hlen ▸ hk'))))
-        (Value.LC_openLft hβ _ [] (hcl₀'.2.1 _ (List.getElem_mem hk')))
-      simp only [List.getElem_map]
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact fun _ _ _ _ => ih'
-    · have ih' := ih hτ₀ hτ₁ (Value.LC_openLft hβ _ [] hcl₀'.2.2)
-        (Value.LC_openLft hβ _ [] hcl₁'.2.2)
-      beta_reduce
-      rw [← Value.sanitize_openBody hβ, ← Value.sanitize_openBody hβ, hF hC'cl]
-      exact fun _ _ _ _ => ih'
   case symbolicElim =>
     intro Γ Α v w s l he₀ he₁ hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -1042,6 +1066,44 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     fin1
     exact m_fIfThenElse rfl (fsan hD h₀ hw₀) (fsan hD h₁ hw₁) (fun _ _ => ih₀ hw₀ (by lcv_close))
       (fun _ _ => ih₁ hw₁ (by lcv_close)) hws hls
+
+/-- **Induction between locally closed values.** -/
+theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    (P₁ : LftCtx → Value → Value → Prop)
+    (P₂ : LftCtx → Variance → Value → Value → Prop)
+    (P₃ : LftCtx → LftSet → Value → Value → Prop)
+    (P₄ : LftCtx → Variance → Value → Value → Prop)
+    (P₅ : LftCtx → LftSet → Bool → Value → Prop)
+    (htrans₁ : ∀ {Γ : LftCtx} {u v w : Value},
+      u.WellFormedL D Δ → v.WellFormedL D Δ → w.WellFormedL D Δ →
+      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] →
+      P₁ Γ u v → P₁ Γ v w → P₁ Γ u w)
+    (htrans₃ : ∀ {Γ : LftCtx} {Α : LftSet} {u v w : Value},
+      u.WellFormedL D Δ → v.WellFormedL D Δ → w.WellFormedL D Δ →
+      u.ClosedIn [] → v.ClosedIn [] → w.ClosedIn [] →
+      P₃ Γ Α u v → P₃ Γ Α v w → P₃ Γ Α u w) :
+    SubtypeBlock.Cases D Δ
+      (fun Γ v w _ => v.WellFormedL D Δ → w.WellFormedL D Δ →
+        v.ClosedIn [] → w.ClosedIn [] → P₁ Γ v w)
+      (fun Γ p v w _ => v.WellFormedL D Δ → w.WellFormedL D Δ →
+        v.ClosedIn [] → w.ClosedIn [] → P₂ Γ p v w)
+      (fun Γ Α v w _ => v.WellFormedL D Δ → w.WellFormedL D Δ →
+        v.ClosedIn [] → w.ClosedIn [] → P₃ Γ Α v w)
+      (fun Γ p v w _ => v.WellFormedL D Δ → w.WellFormedL D Δ →
+        v.ClosedIn [] → w.ClosedIn [] → P₄ Γ p v w)
+      (fun Γ Α inside v _ => v.WellFormedL D Δ → v.ClosedIn [] → P₅ Γ Α inside v)
+      ((∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
+          v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
+          P₁ Γ (v.sanitize []) (w.sanitize [])) ∧
+        (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, Subtype D Δ Γ Α v w →
+          v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
+          P₃ Γ Α (v.sanitize []) (w.sanitize [])) ∧
+        (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
+          Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.Closed →
+          P₅ Γ Α inside (v.sanitize []))) :=
+  subtypeBlock_closedRecD hD P₁ P₂ P₃ P₄ P₅
+    (fun hu hv hw hlu hlv hlw _ => htrans₁ hu hv hw hlu hlv hlw)
+    (fun hu hv hw hlu hlv hlw _ => htrans₃ hu hv hw hlu hlv hlw)
 
 end BorrowCheck.BC
 

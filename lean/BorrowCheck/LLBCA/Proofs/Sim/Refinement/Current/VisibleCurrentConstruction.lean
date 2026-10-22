@@ -135,8 +135,8 @@ theorem VisibleViewSpine.write_wellFormed
           rw [he] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CyclicRepr.of_write hs.read hleaf hw
-          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
+          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, ?_⟩,
             Values.WellFormed.set hvals hi hchild, hhead⟩
           dsimp only
           intro τf hf
@@ -236,8 +236,8 @@ theorem EnvWrite.visible_currentRefine
     (hlive : τ'.AllValidLifetimes Γ)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
-  have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hcurrent.wf_bwd hwf.declsWf hwold.2.2.2
+  have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
+  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
   have hwtype := hwtype'.toL
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
@@ -306,10 +306,16 @@ theorem EnvWrite.visible_current_constructor_refines
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
+  obtain ⟨⟨Td', hd', -, -, hcsτ⟩, hwfτ, -⟩ :=
+    BC.Value.WellFormed.adt_iff.mp (hacc.wellFormedWF hborrowWf.2.2.2)
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hD hT hc (by simpa using hlenα.symm) hwr hal.2.2.2
+      (fun j hj hcj => by
+        obtain rfl := hT.unique hd'
+        exact (hcsτ j hj hcj))
+      (fun j hj => hwfτ _ (List.getElem_mem hj))
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

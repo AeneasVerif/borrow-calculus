@@ -108,6 +108,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
+  have hD := hwf₁.declsWf
   obtain ⟨base₁, suffix₁, hr₁, hbase₁⟩ := hprep.preparation.read_crb hinv hr
   obtain ⟨ts₁, w', hloan₁⟩ := hprep.preparation.read_crl hloan
   cases hwread.det (hloan₁.append (.cyclicResLoan rfl rfl (.base rfl rfl)))

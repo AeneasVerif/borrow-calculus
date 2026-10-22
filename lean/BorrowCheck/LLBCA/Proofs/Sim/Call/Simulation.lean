@@ -50,9 +50,10 @@ theorem callPtr_simulation
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     StmtSim D Δ Γ n Ω s := by
-  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
-     not ported to the open-binders rules pending the owner's decision on E9. -/
+  /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
+     pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
+     counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
+     (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
   sorry
 
 end BorrowCheck.LLBCA.Call

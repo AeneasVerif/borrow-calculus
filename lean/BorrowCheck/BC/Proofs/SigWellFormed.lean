@@ -23,10 +23,87 @@ theorem FunDecl.binders_boundTyVarCtx_names (f_d : FunDecl) :
   simp [FunDecl.tyVarCtx, TypeDecl.boundTyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders]
 
 /-- **The instantiated signature of a declared function is well formed.** -/
+theorem FunDecl.sig_wellFormedLayout {D : DeclCtx} (hD : D.WellFormed) {f : String} {f_d : FunDecl}
+    (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} (βs : List Lifetime) (κs : List (Option Lifetime))
+    {τs : List Value} (hlτ : τs.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) :
+    (f_d.sig βs κs τs).WellFormedLayout D Δ := by
+  have hwf := hD.2 f f_d hf
+  have hinst : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
+      (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := by
+    intro τ hτ
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+      simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
+      rcases hτ with ⟨p, hp, rfl⟩ | rfl
+      · exact Or.inl ⟨p, Or.inl hp, rfl⟩
+      · exact Or.inr rfl)
+    have hτwf' : τ.WellFormedLayout D f_d.binders.boundTyVarCtx :=
+      Value.WellFormedLayout.names_mono (Δ := f_d.tyVarCtx)
+        (fun _ h => by rwa [FunDecl.binders_boundTyVarCtx_names]) τ hτwf.toLayout
+    exact Value.WellFormedLayout.substDecl hD (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (by simpa [FunDecl.binders] using hlτ.symm) hwτ hτwf'
+  rw [FunDecl.sig, Value.WellFormedLayout.fnPtr_iff]
+  refine ⟨βs, rfl, ?_, fun τ' hτ' => ?_, ?_⟩
+  · rw [LftOptConstraint.openBody_closeBody]
+    exact LftVarConstraint.closed_map_toVar _
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hτ'
+    have h := hinst p.2 (List.mem_append_left _ (List.mem_map_of_mem hp))
+    rw [Value.openBody_closeBody βs (h.closed _)]
+    exact h
+  · have h := hinst f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
+    rw [Value.openBody_closeBody βs (h.closed _)]
+    exact h
+
+/-- The instantiation of a declared signature type at `callable` type arguments is
+    well formed: the `Callable` type variables of `Δ(f_d)` are sent to `callable`
+    types. -/
+theorem FunDecl.substDecl_sig_wellFormed {D : DeclCtx} (hD : D.WellFormed) {f : String}
+    {f_d : FunDecl} (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} (κs : List (Option Lifetime))
+    {τs : List Value} (hlτ : τs.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hcsτ : ∀ τ ∈ τs, τ.Callable D Δ) {τ : Value}
+    (hτ : τ.WellFormed D f_d.tyVarCtx) :
+    (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).WellFormed D Δ := by
+  have hnd : (f_d.binders.typeVars.map TyVarBinder.name).Nodup := by
+    simpa [FunDecl.binders, Function.comp_def] using (hD.2 f f_d hf).2.1
+  have hlen : f_d.binders.typeVars.length ≤ τs.length := by
+    simp [FunDecl.binders, hlτ]
+  have hvar : ∀ a ∈ f_d.tyVarCtx.names, a ∈ f_d.binders.boundTypeVars ∨ a ∈ Δ.names := by
+    intro a ha
+    left
+    simpa [FunDecl.tyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders] using ha
+  have hcall : ∀ a, TyVarCallable f_d.tyVarCtx a →
+      ((f_d.binders.tyArg τs a).getD (.var a)).Callable D Δ := by
+    intro a ha
+    simp only [TyVarCallable, FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
+    rcases ha with ⟨i, hi, _, heq⟩ | ⟨i, hi, _, heq⟩ | ⟨i, hi, _, heq⟩
+    · have hc := congrArg TyVarConstraint.capability heq
+      cases hc
+    · have hc := congrArg TyVarConstraint.capability heq
+      cases hc
+    · injection heq with hname
+      subst hname
+      have hiT : i < f_d.binders.typeVars.length := by simpa [FunDecl.binders] using hi
+      have hnameT : (f_d.binders.typeVars[i]).name = f_d.typeVars[i] := by
+        simp [FunDecl.binders]
+      have hiτ : i < τs.length := by omega
+      rw [← hnameT, TypeDecl.tyArg_getElem hnd hiT, List.getElem?_eq_getElem hiτ,
+        Option.getD_some]
+      exact hcsτ _ (List.getElem_mem hiτ)
+  exact (Value.WellFormed.substTy_of hD hlen hwτ hvar hcall τ hτ).of_eraseFree hD
+    (Value.eraseFree_substDecl (fun v hv => (hwτ v hv).closed) τ _
+      (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα))
+
+/-- `FunDecl.sig_wellFormedLayout` for well-formedness proper. Besides well-formed type
+    arguments it needs the `callable` part: of the pointer type itself, and of the
+    type arguments (for the `Callable` type variables of `Δ(f_d)`). Rv-FnPtr gives both
+    (`callable(τ_j)`, `callable(τ_fn)`). -/
 theorem FunDecl.sig_wellFormed {D : DeclCtx} (hD : D.WellFormed) {f : String} {f_d : FunDecl}
     (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} (βs : List Lifetime) (κs : List (Option Lifetime))
     {τs : List Value} (hlτ : τs.length = f_d.typeVars.length)
-    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hcsτ : ∀ τ ∈ τs, τ.Callable D Δ)
+    (hcs : (f_d.sig βs κs τs).Callable D Δ) :
     (f_d.sig βs κs τs).WellFormed D Δ := by
   have hwf := hD.2 f f_d hf
   have hinst : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
@@ -37,21 +114,21 @@ theorem FunDecl.sig_wellFormed {D : DeclCtx} (hD : D.WellFormed) {f : String} {f
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
       · exact Or.inr rfl)
-    have hτwf' : τ.WellFormed D f_d.binders.boundTyVarCtx :=
-      (Value.WellFormed.names_congr (FunDecl.binders_boundTyVarCtx_names f_d) τ).mpr hτwf
-    exact Value.WellFormed.substDecl hD (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
-      (by simpa [FunDecl.binders] using hlτ.symm) hwτ hτwf'
-  rw [FunDecl.sig, Value.WellFormed.fnPtr_iff]
-  refine ⟨βs, rfl, ?_, fun τ' hτ' => ?_, ?_⟩
-  · rw [LftOptConstraint.openBody_closeBody]
-    exact LftVarConstraint.closed_map_toVar _
+    exact FunDecl.substDecl_sig_wellFormed hD hf κs hlτ hwτ hcsτ hτwf
+  refine Value.WellFormed.iff_layout_CS.mpr
+    ⟨FunDecl.sig_wellFormedLayout hD hf βs κs hlτ (fun τ hτ => (hwτ τ hτ).toLayout), ?_⟩
+  rw [FunDecl.sig] at hcs ⊢
+  rw [Value.WellFormedCS.fnPtr_iff]
+  refine ⟨hcs, fun βs' hlen' => ⟨fun τ' hτ' => ?_, ?_⟩⟩
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hτ'
     have h := hinst p.2 (List.mem_append_left _ (List.mem_map_of_mem hp))
+    refine Value.WellFormedCS.reopen (βs₀ := βs) hlen'.symm ?_
     rw [Value.openBody_closeBody βs h.closed]
-    exact h
+    exact h.toCS
   · have h := hinst f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
+    refine Value.WellFormedCS.reopen (βs₀ := βs) hlen'.symm ?_
     rw [Value.openBody_closeBody βs h.closed]
-    exact h
+    exact h.toCS
 
 /-- The shape of an instantiated signature only depends on the shapes of the type
     arguments: the opening and lifetime arguments are erased. -/
@@ -72,9 +149,22 @@ theorem FunDecl.sig_compat {D : DeclCtx} (hD : D.WellFormed) {f : String} {f_d :
     (hlτ : τs.length = f_d.typeVars.length) (hlτ' : τs'.length = f_d.typeVars.length)
     (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ) (hwτ' : ∀ τ ∈ τs', τ.WellFormed D Δ)
     (hτ : τs.map Value.shape = τs'.map Value.shape) :
-    Compat D (f_d.sig βs κs τs) (f_d.sig βs' κs' τs') :=
-  Compat.ofShape (FunDecl.sig_wellFormed hD hf βs κs hlτ hwτ)
-    (FunDecl.sig_wellFormed hD hf βs' κs' hlτ' hwτ') (f_d.sig_shape βs βs' κs κs' hτ)
+    Compat D (f_d.sig βs κs τs) (f_d.sig βs' κs' τs') := by
+  have h₀ := FunDecl.sig_wellFormedLayout hD hf βs κs hlτ (fun τ hτ => (hwτ τ hτ).toLayout)
+  have h₁ := FunDecl.sig_wellFormedLayout hD hf βs' κs' hlτ' (fun τ hτ => (hwτ' τ hτ).toLayout)
+  exact Compat.ofShapeRec h₀.toL h₁.toL (h₀.closed _) (h₁.closed _)
+    (f_d.sig_shape βs βs' κs κs' hτ)
+
+/-- An instantiated signature at well-formed layout type arguments is compatible with a
+    well-formed type of the same shape. -/
+theorem FunDecl.sig_compat_of_shape {D : DeclCtx} (hD : D.WellFormed) {f : String}
+    {f_d : FunDecl} (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} (βs : List Lifetime)
+    (κs : List (Option Lifetime)) {τs : List Value} (hlτ : τs.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) {τ : Value} (hτ : τ.WellFormed D Δ)
+    (hshape : (f_d.sig βs κs τs).shape = τ.shape) :
+    Compat D (f_d.sig βs κs τs) τ :=
+  have h := FunDecl.sig_wellFormedLayout hD hf βs κs hlτ hwτ
+  Compat.ofShapeRec h.toL hτ.toL (h.closed _) hτ.closed hshape
 
 /-- Closing lifetimes does not create symbolic identifiers. -/
 theorem Value.symbols_closeLft_empty (τ : Value) :
@@ -168,14 +258,11 @@ theorem FunDecl.sig_symbols_empty {D : DeclCtx} {f_d : FunDecl}
 
 /-- **Callability survives putting back valid lifetimes where `∅` was**: a closed
     type whose lifetimes are valid is callable as soon as a type obtained from it
-    by dropping lifetimes to `∅` is (the converse of `Value.CallableAt.ofLftDrop`). -/
-theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
+    by dropping lifetimes to `∅` is (the converse of `Value.Callable.ofLftDrop`). -/
+theorem Value.Callable.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
     ∀ (τ : Value) {Γ : LftCtx} {P : Lifetime → Prop} {τ' : Value}, τ.Closed →
-      τ.AllValidLifetimes Γ → τ'.CallableAt D Δ (live := LftLiveOpt) Γ →
-      Value.LftDrop P τ τ' → τ.CallableAt D Δ (live := LftLiveOpt) Γ := by
-  have hl : ∀ (ρ : Equiv.Perm Lifetime) Γ α, LftLiveOpt Γ α →
-      LftLiveOpt (Γ.substLifetimes ρ) (α.map ρ) :=
-    fun ρ _ _ h => (LftLiveOpt.substLifetimes_iff ρ).mpr h
+      τ.AllValidLifetimes Γ → τ'.Callable D Δ →
+      Value.LftDrop P τ τ' → τ.Callable D Δ := by
   have hopt : ∀ {Γ : LftCtx} {α : Option LftVar}, LftLiveOptV Γ α →
       ∃ b : Option Lifetime, α = (b : Option LftVar) ∧ LftLiveOpt Γ b := by
     rintro Γ α ⟨b, rfl, hb⟩
@@ -210,9 +297,9 @@ theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
     cases hd with
     | mutBorrow _ hdp hdc =>
         cases hc with
-        | mutBorrow he _ hp hcc =>
+        | mutBorrow he hp hcc =>
             cases he
-            exact .mutBorrow rfl hb (ihp hc0.2.1 hlp hp hdp) (ihc hc0.2.2 hlc hcc hdc)
+            exact .mutBorrow rfl (ihp hc0.2.1 hlp hp hdp) (ihc hc0.2.2 hlc hcc hdc)
         | _ => cases ‹_ = _›
   case shrBorrow =>
     intro α τ ih Γ P τ' hc0 hlv hc hd
@@ -222,9 +309,9 @@ theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
     cases hd with
     | shrBorrow _ hd' =>
         cases hc with
-        | shrBorrow he _ hcc =>
+        | shrBorrow he hcc =>
             cases he
-            exact .shrBorrow rfl hb (ih hc0.2 hlτ hcc hd')
+            exact .shrBorrow rfl (ih hc0.2 hlτ hcc hd')
         | _ => cases ‹_ = _›
   case mutLoan =>
     intro α τ _ Γ P τ' _ _ hc hd
@@ -271,7 +358,7 @@ theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
     cases hd with
     | adt hlenα _ hlen h =>
         cases hc with
-        | @adt _ _ _ T_d αs₀ _ he hdecl hcl _ hτs =>
+        | @adt _ _ T_d αs₀ _ he hdecl hcl hτs =>
             cases he
             have hαs : αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
               conv_lhs => rw [← List.map_id αs]
@@ -279,14 +366,9 @@ theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
               exact (List.map_congr_left fun α hα =>
                 (LftVar.Closed.ofOpt_toFree? (hc0.1 α hα)).symm)
             rw [hαs]
-            refine .adt rfl hdecl hcl (fun i hi => ?_) (fun j hj => ?_)
-            · simp only [List.length_map] at hi
-              simp only [List.getElem_map]
-              obtain ⟨a, ha, hlive⟩ := hlα _ (List.getElem_mem hi)
-              rw [ha, LftVar.toFree?_ofOpt]
-              exact hlive
-            · exact ih _ (List.getElem_mem hj) (hc0.2 _ (List.getElem_mem hj))
-                (hlτs _ (List.getElem_mem hj)) (hτs j (by omega)) (h j hj (by omega))
+            refine .adt rfl hdecl hcl (fun j hj => ?_)
+            exact ih _ (List.getElem_mem hj) (hc0.2 _ (List.getElem_mem hj))
+              (hlτs _ (List.getElem_mem hj)) (hτs j (by omega)) (h j hj (by omega))
         | _ => cases ‹_ = _›
   case cons =>
     intro T n τs υs _ ihυ Γ P τ' hc0 hlv hc hd
@@ -307,7 +389,7 @@ theorem Value.CallableAt.ofLftRaise {D : DeclCtx} {Δ : TyVarCtx} :
     | @fnPtr _ _ C' _ τs' _ τ'' hlen h hτ =>
         obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
           (Value.fnPtr n C' τs' τ'').allLifetimes) n
-        obtain ⟨hτs, hτb⟩ := hc.fnPtr_forall hl (hfr.mono fun x hx => by
+        obtain ⟨hτs, hτb⟩ := hc.fnPtr_forall (hfr.mono fun x hx => by
           simp only [Finset.mem_union] at hx ⊢; tauto)
         obtain ⟨-, hvτs, hvτ⟩ := hlv.fnPtr_forall (hfr.mono fun x hx => by
           simp only [Finset.mem_union] at hx ⊢; tauto)
@@ -412,24 +494,65 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
     {f_d : FunDecl} (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} {Γ : LftCtx}
     {βs : List Lifetime} (hβ : Fresh βs.length βs Γ.lifetimes) {κs : List (Option Lifetime)}
     {τs τs' : List Value} (hok : SubstWfOk D f_d.binders Δ τs τs')
+    (hwf' : ∀ v ∈ τs', v.WellFormed D Δ) (hcs' : ∀ v ∈ τs', v.Callable D Δ)
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D (Γ.addLives βs) τs[j] (τs'[j]'(by omega))) :
-    Value.EndLifetimes D Γ (f_d.sig βs κs τs)
+      Value.EndLifetimes D Δ (Γ.addLives βs) τs[j] (τs'[j]'(by omega))) :
+    Value.EndLifetimes D Δ Γ (f_d.sig βs κs τs)
       (f_d.sig βs (endLftArgs (Γ.addLives βs) κs) τs') := by
   have hwf := hD.2 f f_d hf
+  -- the annotations of the signature are well formed in `Δ_(f_d)`
+  have hann : AnnOk D f_d.binders f_d.tyVarCtx Δ τs' := by
+    refine ⟨le_of_eq hok.len', hwf', fun a ha => Or.inl ?_, fun a ha => ?_⟩
+    · simpa [FunDecl.tyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders] using ha
+    · have hmem : a ∈ f_d.typeVars := by
+        simp only [TyVarCallable, FunDecl.tyVarCtx, Set.mem_setOf_eq] at ha
+        rcases ha with ⟨i, hi, -, he⟩ | ⟨i, hi, -, he⟩ | ⟨i, hi, -, he⟩
+        · cases he
+        · cases he
+        · injection he with he
+          subst he
+          exact List.getElem_mem hi
+      cases h : f_d.binders.tyArg τs' a with
+      | some v =>
+          rw [Option.getD_some]
+          unfold TypeDecl.tyArg at h
+          split at h
+          · exact hcs' v (List.mem_of_getElem? h)
+          · cases h
+      | none =>
+          exfalso
+          unfold TypeDecl.tyArg at h
+          split at h
+          · rename_i j hj
+            have hjlt : j < f_d.binders.typeVars.length :=
+              (List.findIdx?_eq_some_iff_getElem.mp hj).1
+            have hlen' : f_d.binders.typeVars.length = τs'.length := hok.len'
+            rw [List.getElem?_eq_getElem (by omega)] at h
+            cases h
+          · rename_i hn
+            rw [List.findIdx?_eq_none_iff] at hn
+            simpa [FunDecl.binders] using hn ⟨a, .invariant⟩ (by simp [FunDecl.binders, hmem])
+  have hdeclW : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.WellFormed D f_d.tyVarCtx := by
+    intro τ hτ
+    exact hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+      simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
+      rcases hτ with ⟨p, hp, rfl⟩ | rfl
+      · exact Or.inl ⟨p, Or.inl hp, rfl⟩
+      · exact Or.inr rfl)
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
-      τ.WellFormed D f_d.binders.boundTyVarCtx := by
+      τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
     have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
       · exact Or.inr rfl)
-    exact (Value.WellFormed.names_congr (FunDecl.binders_boundTyVarCtx_names f_d) τ).mpr hτwf
+    exact Value.WellFormedLayout.names_mono (Δ := f_d.tyVarCtx)
+      (fun _ h => by rwa [FunDecl.binders_boundTyVarCtx_names]) τ hτwf.toLayout
   have hclosed : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).Closed := fun τ hτ =>
-    Value.LC_substDecl τ [] _ τs (hdecl τ hτ).closed
+    Value.LC_substDecl τ [] _ τs ((hdecl τ hτ).closed _)
       (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) (Values.LC_iff.mpr hok.closed)
   have hfrsig : Fresh βs.length βs (Γ.lifetimes ∪ (f_d.sig βs κs τs).allLifetimes) :=
     hβ.union_of_not_mem fun β hb => FunDecl.not_mem_allLifetimes_sig f_d βs κs τs (Or.inl hb)
@@ -449,11 +572,11 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
       List.mem_append_left _ (List.mem_map_of_mem (List.getElem_mem hk'))
     simp only [List.getElem_map]
     rw [Value.openBody_closeBody βs (hclosed _ hmem)]
-    exact Value.substDecl_endLifetimes hok hlen hends _ (hdecl _ hmem)
+    exact Value.substDecl_endLifetimes hok hann hlen hends _ (hdecl _ hmem) (hdeclW _ hmem)
   · have hmem : f_d.output ∈ f_d.inputs.map Prod.snd ++ [f_d.output] :=
       List.mem_append_right _ (List.mem_singleton_self _)
     rw [Value.openBody_closeBody βs (hclosed _ hmem)]
-    exact Value.substDecl_endLifetimes hok hlen hends _ (hdecl _ hmem)
+    exact Value.substDecl_endLifetimes hok hann hlen hends _ (hdecl _ hmem) (hdeclW _ hmem)
   · rw [LftOptConstraint.openBody_closeBody]
     exact LftVarConstraint.closed_map_toVar _
   · rw [LftOptConstraint.openFree_closeBody, hconstr]

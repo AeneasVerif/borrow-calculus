@@ -1791,7 +1791,8 @@ private theorem Value.dissolve_retainedWf {allowDead : Bool}
     (hbindingsWf :
       ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ Γ ∅ allowDead)
     {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value}
-    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) :
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w))
+    (hD : D.WellFormed := by assumption) :
     ∃ Α : BC.LftSet, w.WellFormed D Δ Γ Α true := by
   have hinnerRead :=
     hread.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))

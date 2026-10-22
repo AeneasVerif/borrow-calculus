@@ -151,7 +151,7 @@ theorem Env.InitialViews.wellFormed
         obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hsb (b, _) hmem hr
         obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
         obtain ⟨d, rfl, hd⟩ := hloan.invert
-        have hwout := Env.wellFormed_read_at hbindings
+        have hwout := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
           (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
         exact ⟨π_l, vis, β, d, hl', hle, hd.sharedSubtype hwout ht⟩
 

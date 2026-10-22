@@ -145,6 +145,7 @@
 /// Function pointer type: for⟨n⟩ fn(τ⃗) → τ where C
 /// (binds n lifetimes, subject to the lifetime constraints C)
 #let tfnptr(n, c, ts, t) = $#kw("for") chevron.l #n chevron.r thin #kw("fn") (#ts) arrow.r #t thin #kw("where") thin #c$
+#let tfnptrnowhere(n, c, ts, t) = $#kw("for") chevron.l #n chevron.r thin #kw("fn") (#ts) arrow.r #t$
 
 /// Bound lifetime: ⟨d, i⟩ (the i-th lifetime of the d-th enclosing binder)
 #let lbound(d, i) = $chevron.l #d, #i chevron.r$
@@ -174,6 +175,14 @@
 
 /// Extension of a lifetime context with opened lifetimes and constraints: Γ ∪ {β⃗, C}
 #let lextend(g, bs, c) = $#g union {#bs, #c}$
+
+/// Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}: Γ with a fresh live lifetime γ placed below every live
+/// lifetime of Γ (Lean `LftCtx.freshBelow`).
+#let lfreshbelow(g, gam) = $#g union {#gam} union {#gam <= alpha | alpha in #g.#kw("live")}$
+
+/// Replacing ∅ and every free lifetime dead in Γ by γ in τ (bound lifetimes
+/// are unchanged): replace_dead(Γ, γ, τ)
+#let preplacedead(g, c, t) = $#box[#raw("replace_dead")$(#g, #c, #t)$]$
 
 /// Ending the dead lifetimes of a set of lifetime constraints: end_Γ(C)
 #let pendc(g, c) = $#kw("end")_(#g) (#c)$
@@ -445,8 +454,8 @@
 /// Copyable predicate: copyable(Δ, τ)
 #let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
 
-/// Callable predicate: callable(𝒟, Δ, Γ, τ)
-#let pcallable(dctx, delta, gamma, t) = $#box[#raw("callable")$(#dctx, #delta, #gamma, #t)$]$
+/// Callable predicate (liveness-free): callable(𝒟, Δ, τ)
+#let pcallable(dctx, delta, t) = $#box[#raw("callable")$(#dctx, #delta, #t)$]$
 
 
 /// Moveable predicate: moveable(𝒟, Δ, τ)
@@ -580,9 +589,9 @@
 /// strong_endable(𝒟, Δ, Γ, τ): strong endability
 #let pstrongendable(dctx, delta, gamma, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #ty)$]$
 
-/// has_dead_borrow(Γ, τ): τ may use a lifetime dead in Γ through a borrow or an ADT
-/// lifetime argument
-#let phasdeadborrow(gamma, ty) = $#box[#raw("has_dead_borrow")$(#gamma, #ty)$]$
+/// has_dead_borrow(𝒟, Δ, Γ, τ): τ may use a lifetime dead in Γ through a borrow or an
+/// ADT lifetime argument, or contains a function pointer that is not callable
+#let phasdeadborrow(dctx, delta, gamma, ty) = $#box[#raw("has_dead_borrow")$(#dctx, #delta, #gamma, #ty)$]$
 
 /// strong_endable(𝒟, Δ, Γ, Ω): pointwise strong endability
 #let pstrongendableenv(dctx, delta, gamma, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #omega)$]$
@@ -590,11 +599,11 @@
 /// dead(A): lifetime-ending marker for the concrete seed set A
 #let ldeadset(a) = $#ldead($#a$)$
 
-/// 𝒟, Γ ⊢ x ≃ x': end lifetimes dead in the supplied target context Γ.
-/// The declaration context is needed by the compatibility premise of the
-/// Bottom rules, which may replace a bottom annotation by any compatible type.
-#let jend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq #x2$
-#let jstrongend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq_"s" #x2$
+/// 𝒟, Δ, Γ ⊢ x ≃ x': end lifetimes dead in the supplied target context Γ.
+/// 𝒟 and Δ are needed by the Bottom and Cons rules, which may replace an
+/// annotation by any compatible well-formed type.
+#let jend(dctx, delta, gamma, x, x2) = $#dctx, #delta, #gamma tack.r #x tilde.eq #x2$
+#let jstrongend(dctx, delta, gamma, x, x2) = $#dctx, #delta, #gamma tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
 #let jsubenv(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega <= #omega2$
@@ -631,7 +640,7 @@
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
 
-#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v approx #v2$
+#let prawcyclicrepr(dctx, delta, v, v2) = $#dctx, #delta tack.r #v approx #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
 #let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$

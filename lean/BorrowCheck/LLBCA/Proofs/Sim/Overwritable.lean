@@ -35,7 +35,7 @@ theorem Forgettable.overwritable_of_wellFormed
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
-  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
+  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead hEnv.declsWf
   have key : ∀ n, ∀ {v : Value} {π : Path}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
       v.ClosedCycles → EnvRead Ω π v →

@@ -158,8 +158,8 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
       intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ
       exact SharedSubtype.cons he0 he1 hlenτ hargs hlenυ ihυ
   case sConsAdt =>
-      intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
-      exact SharedSubtype.consAdt he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ ihυ
+      intros; rename_i he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ
+      exact SharedSubtype.consAdt he0 he1 hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn hfields hlenυ ihυ
   case sAdtStruct =>
       intros
       rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ
@@ -259,8 +259,8 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
       intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ
       exact .cons he0 he1 hlenτ hargs hlenυ ihυ
   case consAdt =>
-      intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
-      exact .consAdt he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ ihυ
+      intros; rename_i he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ
+      exact .consAdt he0 he1 hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn hfields hlenυ ihυ
   case adtStruct =>
       intros
       rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ

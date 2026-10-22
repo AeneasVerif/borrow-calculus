@@ -28,6 +28,7 @@ public import BorrowCheck.BC.Proofs.VarianceTransport
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.Tactics.SubstFree
+public import BorrowCheck.BC.Proofs.CompatClosed
 
 @[expose] public section
 
@@ -97,73 +98,214 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 /-- **Soundness**: an erasure is a subtyping at the erased index. -/
 theorem sound {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
     Subtype D Δ Γ F x x' := by
+  -- GAMMA-TODO(SnapErase-wf): the rules now ask the unchanged annotations and
+  -- promises to be `well_formed`; this lemma carries no well-formedness of `x`.
   induction h with
   | refl => exact .refl rfl
   | tuple hlen _ ih => exact .tuple rfl rfl hlen ih
-  | mutBorrow _ ih => exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) ih
+  | mutBorrow _ ih => exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry ih
   | mutLoan _ ih => exact .mutLoan rfl rfl (.refl rfl) ih
   | shrLoanKeep _ ih =>
       exact .shrLoan rfl rfl (.refl rfl) (ih.mono_alpha (Finset.subset_insert _ _))
   | shrLoanDrop hs _ ih =>
       obtain ⟨γ, hγ, hle⟩ := hs
       exact .shrLoanSubsumed rfl rfl hγ hle ih
-  | resBorrow _ ih => exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) ih (.refl rfl)
+  | resBorrow _ ih => exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) ih (.refl rfl) sorry
   | resLoan _ _ ihc ihf =>
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) ihc ihf
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry ihc ihf
   | box _ ih => exact .box rfl rfl ih
   | unfold hd hone hlenα hlen _ ih =>
-      exact .adtStruct rfl rfl hd hlenα hone rfl (fun _ _ => .refl rfl) rfl hlen ih
-  | cons hlen _ ih => exact .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen ih
+      exact .adtStruct rfl rfl hd hlenα hone rfl (fun _ _ => .refl rfl) (fun _ _ _ => sorry)
+        (fun _ _ => sorry) (fun _ _ => sorry) rfl hlen ih
+  | cons hlen _ ih => exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) hlen ih
   | ifThenElse _ _ ih₀ ih₁ => exact .ifThenElse rfl rfl ih₀ ih₁
 
-/-- An erasure is below the erased value, at any context and index. -/
-theorem le {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
+/-- An erasure of a well-formed value is below it, at any context and index. The
+    well-formedness gives the premises of Subtype-Cons-Adt at the folded ADTs (`unfold`). -/
+theorem le (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
+    (h : SnapErasure D Γ F x x') (hw : x.WellFormed D Δ) :
+    ∀ (Γ' : LftCtx) (G : LftSet), Subtype D Δ Γ' G x' x := by
+  revert hw
+  induction h with
+  | refl => exact fun _ _ _ => .refl rfl
+  | tuple hlen _ ih =>
+      intro hw
+      have hws := Value.WellFormed.tuple_iff.mp hw
+      exact fun Γ' G => .tuple rfl rfl hlen.symm
+        (fun i hi => ih i (by omega) (hws _ (List.getElem_mem (by omega))) Γ' G)
+  | mutBorrow _ ih =>
+      intro hw
+      have hwc := (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
+      exact fun Γ' G => .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (Value.WellFormed.mutBorrow_iff.mp hw).2.1 (ih hwc Γ' _)
+  | mutLoan _ ih =>
+      intro hw
+      exact fun Γ' G => .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormed.mutLoan_iff.mp hw).1 Γ' G)
+  | shrLoanKeep _ ih =>
+      intro hw
+      exact fun Γ' G => .shrLoan rfl rfl (.refl rfl)
+        (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ' _)
+  | shrLoanDrop _ _ ih =>
+      intro hw
+      exact fun Γ' G => .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ' _)
+  | resBorrow _ ih =>
+      intro hw
+      have hwp := (Value.WellFormed.resBorrow_iff.mp hw).2.1
+      exact fun Γ' G => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hwp Γ' _) (.refl rfl)
+        (Value.WellFormed.resBorrow_iff.mp hw).2.2.1
+  | resLoan _ _ ihc ihf =>
+      intro hw
+      obtain ⟨-, -, hwp, hwc, hwf, -⟩ := Value.WellFormed.resLoan_iff.mp hw
+      exact fun Γ' G =>
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ihc hwc Γ' _) (ihf hwf Γ' G)
+  | box _ ih =>
+      intro hw
+      exact fun Γ' G => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw) Γ' G)
+  | unfold hd hone hlenα hlen _ ih =>
+      intro hw
+      obtain ⟨⟨T_d', hd', -, -, hcs⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain rfl := hd.unique hd'
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
+      exact fun Γ' G => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
+        (fun j hj hcj => (hcs j hj hcj)) (fun j hj => hargs _ (List.getElem_mem hj))
+        (by omega) rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ' G)
+  | cons hlen _ ih =>
+      intro hw
+      have hws := (Value.WellFormed.cons_iff.mp hw).2.2
+      exact fun Γ' G => .cons rfl rfl rfl (fun _ _ => .refl rfl)
+        (fun j _ => (Value.WellFormed.cons_iff.mp hw).1 _ (List.getElem_mem _)) hlen.symm
+        (fun k hk => ih k (by omega) (hws _ (List.getElem_mem (by omega))) Γ' G)
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro hw
+      obtain ⟨-, hw₀, hw₁⟩ := Value.WellFormed.ifThenElse_iff.mp hw
+      exact fun Γ' G => .ifThenElse rfl rfl (ih₀ hw₀ Γ' G) (ih₁ hw₁ Γ' G)
+
+/-- An erasure of a well-formed value is a shared subtype of it, at any context. -/
+theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
+    (h : SnapErasure D Γ F x x') (hw : x.WellFormed D Δ) :
+    ∀ Γ' : LftCtx, SharedSubtype D Δ Γ' x' x := by
+  revert hw
+  induction h with
+  | refl => exact fun _ _ => .refl rfl
+  | tuple hlen _ ih =>
+      intro hw
+      have hws := Value.WellFormed.tuple_iff.mp hw
+      exact fun Γ' => .tuple rfl rfl hlen.symm
+        (fun i hi => ih i (by omega) (hws _ (List.getElem_mem (by omega))) Γ')
+  | mutBorrow _ ih =>
+      intro hw
+      have hwc := (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
+      exact fun Γ' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (Value.WellFormed.mutBorrow_iff.mp hw).2.1 (ih hwc Γ')
+  | mutLoan _ ih =>
+      intro hw
+      exact fun Γ' => .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormed.mutLoan_iff.mp hw).1 Γ')
+  | shrLoanKeep _ ih =>
+      intro hw
+      exact fun Γ' => .shrLoan rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ')
+  | shrLoanDrop _ _ ih =>
+      intro hw
+      exact fun Γ' => .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ')
+  | resBorrow _ ih =>
+      intro hw
+      have hwp := (Value.WellFormed.resBorrow_iff.mp hw).2.1
+      exact fun Γ' => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hwp Γ') (.refl rfl)
+        (Value.WellFormed.resBorrow_iff.mp hw).2.2.1
+  | resLoan _ _ ihc ihf =>
+      intro hw
+      obtain ⟨-, -, hwp, hwc, hwf, -⟩ := Value.WellFormed.resLoan_iff.mp hw
+      exact fun Γ' =>
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ihc hwc Γ') (ihf hwf Γ')
+  | box _ ih =>
+      intro hw
+      exact fun Γ' => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw) Γ')
+  | unfold hd hone hlenα hlen _ ih =>
+      intro hw
+      obtain ⟨⟨T_d', hd', -, -, hcs⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain rfl := hd.unique hd'
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
+      exact fun Γ' => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
+        (fun j hj hcj => (hcs j hj hcj)) (fun j hj => hargs _ (List.getElem_mem hj))
+        (by omega) rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ')
+  | cons hlen _ ih =>
+      intro hw
+      have hws := (Value.WellFormed.cons_iff.mp hw).2.2
+      exact fun Γ' => .cons rfl rfl rfl (fun _ _ => .refl rfl)
+        (fun j _ => (Value.WellFormed.cons_iff.mp hw).1 _ (List.getElem_mem _)) hlen.symm
+        (fun k hk => ih k (by omega) (hws _ (List.getElem_mem (by omega))) Γ')
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro hw
+      obtain ⟨-, hw₀, hw₁⟩ := Value.WellFormed.ifThenElse_iff.mp hw
+      exact fun Γ' => .ifThenElse rfl rfl (ih₀ hw₀ Γ') (ih₁ hw₁ Γ')
+
+/-- `SnapErasure.le` without well-formedness, for the lifetime-insensitive (`WellFormedL`)
+    callers in LLBCα (`AnnotStep.le`, `CyclicSnapshotLocal`), whose values are BC views of
+    LLBCα values with no full `well_formed` available (cf. D2/D4). -/
+theorem leL {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
     ∀ (Γ' : LftCtx) (G : LftSet), Subtype D Δ Γ' G x' x := by
   induction h with
   | refl => exact fun _ _ => .refl rfl
   | tuple hlen _ ih =>
       exact fun Γ' G => .tuple rfl rfl hlen.symm (fun i hi => ih i (by omega) Γ' G)
   | mutBorrow _ ih =>
-      exact fun Γ' G => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ' _)
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as at `unfold` below.
+      exact fun Γ' G => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry (ih Γ' _)
   | mutLoan _ ih => exact fun Γ' G => .mutLoan rfl rfl (.refl rfl) (ih Γ' G)
   | shrLoanKeep _ ih => exact fun Γ' G => .shrLoan rfl rfl (.refl rfl) (ih Γ' _)
   | shrLoanDrop _ _ ih => exact fun Γ' G => .shrLoanRight rfl rfl (ih Γ' _)
   | resBorrow _ ih =>
-      exact fun Γ' G => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ' _) (.refl rfl)
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as at `unfold` below.
+      exact fun Γ' G => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ' _) (.refl rfl) sorry
   | resLoan _ _ ihc ihf =>
       exact fun Γ' G =>
-        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ihc Γ' _) (ihf Γ' G)
+        -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as at `unfold` below.
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry (ihc Γ' _) (ihf Γ' G)
   | box _ ih => exact fun Γ' G => .box rfl rfl (ih Γ' G)
   | unfold hd hone hlenα hlen _ ih =>
+      -- GAMMA-TODO(SnapErase-unfold): Subtype-Cons-Adt needs the arguments `τs` of the
+      -- folded ADT well formed and `callable` at the `Callable`-marked parameters
+      -- (the reverse of an Adt-Struct step, cf. D1). They follow from `well_formed` of the
+      -- erased value (`SnapErasure.le`), which the callers of this variant
+      -- (LLBCα `AnnotStep.le`/`shared`, `SuffixStep`, `CyclicSnapshotLocal`; stated for
+      -- every `Δ`, ~60 uses) do not carry.
       exact fun Γ' G => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
+        (fun _ _ _ => sorry) (fun _ _ => sorry)
         (by omega) rfl hlen.symm (fun k hk => ih k (by omega) Γ' G)
   | cons hlen _ ih =>
-      exact fun Γ' G => .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen.symm
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as at `unfold` below.
+      exact fun Γ' G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) hlen.symm
         (fun k hk => ih k (by omega) Γ' G)
   | ifThenElse _ _ ih₀ ih₁ => exact fun Γ' G => .ifThenElse rfl rfl (ih₀ Γ' G) (ih₁ Γ' G)
 
-/-- An erasure is a shared subtype of the erased value, at any context. -/
-theorem shared {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
+/-- `SnapErasure.shared` without well-formedness (cf. `SnapErasure.leL`). -/
+theorem sharedL {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
     ∀ Γ' : LftCtx, SharedSubtype D Δ Γ' x' x := by
   induction h with
   | refl => exact fun _ => .refl rfl
   | tuple hlen _ ih =>
       exact fun Γ' => .tuple rfl rfl hlen.symm (fun i hi => ih i (by omega) Γ')
   | mutBorrow _ ih =>
-      exact fun Γ' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ')
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as in `SnapErasure.leL`.
+      exact fun Γ' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry (ih Γ')
   | mutLoan _ ih => exact fun Γ' => .mutLoan rfl rfl (.refl rfl) (ih Γ')
   | shrLoanKeep _ ih => exact fun Γ' => .shrLoan rfl rfl (ih Γ')
   | shrLoanDrop _ _ ih => exact fun Γ' => .shrLoanRight rfl rfl (ih Γ')
   | resBorrow _ ih =>
-      exact fun Γ' => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ') (.refl rfl)
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as in `SnapErasure.leL`.
+      exact fun Γ' => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih Γ') (.refl rfl) sorry
   | resLoan _ _ ihc ihf =>
-      exact fun Γ' => .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ihc Γ') (ihf Γ')
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as in `SnapErasure.leL`.
+      exact fun Γ' => .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry (ihc Γ')
+        (ihf Γ')
   | box _ ih => exact fun Γ' => .box rfl rfl (ih Γ')
   | unfold hd hone hlenα hlen _ ih =>
+      -- GAMMA-TODO(SnapErase-unfold): as in `SnapErasure.leL`.
       exact fun Γ' => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
+        (fun _ _ _ => sorry) (fun _ _ => sorry)
         (by omega) rfl hlen.symm (fun k hk => ih k (by omega) Γ')
   | cons hlen _ ih =>
-      exact fun Γ' => .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen.symm
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as in `SnapErasure.leL`.
+      exact fun Γ' => .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) hlen.symm
         (fun k hk => ih k (by omega) Γ')
   | ifThenElse _ _ ih₀ ih₁ => exact fun Γ' => .ifThenElse rfl rfl (ih₀ Γ') (ih₁ Γ')
 
@@ -276,7 +418,7 @@ theorem lcv (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
 /-- An erasure of a well-formed value is well formed. -/
 theorem wellFormed (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
     (h : SnapErasure D Γ F x x') (hx : x.WellFormed D Δ) : x'.WellFormed D Δ :=
-  ((h.sound (Δ := Δ)).wellFormed_iff hD).mp hx
+  (h.sound (Δ := Δ)).wf_fwd hD hx
 
 /-! ### Index helpers -/
 
@@ -296,6 +438,45 @@ theorem filterLe_subsumed {Γ : LftCtx} {μ₁ μ₂ : Option Lifetime} {F₁ F�
   obtain ⟨hv, hle, b, hb, hab⟩ := LftSet.mem_filterLe.mp ha
   obtain ⟨c, hc, hbc⟩ := h b hb
   exact ⟨a, LftSet.mem_filterLe.mpr ⟨hv, .trans hle hμ, c, hc, .trans hab hbc⟩, .refl rfl⟩
+
+/-- An erasure keeps the `callable` part of well-formedness: it creates no annotation
+    (Unfold keeps the type arguments, whose instantiated fields are well formed). -/
+theorem wellFormedCS (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
+    (h : SnapErasure D Γ F x x') (hx : x.WellFormed D Δ) : x'.WellFormedCS D Δ := by
+  induction h with
+  | refl => exact hx.toCS
+  | tuple hlen _ ih =>
+      refine Value.WellFormedCS.tuple_iff.mpr (fun σ hσ => ?_)
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
+      exact ih i (by omega) (Value.WellFormed.tuple_iff.mp hx _ (List.getElem_mem _))
+  | mutBorrow _ ih =>
+      have hr := Value.WellFormed.mutBorrow_iff.mp hx
+      exact Value.WellFormedCS.mutBorrow_iff.mpr ⟨hr.2.1.toCS, ih hr.2.2.1⟩
+  | mutLoan _ ih =>
+      exact Value.WellFormedCS.mutLoan_iff.mpr (ih (Value.WellFormed.mutLoan_iff.mp hx).1)
+  | shrLoanKeep _ ih =>
+      exact Value.WellFormedCS.shrLoan_iff.mpr (ih (Value.WellFormed.shrLoan_iff.mp hx).1)
+  | shrLoanDrop _ _ ih => exact ih (Value.WellFormed.shrLoan_iff.mp hx).1
+  | resBorrow _ ih =>
+      have hr := Value.WellFormed.resBorrow_iff.mp hx
+      exact Value.WellFormedCS.resBorrow_iff.mpr ⟨ih hr.2.1, hr.2.2.1.toCS⟩
+  | resLoan _ _ ihc ihf =>
+      have hr := Value.WellFormed.resLoan_iff.mp hx
+      exact Value.WellFormedCS.resLoan_iff.mpr ⟨hr.2.2.1.toCS, ihc hr.2.2.2.1, ihf hr.2.2.2.2.1⟩
+  | box _ ih => exact Value.WellFormedCS.box_iff.mpr (ih (Value.WellFormed.box_iff.mp hx))
+  | unfold hd _ _ hlen _ ih =>
+      refine Value.WellFormedCS.cons_iff.mpr ⟨fun σ hσ =>
+        ((Value.WellFormed.adt_iff.mp hx).2.1 σ hσ).toCS, fun σ hσ => ?_⟩
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
+      exact ih k (by omega) (TypeDecl.fieldTypes_wellFormed hD hd hx k (by omega))
+  | cons hlen _ ih =>
+      have hr := Value.WellFormed.cons_iff.mp hx
+      refine Value.WellFormedCS.cons_iff.mpr ⟨fun σ hσ => (hr.1 σ hσ).toCS, fun σ hσ => ?_⟩
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
+      exact ih k (by omega) (hr.2.2 _ (List.getElem_mem _))
+  | ifThenElse _ _ ih₀ ih₁ =>
+      have hr := Value.WellFormed.ifThenElse_iff.mp hx
+      exact Value.WellFormedCS.ifThenElse_iff.mpr ⟨ih₀ hr.2.1, ih₁ hr.2.2⟩
 
 theorem subsumed_self {Γ : LftCtx} {F : LftSet} : ∀ a ∈ F, LftSubsumed Γ F a :=
   fun a ha => ⟨a, ha, .refl rfl⟩
@@ -661,7 +842,8 @@ theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
   | mutBorrow _ ih =>
       intro F₂ hF
       obtain ⟨c, hc, hs⟩ := ih (hfl hF)
-      exact ⟨_, .mutBorrow hc, fun G => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _)⟩
+      -- GAMMA-TODO(SnapErase-wf): the `well_formed` premise, as in `SnapErasure.leL`.
+      exact ⟨_, .mutBorrow hc, fun G => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) sorry (hs _)⟩
   | mutLoan _ ih =>
       intro F₂ hF
       obtain ⟨τ, hτ, hs⟩ := ih hF
@@ -683,13 +865,15 @@ theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
       intro F₂ hF
       obtain ⟨p, hp, hs⟩ := ih (hfl hF)
       exact ⟨_, .resBorrow hp,
-        fun G => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _) (.refl rfl)⟩
+        -- GAMMA-TODO(SnapErase-wf): as above.
+        fun G => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _) (.refl rfl) sorry⟩
   | resLoan _ _ ihc ihf =>
       intro F₂ hF
       obtain ⟨c, hc, hsc⟩ := ihc (hfl hF)
       obtain ⟨f, hf, hsf⟩ := ihf hF
       exact ⟨_, .resLoan hc hf,
-        fun G => .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hsc _) (hsf G)⟩
+        -- GAMMA-TODO(SnapErase-wf): as above.
+        fun G => .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) sorry (hsc _) (hsf G)⟩
   | box _ ih =>
       intro F₂ hF
       obtain ⟨τ, hτ, hs⟩ := ih hF
@@ -705,7 +889,8 @@ theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
           exact ⟨y, fun _ => ⟨hy, hs⟩⟩)
       exact ⟨.cons T 0 τs ys,
         .unfold hd hone hlenα hys.symm (fun k hk => (hP k (by omega) hk).1),
-        fun G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (by omega)
+        -- GAMMA-TODO(SnapErase-wf): as above.
+        fun G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by omega)
           (fun k hk => (hP k hk (by omega)).2 G)⟩
   | @cons F T n τs υs υs' hlen _ ih =>
       intro F₂ hF
@@ -716,7 +901,8 @@ theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
           obtain ⟨y, hy, hs⟩ := ih k hk hF
           exact ⟨y, fun _ => ⟨hy, hs⟩⟩)
       exact ⟨.cons T n τs ys, .cons hys.symm (fun k hk => (hP k (by omega) hk).1),
-        fun G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (by omega)
+        -- GAMMA-TODO(SnapErase-wf): as above.
+        fun G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => sorry) (by omega)
           (fun k hk => (hP k hk (by omega)).2 G)⟩
   | ifThenElse _ _ ih₀ ih₁ =>
       intro F₂ hF
@@ -1080,7 +1266,8 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           obtain ⟨e, he, hs⟩ := ih rfl hgc (SnapErasure.filterLe_subsumed hle' hF)
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
-          exact ⟨_, .mutBorrow he, .mutBorrow rfl rfl hle' (hsub hgp).out_contra hs⟩
+          -- GAMMA-TODO(SnapErase-wf): needs the type arguments `well_formed` (only `SubstWfOk`).
+          exact ⟨_, .mutBorrow he, .mutBorrow rfl rfl hle' (hsub hgp).out_contra sorry hs⟩
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @mutLoan F₁ αt τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -1144,8 +1331,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           obtain ⟨e, he, hs⟩ := ih rfl hfp (SnapErasure.filterLe_subsumed hβ' hF)
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[j]).name) G)
           simp only [Value.substDecl, substLftVar_name]
+          -- GAMMA-TODO(SnapErase-wf): needs the type arguments `well_formed` (only `SubstWfOk`).
           exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ' hs
-            (hsub hff).out_contra⟩
+            (hsub hff).out_contra sorry⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
       intro f hf hv F₂ hF G
@@ -1164,8 +1352,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
           obtain ⟨ef, hef, hsf⟩ := ihf rfl hff hF G
           simp only [Value.substDecl, substLftVar_name]
+          -- GAMMA-TODO(SnapErase-wf): needs the type arguments `well_formed` (only `SubstWfOk`).
           exact ⟨_, .resLoan hec hef, .resLoan rfl rfl hα' (LftComp.of_le hβle (hlft j hj))
-            (hsub hfp).out_contra hsc hsf⟩
+            (hsub hfp).out_contra sorry hsc hsf⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @box F₁ τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -1213,7 +1402,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
               refine ⟨.cons U₀ 0 (υs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) es,
                 .unfold hd hone (by simp only [List.length_map]; exact hlenα₀.symm)
                   (by simp only [hes, hlf]) (fun k hk => ?_),
-                .cons rfl rfl (by simp) (fun j hj => ?_) (by simp only [hes, hlf, ← hlen])
+                -- GAMMA-TODO(SnapErase-wf): needs the type arguments `well_formed` (only `SubstWfOk`).
+                .cons rfl rfl (by simp) (fun j hj => ?_) (fun _ _ => sorry)
+                  (by simp only [hes, hlf, ← hlen])
                   (fun k hk => (hP k (by omega) (by omega)).2)⟩
               · have hk' : k < (U_d.fieldTypes 0 βs₀ υs₀).length := by
                   rw [hlf]; rw [hlf] at hk; exact hk
@@ -1221,7 +1412,7 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
                 exact (hP k (by omega) hk').1
               · simp only [List.length_map] at hj
                 simp only [List.getElem_map]
-                exact Value.compat_substDecl hok (hwα.2.1 _ (List.getElem_mem hj))
+                exact Value.compat_substDecl hok (hwα.2.1 _ (List.getElem_mem hj)).toLayoutBound
           | lit heq => cases heq
           | var _ heq => cases heq
           | tuple heq => cases heq
@@ -1255,14 +1446,15 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           simp only [Value.substDecl]
           refine ⟨.cons U₀ n₀ (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) es,
             .cons (by simpa using hes.symm) (fun k hk => ?_),
-            .cons rfl rfl (by simp) (fun j hj => ?_) (by simp at hlen; omega)
+            -- GAMMA-TODO(SnapErase-wf): needs the type arguments `well_formed` (only `SubstWfOk`).
+            .cons rfl rfl (by simp) (fun j hj => ?_) (fun _ _ => sorry) (by simp at hlen; omega)
               (fun k hk => (hP k (by omega) (by omega)).2)⟩
           · simp only [List.length_map] at hk
             simp only [List.getElem_map]
             exact (hP k (by omega) hk).1
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            exact Value.compat_substDecl hok (hargsW _ (List.getElem_mem hj))
+            exact Value.compat_substDecl hok (hargsW _ (List.getElem_mem hj)).toBound
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @ifThenElse F₁ s τ₀ τ₁ τ₀' τ₁' h₀ h₁ _ _ =>
       intro f hf hv F₂ hF G
@@ -1311,7 +1503,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       intro A ins hw hl hf
       obtain ⟨-, -, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
       obtain ⟨hs, hfc⟩ := hf.mutBorrow_inv'
-      exact .mutBorrow rfl ((hce.le (Δ := Δ) _ _).trans hs) (ih hwc (by lcv_close) hfc)
+      exact .mutBorrow rfl ((hce.leL (Δ := Δ) _ _).trans hs) (ih hwc (by lcv_close) hfc)
   | mutLoan _ ih =>
       intro A ins hw hl hf
       cases hf with
@@ -1351,7 +1543,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
           subst_free
           obtain ⟨hs, hfp⟩ := hfm.mutBorrow_inv'
           exact .resBorrow rfl
-            (.mutBorrow rfl ((hpe.le (Δ := Δ) _ _).trans hs) (ih hwp (by lcv_close) hfp))
+            (.mutBorrow rfl ((hpe.leL (Δ := Δ) _ _).trans hs) (ih hwp (by lcv_close) hfp))
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
       | shrLoan he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
       | symbolic he | ifThenElse he => cases he
@@ -1364,7 +1556,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
           subst_free
           obtain ⟨hs, hfc⟩ := hfm.mutBorrow_inv'
           refine .resLoan rfl
-            (.mutBorrow rfl ((hce.le (Δ := Δ) _ _).trans hs) (ihc hw'.2.2.2.1 (by lcv_close) hfc)) ?_
+            (.mutBorrow rfl ((hce.leL (Δ := Δ) _ _).trans hs) (ihc hw'.2.2.2.1 (by lcv_close) hfc)) ?_
           cases hfl with
           | mutLoan he' hfτ hd =>
               injection he'
@@ -1570,7 +1762,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       obtain ⟨x₁, hx₁, hs₁⟩ := ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2 Γ₂ A₂ hΓ hA F G _ hcov h₁
       exact ⟨_, .ifThenElse hx₀ hx₁, .ifThenElse rfl rfl hs₀ hs₁⟩
   case mutBorrow =>
-      intros; intros; rename_i he₀ he₁ hle hp _ _ ihc hw hw' hc hc'
+      intros; intros; rename_i he₀ he₁ hle hp hwT _ _ ihc hw hw' hc hc'
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨-, -, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
@@ -1579,7 +1771,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       have hle₂ := hΓ.lftLe hle
       obtain ⟨cx, hcx, hs⟩ := ihc hwc hwc' hc.2.2 hc'.2.2 Γ₂ _ hΓ (pullUp_filterLe hΓ hA)
         _ _ c'' (hcov.filterLe _) (hc''.lift hle₂)
-      exact ⟨_, .mutBorrow hcx, .mutBorrow rfl rfl hle₂ (hp.mono hΓ) hs⟩
+      exact ⟨_, .mutBorrow hcx, .mutBorrow rfl rfl hle₂ (hp.mono hΓ) hwT hs⟩
   case shrBorrow =>
       intros; intros; rename_i he₀ he₁ hle hss _ _ _ _ _
       subst he₁
@@ -1610,7 +1802,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         obtain ⟨γ, hγ, hβγ⟩ := hsub
         exact ⟨x', .shrLoanDrop ⟨γ, hγ, .trans hle₂ hβγ⟩ hx, hs⟩
   case resBorrow =>
-      intros; intros; rename_i he₀ he₁ hα hβ _ hf ihp _ hw hw' hc hc'
+      intros; intros; rename_i he₀ he₁ hα hβ _ hf hwT ihp _ hw hw' hc hc'
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨p'', rfl, hp''⟩ := hE.inv_resBorrow
@@ -1618,7 +1810,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       obtain ⟨px, hpx, hs⟩ := ihp (Value.WellFormedL.resBorrow_iff.mp hw).2.1
         (Value.WellFormedL.resBorrow_iff.mp hw').2.1 hc.2.1 hc'.2.1 Γ₂ _ hΓ
         (pullUp_filterLe hΓ hA) _ _ p'' (hcov.filterLe _) (hp''.lift hβ₂)
-      exact ⟨_, .resBorrow hpx, .resBorrow rfl rfl (hΓ.lftLe hα) hβ₂ hs (hf.mono hΓ)⟩
+      exact ⟨_, .resBorrow hpx, .resBorrow rfl rfl (hΓ.lftLe hα) hβ₂ hs (hf.mono hΓ) hwT⟩
   case resBorrowActivate =>
       intros; intros; rename_i he₀ he₁ hd _ _ _ _
       subst he₀ he₁
@@ -1632,7 +1824,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       obtain ⟨p'', rfl, hp''⟩ := hE.inv_resBorrow
       exact ⟨_, .mutBorrow hp'', .resBorrowRight rfl rfl⟩
   case resLoan =>
-      intros; intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw hw' hc hc'
+      intros; intros; rename_i he₀ he₁ hα hβ hp hwT _ _ _ ihc ihf hw hw' hc hc'
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       have hr := Value.WellFormedL.resLoan_iff.mp hw
@@ -1644,7 +1836,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       obtain ⟨fx, hfx, hsf⟩ := ihf hr.2.2.2.2 hr'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2 Γ₂ A₂ hΓ hA
         F G f'' hcov hf''
       exact ⟨_, .resLoan hcx hfx,
-        .resLoan rfl rfl hα₂ (hΓ.lftLe hβ) (hp.mono hΓ) hsc hsf⟩
+        .resLoan rfl rfl hα₂ (hΓ.lftLe hβ) (hp.mono hΓ) hwT hsc hsf⟩
   case resLoanActivate =>
       intros; intros; rename_i he₀ he₁ hd hcf hfg _ hw _ _ _
       subst he₀ he₁
@@ -1654,14 +1846,15 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       exact ⟨_, .resLoan .refl hf'', .resLoanActivate rfl rfl (hΓ.lftDead hd)
         (hcf.trans (hf''.compatRec hD hr.2.2.2.2)) (hfg.mono hΓ)⟩
   case resLoanDeadRight =>
-      intros; intros; rename_i he₀ he₁ hd hpc hcf _ hw' _ _
+      intros; intros; rename_i he₀ he₁ hd hpc hcf hwT₀ hwT₁ _ hw' _ _
       subst he₀ he₁
       intro Γ₂ A₂ hΓ _ F G y' _ hE
       have hr' := Value.WellFormedL.resLoan_iff.mp hw'
       obtain ⟨c'', f'', rfl, hc'', hf''⟩ := hE.inv_resLoan
       have hcc := hc''.compatRec hD hr'.2.2.2.1
       exact ⟨_, .mutLoan hf'', .resLoanDeadRight rfl rfl (hΓ.lftDead hd) (hpc.trans hcc)
-        (hcc.symm.trans (hcf.trans (hf''.compatRec hD hr'.2.2.2.2)))⟩
+        (hcc.symm.trans (hcf.trans (hf''.compatRec hD hr'.2.2.2.2))) hwT₀
+        (hc''.wellFormed hD hwT₁)⟩
   case shrLoanSubsumed =>
       intros; intros; rename_i he₀ he₁ hβ hle _ ih hw hw' hc hc'
       subst he₀ he₁
@@ -1701,12 +1894,12 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       exact ⟨.tuple xs, .tuple hxs.symm (fun i hi => (hP i (by omega) hi).1),
         .tuple rfl rfl (by omega) (fun i hi => (hP i hi (by omega)).2)⟩
   case bot =>
-      intros; intros; rename_i he₀ he₁ hfg hcomp _ hw _ _ _
+      intros; intros; rename_i he₀ he₁ hfg hcomp hwT _ hw _ _ _
       subst he₀ he₁
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       rw [hE.inv_bot]
       obtain ⟨x', hx, hfx⟩ := (pullUp_alpha hA (hfg.mono hΓ)).snapErasure hcov
-      exact ⟨x', hx, .bot rfl rfl hfx (hcomp.trans (hx.compatRec hD hw))⟩
+      exact ⟨x', hx, .bot rfl rfl hfx (hcomp.trans (hx.compatRec hD hw)) hwT⟩
   case mutLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
       subst he₀ he₁
@@ -1755,7 +1948,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           (hcov.insert_drop hsub) he
   case adt =>
       intros; intros
-      rename_i Γ _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα hlft hlenτ hargs ihargs
+      rename_i Γ _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα hlft hlenτ hargs hwc hcall ihargs
         hw hw' hc hc'
       subst he0 he1
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -1765,7 +1958,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           SubtypeV D Δ Γ₂ (T_d.tyVarVariance j) τs[j] τs'[j] :=
         fun j hj => (hargs j hj).mono hΓ
       rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hlenα', rfl, hlen, he⟩
-      · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlft₂ hlenτ hargs₂⟩
+      · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlft₂ hlenτ hargs₂ hwc
+          hcall⟩
       · obtain rfl := hd.unique hd'
         have hwa := Value.WellFormedL.adt_iff.mp hw
         have hwa' := Value.WellFormedL.adt_iff.mp hw'
@@ -1783,11 +1977,14 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         have hsub : ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
             SubtypeV D Δ Γ₂ p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
               (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-          fun hv => hv.variance.substDecl hshape hlftB
+          fun hv => hv.variance.substDecl hv.outerCS hshape hlftB
             (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hargs₂)
             (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
               (hargs₂ j hj).toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))))
-            rfl hok hv.wf hv.arity hv.noEmpty
+            -- GAMMA-TODO(SnapErase-wf): the type arguments must be `well_formed`; this
+            -- induction carries only `WellFormedL` and closure.
+            rfl (SubstWfOkC.of_positional hcons.2.2.2.2.1 hok hlenτ hcall sorry sorry) hv.wf
+            hv.arity hv.noEmpty
         have hargsD : ∀ j (hj : j < T_d.typeVars.length),
             .covariant ≤ (T_d.typeVars[j]).variance →
             ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ₂ F (tyD T_d τs' j hj) b' →
@@ -1816,13 +2013,16 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
                 hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),
-                hD.ctor_lftScoped hd 0 (List.getElem_mem hk)⟩
+                hD.ctor_lftScoped hd 0 (List.getElem_mem hk),
+                hD.ctor_outermostCS hd 0 (List.getElem_mem hk)⟩
             obtain ⟨x, hx, hs⟩ := SnapErasure.pullback_substDecl hD hok hlftB hsub hargsD
               (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes]) hv
               SnapErasure.subsumed_self G
             exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
         refine ⟨.cons T 0 τs xs, .unfold hd hone (by omega) (by rw [hxs, hlf])
           (fun k hk => ?_), .cons rfl rfl hlenτ (fun j hj => ?_)
+            -- GAMMA-TODO(SnapErase-wf): as above, for the annotations `τs'`.
+            (fun _ _ => sorry)
             (by rw [hxs, ← hlen, hlf]) (fun k hk => (hP k hk (by omega)).2)⟩
         · rw [hlf] at hk
           simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -1832,7 +2032,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             (hc'.2 _ (List.getElem_mem _)) (hargs j hj).toShape
   case cons =>
       intros; intros
-      rename_i T n τs τs' υs υs' he0 he1 hlenτ hargs hlenυ _ ihυ hw hw' hc hc'
+      rename_i T n τs τs' υs υs' he0 he1 hlenτ hargs hwT hlenυ _ ihυ hw hw' hc hc'
       subst he0 he1
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨ys, rfl, hlen', he⟩ := hE.inv_cons
@@ -1848,21 +2048,21 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             (hc'.2 _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
+        .cons rfl rfl hlenτ hargs hwT (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case consAdt =>
     intros; intros
-    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
+    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ
       hw hw' hc hc'
     subst he0 he1 hfields
     intro Γ₂ A₂ hΓ hA F G y' hcov hE
     have hwυ := (Value.WellFormedL.cons_iff.mp hw).2.2
-    have hwadt := hw'.toWF hc'
+    have hwadt := hw'.toLayout hc'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs').length),
         ((T_d.fieldTypes n αs' τs')[k]).WellFormedL D Δ ∧
           ((T_d.fieldTypes n αs' τs')[k]).ClosedIn [] := fun k hk =>
       ⟨TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk,
-        (TypeDecl.fieldTypes_wellFormed hD hd hwadt k hk).closed⟩
+        (TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _⟩
     rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, hlenα', rfl, hlen, he⟩
     · obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := υs.length)
         (P := fun k x => ∀ hk : k < υs.length, SnapErasure D Γ₂ F υs[k] x ∧
@@ -1873,7 +2073,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             Γ₂ A₂ hΓ hA F G _ hcov .refl
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl (by omega)
+        .consAdt rfl rfl hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn rfl (by omega)
           (fun k hk => (hP k hk (by omega)).2)⟩
     · obtain rfl := hd.unique hd'
       obtain rfl : n = 0 := by omega
@@ -1886,16 +2086,16 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T 0 τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
+        .cons rfl rfl hlenτ hargs hwf' (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case adtStruct =>
       intros; intros
-      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihυ
+      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hlenτ hargs _ _ hwT' hf hlenυ _ ihυ
         hw hw' hc hc'
       subst he0 he1 hf
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
       obtain ⟨ys, rfl, hlen', he⟩ := hE.inv_cons
       have hwυ' := (Value.WellFormedL.cons_iff.mp hw').2.2
-      have hwadt := hw.toWF hc
+      have hwadt := hw.toLayout hc
       simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
       obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list
         (n := (T_d.fieldTypes 0 αs τs).length)
@@ -1905,20 +2105,21 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         (fun k hk => by
           obtain ⟨x, hx, hs⟩ := ihυ k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
             (hwυ' _ (List.getElem_mem (by omega)))
-            (TypeDecl.fieldTypes_wellFormed hD hd hwadt k hk).closed
+            ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _)
             (hc'.2 _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T 0 τs xs,
         .unfold hd hone hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
+        .cons rfl rfl hlenτ hargs hwT' (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnPtr =>
       intros; intros
-      rename_i he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout _ _ _ _ _ _
-      subst he₁
+      rename_i hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout _ _ _ _ _ _
+      obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
       intro Γ₂ A₂ hΓ _ F G y' _ hE
-      rw [hE.inv_fnPtr]
+      rw [hw₁] at hE
+      rw [hE.inv_fnPtr, ← hw₁]
       exact ⟨_, .refl,
-        (Subtype.fnPtr (Α := G) he₀ rfl hlen hfr hC'cl hΓ' hCcl hsat hin hout).mono hΓ⟩
+        (Subtype.fnPtr (Α := G) hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout).mono hΓ⟩
   case covariant =>
       intros; intros; rename_i ih hw hw' hc hc'
       intro _ Γ₂ hΓ F G b' hE
@@ -2323,7 +2524,7 @@ theorem Subtype.rollback_view {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hw : x.WellFormed D Δ) :
     ∃ r, Subtype D Δ Γ F x r ∧ Subtype D Δ Γ ∅ r y ∧ SharedSubtype D Δ Γ r x := by
   obtain ⟨r, hr, hs⟩ := h.guidedErasure_self hD hw
-  exact ⟨r, hr.sound, hs, hr.shared Γ⟩
+  exact ⟨r, hr.sound, hs, hr.shared hD hw Γ⟩
 
 /-- **Guided erasure (GL)**, in the form the reserved-loan transport consumes: a
     content relaxation `τ ≤_F σ` factors through an erasure `e` of `τ` with

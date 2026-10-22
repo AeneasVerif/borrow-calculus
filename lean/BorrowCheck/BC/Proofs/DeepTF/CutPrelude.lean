@@ -21,6 +21,13 @@ public import BorrowCheck.BC.Proofs.DeepTF.SubstDeclTrans
 
 namespace BorrowCheck.BC
 
+/-- An index-wise `well_formed` premise gives membership-wise `well_formed`. -/
+theorem Values.wellFormed_of_getElem {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
+    (h : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ) : ∀ v ∈ τs, v.WellFormed D Δ := by
+  intro v hv
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+  exact h j hj
+
 /-! ### Regular to shared, preserving heights -/
 
 mutual
@@ -41,10 +48,11 @@ private theorem SubtypeDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
       rw [Value.WellFormedL.ifThenElse_iff] at hw₀ hw₁
       exact .ifThenElse rfl rfl (h₀.toSharedH hD hw₀.2.1 hw₁.2.1) (h₁.toSharedH hD hw₀.2.2 hw₁.2.2)
   | .symbolicLeft he h, _, hw₁, _, _ => .symbolicLeft he (h.toSharedH hD (by simp) hw₁)
-  | .mutBorrow he₀ he₁ hl hp hc, hw₀, hw₁, _, _ => by
+  | .mutBorrow he₀ he₁ hl hp hc hwN, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       rw [Value.WellFormedL.mutBorrow_iff] at hw₀ hw₁
       exact .mutBorrow rfl rfl hl (hp.toSharedH hD hw₁.2.1 hw₀.2.1) (hc.toSharedH hD hw₀.2.2 hw₁.2.2)
+        hwN
   | .shrBorrow he₀ he₁ hl h, _, _, _, _ => .shrBorrow he₀ he₁ hl h
   | .mutLoan he₀ he₁ hl h, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
@@ -54,30 +62,34 @@ private theorem SubtypeDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
       subst he₀; subst he₁
       rw [Value.WellFormedL.shrLoan_iff] at hw₀ hw₁
       exact .shrLoan rfl rfl (h.toSharedH hD hw₀ hw₁)
-  | .resLoan he₀ he₁ hα hβ hp hc hf, hw₀, hw₁, _, _ => by
+  | .resLoan he₀ he₁ hα hβ hp hc hf hwN, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       rw [Value.WellFormedL.resLoan_iff] at hw₀ hw₁
       exact .resLoan rfl rfl hα hβ (hp.erase.toSubtype.toCompatRec hD hw₁.2.2.1).symm
         (hc.toSharedH hD hw₀.2.2.2.1 hw₁.2.2.2.1) (hf.toSharedH hD hw₀.2.2.2.2 hw₁.2.2.2.2)
-  | .resBorrow he₀ he₁ hα hβ hp hf, hw₀, hw₁, _, _ => by
+        hwN
+  | .resBorrow he₀ he₁ hα hβ hp hf hwN, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       rw [Value.WellFormedL.resBorrow_iff] at hw₀ hw₁
       exact .resBorrow rfl rfl hα hβ (hp.toSharedH hD hw₀.2.1 hw₁.2.1)
         (hf.toSharedH hD hw₁.2.2 hw₀.2.2)
-  | .resLoanLeft he hpc hcf _ _ _ h, hw₀, hw₁, _, _ => by
+        hwN
+  | .resLoanLeft he hpc hcf _ _ _ h hwN, hw₀, hw₁, _, _ => by
       subst he
       exact .resLoanLeft rfl hpc hcf (h.toSharedH hD
         (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₀).2.2.2.2) hw₁)
+        (.inr ⟨_, Compat.refl rfl, hwN⟩)
   | .resBorrowLeft he hd h, hw₀, hw₁, _, _ => by
       subst he
       have hr := Value.WellFormedL.resBorrow_iff.mp hw₀
       exact .resBorrowLeft rfl hd (h.toSharedH hD
         (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) hw₁)
-  | .resLoanRight he hd hpc hcf h, hw₀, hw₁, _, _ => by
+  | .resLoanRight he hd hpc hcf h hwN₁ hwN₂, hw₀, hw₁, _, _ => by
       subst he
       exact .resLoanRightF rfl hd hpc hcf (h.toSharedH hD hw₀
         (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₁).2.2.2.2))
-  | .resBorrowRight he h, hw₀, hw₁, _, _ => by
+        hwN₁ hwN₂
+  | .resBorrowRight he h _, hw₀, hw₁, _, _ => by
       subst he
       have hr := Value.WellFormedL.resBorrow_iff.mp hw₁
       exact .resBorrowRightF rfl (h.toSharedH hD hw₀
@@ -94,7 +106,8 @@ private theorem SubtypeDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
       rw [Value.WellFormedL.tuple_iff] at hw₀ hw₁
       exact .tuple rfl rfl hlen (fun i hi =>
         (h i hi).toSharedH hD (hw₀ _ (List.getElem_mem hi)) (hw₁ _ (List.getElem_mem (by omega))))
-  | .bot he₀ he₁ _ hc, _, _, _, _ => .bot he₀ he₁ hc.symm
+  | .bot he₀ he₁ _ hc hwN, _, _, _, _ => .bot he₀ he₁ hc.symm
+      hwN
   | .mutLoanDeadLeft he₀ he₁ hd h, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       exact .mutLoanDeadLeft rfl rfl hd (h.toSharedH hD (Value.WellFormedL.mutLoan_iff.mp hw₀) hw₁)
@@ -111,47 +124,53 @@ private theorem SubtypeDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
   | .shrLoanRight he₀ he₁ h, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       exact .shrLoanRight rfl rfl (h.toSharedH hD hw₀ (Value.WellFormedL.shrLoan_iff.mp hw₁))
-  | .adt he₀ he₁ hd hlenα hα hlenτ h, hw₀, hw₁, _, _ => by
+  | .adt he₀ he₁ hd hlenα hα hlenτ h hcall hwN' hwN, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       rw [Value.WellFormedL.adt_iff] at hw₀ hw₁
       exact .adt rfl rfl hd hlenα hα hlenτ
         (fun j hj => (h j hj).toSharedH hD (hw₀.2 _ (List.getElem_mem hj))
-          (hw₁.2 _ (List.getElem_mem (by omega))))
-  | .cons he₀ he₁ hlenτ hc hlenυ h, hw₀, hw₁, _, _ => by
+          (hw₁.2 _ (List.getElem_mem (by omega)))) hcall
+        hwN'
+        hwN
+  | .cons he₀ he₁ hlenτ hc hlenυ h hwN', hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
       rw [Value.WellFormedL.cons_iff] at hw₀ hw₁
       exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => (h k hk).toSharedH hD
         (hw₀.2.2 _ (List.getElem_mem hk)) (hw₁.2.2 _ (List.getElem_mem (by omega))))
-  | .consAdt he₀ he₁ hd hlenα hlenτ hc hn hf hlenυ h, hw₀, hw₁, _, _ => by
+        hwN'
+  | .consAdt he₀ he₁ hd hlenα hlenτ hc hcs hwf hn hf hlenυ h, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁; subst hf
       rw [Value.WellFormedL.cons_iff] at hw₀
-      exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ (fun k hk => (h k hk).toSharedH hD
+      exact .consAdt rfl rfl hd hlenα hlenτ hc hcs hwf hn rfl hlenυ (fun k hk => (h k hk).toSharedH hD
         (hw₀.2.2 _ (List.getElem_mem hk)) (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by omega)))
-  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hf hlenυ h, hw₀, hw₁, _, _ => by
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hf hlenυ h hcN hwN hwN', hw₀, hw₁, _, _ => by
       subst he₀; subst he₁; subst hf
       rw [Value.WellFormedL.cons_iff] at hw₁
       exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ (fun k hk => (h k hk).toSharedH hD
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk) (hw₁.2.2 _ (List.getElem_mem (by omega))))
-  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h, hw₀, hw₁, _, _ => by
+        hcN
+        hwN
+        hwN'
+  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcN hwN, hw₀, hw₁, _, _ => by
       subst he₀; subst he₁
-      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc (fun k hk => (h k hk).toSharedH hD
+      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => (h k hk).toSharedH hD
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)))
-  | .fnPtr he₀ he₁ hlen L hc hs h, hw₀, hw₁, hc₀, hc₁ => by
+        hcN
+        hwN
+  | .fnPtr he₀ he₁ hcs hcs' hlen L hc hs h hwN, hw₀, hw₁, hc₀, hc₁ => by
       subst he₀; subst he₁
-      refine .fnPtr rfl rfl hlen L hc (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
-      · have hcl₀ := (Value.fnPtr_openBody_closed hc₀ hfr.1).1
-        have hcl₁ := (Value.fnPtr_openBody_closed hc₁ hfr.1).1
-        have hw₀s := (Value.WellFormedL.fnPtr_open hD hw₀ hc₀ (βs.map some) (by simp [hfr.1])).2.1
-        have hw₁s := (Value.WellFormedL.fnPtr_open hD hw₁ hc₁ (βs.map some) (by simp [hfr.1])).2.1
-        exact (hs βs hfr k hk).toSharedH hD (hw₁s _ (List.getElem_mem _))
-          (hw₀s _ (List.getElem_mem hk)) (hcl₁ _ (List.getElem_mem _)) (hcl₀ _ (List.getElem_mem hk))
-      · have hcl₀ := (Value.fnPtr_openBody_closed hc₀ hfr.1).2
-        have hcl₁ := (Value.fnPtr_openBody_closed hc₁ hfr.1).2
-        have hw₀' := (Value.WellFormedL.fnPtr_open hD hw₀ hc₀ (βs.map some) (by simp [hfr.1])).2.2
-        have hw₁' := (Value.WellFormedL.fnPtr_open hD hw₁ hc₁ (βs.map some) (by simp [hfr.1])).2.2
-        exact (h βs hfr).toSharedH hD hw₀' hw₁' hcl₀ hcl₁
+      refine .fnPtr rfl rfl hcs hcs' hlen L hc (fun γ hγ βs hfr k hk => ?_) (fun γ hγ βs hfr => ?_)
+        hwN
+      · obtain ⟨h₀, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+        obtain ⟨h₁, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
+        exact (hs γ hγ βs hfr k hk).toSharedH hD (h₁ _ (List.getElem_mem _)).2
+          (h₀ _ (List.getElem_mem hk)).2 (h₁ _ (List.getElem_mem _)).1
+          (h₀ _ (List.getElem_mem hk)).1
+      · obtain ⟨-, h₀⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+        obtain ⟨-, h₁⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
+        exact (h γ hγ βs hfr).toSharedH hD h₀.2 h₁.2 h₀.1 h₁.1
 
 private theorem SubtypeVDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {n : Nat}
     {Γ : LftCtx} {q : Variance} {τ τ' : Value}
@@ -373,17 +392,32 @@ private theorem SubtypeDTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by
-  have hsub : Subtype D Δ Γ ∅ (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') :=
-    .adt rfl rfl hd hlenα hα hlenτ (fun j hj => (ht j hj).toSubtypeV)
-  have hw' := (hsub.wellFormedL_iff hD hc).mp hw
-  have hc' := (hsub.closed_iff hD).mp hc
   obtain ⟨⟨T₀, hd₀, _, hn₀⟩, ha⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
-  obtain ⟨⟨T₁, hd₁, _, hn₁⟩, hb⟩ := Value.WellFormedL.adt_iff.mp hw'
-  obtain rfl := hd.unique hd₁
-  have hcl := Value.WellFormedL.adt_args_closed hc hc'
+  have hcτ : ∀ v ∈ τs, v.Closed := Values.LC_iff.mp hc.2
+  have hcτ' : ∀ v ∈ τs', v.Closed := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    have hj0 : j < τs.length := by omega
+    have hcj := hcτ _ (List.getElem_mem hj0)
+    have hs := (ht j hj0).toSubtypeV
+    generalize T_d.tyVarVariance j = p at hs
+    cases hs with
+    | covariant h => exact (h.closed_iff hD).mp hcj
+    | contravariant h => exact (h.closed_iff hD).mpr hcj
+    | invariant h _ => exact (h.closed_iff hD).mp hcj
+  have hb : ∀ v ∈ τs', v.WellFormedL D Δ := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    have hj0 : j < τs.length := by omega
+    exact (((ht j hj0).toSubtypeV).wellFormedL_iff hD (hcτ _ (List.getElem_mem hj0))).mp
+      (ha _ (List.getElem_mem hj0))
+  have hn₁ : T_d.typeVars.length = τs'.length := by omega
+  have hcl : (∀ v ∈ τs, v.Closed) ∧ ∀ v ∈ τs', v.Closed := ⟨hcτ, hcτ'⟩
   exact ⟨hD, hn₀, hn₁, ha, hb, SubtypeVDTF.map_shape hlenτ ht, hcl.1, hcl.2⟩
 
 theorem SubtypeDTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
@@ -394,14 +428,18 @@ theorem SubtypeDTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (i k : Nat) (hk : k < (T_d.fieldTypes i αs τs).length)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubtypeDTF D Δ Γ Α (T_d.fieldTypes i αs τs)[k]
       ((T_d.fieldTypes i αs' τs')[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
   (TypeDecl.fieldTypes_subtypeDTF (hD.consistent hd) (hD.wfVarianceCond hd)
-    (hD.wellFormedCtors hd) (SubtypeDTF.adt_args_wf hD hd hw hlenα hα hlenτ ht)
-    hlenα hα hlenτ ht k hk).of_empty_alpha
+    (hD.wellFormedCtors hd)
+    (SubtypeDTF.adt_args_wf hD hd hw hlenα hα hlenτ ht hcall)
+    hlenα hα hlenτ ht hcall hwτ hwτ' k hk).of_empty_alpha
 
 private theorem SubstHdrD.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, DTFHComposable D Δ m)
@@ -413,12 +451,15 @@ private theorem SubstHdrD.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => true) := by
   have ht : ∀ j (hj : j < τs.length),
       SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).erase
-  have hok := SubtypeDTF.adt_args_wf hD hd hw hlenα hα hlenτ ht
+  have hok := SubtypeDTF.adt_args_wf hD hd hw hlenα hα hlenτ ht hcall
   have hc : ∀ j (hj : j < τs.length),
       SubtypeVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).compX_of_smaller ih hk
@@ -428,7 +469,7 @@ private theorem SubstHdrD.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     fun j hj => (hτ j hj).scompX_of_smaller hD ih hk
       (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
   exact SubstHdrD.ofPositional (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
-    hok hlenα hα hlenτ (fun j hj _ => ht j hj)
+    hok hlenα hα hlenτ hcall hwτ hwτ' (fun j hj _ => ht j hj)
     (fun j hj => ((hτ j hj).toSharedH hD (hok.args _ (List.getElem_mem hj))
       (hok.args' _ (List.getElem_mem (by omega)))).erase)
     (fun j hj _ => (hc j hj).2.1) (fun j hj _ => (hc j hj).2.2.2)
@@ -444,7 +485,10 @@ theorem SubtypeDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SubtypeVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SubtypeVDTF.Comp D Δ Γ .covariant (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
   obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
@@ -458,12 +502,12 @@ theorem SubtypeDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1 hnα' hnτ'
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hq Γ' Α z hΓ hla hlz hz
-    have hdr := SubstHdrD.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ
+    have hdr := SubstHdrD.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
     have ht := (hz.substDeclTrans hD hdr hΓ hf).2.2.1 Variance.le_refl he₁.symm
       (by rw [he₀]; exact hla) hlz
     simpa only [he₀] using ht
   · intro hq Γ' Α w hΓ hlw hlb hw'
-    have hdr := SubstHdrD.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ
+    have hdr := SubstHdrD.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
     have ht := (hw'.substDeclTrans hD hdr hΓ hf).1 Variance.le_refl he₀.symm hlw
       (by rw [he₁]; exact hlb)
     simpa only [he₁] using ht
@@ -495,17 +539,32 @@ private theorem SharedDTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by
-  have hsub : SharedSubtype D Δ Γ (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') :=
-    .adt rfl rfl hd hlenα hα hlenτ (fun j hj => (hτ j hj).toSharedV)
-  have hw' := (hsub.wellFormedL_iff hD hc).mp hw
-  have hc' := (hsub.closed_iff hD).mp hc
   obtain ⟨⟨T₀, hd₀, _, hn₀⟩, ha⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
-  obtain ⟨⟨T₁, hd₁, _, hn₁⟩, hb⟩ := Value.WellFormedL.adt_iff.mp hw'
-  obtain rfl := hd.unique hd₁
-  have hcl := Value.WellFormedL.adt_args_closed hc hc'
+  have hcτ : ∀ v ∈ τs, v.Closed := Values.LC_iff.mp hc.2
+  have hcτ' : ∀ v ∈ τs', v.Closed := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    have hj0 : j < τs.length := by omega
+    have hcj := hcτ _ (List.getElem_mem hj0)
+    have hs := (hτ j hj0).toSharedV
+    generalize T_d.tyVarVariance j = p at hs
+    cases hs with
+    | covariant h => exact (h.closed_iff hD).mp hcj
+    | contravariant h => exact (h.closed_iff hD).mpr hcj
+    | invariant h _ => exact (h.closed_iff hD).mp hcj
+  have hb : ∀ v ∈ τs', v.WellFormedL D Δ := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    have hj0 : j < τs.length := by omega
+    exact (((hτ j hj0).toSharedV).wellFormedL_iff hD (hcτ _ (List.getElem_mem hj0))).mp
+      (ha _ (List.getElem_mem hj0))
+  have hn₁ : T_d.typeVars.length = τs'.length := by omega
+  have hcl : (∀ v ∈ τs, v.Closed) ∧ ∀ v ∈ τs', v.Closed := ⟨hcτ, hcτ'⟩
   refine ⟨hD, hn₀, hn₁, ha, hb, ?_, hcl.1, hcl.2⟩
   refine List.ext_getElem (by simp [hlenτ]) (fun j h₀ _ => ?_)
   simp only [List.length_map] at h₀
@@ -521,6 +580,9 @@ theorem SharedDTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (i k : Nat) (hk : k < (T_d.fieldTypes i αs τs).length)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SharedDTF D Δ Γ (T_d.fieldTypes i αs τs)[k]
@@ -528,7 +590,8 @@ theorem SharedDTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
   TypeDecl.fieldTypes_sharedDTF (hD.consistent hd) (hD.wfVarianceCond hd)
     (hD.wellFormedCtors hd)
-    (SharedDTF.adt_args_wf hD hd hw hlenα hα hlenτ hτ) hlenα hα hlenτ hτ k hk
+    (SharedDTF.adt_args_wf hD hd hw hlenα hα hlenτ hτ hcall) hlenα hα hlenτ hτ hcall
+    hwτ hwτ' k hk
 
 /-- The shared header built from the premises of `SharedSubtype-Adt` at a
     smaller height. -/
@@ -542,15 +605,18 @@ private theorem SubstHdrD.of_smallerS {D : DeclCtx} {Δ : TyVarCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SharedVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstHdrD D Δ Γ T_d αs αs' τs τs' (fun _ => false) := by
-  have hok := SharedDTF.adt_args_wf hD hd hw hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+  have hok := SharedDTF.adt_args_wf hD hd hw hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hcall
   have hs : ∀ j (hj : j < τs.length),
       SharedVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).compX_of_smaller ih hk
       (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
   exact SubstHdrD.ofPositional (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1
-    hok hlenα hα hlenτ (fun _ _ hG => Bool.noConfusion hG) (fun j hj => (hτ j hj).erase)
+    hok hlenα hα hlenτ hcall hwτ hwτ' (fun _ _ hG => Bool.noConfusion hG) (fun j hj => (hτ j hj).erase)
     (fun _ _ hG => Bool.noConfusion hG) (fun _ _ hG => Bool.noConfusion hG)
     (fun _ _ hG => Bool.noConfusion hG) (fun _ _ hG => Bool.noConfusion hG)
     hs
@@ -564,7 +630,10 @@ theorem SharedDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SharedVDTFH D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+    (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SharedVDTF.Comp D Δ Γ .covariant (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
   obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
@@ -579,12 +648,12 @@ theorem SharedDTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (hD.consistent hd).2.2.2.1 (hD.consistent hd).2.2.2.2.1 hnα' hnτ'
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hq Γ' z hΓ hla hlz hz
-    have hdr := SubstHdrD.of_smallerS hD ih hk hd hw hlenα hα hlenτ hτ
+    have hdr := SubstHdrD.of_smallerS hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
     have ht := (hz.substDeclTrans hD hdr hΓ hf).2.2.1 Variance.le_refl he₁.symm
       (by rw [he₀]; exact hla) hlz
     simpa only [he₀] using ht
   · intro hq Γ' w hΓ hlw hlb hw'
-    have hdr := SubstHdrD.of_smallerS hD ih hk hd hw hlenα hα hlenτ hτ
+    have hdr := SubstHdrD.of_smallerS hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
     have ht := (hw'.substDeclTrans hD hdr hΓ hf).1 Variance.le_refl he₀.symm hlw
       (by rw [he₁]; exact hlb)
     simpa only [he₁] using ht

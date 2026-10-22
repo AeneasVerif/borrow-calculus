@@ -225,7 +225,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
+      intros; rename_i he₀ he₁ hα hβ _ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -240,7 +240,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       subst he₀; subst he₁
       exact hc
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _ _ hc
+      intros; rename_i he₀ he₁ hd _ _ _ _ _ hc
       subst he₀; subst he₁
       exact hc
   case fResLoan => intros; trivial
@@ -326,7 +326,12 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       rename_i he₀ he₁ _ ih hkill hc
       subst he₀; subst he₁
       exact ih hkill hc.2
-  case fnPtr => intros; subst_vars; trivial
+  case fnPtr =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
+      intros
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      trivial
   case covariant | contravariant | invariant
   | fVar | fBox | fTuple | fLit | fMutBorrow
   | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot | fFnPtr =>
@@ -369,7 +374,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       subst he₀; subst he₁
       exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
+      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -384,7 +389,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       subst he₀; subst he₁
       exact hc
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _ _ hc
+      intros; rename_i he₀ he₁ hd _ _ _ _ _ hc
       subst he₀; subst he₁
       exact hc
   case refl =>
@@ -458,7 +463,12 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       rename_i he₀ he₁ _ ih hkill hc
       subst he₀; subst he₁
       exact ih hkill hc.2
-  case fnPtr => intros; subst_vars; trivial
+  case fnPtr =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
+      intros
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      trivial
   case covariant | contravariant | invariant =>
       intros; trivial
 

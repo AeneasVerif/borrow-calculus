@@ -202,11 +202,27 @@ private theorem weak_sequence_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Compat D (τ.subst Δ.layoutSubst) ((latestFuture τ ts).subst Δ.layoutSubst) :=
   Call.compat_layout hD hτ.arityOk (weak_latestFuture hτ ht).2
 
+/-- `TyVarCtx.WellFormed.layout_type` for layouts (no `Callable` clause needed). -/
+theorem TyVarCtx.WellFormed.layout_typeLayout {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    {τ : BC.Value} (ht : τ.WellFormedLayout D Δ.toBC) :
+    (τ.subst Δ.layoutSubst).WellFormedLayout D BC.TyVarCtx.empty := by
+  refine Call.value_subst_wellFormedLayout hD Δ.layoutSubst ?_ ht
+  intro a ha
+  obtain ⟨μ, hm⟩ := ha
+  simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using
+    (hΔ.typesWf hm).toLayout
+
 theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     {τ : BC.Value} (ht : τ.WellFormed D Δ.toBC) :
     (τ.subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := by
-  apply Call.value_subst_wellFormed hD Δ.layoutSubst ?_ ht
+  have hcall : ∀ a, BC.TyVarCallable Δ.toBC a →
+      (Δ.layoutSubst.applyTy a).Callable D BC.TyVarCtx.empty := by
+    intro a ha
+    obtain ⟨μ, hm, hc⟩ := hΔ.callable ha
+    simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hc
+  refine Call.value_subst_wellFormed hD Δ.layoutSubst ?_ hcall ht
   intro a ha
   obtain ⟨μ, hm⟩ := ha
   simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
@@ -329,7 +345,13 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.eraseLifetimes] at he
       rw [he]
       exact h
-    exact ⟨hwL.toWF hcl, hc.toShape⟩
+    have hcs : τs'[i].WellFormedCS D BC.TyVarCtx.empty := by
+      apply BC.Value.WellFormedCS.of_mapOpt _ (fun _ => none)
+      have h := BC.Value.WellFormedCS.mapOpt _ (fun _ => none) hw₀.toCS
+      simp only [BC.Value.eraseLifetimes] at he
+      rw [he]
+      exact h
+    exact ⟨hwL.toWF hcl hcs, hc.toShape⟩
   have hwτs' : ∀ t ∈ τs', t.WellFormed D BC.TyVarCtx.empty := by
     intro t ht
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
@@ -343,7 +365,7 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨f_d.sig (LLBC.FunDecl.erasedArgs f_d) (LLBC.FunDecl.erasedLayoutArgs f_d) τs', ?_, ?_⟩
   · have hlookup : D.funs f = some f_d := hf
     simp [LLBC.Value.HasLayout, LLBC.Value.layout, hlookup]
-  · refine BC.Compat.ofShape (BC.FunDecl.sig_wellFormed hD hf _ _ hlτ' hwτs')
+  · refine BC.FunDecl.sig_compat_of_shape hD hf _ _ hlτ' (fun τ hτ => (hwτs' τ hτ).toLayout)
       (hΔ.layout_type hD hwfn) ?_
     rw [f_d.sig_shape _ βs _ κs hshape, sig_shape_subst hD hf _ βs κs hlτ,
       BC.Compat.toShape hsig, shape_subst]

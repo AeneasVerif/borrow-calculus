@@ -120,7 +120,10 @@ def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
 
 /-- Apply `g` to every optional free lifetime occurring in a BC type, including
     the lifetimes of bottom and constructor layout annotations and of the
-    constraints of function pointers. Bound lifetimes are left unchanged. -/
+    constraints of function pointers. Bound lifetimes are left unchanged.
+    Rendered as the application `g(τ)` of the substitution `g` (e.g.
+    `Value.replaceDead`). -/
+@[typst "tsubst" [true, true] false]
 def Value.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Value → Value
   | .lit l => .lit l
   | .var a => .var a
@@ -146,6 +149,26 @@ def Value.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Value → 
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimes g) (τ₁.mapOptLifetimes g)
+
+open Classical in
+/-- `replace_dead(Γ, γ, α?)` on optional lifetimes: replaces by `γ` the empty
+    lifetime and every free lifetime that is dead in `Γ`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Replacing the dead
+    lifetimes*): `replace_dead(Γ, γ, α?) ::= if Γ ⊢ dead(α?) then γ else α?`.
+    It is applied to types by `Value.replaceDead`. -/
+noncomputable def LftCtx.substDead (Γ : LftCtx) (γ : Lifetime) :
+    Option Lifetime → Option Lifetime :=
+  fun α => if LftDead Γ α then some γ else α
+
+/-- `replace_dead(Γ, γ, τ)`: replaces by `γ` the empty lifetime and every free
+    lifetime of `τ` that is dead in `Γ`, including in the lifetime constraints of
+    function pointers; the bound lifetimes are left unchanged
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Replacing the dead
+    lifetimes*). It applies `LftCtx.substDead` to the lifetimes of `τ`
+    homomorphically (`Value.mapOptLifetimes`). -/
+@[reducible, typst "preplacedead" [true, true, true] false]
+noncomputable def Value.replaceDead (Γ : LftCtx) (γ : Lifetime) (τ : Value) : Value :=
+  τ.mapOptLifetimes (Γ.substDead γ)
 
 /-- Like `Value.mapOptLifetimes` (in particular, the bound lifetimes are left
     unchanged), but leaves the layout annotations untouched:

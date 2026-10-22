@@ -136,12 +136,15 @@ theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α
     {conc : String → Option BC.Value} {a b : BC.Value}
     (hD : D.WellFormed) (B : Finset String)
     (hfin : ∀ x, BC.TyVarForget Δ'.toBC x → x ∈ B)
+    (hnamesB : ∀ x ∈ Δ'.toBC.names, x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ'.toBC x →
       BC.Forgettable D Δ.toBC Γ ∅ false ((conc x).getD (.var x)))
     (hwfv : ∀ x, BC.TyVarForget Δ'.toBC x →
       ((conc x).getD (.var x)).WellFormed D Δ.toBC)
     (hnames : ∀ x ∈ Δ'.toBC.names, ((conc x).getD (.var x)).WellFormed D Δ.toBC)
-    (ha : a.WellFormed D Δ'.toBC) (h : BC.Subtype D Δ'.toBC Γ Α a b) :
+    (hcallv : ∀ x, BC.TyVarCallable Δ'.toBC x →
+      x ∈ Δ'.toBC.names ∧ ((conc x).getD (.var x)).Callable D Δ.toBC)
+    (ha : a.WellFormedLayout D Δ'.toBC) (h : BC.Subtype D Δ'.toBC Γ Α a b) :
     BC.Subtype D Δ.toBC Γ Α (a.subst (unwrapSubst conc)) (b.subst (unwrapSubst conc)) := by
   have hm : FrozenForget.LftMorphism (Option.map (unwrapSubst conc).applyLft) Γ Γ := by
     refine ⟨rfl, fun {α β} hle => ?_, fun {α} hd => ?_⟩
@@ -149,7 +152,7 @@ theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α
       exact hle
     · rw [mapFree_unwrap]
       exact hd
-  have h' := subtype_subst hD B hm hfin hvars hwfv hnames ha h
+  have h' := subtype_subst hD B hm hfin hnamesB hvars hwfv hnames hcallv ha h
   have hΑ : Α.image (Option.map (BC.LftVar.rename (unwrapSubst conc).lft)) = Α := by
     conv_rhs => rw [← Finset.image_id (s := Α)]
     apply Finset.image_congr

@@ -474,7 +474,7 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       | false =>
           cases EnvRead.det hl' hread
           rw [Env.alphaAt_append hl']
-          have hwfl := Env.wellFormed_read_at hwf.bindingsWf hl'
+          have hwfl := Env.wellFormed_read_at hwf.bindingsWf hl' hwf.declsWf
           rcases hwfl.1 rfl with ⟨-, hd⟩ | ⟨x, hx, hβx, -⟩
           · exact (hnotDead hγβ hd).elim
           · exact ⟨x, hx, BC.LftLe.trans hγβ hβx⟩

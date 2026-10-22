@@ -49,7 +49,7 @@ theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
   | none => exact .inl .empty
   | some g =>
       /- The coverage conjunct of the cyclic mutable loan, read at its place. -/
-      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.1 g hγ with
+      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.1 g hγ with
         hdead | ⟨x, hx, hle, -⟩
       · exact .inl hdead.2
       · exact .inr ⟨x, hx, hle⟩
@@ -74,7 +74,7 @@ theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
   | some g =>
       /- The coverage conjunct of the cyclic reserved borrow, read at its place,
          is stated inside `filterLe β₀` already. -/
-      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.1 g hγ with
+      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf).2.1 g hγ with
         hdead | ⟨x, hx, hle, -⟩
       · exact .inl hdead.2
       · exact .inr ⟨x, hx, hle⟩
@@ -137,7 +137,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
      behind a borrow indirection — so it lifts to the loan's index by
      `of_empty_alpha`, and `cmbToCml`'s typing is likewise at `∅`. -/
   have hwfLoan :=
-    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   obtain ⟨_, hwfBorrow⟩ :=
     hinv.wellFormed.wellFormed_read hborrow
   have hseq :
@@ -242,8 +242,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
         out.hardCount Α ≤ current.hardCount Α) ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out ∧
       (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
-  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
-  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_set_replay hloan hborrow)
@@ -305,7 +305,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.wellFormed.cmbToCml hborrow
   have hdisj := EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
-  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   obtain ⟨_, hwBorrow⟩ := hinv.wellFormed.wellFormed_read hborrow
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     hwBorrow.2.2.2.1.change_alpha (hinv.cyclicMutBorrow_set_alphaAt hborrow hloan)
@@ -363,8 +363,8 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
         out.hardCount Α ≤ current.hardCount Α) ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out ∧
       (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
-  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
-  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_set_replay hloan hborrow)

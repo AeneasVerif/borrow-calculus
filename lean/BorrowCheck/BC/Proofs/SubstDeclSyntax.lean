@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.BC.Reorganization
-public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.Proofs.DeclWellFormed
 public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.Shapes
 

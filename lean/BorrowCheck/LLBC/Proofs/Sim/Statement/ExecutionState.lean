@@ -47,11 +47,9 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hwb hw =>
       rename_i p π τ'
-      have ht : (Value.lit q lv).toBC.WellFormed D Δ.toBC :=
-        (hs.1.read hp.read_at_output).toBCWF
-      have ht' := hc.wf_fwd hs.declsWf ht
+      have ht' := hwb
       have hbot : BC.Compat D (Value.lit q lv).toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
@@ -74,7 +72,7 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
   cases h with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hwb hw =>
       rename_i p π τ'
       subst hop
       have hsafe : ∀ {π_l w}, Ω.pathToLLBC π = some π_l → LLBC.EnvRead Ω_l π_l w →
@@ -88,7 +86,7 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
           (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output) hsafe hc hw
       rw [ToLLBC.cases_iff] at hv
       subst w
-      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit (EnvWrite.weak_move hs hp hc hw)⟩
+      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit (EnvWrite.weak_move hs hp hc hwb hw)⟩
   | copy hop hp hc hΩ =>
       subst hop; subst hΩ
       obtain ⟨w, he, hv, hEnv'⟩ :=

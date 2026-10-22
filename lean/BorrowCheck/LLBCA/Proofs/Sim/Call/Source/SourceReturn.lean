@@ -75,6 +75,8 @@ theorem callee_subtype_namespace
     (hlargs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hforget : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
+    (hcallargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ)
     (hwv : v.WellFormedV D f_d.tyVarCtx) (hww : w.WellFormed D f_d.tyVarCtx)
     (hs : BC.Subtype D f_d.tyVarCtx Ξ ∅ v w) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft) ∅
@@ -91,17 +93,17 @@ theorem callee_subtype_namespace
   have hs₀ := hs.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl η.symm) hwv.2 hwv.1
     (BC.Value.WellFormed.closed _ hww)
-  have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget
-    (hwv.substSymbols η.symm).toWF hs₀
+  have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget hcallargs
+    (hwv.substSymbols η.symm).toLayout hs₀
   simp only [Finset.image_empty] at hs₁
-  have hwraw := subst_wellFormedL_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+  have hwraw := subst_wellFormedL_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
     _ (hwv.2.substSymbols hwv.1.toLCv η.symm)
   have hs₂ := hs₁.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl η) hwraw
-    (subst_wellFormedV_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+    (subst_wellFormedV_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs h)
       _ (hwv.substSymbols η.symm)).1
     (BC.Value.WellFormed.closed _
-      (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs (hww.substSymbols η.symm)))
+      (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs hcallargs (hww.substSymbols η.symm)))
   rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.2,
     instantiate_value_conjugate_wellFormed σ ν η himages w hww.toL] at hs₂
   exact hs₂

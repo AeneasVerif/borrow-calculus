@@ -18,9 +18,10 @@ namespace BorrowCheck.LLBCA.Call
 /-- The frozen-induction interface of a call through a function pointer, the
     exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. -/
 def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop := by
-  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
-     not ported to the open-binders rules pending the owner's decision on E9. -/
+  /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
+     pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
+     counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
+     (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
   sorry
 
 /-- Dropping a held function pointer: it owns no loan. -/
@@ -261,7 +262,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hτs' : ∀ (k : Nat) (τ_k : BC.Value), τs[k]? = some τ_k →
       τs'[k]? = some (BC.Value.openBody αs τ_k))
     (hτout : τ_out = τ_fnout.openBody αs)
-    (hcallable : (BC.Value.fnPtr 0 [] τs' τ_out).Callable D Δ.toBC Γ)
+    (hcallable : (BC.Value.fnPtr 0 [] τs' τ_out).Callable D Δ.toBC)
     (hmτs : m = τs.length) (hcompat : BC.Compat D τ_out τ_dest)
     (hwrite : BC.EnvWrite (Ωs (m + 1)) π_dest τ_out Ω')
     (hargs : ∀ k < m, ∀ (τ_k : BC.Value), τs'[k]? = some τ_k →
@@ -288,7 +289,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         (BC.Value.substFunDecl f_d lγ τs_i f_d.output).WellFormed D Δ.toBC ∧
         BC.Subtype D Δ.toBC (Γ.freshBelow γ) ∅
           (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out) ∧
-      BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
+      BC.CallWF D Δ.toBC Γ τ_out := by
   /- TODO(HR, B18): the `∅ ↦ γ` instantiation of the signature at the arguments
      `κ^?⃗` of the function-pointer well-formedness opened at `α?⃗` needs the
      opening of shared subtyping between function-pointer types (contravariant
@@ -311,7 +312,8 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
      `Eval-CallPtr-Body-*` themselves cannot fire, so the simulation of
      `Eval-CallPtr` fails with the current LLBCα rules whatever the proof
      technique, and the parametric (`var T#`) scheme does not help
-     (counterexample E9 of the B18 proof journal).
+     (counterexample E9 of the B18 proof journal). Since the γ-replacement Subtype-FnPtr,
+     BC rejects E9's step `p ≤ fn(V)` (`BC.e9.ptr_not_subtype`); E2/E3 not re-checked.
      Candidate fix (a BC change, deferred by the owner): a "bottom" `γ` in
      `Γ ∪ {β⃗, C}`, below every opened lifetime. -/
   sorry
@@ -330,6 +332,20 @@ private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       subst q
       exact ((hv.weak hw.declsWf).toBC).substSymbols
         (BC.Value.ClosedIn.toLCv (hv.weak hw.declsWf).toBC_closed) σ
+
+private theorem image_bindings_wellFormedF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
+    ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.WellFormed D Δ.toBC := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hv := hw.bindingsWf (b, v) (Env.mem_bindings_of_mem_curFrame hm)
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact ((hv.weak hw.declsWf).toBCWF).substSymbols σ
 
 private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -381,16 +397,17 @@ private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
           (fun p hp => hc p (List.mem_cons_of_mem _ hp)))
 
 /-- Every BC environment has an ending image. -/
-private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} (Ξ : BC.LftCtx) (Ω : BC.Env)
-    (hl : ∀ p ∈ Ω.bindings, p.2.LCv []) :
-    ∃ Ω', BC.Env.EndLifetimes D Ξ Ω Ω' := by
+private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    (Ξ : BC.LftCtx) (Ω : BC.Env)
+    (hl : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
+    ∃ Ω', BC.Env.EndLifetimes D Δ Ξ Ω Ω' := by
   cases Ω with
   | mk bs =>
       induction bs with
       | nil => exact ⟨⟨[]⟩, .nil⟩
       | cons p ps ih =>
           obtain ⟨⟨qs⟩, hqs⟩ := ih (fun q hq => hl q (List.mem_cons_of_mem _ hq))
-          obtain ⟨τ', hτ'⟩ := BC.Value.existsEndLifetimes (D := D) Ξ p.2
+          obtain ⟨τ', hτ'⟩ := BC.Value.existsEndLifetimes hD Ξ p.2
             (hl p (List.mem_cons_self ..))
           exact ⟨⟨(p.1, τ') :: qs⟩, .cons ⟨rfl, hτ'⟩ hqs⟩
 
@@ -399,10 +416,10 @@ private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} (Ξ : BC.LftCtx) (Ω 
 private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ₀ Ξ : BC.LftCtx} (hD : D.WellFormed) (hctx : BC.EndCtx Γ₀ Ξ Ξ)
     {Ω Ω' Ω_e : BC.Env}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hl : ∀ p ∈ Ω.bindings, p.2.ClosedIn [])
     (hsub : BC.EnvSubtype D Δ Γ₀ Ω Ω')
-    (hend : BC.Env.EndLifetimes D Ξ Ω Ω_e)
+    (hend : BC.Env.EndLifetimes D Δ Ξ Ω Ω_e)
     (hnone : ∀ p ∈ Ω'.bindings, p.2.noLifetimeFor Ξ) :
     BC.EnvSubtype D Δ Ξ Ω_e Ω' := by
   unfold BC.EnvSubtype BC.Env.EndLifetimes at *
@@ -420,11 +437,12 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
              annotations and is a subtyping equivalent of it. -/
           have hcq : q.2.ClosedIn [] :=
             (hp.2.closed_iff hD).mp (hl p (List.mem_cons_self ..))
-          obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes (D := D) Ξ q.2 (BC.Value.ClosedIn.toLCv hcq)
-          have hwq := (hp.2.wellFormedL_iff hD (hl p (List.mem_cons_self ..))).mp
-            (hw p (List.mem_cons_self ..))
+          have hwqF := hp.2.wf_fwd hD (hw p (List.mem_cons_self ..))
+          obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes hD Ξ q.2 hwqF
+          have hwq := hwqF.toL
           have h := BC.Subtype.endLifetimesCtx_imageRec hD hctx hp.2
-            (hw p (List.mem_cons_self ..)) hr.2 hq (hl p (List.mem_cons_self ..)) hcq
+            (hw p (List.mem_cons_self ..)).toL (hw p (List.mem_cons_self ..)).toCS hr.2 hq
+            (hl p (List.mem_cons_self ..)) hcq
           rw [Finset.image_empty] at h
           have hback := (BC.Value.EndLifetimes.subtype_of_noLifetime hD hq
             (hnone q (List.mem_cons_self ..)) hwq Ξ ∅).2
@@ -467,9 +485,9 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hvalid q hq)
   have hk := BC.LftCtx.killSet_freshBelow hfresh.1
   obtain ⟨Ω_end, hend⟩ :=
-    bcEnv_exists_endLifetimes (D := D) ((Γ.freshBelow γ).killSet {γ}) Ω''.toBC
+    bcEnv_exists_endLifetimes (D := D) hD ((Γ.freshBelow γ).killSet {γ}) Ω''.toBC
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
-        image_bindings_lcv hi.core.wellFormedAndLive id)
+        image_bindings_wellFormedF hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.endableLifetimeCtx_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
@@ -480,7 +498,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     refine envSubtype_endLifetimes hD (BC.EndCtx.of_killSet _ _) ?_ ?_
       hwiden₀ hend ?_
     · simpa only [Env.toBCWithSymbols_id] using
-        image_bindings_wellFormed hi.core.wellFormedAndLive id
+        image_bindings_wellFormedF hi.core.wellFormedAndLive id
     · simpa only [Env.toBCWithSymbols_id] using
         image_bindings_closed hi.core.wellFormedAndLive id
     · intro q hq
@@ -505,9 +523,10 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
-     not ported to the open-binders rules pending the owner's decision on E9. -/
+  /- B18: the simulation of `Eval-CallPtr` is not ported to the open-binders rules
+     pending the owner's decision on E9. E9 (`Tests/CallPtrDeadLifetimeArg.lean`) is no longer a
+     counterexample since the γ-replacement Subtype-FnPtr: BC rejects its step `p ≤ fn(V)`
+     (`BC.e9.ptr_not_subtype`); whether B18 now holds was not re-examined. -/
   sorry
 
 end BorrowCheck.LLBCA.Call

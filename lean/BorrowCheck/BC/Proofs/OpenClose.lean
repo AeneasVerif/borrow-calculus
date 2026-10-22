@@ -297,14 +297,6 @@ theorem Values.mem_foldl_allLifetimes_iff {α : Lifetime} {τs : List Value}
         · subst hv; exact Or.inl (Or.inr hα)
         · exact Or.inr ⟨v, hv, hα⟩
 
-/-- Lifetimes avoiding a set are fresh for it. -/
-theorem Fresh.of_forall {n : Nat} {βs : List Lifetime} {X : Finset Lifetime}
-    (hlen : βs.length = n) (hnd : βs.Nodup) (h : ∀ β ∈ βs, β ∉ X) : Fresh n βs X := by
-  refine ⟨hlen, hnd, ?_⟩
-  ext x
-  simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false, not_and]
-  exact h x
-
 /-! ### Erasing the layout annotations -/
 
 /-- `τ` with the layout annotations erased: the type carried by a bottom and the
@@ -1478,29 +1470,6 @@ theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
       · exact hlive α (Or.inl hα)
 
 /-! ### Lifetime maps outside the layout annotations -/
-
-/-- Mapping the free part of a lifetime without bound part. -/
-@[simp] theorem LftVar.mapFree_ofOpt (g : Option Lifetime → Option Lifetime) (a : Option Lifetime) :
-    LftVar.mapFree g (LftVar.ofOpt a) = LftVar.ofOpt (g a) := by
-  rcases a with _ | a
-  · rfl
-  · rfl
-
-/-- Mapping the free part of a lifetime twice composes the maps. -/
-@[simp] theorem LftVar.mapFree_mapFree (g₁ g₂ : Option Lifetime → Option Lifetime)
-    (α : Option LftVar) :
-    LftVar.mapFree g₂ (LftVar.mapFree g₁ α) = LftVar.mapFree (g₂ ∘ g₁) α := by
-  rcases α with _ | (a | b)
-  · exact LftVar.mapFree_ofOpt g₂ _
-  · exact LftVar.mapFree_ofOpt g₂ _
-  · rfl
-
-/-- Maps on the free lifetimes of constraints compose. -/
-theorem LftVarConstraint.mapFree_comp (g₁ g₂ : Option Lifetime → Option Lifetime)
-    (C : List LftVarConstraint) :
-    LftVarConstraint.mapFree g₂ (LftVarConstraint.mapFree g₁ C) =
-      LftVarConstraint.mapFree (fun α => g₂ (g₁ α)) C := by
-  simp only [LftVarConstraint.mapFree, List.map_map, Function.comp_def, LftVar.mapFree_mapFree]
 
 /-- Mapping the free lifetimes outside the layout annotations, then erasing every
     free lifetime, is erasing every free lifetime. -/

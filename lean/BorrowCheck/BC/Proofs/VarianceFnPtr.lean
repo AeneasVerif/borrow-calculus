@@ -419,33 +419,25 @@ theorem SharedSubtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           ((T_d.extendArgsOpt αt γs).map LftVar.ofOpt) τt)) :
     SharedSubtype D Δ Γ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
-    (τs := fs) (τ := f₀)
-  have hC : ∀ γ ∈ γs, γ ∉ LftVarConstraint.lifetimes C := fun γ hb hm => hγ γ hb (hCv γ hm)
-  have hfr' := hfr
-  simp only [Value.substDecl] at hfr' ⊢
-  refine SharedSubtype.fnPtr rfl rfl (by simp) hfr'
-    (LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αt)
-    (by rw [LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αt])
-    (LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αs) ?_
-    (fun k hk => ?_) ?_
-  · rw [LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs]
-    intro c hc
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    have hsat := LftCtx.extend_satisfies_of_mem Γ γs
-      (List.mem_map_of_mem (f := LftOptConstraint.substArgs (T_d.extendLfts γs)
-        (T_d.extendArgsOpt αt γs)) hc₀)
-    exact .trans (.trans (hlft c₀ hc₀).1 hsat) (hlft c₀ hc₀).2
-  · have hk' : k < fs.length := by simpa using hk
-    simp only [List.getElem_map]
-    rw [Value.substDecl_openBody_extendOpt hT
-        (fun γ hb hm => hγ γ hb (hfsv _ (List.getElem_mem hk') γ hm)) αt hct,
-      Value.substDecl_openBody_extendOpt hT
-        (fun γ hb hm => hγ γ hb (hfsv _ (List.getElem_mem hk') γ hm)) αs hcs]
-    exact hargs k hk'
-  · rw [Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αt hct,
-      Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αs hcs]
-    exact hret
+  -- GAMMA-TODO(R4-replace): FALSE as stated (owner decision E; machine-checked:
+  -- `Tests/GammaEndTransport.lean`, `r4_shared_inconsistent` for this theorem, `r4_inconsistent`
+  -- for `Subtype.fnPtr_substDecl`: `fn() → Q<a>` at `[mutLoan(∅, u32)]`/`[u32]`, `Q<a^+>` with `a`
+  -- not `Callable`-marked; the hypotheses hold by *-MutableLoan-Dead-Left, the conclusion needs
+  -- `Q<mutLoan(γ, u32)> ≤ Q<u32>` with `γ` live).
+  -- The conclusion now needs the premises of the new rule, at
+  -- `(Γ.freshBelow γ).extend γs …` on the components after `replace_dead(Γ, γ, ·)` (dead lifetimes
+  -- of `αs`, `αt`, `τs`, `τt` become `γ`). The hypotheses give them at `Γ.extend γs …` on the
+  -- unreplaced components; transporting needs the replacement morphism (R4: derivations at
+  -- `Γ` between loan-free types, compared only free-vs-free and bound-vs-bound as here, map
+  -- along `replace_dead(Γ, γ, ·)` into `Γ'`). Not the old rule in general (`x ≤ β` for dead `x` and
+  -- bound `β` has no image). Old proof (direct `fnPtr` application): see HEAD.
+  -- Deep counterpart closed in Session 29 (`{Shared,Subtype}DTF.fnPtr_substDeclD`, restated at
+  -- the replaced arguments and proved with `SharedDTF.replaceDead`, `DeepTF/ReplaceDead.lean`).
+  -- The core form cannot follow that route here: the transport of core derivations needs cut
+  -- elimination (`SharedSubtype.toSharedDTF`), which is downstream of this module (it uses
+  -- `WfVariance.substDecl` through `TransFree.lean`).
+  sorry
+
 
 /-- `SharedSubtype.fnPtr_substDecl`, for regular subtyping. -/
 theorem Subtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -482,32 +474,25 @@ theorem Subtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
           ((T_d.extendArgsOpt αt γs).map LftVar.ofOpt) τt)) :
     Subtype D Δ Γ Α ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
-    (τs := fs) (τ := f₀)
-  have hC : ∀ γ ∈ γs, γ ∉ LftVarConstraint.lifetimes C := fun γ hb hm => hγ γ hb (hCv γ hm)
-  have hfr' := hfr
-  simp only [Value.substDecl] at hfr' ⊢
-  refine Subtype.fnPtr rfl rfl (by simp) hfr'
-    (LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αt)
-    (by rw [LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αt])
-    (LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αs) ?_
-    (fun k hk => ?_) ?_
-  · rw [LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs]
-    intro c hc
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    have hsat := LftCtx.extend_satisfies_of_mem Γ γs
-      (List.mem_map_of_mem (f := LftOptConstraint.substArgs (T_d.extendLfts γs)
-        (T_d.extendArgsOpt αt γs)) hc₀)
-    exact .trans (.trans (hlft c₀ hc₀).1 hsat) (hlft c₀ hc₀).2
-  · have hk' : k < fs.length := by simpa using hk
-    simp only [List.getElem_map]
-    rw [Value.substDecl_openBody_extendOpt hT
-        (fun γ hb hm => hγ γ hb (hfsv _ (List.getElem_mem hk') γ hm)) αt hct,
-      Value.substDecl_openBody_extendOpt hT
-        (fun γ hb hm => hγ γ hb (hfsv _ (List.getElem_mem hk') γ hm)) αs hcs]
-    exact hargs k hk'
-  · rw [Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αt hct,
-      Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αs hcs]
-    exact hret
+  -- GAMMA-TODO(R4-replace): FALSE as stated (owner decision E; machine-checked:
+  -- `Tests/GammaEndTransport.lean`, `r4_shared_inconsistent` for this theorem, `r4_inconsistent`
+  -- for `Subtype.fnPtr_substDecl`: `fn() → Q<a>` at `[mutLoan(∅, u32)]`/`[u32]`, `Q<a^+>` with `a`
+  -- not `Callable`-marked; the hypotheses hold by *-MutableLoan-Dead-Left, the conclusion needs
+  -- `Q<mutLoan(γ, u32)> ≤ Q<u32>` with `γ` live).
+  -- The conclusion now needs the premises of the new rule, at
+  -- `(Γ.freshBelow γ).extend γs …` on the components after `replace_dead(Γ, γ, ·)` (dead lifetimes
+  -- of `αs`, `αt`, `τs`, `τt` become `γ`). The hypotheses give them at `Γ.extend γs …` on the
+  -- unreplaced components; transporting needs the replacement morphism (R4: derivations at
+  -- `Γ` between loan-free types, compared only free-vs-free and bound-vs-bound as here, map
+  -- along `replace_dead(Γ, γ, ·)` into `Γ'`). Not the old rule in general (`x ≤ β` for dead `x` and
+  -- bound `β` has no image). Old proof (direct `fnPtr` application): see HEAD.
+  -- Believed FALSE in general for `Subtype` (owner decision E): a dead loan of `τs`/`τt` under
+  -- an unmarked ADT parameter becomes live after `replace_dead`, losing forgettability.
+  -- Deep counterpart closed in Session 29 (`{Shared,Subtype}DTF.fnPtr_substDeclD`, restated at
+  -- the replaced arguments and proved with `SharedDTF.replaceDead`, `DeepTF/ReplaceDead.lean`).
+  -- The core form cannot follow that route here: the transport of core derivations needs cut
+  -- elimination (`SharedSubtype.toSharedDTF`), which is downstream of this module (it uses
+  -- `WfVariance.substDecl` through `TransFree.lean`).
+  sorry
 
 end BorrowCheck.BC

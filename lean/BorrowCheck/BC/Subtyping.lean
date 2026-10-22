@@ -3,70 +3,14 @@ module
 public import BorrowCheck.BC.Compatibility
 public import BorrowCheck.BC.TypeVariable
 public import BorrowCheck.BC.Termination
+public import BorrowCheck.BC.Substitution
+public import BorrowCheck.BC.Callable
+public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
 namespace BorrowCheck.BC
-
-open Classical in
-/-- Kill all derivable predecessors of `Alpha` in the live and frozen sets,
-    removing every constraint with a killed endpoint. All tests use `Γ`. -/
-@[typst "lkillset" [true, true] false]
-noncomputable def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
-  { live := Γ.live.filter (fun β => ¬ ∃ α ∈ Alpha, LftLe Γ (some β) (some α))
-    frozen := Γ.frozen.filter (fun β => ¬ ∃ α ∈ Alpha,
-      LftLe Γ (some β) (some α))
-    constraints := Γ.constraints.filter (fun c => ¬ ∃ γ ∈ Alpha,
-      LftLe Γ (some c.shorter) (some γ) ∨
-      LftLe Γ (some c.longer) (some γ))
-    frozenLive := by grind
-    liveValid := by grind }
-
-/-- `kill(Γ, α?)`: `kill(Γ, {α})` for a non-empty `α`, and `Γ` for `∅`. -/
-@[typst "lkill" [true, true] false]
-noncomputable def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
-  | some α => Γ.killSet {α}
-  | none => Γ
-
-open Classical in
-/-- `Γ ∪ {β⃗, C}`: extend `Γ` with the fresh lifetimes `β⃗` opening a
-    function-pointer binder, together with the (opened) constraints `C`
-    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Extending a lifetime
-    context*). The constraints `γ ≤ γ'` of `C` between live lifetimes are added,
-    and every live `γ` constrained by `γ ≤ γ'^?` with `γ'^?` dead is killed. The
-    constraints are between optional free lifetimes (`γ ≤ γ'^?` in the
-    reference, `doc/BC/01-grammar.typ`, ⚠ Convention). -/
-@[typst "lextend" [true, true, true] false]
-noncomputable def LftCtx.extend (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftOptConstraint) : LftCtx :=
-  let live₁ := Γ.live ∪ βs.toFinset
-  let added : Finset LftConstraint :=
-    (C.filterMap (fun c =>
-      match c.shorter, c.longer with
-      | some γ, some γ' => some (⟨γ, γ'⟩ : LftConstraint)
-      | _, _ => none)).toFinset.filter (fun c => c.shorter ∈ live₁ ∧ c.longer ∈ live₁)
-  let Γ₁ : LftCtx :=
-    { live := live₁
-      frozen := Γ.frozen
-      constraints := Γ.constraints ∪ added
-      frozenLive := by
-        intro α hα
-        exact Finset.mem_union_left _ (Γ.frozenLive hα)
-      liveValid := by
-        intro c hc
-        rcases Finset.mem_union.mp hc with hc | hc
-        · exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
-            Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
-        · exact (Finset.mem_filter.mp hc).2 }
-  Γ₁.killSet (Γ₁.live.filter (fun γ =>
-    ∃ c ∈ C, c.shorter = some γ ∧ LftDead Γ₁ c.longer))
-
-/-- `Γ ∪ {β⃗} ::= Γ ∪ {β⃗, {}}`: extend `Γ` with the live lifetimes `β⃗`
-    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
-@[typst "laddlivev" [true, true] false]
-noncomputable def LftCtx.addLives (Γ : LftCtx) (βs : List Lifetime) : LftCtx :=
-  Γ.extend βs []
 
 /-- A set of optional free lifetimes (`doc/BC/06-subtyping.typ`).
 
@@ -172,6 +116,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SharedSubtype D Δ Γ τ'_p τ_p →
+      Value.WellFormed D Δ τ'_p →
       SharedSubtype D Δ Γ τ_c τ'_c →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedBorrow -/
@@ -205,6 +150,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       LftLe Γ α α' → LftGe Γ β β' →
       SharedSubtype D Δ Γ τ_p τ'_p →
       SharedSubtype D Δ Γ τ'_f τ_f →
+      Value.WellFormed D Δ τ'_f →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-ReservedBorrow-Activate -/
   | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -226,6 +172,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Compat D τ_p τ'_p →
+      Value.WellFormed D Δ τ'_p →
       SharedSubtype D Δ Γ τ_c τ'_c →
       SharedSubtype D Δ Γ τ_f τ'_f →
       SharedSubtype D Δ Γ v₀ v₁
@@ -245,6 +192,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
+      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Box -/
   | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ τ τ' : Value},
@@ -264,7 +212,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
   | bot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
       v₀ = τ →
       v₁ = .bot τ_p →
-      Compat D τ τ_p →
+      Compat D τ τ_p → Value.WellFormed D Δ τ_p →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -310,6 +258,9 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs[j] ∧ Value.Callable D Δ τs'[j]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -319,6 +270,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] υs'[k]) →
       SharedSubtype D Δ Γ v₀ v₁
@@ -332,6 +284,9 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
@@ -348,32 +303,45 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       T_d.constructors.length = 1 →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs[j]) →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-FnPtr: inputs are compared contravariantly and the output
-      covariantly, with the shared subtyping judgement. The premises `closed(open(β⃗, C'))` and
-      `closed(open(β⃗, C))` are Lean-only artefacts: `Γ ∪ {β⃗, C'}` and `Γ' ⊢ C`
+  /-- SharedSubtype-FnPtr: both types must be callable, and the target well
+      formed; inputs are compared contravariantly and the output
+      covariantly, with the shared subtyping judgement, after replacing `∅` and every
+      dead free lifetime of both types by one fresh `γ` (`Value.replaceDead`) and
+      comparing in `Γ'`, `Γ` extended with `γ` below its live lifetimes
+      (`LftCtx.freshBelow`). The premises `closed(open(β⃗, C'))` and
+      `closed(open(β⃗, C))` are Lean-only artefacts: `Γ' ∪ {β⃗, C'}` and `Γ'' ⊢ C`
       are only defined on constraints between optional free lifetimes
       (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
       (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Value}
-      {n : Nat} {C C' : List LftVarConstraint}
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {τ_fn τ'_fn : Value}
+      {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
       {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
-      v₀ = .fnPtr n C τs τ →
-      v₁ = .fnPtr n C' τs' τ' →
+      Value.Callable D Δ τ_fn →
+      Value.Callable D Δ τ'_fn →
+      Value.WellFormed D Δ τ'_fn →
+      γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      Γ' = Γ.freshBelow γ →
+      Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
+      Value.replaceDead Γ γ τ'_fn = .fnPtr n C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      Fresh n βs (Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+      Fresh n βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
-      Γ' = Γ.extend βs (LftVarConstraint.openFree (βs.map some) C') →
+      Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      Γ'.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
+      Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
       (∀ k (hk : k < τs.length),
-        SharedSubtype D Δ Γ' (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      SharedSubtype D Δ Γ' (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
-      SharedSubtype D Δ Γ v₀ v₁
+        SharedSubtype D Δ Γ'' (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      SharedSubtype D Δ Γ'' (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+      SharedSubtype D Δ Γ τ_fn τ'_fn
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
@@ -443,6 +411,7 @@ inductive Subtype :
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →            -- β ≤ α
       Subtype D Δ Γ ∅ τ'_p τ_p →     -- τ'_p ≤ τ_p
+      Value.WellFormed D Δ τ'_p →
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c → -- τ_c ≤ τ'_c
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow (uses shared subtyping for the inner type) -/
@@ -477,6 +446,7 @@ inductive Subtype :
       LftLe Γ α α' → LftGe Γ β β' →
       Subtype D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       Subtype D Δ Γ ∅ τ'_f τ_f →
+      Value.WellFormed D Δ τ'_f →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedBorrow-Activate -/
   | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -499,6 +469,7 @@ inductive Subtype :
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Subtype D Δ Γ ∅ τ'_p τ_p →
+      Value.WellFormed D Δ τ'_p →
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       Subtype D Δ Γ Α τ_f τ'_f →
       Subtype D Δ Γ Α v₀ v₁
@@ -518,6 +489,7 @@ inductive Subtype :
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
+      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed: an enclosing shared loan of the *target*, of a
       longer lifetime, already accounts for this one, so it may be dropped. -/
@@ -549,6 +521,7 @@ inductive Subtype :
       v₁ = .bot τ_b →
       Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
+      Value.WellFormed D Δ τ_b →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -603,6 +576,9 @@ inductive Subtype :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs[j] ∧ Value.Callable D Δ τs'[j]) →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -612,6 +588,7 @@ inductive Subtype :
       v₁ = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ Α υs[k] υs'[k]) →
       Subtype D Δ Γ Α v₀ v₁
@@ -625,6 +602,9 @@ inductive Subtype :
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
@@ -641,32 +621,45 @@ inductive Subtype :
       T_d.constructors.length = 1 →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+        Value.Callable D Δ τs[j]) →
+      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Subtype D Δ Γ Α τf[k] υs[k]) →
       Subtype D Δ Γ Α v₀ v₁
-  /-- Subtype-FnPtr: inputs are compared contravariantly and the output
-      covariantly, at `Α = ∅`. The premises `closed(open(β⃗, C'))` and
-      `closed(open(β⃗, C))` are Lean-only artefacts: `Γ ∪ {β⃗, C'}` and `Γ' ⊢ C`
+  /-- Subtype-FnPtr: both types must be callable, and the target well formed;
+      inputs are compared contravariantly and the output covariantly, at `Α = ∅`,
+      after replacing `∅` and every dead free lifetime of both
+      types by one fresh `γ` (`Value.replaceDead`) and comparing in `Γ'`, `Γ`
+      extended with `γ` below its live lifetimes (`LftCtx.freshBelow`). The premises
+      `closed(open(β⃗, C'))` and `closed(open(β⃗, C))` are Lean-only artefacts:
+      `Γ' ∪ {β⃗, C'}` and `Γ'' ⊢ C`
       are only defined on constraints between optional free lifetimes
       (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
       (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {n : Nat} {C C' : List LftVarConstraint}
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {Α : LftSet}
+      {τ_fn τ'_fn : Value} {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
       {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
-      v₀ = .fnPtr n C τs τ →
-      v₁ = .fnPtr n C' τs' τ' →
+      Value.Callable D Δ τ_fn →
+      Value.Callable D Δ τ'_fn →
+      Value.WellFormed D Δ τ'_fn →
+      γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      Γ' = Γ.freshBelow γ →
+      Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
+      Value.replaceDead Γ γ τ'_fn = .fnPtr n C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      Fresh n βs (Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+      Fresh n βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
-      Γ' = Γ.extend βs (LftVarConstraint.openFree (βs.map some) C') →
+      Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      Γ'.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
+      Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
       (∀ k (hk : k < τs.length),
-        Subtype D Δ Γ' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      Subtype D Δ Γ' ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
-      Subtype D Δ Γ Α v₀ v₁
+        Subtype D Δ Γ'' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      Subtype D Δ Γ'' ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+      Subtype D Δ Γ Α τ_fn τ'_fn
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
@@ -1098,7 +1091,7 @@ attribute [docRule "Adt"] SharedSubtype.adt
 attribute [docRule "Cons"] SharedSubtype.cons
 attribute [docRule "Cons-Adt"] SharedSubtype.consAdt
 attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
-attribute [docRule "FnPtr"] SharedSubtype.fnPtr
+attribute [docRule "FnPtr", docKeepEqualities] SharedSubtype.fnPtr
 attribute [docRule "Symbolic-Elim"] SharedSubtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtype.symbolicSubtype
 attribute [docRule "IfThenElse"] SharedSubtype.ifThenElse
@@ -1131,7 +1124,7 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Cons"] Subtype.cons
 attribute [docRule "Cons-Adt"] Subtype.consAdt
 attribute [docRule "Adt-Struct"] Subtype.adtStruct
-attribute [docRule "FnPtr"] Subtype.fnPtr
+attribute [docRule "FnPtr", docKeepEqualities] Subtype.fnPtr
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse

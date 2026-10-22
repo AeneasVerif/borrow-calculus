@@ -386,7 +386,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h
+      p p' f ts ts' hs ht ha hb hp _ hc hpre hseq hd hf hty hvis ih ihf h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩
     intro id hm
@@ -406,7 +406,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ih₁ (ih₀ hb)
   case mutBorrow =>
     intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
-      hsource htarget hge hpromise hinner ih hb
+      hsource htarget hge hpromise _ hinner ih hb
     subst source
     subst target
     refine ⟨?_, ih hb.2⟩
@@ -415,7 +415,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hb.1 ℓ' hmem
   case cyclicMutBorrow => intros; subst_vars; assumption
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp _ hc hb
     subst source
     subst target
     trivial

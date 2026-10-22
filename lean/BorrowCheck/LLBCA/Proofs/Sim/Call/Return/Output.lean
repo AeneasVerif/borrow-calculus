@@ -210,7 +210,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hr : EnvRead Ω ⟨i, []⟩ out := .base hlook (.base rfl rfl)
   have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
     (place_outsideCycleContent hclosed hpl) hr
-    (place_wellFormed hw.bindingsWf hclosed hpl) (hw.allLive_of_envRead hr) hto hmv
+    (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hto hmv
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl
@@ -226,8 +226,11 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hcompat : CompatType D out τ := by
     simp only [CompatType, hto]
     exact .refl rfl
-  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
-  · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwr hu hmut (by simp),
+  have hwτ : τ.WellFormed D Δ.toBC := by
+    rw [← hto]
+    exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
+  refine ⟨.move rfl hpl hmoveable hcompat hwτ hwr, ?_, ?_⟩
+  · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
       Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩

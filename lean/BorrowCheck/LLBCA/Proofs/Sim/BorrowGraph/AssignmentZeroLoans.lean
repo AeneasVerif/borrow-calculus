@@ -223,7 +223,7 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | symbolicElim hv hw hi ih => subst hw; rfl
   | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
-  | ifThenElse hv hw hi hcompat hvalid ih => subst hw; exact ih
+  | ifThenElse hv hw hi hcompat hvalid hwfτ ih => subst hw; exact ih
   | tuple hv hw hlen hfields ih =>
       subst hw
       apply Values.zeroLoans_eq_nil_iff.mpr
@@ -272,16 +272,16 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   cases he with
-  | resBorrow hr hp ha hb hc hf hl hw hv hf' hwrite hout => subst v; rfl
+  | resBorrow hr hp ha hb hc hf hl hw hv hf' hwp hwf' hwrite hout => subst hout; rfl
   | op hrv hop => exact hop.zeroLoans hwf hal hc
-  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
+  | mutBorrow hrv hp hcompat hvalid hwfp hlive hge hfresh hw hv
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv
   | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv
   | boolNeg hrv hop hview hv
   | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

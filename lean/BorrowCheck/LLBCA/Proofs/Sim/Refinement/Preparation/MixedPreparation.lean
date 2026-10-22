@@ -154,7 +154,7 @@ theorem MatchPreparation.shared_observation
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       exact ⟨w, hr', hv.sharedSubtype
-        (Env.wellFormed_read_at hwf.bindingsWf hr') hs⟩
+        (Env.wellFormed_read_at hwf.bindingsWf hr' hwf.declsWf) hs⟩
   | @cyclic source target h =>
       have hwf : Env.WellFormedAndLive D Δ Γ source := by
         simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -163,8 +163,8 @@ theorem MatchPreparation.shared_observation
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       exact ⟨w, hr', hv.sharedSubtype hwf.declsWf (.refl Γ)
-        (Env.wellFormed_read_at hwf.bindingsWf hr)
-        (Env.wellFormed_read_at hwf'.bindingsWf hr') hs⟩
+        (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
+        (Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf) hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs

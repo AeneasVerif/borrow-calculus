@@ -49,7 +49,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   classical
   have hD := hinv.wellFormed.declsWf
   have hwCurrent : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.1.to_empty_alpha
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.2.2.1.to_empty_alpha
       (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hlinks := subtypedValSequence.links hD
     (hwCurrent.mono_alpha (Finset.empty_subset _)) hs
@@ -60,7 +60,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
         OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src
           (Ω.alphaAt (Γ.killSet Alpha) π_b) π_b := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
-        hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hborrow with hwalk | hf
+        hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hborrow hinv.wellFormed.declsWf with hwalk | hf
     · exact hwalk
     · exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)).elim
   have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=
@@ -169,7 +169,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   dsimp only at hbalanceL hbalanceB
   rw [if_pos hn] at hbalanceL hbalanceB
   have hfallback := activationFuture_count_le (Γ.killSet Alpha) β₀ β_l
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.1
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf).2.1
   omega
 
 /-- Materialize the current from its actual no-hard certificate, then activate
@@ -213,8 +213,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω₂.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) := by
   have hD := hinv.wellFormed.declsWf
-  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
-  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
   have hrCurrent := hloan.append (.resLoan rfl rfl (.base rfl rfl))
@@ -299,7 +299,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
         (.resLoan res ℓ α₀ α_l p_l (.activationMutLoan true k b₀ b_l f_i ts_i) vis β₀ β_l f_l ts_l) ∧
       EnvRead Ω_n π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) := by
   have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
-  have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner
+  have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner hinv.wellFormed.declsWf
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅ current p_ib :=
     BC.Subtype.trans (hwInner.2.2.2.2.2.2.2.1 rfl).2.1 hpromise
   have hdisj : Path.Disjoint (π_l ++ [PathElem.loan]) π_i :=
@@ -354,7 +354,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω_r := by
+      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω_r := by
   obtain ⟨Ω_n, hsteps_n, hi_n, hn_n, hm_n, hl_n, hb_n⟩ :=
     hinv.normalize_hidden_resLoan_current hnosb hloan hborrow hinnerBorrow hinnerDead
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos

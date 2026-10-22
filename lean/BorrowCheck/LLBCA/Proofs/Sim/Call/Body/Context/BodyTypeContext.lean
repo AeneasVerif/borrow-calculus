@@ -26,6 +26,11 @@ theorem type_variable_forget_support (f_d : BC.FunDecl) :
   obtain ⟨i, hi, hn, _⟩ := forget_clause_index ha
   exact List.mem_toFinset.mpr (hn ▸ List.getElem_mem hi)
 
+/-- The type variables of a function declaration are among its binders. -/
+theorem type_variable_names_support (f_d : BC.FunDecl) :
+    ∀ a ∈ f_d.tyVarCtx.names, a ∈ f_d.typeVars.toFinset :=
+  fun _ ha => List.mem_toFinset.mpr ha
+
 /-- Every source Forget constraint is discharged by its actual call argument,
 then transported to any callee context retaining caller constraints. -/
 theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -73,6 +78,28 @@ theorem callee_type_variable_names_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx
   have hget := hσ i a (by rw [List.getElem?_eq_getElem hi, hn])
   exact hw _ (List.mem_of_getElem? hget)
 
+/-- Every callee type variable marked `Callable` is a declared name, and is
+instantiated (by the Eval-Call callability premise) by a `callable` actual. -/
+theorem callee_type_variable_callableShape {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ) :
+    ∀ a, BC.TyVarCallable f_d.tyVarCtx a →
+      a ∈ f_d.tyVarCtx.names ∧ (σ.applyTy a).Callable D Δ := by
+  intro a ha
+  simp only [BC.TyVarCallable, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
+  rcases ha with ⟨i, hi, _, heq⟩ | ⟨i, hi, _, heq⟩ | ⟨i, hi, hci, heq⟩
+  · have hc := congrArg BC.TyVarConstraint.capability heq
+    cases hc
+  · have hc := congrArg BC.TyVarConstraint.capability heq
+    cases hc
+  · injection heq with hn _
+    subst hn
+    have hget := hσ i f_d.typeVars[i] (List.getElem?_eq_getElem hi)
+    refine ⟨List.getElem_mem hi, hcall i _ hget ?_⟩
+    simp [BC.FunDecl.callableClause, hci]
+
 theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value}
@@ -115,16 +142,19 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (ha : a.WellFormed D f_d.tyVarCtx)
+    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+      τ.Callable D Δ)
+    (ha : a.WellFormedLayout D f_d.tyVarCtx)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)
       (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) :=
   subtype_subst hD f_d.typeVars.toFinset (liftContext_source_morphism hσlft hfresh hsig)
-    (type_variable_forget_support f_d)
+    (type_variable_forget_support f_d) (type_variable_names_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf
       (fun _ hc => liftContext_caller_constraint hc))
     (callee_type_variable_wellFormed hσty hw)
-    (callee_type_variable_names_wellFormed hσty hw) ha h
+    (callee_type_variable_names_wellFormed hσty hw)
+    (callee_type_variable_callableShape hσty hcall) ha h
 
 end BorrowCheck.LLBCA.Call
 

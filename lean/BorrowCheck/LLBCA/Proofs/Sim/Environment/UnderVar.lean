@@ -153,7 +153,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ih hchild ((BC.Value.WellFormedL.cons_iff.mp hw).2.2 _
             (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩))
       | false =>
-          obtain ⟨⟨T_d, hd, hcons, hα, hτ, hn, hfields⟩, hvs, hargs⟩ := hlocal
+          obtain ⟨⟨T_d, hd, hcons, hα, hτ, -, hn, hfields⟩, hvs, hargs⟩ := hlocal
           obtain ⟨hlen, hcomp, htyped⟩ := hfields _ rfl
           have hdecl : (BC.Value.adt T ((αs.getD
               (List.replicate T_d.lifetimes.length none)).map BC.LftVar.ofOpt) τs).WellFormedL

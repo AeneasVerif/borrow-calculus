@@ -43,7 +43,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   cases h with
-  | mutBorrow he hp hcompat hav hl hle hf hwrite hv =>
+  | mutBorrow he hp hcompat hav _ hl hle hf hwrite hv =>
       subst out
       have hr := place_envRead hp
       have hn := place_no_var hw hc hp (by simp) (by simp)
@@ -72,7 +72,7 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   cases h with
-  | resBorrow he hp hf hα hβ hab hpc hpf halp half hwrite hv =>
+  | resBorrow he hp hf hα hβ hab hpc hpf halp half _ _ hwrite hv =>
       subst out
       have hr := place_envRead hp
       have hn := place_no_var hw hc hp (by simp) (by simp)

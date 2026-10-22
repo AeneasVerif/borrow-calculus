@@ -557,7 +557,13 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (by simpa only [hto] using hcurrent)
-  have hnewType := hheader.wf_fwd hm.declsWf (hm.read hb).root.layout.bcWf
+  have hnewCS : (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.WellFormedCS
+      D Δ.toBC := by
+    have hold := (hm.read hb).root.layout.bcWf
+    simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff] at hold
+    simp only [Value.toBC, BC.Value.WellFormedCS.mutBorrow_iff]
+    exact ⟨hold.2.1.toCS, by simpa only [hto] using hmc'.root.layout.bcWf.toCS⟩
+  have hnewType := hheader.wf_fwd hm.declsWf (hm.read hb).root.layout.bcWf hnewCS
   have hnewHeader : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
     simpa only [Value.toBC, Option.bind_eq_bind, Option.bind_none] using hnewType
   have hnewMemory := Value.MemoryWf.cyclicMutBorrow (β := none) (ℓ := ℓ) (Α_c := Α_c) (τ_p_0 := τ_p_0)
@@ -837,7 +843,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i π α τ_p_0 τ_p τ_c_0 τ_c
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.deadMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
+        (.deadMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) hweak.2.1 (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, rfl, hAnn⟩ := hv
@@ -891,7 +897,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | mutBorrowKeep hr hd hl hw =>
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.mutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
+        (.mutBorrow rfl rfl (.deadLe .empty) (.refl rfl) hweak.2.2.1 (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨wi, rfl, hv⟩ := hv
@@ -908,7 +914,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
+        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) hweak.2.2.2.1 (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, wi, rfl, hAnn, hi⟩ := hv

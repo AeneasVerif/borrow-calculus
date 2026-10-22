@@ -342,7 +342,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case resLoan | resBorrow => contradiction
           case symbolic | ifThenElse | fnPtr => contradiction
       | adt T m cons αs τs vs =>
-          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
+          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, -, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
             simpa only [BC.TypeDecl.fieldTypes, List.length_map] using (hrest _ rfl).1
           have hvs : Values.AllValidLifetimes Γv vs := by

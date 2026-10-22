@@ -39,7 +39,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
@@ -50,7 +50,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
       BC.LftDead (Γ.killSet Alpha) (some α) :=
     fun _ hα => BC.LftDead.mem hα
   have hendBatch :
-      BC.Env.EndLifetimes D (Γ.killSet Alpha)
+      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
         (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r :=
     BC.Env.EndLifetimes.endHardShrBorrows_left
       hdead
@@ -133,7 +133,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧

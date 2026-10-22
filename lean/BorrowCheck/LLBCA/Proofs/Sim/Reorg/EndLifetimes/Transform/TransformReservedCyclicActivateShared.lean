@@ -130,14 +130,14 @@ private theorem cyclicActivation_sharedLoan_target
       (by intro he; cases he)
     have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
     have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
-      (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1.to_empty_alpha
+      (Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf).2.2.2.1.to_empty_alpha
         (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
     obtain ⟨inner', ht, hrel⟩ := hcut.sharedLoanTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
     exact ⟨π_l ++ (activationCurrentPrefix res vis β_l ++ Q), inner',
       hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
   · obtain ⟨inner', ht, hrel⟩ := hwrite.sharedLoanTarget_outside hwf.declsWf hwf.bindingsWf
-      hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
+      hloan hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
     exact ⟨π, inner', ht, hrel⟩
 
 include hloan hcut hwrite in
@@ -183,7 +183,7 @@ theorem Env.activateCyclic_wellFormed
     (hnosb : Ω.NoHardShrBorrow Γ)
     {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
-  have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan
+  have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hwBorrow := hwCurrent.read_at hborrow
@@ -207,8 +207,8 @@ theorem Env.activateCyclic_wellFormed
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
           · exact .refl (by simp only [Value.toBC])
-    · intro Γ' b t f' hΓ hge hm hc
-      exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
+    · intro Γ' b t f' hΓ hge hm hc hwf'
+      exact .cyclicResBorrow rfl rfl hge hm hc hwf' (.refl rfl)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :

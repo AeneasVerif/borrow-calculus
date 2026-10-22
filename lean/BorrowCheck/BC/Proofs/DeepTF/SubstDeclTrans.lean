@@ -25,52 +25,6 @@ namespace BorrowCheck.BC
 
 /-! ### Function pointers under a header -/
 
-/-- The opened constraints of an instantiated function pointer, at the extended
-    declaration. -/
-abbrev fnCx (T_d : TypeDecl) (C₀ : List LftVarConstraint) (βs : List Lifetime)
-    (αs : List (Option Lifetime)) : List LftOptConstraint :=
-  (LftVarConstraint.openFree (βs.map some) C₀).map
-    (LftOptConstraint.substArgs (T_d.extendLfts βs) (T_d.extendArgsOpt αs βs))
-
-/-- An opened component of a declared function pointer, instantiated at the
-    extended declaration. -/
-abbrev fnFx (T_d : TypeDecl) (x : Value) (βs : List Lifetime) (αs : List (Option Lifetime))
-    (τs : List Value) : Value :=
-  (x.openBody (βs.map some)).substDecl (T_d.extendLfts βs) ((T_d.extendArgsOpt αs βs).map LftVar.ofOpt)
-    τs
-
-theorem Value.substDecl_fnPtr_eq (T : TypeDecl) (m : Nat) (C : List LftVarConstraint)
-    (fs : List Value) (f : Value) (αs : List (Option LftVar)) (τs : List Value) :
-    (Value.fnPtr m C fs f).substDecl T αs τs = Value.fnPtr m
-      (T.substConstraints (αs.map (·.map (LftVar.shift 0))) C)
-      (fs.map (fun x => x.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))))
-      (f.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))) := by
-  simp only [Value.substDecl]
-
-/-- Opening the components of an instantiated function pointer. -/
-theorem fnPtr_inst_rw {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value}
-    {f₀ : Value} {βs : List Lifetime} (hT : ∀ γ ∈ βs, γ ∉ T_d.boundLifetimes)
-    (hγ : ∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes)
-    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀))
-    (αs : List (Option Lifetime)) {τs : List Value} (hτs : ∀ v ∈ τs, v.Closed) :
-    LftVarConstraint.openFree (βs.map some)
-        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀) =
-      fnCx T_d C₀ βs αs ∧
-    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
-        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀)) ∧
-    (∀ x ∈ fs, (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
-        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d x βs αs τs) ∧
-    (f₀.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
-        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d f₀ βs αs τs := by
-  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := m) (C := C₀)
-    (τs := fs) (τ := f₀)
-  have hC : ∀ γ ∈ βs, γ ∉ LftVarConstraint.lifetimes C₀ := fun γ hb hm => hγ γ hb (hCv γ hm)
-  exact ⟨LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs,
-    LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αs,
-    fun x hx => Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hfsv x hx γ hm))
-      αs hτs,
-    Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αs hτs⟩
-
 /-- The header context, with fresh lifetimes made live, is weakened by an opened
     context. -/
 theorem fnPtrHdr_ctx {Γ Γ₀ : LftCtx} (hΓ : Ctx.Le Γ Γ₀) {βs : List Lifetime}
@@ -122,12 +76,17 @@ theorem WfDeclTy.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {sh : Bool} {p : V
     rcases Value.mem_allLifetimes_openBody ha with h | h
     · exact Or.inl (hf.lftScoped a (hx a h))
     · exact Or.inr h
+  have hocso : ∀ x : Value, (x = f₀ ∨ x ∈ fs) →
+      (x.openBody (βs.map some)).OutermostCS D (T_d.extendLfts βs).tyVarCtx := by
+    rintro x (rfl | hx)
+    · exact hwf₀.toCS.outermostCS
+    · exact (hwfs x hx).toCS.outermostCS
   refine ⟨fun k hk => ⟨WfVariance.extendLfts _ _ (Nat.lt_succ_self _) (hfs' k hk),
       hwfs _ (List.getElem_mem hk),
       Value.noEmptyLifetime_openLft βs _ 0 (hne.2.1 _ (List.getElem_mem hk)),
-      hsc _ (hτsl _ (List.getElem_mem hk))⟩,
+      hsc _ (hτsl _ (List.getElem_mem hk)), hocso _ (Or.inr (List.getElem_mem hk))⟩,
     ⟨WfVariance.extendLfts _ _ (Nat.lt_succ_self _) hf₀', hwf₀,
-      Value.noEmptyLifetime_openLft βs _ 0 hne.2.2, hsc _ hτl⟩, hcl', hC'⟩
+      Value.noEmptyLifetime_openLft βs _ 0 hne.2.2, hsc _ hτl, hocso _ (Or.inl rfl)⟩, hcl', hC'⟩
 
 /-- `WfDeclTy.fnPtr_open` for the regular walk (the guard is inherited). -/
 theorem WfDeclTyG.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {G : Nat → Bool} {p : Variance}
@@ -204,150 +163,6 @@ theorem WfDeclTyS.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {p : Variance}
   obtain ⟨hfs, hf₀, hcl, hC⟩ := hf.ty.fnPtr_open hD hfr
   exact ⟨fun k hk => ⟨hfs k hk⟩, ⟨hf₀⟩, hcl, hC⟩
 
-theorem SubtypeDTF.fnPtr_into_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {Α : LftSet}
-    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
-    {αt : List (Option Lifetime)} {τt : List Value} {C : List LftVarConstraint}
-    {τs₁ : List Value} {τ : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
-    (hlen : τs₁.length = fs.length)
-    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
-      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-      (Γ₀.extend βs (fnCx T_d C₀ βs αt)).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) C) ∧
-      (∀ k (hk : k < fs.length), SubtypeDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) ∅
-        (fnFx T_d fs[k] βs αt τt) ((τs₁[k]'(by omega)).openBody (βs.map some))) ∧
-      SubtypeDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) ∅ (τ.openBody (βs.map some))
-        (fnFx T_d f₀ βs αt τt)) :
-    SubtypeDTF D Δ Γ₀ Α (.fnPtr n C τs₁ τ)
-      ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  refine SubtypeDTF.fnPtr rfl (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) (by simpa using hlen) L
-    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
-  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
-    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    exact ⟨hclt, hclC, by rw [hrw]; exact hsat⟩
-  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
-    obtain ⟨hrw, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    have hk' : k < fs.length := by omega
-    simp only [List.getElem_map]
-    rw [hrw, hrws _ (List.getElem_mem hk')]
-    exact hargs k hk'
-  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
-    obtain ⟨hrw, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    rw [hrw, hrwr]
-    exact hret
-
-theorem SubtypeDTF.fnPtr_from_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {Α : LftSet}
-    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
-    {αt : List (Option Lifetime)} {τt : List Value} {C' : List LftVarConstraint}
-    {τs'₁ : List Value} {τ' : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
-    (hlen : fs.length = τs'₁.length)
-    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪
-        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes ∪
-        (Value.fnPtr n C' τs'₁ τ').allLifetimes) →
-      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
-      (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
-        (fnCx T_d C₀ βs αt) ∧
-      (∀ k (hk : k < fs.length),
-        SubtypeDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
-          ((τs'₁[k]'(by omega)).openBody (βs.map some)) (fnFx T_d fs[k] βs αt τt)) ∧
-      SubtypeDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
-        (fnFx T_d f₀ βs αt τt) (τ'.openBody (βs.map some))) :
-    SubtypeDTF D Δ Γ₀ Α ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt)
-      (.fnPtr n C' τs'₁ τ') := by
-  refine SubtypeDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) rfl (by simpa using hlen) L
-    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
-  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
-    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    exact ⟨hclC, hclt, by rw [hrw]; exact hsat⟩
-  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
-    obtain ⟨-, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    have hk' : k < fs.length := by simpa using hk
-    simp only [List.getElem_map]
-    rw [hrws _ (List.getElem_mem hk')]
-    exact hargs k hk'
-  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
-    obtain ⟨-, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    rw [hrwr]
-    exact hret
-
-theorem SharedDTF.fnPtr_into_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
-    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
-    {αt : List (Option Lifetime)} {τt : List Value} {C : List LftVarConstraint}
-    {τs₁ : List Value} {τ : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
-    (hlen : τs₁.length = fs.length)
-    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
-      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
-      (Γ₀.extend βs (fnCx T_d C₀ βs αt)).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) C) ∧
-      (∀ k (hk : k < fs.length), SharedDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt))
-        (fnFx T_d fs[k] βs αt τt) ((τs₁[k]'(by omega)).openBody (βs.map some))) ∧
-      SharedDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) (τ.openBody (βs.map some))
-        (fnFx T_d f₀ βs αt τt)) :
-    SharedDTF D Δ Γ₀ (.fnPtr n C τs₁ τ)
-      ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  refine SharedDTF.fnPtr rfl (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) (by simpa using hlen) L
-    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
-  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
-    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    exact ⟨hclt, hclC, by rw [hrw]; exact hsat⟩
-  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
-    obtain ⟨hrw, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    have hk' : k < fs.length := by omega
-    simp only [List.getElem_map]
-    rw [hrw, hrws _ (List.getElem_mem hk')]
-    exact hargs k hk'
-  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
-    obtain ⟨hrw, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    rw [hrw, hrwr]
-    exact hret
-
-theorem SharedDTF.fnPtr_from_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
-    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
-    {αt : List (Option Lifetime)} {τt : List Value} {C' : List LftVarConstraint}
-    {τs'₁ : List Value} {τ' : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
-    (hlen : fs.length = τs'₁.length)
-    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪
-        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes ∪
-        (Value.fnPtr n C' τs'₁ τ').allLifetimes) →
-      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
-      (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
-        (fnCx T_d C₀ βs αt) ∧
-      (∀ k (hk : k < fs.length),
-        SharedDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C'))
-          ((τs'₁[k]'(by omega)).openBody (βs.map some)) (fnFx T_d fs[k] βs αt τt)) ∧
-      SharedDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C'))
-        (fnFx T_d f₀ βs αt τt) (τ'.openBody (βs.map some))) :
-    SharedDTF D Δ Γ₀ ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt)
-      (.fnPtr n C' τs'₁ τ') := by
-  refine SharedDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) rfl (by simpa using hlen) L
-    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
-  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
-    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    exact ⟨hclC, hclt, by rw [hrw]; exact hsat⟩
-  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
-    obtain ⟨-, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    have hk' : k < fs.length := by simpa using hk
-    simp only [List.getElem_map]
-    rw [hrws _ (List.getElem_mem hk')]
-    exact hargs k hk'
-  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
-    obtain ⟨-, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
-    rw [hrwr]
-    exact hret
-
 set_option maxHeartbeats 4000000 in
 mutual
 
@@ -370,256 +185,21 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
          (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w₀.Closed →
          SubtypeDTF D Δ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀)
-  | @SubtypeDTF.fnPtr _ _ Γ' Α v w n C C' τs₁ τs'₁ τ τ' he₀ he₁ hlen L hc hs hr => by
-      have ihs := fun βs hfr k hk {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
-          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
-          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
-        SubtypeDTF.substDeclTrans hD hdr' (hs βs hfr k hk)
-      have ihr := fun βs hfr {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
-          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
-          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
-        SubtypeDTF.substDeclTrans hD hdr' (hr βs hfr)
-      intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α v w := .fnPtr he₀ he₁ hlen L hc hs hr
-      subst he₀; subst he₁
-      cases f with
-      | var a => exact hdr.varTrans hΓ hf d
-      | symbolic s' l => exact hf.ty.variance.staticHead.elim
-      | ifThenElse s' f₀ f₁ => exact hf.ty.variance.staticHead.elim
-      | fnPtr m C₀ fs f₀ =>
-          let X : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes ∪
-            (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
-            (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
-            (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪ Γ.lifetimes
-          have hX : ∀ {βs : List Lifetime}, (∀ β ∈ βs, β ∉ X) →
-              (∀ γ ∈ βs, γ ∉ Γ.live) ∧ (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-              (∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes) ∧
-              (∀ γ ∈ βs, some γ ∉ αs) ∧ (∀ γ ∈ βs, some γ ∉ αs') ∧
-              (∀ γ ∈ βs, ∀ v ∈ τs, γ ∉ v.allLifetimes) ∧
-              (∀ γ ∈ βs, ∀ v ∈ τs', γ ∉ v.allLifetimes) := by
-            intro βs hβ
-            refine ⟨fun γ hb hm => hβ γ hb (by
-                have := LftCtx.live_sub_lifetimes Γ γ hm
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by
-                have : γ ∈ (αs.filterMap id).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by
-                have : γ ∈ (αs'.filterMap id).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb v hv hm => hβ γ hb (by
-                have : γ ∈ (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb v hv hm => hβ γ hb (by
-                have : γ ∈ (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
-                simp only [X, Finset.mem_union]; tauto)⟩
-          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_,
-            fun hp he hlv hlw => ?_⟩
-          · -- conjunct 1
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC' hτs' hτ'
-            subst hm hC' hτs' hτ'
-            refine SubtypeDTF.fnPtr_into_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
-            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
-            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs))
-                (Γ'.extend βs (fnCx T_d C₀ βs αs')) :=
-              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
-                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
-                 LftComp.le_of_cov hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
-            have hlw' := hlw
-            rw [Value.substDecl_fnPtr_eq] at hlw'
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
-            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
-                  (fun x => x.substDecl T_d (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                    (τs.map (Value.shiftLft 0)))).length))
-              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
-              have hres := ih.2.2.2 (Variance.contra_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (by
-                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-                (hclvs _ (List.getElem_mem hk'))
-              rw [hrw] at hres
-              exact hres.mono h12
-            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
-              have hres := ih.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
-              rw [hrw] at hres
-              exact hres.mono h12
-          · -- conjunct 2
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC' hτs' hτ'
-            subst hm hC' hτs' hτ'
-            refine SubtypeDTF.fnPtr_into_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
-            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
-            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs'))
-                (Γ'.extend βs (fnCx T_d C₀ βs αs)) :=
-              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
-                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
-                 LftComp.le_of_contra hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
-            have hlw' := hlw
-            rw [Value.substDecl_fnPtr_eq] at hlw'
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
-            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
-                  (fun x => x.substDecl T_d (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                    (τs'.map (Value.shiftLft 0)))).length))
-              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
-              have hres := ih.2.2.1 (Variance.cov_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (by
-                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-                (hclvs _ (List.getElem_mem hk'))
-              rw [hrw] at hres
-              exact hres.mono h12
-            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
-              have hres := ih.2.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
-              rw [hrw] at hres
-              exact hres.mono h12
-          · -- conjunct 3
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC hτs hτ
-            subst hm hC hτs hτ
-            refine SubtypeDTF.fnPtr_from_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes ∪
-              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
-            have hlv' := hlv
-            rw [Value.substDecl_fnPtr_eq] at hlv'
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
-                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
-                 LftComp.le_of_cov hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
-              fun k hk => ?_, ?_⟩
-            · have hk' : k < (fs.map (fun x => x.substDecl T_d
-                  (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                  (τs'.map (Value.shiftLft 0)))).length := by simpa using hk
-              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
-              exact ih.2.1 (Variance.contra_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (hclws _ (List.getElem_mem _))
-                (by
-                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-            · have ih := ihr βs hfr₀ hdr' hleX hf0
-              exact ih.2.2.1 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
-          · -- conjunct 4
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC hτs hτ
-            subst hm hC hτs hτ
-            refine SubtypeDTF.fnPtr_from_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
-            have hlv' := hlv
-            rw [Value.substDecl_fnPtr_eq] at hlv'
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
-                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
-                 LftComp.le_of_contra hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
-              fun k hk => ?_, ?_⟩
-            · have hk' : k < (fs.map (fun x => x.substDecl T_d
-                  (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                  (τs.map (Value.shiftLft 0)))).length := by simpa using hk
-              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
-              exact ih.1 (Variance.cov_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (hclws _ (List.getElem_mem _))
-                (by
-                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-            · have ih := ihr βs hfr₀ hdr' hleX hf0
-              exact ih.2.2.2 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
-      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
-      | bot _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+  | @SubtypeDTF.fnPtr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => by
+      /- GAMMA-TODO(R4-replace): open. The statement is not refuted for well-formed inputs
+         (the Session-17 instance has a non-`callable` argument, excluded by the header's
+         `SubstWfOkC`). The premises of the new FnPtr rule are at `(Γ'.freshBelow γ).extend β⃗ …`
+         on the replaced components, i.e. the instantiation at the replaced arguments
+         (`Value.substDecl_mapOpt_repl`, in `T_d` extended by the other free lifetimes); the
+         recursion needs the header `SubstHdrD` for those arguments there. Its `wf`/`lft`/`tyV`/
+         `styV` parts transport (`SubstWfOkC.mapOpt`, `LftComp.replaceDead`,
+         `{Subtype,Shared}VDTF.replaceDead` at the `Callable` variables), but its composition
+         fields (`post`, `pre`, `spost`, … : composing with the argument comparisons at every
+         weakening) do not: they come from the cut induction (`SubstHdrD.of_smaller`,
+         `CutPrelude.lean`) at the original arguments. Missing: a height-preserving
+         `replaceDead` on `SubtypeDTFH`/`SharedDTFH` and header fields for the replaced
+         arguments built by `SubstHdrD.of_smaller` (reports/gamma-wp3.md, Session 29). -/
+      sorry
   | @SubtypeDTF.symbolicLeft _ _ Γ' Α v w s l he hs => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
@@ -707,10 +287,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SubtypeDTF.resLoanLeft _ _ Γ' Α₀ v w α β τp τc τf e he hpc₀ hcf₀ hsub hce hguard hs => by
+  | @SubtypeDTF.resLoanLeft _ _ Γ' Α₀ v w α β τp τc τf e he hpc₀ hcf₀ hsub hce hguard hs hwN => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs hwN
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
@@ -727,7 +307,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   by simp⟩, by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.ty.noEmpty⟩,
                 fun x hx => by
                   simp only [Value.allLifetimes, Finset.mem_union] at hx
-                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x)⟩,
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x),
+                Value.OutermostCS.mutLoan_of hgf.ty.outerCS⟩,
                 fun j' hj' hm => hgf.guard j' hj' (by simpa only [Value.tyvars] using hm)⟩
             have hpc := (Value.WellFormed.resLoan_iff.mp hf.ty.wf).1
             have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.ty.wf).2.1
@@ -748,6 +329,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst hgp.ty.wf
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
@@ -764,13 +346,14 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst' hgp.ty.wf
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
       exact ⟨fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).1 hp he
-          (by lcv_close) (by lcv_close)),
+          (by lcv_close) (by lcv_close)) hwN,
         fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).2.1 hp he
-            (by lcv_close) (by lcv_close)), hpre⟩
+            (by lcv_close) (by lcv_close)) hwN, hpre⟩
   | @SubtypeDTF.resBorrowLeft _ _ Γ' Α₀ v w α β τp τf he hd hs => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
@@ -796,7 +379,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.ty.lftScoped x hx
-                  · exact hgp.ty.lftScoped x hx⟩,
+                  · exact hgp.ty.lftScoped x hx,
+                Value.OutermostCS.mutBorrow_of hgf.ty.outerCS hgp.ty.outerCS⟩,
                 fun j' hj' hm => by
                   simp only [Value.tyvars, Finset.mem_union] at hm
                   rcases hm with hm | hm
@@ -826,10 +410,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun _ he => by simp [Value.substDecl] at he⟩
       exact ⟨fun hp he hlv hlw => .resBorrowLeft rfl hd ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
         fun hp he hlv hlw => .resBorrowLeft rfl hd ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)), hpre⟩
-  | @SubtypeDTF.resLoanRight _ _ Γ' Α₀ v w α β τp τc τf he hd hpc hcf hs => by
+  | @SubtypeDTF.resLoanRight _ _ Γ' Α₀ v w α β τp τc τf he hd hpc hcf hs hwN₁ hwN₂ => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoanRight he hd hpc hcf hs
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoanRight he hd hpc hcf hs hwN₁ hwN₂
       subst he
       have hpost :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
@@ -846,7 +430,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   by simp⟩, by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.ty.noEmpty⟩,
                 fun x hx => by
                   simp only [Value.allLifetimes, Finset.mem_union] at hx
-                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x)⟩,
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x),
+                Value.OutermostCS.mutLoan_of hgf.ty.outerCS⟩,
                 fun j' hj' hm => hgf.guard j' hj' (by simpa only [Value.tyvars] using hm)⟩
             have hw := Value.WellFormed.resLoan_iff.mp hf.ty.wf
             constructor
@@ -860,6 +445,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst' hgp.ty.wf
+              · exact hdr.wf.wfInst' hgc.ty.wf
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
@@ -871,16 +458,20 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst hgp.ty.wf
+              · exact hdr.wf.wfInst hgc.ty.wf
         | var a => exact ⟨(hdr.varTrans hΓ hf d).1, (hdr.varTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
       exact ⟨hpost.1, hpost.2,
-        fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
-        fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close))⟩
-  | @SubtypeDTF.resBorrowRight _ _ Γ' Α₀ v w α β τp τf he hs => by
+        fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf
+          ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)) hwN₁ hwN₂,
+        fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf
+          ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close)) hwN₁ hwN₂⟩
+  | @SubtypeDTF.resBorrowRight _ _ Γ' Α₀ v w α β τp τf he hs hwN => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resBorrowRight he hs
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resBorrowRight he hs hwN
       subst he
       have hpost :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
@@ -902,7 +493,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.ty.lftScoped x hx
-                  · exact hgp.ty.lftScoped x hx⟩,
+                  · exact hgp.ty.lftScoped x hx,
+                Value.OutermostCS.mutBorrow_of hgf.ty.outerCS hgp.ty.outerCS⟩,
                 fun j' hj' hm => by
                   simp only [Value.tyvars, Finset.mem_union] at hm
                   rcases hm with hm | hm
@@ -913,28 +505,30 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeDTF.resBorrowRight rfl
+              refine SubtypeDTF.resBorrowRight rfl ?_ (hdr.wf.wfInst' hgf.ty.wf)
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hmb).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeDTF.resBorrowRight rfl
+              refine SubtypeDTF.resBorrowRight rfl ?_ (hdr.wf.wfInst hgf.ty.wf)
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hmb).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
         | var a => exact ⟨(hdr.varTrans hΓ hf d).1, (hdr.varTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
       exact ⟨hpost.1, hpost.2,
-        fun hp he hlv hlw => .resBorrowRight rfl ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
-        fun hp he hlv hlw => .resBorrowRight rfl ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close))⟩
-  | @SubtypeDTF.resLoan _ _ Γ' Α₀ v w α α' β β' τp τ'p τc τ'c τf τ'f he0 he1 hα hβ hp hc hff => by
+        fun hp he hlv hlw => .resBorrowRight rfl
+          ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)) hwN,
+        fun hp he hlv hlw => .resBorrowRight rfl
+          ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close)) hwN⟩
+  | @SubtypeDTF.resLoan _ _ Γ' Α₀ v w α α' β β' τp τ'p τc τ'c τf τ'f he0 he1 hα hβ hp hc hff hwN => by
       have ihp := SubtypeDTF.substDeclTrans hD hdr hp
       have ihc := SubtypeDTF.substDeclTrans hD hdr hc
       have ihf := SubtypeDTF.substDeclTrans hD hdr hff
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoan he0 he1 hα hβ hp hc hff
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resLoan he0 he1 hα hβ hp hc hff hwN
       subst he0; subst he1
       cases f with
       | resLoan γ gp gc δ gf =>
@@ -949,7 +543,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (.trans (hb ▸ hβ) (hdr.lftAt hΓ hj (Variance.le_trans (Variance.reverse_le_reverse hpol) hqβ)))
               ((ihp hΓ hgp).2.2.2 (Variance.reverse_le_reverse hpol) hep (by lcv_close) (by lcv_close))
               ((ihc hΓ hgc).1 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).1 hpol hef
-                  (by lcv_close) (by lcv_close))
+                  (by lcv_close) (by lcv_close)) (hdr.wf.wfInst' hgp.ty.wf)
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -957,7 +551,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (.trans (hb ▸ hβ) (hdr.lftAt hΓ hj (Variance.le_trans (Variance.reverse_le_reverse hpol) hqβ)))
               ((ihp hΓ hgp).2.2.1 (Variance.reverse_le_reverse hpol) hep (by lcv_close) (by lcv_close))
               ((ihc hΓ hgc).2.1 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).2.1 hpol hef
-                  (by lcv_close) (by lcv_close))
+                  (by lcv_close) (by lcv_close)) (hdr.wf.wfInst hgp.ty.wf)
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -966,7 +560,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               ((ihp hΓ hgp).2.1 (Variance.reverse_le_reverse hpol) hep (by lcv_close) (by lcv_close))
               (((ihc hΓ hgc).2.2.1 hpol hec (by lcv_close) (by lcv_close)).retarget_alpha
                 (AlphaRetarget.filterLe_le (ha ▸ hdr.lftAt hΓ hi (Variance.le_trans hpol hqα))))
-              ((ihf hΓ hgf).2.2.1 hpol hef (by lcv_close) (by lcv_close))
+              ((ihf hΓ hgf).2.2.1 hpol hef (by lcv_close) (by lcv_close)) hwN
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -975,17 +569,17 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               ((ihp hΓ hgp).1 (Variance.reverse_le_reverse hpol) hep (by lcv_close) (by lcv_close))
               (((ihc hΓ hgc).2.2.2 hpol hec (by lcv_close) (by lcv_close)).retarget_alpha
                 (AlphaRetarget.filterLe_le (ha ▸ hdr.lftAt hΓ hi (Variance.le_trans hpol hqα))))
-              ((ihf hΓ hgf).2.2.2 hpol hef (by lcv_close) (by lcv_close))
+              ((ihf hΓ hgf).2.2.2 hpol hef (by lcv_close) (by lcv_close)) hwN
       | var a => exact hdr.varTrans hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
-  | @SubtypeDTF.resBorrow _ _ Γ' Α₀ v w α α' β β' τp τ'p τf τ'f he0 he1 hα hβ hp hff => by
+  | @SubtypeDTF.resBorrow _ _ Γ' Α₀ v w α α' β β' τp τ'p τf τ'f he0 he1 hα hβ hp hff hwN => by
       have ihp := SubtypeDTF.substDeclTrans hD hdr hp
       have ihf := SubtypeDTF.substDeclTrans hD hdr hff
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resBorrow he0 he1 hα hβ hp hff
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .resBorrow he0 he1 hα hβ hp hff hwN
       subst he0; subst he1
       cases f with
       | resBorrow γ gp δ gf =>
@@ -1000,6 +594,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (.trans (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)) (hb ▸ hβ))
               ((ihp hΓ hgp).1 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).2.2.2 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst' hgf.ty.wf)
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -1007,6 +602,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (.trans (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)) (hb ▸ hβ))
               ((ihp hΓ hgp).2.1 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).2.2.1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst hgf.ty.wf)
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -1015,6 +611,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (((ihp hΓ hgp).2.2.1 hpol hep (by lcv_close) (by lcv_close)).retarget_alpha
                 (AlphaRetarget.filterLe_le (hb ▸ hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ))))
               ((ihf hΓ hgf).2.1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              hwN
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -1023,6 +620,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (((ihp hΓ hgp).2.2.2 hpol hep (by lcv_close) (by lcv_close)).retarget_alpha
                 (AlphaRetarget.filterLe_le (hb ▸ hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ))))
               ((ihf hΓ hgf).1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              hwN
       | var a => exact hdr.varTrans hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
@@ -1035,11 +633,11 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         fun hp he hlv hlw => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha,
         fun hp he hlv hlw => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov.of_empty_alpha,
         fun hp he hlv hlw => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha⟩
-  | @SubtypeDTF.mutBorrow _ _ Γ' Α₀ v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur => by
+  | @SubtypeDTF.mutBorrow _ _ Γ' Α₀ v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur hwN => by
       have ihp := SubtypeDTF.substDeclTrans hD hdr hprom
       have ihc := SubtypeDTF.substDeclTrans hD hdr hcur
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur hwN
       subst he0; subst he1
       cases f with
       | mutBorrow γ gp gc =>
@@ -1059,24 +657,24 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             rw [LftVar.monadLift_inj] at hβ
             exact .mutBorrow rfl rfl (LftLe.trans (hcov hp) (hβ ▸ hle))
               ((ihp hΓ hgp).2.2.2 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
-              ((ihc hΓ hg).1 hp hgce (by lcv_close) (by lcv_close))
+              ((ihc hΓ hg).1 hp hgce (by lcv_close) (by lcv_close)) (hdr.wf.wfInst' hgp.ty.wf)
           · injection he with hβ hgpe hgce
             rw [LftVar.monadLift_inj] at hβ
             exact .mutBorrow rfl rfl (LftLe.trans (hcon hp) (hβ ▸ hle))
               ((ihp hΓ hgp).2.2.1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
-              ((ihc hΓ hg).2.1 hp hgce (by lcv_close) (by lcv_close))
+              ((ihc hΓ hg).2.1 hp hgce (by lcv_close) (by lcv_close)) (hdr.wf.wfInst hgp.ty.wf)
           · injection he with hα hgpe hgce
             rw [LftVar.monadLift_inj] at hα
             exact .mutBorrow rfl rfl (LftLe.trans (hα ▸ hle) (hcov hp))
               ((ihp hΓ hgp).2.1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               (((ihc hΓ hg).2.2.1 hp hgce (by lcv_close) (by lcv_close)).retarget_alpha
-                (AlphaRetarget.filterLe_le (hα ▸ hcov hp)))
+                (AlphaRetarget.filterLe_le (hα ▸ hcov hp))) hwN
           · injection he with hα hgpe hgce
             rw [LftVar.monadLift_inj] at hα
             exact .mutBorrow rfl rfl (LftLe.trans (hα ▸ hle) (hcon hp))
               ((ihp hΓ hgp).1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               (((ihc hΓ hg).2.2.2 hp hgce (by lcv_close) (by lcv_close)).retarget_alpha
-                (AlphaRetarget.filterLe_le (hα ▸ hcon hp)))
+                (AlphaRetarget.filterLe_le (hα ▸ hcon hp))) hwN
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
@@ -1313,19 +911,19 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SubtypeDTF.bot _ _ Γ' Α₀ v w τ τb he0 he1 hforget hcompat => by
+  | @SubtypeDTF.bot _ _ Γ' Α₀ v w τ τb he0 he1 hforget hcompat hwN => by
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .bot he0 he1 hforget hcompat
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .bot he0 he1 hforget hcompat hwN
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .bot rfl rfl
           (Forgettable.of_subtypeRecV hD (hdr.wfInst hf.ty.wf) hlv
             ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
-          (Compat.trans (he ▸ hcompat) ((hdr.compat hf.ty.wf).symm)),
+          (Compat.trans (he ▸ hcompat) ((hdr.compat hf.ty.wf).symm)) hwN,
         fun hp he hlv hlw => .bot rfl rfl
           (Forgettable.of_subtypeRecV hD (hdr.wfInst' hf.ty.wf) hlv
             ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
-          (Compat.trans (he ▸ hcompat) (hdr.compat hf.ty.wf))⟩
+          (Compat.trans (he ▸ hcompat) (hdr.compat hf.ty.wf)) hwN⟩
       · intro hp he hlv hlw
         cases f with
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
@@ -1333,7 +931,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             simp only [Value.substDecl] at he ⊢
             injection he with hg
             exact .bot rfl rfl hforget
-              (Compat.trans ((hdr.compat (Value.WellFormed.bot_iff.mp hf.ty.wf)).symm) (hg ▸ hcompat))
+              (Compat.trans ((hdr.compatL (Value.WellFormed.bot_iff.mp hf.ty.wf).toLayout).symm) (hg ▸ hcompat))
+              (hdr.wf.wfInst' (Value.WellFormed.bot_iff.mp hf.ty.wf))
         | _ => simp [Value.substDecl] at he
       · intro hp he hlv hlw
         cases f with
@@ -1342,7 +941,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             simp only [Value.substDecl] at he ⊢
             injection he with hg
             exact .bot rfl rfl hforget
-              (Compat.trans (hdr.compat (Value.WellFormed.bot_iff.mp hf.ty.wf)) (hg ▸ hcompat))
+              (Compat.trans (hdr.compatL (Value.WellFormed.bot_iff.mp hf.ty.wf).toLayout) (hg ▸ hcompat))
+              (hdr.wf.wfInst (Value.WellFormed.bot_iff.mp hf.ty.wf))
         | _ => simp [Value.substDecl] at he
   | @SubtypeDTF.mutLoanDeadLeft _ _ Γ' Α₀ v w α τ τ' he0 he1 hd hs => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hs
@@ -1509,10 +1109,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SubtypeDTF.adt _ _ Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv => by
+  | @SubtypeDTF.adt _ _ Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv hcall hwN' hwN => by
       have ihv := fun j hj => SubtypeVDTF.substDeclTrans hD hdr (hsv j hj)
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv hcall hwN' hwN
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -1551,7 +1151,18 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst' (hgl j (by simpa using hj)).ty.wf)
+              hwN
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by omega
+              refine ⟨(hcall j hj hcj).1, ?_⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs' hdr.wf.closed'
+                hdr.wf.callable'
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -1568,7 +1179,18 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst (hgl j (by simpa using hj)).ty.wf)
+              hwN
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by omega
+              refine ⟨(hcall j hj hcj).1, ?_⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs hdr.wf.closed
+                hdr.wf.callable
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -1585,7 +1207,17 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_ hwN'
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst (hgl j (by simpa using hj)).ty.wf)
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by simpa using hj
+              refine ⟨?_, (hcall j (by simpa using hj') hcj).2⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs hdr.wf.closed
+                hdr.wf.callable
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -1604,7 +1236,17 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_ hwN'
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst' (hgl j (by simpa using hj)).ty.wf)
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by simpa using hj
+              refine ⟨?_, (hcall j (by simpa using hj') hcj).2⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs' hdr.wf.closed'
+                hdr.wf.callable'
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -1621,10 +1263,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SubtypeDTF.cons _ _ Γ' Α₀ v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus => by
+  | @SubtypeDTF.cons _ _ Γ' Α₀ v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus hwN' => by
       have ihus := fun i hi => SubtypeDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α₀ v w := .cons he0 he1 hlenσ hcompat hlenu hus
+      have d : SubtypeDTF D Δ Γ' Α₀ v w := .cons he0 he1 hlenσ hcompat hlenu hus hwN'
       subst he0; subst he1
       cases f with
       | cons U' n' gs ws =>
@@ -1635,10 +1277,14 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
@@ -1650,10 +1296,14 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
@@ -1664,12 +1314,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_ hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -1679,12 +1329,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_ hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -1696,11 +1346,11 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SubtypeDTF.consAdt _ _ Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus => by
+  | @SubtypeDTF.consAdt _ _ Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hcs hwf hn htf hlenu hus => by
       have ihus := fun i hi => SubtypeDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SubtypeDTF D Δ Γ' Α₀ v w :=
-        .consAdt he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus
+        .consAdt he0 he1 hd hlenb hlenσ hcompat hcs hwf hn htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
       · cases f with
@@ -1716,9 +1366,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
             have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.transport hΓ hf).wf_cov hD hp h) hcs hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hn
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 hn
               (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
@@ -1746,9 +1399,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
             have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.transport hΓ hf).wf_contra hD hp h) hcs hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hn
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 hn
               (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
@@ -1770,13 +1426,13 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -1791,13 +1447,13 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -1805,11 +1461,11 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SubtypeDTF.adtStruct _ _ Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus => by
+  | @SubtypeDTF.adtStruct _ _ Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus hcN hwN hwN' => by
       have ihus := fun i hi => SubtypeDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SubtypeDTF D Δ Γ' Α₀ v w :=
-        .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus
+        .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus hcN hwN hwN'
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
       · cases f with
@@ -1821,10 +1477,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             refine .adtStruct rfl rfl hd hlenb hcl
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              hcN hwN
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
@@ -1842,10 +1503,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             refine .adtStruct rfl rfl hd hlenb hcl
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              hcN hwN
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
@@ -1872,6 +1538,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (by simpa only [List.length_map] using hlenσ) ?_
               (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs
+                  hdr.wf.closed hdr.wf.callable)
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+              hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -1905,6 +1580,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               (by simpa only [List.length_map] using hlenσ) ?_
               (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs'
+                  hdr.wf.closed' hdr.wf.callable')
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+              hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -1920,11 +1604,11 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SubtypeDTF.adtStructAdt _ _ Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus => by
+  | @SubtypeDTF.adtStructAdt _ _ Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hcs hwf hus hcN hwN => by
       have ihus := fun i hi => SubtypeDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SubtypeDTF D Δ Γ' Α₀ v w :=
-        .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus
+        .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hcs hwf hus hcN hwN
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -1937,9 +1621,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.transport hΓ hf).wf_cov hD hp h) hcs hwf
             refine .adtStructAdt rfl rfl hd hone hlenb
               (by simpa only [List.length_map] using hlenb')
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 ?_ hcN hwN
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -1963,9 +1650,12 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.transport hΓ hf).wf_contra hD hp h) hcs hwf
             refine .adtStructAdt rfl rfl hd hone hlenb
               (by simpa only [List.length_map] using hlenb')
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 ?_ hcN hwN
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -1991,7 +1681,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             refine .adtStructAdt rfl rfl hd hone
               (by simpa only [List.length_map] using hlenb) hlenb'
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs
+                  hdr.wf.closed hdr.wf.callable)
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -2021,7 +1719,15 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             refine .adtStructAdt rfl rfl hd hone
               (by simpa only [List.length_map] using hlenb) hlenb'
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs'
+                  hdr.wf.closed' hdr.wf.callable')
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -2213,11 +1919,11 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       | bot _ | fnPtr _ _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.mutBorrow _ _ Γ' v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur => by
+  | @SharedDTF.mutBorrow _ _ Γ' v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur hwN => by
       have ihp := SharedDTF.substDeclTrans hD hdr hprom
       have ihc := SharedDTF.substDeclTrans hD hdr hcur
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .mutBorrow he0 he1 hle hprom hcur
+      have d : SharedDTF D Δ Γ' v w := .mutBorrow he0 he1 hle hprom hcur hwN
       subst he0; subst he1
       cases f with
       | mutBorrow γ gp gc =>
@@ -2238,21 +1944,25 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             exact .mutBorrow rfl rfl (LftLe.trans (hcov hp) (hβ ▸ hle))
               ((ihp hΓ hgp).2.2.2 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               ((ihc hΓ hg).1 hp hgce (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst' hgp.ty.wf)
           · injection he with hβ hgpe hgce
             rw [LftVar.monadLift_inj] at hβ
             exact .mutBorrow rfl rfl (LftLe.trans (hcon hp) (hβ ▸ hle))
               ((ihp hΓ hgp).2.2.1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               ((ihc hΓ hg).2.1 hp hgce (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst hgp.ty.wf)
           · injection he with hα hgpe hgce
             rw [LftVar.monadLift_inj] at hα
             exact .mutBorrow rfl rfl (LftLe.trans (hα ▸ hle) (hcov hp))
               ((ihp hΓ hgp).2.1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               ((ihc hΓ hg).2.2.1 hp hgce (by lcv_close) (by lcv_close))
+              hwN
           · injection he with hα hgpe hgce
             rw [LftVar.monadLift_inj] at hα
             exact .mutBorrow rfl rfl (LftLe.trans (hα ▸ hle) (hcon hp))
               ((ihp hΓ hgp).1 (Variance.reverse_le_reverse hp) hgpe (by lcv_close) (by lcv_close))
               ((ihc hΓ hg).2.2.2 hp hgce (by lcv_close) (by lcv_close))
+              hwN
       | var a => exact hdr.svarTrans hΓ hf d
       | _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
@@ -2362,11 +2072,11 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.resBorrow _ _ Γ' v w α α' β β' τp τ'p τf τ'f he0 he1 hα hβ hp hff => by
+  | @SharedDTF.resBorrow _ _ Γ' v w α α' β β' τp τ'p τf τ'f he0 he1 hα hβ hp hff hwN => by
       have ihp := SharedDTF.substDeclTrans hD hdr hp
       have ihf := SharedDTF.substDeclTrans hD hdr hff
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .resBorrow he0 he1 hα hβ hp hff
+      have d : SharedDTF D Δ Γ' v w := .resBorrow he0 he1 hα hβ hp hff hwN
       subst he0; subst he1
       cases f with
       | resBorrow γ gp δ gf =>
@@ -2381,6 +2091,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (.trans (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)) (hb ▸ hβ))
               ((ihp hΓ hgp).1 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).2.2.2 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst' hgf.ty.wf)
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -2388,6 +2099,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (.trans (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)) (hb ▸ hβ))
               ((ihp hΓ hgp).2.1 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).2.2.1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst hgf.ty.wf)
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -2395,6 +2107,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (.trans (hb ▸ hβ) (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)))
               ((ihp hΓ hgp).2.2.1 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).2.1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              hwN
           · injection he with ha hep hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resBorrow rfl rfl
@@ -2402,16 +2115,17 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (.trans (hb ▸ hβ) (hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ)))
               ((ihp hΓ hgp).2.2.2 hpol hep (by lcv_close) (by lcv_close))
               ((ihf hΓ hgf).1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close))
+              hwN
       | var a => exact hdr.svarTrans hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.resLoan _ _ Γ' v w α α' β β' τp τ'p τc τ'c τf τ'f he0 he1 hα hβ hp hc hff => by
+  | @SharedDTF.resLoan _ _ Γ' v w α α' β β' τp τ'p τc τ'c τf τ'f he0 he1 hα hβ hp hc hff hwN => by
       have ihc := SharedDTF.substDeclTrans hD hdr hc
       have ihf := SharedDTF.substDeclTrans hD hdr hff
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .resLoan he0 he1 hα hβ hp hc hff
+      have d : SharedDTF D Δ Γ' v w := .resLoan he0 he1 hα hβ hp hc hff hwN
       subst he0; subst he1
       cases f with
       | resLoan γ gp gc δ gf =>
@@ -2429,6 +2143,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               ((hep ▸ hp).trans hcp)
               ((ihc hΓ hgc).1 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).1 hpol hef
                 (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst' hgp)
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -2438,6 +2153,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               ((hep ▸ hp).trans hcp.symm)
               ((ihc hΓ hgc).2.1 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).2.1 hpol hef
                 (by lcv_close) (by lcv_close))
+              (hdr.wf.wfInst hgp)
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -2447,6 +2163,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (hcp.trans (hep ▸ hp))
               ((ihc hΓ hgc).2.2.1 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).2.2.1 hpol
                 hef (by lcv_close) (by lcv_close))
+              hwN
           · injection he with ha hep hec hb hef
             rw [LftVar.monadLift_inj] at ha hb
             exact .resLoan rfl rfl
@@ -2456,6 +2173,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (hcp.symm.trans (hep ▸ hp))
               ((ihc hΓ hgc).2.2.2 hpol hec (by lcv_close) (by lcv_close)) ((ihf hΓ hgf).2.2.2 hpol
                 hef (by lcv_close) (by lcv_close))
+              hwN
       | var a => exact hdr.svarTrans hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he,
@@ -2486,7 +2204,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.ty.lftScoped x hx
-                  · exact hgp.ty.lftScoped x hx⟩⟩
+                  · exact hgp.ty.lftScoped x hx,
+                Value.OutermostCS.mutBorrow_of hgf.ty.outerCS hgp.ty.outerCS⟩⟩
             constructor
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
@@ -2536,7 +2255,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.ty.lftScoped x hx
-                  · exact hgp.ty.lftScoped x hx⟩⟩
+                  · exact hgp.ty.lftScoped x hx,
+                Value.OutermostCS.mutBorrow_of hgf.ty.outerCS hgp.ty.outerCS⟩⟩
             constructor
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
@@ -2558,10 +2278,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       exact ⟨hpost.1, hpost.2,
         fun hp he hlv hlw => .resBorrowRightF rfl ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
         fun hp he hlv hlw => .resBorrowRightF rfl ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close))⟩
-  | @SharedDTF.resLoanLeft _ _ Γ' v w α β τp τc τf he hpc₀ hcf₀ hs => by
+  | @SharedDTF.resLoanLeft _ _ Γ' v w α β τp τc τf he hpc₀ hcf₀ hs hwN => by
       have ih := SharedDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .resLoanLeft he hpc₀ hcf₀ hs
+      have d : SharedDTF D Δ Γ' v w := .resLoanLeft he hpc₀ hcf₀ hs hwN
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
@@ -2579,7 +2299,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                   by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.ty.noEmpty⟩,
                 fun x hx => by
                   simp only [Value.allLifetimes, Finset.mem_union] at hx
-                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x)⟩⟩
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x),
+                Value.OutermostCS.mutLoan_of hgf.ty.outerCS⟩⟩
             have hpc := (Value.WellFormed.resLoan_iff.mp hf.ty.wf).1
             have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.ty.wf).2.1
             constructor
@@ -2587,9 +2308,9 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SharedDTF.resLoanLeft rfl
+              refine SharedDTF.resLoanLeft rfl
                 (hdr.wf.compatSub₀ hpc hgp hgc.ty.wf)
-                (hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf)
+                (hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf) ?_ (.inr ⟨_, Compat.refl rfl, hdr.wf.wfInst hgp⟩)
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                   (by lcv_close) (by lcv_close)
@@ -2597,21 +2318,24 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SharedDTF.resLoanLeft rfl
+              refine SharedDTF.resLoanLeft rfl
                 ((by first | exact hdr.wf.compatSub₀ hpc hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp hgc.ty.wf))
                 ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
+                ?_ (.inr ⟨_, Compat.refl rfl, hdr.wf.wfInst' hgp⟩)
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                   (by lcv_close) (by lcv_close)
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).2.2.1, (hdr.svarTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-      exact ⟨fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
-        fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)), hpre⟩
-  | @SharedDTF.resLoanRightF _ _ Γ' v w α β τp τc τf he hd hpc hcf hs => by
+      exact ⟨fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀
+          ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)) hwN,
+        fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀
+          ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)) hwN, hpre⟩
+  | @SharedDTF.resLoanRightF _ _ Γ' v w α β τp τc τf he hd hpc hcf hs hwN₁ hwN₂ => by
       have ih := SharedDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .resLoanRightF he hd hpc hcf hs
+      have d : SharedDTF D Δ Γ' v w := .resLoanRightF he hd hpc hcf hs hwN₁ hwN₂
       subst he
       have hpost :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
@@ -2628,7 +2352,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                   by simp⟩, by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.ty.noEmpty⟩,
                 fun x hx => by
                   simp only [Value.allLifetimes, Finset.mem_union] at hx
-                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x)⟩⟩
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.ty.lftScoped x),
+                Value.OutermostCS.mutLoan_of hgf.ty.outerCS⟩⟩
             have hw := Value.WellFormed.resLoan_iff.mp hf.ty.wf
             constructor
             · intro hp he hlv hlw
@@ -2641,6 +2366,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst' hgp
+              · exact hdr.wf.wfInst' hgc.ty.wf
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
@@ -2652,12 +2379,16 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                     (by lcv_close) (by lcv_close)
+              · exact hdr.wf.wfInst hgp
+              · exact hdr.wf.wfInst hgc.ty.wf
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).1, (hdr.svarTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
       exact ⟨hpost.1, hpost.2,
-        fun hp he hlv hlw => .resLoanRightF rfl hd hpc hcf ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
-        fun hp he hlv hlw => .resLoanRightF rfl hd hpc hcf ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close))⟩
+        fun hp he hlv hlw => .resLoanRightF rfl hd hpc hcf
+          ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)) hwN₁ hwN₂,
+        fun hp he hlv hlw => .resLoanRightF rfl hd hpc hcf
+          ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close)) hwN₁ hwN₂⟩
   | @SharedDTF.box _ _ Γ' v w τ τ' he0 he1 hs => by
       have ih := SharedDTF.substDeclTrans hD hdr hs
       intro hΓ p f hf
@@ -2730,13 +2461,13 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.bot _ _ Γ' v w τ τb he0 he1 hcompat => by
+  | @SharedDTF.bot _ _ Γ' v w τ τb he0 he1 hcompat hwN => by
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .bot he0 he1 hcompat
+      have d : SharedDTF D Δ Γ' v w := .bot he0 he1 hcompat hwN
       subst he0; subst he1
       refine ⟨?_, ?_,
-        fun _ he _ _ => .bot rfl rfl (Compat.trans (hdr.compat hf.ty.wf) (he ▸ hcompat)),
-        fun _ he _ _ => .bot rfl rfl (Compat.trans (hdr.compat hf.ty.wf).symm (he ▸ hcompat))⟩
+        fun _ he _ _ => .bot rfl rfl (Compat.trans (hdr.compat hf.ty.wf) (he ▸ hcompat)) hwN,
+        fun _ he _ _ => .bot rfl rfl (Compat.trans (hdr.compat hf.ty.wf).symm (he ▸ hcompat)) hwN⟩
       · intro hp he hlv hlw
         cases f with
         | var a => exact (hdr.svarTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
@@ -2744,7 +2475,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             simp only [Value.substDecl] at he ⊢
             injection he with hg
             exact .bot rfl rfl
-              (Compat.trans (hg ▸ hcompat) (hdr.compat (Value.WellFormed.bot_iff.mp hf.ty.wf)))
+              (Compat.trans (hg ▸ hcompat) (hdr.compatL (Value.WellFormed.bot_iff.mp hf.ty.wf).toLayout))
+              (hdr.wf.wfInst' (Value.WellFormed.bot_iff.mp hf.ty.wf))
         | _ => simp [Value.substDecl] at he
       · intro hp he hlv hlw
         cases f with
@@ -2754,7 +2486,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             injection he with hg
             exact .bot rfl rfl
               (Compat.trans (hg ▸ hcompat)
-                (hdr.compat (Value.WellFormed.bot_iff.mp hf.ty.wf)).symm)
+                (hdr.compatL (Value.WellFormed.bot_iff.mp hf.ty.wf).toLayout).symm)
+              (hdr.wf.wfInst (Value.WellFormed.bot_iff.mp hf.ty.wf))
         | _ => simp [Value.substDecl] at he
   | @SharedDTF.mutLoanDeadLeft _ _ Γ' v w α τ τ' he0 he1 hd hs => by
       have ih := SharedDTF.substDeclTrans hD hdr hs
@@ -2879,10 +2612,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             exact .shrLoanRight rfl rfl ((ih hΓ hf.shrLoan_inv).2.1 hp hτ' (by lcv_close) (by lcv_close))
         | var a => exact (hdr.svarTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SharedDTF.adt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsh => by
+  | @SharedDTF.adt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsh hcall hwN' hwN => by
       have ihs := fun j hj => SharedVDTF.substDeclTrans hD hdr (hsh j hj)
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .adt he0 he1 hd hlenb hlft hlenσ hsh
+      have d : SharedDTF D Δ Γ' v w := .adt he0 he1 hd hlenb hlft hlenσ hsh hcall hwN' hwN
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -2921,7 +2654,18 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst' (hgl j (by simpa using hj)).ty.wf)
+              hwN
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by omega
+              refine ⟨(hcall j hj hcj).1, ?_⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs' hdr.wf.closed'
+                hdr.wf.callable'
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -2938,7 +2682,18 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst (hgl j (by simpa using hj)).ty.wf)
+              hwN
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by omega
+              refine ⟨(hcall j hj hcj).1, ?_⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs hdr.wf.closed
+                hdr.wf.callable
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -2955,7 +2710,17 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_ hwN'
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst (hgl j (by simpa using hj)).ty.wf)
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by simpa using hj
+              refine ⟨?_, (hcall j (by simpa using hj') hcj).2⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs hdr.wf.closed
+                hdr.wf.callable
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -2974,7 +2739,17 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ ?_ hwN'
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst' (hgl j (by simpa using hj)).ty.wf)
+            rotate_right
+            · intro j hj hcj
+              have hj' : j < gs.length := by simpa using hj
+              refine ⟨?_, (hcall j (by simpa using hj') hcj).2⟩
+              simp only [List.getElem_map]
+              exact (hf.ty.outerCS.adt hdU' hj' hcj).substDeclHyp αs' hdr.wf.closed'
+                hdr.wf.callable'
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -2991,10 +2766,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.cons _ _ Γ' v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus => by
+  | @SharedDTF.cons _ _ Γ' v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus hwN' => by
       have ihus := fun i hi => SharedDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .cons he0 he1 hlenσ hcompat hlenu hus
+      have d : SharedDTF D Δ Γ' v w := .cons he0 he1 hlenσ hcompat hlenu hus hwN'
       subst he0; subst he1
       cases f with
       | cons U' n' gs ws =>
@@ -3005,10 +2780,14 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
@@ -3020,10 +2799,14 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
@@ -3034,12 +2817,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_ hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -3049,12 +2832,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_ hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -3066,11 +2849,11 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-  | @SharedDTF.consAdt _ _ Γ' v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus => by
+  | @SharedDTF.consAdt _ _ Γ' v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hcs hwf hn htf hlenu hus => by
       have ihus := fun i hi => SharedDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SharedDTF D Δ Γ' v w :=
-        .consAdt he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus
+        .consAdt he0 he1 hd hlenb hlenσ hcompat hcs hwf hn htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
       · cases f with
@@ -3086,9 +2869,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
             have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.stransport hΓ hf).wf_cov hD hp h) hcs hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hn
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 hn
               (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
@@ -3115,9 +2901,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
             have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.stransport hΓ hf).wf_contra hD hp h) hcs hwf
             refine .consAdt rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
-              (by simpa only [List.length_map] using hlenσ) ?_ hn
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 hn
               (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
@@ -3138,13 +2927,13 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -3159,13 +2948,13 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             refine .consAdt rfl rfl hd hlenb
-              (by simpa only [List.length_map] using hlenσ) ?_ hn htf
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
+              exact (hdr.compatL (hfa _ (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
@@ -3173,11 +2962,11 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.svarTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SharedDTF.adtStruct _ _ Γ' v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus => by
+  | @SharedDTF.adtStruct _ _ Γ' v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus hcN hwN hwN' => by
       have ihus := fun i hi => SharedDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SharedDTF D Δ Γ' v w :=
-        .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus
+        .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus hcN hwN hwN'
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
       · cases f with
@@ -3189,10 +2978,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             refine .adtStruct rfl rfl hd hlenb hcl
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              hcN hwN
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
@@ -3210,10 +3004,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             refine .adtStruct rfl rfl hd hlenb hcl
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+              hcN hwN
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.cons_iff.mp hf.ty.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
+              exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
@@ -3240,6 +3039,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (by simpa only [List.length_map] using hlenσ) ?_
               (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs
+                  hdr.wf.closed hdr.wf.callable)
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+              hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -3272,6 +3080,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               (by simpa only [List.length_map] using hlenσ) ?_
               (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs'
+                  hdr.wf.closed' hdr.wf.callable')
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+              hwN'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -3286,11 +3103,11 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.svarTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
-  | @SharedDTF.adtStructAdt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus => by
+  | @SharedDTF.adtStructAdt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hcs hwf hus hcN hwN => by
       have ihus := fun i hi => SharedDTF.substDeclTrans hD hdr (hus i hi)
       intro hΓ p f hf
       have d : SharedDTF D Δ Γ' v w :=
-        .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus
+        .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hcs hwf hus hcN hwN
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -3303,9 +3120,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.stransport hΓ hf).wf_cov hD hp h) hcs hwf
             refine .adtStructAdt rfl rfl hd hone hlenb
               (by simpa only [List.length_map] using hlenb')
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 ?_ hcN hwN
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -3329,9 +3149,12 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            have hcw := Value.adtSubstDecl_consAdtArgs hd
+              (by simpa only [List.length_map] using (hf.ty.adt_inv hd).1)
+              (hf.ty.adt_inv hd).2.2.1 (fun h => (hdr.stransport hΓ hf).wf_contra hD hp h) hcs hwf
             refine .adtStructAdt rfl rfl hd hone hlenb
               (by simpa only [List.length_map] using hlenb')
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcw.1 hcw.2 ?_ hcN hwN
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -3357,7 +3180,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             refine .adtStructAdt rfl rfl hd hone
               (by simpa only [List.length_map] using hlenb) hlenb'
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs
+                  hdr.wf.closed hdr.wf.callable)
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -3387,7 +3218,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             refine .adtStructAdt rfl rfl hd hone
               (by simpa only [List.length_map] using hlenb) hlenb'
-              (by simpa only [List.length_map] using hlenσ) ?_ ?_
+              (by simpa only [List.length_map] using hlenσ) ?_ hcs hwf ?_
+              (fun j (hj : j < _) hcj => by
+                simp only [List.getElem_map]
+                exact (hf.ty.outerCS.adt hd (by simpa using hj) hcj).substDeclHyp αs'
+                  hdr.wf.closed' hdr.wf.callable')
+              (fun j (hj : j < _) => by
+                simp only [List.getElem_map]
+                exact hdr.wf.wfInst'
+                  ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
@@ -3416,256 +3255,21 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
 
-  | @SharedDTF.fnPtr _ _ Γ' v w n C C' τs₁ τs'₁ τ τ' he₀ he₁ hlen L hc hs hr => by
-      have ihs := fun βs hfr k hk {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
-          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
-          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
-        SharedDTF.substDeclTrans hD hdr' (hs βs hfr k hk)
-      have ihr := fun βs hfr {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
-          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
-          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
-        SharedDTF.substDeclTrans hD hdr' (hr βs hfr)
-      intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .fnPtr he₀ he₁ hlen L hc hs hr
-      subst he₀; subst he₁
-      cases f with
-      | var a => exact hdr.svarTrans hΓ hf d
-      | symbolic s' l => exact hf.ty.variance.staticHead.elim
-      | ifThenElse s' f₀ f₁ => exact hf.ty.variance.staticHead.elim
-      | fnPtr m C₀ fs f₀ =>
-          let X : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes ∪
-            (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
-            (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
-            (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪ Γ.lifetimes
-          have hX : ∀ {βs : List Lifetime}, (∀ β ∈ βs, β ∉ X) →
-              (∀ γ ∈ βs, γ ∉ Γ.live) ∧ (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
-              (∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes) ∧
-              (∀ γ ∈ βs, some γ ∉ αs) ∧ (∀ γ ∈ βs, some γ ∉ αs') ∧
-              (∀ γ ∈ βs, ∀ v ∈ τs, γ ∉ v.allLifetimes) ∧
-              (∀ γ ∈ βs, ∀ v ∈ τs', γ ∉ v.allLifetimes) := by
-            intro βs hβ
-            refine ⟨fun γ hb hm => hβ γ hb (by
-                have := LftCtx.live_sub_lifetimes Γ γ hm
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by
-                have : γ ∈ (αs.filterMap id).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb hm => hβ γ hb (by
-                have : γ ∈ (αs'.filterMap id).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb v hv hm => hβ γ hb (by
-                have : γ ∈ (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
-                simp only [X, Finset.mem_union]; tauto),
-              fun γ hb v hv hm => hβ γ hb (by
-                have : γ ∈ (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
-                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
-                simp only [X, Finset.mem_union]; tauto)⟩
-          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_,
-            fun hp he hlv hlw => ?_⟩
-          · -- conjunct 1
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC' hτs' hτ'
-            subst hm hC' hτs' hτ'
-            refine SharedDTF.fnPtr_into_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
-            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
-            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs))
-                (Γ'.extend βs (fnCx T_d C₀ βs αs')) :=
-              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
-                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
-                 LftComp.le_of_cov hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
-            have hlw' := hlw
-            rw [Value.substDecl_fnPtr_eq] at hlw'
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
-            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
-                  (fun x => x.substDecl T_d (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                    (τs.map (Value.shiftLft 0)))).length))
-              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
-              have hres := ih.2.2.2 (Variance.contra_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (by
-                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-                (hclvs _ (List.getElem_mem hk'))
-              rw [hrw] at hres
-              exact hres.mono h12
-            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
-              have hres := ih.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
-              rw [hrw] at hres
-              exact hres.mono h12
-          · -- conjunct 2
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC' hτs' hτ'
-            subst hm hC' hτs' hτ'
-            refine SharedDTF.fnPtr_into_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
-            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
-            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs'))
-                (Γ'.extend βs (fnCx T_d C₀ βs αs)) :=
-              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
-                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
-                 LftComp.le_of_contra hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
-            have hlw' := hlw
-            rw [Value.substDecl_fnPtr_eq] at hlw'
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
-            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
-                  (fun x => x.substDecl T_d (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                    (τs'.map (Value.shiftLft 0)))).length))
-              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
-              have hres := ih.2.2.1 (Variance.cov_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (by
-                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-                (hclvs _ (List.getElem_mem hk'))
-              rw [hrw] at hres
-              exact hres.mono h12
-            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
-              have hres := ih.2.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
-              rw [hrw] at hres
-              exact hres.mono h12
-          · -- conjunct 3
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC hτs hτ
-            subst hm hC hτs hτ
-            refine SharedDTF.fnPtr_from_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
-              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes ∪
-              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
-            have hlv' := hlv
-            rw [Value.substDecl_fnPtr_eq] at hlv'
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
-                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
-                 LftComp.le_of_cov hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
-              fun k hk => ?_, ?_⟩
-            · have hk' : k < (fs.map (fun x => x.substDecl T_d
-                  (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                  (τs'.map (Value.shiftLft 0)))).length := by simpa using hk
-              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
-              exact ih.2.1 (Variance.contra_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (hclws _ (List.getElem_mem _))
-                (by
-                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-            · have ih := ihr βs hfr₀ hdr' hleX hf0
-              exact ih.2.2.1 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
-          · -- conjunct 4
-            rw [Value.substDecl_fnPtr_eq] at he
-            injection he with hm hC hτs hτ
-            subst hm hC hτs hτ
-            refine SharedDTF.fnPtr_from_substDecl (L ∪ X ∪
-                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
-              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
-            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
-              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
-              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
-              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
-            rw [Value.substDecl_fnPtr_eq] at hfr₀
-            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
-              simp only [Finset.mem_union]; tauto))
-            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
-              simp only [X, Finset.mem_union] at hx ⊢; tauto))
-            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
-            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
-            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
-            rw [hrw] at hsat₁
-            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
-            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
-            have hlv' := hlv
-            rw [Value.substDecl_fnPtr_eq] at hlv'
-            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
-            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
-            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
-                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
-                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
-                 LftComp.le_of_contra hp
-                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
-              fun k hk => ?_, ?_⟩
-            · have hk' : k < (fs.map (fun x => x.substDecl T_d
-                  (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
-                  (τs.map (Value.shiftLft 0)))).length := by simpa using hk
-              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
-              exact ih.1 (Variance.cov_le_reverse hp)
-                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
-                (hclws _ (List.getElem_mem _))
-                (by
-                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
-                  rw [hrws' _ (List.getElem_mem hk)] at h
-                  exact h)
-            · have ih := ihr βs hfr₀ hdr' hleX hf0
-              exact ih.2.2.2 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
-      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
-      | bot _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+  | @SharedDTF.fnPtr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => by
+      /- GAMMA-TODO(R4-replace): open. The statement is not refuted for well-formed inputs
+         (the Session-17 instance has a non-`callable` argument, excluded by the header's
+         `SubstWfOkC`). The premises of the new FnPtr rule are at `(Γ'.freshBelow γ).extend β⃗ …`
+         on the replaced components, i.e. the instantiation at the replaced arguments
+         (`Value.substDecl_mapOpt_repl`, in `T_d` extended by the other free lifetimes); the
+         recursion needs the header `SubstHdrD` for those arguments there. Its `wf`/`lft`/`tyV`/
+         `styV` parts transport (`SubstWfOkC.mapOpt`, `LftComp.replaceDead`,
+         `{Subtype,Shared}VDTF.replaceDead` at the `Callable` variables), but its composition
+         fields (`post`, `pre`, `spost`, … : composing with the argument comparisons at every
+         weakening) do not: they come from the cut induction (`SubstHdrD.of_smaller`,
+         `CutPrelude.lean`) at the original arguments. Missing: a height-preserving
+         `replaceDead` on `SubtypeDTFH`/`SharedDTFH` and header fields for the replaced
+         arguments built by `SubstHdrD.of_smaller` (reports/gamma-wp3.md, Session 29). -/
+      sorry
 
 private theorem SharedVDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl} {G : Nat → Bool}

@@ -132,9 +132,12 @@ theorem SharedSubtype.preserves_promiseField
     (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv hw
+      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ hγ hΓ_fb hv hw
+      subst hΓ_fb
+      unfold BC.Value.replaceDead at hv hw
       intros
-      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hw
+      exact promiseFieldBelow_none (by simp only [promiseField])
   case literalValue =>
       intro Γ v₀ v₁ lit hv hw
       exact promiseFieldBelow_none (by simp [hw, Literal.Val.toType, promiseField])
@@ -148,14 +151,14 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case resLoan =>
-      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf
+      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
         simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hd₀] using ihf
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case resBorrow =>
-      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
+      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -178,7 +181,7 @@ theorem SharedSubtype.preserves_promiseField
       obtain ⟨p, hp, hqp⟩ := ih₀ q hq
       exact ⟨p, hp, .transRule hrq hqp⟩
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih
+      intro Γ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -207,7 +210,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w as bs he₀ he₁ hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case bot =>
-      intro Γ v w a b he₀ he₁ hs
+      intro Γ v w a b he₀ he₁ hs _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case mutLoanDeadLeft =>
       intro Γ v w α a b he₀ he₁ hd hs ih
@@ -225,16 +228,16 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case cons =>
-      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
+      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
+      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case adtStruct =>
-      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
+      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -260,7 +263,7 @@ theorem SharedSubtype.mutBorrow_promise
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
 theorem SharedSubtype.structural_componentsRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ) (hcl : source.Closed)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ) (hcl : source.Closed)
     (hl : target.AllValidLifetimes Γ)
     (h : SharedSubtype D Δ Γ source target) :
     match source, target with
@@ -296,7 +299,7 @@ theorem SharedSubtype.structural_componentsRec
       simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
         Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
-      have hw' := (h.wellFormedL_iff hD).mp hw
+      have hw' := (h.wellFormedL_iff hD).mp hw.toL
       have hqp := h.mutBorrow_promise hdβ
       exact ⟨hge, (hqp.toCompatRec hD (Value.WellFormedL.mutBorrow_iff.mp hw').2.1).symm,
         hs.get (i := 0) (by simp) (by simp)⟩
@@ -316,7 +319,7 @@ theorem SharedSubtype.structural_componentsRec
       rcases ha with ⟨rfl, rfl⟩
       exact ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩
   case h_5 T n τs vs U m σs ws hw hcl hl h =>
-      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw hcl
+      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw
       exact ⟨hT.symm, hn.symm, hargs.length_eq,
         fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj),
         hfields.length_eq,

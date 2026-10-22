@@ -82,8 +82,9 @@ theorem hasType_of_namespace_layout
   have hwt := (hs.wellFormedL_iff hD hcs).mp hws
   have hwτν := hwτ.substSymbols ν
   exact subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
-    (.trans hs (hl.symm.subtypeRec hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
-      ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
+    (.trans hs (hl.symm.subtypeRecCS hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
+      ((hs.closed_iff hD).mp hcs) hwτν.toL hwt hwτν.toCS
+      (hs.wf_fwd hD (((hw.weak hD).toBCWF).substSymbols ν)).toCS).2)
 
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

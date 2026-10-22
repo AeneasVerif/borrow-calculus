@@ -24,13 +24,14 @@ theorem Value.Endable.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : String} (ha : TyVarForget T_d.tyVarCtx a) :
     Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
+  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩ | ⟨_, _, _, heq⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, and_true] at heq
     subst a
     rw [TypeDecl.tyArg_getElem hnd hi,
       List.getElem?_eq_getElem (by omega), Option.getD_some]
     exact h i (by omega) hvar
+  · exact absurd heq (by simp)
 
 /-! ### Shifting bound lifetimes -/
 
@@ -449,10 +450,12 @@ private theorem Forgettable.substDecl_endable_equiv
         (τ_p.substDecl T_d (αs.map LftVar.ofOpt) τs)
         τ'_c ((β.bind (T_d.lftArg αs) : Option Lifetime) : Option LftVar) τ'_f, ?_,
         .resLoan rfl hec hef fun hd => (hnot hd).elim, ?_⟩
+      -- GAMMA-TODO(EndableSubst-adt): the `well_formed` premises of round 3 (instantiated
+      -- annotations and contravariant targets) need full `well_formed` of the instantiation.
       · exact ⟨.resLoan (by simp only [Value.substDecl, TypeDecl.substLftVar_bind]) rfl
-            (.refl rfl) (.refl rfl) (.refl rfl) hc.1.of_empty_alpha hf.1,
+            (.refl rfl) (.refl rfl) (.refl rfl) sorry hc.1.of_empty_alpha hf.1,
           .resLoan rfl (by simp only [Value.substDecl, TypeDecl.substLftVar_bind])
-            (.refl rfl) (.refl rfl) (.refl rfl) hc.2.of_empty_alpha hf.2⟩
+            (.refl rfl) (.refl rfl) (.refl rfl) sorry hc.2.of_empty_alpha hf.2⟩
       · rw [Value.AllValidLifetimes_resLoan]
         exact ⟨hbase.1, hbase.2.1, hbase.2.2.1, hlc, hlf⟩
   case forgetResBorrow =>
@@ -472,9 +475,9 @@ private theorem Forgettable.substDecl_endable_equiv
         (τ_f.substDecl T_d (αs.map LftVar.ofOpt) τs), ?_,
         .resBorrow rfl hep fun hd => (hnot hd).elim, ?_⟩
       · exact ⟨.resBorrow (by simp only [Value.substDecl, TypeDecl.substLftVar_bind]) rfl
-            (.refl rfl) (.refl rfl) hp.1.of_empty_alpha (.refl rfl),
+            (.refl rfl) (.refl rfl) hp.1.of_empty_alpha (.refl rfl) sorry,
           .resBorrow rfl (by simp only [Value.substDecl, TypeDecl.substLftVar_bind])
-            (.refl rfl) (.refl rfl) hp.2.of_empty_alpha (.refl rfl)⟩
+            (.refl rfl) (.refl rfl) hp.2.of_empty_alpha (.refl rfl) sorry⟩
       · rw [Value.AllValidLifetimes_resBorrow]
         exact ⟨hbase.1, hbase.2.1, hlp, hbase.2.2.2⟩
   case refl => intros; trivial
@@ -562,9 +565,9 @@ private theorem Forgettable.substDecl_endable_equiv
         (p.substDecl T_d (αs.map LftVar.ofOpt) τs) c',
         ?_, .mutBorrow rfl (fun hd => (hnot hd).elim) hend, ?_⟩
       · exact ⟨.mutBorrow (by simp only [Value.substDecl, TypeDecl.substLftVar_bind]) rfl
-            (.refl rfl) (.refl rfl) heq.1.of_empty_alpha,
+            (.refl rfl) (.refl rfl) sorry heq.1.of_empty_alpha,
           .mutBorrow rfl (by simp only [Value.substDecl, TypeDecl.substLftVar_bind])
-            (.refl rfl) (.refl rfl) heq.2.of_empty_alpha⟩
+            (.refl rfl) (.refl rfl) sorry heq.2.of_empty_alpha⟩
       · rw [Value.AllValidLifetimes_mutBorrow]
         exact ⟨hbase.1, hbase.2.1, hl'⟩
   case forgetShrBorrow =>
@@ -646,12 +649,24 @@ private theorem Forgettable.substDecl_endable_equiv
         | invariant => exact .invariant heq.1 heq.2
       refine ⟨.adt U ((βs.map (fun b => b.bind (T_d.lftArg αs))).map LftVar.ofOpt) gs, ?_,
         .adt rfl hd hnot he, ?_⟩
-      · constructor
+      · have hcall : ∀ j (hj : j < (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
+            U_d.callable[j]? = some true →
+            (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[j].Callable D Δ ∧
+              (gs[j]'(hlen ▸ hj)).Callable D Δ := by
+          -- GAMMA-TODO(EndableSubst-adt): `callable` of the instantiated arguments at
+          -- the `Callable`-marked parameters of `U` and of their endable equivalents `gs`.
+          -- Needs the arguments at `Callable` variables to be `callable` (cf.
+          -- R2-subst-adt) and `gs[j]` chosen `callable` (e.g. the argument itself when
+          -- it is `callable`, if such types are endable).
+          sorry
+        constructor
         · exact .adt (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) rfl hd rfl
             (fun _ _ => LftComp.refl_self) hlen (fun i hi => hvariance (heq i hi) _)
+            (fun _ _ => sorry) hcall
         · exact .adt rfl (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) hd rfl
             (fun _ _ => LftComp.refl_self) hlen.symm
             (fun i hi => hvariance ⟨(heq i (by omega)).2, (heq i (by omega)).1⟩ _)
+            (fun _ _ => sorry) (Value.Callable.adtArgs_symm hlen hcall)
       · rw [Value.AllValidLifetimes_adt]
         exact ⟨hbase.1, hl'⟩
   case forgetCons =>
@@ -674,9 +689,9 @@ private theorem Forgettable.substDecl_endable_equiv
         .cons rfl he, Value.AllValidLifetimes_cons.mpr hl'⟩
       constructor
       · exact .cons (by simp only [Value.substDecl]) rfl rfl
-          (fun _ _ => .refl rfl) hlen (fun i hi => (heq i hi).1)
+          (fun _ _ => .refl rfl) (fun _ _ => sorry) hlen (fun i hi => (heq i hi).1)
       · exact .cons rfl (by simp only [Value.substDecl]) rfl
-          (fun _ _ => .refl rfl) hlen.symm (fun i hi => (heq i (by omega)).2)
+          (fun _ _ => .refl rfl) (fun _ _ => sorry) hlen.symm (fun i hi => (heq i (by omega)).2)
   case forgetStruct =>
       intro Γ_d Α inside f U U_d βs us fs ht hd hlenβ hlenus hone hfields hforget ih
       subst f fs
@@ -710,9 +725,23 @@ private theorem Forgettable.substDecl_endable_equiv
       constructor
       · exact .adtStruct (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) rfl hd
           (by simpa using hlenβ.symm) hone rfl (fun _ _ => .refl rfl)
+          (fun _ _ _ => sorry) (fun _ _ => sorry) (fun _ _ => sorry)
           hfields' hlen (fun i hi => (heq i hi).1)
-      · exact .consAdt rfl (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) hd
+      · -- GAMMA-TODO(EndableSubst-adt): Subtype-Cons-Adt now needs the folded target's
+        -- arguments (the instantiated arguments `us`) at the `Callable`-marked parameters of
+        -- `U` `callable`, and all of them well formed. The motive does not carry the
+        -- well-formedness of the declared field (nor `SubstOk`-style facts on `τs`), see the
+        -- Forgettable-Adt case above.
+        have hcsS : ∀ j (hj : j < (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
+            U_d.callable[j]? = some true →
+            (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[j].Callable D Δ := by
+          sorry
+        have hwfS : ∀ j (hj : j < (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
+            (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[j].WellFormed D Δ := by
+          sorry
+        exact .consAdt rfl (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) hd
           (by simpa using hlenβ.symm) rfl (fun _ _ => .refl rfl)
+          hcsS hwfS
           (by omega) hfields' hlen.symm (fun i hi => (heq i (by omega)).2)
   case forgetBot =>
       intro Γ_d Α inside f τ ht

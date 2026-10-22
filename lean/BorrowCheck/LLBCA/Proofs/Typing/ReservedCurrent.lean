@@ -41,7 +41,7 @@ private theorem CurrentReservedRoot.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | resLoan hs ht hα hβ hp hc hf ihc ihf =>
+  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       intro ho
       obtain ⟨a, b, ha, hb, ho⟩ := ho
@@ -94,8 +94,8 @@ private theorem CurrentReservedRoot.backward
       subst ht
       intro ho
       exact ho.elim
-  | fnPtr hs ht =>
-      subst ht
+  | fnPtr _ _ _ _ _ _ hv₁ =>
+      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
       exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
@@ -156,43 +156,6 @@ theorem SharedSubtype.live_reserved_source
       obtain ⟨a', rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp ho.1
       exact .inr (.inr ⟨a', c, by simp only [LftVar.monadLift_eq_ofOpt]⟩)
   | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr => exact ho.elim
-
-/-- A value whose reserved root matches a reserved loan is a shared subtype of
-    that loan: the root is reached by eliding dead mutable loans, shared loans,
-    and reserved loans with a dead future lifetime (first weakened to the
-    empty loan lifetime, then activated). -/
-private theorem CurrentReservedRoot.toSharedSubtype
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
-    {promise current future : Value} {futureLifetime : Option Lifetime} :
-    ∀ {x : Value}, x.WellFormedL D Δ →
-      CurrentReservedRoot D Δ Γ observer promise current futureLifetime future x →
-      SharedSubtype D Δ Γ x (.resLoan (some observer) promise current futureLifetime future)
-  | .resLoan α p c β f, hw, ho => by
-      have hh := Value.WellFormedL.resLoan_iff.mp hw
-      obtain ⟨a, b, rfl, rfl, ho⟩ := ho
-      rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
-      rcases ho with ⟨_, hge, hβ, hp, hc, hf⟩ | ⟨hd, ho⟩
-      · exact .resLoan (α' := some observer) rfl rfl hge hβ hp hc hf
-      · have hweak : SharedSubtype D Δ Γ (.resLoan a p c b f) (.resLoan none p c b f) :=
-          .resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)
-            (.refl rfl)
-        exact .transRule hweak (.transRule
-          (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-          (.mutLoanDeadLeft rfl rfl hd (CurrentReservedRoot.toSharedSubtype hh.2.2.2.2 ho)))
-  | .mutLoan α c, hw, ho => by
-      obtain ⟨a, rfl, hd⟩ := ho.1
-      rw [← LftVar.monadLift_eq_ofOpt a]
-      exact .mutLoanDeadLeft rfl rfl hd
-        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedL.mutLoan_iff.mp hw) ho.2)
-  | .shrLoan α c, hw, ho => by
-      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp ho.1
-      rw [← LftVar.monadLift_eq_ofOpt a]
-      exact .shrLoanLeft rfl rfl
-        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedL.shrLoan_iff.mp hw) ho.2)
-  | .lit _, _, ho | .var _, _, ho | .tuple _, _, ho | .box _, _, ho
-  | .mutBorrow .., _, ho | .shrBorrow .., _, ho | .resBorrow .., _, ho | .adt .., _, ho
-  | .cons .., _, ho | .bot _, _, ho | .fnPtr .., _, ho | .symbolic .., _, ho
-  | .ifThenElse .., _, ho => ho.elim
 
 /-- A reserved loan with a bound loan lifetime and the empty observer is only
     below a reserved loan observed by a live lifetime through its future: a
