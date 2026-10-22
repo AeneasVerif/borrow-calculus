@@ -315,32 +315,39 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
   /-- SharedSubtype-FnPtr: both types must be callable, and the target well
       formed; inputs are compared contravariantly and the output
       covariantly, with the shared subtyping judgement, after replacing `∅` and every
-      dead free lifetime of both types by one fresh `γ` (`Value.replaceDead`) and
-      comparing in `Γ'`, `Γ` extended with `γ` below its live lifetimes
-      (`LftCtx.freshBelow`). The premises `closed(open(β⃗, C'))` and
-      `closed(open(β⃗, C))` are Lean-only artefacts: `Γ' ∪ {β⃗, C'}` and `Γ'' ⊢ C`
-      are only defined on constraints between optional free lifetimes
+      dead free lifetime of both types by one fresh `γ` (`Value.replaceDead`), with
+      `Γ'` the extension of `Γ` with `γ` below its live lifetimes
+      (`LftCtx.freshBelow`). The bound lifetimes of the target are opened with fresh
+      `β⃗` (`Γ'' = Γ' ∪ {β⃗, open(β⃗, C')}`), those of the source are instantiated with
+      lifetimes `ι⃗` live in `Γ'''`, `Γ''` extended with a fresh `δ` below its live
+      lifetimes, in which the types are compared. The premises `closed(open(β⃗, C'))` and
+      `closed(open(ι⃗, C))` are Lean-only artefacts: `Γ' ∪ {β⃗, open(β⃗, C')}` and
+      `Γ''' ⊢ open(ι⃗, C)` are only defined on constraints between optional free lifetimes
       (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
       (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {τ_fn τ'_fn : Value}
-      {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {τ_fn τ'_fn : Value}
+      {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
+      {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime},
       Value.Callable D Δ τ_fn →
       Value.Callable D Δ τ'_fn →
       Value.WellFormed D Δ τ'_fn →
       γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
       Γ' = Γ.freshBelow γ →
       Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
-      Value.replaceDead Γ γ τ'_fn = .fnPtr n C' τs' τ' →
+      Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      Fresh n βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
+      Fresh n' βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
       Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
+      δ ∉ Γ''.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      Γ''' = Γ''.freshBelow δ →
+      ιs.length = n →
+      (∀ ι ∈ ιs, LftLive Γ''' ι) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) →
+      Γ'''.SatisfiesList (LftVarConstraint.openFree (ιs.map some) C) →
       (∀ k (hk : k < τs.length),
-        SharedSubtype D Δ Γ'' (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      SharedSubtype D Δ Γ'' (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+        SharedSubtype D Δ Γ''' (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))) →
+      SharedSubtype D Δ Γ''' (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)) →
       SharedSubtype D Δ Γ τ_fn τ'_fn
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
@@ -633,32 +640,38 @@ inductive Subtype :
   /-- Subtype-FnPtr: both types must be callable, and the target well formed;
       inputs are compared contravariantly and the output covariantly, at `Α = ∅`,
       after replacing `∅` and every dead free lifetime of both
-      types by one fresh `γ` (`Value.replaceDead`) and comparing in `Γ'`, `Γ`
-      extended with `γ` below its live lifetimes (`LftCtx.freshBelow`). The premises
-      `closed(open(β⃗, C'))` and `closed(open(β⃗, C))` are Lean-only artefacts:
-      `Γ' ∪ {β⃗, C'}` and `Γ'' ⊢ C`
-      are only defined on constraints between optional free lifetimes
+      types by one fresh `γ` (`Value.replaceDead`), with `Γ'` the extension of `Γ`
+      with `γ` below its live lifetimes (`LftCtx.freshBelow`). The bound lifetimes of
+      the target are opened with fresh `β⃗` (`Γ'' = Γ' ∪ {β⃗, open(β⃗, C')}`), those of
+      the source are instantiated with lifetimes `ι⃗` live in `Γ'''`, `Γ''` extended
+      with a fresh `δ` below its live lifetimes, in which the types are compared. The
+      premises `closed(open(β⃗, C'))` and `closed(open(ι⃗, C))` are Lean-only artefacts:
+      `Γ' ∪ {β⃗, open(β⃗, C')}` and `Γ''' ⊢ open(ι⃗, C)` are only defined on constraints between optional free lifetimes
       (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
       (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {Α : LftSet}
-      {τ_fn τ'_fn : Value} {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet}
+      {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
+      {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime},
       Value.Callable D Δ τ_fn →
       Value.Callable D Δ τ'_fn →
       Value.WellFormed D Δ τ'_fn →
       γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
       Γ' = Γ.freshBelow γ →
       Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
-      Value.replaceDead Γ γ τ'_fn = .fnPtr n C' τs' τ' →
+      Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      Fresh n βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
+      Fresh n' βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
       Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
-      Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C) →
+      δ ∉ Γ''.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
+      Γ''' = Γ''.freshBelow δ →
+      ιs.length = n →
+      (∀ ι ∈ ιs, LftLive Γ''' ι) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) →
+      Γ'''.SatisfiesList (LftVarConstraint.openFree (ιs.map some) C) →
       (∀ k (hk : k < τs.length),
-        Subtype D Δ Γ'' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      Subtype D Δ Γ'' ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+        Subtype D Δ Γ''' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))) →
+      Subtype D Δ Γ''' ∅ (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)) →
       Subtype D Δ Γ Α τ_fn τ'_fn
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},

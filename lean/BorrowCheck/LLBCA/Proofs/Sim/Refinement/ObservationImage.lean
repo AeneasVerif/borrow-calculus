@@ -132,7 +132,7 @@ theorem SharedSubtype.preserves_promiseField
     (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ hγ hΓ_fb hv hw
+      intro Γ Γ_fb Γ' Γ''' v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv hw
       intros

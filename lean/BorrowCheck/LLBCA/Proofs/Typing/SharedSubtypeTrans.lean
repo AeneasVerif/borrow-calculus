@@ -282,11 +282,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         | covariant h ih => trivial
         | contravariant h ih => trivial
         | invariant h₀₁ h₁₀ ih₀₁ ih₁₀ => trivial
-        | fnPtr hcs hcs' hwf' hγ hΓ_fb hsource htarget hlen hfresh hC' hΓ' hC hsat hargs hres =>
+        | fnPtr hcs hcs' hwf' hγ hΓ_fb hsource htarget hlen hfresh hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat
+            hargs hres =>
             intro Γ hΓ h
             have hstep :=
-              (BC.SharedSubtype.fnPtr hcs hcs' hwf' hγ hΓ_fb hsource htarget hlen hfresh hC' hΓ' hC hsat hargs
-                hres).mono hΓ
+              (BC.SharedSubtype.fnPtr hcs hcs' hwf' hγ hΓ_fb hsource htarget hlen hfresh hC' hΓ' hδ hΓ₃
+                hιlen hιlive hC hsat hargs hres).mono hΓ
             obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hsource
             obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes htarget
             cases h with

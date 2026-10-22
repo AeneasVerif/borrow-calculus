@@ -13,35 +13,6 @@ public import BorrowCheck.BC.Proofs.EndRename
 
 namespace BorrowCheck.BC
 
-/-- **The lifetimes of an opened body** are those of the body and the opening
-    lifetimes. -/
-theorem Value.mem_allLifetimes_openBody {βs : List Lifetime} {τ : Value} {x : Lifetime}
-    (h : x ∈ (τ.openBody (βs.map some)).allLifetimes) : x ∈ τ.allLifetimes ∨ x ∈ βs := by
-  by_contra hn
-  simp only [not_or] at hn
-  obtain ⟨ys, hlen, -, hys⟩ := Lifetime.exists_fresh_list
-    ((τ.openBody (βs.map some)).allLifetimes ∪ τ.allLifetimes ∪ βs.toFinset ∪ {x}) 1
-  obtain ⟨y, rfl⟩ : ∃ y, ys = [y] := by
-    match ys, hlen with
-    | [y], _ => exact ⟨y, rfl⟩
-  have hy := hys y (List.mem_singleton_self y)
-  simp only [Finset.mem_union, List.mem_toFinset, Finset.mem_singleton, not_or] at hy
-  obtain ⟨⟨⟨hyo, hyτ⟩, hyβ⟩, hyx⟩ := hy
-  let σ : Lifetime → Lifetime := Equiv.swap x y
-  have hfix : ∀ z, z ≠ x → z ≠ y → σ z = z := fun z hzx hzy => Equiv.swap_apply_of_ne_of_ne hzx hzy
-  have hτ : τ.substLifetimes σ = τ := Value.substLifetimes_eq_self fun z hz =>
-    hfix z (fun he => hn.1 (he ▸ hz)) (fun he => hyτ (he ▸ hz))
-  have hβ : βs.map σ = βs := by
-    conv_rhs => rw [← List.map_id βs]
-    exact List.map_congr_left fun z hz =>
-      hfix z (fun he => hn.2 (he ▸ hz)) (fun he => hyβ (he ▸ hz))
-  have heq : (τ.openBody (βs.map some)).substLifetimes σ = τ.openBody (βs.map some) := by
-    rw [Value.substLifetimes_openBody, hτ, hβ]
-  have hmem : y ∈ (τ.openBody (βs.map some)).allLifetimes := by
-    rw [← heq, Value.allLifetimes_substLifetimes]
-    exact Finset.mem_image.mpr ⟨x, h, Equiv.swap_apply_left x y⟩
-  exact hyo hmem
-
 /-- The free lifetimes of opened constraints are those of the constraints and
     the opening lifetimes. -/
 theorem LftVarConstraint.mem_openFree {βs : List Lifetime} {C : List LftVarConstraint}

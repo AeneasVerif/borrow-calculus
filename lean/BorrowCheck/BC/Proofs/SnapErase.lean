@@ -2156,13 +2156,15 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs hwT' (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnPtr =>
       intros; intros
-      rename_i hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout _ _ _ _ _ _ _ _
+      rename_i hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hin hout
+        _ _ _ _ _ _ _ _
       obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
       intro Γ₂ A₂ hΓ _ F G y' _ hE
       rw [hw₁] at hE
       rw [hE.inv_fnPtr, ← hw₁]
       exact ⟨_, .refl,
-        (Subtype.fnPtr (Α := G) hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout).mono hΓ⟩
+        (Subtype.fnPtr (Α := G) hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hδ hΓ₃ hιlen hιlive
+          hCcl hsat hin hout).mono hΓ⟩
   case covariant =>
       intros; intros; rename_i ih hw hw' hc hc' hS hS'
       intro _ Γ₂ hΓ F G b' hE

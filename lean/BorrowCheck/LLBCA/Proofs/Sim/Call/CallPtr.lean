@@ -253,9 +253,11 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     `γ` is also chosen fresh for the argument values, the visible input types and the
     destination type, which thus keep their subtyping and forgettability in
     `Γ.freshBelow γ`. Proof: the pin `sig ≤ τ_fn,0 ≤ τ_fn` collapsed at `α⃗`
-    (`BC.FunDecl.callPtr_collapse`), the constraints of `τ_fn,0` at `α⃗`
-    (`BC.SharedSubtype.callPtr_satisfies_source`) and the forget clause of the
-    function-pointer invariant collapsed at `α⃗` (`BC.Forgettable.callPtr_inst`). -/
+    (`BC.FunDecl.callPtr_collapse`), the constraints of `τ_fn,0` (its dead lifetimes
+    replaced with a fresh `γ₂`) at some lifetimes `ζ⃗` live in
+    `(Γ.freshBelow γ).freshBelow γ₂` (`BC.SharedSubtype.callPtr_satisfies_source`) and the
+    forget clause of the function-pointer invariant collapsed at `ζ⃗`
+    (`BC.Forgettable.callPtr_inst`). -/
 theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
     {ν : SymbolId → SymbolId} {Ω Ω₁ : Env} {p : BC.Place} {op : BC.Operand}
     {ops : List BC.Operand}
@@ -353,8 +355,9 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   have hwsig := BC.FunDecl.sig_wellFormed hD hdecl βs κs hlenτ hwτs hcτs hcsig
   have hpin : BC.SharedSubtype D Δ.toBC (Γ.freshBelow γ) (f_d.sig βs κs τs_v)
       (.fnPtr n C τs τ_fnout) := .transRule hpin0 hpin1
-  obtain ⟨hn₀, hsat₀⟩ := BC.SharedSubtype.callPtr_satisfies_source hD hγΓ hpin1 hwτ0 hwV
-    hαlen hαlive hclosed hsat hCγ
+  have hCv : ∀ x ∈ BC.LftVarConstraint.lifetimes C₀, x ∈ (Γ.freshBelow γ).live := fun x hx =>
+    BC.Value.lifetimes_allLive hvalidv.2.2 x (by
+      simp only [BC.Value.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hx))
   -- the collapse at `α⃗`
   obtain ⟨lγ, hlγlen, hlγlive, hinlen, hcons, hinputs, hwoutγ, houtput⟩ :=
     BC.FunDecl.callPtr_collapse hD hdecl hγΓ hβfr hκlen hlenτ hwτs hcτs hcsig hpin hwV hαlen
@@ -421,8 +424,15 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         hγ''.1 (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)))
       obtain ⟨βs', τ'_j, hβ', hτ'eq, -, -, hforg⟩ := hstar γ'' hfr'' j τ₀ h₀
       subst hτ'eq
-      refine BC.Forgettable.callPtr_inst (hαlen.trans hn₀.symm) hαlive hsat₀ hγ''.1 hγ''.2
-        (hβ'.mono ?_) (hforg hfc)
+      obtain ⟨γ₂, hγ₂⟩ := BC.Lifetime.exists_fresh
+        ((Γ.freshBelow γ).lifetimes ∪ (BC.Value.fnPtr n₀ C₀ τs_fn τ₀').allLifetimes ∪
+          (BC.Value.fnPtr n C τs τ_fnout).allLifetimes ∪ αs.toFinset ∪ βs'.toFinset)
+      have hγ₂' := hγ₂
+      simp only [Finset.mem_union, List.mem_toFinset, not_or] at hγ₂'
+      obtain ⟨ζs, hζlen, hζlive, hsat₀⟩ := BC.SharedSubtype.callPtr_satisfies_source hγΓ hpin1
+        hwV hαlen hαlive hclosed hsat hCγ (γ₂ := γ₂) (fun hm => hγ₂ (Finset.mem_union_left _ hm))
+      refine BC.Forgettable.callPtr_inst hζlen hγ₂'.1.1.1.1 hζlive hsat₀ hCv hγ''.1 hγ''.2
+        (hβ'.mono ?_) hγ₂'.2 (hwτ0.fnPtr_at hD hβ'.1).1 (hforg hfc)
       intro x hx
       simp only [Finset.mem_union] at hx ⊢
       rcases hx with ((h | h) | h) | h

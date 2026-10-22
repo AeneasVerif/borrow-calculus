@@ -206,17 +206,18 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
         (by lcv_close) (TypeDecl.fieldTypes_wellFormed hD hd hW k hk)) hcN hwN hwN'
   case sFnPtr =>
       intros; intros
-      rename_i Γ _ _ _ _ γ _ _ _ _ _ _ _ _ hcs hcs' hwN hγ hΓ_fb hv₀ hv₁ hlen hfr hcl' hΓ' hcl hsat _ _ ihs iht hw
-        hw' hc hc' hW
-      subst hΓ_fb hΓ'
+      rename_i Γ _ _ _ _ _ γ δ _ _ _ _ _ _ _ _ _ ιs hcs hcs' hwN hγ hΓ_fb hv₀ hv₁ hlen hfr hcl'
+        hΓ' hδ hΓ₃ hιlen hιlive hcl hsat _ _ ihs iht hw hw' hc hc' hW
+      subst hΓ_fb hΓ' hΓ₃
       obtain ⟨C₀, τs₀, τ₀, rfl, rfl, rfl, rfl⟩ := Value.mapOptLifetimes_eq_fnPtr hv₀
       obtain ⟨C₁, τs₁, τ₁, rfl, rfl, rfl, rfl⟩ := Value.mapOptLifetimes_eq_fnPtr hv₁
-      obtain ⟨h₀s, h₀r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc hw hfr.1
+      obtain ⟨h₀s, h₀r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc hw hιlen
       obtain ⟨h₁s, h₁r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc' hw' hfr.1
-      obtain ⟨-, H₀r⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hW hfr.1
+      obtain ⟨-, H₀r⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hW hιlen
       obtain ⟨H₁s, -⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwN hfr.1
       simp only [List.getElem_map] at ihs
-      exact SharedDTF.fnPtr_of_at hcs hcs' hwN (by simpa using hlen) hγ hfr hcl' hcl hsat
+      exact SharedDTF.fnPtr_of_at hcs hcs' hwN (by simpa using hlen) hγ hfr hδ
+        ⟨hcl', hιlen, hιlive, hcl, hsat⟩
         (fun k hk => ihs k (by simpa using hk) (h₁s _ (List.getElem_mem _)).2
           (h₀s _ (List.getElem_mem hk)).2 (h₁s _ (List.getElem_mem _)).1
           (h₀s _ (List.getElem_mem hk)).1 (H₁s _ (List.getElem_mem _)))

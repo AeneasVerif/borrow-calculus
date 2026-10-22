@@ -147,32 +147,34 @@ theorem SharedDTF.toSubtypeDTFC {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ih k hk (hcaf _ (List.getElem_mem _)) (hcbf _ (List.getElem_mem _)) (hwaf _ _)
         (hwbf _ _) Α) hcall hw
   case sfnPtr =>
-    intro Γ _ _ _ C C' τs τs' τ τ' he₀ he₁ hcs hcs' hlen L hsat _ _ hwN ihs ihr hca hcb hwa hwb
-      Α
+    intro Γ _ _ _ _ C C' τs τs' τ τ' he₀ he₁ hcs hcs' hlen L ιf hsat _ _ hwN ihs ihr hca hcb hwa
+      hwb Α
     subst he₀ he₁
-    refine .fnPtr rfl rfl hcs hcs' hlen L hsat (fun γ hγ βs hfr k hk => ?_)
-      (fun γ hγ βs hfr => ?_) hwN
-    · have hcm₀ := hca.mapOpt (Γ.substDead γ)
+    refine .fnPtr rfl rfl hcs hcs' hlen L ιf hsat (fun γ hγ βs hfr δ hδ k hk => ?_)
+      (fun γ hγ βs hfr δ hδ => ?_) hwN
+    · have hιlen := (hsat γ hγ βs hfr δ hδ).2.1
+      have hcm₀ := hca.mapOpt (Γ.substDead γ)
       have hcm₁ := hcb.mapOpt (Γ.substDead γ)
       simp only [Value.mapOptLifetimes] at hcm₀ hcm₁
-      obtain ⟨hc₀, -⟩ := hcm₀.fnPtr_open hfr.1
+      obtain ⟨hc₀, -⟩ := hcm₀.fnPtr_open hιlen
       obtain ⟨hc₁, -⟩ := hcm₁.fnPtr_open hfr.1
-      obtain ⟨hw₀, -⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwa hfr.1
+      obtain ⟨hw₀, -⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwa hιlen
       obtain ⟨hw₁, -⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwb hfr.1
       have hk' : k < τs'.length := hlen ▸ hk
       have hc₀k := hc₀ k (by simpa using hk)
       have hc₁k := hc₁ k (by simpa using hk')
       simp only [List.getElem_map] at hc₀k hc₁k
-      exact ihs γ hγ βs hfr k hk hc₁k hc₀k (hw₁ _ (List.getElem_mem _))
+      exact ihs γ hγ βs hfr δ hδ k hk hc₁k hc₀k (hw₁ _ (List.getElem_mem _))
         (hw₀ _ (List.getElem_mem _)) ∅
-    · have hcm₀ := hca.mapOpt (Γ.substDead γ)
+    · have hιlen := (hsat γ hγ βs hfr δ hδ).2.1
+      have hcm₀ := hca.mapOpt (Γ.substDead γ)
       have hcm₁ := hcb.mapOpt (Γ.substDead γ)
       simp only [Value.mapOptLifetimes] at hcm₀ hcm₁
-      obtain ⟨-, hc₀⟩ := hcm₀.fnPtr_open hfr.1
+      obtain ⟨-, hc₀⟩ := hcm₀.fnPtr_open hιlen
       obtain ⟨-, hc₁⟩ := hcm₁.fnPtr_open hfr.1
-      obtain ⟨-, hw₀⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwa hfr.1
+      obtain ⟨-, hw₀⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwa hιlen
       obtain ⟨-, hw₁⟩ := Value.fnPtr_mapOpt_open_WF hD (Γ.substDead γ) hwb hfr.1
-      exact ihr γ hγ βs hfr hc₀ hc₁ hw₀ hw₁ ∅
+      exact ihr γ hγ βs hfr δ hδ hc₀ hc₁ hw₀ hw₁ ∅
   case smutLoan =>
     intros; rename_i he _ _ _ _ hca _ _ _ _
     subst he

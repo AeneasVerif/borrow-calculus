@@ -276,21 +276,25 @@ gives us).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-FnPtr],
-      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)
-        quad #pcallable($cal(D)$, $Delta$, $tau'_"fn"$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_"fn"$)$,
-      $gamma in.not #plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)
-        quad Gamma' = #lfreshbelow($Gamma$, $gamma$)$,
-      $#preplacedead($Gamma$, $gamma$, $tau_"fn"$) = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
-        quad #preplacedead($Gamma$, $gamma$, $tau'_"fn"$) = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
-      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
-        quad #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma'$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
-      $Gamma'' = #lextend($Gamma'$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
-        quad Gamma'' tack.r #topen($#ov($beta$)$, $C$)$,
-      $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma''$,
-          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
-      $#jssubtype($cal(D)$, $Delta$, $Gamma''$,
-          $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
+      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)$,
+      $#pcallable($cal(D)$, $Delta$, $tau'_"fn"$)$,
+      $#pwellformed($cal(D)$, $Delta$, $tau'_"fn"$)$,
+      $gamma in.not #plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$,
+      $Gamma' = #lfreshbelow($Gamma$, $gamma$)$,
+      $#preplacedead($Gamma$, $gamma$, $tau_"fn"$) = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
+      $#preplacedead($Gamma$, $gamma$, $tau'_"fn"$) = #tfnptr($n'$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
+      $#pfreshv($n'$, $#ov($beta$)$, $#plfts($Gamma'$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
+      $Gamma'' = #lextend($Gamma'$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)$,
+      $delta in.not #plfts($Gamma''$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$,
+      $Gamma''' = #lfreshbelow($Gamma''$, $delta$)$,
+      $#ov($iota_i$).#kw("length") = n$,
+      $forall i. thin #jlftlive($Gamma'''$, $iota_i$)$,
+      $Gamma''' tack.r #topen($#ov($iota_i$)$, $C$)$,
+      $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma'''$,
+          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($iota_i$)$, $tau_k$)$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma'''$,
+          $#topen($#ov($iota_i$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$, $tau'_"fn"$)$,
     ) $),
     $ #nrule(
@@ -574,21 +578,25 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
-      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)
-        quad #pcallable($cal(D)$, $Delta$, $tau'_"fn"$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_"fn"$)$,
-      $gamma in.not #plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)
-        quad Gamma' = #lfreshbelow($Gamma$, $gamma$)$,
-      $#preplacedead($Gamma$, $gamma$, $tau_"fn"$) = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
-        quad #preplacedead($Gamma$, $gamma$, $tau'_"fn"$) = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
+      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)$,
+      $#pcallable($cal(D)$, $Delta$, $tau'_"fn"$)$,
+      $#pwellformed($cal(D)$, $Delta$, $tau'_"fn"$)$,
+      $gamma in.not #plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$,
+      $Gamma' = #lfreshbelow($Gamma$, $gamma$)$,
+      $#preplacedead($Gamma$, $gamma$, $tau_"fn"$) = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
+      $#preplacedead($Gamma$, $gamma$, $tau'_"fn"$) = #tfnptr($n'$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
       $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
-        quad #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma'$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
-      $Gamma'' = #lextend($Gamma'$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
-        quad Gamma'' tack.r #topen($#ov($beta$)$, $C$)$,
-      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma''$, $emptyset$,
-          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
-      $#jsubtype($cal(D)$, $Delta$, $Gamma''$, $emptyset$,
-          $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
+        quad #pfreshv($n'$, $#ov($beta$)$, $#plfts($Gamma'$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
+      $Gamma'' = #lextend($Gamma'$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)$,
+      $delta in.not #plfts($Gamma''$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$,
+      $Gamma''' = #lfreshbelow($Gamma''$, $delta$)$,
+      $#ov($iota_i$).#kw("length") = n$,
+      $forall i. thin #jlftlive($Gamma'''$, $iota_i$)$,
+      $Gamma''' tack.r #topen($#ov($iota_i$)$, $C$)$,
+      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$,
+          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($iota_i$)$, $tau_k$)$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$,
+          $#topen($#ov($iota_i$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"fn"$, $tau'_"fn"$)$,
     ) $),
     $ #nrule(
@@ -617,6 +625,12 @@ p1 = &**p0;
 
 *Function pointers (Subtype-FnPtr, SharedSubtype-FnPtr):*
 we preserve the invariant that function pointers use callable types.
+We open the bound lifetimes of the supertype with fresh lifetimes $#ov($beta$)$, and
+instantiate those of the subtype with lifetimes $#ov($iota_i$)$ that need only
+be live (this means
+in particular that we can substitute some bound lifetimes of the subtype with,
+for instance, free lifetimes - i.e., we can partially instantiate the subtype).
+
 Note that _before_ opening the binders in function pointer types,
 we replace all dead lifetimes with a fresh lifetime $gamma$ that is
 shorter than all live lifetimes in the context.
@@ -688,19 +702,59 @@ fn main() {
     // calls f's body with p = g: r points into x, which is freed before *r
 }
 ```
-By introducing the lifetime $gamma$, we turn the subtyping `&β u32 <= &∅ u32`
-into `&β u32 <= &γ u32` (rejected).
+By introducing the lifetime $gamma$, whatever the instantiation $iota$ of `'b2`, the
+subtyping requires $iota <= beta$ (input) and $gamma <= iota$ (output), while
+$gamma <= beta$ does not hold (rejected).
 ]
 
-#todo[Planned: allow Subtype-FnPtr and SharedSubtype-FnPtr to instantiate the lifetimes
-bound by the subtype (as Rust does, e.g. `&'a for<'c> fn(&'c u32) <= &'a fn(&'b u32)`):
-the supertype binds $n'$ fresh lifetimes $#ov($beta$)$ (with
-$Gamma'' = #lextend($Gamma'$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)$), and the
-subtype's lifetimes are instantiated with $#ov($iota_i$)$, where
-$iota_i in Gamma''.#kw("live")$ (possibly $gamma$, but not $emptyset$, which would
-reintroduce $emptyset <= beta$); the constraints $C$ (opened at
-$#ov($iota_i$)$) must hold in $Gamma''$. A lifetime which must be shorter than two
-unrelated bound lifetimes can then no longer be instantiated.]
+#info[*Why the lifetime $delta$ in (Shared)Subtype-FnPtr?*
+When designing the type system I was very careful not to put too much semantic
+content in the lifetimes (which are essentially identifiers) so that we would
+have flexibility with regards to the constraints they satisfy. More specifically,
+with the borrow-calculus as it is today, it is always possible to _add_
+lifetime constraints with `Reorg-AddConstraint`, or replace a lifetime with
+another lifetime with `Reorg-CollapseLifetimes`. This flexibility is very convenient
+because it opens the possibility of implementing borrow-checkers that are essentially
+type-inferencers: because we don't need to guess all the constraints a lifetime
+may need to satisfy at the moment we introduce it, the borrow-checker implementation
+can be very close to the type system. Going further, there are examples that I don't
+see how to accept without this flexibility (see the example where we join types
+that are invariant in their lifetime parameter, in the intro, for which we
+use `Reorg-CollapseLifetimes`).
+
+The cost is that we currently don't have an operation for lifetime intersections,
+and function pointer subtyping is where it bites us. This being said, we can probably
+make our notion of lifetimes more general to support that (following what RustBelt
+does, typically - our lifetimes correspond to atomic lifetimes, but our types could
+manipulate intersections of atomic lifetimes instead, so that lifetime inequalities
+_combine_ this notion of intersection with the lifetime
+constraints carried by the lifetime context), but at the moment I don't see a strong need.
+However, if we want to be complete with regards to rustc, we need to support
+cases like the following one (this is inspired by comparators and
+equality functions):
+
+```rust
+fn same<'a>(x: &'a u32, y: &'a u32) -> bool { x == y }
+fn apply(p: fn(&u32, &u32) -> bool) -> bool { ... }
+apply(same); // 'a must be shorter than two unrelated bound lifetimes
+```
+
+The problem is that in rust, `fn(&u32, &u32) -> bool` gets elaborated
+to `for<'b, 'c> fn(&'b u32, &'c u32) -> bool`, which means that we need
+to be able subtype `for<'a> fn(&'a u32, &'a u32) -> bool` to
+`for<'b, 'c> fn(&'b u32, &'c u32) -> bool`.
+Note that the type on the left binds a single lifetime, while the type on the
+right has two unrelated lifetimes. Skipping the details, when doing the subtyping
+we need to be able to use a lifetime that is shorter than both `'b` and `'c`: it
+would be trivial if we had a notion of lifetime intersection, but we currently don't.
+
+The trick is to allow subtyping the function pointer parameters by using another
+fresh lifetime $delta$ that we assume is shorter than all the lifetimes in the
+context (in a sense, it is the intersection of all the lifetimes). As far as I can
+say, this is quite general (we could imagine introducing the set of lifetimes
+that are shorter than all the subset of live lifetimes in the context, but I
+believe that this doesn't actually allow more subtypings).
+]
 
 Subtype-MutableBorrow, Subtype-ReservedBorrow and Subtype-ReservedLoan use the
 following to update the set of enclosing shared loan lifetimes:

@@ -65,15 +65,15 @@ theorem SharedSubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ### Reflexivity
 
-`Subtype` has no reflexivity *rule*: the only reflexive axioms are
+`Subtype` has no reflexivity *rule*: the only reflexive rules without premises are
 `Subtype-Literal` and `Subtype-Var`, at the leaves. General reflexivity is
 recovered here as a theorem, by induction on the type, so the 'refl' spelling
 stays available to every downstream proof.
 
 Confining reflexivity to the leaves is what makes derivation *size* a usable
-measure. A general reflexivity axiom would derive `τ ≤ τ` in one step however
+measure. A general reflexivity rule would derive `τ ≤ τ` in one step however
 large `τ` is, so two derivations differing only in the types stored inside a
-`⊥` could have wildly different sizes. With the axioms at the leaves, any such
+`⊥` could have wildly different sizes. With these rules at the leaves, any such
 pair is structurally identical node for node — `Subtype-Bot` never inspects the
 stored type beyond `Compat`, which is shape-based. -/
 
@@ -434,7 +434,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x hx
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
       simp [Value.adtArity] at hx
   case covariant | contravariant | invariant => intros; trivial
@@ -522,7 +522,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     simp [Value.adtArity] at hx
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ x hx
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
     simp [Value.adtArity] at hx
   case refl =>
@@ -1162,7 +1162,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ _ _ _ _ ihs' ih'
       have hs0 := congrArg Value.shape he0
       have hs1 := congrArg Value.shape he1
       rw [Value.shape_mapOptLifetimes] at hs0 hs1
@@ -1340,7 +1340,7 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ ihs' ih'
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen _ _ _ _ _ _ _ _ _ _ _ ihs' ih'
       have hs0 := congrArg Value.shape he0
       have hs1 := congrArg Value.shape he1
       rw [Value.shape_mapOptLifetimes] at hs0 hs1
@@ -1895,8 +1895,8 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h _ _ _ _
-      exact .fnPtr hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h
+      intros; rename_i hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ''' hιlen hιlive hC hsat hs h _ _ _ _
+      exact .fnPtr hcs hcs' hwf' hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ''' hιlen hιlive hC hsat hs h
   case fFnPtr => intros; trivial
 
 /-- After killing `α`, every member of a filter below `α` is dead, so a

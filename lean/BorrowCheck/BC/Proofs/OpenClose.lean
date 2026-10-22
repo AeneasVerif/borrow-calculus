@@ -278,25 +278,6 @@ theorem Value.closedIn_closeLft (βs : List Lifetime) (τ : Value) :
       simp only [Value.closeLft, Value.ClosedIn]
       exact ⟨ih₀ A h.1, ih₁ A h.2⟩
 
-/-- Membership in a `foldl`-shaped union of `Value.allLifetimes`. -/
-theorem Values.mem_foldl_allLifetimes_iff {α : Lifetime} {τs : List Value}
-    {acc : Finset Lifetime} :
-    α ∈ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) acc ↔
-      α ∈ acc ∨ ∃ τ ∈ τs, α ∈ τ.allLifetimes := by
-  induction τs generalizing acc with
-  | nil => simp
-  | cons τ τs ih =>
-      simp only [List.foldl_cons, ih, Finset.mem_union, List.mem_cons]
-      constructor
-      · rintro ((h | h) | ⟨v, hv, hα⟩)
-        · exact Or.inl h
-        · exact Or.inr ⟨τ, Or.inl rfl, h⟩
-        · exact Or.inr ⟨v, Or.inr hv, hα⟩
-      · rintro (h | ⟨v, hv | hv, hα⟩)
-        · exact Or.inl (Or.inl h)
-        · subst hv; exact Or.inl (Or.inr hα)
-        · exact Or.inr ⟨v, hv, hα⟩
-
 /-! ### Erasing the layout annotations -/
 
 /-- `τ` with the layout annotations erased: the type carried by a bottom and the

@@ -30,6 +30,7 @@ theorem Fresh.regroup {n : Nat} {βs : List Lifetime} {L G A B : Finset Lifetime
     (h : Fresh n βs (L ∪ G ∪ A ∪ B)) : Fresh n βs (G ∪ (A ∪ B)) :=
   h.mono (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
 
+set_option maxHeartbeats 400000 in
 mutual
 
 theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -130,62 +131,47 @@ theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
       ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => hs ⟨k, hk⟩) hcN hwN⟩
-  | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ')
-      he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
+  | .fnPtr (n := m) (n' := m') (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
+      (τ' := τ') he₀ he₁ hcs hcs' hlen L ιf hc hs h hwN => by
       have hexγ := Lifetime.exists_fresh (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes)
       have hγ₀ := Classical.choose_spec hexγ
       have hex := Fresh.exists (L ∪ (Γ.freshBelow (Classical.choose hexγ)).lifetimes ∪
-        v.allLifetimes ∪ w.allLifetimes) m
+        v.allLifetimes ∪ w.allLifetimes) m'
       have hβ₀ := Classical.choose_spec hex
+      have hexδ := Lifetime.exists_fresh (L ∪
+        ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+      (LftVarConstraint.openFree ((Classical.choose hex).map some)
+        (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))).lifetimes ∪
+        v.allLifetimes ∪ w.allLifetimes)
+      have hδ₀ := Classical.choose_spec hexδ
       have hN₁ := uniformBound (P := fun (i : Fin τs.length) N =>
-          SubtypeDTFH D Δ N ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
-            (LftVarConstraint.openFree ((Classical.choose hex).map some)
-              (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))) ∅
+          SubtypeDTFH D Δ N (((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+              (LftVarConstraint.openFree ((Classical.choose hex).map some)
+                (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))).freshBelow
+              (Classical.choose hexδ)) ∅
             ((τs'[i.val]'(by omega)).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
               |>.openBody ((Classical.choose hex).map some))
             ((τs[i.val]).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
-              |>.openBody ((Classical.choose hex).map some)))
-        (fun i => (hs _ hγ₀ _ hβ₀ i.val i.isLt).hasHeight)
+              |>.openBody ((ιf (Classical.choose hexγ) (Classical.choose hex)
+                (Classical.choose hexδ)).map some)))
+        (fun i => (hs _ hγ₀ _ hβ₀ _ hδ₀ i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      have hN₂ := (h _ hγ₀ _ hβ₀).hasHeight
+      have hN₂ := (h _ hγ₀ _ hβ₀ _ hδ₀).hasHeight
+      have hc₀ := hc _ hγ₀ _ hβ₀ _ hδ₀
       obtain ⟨N₁, hN₁⟩ := hN₁
       obtain ⟨N₂, hN₂⟩ := hN₂
-      generalize Classical.choose hex = β₀ at hβ₀ hN₁ hN₂
-      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hN₁ hN₂
-      have hcomp₀ := Value.allLifetimes_fnPtr_components (n := m) (C := C) (τs := τs) (τ := τ)
-      have hcomp₁ := Value.allLifetimes_fnPtr_components (n := m) (C := C') (τs := τs') (τ := τ')
-      rw [← he₀] at hcomp₀
-      rw [← he₁] at hcomp₁
-      obtain ⟨-, hτs₀, hτ₀⟩ := hcomp₀
-      obtain ⟨hC₁, hτs₁, hτ₁⟩ := hcomp₁
-      have hγX : ∀ δ, δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
-          δ ∉ Γ.lifetimes ∪ (v.allLifetimes ∪ w.allLifetimes) := fun δ hδ hm => hδ (by
-        simp only [Finset.mem_union] at hm ⊢
-        tauto)
-      have hγL : ∀ δ, δ ∉ (L ∪ β₀.toFinset) ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
-          δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes := fun δ hδ hm => hδ (by
-        simp only [Finset.mem_union] at hm ⊢
-        tauto)
-      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen (L ∪ β₀.toFinset)
-        (fun γ hγ βs hfr => hc γ (hγL γ hγ) βs hfr.drop_mid) (fun γ hγ βs hfr k hk => ?_)
-        (fun γ hγ βs hfr => ?_) hwN⟩
-      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
-          (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
-          hβ₀.regroup hfr.drop_mid.regroup
-        have ih := (SubtypeDTFH.widen (hN₁ ⟨k, hk⟩) (Nat.le_max_left N₁ N₂)).rename ρ
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
-            (hτs₁ _ (List.getElem_mem (by omega)) y hy)),
-          hopen _ (fun y hy => Finset.mem_union_left _ (hτs₀ _ (List.getElem_mem hk) y hy)), Finset.image_empty] at ih
-        exact ih
-      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
-          (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
-          hβ₀.regroup hfr.drop_mid.regroup
-        have ih := (hN₂.widen (Nat.le_max_right N₁ N₂)).rename ρ
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hτ₀ y hy)),
-          hopen _ (fun y hy => Finset.mem_union_right _ (hτ₁ y hy)), Finset.image_empty] at ih
-        exact ih
+      generalize Classical.choose hexδ = δ₀ at hδ₀ hN₁ hN₂ hc₀
+      generalize Classical.choose hex = β₀ at hβ₀ hδ₀ hN₁ hN₂ hc₀
+      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hδ₀ hN₁ hN₂ hc₀
+      obtain ⟨ιf', hc', hs', hr'⟩ := fnPtr_deep_of_at
+        (R := fun Θ a b => SubtypeDTFH D Δ (max N₁ N₂) Θ ∅ a b)
+        (fun ρ hab => by have h' := hab.rename ρ; rwa [Finset.image_empty] at h') he₀ he₁ hlen
+        (fun hm => hγ₀ (by simp only [Finset.mem_union] at hm ⊢; tauto))
+        (hβ₀.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+        (fun hm => hδ₀ (by simp only [Finset.mem_union] at hm ⊢; tauto)) hc₀
+        (fun k hk => (hN₁ ⟨k, hk⟩).widen (Nat.le_max_left N₁ N₂))
+        (hN₂.widen (Nat.le_max_right N₁ N₂)) L
+      exact ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen L ιf' hc' hs' hr' hwN⟩
 
 private theorem SubtypeVDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance}
     {v w : Value} : SubtypeVDTF D Δ Γ q v w → ∃ n, SubtypeVDTFH D Δ n Γ q v w
@@ -281,62 +267,47 @@ theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
       ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => hs ⟨k, hk⟩) hcN hwN⟩
-  | .fnPtr (n := m) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ) (τ' := τ')
-      he₀ he₁ hcs hcs' hlen L hc hs h hwN => by
+  | .fnPtr (n := m) (n' := m') (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
+      (τ' := τ') he₀ he₁ hcs hcs' hlen L ιf hc hs h hwN => by
       have hexγ := Lifetime.exists_fresh (L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes)
       have hγ₀ := Classical.choose_spec hexγ
       have hex := Fresh.exists (L ∪ (Γ.freshBelow (Classical.choose hexγ)).lifetimes ∪
-        v.allLifetimes ∪ w.allLifetimes) m
+        v.allLifetimes ∪ w.allLifetimes) m'
       have hβ₀ := Classical.choose_spec hex
+      have hexδ := Lifetime.exists_fresh (L ∪
+        ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+      (LftVarConstraint.openFree ((Classical.choose hex).map some)
+        (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))).lifetimes ∪
+        v.allLifetimes ∪ w.allLifetimes)
+      have hδ₀ := Classical.choose_spec hexδ
       have hN₁ := uniformBound (P := fun (i : Fin τs.length) N =>
-          SharedDTFH D Δ N ((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
-            (LftVarConstraint.openFree ((Classical.choose hex).map some)
-              (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C')))
+          SharedDTFH D Δ N (((Γ.freshBelow (Classical.choose hexγ)).extend (Classical.choose hex)
+              (LftVarConstraint.openFree ((Classical.choose hex).map some)
+                (LftVarConstraint.mapFree (Γ.substDead (Classical.choose hexγ)) C'))).freshBelow
+              (Classical.choose hexδ))
             ((τs'[i.val]'(by omega)).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
               |>.openBody ((Classical.choose hex).map some))
             ((τs[i.val]).mapOptLifetimes (Γ.substDead (Classical.choose hexγ))
-              |>.openBody ((Classical.choose hex).map some)))
-        (fun i => (hs _ hγ₀ _ hβ₀ i.val i.isLt).hasHeight)
+              |>.openBody ((ιf (Classical.choose hexγ) (Classical.choose hex)
+                (Classical.choose hexδ)).map some)))
+        (fun i => (hs _ hγ₀ _ hβ₀ _ hδ₀ i.val i.isLt).hasHeight)
         (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      have hN₂ := (h _ hγ₀ _ hβ₀).hasHeight
+      have hN₂ := (h _ hγ₀ _ hβ₀ _ hδ₀).hasHeight
+      have hc₀ := hc _ hγ₀ _ hβ₀ _ hδ₀
       obtain ⟨N₁, hN₁⟩ := hN₁
       obtain ⟨N₂, hN₂⟩ := hN₂
-      generalize Classical.choose hex = β₀ at hβ₀ hN₁ hN₂
-      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hN₁ hN₂
-      have hcomp₀ := Value.allLifetimes_fnPtr_components (n := m) (C := C) (τs := τs) (τ := τ)
-      have hcomp₁ := Value.allLifetimes_fnPtr_components (n := m) (C := C') (τs := τs') (τ := τ')
-      rw [← he₀] at hcomp₀
-      rw [← he₁] at hcomp₁
-      obtain ⟨-, hτs₀, hτ₀⟩ := hcomp₀
-      obtain ⟨hC₁, hτs₁, hτ₁⟩ := hcomp₁
-      have hγX : ∀ δ, δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
-          δ ∉ Γ.lifetimes ∪ (v.allLifetimes ∪ w.allLifetimes) := fun δ hδ hm => hδ (by
-        simp only [Finset.mem_union] at hm ⊢
-        tauto)
-      have hγL : ∀ δ, δ ∉ (L ∪ β₀.toFinset) ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes →
-          δ ∉ L ∪ Γ.lifetimes ∪ v.allLifetimes ∪ w.allLifetimes := fun δ hδ hm => hδ (by
-        simp only [Finset.mem_union] at hm ⊢
-        tauto)
-      refine ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen (L ∪ β₀.toFinset)
-        (fun γ hγ βs hfr => hc γ (hγL γ hγ) βs hfr.drop_mid) (fun γ hγ βs hfr k hk => ?_)
-        (fun γ hγ βs hfr => ?_) hwN⟩
-      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
-          (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
-          hβ₀.regroup hfr.drop_mid.regroup
-        have ih := (SharedDTFH.widen (hN₁ ⟨k, hk⟩) (Nat.le_max_left N₁ N₂)).rename ρ
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
-            (hτs₁ _ (List.getElem_mem (by omega)) y hy)),
-          hopen _ (fun y hy => Finset.mem_union_left _ (hτs₀ _ (List.getElem_mem hk) y hy))] at ih
-        exact ih
-      · obtain ⟨ρ, hctx, hopen, -⟩ := fnPtr_rechoose_γ (Γ := Γ) (C' := C')
-          (X := v.allLifetimes ∪ w.allLifetimes)
-          (fun x hx => Finset.mem_union_right _ (hC₁ x hx)) (hγX _ hγ₀) (hγX _ (hγL _ hγ))
-          hβ₀.regroup hfr.drop_mid.regroup
-        have ih := (hN₂.widen (Nat.le_max_right N₁ N₂)).rename ρ
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hτ₀ y hy)),
-          hopen _ (fun y hy => Finset.mem_union_right _ (hτ₁ y hy))] at ih
-        exact ih
+      generalize Classical.choose hexδ = δ₀ at hδ₀ hN₁ hN₂ hc₀
+      generalize Classical.choose hex = β₀ at hβ₀ hδ₀ hN₁ hN₂ hc₀
+      generalize Classical.choose hexγ = γ₀ at hγ₀ hβ₀ hδ₀ hN₁ hN₂ hc₀
+      obtain ⟨ιf', hc', hs', hr'⟩ := fnPtr_deep_of_at
+        (R := fun Θ a b => SharedDTFH D Δ (max N₁ N₂) Θ a b)
+        (fun ρ hab => hab.rename ρ) he₀ he₁ hlen
+        (fun hm => hγ₀ (by simp only [Finset.mem_union] at hm ⊢; tauto))
+        (hβ₀.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+        (fun hm => hδ₀ (by simp only [Finset.mem_union] at hm ⊢; tauto)) hc₀
+        (fun k hk => (hN₁ ⟨k, hk⟩).widen (Nat.le_max_left N₁ N₂))
+        (hN₂.widen (Nat.le_max_right N₁ N₂)) L
+      exact ⟨max N₁ N₂ + 1, .fnPtr he₀ he₁ hcs hcs' hlen L ιf' hc' hs' hr' hwN⟩
   | .symbolicElim he₀ he₁ => ⟨1, .symbolicElim he₀ he₁⟩
   | .symbolicSubtype he₀ he₁ h =>
       have ⟨n, h⟩ := h.hasHeight

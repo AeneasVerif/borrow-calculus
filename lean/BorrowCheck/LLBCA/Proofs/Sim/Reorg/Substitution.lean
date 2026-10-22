@@ -1339,11 +1339,11 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
          the lifetimes of the replaced pointers and sending `β⃗` to fresh `γ⃗`
          (`LftSubstCompat.fnPtr_renaming_avoid`); its image of the extended context is the
          extension of the renamed context. -/
-      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _
-        ihargs ihret σ hcompat
+      intro Γ Γ_fb Γ' Γ₃ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁
+        hlen hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ hcompat
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv₀ hv₁
-      subst hΓ'
+      subst hΓ' hΓ₃
       obtain ⟨γ', σγ, hcγ, hγ', hv₀', hv₁', hΓγ⟩ := hcompat.fnPtr_substDead_setup hγ
       have hsub₀ := BC.Value.allLifetimes_mapOpt_substDead_subset Γ γ v₀
       have hsub₁ := BC.Value.allLifetimes_mapOpt_substDead_subset Γ γ v₁
@@ -1351,80 +1351,139 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       rw [hv₁] at hsub₁ hv₁'
       rw [BC.Value.substLifetimes_fnPtr] at hv₀' hv₁'
       have hcomp₀ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
-      have hcomp₁ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C') (τs := τs')
+      have hcomp₁ := BC.Value.allLifetimes_fnPtr_components (n := n') (C := C') (τs := τs')
         (τ := τ')
-      let R := (BC.Value.fnPtr n C τs τ).allLifetimes ∪ (BC.Value.fnPtr n C' τs' τ').allLifetimes
+      let R := (BC.Value.fnPtr n C τs τ).allLifetimes ∪ (BC.Value.fnPtr n' C' τs' τ').allLifetimes
       have hR : ∀ x ∈ BC.LftVarConstraint.lifetimes C', x ∈ R :=
         fun x hx => Finset.mem_union_right _ (hcomp₁.1 x hx)
       have hγlive : γ ∈ (Γ.freshBelow γ).lifetimes := by
         simp only [BC.LftCtx.lifetimes, BC.LftCtx.freshBelow, Finset.mem_union,
           Finset.mem_insert, true_or]
-      have hfrR : BC.Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ R) := by
+      have hRsub : ∀ x ∈ R, x ∈ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes := by
+        intro x hx
+        rcases Finset.mem_union.mp hx with hx | hx
+        · rcases Finset.mem_insert.mp (hsub₀ hx) with rfl | hx
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
+          · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
+        · rcases Finset.mem_insert.mp (hsub₁ hx) with rfl | hx
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
+          · exact Finset.mem_union_right _ hx
+      have hfrR : BC.Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ R) := by
         refine hfr.mono fun x hx => ?_
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-        · rcases Finset.mem_union.mp hx with hx | hx
-          · rcases Finset.mem_insert.mp (hsub₀ hx) with rfl | hx
-            · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
-            · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
-          · rcases Finset.mem_insert.mp (hsub₁ hx) with rfl | hx
-            · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
-            · exact Finset.mem_union_right _ hx
+        · exact hRsub x hx
       obtain ⟨γs, σ', hγs, hmap, hagree, -, hc', hctx⟩ :=
         hcγ.fnPtr_renaming_avoid ((v₀.substLifetimes σ).allLifetimes ∪
           (v₁.substLifetimes σ).allLifetimes) hR hfrR
       rw [hΓγ] at hctx hγs
+      -- `δ ↦ δ'`
+      set Γ'' := (Γ.freshBelow γ).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C') with hΓ''
+      set Γ''σ := ((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').extend γs
+        (BC.LftVarConstraint.openFree (γs.map some)
+          (BC.LftVarConstraint.substLifetimes σγ C')) with hΓ''σ
+      have hctx' : Γ''.substLifetimes σ' = Γ''σ := by rw [← hc'.tight_eq]; exact hctx
+      obtain ⟨δ', hδ'⟩ := BC.Lifetime.exists_fresh (Γ''.lifetimes.image σ' ∪ R.image σ' ∪
+        Γ''σ.lifetimes ∪ (v₀.substLifetimes σ).allLifetimes ∪ (v₁.substLifetimes σ).allLifetimes)
+      simp only [Finset.mem_union, not_or] at hδ'
+      obtain ⟨⟨⟨⟨hδ'Γ, hδ'R⟩, hδ'Γσ⟩, hδ'v₀⟩, hδ'v₁⟩ := hδ'
+      simp only [Finset.mem_union, not_or] at hδ
+      obtain ⟨⟨hδΓ'', hδv₀⟩, hδv₁⟩ := hδ
+      have hδl : δ ∉ Γ''.live := fun h => hδΓ'' (by
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl h))
+      have hδ'l : δ' ∉ Γ''.live.image σ' := fun h => hδ'Γ (by
+        obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp h
+        exact Finset.mem_image_of_mem σ' (by
+          simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hy)))
+      obtain ⟨σδ, -, hagreeδ, hcδ, hctxδ⟩ := hc'.freshBelow_renaming hδl hδ'l
+      have hδfr : δ ∉ (Γ.freshBelow γ).lifetimes ∧ δ ∉ βs := by
+        obtain ⟨C₁, τs₁, τ₁, -, hC₁, -, -⟩ := BC.Value.mapOptLifetimes_eq_fnPtr hv₁
+        subst hC₁
+        exact BC.fnPrem_δ_fresh hC' hδΓ''
+      have hβlive : ∀ b ∈ βs, b ∈ Γ''.live := by
+        obtain ⟨C₁, τs₁, τ₁, -, hC₁, -, -⟩ := BC.Value.mapOptLifetimes_eq_fnPtr hv₁
+        subst hC₁
+        exact fun b hb => BC.LftCtx.mem_extend_replaced_live hC' (Or.inr hb)
+      have hδR : ∀ x ∈ R, x ≠ δ := fun x hx he => by
+        rcases Finset.mem_union.mp (hRsub x hx) with h | h
+        · rcases Finset.mem_union.mp h with h | h
+          · exact hδfr.1 (he ▸ h)
+          · exact hδv₀ (he ▸ h)
+        · exact hδv₁ (he ▸ h)
+      have hagreeR : ∀ x ∈ R, σδ x = σγ x := fun x hx => by
+        rw [hagreeδ x (hδR x hx) (fun he => hδ'R (he ▸ Finset.mem_image_of_mem σ' hx)),
+          hagree x hx]
+      have hmapδ : βs.map σδ = γs := by
+        rw [← hmap]
+        refine List.map_congr_left fun b hb => hagreeδ b (fun he => hδfr.2 (he ▸ hb))
+          (fun he => hδ'Γ (he ▸ Finset.mem_image_of_mem σ' ?_))
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl (hβlive b hb))
+      have hctxδ' : BC.LftCtx.substLifetimesTight σδ (Γ''.freshBelow δ) (hc := hcδ) =
+          Γ''σ.freshBelow δ' := by
+        rw [hcδ.tight_eq, hctxδ, hctx']
       have hCσ : ∀ D : List BC.LftVarConstraint, (∀ x ∈ BC.LftVarConstraint.lifetimes D, x ∈ R) →
-          BC.LftVarConstraint.substLifetimes σγ D = BC.LftVarConstraint.substLifetimes σ' D := by
+          BC.LftVarConstraint.substLifetimes σγ D = BC.LftVarConstraint.substLifetimes σδ D := by
         intro D hD
         simp only [BC.LftVarConstraint.substLifetimes]
-        exact (BC.LftVarConstraint.map_rename_congr D fun x hx => hagree x (hD x hx)).symm
+        exact (BC.LftVarConstraint.map_rename_congr D fun x hx => hagreeR x (hD x hx)).symm
       have hRC : ∀ x ∈ BC.LftVarConstraint.lifetimes C, x ∈ R :=
         fun x hx => Finset.mem_union_left _ (hcomp₀.1 x hx)
-      have hopen : ∀ x : BC.Value, (∀ y ∈ x.allLifetimes, y ∈ R) →
-          (x.openBody (βs.map some)).substLifetimes σ' =
-            (x.substLifetimes σγ).openBody (γs.map some) := fun x hx => by
-        rw [BC.Value.substLifetimes_openBody, hmap,
-          BC.Value.substLifetimes_congr x (fun y hy => hagree y (hx y hy))]
-      have hfr' : BC.Fresh n γs (((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').lifetimes ∪
+      have hopen : ∀ (l : List Lifetime) (x : BC.Value), (∀ y ∈ x.allLifetimes, y ∈ R) →
+          (x.openBody (l.map some)).substLifetimes σδ =
+            (x.substLifetimes σγ).openBody ((l.map σδ).map some) := fun l x hx => by
+        rw [BC.Value.substLifetimes_openBody,
+          BC.Value.substLifetimes_congr x (fun y hy => hagreeR y (hx y hy))]
+      have hfr' : BC.Fresh n' γs (((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').lifetimes ∪
           (v₀.substLifetimes σ).allLifetimes ∪ (v₁.substLifetimes σ).allLifetimes) := by
         refine hγs.mono fun x hx => ?_
         simp only [Finset.mem_union] at hx ⊢
-        tauto
+        rcases hx with (h | h) | h
+        · exact Or.inl (Or.inl h)
+        · exact Or.inr (Or.inl h)
+        · exact Or.inr (Or.inr h)
       rw [hcompat.tight_eq]
-      refine .fnPtr (hcs.substLifetimesMap σ) (hcs'.substLifetimesMap σ) (hwf'.substLifetimes σ) hγ'
-        rfl hv₀'.symm hv₁'.symm (by simpa only [List.length_map] using hlen) hfr' ?_ rfl ?_ ?_
-        ?_ ?_
-      · rw [hCσ C' hR, ← hmap, ← BC.LftVarConstraint.substLifetimes_openBody,
+      refine .fnPtr (ιs := ιs.map σδ) (hcs.substLifetimesMap σ) (hcs'.substLifetimesMap σ)
+        (hwf'.substLifetimes σ) hγ' rfl hv₀'.symm hv₁'.symm
+        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl
+        (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hδ'Γσ, hδ'v₀⟩, hδ'v₁⟩) rfl
+        (by rw [List.length_map, hιlen]) ?_ ?_ ?_ ?_ ?_
+      · rw [hCσ C' hR, ← hmapδ, ← BC.LftVarConstraint.substLifetimes_openBody,
           BC.LftVarConstraint.closed_substLifetimes_iff]
         exact hC'
-      · rw [hCσ C hRC, ← hmap, ← BC.LftVarConstraint.substLifetimes_openBody,
+      · intro ι' hι'
+        obtain ⟨ι, hι, rfl⟩ := List.mem_map.mp hι'
+        have h := hcδ.live_iff.mpr (hιlive ι hι)
+        rw [hctxδ, hctx'] at h
+        exact h
+      · rw [hCσ C hRC, ← BC.LftVarConstraint.substLifetimes_openBody,
           BC.LftVarConstraint.closed_substLifetimes_iff]
         exact hC
       · intro c hc
-        rw [hCσ C hRC, ← hmap, ← BC.LftVarConstraint.substLifetimes_openFree] at hc
+        rw [hCσ C hRC, ← BC.LftVarConstraint.substLifetimes_openFree] at hc
         obtain ⟨c₀, hc₀, rfl⟩ := BC.LftOptConstraint.mem_substLifetimes.mp hc
-        rw [← hctx]
-        exact BC.LftLe.substLifetimesTight σ' (hc := hc') (hsat c₀ hc₀)
+        rw [← hctxδ']
+        exact BC.LftLe.substLifetimesTight σδ (hc := hcδ) (hsat c₀ hc₀)
       · intro k hk
         have hk' : k < τs.length := by simpa only [List.length_map] using hk
-        have ih := ihargs k hk' (σ := σ') (hcompat := hc')
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
-            (hcomp₁.2.1 _ (List.getElem_mem _) y hy)),
-          hopen _ (fun y hy => Finset.mem_union_left _
+        have ih := ihargs k hk' (σ := σδ) (hcompat := hcδ)
+        rw [hctxδ', hopen _ _ (fun y hy => Finset.mem_union_right _
+            (hcomp₁.2.1 _ (List.getElem_mem _) y hy)), hmapδ,
+          hopen _ _ (fun y hy => Finset.mem_union_left _
             (hcomp₀.2.1 _ (List.getElem_mem _) y hy))] at ih
         simpa only [List.getElem_map] using ih
-      · have ih := ihret (σ := σ') (hcompat := hc')
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hcomp₀.2.2 y hy)),
-          hopen _ (fun y hy => Finset.mem_union_right _ (hcomp₁.2.2 y hy))] at ih
+      · have ih := ihret (σ := σδ) (hcompat := hcδ)
+        rw [hctxδ', hopen _ _ (fun y hy => Finset.mem_union_left _ (hcomp₀.2.2 y hy)),
+          hopen _ _ (fun y hy => Finset.mem_union_right _ (hcomp₁.2.2 y hy)), hmapδ] at ih
         exact ih
   case fnPtr =>
       /- As `sFnPtr`. -/
-      intro Γ Γ_fb Γ' Α v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _
-        ihargs ihret σ hcompat
+      intro Γ Γ_fb Γ' Γ₃ Α v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁
+        hlen hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ hcompat
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv₀ hv₁
-      subst hΓ'
+      subst hΓ' hΓ₃
       obtain ⟨γ', σγ, hcγ, hγ', hv₀', hv₁', hΓγ⟩ := hcompat.fnPtr_substDead_setup hγ
       have hsub₀ := BC.Value.allLifetimes_mapOpt_substDead_subset Γ γ v₀
       have hsub₁ := BC.Value.allLifetimes_mapOpt_substDead_subset Γ γ v₁
@@ -1432,73 +1491,131 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       rw [hv₁] at hsub₁ hv₁'
       rw [BC.Value.substLifetimes_fnPtr] at hv₀' hv₁'
       have hcomp₀ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs) (τ := τ)
-      have hcomp₁ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C') (τs := τs')
+      have hcomp₁ := BC.Value.allLifetimes_fnPtr_components (n := n') (C := C') (τs := τs')
         (τ := τ')
-      let R := (BC.Value.fnPtr n C τs τ).allLifetimes ∪ (BC.Value.fnPtr n C' τs' τ').allLifetimes
+      let R := (BC.Value.fnPtr n C τs τ).allLifetimes ∪ (BC.Value.fnPtr n' C' τs' τ').allLifetimes
       have hR : ∀ x ∈ BC.LftVarConstraint.lifetimes C', x ∈ R :=
         fun x hx => Finset.mem_union_right _ (hcomp₁.1 x hx)
       have hγlive : γ ∈ (Γ.freshBelow γ).lifetimes := by
         simp only [BC.LftCtx.lifetimes, BC.LftCtx.freshBelow, Finset.mem_union,
           Finset.mem_insert, true_or]
-      have hfrR : BC.Fresh n βs ((Γ.freshBelow γ).lifetimes ∪ R) := by
+      have hRsub : ∀ x ∈ R, x ∈ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes := by
+        intro x hx
+        rcases Finset.mem_union.mp hx with hx | hx
+        · rcases Finset.mem_insert.mp (hsub₀ hx) with rfl | hx
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
+          · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
+        · rcases Finset.mem_insert.mp (hsub₁ hx) with rfl | hx
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
+          · exact Finset.mem_union_right _ hx
+      have hfrR : BC.Fresh n' βs ((Γ.freshBelow γ).lifetimes ∪ R) := by
         refine hfr.mono fun x hx => ?_
         rcases Finset.mem_union.mp hx with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
-        · rcases Finset.mem_union.mp hx with hx | hx
-          · rcases Finset.mem_insert.mp (hsub₀ hx) with rfl | hx
-            · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
-            · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
-          · rcases Finset.mem_insert.mp (hsub₁ hx) with rfl | hx
-            · exact Finset.mem_union_left _ (Finset.mem_union_left _ hγlive)
-            · exact Finset.mem_union_right _ hx
+        · exact hRsub x hx
       obtain ⟨γs, σ', hγs, hmap, hagree, -, hc', hctx⟩ :=
         hcγ.fnPtr_renaming_avoid ((v₀.substLifetimes σ).allLifetimes ∪
           (v₁.substLifetimes σ).allLifetimes) hR hfrR
       rw [hΓγ] at hctx hγs
+      -- `δ ↦ δ'`
+      set Γ'' := (Γ.freshBelow γ).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C') with hΓ''
+      set Γ''σ := ((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').extend γs
+        (BC.LftVarConstraint.openFree (γs.map some)
+          (BC.LftVarConstraint.substLifetimes σγ C')) with hΓ''σ
+      have hctx' : Γ''.substLifetimes σ' = Γ''σ := by rw [← hc'.tight_eq]; exact hctx
+      obtain ⟨δ', hδ'⟩ := BC.Lifetime.exists_fresh (Γ''.lifetimes.image σ' ∪ R.image σ' ∪
+        Γ''σ.lifetimes ∪ (v₀.substLifetimes σ).allLifetimes ∪ (v₁.substLifetimes σ).allLifetimes)
+      simp only [Finset.mem_union, not_or] at hδ'
+      obtain ⟨⟨⟨⟨hδ'Γ, hδ'R⟩, hδ'Γσ⟩, hδ'v₀⟩, hδ'v₁⟩ := hδ'
+      simp only [Finset.mem_union, not_or] at hδ
+      obtain ⟨⟨hδΓ'', hδv₀⟩, hδv₁⟩ := hδ
+      have hδl : δ ∉ Γ''.live := fun h => hδΓ'' (by
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl h))
+      have hδ'l : δ' ∉ Γ''.live.image σ' := fun h => hδ'Γ (by
+        obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp h
+        exact Finset.mem_image_of_mem σ' (by
+          simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hy)))
+      obtain ⟨σδ, -, hagreeδ, hcδ, hctxδ⟩ := hc'.freshBelow_renaming hδl hδ'l
+      have hδfr : δ ∉ (Γ.freshBelow γ).lifetimes ∧ δ ∉ βs := by
+        obtain ⟨C₁, τs₁, τ₁, -, hC₁, -, -⟩ := BC.Value.mapOptLifetimes_eq_fnPtr hv₁
+        subst hC₁
+        exact BC.fnPrem_δ_fresh hC' hδΓ''
+      have hβlive : ∀ b ∈ βs, b ∈ Γ''.live := by
+        obtain ⟨C₁, τs₁, τ₁, -, hC₁, -, -⟩ := BC.Value.mapOptLifetimes_eq_fnPtr hv₁
+        subst hC₁
+        exact fun b hb => BC.LftCtx.mem_extend_replaced_live hC' (Or.inr hb)
+      have hδR : ∀ x ∈ R, x ≠ δ := fun x hx he => by
+        rcases Finset.mem_union.mp (hRsub x hx) with h | h
+        · rcases Finset.mem_union.mp h with h | h
+          · exact hδfr.1 (he ▸ h)
+          · exact hδv₀ (he ▸ h)
+        · exact hδv₁ (he ▸ h)
+      have hagreeR : ∀ x ∈ R, σδ x = σγ x := fun x hx => by
+        rw [hagreeδ x (hδR x hx) (fun he => hδ'R (he ▸ Finset.mem_image_of_mem σ' hx)),
+          hagree x hx]
+      have hmapδ : βs.map σδ = γs := by
+        rw [← hmap]
+        refine List.map_congr_left fun b hb => hagreeδ b (fun he => hδfr.2 (he ▸ hb))
+          (fun he => hδ'Γ (he ▸ Finset.mem_image_of_mem σ' ?_))
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl (hβlive b hb))
+      have hctxδ' : BC.LftCtx.substLifetimesTight σδ (Γ''.freshBelow δ) (hc := hcδ) =
+          Γ''σ.freshBelow δ' := by
+        rw [hcδ.tight_eq, hctxδ, hctx']
       have hCσ : ∀ D : List BC.LftVarConstraint, (∀ x ∈ BC.LftVarConstraint.lifetimes D, x ∈ R) →
-          BC.LftVarConstraint.substLifetimes σγ D = BC.LftVarConstraint.substLifetimes σ' D := by
+          BC.LftVarConstraint.substLifetimes σγ D = BC.LftVarConstraint.substLifetimes σδ D := by
         intro D hD
         simp only [BC.LftVarConstraint.substLifetimes]
-        exact (BC.LftVarConstraint.map_rename_congr D fun x hx => hagree x (hD x hx)).symm
+        exact (BC.LftVarConstraint.map_rename_congr D fun x hx => hagreeR x (hD x hx)).symm
       have hRC : ∀ x ∈ BC.LftVarConstraint.lifetimes C, x ∈ R :=
         fun x hx => Finset.mem_union_left _ (hcomp₀.1 x hx)
-      have hopen : ∀ x : BC.Value, (∀ y ∈ x.allLifetimes, y ∈ R) →
-          (x.openBody (βs.map some)).substLifetimes σ' =
-            (x.substLifetimes σγ).openBody (γs.map some) := fun x hx => by
-        rw [BC.Value.substLifetimes_openBody, hmap,
-          BC.Value.substLifetimes_congr x (fun y hy => hagree y (hx y hy))]
-      have hfr' : BC.Fresh n γs (((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').lifetimes ∪
+      have hopen : ∀ (l : List Lifetime) (x : BC.Value), (∀ y ∈ x.allLifetimes, y ∈ R) →
+          (x.openBody (l.map some)).substLifetimes σδ =
+            (x.substLifetimes σγ).openBody ((l.map σδ).map some) := fun l x hx => by
+        rw [BC.Value.substLifetimes_openBody,
+          BC.Value.substLifetimes_congr x (fun y hy => hagreeR y (hx y hy))]
+      have hfr' : BC.Fresh n' γs (((BC.LftCtx.substLifetimes σ Γ).freshBelow γ').lifetimes ∪
           (v₀.substLifetimes σ).allLifetimes ∪ (v₁.substLifetimes σ).allLifetimes) := by
         refine hγs.mono fun x hx => ?_
         simp only [Finset.mem_union] at hx ⊢
-        tauto
+        rcases hx with (h | h) | h
+        · exact Or.inl (Or.inl h)
+        · exact Or.inr (Or.inl h)
+        · exact Or.inr (Or.inr h)
       rw [hcompat.tight_eq]
-      refine .fnPtr (hcs.substLifetimesMap σ) (hcs'.substLifetimesMap σ) (hwf'.substLifetimes σ) hγ'
-        rfl hv₀'.symm hv₁'.symm (by simpa only [List.length_map] using hlen) hfr' ?_ rfl ?_ ?_
-        ?_ ?_
-      · rw [hCσ C' hR, ← hmap, ← BC.LftVarConstraint.substLifetimes_openBody,
+      refine .fnPtr (ιs := ιs.map σδ) (hcs.substLifetimesMap σ) (hcs'.substLifetimesMap σ)
+        (hwf'.substLifetimes σ) hγ' rfl hv₀'.symm hv₁'.symm
+        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl
+        (by simp only [Finset.mem_union, not_or]; exact ⟨⟨hδ'Γσ, hδ'v₀⟩, hδ'v₁⟩) rfl
+        (by rw [List.length_map, hιlen]) ?_ ?_ ?_ ?_ ?_
+      · rw [hCσ C' hR, ← hmapδ, ← BC.LftVarConstraint.substLifetimes_openBody,
           BC.LftVarConstraint.closed_substLifetimes_iff]
         exact hC'
-      · rw [hCσ C hRC, ← hmap, ← BC.LftVarConstraint.substLifetimes_openBody,
+      · intro ι' hι'
+        obtain ⟨ι, hι, rfl⟩ := List.mem_map.mp hι'
+        have h := hcδ.live_iff.mpr (hιlive ι hι)
+        rw [hctxδ, hctx'] at h
+        exact h
+      · rw [hCσ C hRC, ← BC.LftVarConstraint.substLifetimes_openBody,
           BC.LftVarConstraint.closed_substLifetimes_iff]
         exact hC
       · intro c hc
-        rw [hCσ C hRC, ← hmap, ← BC.LftVarConstraint.substLifetimes_openFree] at hc
+        rw [hCσ C hRC, ← BC.LftVarConstraint.substLifetimes_openFree] at hc
         obtain ⟨c₀, hc₀, rfl⟩ := BC.LftOptConstraint.mem_substLifetimes.mp hc
-        rw [← hctx]
-        exact BC.LftLe.substLifetimesTight σ' (hc := hc') (hsat c₀ hc₀)
+        rw [← hctxδ']
+        exact BC.LftLe.substLifetimesTight σδ (hc := hcδ) (hsat c₀ hc₀)
       · intro k hk
         have hk' : k < τs.length := by simpa only [List.length_map] using hk
-        have ih := ihargs k hk' (σ := σ') (hcompat := hc')
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_right _
-            (hcomp₁.2.1 _ (List.getElem_mem _) y hy)),
-          hopen _ (fun y hy => Finset.mem_union_left _
+        have ih := ihargs k hk' (σ := σδ) (hcompat := hcδ)
+        rw [hctxδ', hopen _ _ (fun y hy => Finset.mem_union_right _
+            (hcomp₁.2.1 _ (List.getElem_mem _) y hy)), hmapδ,
+          hopen _ _ (fun y hy => Finset.mem_union_left _
             (hcomp₀.2.1 _ (List.getElem_mem _) y hy)), Finset.image_empty] at ih
         simpa only [List.getElem_map] using ih
-      · have ih := ihret (σ := σ') (hcompat := hc')
-        rw [hctx, hopen _ (fun y hy => Finset.mem_union_left _ (hcomp₀.2.2 y hy)),
-          hopen _ (fun y hy => Finset.mem_union_right _ (hcomp₁.2.2 y hy)),
-          Finset.image_empty] at ih
+      · have ih := ihret (σ := σδ) (hcompat := hcδ)
+        rw [hctxδ', hopen _ _ (fun y hy => Finset.mem_union_left _ (hcomp₀.2.2 y hy)),
+          hopen _ _ (fun y hy => Finset.mem_union_right _ (hcomp₁.2.2 y hy)), hmapδ, Finset.image_empty] at ih
         exact ih
   case ffnPtr =>
       intros

@@ -365,10 +365,10 @@ theorem SubtypeDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)) hzA)
         hcN
         hwN
-  | _, _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁, hzA => by
+  | _, _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁, hzA => by
       -- the rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`, `collapse`)
       obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ'.live
-      have := (SubtypeDTFH.fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN).collapse le_rfl
+      have := (SubtypeDTFH.fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs hr hwN).collapse le_rfl
         (LftMorph.ofLeExcept hΓ hΓZ hz) (fun β hβ => by
           obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hβ
           refine Or.inr ⟨a, ha, ?_⟩
@@ -517,10 +517,10 @@ theorem SharedDTFH.transportX {D : DeclCtx} {Δ : TyVarCtx} :
           (avoid_fieldTypes' (avoid_lfts' hz₁) (avoid_args' hz₁) _ (List.getElem_mem _)))
         hcN
         hwN
-  | _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁ => by
+  | _, _, _, _, .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs hr hwN, Γ', _, hΓ, hΓZ, hz₀, hz₁ => by
       -- the rule instance, collapsed along `Z ↦ z` (`LftMorph.ofLeExcept`, `collapse`)
       obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ'.live
-      have := (SharedDTFH.fnPtr he₀ he₁ hcs hcs' hlen L hc hs hr hwN).collapse le_rfl
+      have := (SharedDTFH.fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs hr hwN).collapse le_rfl
         (LftMorph.ofLeExcept hΓ hΓZ hz)
       rwa [Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
         Value.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this

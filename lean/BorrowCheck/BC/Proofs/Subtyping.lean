@@ -154,10 +154,11 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i _ _ ih ih' _ hΓ
       exact .invariant (ih _ hΓ) (ih' _ hΓ)
   case sFnPtr =>
-      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
-        ihret Γ'' hle
-      subst hΓ_fb hΓ'
-      exact SharedSubtype.fnPtr_of_ctxLe hle hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hC hsat ihargs ihret
+      intro Γ Γ_fb Γ' Γ₃ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen
+        hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret Γ'' hle
+      subst hΓ_fb hΓ' hΓ₃
+      exact SharedSubtype.fnPtr_of_ctxLe hle hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hδ hιlen hιlive hC
+        hsat ihargs ihret
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -295,10 +296,11 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fnPtr =>
-      intro Γ Γ_fb Γ' Α v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
-        ihret Γ'' hle
-      subst hΓ_fb hΓ'
-      exact Subtype.fnPtr_of_ctxLe hle hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hC hsat ihargs ihret
+      intro Γ Γ_fb Γ' Γ₃ Α v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁
+        hlen hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret Γ'' hle
+      subst hΓ_fb hΓ' hΓ₃
+      exact Subtype.fnPtr_of_ctxLe hle hcs hcs' hwf' hγ hv₀ hv₁ hlen hfr hC' hδ hιlen hιlive hC
+        hsat ihargs ihret
   case fFnPtr => intros; exact .fnPtr (by assumption)
 
 /-- Shared subtyping is preserved by context weakening. -/
@@ -606,8 +608,10 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h _ _ _ _
-      exact .fnPtr hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h
+      intros
+      rename_i hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hs h
+        _ _ _ _
+      exact .fnPtr hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hs h
   case fFnPtr => intros; trivial
 
 /-- Moving the innermost element of the index up the lifetime order: exactly
@@ -1471,7 +1475,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fnPtr =>
       intros
-      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial

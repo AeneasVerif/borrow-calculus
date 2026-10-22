@@ -1257,11 +1257,12 @@ theorem subtypeBlock_substLifetimes {Δ : TyVarCtx} :
       exact .bot rfl
 
   case sFnPtr =>
-      /- The opened premises are renamed along `σ`, the fresh lifetimes `β⃗`
-         becoming the fresh lifetimes `σ(β⃗)`. -/
-      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
-        ihret σ hσ
-      subst hΓ_fb hΓ'
+      /- The opened premises are renamed along `σ`, the fresh lifetimes `β⃗`, `δ`
+         becoming the fresh lifetimes `σ(β⃗)`, `σ(δ)` and the instantiations `ι⃗`
+         the live lifetimes `σ(ι⃗)`. -/
+      intro Γ Γ_fb Γ' Γ₃ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr
+        hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ hσ
+      subst hΓ_fb hΓ' hΓ₃
       unfold Value.replaceDead at hv₀ hv₁
       have hv₀' := Value.substLifetimes_mapOpt_substDead σ Γ γ v₀
       have hv₁' := Value.substLifetimes_mapOpt_substDead σ Γ γ v₁
@@ -1272,32 +1273,44 @@ theorem subtypeBlock_substLifetimes {Δ : TyVarCtx} :
       have hext := LftCtx.extend_substLifetimesR σ (Γ.freshBelow γ) βs
         (LftVarConstraint.openFree (βs.map some) C')
       rw [LftVarConstraint.substLifetimes_openFree, LftCtx.freshBelow_substLifetimesR] at hext
-      refine .fnPtr (hcs.substLifetimesR σ) (hcs'.substLifetimesR σ) (hwf'.substLifetimesR σ)
+      have hext₃ := LftCtx.freshBelow_substLifetimesR σ
+        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) δ
+      rw [hext] at hext₃
+      have hδ' := Lifetime.not_mem_substLifetimesR σ hδ
+      rw [hext] at hδ'
+      refine .fnPtr (ιs := ιs.map σ) (hcs.substLifetimesR σ) (hcs'.substLifetimesR σ)
+        (hwf'.substLifetimesR σ)
         (Lifetime.not_mem_substLifetimesR σ hγ) rfl hv₀'.symm hv₁'.symm
-        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl ?_ ?_ ?_ ?_
+        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl hδ' rfl
+        (by simpa only [List.length_map] using hιlen) ?_ ?_ ?_ ?_ ?_
       · rw [← LftVarConstraint.substLifetimes_openBody, LftVarConstraint.closed_substLifetimes_iff]
         exact hC'
+      · intro ι hι
+        obtain ⟨ι₀, hι₀, rfl⟩ := List.mem_map.mp hι
+        rw [← hext₃]
+        exact LftLive.substLifetimesR σ (hιlive ι₀ hι₀)
       · rw [← LftVarConstraint.substLifetimes_openBody, LftVarConstraint.closed_substLifetimes_iff]
         exact hC
       · intro c hc
         rw [← LftVarConstraint.substLifetimes_openFree] at hc
         obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc
-        rw [← hext]
+        rw [← hext₃]
         exact LftLe.substLifetimesR σ (hsat c₀ hc₀)
       · intro k hk
         have hk' : k < τs.length := by simpa only [List.length_map] using hk
         have ih := ihargs k hk' (σ := σ) (hσ := hσ)
-        rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at ih
+        rw [hext₃, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at ih
         simpa only [List.getElem_map] using ih
       · have ih := ihret (σ := σ) (hσ := hσ)
-        rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at ih
+        rw [hext₃, Value.substLifetimes_openBody, Value.substLifetimes_openBody] at ih
         exact ih
   case fnPtr =>
-      /- The opened premises are renamed along `σ`, the fresh lifetimes `β⃗`
-         becoming the fresh lifetimes `σ(β⃗)`. -/
-      intro Γ Γ_fb Γ' Α v₀ v₁ γ n C C' τs τs' τ τ' βs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs
-        ihret σ hσ
-      subst hΓ_fb hΓ'
+      /- The opened premises are renamed along `σ`, the fresh lifetimes `β⃗`, `δ`
+         becoming the fresh lifetimes `σ(β⃗)`, `σ(δ)` and the instantiations `ι⃗`
+         the live lifetimes `σ(ι⃗)`. -/
+      intro Γ Γ_fb Γ' Γ₃ Α v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr
+        hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ hσ
+      subst hΓ_fb hΓ' hΓ₃
       unfold Value.replaceDead at hv₀ hv₁
       have hv₀' := Value.substLifetimes_mapOpt_substDead σ Γ γ v₀
       have hv₁' := Value.substLifetimes_mapOpt_substDead σ Γ γ v₁
@@ -1308,26 +1321,37 @@ theorem subtypeBlock_substLifetimes {Δ : TyVarCtx} :
       have hext := LftCtx.extend_substLifetimesR σ (Γ.freshBelow γ) βs
         (LftVarConstraint.openFree (βs.map some) C')
       rw [LftVarConstraint.substLifetimes_openFree, LftCtx.freshBelow_substLifetimesR] at hext
-      refine .fnPtr (hcs.substLifetimesR σ) (hcs'.substLifetimesR σ) (hwf'.substLifetimesR σ)
+      have hext₃ := LftCtx.freshBelow_substLifetimesR σ
+        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some) C')) δ
+      rw [hext] at hext₃
+      have hδ' := Lifetime.not_mem_substLifetimesR σ hδ
+      rw [hext] at hδ'
+      refine .fnPtr (ιs := ιs.map σ) (hcs.substLifetimesR σ) (hcs'.substLifetimesR σ)
+        (hwf'.substLifetimesR σ)
         (Lifetime.not_mem_substLifetimesR σ hγ) rfl hv₀'.symm hv₁'.symm
-        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl ?_ ?_ ?_ ?_
+        (by simpa only [List.length_map] using hlen) hfr' ?_ rfl hδ' rfl
+        (by simpa only [List.length_map] using hιlen) ?_ ?_ ?_ ?_ ?_
       · rw [← LftVarConstraint.substLifetimes_openBody, LftVarConstraint.closed_substLifetimes_iff]
         exact hC'
+      · intro ι hι
+        obtain ⟨ι₀, hι₀, rfl⟩ := List.mem_map.mp hι
+        rw [← hext₃]
+        exact LftLive.substLifetimesR σ (hιlive ι₀ hι₀)
       · rw [← LftVarConstraint.substLifetimes_openBody, LftVarConstraint.closed_substLifetimes_iff]
         exact hC
       · intro c hc
         rw [← LftVarConstraint.substLifetimes_openFree] at hc
         obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc
-        rw [← hext]
+        rw [← hext₃]
         exact LftLe.substLifetimesR σ (hsat c₀ hc₀)
       · intro k hk
         have hk' : k < τs.length := by simpa only [List.length_map] using hk
         have ih := ihargs k hk' (σ := σ) (hσ := hσ)
-        rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody,
+        rw [hext₃, Value.substLifetimes_openBody, Value.substLifetimes_openBody,
           Finset.image_empty] at ih
         simpa only [List.getElem_map] using ih
       · have ih := ihret (σ := σ) (hσ := hσ)
-        rw [hext, Value.substLifetimes_openBody, Value.substLifetimes_openBody,
+        rw [hext₃, Value.substLifetimes_openBody, Value.substLifetimes_openBody,
           Finset.image_empty] at ih
         exact ih
   case ffnPtr =>

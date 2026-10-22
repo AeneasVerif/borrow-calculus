@@ -507,14 +507,14 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case sFnPtr =>
-    intro Γ Γ_fb Γ' v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl hΓ'
-      hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
+    intro Γ Γ_fb Γ' Γ₃ v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+      hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
-    subst hΓ'
+    subst hΓ' hΓ₃
     rw [Value.sanitize_of_LC v [] hcl₀, Value.sanitize_of_LC w [] hcl₁]
     -- the opened components are closed, so sanitizing leaves them unchanged
-    exact m_sFnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hCcl hsat hs h
+    exact m_sFnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hδ rfl hιlen hιlive hCcl hsat hs h
       (fun k hk hw₁ hw₀ hc₁ hc₀ => by
         have ih' := ihs k hk hw₁ hw₀ hc₁ hc₀
         rwa [Value.sanitize_of_LC _ [] hc₁, Value.sanitize_of_LC _ [] hc₀] at ih')
@@ -859,14 +859,14 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk))) (by lcv_close) (by lcv_close)
   case fnPtr =>
-    intro Γ Γ_fb Γ' Α v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl
-      hΓ' hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
+    intro Γ Γ_fb Γ' Γ₃ Α v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen
+      hfr hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih hw hw' hcl₀ hcl₁
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
-    subst hΓ'
+    subst hΓ' hΓ₃
     rw [Value.sanitize_of_LC v [] hcl₀, Value.sanitize_of_LC w [] hcl₁]
     -- the opened components are closed, so sanitizing leaves them unchanged
-    exact m_fnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hCcl hsat hs h
+    exact m_fnPtr hcs hcs' hwT hγ rfl hv₀ hv₁ hlen hfr hC'cl rfl hδ rfl hιlen hιlive hCcl hsat hs h
       (fun k hk hw₁ hw₀ hc₁ hc₀ => by
         have ih' := ihs k hk hw₁ hw₀ hc₁ hc₀
         rwa [Value.sanitize_of_LC _ [] hc₁, Value.sanitize_of_LC _ [] hc₀] at ih')

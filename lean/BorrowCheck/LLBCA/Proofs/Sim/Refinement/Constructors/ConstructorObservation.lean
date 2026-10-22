@@ -713,7 +713,7 @@ private theorem SharedSubtype.accessReady_back
     (motive_1 := fun Γ v w _ => accessReady kind Γ w → accessReady kind Γ v)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ hr
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     simp only [accessReady] at hr
   case literalValue =>

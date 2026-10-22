@@ -12,7 +12,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.DeepTF.CutPrelude
+public import BorrowCheck.BC.Proofs.DeepTF.CutFnPtr
 
 @[expose] public section
 
@@ -41,242 +41,6 @@ private theorem SharedDTF.adtArgCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : T
     (hw : ∀ v ∈ τs, v.WellFormedL D Δ) (j : Nat) (hj : j < τs.length)
     (hc : Values.ClosedIn [] τs := by lcv_close) : Compat D τs[j] τs'[j] :=
   (hτ j hj).compat hD (hw _ (List.getElem_mem hj))
-
-/-- The `fnPtr ∘ fnPtr` case of the cut: re-open both premises at a common fresh
-    `β⃗`, weaken the first ones to the second opened context, and compose them with
-    the `small` callbacks. -/
-theorem SubtypeDTFH.fnPtr_cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet}
-    {n m k : Nat} {C₀ C₁ C₂ : List LftVarConstraint} {τs₀ τs₁ τs₂ : List Value}
-    {τ₀ τ₁ τ₂ : Value} (focus : Bool)
-    (small : ∀ j < (if focus then n + 1 else m + 1), DTFHComposable D Δ j)
-    (hcsA : (Value.fnPtr k C₀ τs₀ τ₀).Callable D Δ)
-    (hcsC : (Value.fnPtr k C₂ τs₂ τ₂).Callable D Δ)
-    (hwC : (Value.fnPtr k C₂ τs₂ τ₂).WellFormed D Δ)
-    (hlen₀ : τs₀.length = τs₁.length) (L₀ : Finset Lifetime)
-    (hc₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)) ∧
-      ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁))).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)))
-    (hs₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) → ∀ j (hj : j < τs₀.length),
-      SubtypeDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁))) ∅
-        ((τs₁[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τs₀[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hr₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) →
-      SubtypeDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁))) ∅
-        ((τ₀.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₁.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hlen₁ : τs₁.length = τs₂.length) (L₁ : Finset Lifetime)
-    (hc₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₂)) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)) ∧
-      ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)))
-    (hs₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) → ∀ j (hj : j < τs₁.length),
-      SubtypeDTFH D Δ m ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))) ∅
-        ((τs₂[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τs₁[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hr₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      SubtypeDTFH D Δ m ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))) ∅
-        ((τ₁.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₂.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hw₀ : (Value.fnPtr k C₀ τs₀ τ₀).WellFormedL D Δ) (hw₂ : (Value.fnPtr k C₂ τs₂ τ₂).WellFormedL D Δ)
-    (hl₀ : (Value.fnPtr k C₀ τs₀ τ₀).Closed) (hl₂ : (Value.fnPtr k C₂ τs₂ τ₂).Closed)
-    (hcs₀ : (Value.fnPtr k C₀ τs₀ τ₀).WellFormedCS D Δ) :
-    SubtypeDTF D Δ Γ Α (.fnPtr k C₀ τs₀ τ₀) (.fnPtr k C₂ τs₂ τ₂) := by
-  have key : ∀ γ, γ ∉ L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ Γ.lifetimes ∪
-      (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ (Γ.freshBelow γ).lifetimes ∪
-        (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      (LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₂)) ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)) ∧
-        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))).SatisfiesList
-          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀))) ∧
-      (∀ j (hj : j < τs₀.length),
-        SubtypeDTF D Δ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))) ∅
-          (((τs₂[j]'(by omega)).mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
-          ((τs₀[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) ∧
-      SubtypeDTF D Δ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))) ∅
-        ((τ₀.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₂.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) := by
-    intro γ hγ βs hfr
-    have hγ₀ : γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes :=
-      fun hm => hγ (by simp only [Finset.mem_union] at hm ⊢; tauto)
-    have hγ₁ : γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes :=
-      fun hm => hγ (by simp only [Finset.mem_union] at hm ⊢; tauto)
-    have hfr₀ : Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) :=
-      hfr.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
-    have hfr₁ : Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) :=
-      hfr.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
-    obtain ⟨-, hC₀, hsat₀⟩ := hc₀ γ hγ₀ βs hfr₀
-    obtain ⟨hC₂, -, hsat₁⟩ := hc₁ γ hγ₁ βs hfr₁
-    have h12 := LftCtx.extend_ctxLe_of_satisfies (Γ.freshBelow γ) βs hsat₁
-    obtain ⟨h₀s, h₀r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hl₀ hw₀ hfr.1
-    obtain ⟨h₂s, h₂r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hl₂ hw₂ hfr.1
-    have h₀cs := Value.WellFormedCS.fnPtr_mapOpt_open (Γ.substDead γ) hcs₀ hfr.1
-    have h₂cs := Value.WellFormedCS.fnPtr_mapOpt_open (Γ.substDead γ) hwC.toCS hfr.1
-    refine ⟨⟨hC₂, hC₀, fun c hc => h12.lftLe (hsat₀ c hc)⟩, fun j hj => ?_, ?_⟩
-    · have hx := hs₁ γ hγ₁ βs hfr₁ j (by omega)
-      have hcsj := h₂cs.1 _ (List.getElem_mem (show j < τs₂.length by omega))
-      have hy := (hs₀ γ hγ₀ βs hfr₀ j hj).transport (Nat.le_refl _) h12 AlphaRetarget.same
-      cases focus with
-      | true =>
-          exact ((small n (by simp)).1 hy).2 (h₀s _ (List.getElem_mem hj)).2
-            (h₂s _ (List.getElem_mem _)).1 (h₀s _ (List.getElem_mem hj)).1 hx.erase
-      | false =>
-          exact ((small m (by simp)).1 hx).1 (h₂s _ (List.getElem_mem _)).2
-            (h₂s _ (List.getElem_mem _)).1 (h₀s _ (List.getElem_mem hj)).1 hy.erase
-    · have hx := (hr₀ γ hγ₀ βs hfr₀).transport (Nat.le_refl _) h12 AlphaRetarget.same
-      have hy := hr₁ γ hγ₁ βs hfr₁
-      cases focus with
-      | true =>
-          exact ((small n (by simp)).1 hx).1 h₀r.2 h₀r.1 h₂r.1 hy.erase
-      | false =>
-          exact ((small m (by simp)).1 hy).2 h₂r.2 h₀r.1 h₂r.1 hx.erase
-  exact .fnPtr rfl rfl hcsA hcsC (hlen₀.trans hlen₁) (L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes)
-    (fun γ hγ βs hfr => (key γ hγ βs hfr).1)
-    (fun γ hγ βs hfr j hj => (key γ hγ βs hfr).2.1 j hj)
-    (fun γ hγ βs hfr => (key γ hγ βs hfr).2.2) hwC
-
-/-- The `fnPtr ∘ fnPtr` case of the cut: re-open both premises at a common fresh
-    `β⃗`, weaken the first ones to the second opened context, and compose them with
-    the `small` callbacks. -/
-theorem SharedDTFH.fnPtr_cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {n m k : Nat} {C₀ C₁ C₂ : List LftVarConstraint} {τs₀ τs₁ τs₂ : List Value}
-    {τ₀ τ₁ τ₂ : Value} (focus : Bool)
-    (small : ∀ j < (if focus then n + 1 else m + 1), DTFHComposableS D Δ j)
-    (hcsA : (Value.fnPtr k C₀ τs₀ τ₀).Callable D Δ)
-    (hcsC : (Value.fnPtr k C₂ τs₂ τ₂).Callable D Δ)
-    (hwC : (Value.fnPtr k C₂ τs₂ τ₂).WellFormed D Δ)
-    (hlen₀ : τs₀.length = τs₁.length) (L₀ : Finset Lifetime)
-    (hc₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)) ∧
-      ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁))).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)))
-    (hs₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) → ∀ j (hj : j < τs₀.length),
-      SharedDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁)))
-        ((τs₁[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τs₀[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hr₀ : ∀ γ, γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) →
-      SharedDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₁)))
-        ((τ₀.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₁.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hlen₁ : τs₁.length = τs₂.length) (L₁ : Finset Lifetime)
-    (hc₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₂)) ∧
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)) ∧
-      ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))).SatisfiesList
-        (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₁)))
-    (hs₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) → ∀ j (hj : j < τs₁.length),
-      SharedDTFH D Δ m ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂)))
-        ((τs₂[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τs₁[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hr₁ : ∀ γ, γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      SharedDTFH D Δ m ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂)))
-        ((τ₁.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₂.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)))
-    (hw₀ : (Value.fnPtr k C₀ τs₀ τ₀).WellFormedL D Δ) (hw₂ : (Value.fnPtr k C₂ τs₂ τ₂).WellFormedL D Δ)
-    (hl₀ : (Value.fnPtr k C₀ τs₀ τ₀).Closed) (hl₂ : (Value.fnPtr k C₂ τs₂ τ₂).Closed) :
-    SharedDTF D Δ Γ (.fnPtr k C₀ τs₀ τ₀) (.fnPtr k C₂ τs₂ τ₂) := by
-  have key : ∀ γ, γ ∉ L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ Γ.lifetimes ∪
-      (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes → ∀ βs,
-      Fresh k βs (L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ (Γ.freshBelow γ).lifetimes ∪
-        (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) →
-      (LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₂)) ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀)) ∧
-        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂))).SatisfiesList
-          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C₀))) ∧
-      (∀ j (hj : j < τs₀.length),
-        SharedDTF D Δ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂)))
-          (((τs₂[j]'(by omega)).mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
-          ((τs₀[j].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) ∧
-      SharedDTF D Δ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C₂)))
-        ((τ₀.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) ((τ₂.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some)) := by
-    intro γ hγ βs hfr
-    have hγ₀ : γ ∉ L₀ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes :=
-      fun hm => hγ (by simp only [Finset.mem_union] at hm ⊢; tauto)
-    have hγ₁ : γ ∉ L₁ ∪ Γ.lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪ (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes :=
-      fun hm => hγ (by simp only [Finset.mem_union] at hm ⊢; tauto)
-    have hfr₀ : Fresh k βs (L₀ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₀ τs₀ τ₀).allLifetimes ∪
-        (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes) :=
-      hfr.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
-    have hfr₁ : Fresh k βs (L₁ ∪ (Γ.freshBelow γ).lifetimes ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes ∪
-        (Value.fnPtr k C₂ τs₂ τ₂).allLifetimes) :=
-      hfr.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
-    obtain ⟨-, hC₀, hsat₀⟩ := hc₀ γ hγ₀ βs hfr₀
-    obtain ⟨hC₂, -, hsat₁⟩ := hc₁ γ hγ₁ βs hfr₁
-    have h12 := LftCtx.extend_ctxLe_of_satisfies (Γ.freshBelow γ) βs hsat₁
-    obtain ⟨h₀s, h₀r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hl₀ hw₀ hfr.1
-    obtain ⟨h₂s, h₂r⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hl₂ hw₂ hfr.1
-    refine ⟨⟨hC₂, hC₀, fun c hc => h12.lftLe (hsat₀ c hc)⟩, fun j hj => ?_, ?_⟩
-    · have hx := hs₁ γ hγ₁ βs hfr₁ j (by omega)
-      have hy := (hs₀ γ hγ₀ βs hfr₀ j hj).transport (Nat.le_refl _) h12
-      cases focus with
-      | true =>
-          exact ((small n (by simp)) hy).2 (h₀s _ (List.getElem_mem hj)).2
-            (h₂s _ (List.getElem_mem _)).1 (h₀s _ (List.getElem_mem hj)).1 hx.erase
-      | false =>
-          exact ((small m (by simp)) hx).1 (h₂s _ (List.getElem_mem _)).2
-            (h₂s _ (List.getElem_mem _)).1 (h₀s _ (List.getElem_mem hj)).1 hy.erase
-    · have hx := (hr₀ γ hγ₀ βs hfr₀).transport (Nat.le_refl _) h12
-      have hy := hr₁ γ hγ₁ βs hfr₁
-      cases focus with
-      | true =>
-          exact ((small n (by simp)) hx).1 h₀r.2 h₀r.1 h₂r.1 hy.erase
-      | false =>
-          exact ((small m (by simp)) hy).2 h₂r.2 h₀r.1 h₂r.1 hx.erase
-  exact .fnPtr rfl rfl hcsA hcsC (hlen₀.trans hlen₁) (L₀ ∪ L₁ ∪ (Value.fnPtr k C₁ τs₁ τ₁).allLifetimes)
-    (fun γ hγ βs hfr => (key γ hγ βs hfr).1)
-    (fun γ hγ βs hfr j hj => (key γ hγ βs hfr).2.1 j hj)
-    (fun γ hγ βs hfr => (key γ hγ βs hfr).2.2) hwC
 
 set_option maxHeartbeats 4000000 in
 /-- Cut elimination for the shared certificates. It is independent of the regular cut:
@@ -1000,7 +764,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | fnPtr he₀ he₁ hcs₁ hcs₁' hlen₁ L₁ hc₁ hs₁ hr₁ hwR =>
+  | fnPtr he₀ he₁ hcs₁ hcs₁' hlen₁ L₁ ιf₁ hc₁ hs₁ hr₁ hwR =>
       have hwC := (SharedDTF.wellFormedL_iff hD hright.erase).mp
         ((SharedDTF.wellFormedL_iff hD h₀.erase).mp hw)
       subst he₀
@@ -1047,10 +811,10 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | consAdt _ he _ _ _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | fnPtr he₀ he hcs₀ hcs₀' hlen₀ L₀ hc₀ hs₀ hr₀ hwL =>
+      | fnPtr he₀ he hcs₀ hcs₀' hlen₀ L₀ ιf₀ hc₀ hs₀ hr₀ hwL =>
           cases he
           subst he₀; subst he₁
-          exact SharedDTFH.fnPtr_cut hD focus small hcs₀ hcs₁' hwR hlen₀ L₀ hc₀ hs₀ hr₀ hlen₁ L₁ hc₁ hs₁ hr₁
+          exact SharedDTFH.fnPtr_cut hD focus small hcs₀ hcs₁' hwR hlen₀ L₀ ιf₀ hc₀ hs₀ hr₀ hlen₁ L₁ ιf₁ hc₁ hs₁ hr₁
             hw hwC hlA hlC
   | bot he₀ he₁ hc hwR =>
       subst he₀
@@ -2466,7 +2230,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} (hD : D
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | fnPtr he₀ he₁ hcs₁ hcs₁' hlen₁ L₁ hc₁ hs₁ hr₁ hwR =>
+  | fnPtr he₀ he₁ hcs₁ hcs₁' hlen₁ L₁ ιf₁ hc₁ hs₁ hr₁ hwR =>
       have hwC := (hright.erase.wellFormedL_iff hD).mp ((h₀.erase.wellFormedL_iff hD).mp hw)
       subst he₀
       cases h₀ with
@@ -2517,10 +2281,10 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} (hD : D
       | consAdt _ he _ _ _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | fnPtr he₀ he hcs₀ hcs₀' hlen₀ L₀ hc₀ hs₀ hr₀ hwL =>
+      | fnPtr he₀ he hcs₀ hcs₀' hlen₀ L₀ ιf₀ hc₀ hs₀ hr₀ hwL =>
           cases he
           subst he₀; subst he₁
-          exact SubtypeDTFH.fnPtr_cut hD focus small hcs₀ hcs₁' hwR hlen₀ L₀ hc₀ hs₀ hr₀ hlen₁ L₁ hc₁ hs₁ hr₁
+          exact SubtypeDTFH.fnPtr_cut hD focus small hcs₀ hcs₁' hwR hlen₀ L₀ ιf₀ hc₀ hs₀ hr₀ hlen₁ L₁ ιf₁ hc₁ hs₁ hr₁
             hw hwC hlA hlC hwcs
   | bot he₀ he₁ hf hc hwR =>
       subst he₀

@@ -214,8 +214,8 @@ theorem Subtype.toSharedRec {D : DeclCtx} (hD : D.WellFormed)
   case fBot => intros; trivial
   case fFnPtr => intros; trivial
   case fnPtr =>
-      intro Γ Γ_fb _ _ τ_fn τ'_fn γ n _ _ _ _ _ _ βs hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen hfresh hC' hΓ' hC hsat _ _ ihs ih
-        hc₀ hc₁ hw₀ hw₁
+      intro Γ Γ_fb _ _ _ τ_fn τ'_fn γ _ n n' _ _ _ _ _ _ βs ιs hcs hcs' hwf' hγ hΓ_fb he₀ he₁ hlen
+        hfresh hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihs ih hc₀ hc₁ hw₀ hw₁
       subst hΓ_fb
       unfold Value.replaceDead at he₀ he₁
       have hw₀m := (Value.WellFormedL.mapOptLifetimes_iff hD τ_fn (Γ.substDead γ) hc₀).mpr hw₀
@@ -224,19 +224,21 @@ theorem Subtype.toSharedRec {D : DeclCtx} (hD : D.WellFormed)
       have hc₁m := Value.LC_mapOptLifetimes (Γ.substDead γ) τ'_fn hc₁
       rw [he₀] at hw₀m hc₀m
       rw [he₁] at hw₁m hc₁m
-      have hβ : (βs.map some).length = n := by
+      have hβ : (βs.map some).length = n' := by
         simp only [List.length_map]; exact hfresh.1
-      obtain ⟨-, hτs₀, hτ₀⟩ := hw₀m.fnPtr_open hD hc₀m _ hβ
+      have hι : (ιs.map some).length = n := by
+        simp only [List.length_map]; exact hιlen
+      obtain ⟨-, hτs₀, hτ₀⟩ := hw₀m.fnPtr_open hD hc₀m _ hι
       obtain ⟨-, hτs₁, hτ₁⟩ := hw₁m.fnPtr_open hD hc₁m _ hβ
       have hc₀' := hc₀m
       have hc₁' := hc₁m
       simp only [Value.ClosedIn, Values.LC_iff] at hc₀' hc₁'
-      exact .fnPtr hcs hcs' hwf' hγ rfl he₀ he₁ hlen hfresh hC' hΓ' hC hsat
+      exact .fnPtr hcs hcs' hwf' hγ rfl he₀ he₁ hlen hfresh hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat
         (fun k hk => ihs k hk
           (Value.LC_openLft hβ _ [] (hc₁'.2.1 _ (List.getElem_mem (by omega))))
-          (Value.LC_openLft hβ _ [] (hc₀'.2.1 _ (List.getElem_mem hk))) (hτs₁ _ (List.getElem_mem (by omega)))
+          (Value.LC_openLft hι _ [] (hc₀'.2.1 _ (List.getElem_mem hk))) (hτs₁ _ (List.getElem_mem (by omega)))
           (hτs₀ _ (List.getElem_mem hk)))
-        (ih (Value.LC_openLft hβ _ [] hc₀'.2.2) (Value.LC_openLft hβ _ [] hc₁'.2.2) hτ₀ hτ₁)
+        (ih (Value.LC_openLft hι _ [] hc₀'.2.2) (Value.LC_openLft hβ _ [] hc₁'.2.2) hτ₀ hτ₁)
 
 
 /-- `Subtype.toSharedRec` from a well-formed source. Only the recursive part

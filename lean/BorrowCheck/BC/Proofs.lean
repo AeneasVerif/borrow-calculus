@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.SubtypingBase
 public import BorrowCheck.BC.Proofs.Rename
 public import BorrowCheck.BC.Proofs.SubtypingRename
 public import BorrowCheck.BC.Proofs.LftMorph
+public import BorrowCheck.BC.Proofs.FnPtrInst
 public import BorrowCheck.BC.Proofs.SubtypingCollapse
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
@@ -66,6 +67,7 @@ public import BorrowCheck.BC.Proofs.CallableShape
 public import BorrowCheck.BC.Proofs.CallableShapeSubst
 public import BorrowCheck.BC.Proofs.WellFormedCS
 public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.FnPtrSame
 
 @[expose] public section
 

@@ -1511,9 +1511,11 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
         (ih' ((hs.wellFormedL_iff hD).mp hwv) (by wfr_close) (by lcv_close) (by lcv_close) (by cs_close) hctx' hs₁ hs₀)
   case sFnPtr =>
     intros; intros
-    rename_i hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hC hsat hargs hret _ _ hw₀ hw₁ hl₀ hl₁ hcsS Ξ Γ' σ₀ σ₁
+    rename_i hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _
+      hw₀ hw₁ hl₀ hl₁ hcsS Ξ Γ' σ₀ σ₁
       hctx h₀ h₁
-    have hsrc := SharedSubtype.fnPtr hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hC hsat hargs hret
+    have hsrc := SharedSubtype.fnPtr hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive
+      hC hsat hargs hret
     obtain ⟨C₀, τs₀, τ₀, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₀
     obtain ⟨C₁, τs₁, τ₁, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₁
     exact SharedSubtype.fnPtr_endTransport hD hsrc hcs hcs' hctx hw₀ hl₀ hw₁ hl₁ hcsS hwT.toCS h₀ h₁
@@ -2172,10 +2174,11 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       exact .bot rfl
   case fnPtr =>
     intros; intros
-    rename_i hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hC hsat hargs hret _ _ hw₀ hw₁ hl₀ hl₁ hcsS Ξ Γ' σ₀ σ₁
+    rename_i hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _
+      hw₀ hw₁ hl₀ hl₁ hcsS Ξ Γ' σ₀ σ₁
       hctx h₀ h₁
-    have hsrc := fun Α₀ => Subtype.fnPtr (Α := Α₀) hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hC hsat
-      hargs hret
+    have hsrc := fun Α₀ => Subtype.fnPtr (Α := Α₀) hcs hcs' hwT hγ hΓ' hr₀ hr₁ hlen hfr hC' hΓ'' hδ hΓ₃
+      hιlen hιlive hC hsat hargs hret
     obtain ⟨C₀, τs₀, τ₀, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₀
     obtain ⟨C₁, τs₁, τ₁, rfl, -⟩ := Value.mapOptLifetimes_eq_fnPtr hr₁
     exact Subtype.fnPtr_endTransport hD hsrc hcs hcs' hctx hw₀ hl₀ hw₁ hl₁ hcsS hwT.toCS h₀ h₁

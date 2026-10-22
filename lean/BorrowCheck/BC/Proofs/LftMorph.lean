@@ -669,6 +669,9 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
       (∀ C₀ : List LftVarConstraint, (∀ x ∈ LftVarConstraint.lifetimes C₀, x ∈ X) →
         LftVarConstraint.substLifetimes ρ (LftVarConstraint.mapFree (Γ.substDead γ₀) C₀) =
           LftVarConstraint.mapFree (Γ.substDead γ) C₀) ∧
+      (∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+        (x.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
+          x.mapOptLifetimes (Γ.substDead γ)) ∧
       ∃ S : Finset Lifetime, ∀ x, x ∉ S → ρ x = x := by
   have hsub : ∀ δ, Γ.lifetimes ∪ X ⊆ (Γ.freshBelow δ).lifetimes ∪ X := fun δ y hy => by
     rcases Finset.mem_union.mp hy with hy | hy
@@ -697,13 +700,17 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
     rw [hΓρ, hsymm, LftVarConstraint.substLifetimes_eq_self
       (fun y hy => hfix y (Finset.mem_union_right _ (hX₀ y hy)))] at this
     exact this.symm
-  refine ⟨ρ, ?_, fun x hx => ?_, hmap, hCs, hsupp⟩
-  · rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hmap, hfb,
-      hCs C' hX]
-  · have := Value.mapOpt_substDead_rename ρ Γ γ x
+  have hunopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
+      (x.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
+        x.mapOptLifetimes (Γ.substDead γ) := fun x hx => by
+    have := Value.mapOpt_substDead_rename ρ Γ γ x
     rw [hΓρ, hsymm, Value.substLifetimes_eq_self
       (fun y hy => hfix y (Finset.mem_union_right _ (hx y hy)))] at this
-    rw [Value.substLifetimes_openBody, hmap, ← this]
+    exact this.symm
+  refine ⟨ρ, ?_, fun x hx => ?_, hmap, hCs, hunopen, hsupp⟩
+  · rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hmap, hfb,
+      hCs C' hX]
+  · rw [Value.substLifetimes_openBody, hmap, hunopen x hx]
 
 end BorrowCheck.BC
 

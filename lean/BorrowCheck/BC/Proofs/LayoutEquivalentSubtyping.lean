@@ -1362,10 +1362,10 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         have hcs₀ := ((Value.WellFormedCS.fnPtr_iff.mp hcs).1)
         exact ⟨hcs₀, ((Value.LayoutEquivalent.fnPtr rfl rfl hlen hs hτ).callableShape).1 hcs₀⟩
       constructor
-      · exact .fnPtr (βs := βs) hcs.1 hcs.2 hwfW hγ rfl (by simp only [Value.mapOptLifetimes, hg])
+      · exact .fnPtr_same (βs := βs) hcs.1 hcs.2 hwfW hγ rfl (by simp only [Value.mapOptLifetimes, hg])
           (by simp only [Value.mapOptLifetimes, hg]) hlenm (hmk _ (fun x hx => hx)) hwβ.1 rfl
           hwβ.1 hsat (fun k hk => (hcomp k hk _ ∅).2) (hret _ ∅).1
-      · refine .fnPtr (βs := βs) hcs.2 hcs.1 hwfV hγ' rfl (by simp only [Value.mapOptLifetimes, hg])
+      · refine .fnPtr_same (βs := βs) hcs.2 hcs.1 hwfV hγ' rfl (by simp only [Value.mapOptLifetimes, hg])
           (by simp only [Value.mapOptLifetimes, hg]) hlenm.symm (hmk _ (fun x hx => ?_)) hwβ.1 rfl
           hwβ.1 hsat (fun k hk => (hcomp k (hlenm ▸ hk) _ ∅).1) (hret _ ∅).2
         simp only [Finset.mem_union] at hx ⊢

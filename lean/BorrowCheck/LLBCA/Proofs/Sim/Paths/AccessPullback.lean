@@ -89,8 +89,8 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v₀ v₁ s τ_lit hv hw kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case fnPtr =>
-      intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ hγ hΓ_fb hv hw hlen hfresh hCl' hΓ' hCl hsat hins
-        hout ihins ihout kind
+      intro Γ Γ_fb Γ' Γ''' v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw hlen hfresh hCl' hΓ'
+        hδ hΓ''' hιlen hιlive hCl hsat hins hout ihins ihout kind
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv hw
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hw

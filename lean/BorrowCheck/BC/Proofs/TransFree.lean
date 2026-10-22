@@ -4542,10 +4542,10 @@ private theorem SubtypeTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (_hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+    (_hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
       τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by
@@ -6340,10 +6340,12 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} [CoreRD D] {Δ : TyVa
   case symbolicElim => intros; intros; exact .symbolicElim (by assumption) (by assumption)
   case fnPtr =>
       intros; intros
-      rename_i hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hcl hsat hs ht _ _ _ _ _ _ _
+      rename_i hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen hιlive hcl hsat hs ht
+        _ _ _ _ _ _ _
       obtain ⟨_, _, _, hw₀⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₀
       obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
-      exact .fnPtr hw₀ hw₁ (.fnPtr hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hcl hsat hs ht)
+      exact .fnPtr hw₀ hw₁ (.fnPtr hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen
+        hιlive hcl hsat hs ht)
   case symbolicSubtype =>
       intros; intros; rename_i he₀ he₁ _ ih _ _ _ _ _
       exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp) (by simp [Value.ClosedIn])

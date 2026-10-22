@@ -488,9 +488,9 @@ theorem Value.LayoutEquivalent.fnPtr_subtype_replaced {D : DeclCtx} (hD : D.Well
   have hwfV : (Value.fnPtr n C τs τ).WellFormed D Δ := (hw.toLayout hlc).toWF hws
   have hwfW : (Value.fnPtr n C' τs' τ').WellFormed D Δ := (hw'.toLayout hlc').toWF hws'
   constructor
-  · exact .fnPtr (βs := βs) hcs hcs' hwfW hγ rfl hr₀ hr₁ hlenm (hmk _ (fun x hx => hx)) hwβ.1 rfl
+  · exact .fnPtr_same (βs := βs) hcs hcs' hwfW hγ rfl hr₀ hr₁ hlenm (hmk _ (fun x hx => hx)) hwβ.1 rfl
       hwβ.1 hsat (fun k hk => (hcomp k hk _ ∅).2) (hret _ ∅).1
-  · refine .fnPtr (βs := βs) hcs' hcs hwfV hγ' rfl hr₁ hr₀ hlenm.symm (hmk _ (fun x hx => ?_)) hwβ.1 rfl
+  · refine .fnPtr_same (βs := βs) hcs' hcs hwfV hγ' rfl hr₁ hr₀ hlenm.symm (hmk _ (fun x hx => ?_)) hwβ.1 rfl
       hwβ.1 hsat (fun k hk => (hcomp k (hlenm ▸ hk) _ ∅).1) (hret _ ∅).2
     simp only [Finset.mem_union] at hx ⊢
     rcases hx with (hx | hx) | hx

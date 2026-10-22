@@ -1095,7 +1095,8 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
   case sFnPtr =>
-    intro Γ Γ_fb Γ' v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hs h ihs ih
+    intro Γ Γ_fb Γ' Γ₃ v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+      hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
@@ -1105,8 +1106,9 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
-    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm).mp hwm
+    have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
+    have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
     have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).allLifetimes ∪
@@ -1117,12 +1119,13 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
       · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
-    refine .fnPtr (n := n) (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
+    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb) (Value.Callable.expandFn gs gb hcs)
       (Value.Callable.expandFn gs gb hcs') (namespace_wellFormedWF hD hρ hwT)
       (fun hx => hγ (hsub _ _ hx)) rfl ?_ ?_
-      (by simpa only [List.length_map] using hlen) (hfr.mono (hsub _)) hC' hΓ' hC hsat ?_ ?_
+      (by simpa only [List.length_map] using hlen) (hfr.mono (hsub _)) hC' hΓ'
+      (fun hx => hδ (hsub _ _ hx)) hΓ₃ hιlen hιlive hC hsat ?_ ?_
     · unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₀]
       simp only [Value.expandFn]
     · unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₁]
@@ -1133,9 +1136,9 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [List.getElem_map, Value.openBody, ← Value.openLft_expand]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
         (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hβ (hcm.2.1 _ (List.getElem_mem hk)))
+        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
     · simp only [Value.openBody, ← Value.openLft_expand]
-      exact ih hw₀ hw₀' (Value.LC_openBody hβ hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
   case refl =>
     intro Γ Α v w he hw hw' hc hc' hcsv hcsw
     subst he
@@ -1583,7 +1586,8 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     · simp only [Value.expandFn, hs, ↓reduceIte]
       exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
   case fnPtr =>
-    intro Γ Γ_fb Γ' Α v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hs h ihs ih
+    intro Γ Γ_fb Γ' Γ₃ Α v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+      hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hs h ihs ih
       hw hw' hc hc' hcsv hcsw
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
@@ -1593,14 +1597,15 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
-    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm).mp hwm
+    have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
+    have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     have hcsm := Value.WellFormedCS.mapOpt v (Γ.substDead γ) hcsv
     have hcsm' := Value.WellFormedCS.mapOpt w (Γ.substDead γ) hcsw
     rw [hv₀] at hcsm
     rw [hv₁] at hcsm'
-    have hcso := (Value.WellFormedCS.fnPtr_iff.mp hcsm).2 βs hfr.1
+    have hcso := (Value.WellFormedCS.fnPtr_iff.mp hcsm).2 ιs hιlen
     have hcso' := (Value.WellFormedCS.fnPtr_iff.mp hcsm').2 βs hfr.1
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
     have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (v.expandFn gs gb).allLifetimes ∪
@@ -1611,12 +1616,13 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       · exact Or.inl (Or.inl hx)
       · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
       · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
-    refine .fnPtr (n := n) (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
+    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.expandFn gs gb))
       (τs' := τs'.map (Value.expandFn gs gb)) (τ := τ.expandFn gs gb)
       (τ' := τ'.expandFn gs gb) (Value.Callable.expandFn gs gb hcs)
       (Value.Callable.expandFn gs gb hcs') (namespace_wellFormedWF hD hρ hwT)
       (fun hx => hγ (hsub _ _ hx)) rfl ?_ ?_
-      (by simpa only [List.length_map] using hlen) (hfr.mono (hsub _)) hC' hΓ' hC hsat ?_ ?_
+      (by simpa only [List.length_map] using hlen) (hfr.mono (hsub _)) hC' hΓ'
+      (fun hx => hδ (hsub _ _ hx)) hΓ₃ hιlen hιlive hC hsat ?_ ?_
     · unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₀]
       simp only [Value.expandFn]
     · unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₁]
@@ -1627,10 +1633,10 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [List.getElem_map, Value.openBody, ← Value.openLft_expand]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
         (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hβ (hcm.2.1 _ (List.getElem_mem hk)))
+        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
         (hcso'.1 _ (List.getElem_mem hk')) (hcso.1 _ (List.getElem_mem hk))
     · simp only [Value.openBody, ← Value.openLft_expand]
-      exact ih hw₀ hw₀' (Value.LC_openBody hβ hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
   case fFnPtr =>
     intro Γ Α inside v n C τs τ he hw hc hcsv
     subst he

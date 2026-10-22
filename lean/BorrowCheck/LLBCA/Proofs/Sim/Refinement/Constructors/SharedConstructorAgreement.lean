@@ -45,7 +45,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ Γ_fb Γ' v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ hD _ k hk
+    intro Γ Γ_fb Γ' Γ''' v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hD _ k hk
     subst hΓ_fb
     unfold BC.Value.replaceDead at hv₀ hv₁
     obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁

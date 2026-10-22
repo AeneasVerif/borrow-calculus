@@ -372,17 +372,20 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) hcN hwN
   case fnPtr =>
-    intro Γ Α v₀ v₁ n C C' τs τs' τ τ' he₀ he₁ hcs hcs' hlen L hc _ _ hwN ihs ih hc₀ hc₁ hw₀ hw₁
+    intro Γ Α v₀ v₁ n n' C C' τs τs' τ τ' he₀ he₁ hcs hcs' hlen L ιf hc _ _ hwN ihs ih hc₀ hc₁
+      hw₀ hw₁
     subst he₀ he₁
-    refine .fnPtr rfl rfl hcs hcs' hlen L hc (fun γ hγ βs hfr k hk => ?_) (fun γ hγ βs hfr => ?_)
-      hwN
-    · obtain ⟨h₀, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+    refine .fnPtr rfl rfl hcs hcs' hlen L ιf hc (fun γ hγ βs hfr δ hδ k hk => ?_)
+      (fun γ hγ βs hfr δ hδ => ?_) hwN
+    · have hι := (hc γ hγ βs hfr δ hδ).2.1
+      obtain ⟨h₀, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hι
       obtain ⟨h₁, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
-      exact ihs γ hγ βs hfr k hk (h₁ _ (List.getElem_mem _)).1 (h₀ _ (List.getElem_mem hk)).1
+      exact ihs γ hγ βs hfr δ hδ k hk (h₁ _ (List.getElem_mem _)).1 (h₀ _ (List.getElem_mem hk)).1
         (h₁ _ (List.getElem_mem _)).2 (h₀ _ (List.getElem_mem hk)).2
-    · obtain ⟨-, h₀⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+    · have hι := (hc γ hγ βs hfr δ hδ).2.1
+      obtain ⟨-, h₀⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hι
       obtain ⟨-, h₁⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
-      exact ih γ hγ βs hfr h₀.1 h₁.1 h₀.2 h₁.2
+      exact ih γ hγ βs hfr δ hδ h₀.1 h₁.1 h₀.2 h₁.2
   case covariant => intros; rename_i ih _ _ hw₀ hw₁; exact .covariant (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
   case contravariant => intros; rename_i ih _ _ hw₀ hw₁; exact .contravariant (ih (by lcv_close) (by lcv_close) hw₁ hw₀)
   case invariant =>
@@ -491,7 +494,7 @@ theorem SharedDTF.fnPtr_substDeclD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) :
     SharedDTF D Δ Γ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  refine SharedDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _)
+  refine SharedDTF.fnPtr_sameD (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _)
     (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) hc₀ hc₁ (by simp) L
     (fun γ hγ βs hfr => ?_) (fun γ hγ βs hfr k hk => ?_) (fun γ hγ βs hfr => ?_) hw₁
   · exact (fnPtr_substDecl_prems _ hcs hct hS hne γ βs (hprem γ hγ βs hfr)
@@ -524,7 +527,7 @@ theorem SubtypeDTF.fnPtr_substDeclD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
         (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) :
     SubtypeDTF D Δ Γ Α ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
-  refine SubtypeDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _)
+  refine SubtypeDTF.fnPtr_sameD (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _)
     (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) hc₀ hc₁ (by simp) L
     (fun γ hγ βs hfr => ?_) (fun γ hγ βs hfr k hk => ?_) (fun γ hγ βs hfr => ?_) hw₁
   · exact (fnPtr_substDecl_prems _ hcs hct hS hne γ βs (hprem γ hγ βs hfr)

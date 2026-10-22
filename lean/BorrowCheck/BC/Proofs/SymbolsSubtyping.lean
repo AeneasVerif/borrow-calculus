@@ -941,7 +941,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
   case sFnPtr =>
-    intro Γ Γ_fb Γ' v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+    intro Γ Γ_fb Γ' Γ₃ v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+      hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
@@ -951,15 +952,17 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
-    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm).mp hwm
+    have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
+    have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    refine .fnPtr (n := n) (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
+    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
       (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
       (Value.Callable.substSymbols ρ hcs) (Value.Callable.substSymbols ρ hcs')
       (hwT.substSymbols ρ)
-      ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' hCcl hsat ?_ ?_
+      ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
+      hCcl hsat ?_ ?_
     · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
       exact hγ
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
@@ -968,15 +971,17 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simp only [Value.substSymbols]
     · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
       exact hfr
+    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+      exact hδ
     · intro k hk
       simp only [List.length_map] at hk
       have hk' : k < τs'.length := by omega
       simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
         (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hβ (hcm.2.1 _ (List.getElem_mem hk)))
+        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
     · simp only [← Value.substSymbols_openBody ρ]
-      exact ih hw₀ hw₀' (Value.LC_openBody hβ hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
   case refl =>
     intro Γ Α v w he hw hw' hc hc' hcsv hcsw
     subst he
@@ -1399,7 +1404,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     simp only [Value.substSymbols]
     exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
   case fnPtr =>
-    intro Γ Γ_fb Γ' Α v w γ n C C' τs τs' τ τ' βs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+    intro Γ Γ_fb Γ' Γ₃ Α v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+      hC'cl hΓ' hδ hΓ₃ hιlen hιlive hCcl hsat hs h ihs ih
       hw hw' hc hc' hcsv hcsw
     subst hΓ_fb
     unfold Value.replaceDead at hv₀ hv₁
@@ -1409,21 +1415,23 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD w (Γ.substDead γ) hc').mpr hw'
     rw [hv₀] at hcm hwm
     rw [hv₁] at hcm' hwm'
-    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm).mp hwm
+    have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
+    have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
     have hcsm := Value.WellFormedCS.mapOpt v (Γ.substDead γ) hcsv
     have hcsm' := Value.WellFormedCS.mapOpt w (Γ.substDead γ) hcsw
     rw [hv₀] at hcsm
     rw [hv₁] at hcsm'
-    have hcso := (Value.WellFormedCS.fnPtr_iff.mp hcsm).2 βs hfr.1
+    have hcso := (Value.WellFormedCS.fnPtr_iff.mp hcsm).2 ιs hιlen
     have hcso' := (Value.WellFormedCS.fnPtr_iff.mp hcsm').2 βs hfr.1
     simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
-    refine .fnPtr (n := n) (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
+    refine .fnPtr (n := n) (n' := n') (C := C) (C' := C') (τs := τs.map (Value.substSymbols ρ))
       (τs' := τs'.map (Value.substSymbols ρ)) (τ := τ.substSymbols ρ) (τ' := τ'.substSymbols ρ)
       (Value.Callable.substSymbols ρ hcs) (Value.Callable.substSymbols ρ hcs')
       (hwT.substSymbols ρ)
-      ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' hCcl hsat ?_ ?_
+      ?_ rfl ?_ ?_ (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ' ?_ hΓ₃ hιlen hιlive
+      hCcl hsat ?_ ?_
     · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
       exact hγ
     · unfold Value.replaceDead; rw [← Value.substSymbols_mapOptLifetimes, hv₀]
@@ -1432,16 +1440,18 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simp only [Value.substSymbols]
     · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
       exact hfr
+    · rw [Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+      exact hδ
     · intro k hk
       simp only [List.length_map] at hk
       have hk' : k < τs'.length := by omega
       simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
       exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
         (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
-        (Value.LC_openBody hβ (hcm.2.1 _ (List.getElem_mem hk)))
+        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk)))
         (hcso'.1 _ (List.getElem_mem hk')) (hcso.1 _ (List.getElem_mem hk))
     · simp only [← Value.substSymbols_openBody ρ]
-      exact ih hw₀ hw₀' (Value.LC_openBody hβ hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
+      exact ih hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2)
   case fFnPtr =>
     intro Γ Α inside v n C τs τ he hw hc hcsv
     subst he

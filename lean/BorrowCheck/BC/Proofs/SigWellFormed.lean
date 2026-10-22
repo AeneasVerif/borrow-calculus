@@ -506,7 +506,7 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
     refine ⟨le_of_eq hok.len', hwf', fun a ha => Or.inl ?_, fun a ha => ?_⟩
     · simpa [FunDecl.tyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders] using ha
     · have hmem : a ∈ f_d.typeVars := by
-        simp only [TyVarCallable, FunDecl.tyVarCtx, Set.mem_setOf_eq] at ha
+        simp only [TyVarCallable, FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
         rcases ha with ⟨i, hi, -, he⟩ | ⟨i, hi, -, he⟩ | ⟨i, hi, -, he⟩
         · cases he
         · cases he

@@ -276,34 +276,46 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
         Value.Callable D Δ τs[j]) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
-  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {m : Nat}
+  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {m m' : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m C' τs' τ' →
+      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
       Value.Callable D Δ v₀ → Value.Callable D Δ v₁ →
       (hlen : τs.length = τs'.length) →
-      ∀ (L : Finset Lifetime),
+      ∀ (L : Finset Lifetime) (ιf : Lifetime → List Lifetime → Lifetime → List Lifetime),
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
         LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
           (LftVarConstraint.mapFree (Γ.substDead γ) C')) ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
+        (ιf γ βs δ).length = m ∧
+        (∀ ι ∈ ιf γ βs δ, LftLive (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ) ι) ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody ((ιf γ βs δ).map some)
           (LftVarConstraint.mapFree (Γ.substDead γ) C)) ∧
-        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).SatisfiesList
-          (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C))) →
+        (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ).SatisfiesList
+          (LftVarConstraint.openFree ((ιf γ βs δ).map some)
+            (LftVarConstraint.mapFree (Γ.substDead γ) C))) →
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
         ∀ k (hk : k < τs.length),
-        SubtypeDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C'))) ∅
+        SubtypeDTFH D Δ n (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ) ∅
           ((τs'[k].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
-          ((τs[k].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) →
+          ((τs[k].mapOptLifetimes (Γ.substDead γ)).openBody ((ιf γ βs δ).map some))) →
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
-        SubtypeDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C'))) ∅
-          ((τ.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
+        SubtypeDTFH D Δ n (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ) ∅
+          ((τ.mapOptLifetimes (Γ.substDead γ)).openBody ((ιf γ βs δ).map some))
           ((τ'.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) →
       Value.WellFormed D Δ v₁ →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
@@ -480,34 +492,46 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
         Value.Callable D Δ τs[j]) →
       (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {m : Nat}
+  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {m m' : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m C' τs' τ' →
+      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
       Value.Callable D Δ v₀ → Value.Callable D Δ v₁ →
       (hlen : τs.length = τs'.length) →
-      ∀ (L : Finset Lifetime),
+      ∀ (L : Finset Lifetime) (ιf : Lifetime → List Lifetime → Lifetime → List Lifetime),
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
         LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
           (LftVarConstraint.mapFree (Γ.substDead γ) C')) ∧
-        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
+        (ιf γ βs δ).length = m ∧
+        (∀ ι ∈ ιf γ βs δ, LftLive (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ) ι) ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody ((ιf γ βs δ).map some)
           (LftVarConstraint.mapFree (Γ.substDead γ) C)) ∧
-        ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).SatisfiesList
-          (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C))) →
+        (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ).SatisfiesList
+          (LftVarConstraint.openFree ((ιf γ βs δ).map some)
+            (LftVarConstraint.mapFree (Γ.substDead γ) C))) →
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
         ∀ k (hk : k < τs.length),
-        SharedDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C')))
+        SharedDTFH D Δ n (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ)
           ((τs'[k].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
-          ((τs[k].mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) →
+          ((τs[k].mapOptLifetimes (Γ.substDead γ)).openBody ((ιf γ βs δ).map some))) →
       (∀ γ, γ ∉ L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes → ∀ βs,
-        Fresh m βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
-        SharedDTFH D Δ n ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
-          (LftVarConstraint.mapFree (Γ.substDead γ) C')))
-          ((τ.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))
+        Fresh m' βs (L ∪ (Γ.freshBelow γ).lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ δ, δ ∉ L ∪ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          v₀.allLifetimes ∪ v₁.allLifetimes →
+        SharedDTFH D Δ n (((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
+          (LftVarConstraint.mapFree (Γ.substDead γ) C'))).freshBelow δ)
+          ((τ.mapOptLifetimes (Γ.substDead γ)).openBody ((ιf γ βs δ).map some))
           ((τ'.mapOptLifetimes (Γ.substDead γ)).openBody (βs.map some))) →
       Value.WellFormed D Δ v₁ →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
@@ -576,9 +600,10 @@ theorem SubtypeDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcs₀ hw₀ =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => (h k hk).erase)
         hcs₀ hw₀
-  | .fnPtr he₀ he₁ hcs hcs' hlen L hc hs h hw =>
-      .fnPtr he₀ he₁ hcs hcs' hlen L hc (fun γ hγ βs hfr k hk => (hs γ hγ βs hfr k hk).erase)
-        (fun γ hγ βs hfr => (h γ hγ βs hfr).erase) hw
+  | .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs h hw =>
+      .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc
+        (fun γ hγ βs hfr δ hδ k hk => (hs γ hγ βs hfr δ hδ k hk).erase)
+        (fun γ hγ βs hfr δ hδ => (h γ hγ βs hfr δ hδ).erase) hw
 
 theorem SubtypeVDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} : SubtypeVDTFH D Δ n Γ q v w → SubtypeVDTF D Δ Γ q v w
@@ -620,9 +645,10 @@ theorem SharedDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf h hcs₀ hw₀ =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc hcs hwf (fun k hk => (h k hk).erase)
         hcs₀ hw₀
-  | .fnPtr he₀ he₁ hcs hcs' hlen L hc hs h hw =>
-      .fnPtr he₀ he₁ hcs hcs' hlen L hc (fun γ hγ βs hfr k hk => (hs γ hγ βs hfr k hk).erase)
-        (fun γ hγ βs hfr => (h γ hγ βs hfr).erase) hw
+  | .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs h hw =>
+      .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc
+        (fun γ hγ βs hfr δ hδ k hk => (hs γ hγ βs hfr δ hδ k hk).erase)
+        (fun γ hγ βs hfr δ hδ => (h γ hγ βs hfr δ hδ).erase) hw
   | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
   | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.erase
   | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.erase h₁.erase
@@ -745,6 +771,36 @@ theorem fnPtr_collapse_setup {Γ Ξ' : LftCtx} {L S X₀ X₁ Y₀ Y₁ : Finset
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx)))))
     · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))
     · exact Or.inl (Or.inl (Or.inl (Or.inr hx)))
+
+/-- The freshness side conditions of `δ` in the function-pointer case of the collapse: a
+    `δ` fresh for the enlarged cofinite set and the collapsed premise context is fresh for
+    the source premise context and avoids the support of the morphism. -/
+theorem fnPtr_collapse_setupδ {Γ Ξ' : LftCtx} {L S X₀ X₁ Y₀ Y₁ : Finset Lifetime}
+    {γ δ : Lifetime} {βs : List Lifetime} {E₀ : List LftOptConstraint}
+    {C'₁ : List LftVarConstraint}
+    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
+      (LftVarConstraint.mapFree (Ξ'.substDead γ) C'₁)))
+    (hδ : δ ∉ (L ∪ S ∪ Γ.lifetimes ∪ X₀ ∪ X₁) ∪ ((Ξ'.freshBelow γ).extend βs
+      (LftVarConstraint.openFree (βs.map some)
+        (LftVarConstraint.mapFree (Ξ'.substDead γ) C'₁))).lifetimes ∪ Y₀ ∪ Y₁) :
+    δ ∉ L ∪ ((Γ.freshBelow γ).extend βs E₀).lifetimes ∪ X₀ ∪ X₁ ∧ δ ∉ S ∧ δ ∉ Γ.live ∧
+      δ ∉ Ξ'.live ∧ δ ≠ γ ∧ δ ∉ βs := by
+  simp only [Finset.mem_union, not_or] at hδ
+  obtain ⟨⟨⟨⟨⟨⟨⟨hL, hS⟩, hΓ⟩, hX₀⟩, hX₁⟩, hΞ⟩, -⟩, -⟩ := hδ
+  have hΞl : δ ∉ (Ξ'.freshBelow γ).live ∧ δ ∉ βs := by
+    refine ⟨fun hm => hΞ ?_, fun hm => hΞ ?_⟩
+    · exact LftCtx.live_sub_lifetimes _ _ (LftCtx.mem_extend_replaced_live hcl (Or.inl hm))
+    · exact LftCtx.live_sub_lifetimes _ _ (LftCtx.mem_extend_replaced_live hcl (Or.inr hm))
+  have hδγ : δ ≠ γ := fun he => hΞl.1 (by rw [he]; exact Finset.mem_insert_self _ _)
+  have hδΓl : δ ∉ Γ.live := fun hm => hΓ (LftCtx.live_sub_lifetimes Γ δ hm)
+  refine ⟨?_, hS, hδΓl, fun hm => hΞl.1 (Finset.mem_insert_of_mem hm), hδγ, hΞl.2⟩
+  simp only [Finset.mem_union, not_or]
+  refine ⟨⟨⟨hL, fun hm => ?_⟩, hX₀⟩, hX₁⟩
+  rcases LftCtx.mem_extend_live (LftCtx.mem_live_of_mem_lifetimes hm) with hm | hm
+  · rcases Finset.mem_insert.mp hm with hm | hm
+    · exact hδγ hm
+    · exact hδΓl hm
+  · exact hΞl.2 hm
 
 /-- A function pointer after a lifetime substitution, constraints as a `mapFree`. -/
 theorem Value.substLifetimes_fnPtr_mapFree (σ : Lifetime → Lifetime) (k : Nat)
@@ -992,36 +1048,58 @@ theorem SubtypeDTFH.collapse {D : DeclCtx} {Δ : TyVarCtx} :
       have ih := (h k hk').collapse (m := m) (by omega) hσ hΑ
       simp only [e₀, e₁, List.getElem_map]
       exact ih
-  | σ, _, Γ, _, _, _, .fnPtr (m := k) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
-      (τ' := τ') he₀ he₁ hcs hcs' hlen L hc hs hr hw, m + 1, Ξ', _, hnm, hσ, _ => by
+  | σ, _, Γ, _, _, _, .fnPtr (m := k) (m' := k') (C := C) (C' := C') (τs := τs) (τs' := τs')
+      (τ := τ) (τ' := τ') he₀ he₁ hcs hcs' hlen L ιf hc hs hr hw, m + 1, Ξ', _, hnm, hσ, _ => by
       subst he₀ he₁
       obtain ⟨S, hS⟩ := hσ.cofin
       refine .fnPtr (Value.substLifetimes_fnPtr_mapFree σ k C τs τ)
-        (Value.substLifetimes_fnPtr_mapFree σ k C' τs' τ') (hcs.substLifetimesMap σ)
+        (Value.substLifetimes_fnPtr_mapFree σ k' C' τs' τ') (hcs.substLifetimesMap σ)
         (hcs'.substLifetimesMap σ) (by simpa using hlen)
         (L ∪ S ∪ Γ.lifetimes ∪ (Value.fnPtr k C τs τ).allLifetimes ∪
-          (Value.fnPtr k C' τs' τ').allLifetimes)
-        (fun γ hγ βs hfr => ?_) (fun γ hγ βs hfr j hj => ?_) (fun γ hγ βs hfr => ?_)
+          (Value.fnPtr k' C' τs' τ').allLifetimes)
+        (fun γ βs δ => (ιf γ βs δ).map (LftMorph.toFun (LftMorph.nestMap (Option.map σ) Γ Ξ' γ)))
+        (fun γ hγ βs hfr δ hδ => ?_) (fun γ hγ βs hfr δ hδ j hj => ?_)
+        (fun γ hγ βs hfr δ hδ => ?_)
         (by simpa only [Value.substLifetimes_fnPtr_mapFree] using Value.WellFormed.substLifetimes σ hw)
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, -, hCeq, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
-        obtain ⟨hc₁, hc₂, hsat⟩ := hc γ hsrc βs hfrs
-        refine ⟨hcl C' hc₁, hcl C hc₂, fun c hcm => ?_⟩
-        rw [← hCeq] at hcm
-        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hcm
-        exact (hm C').lftLe (hsat c₀ hc₀)
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
+        obtain ⟨hc₁, hιlen, hιlive, hclι, hsat⟩ := hc γ hsrc βs hfrs δ hδs
+        obtain ⟨hl', hcl', hsat'⟩ := LftMorph.fnInst_cond hm hlive (hC C) hιlive hclι hsat
+        exact ⟨hcl C' hc₁, by simp [hιlen], hl', hcl', hsat'⟩
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, hx, -, -⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
         have hj' : j < τs.length := by simpa using hj
-        have ih := (hs γ hsrc βs hfrs j hj').collapse (m := m) (Α' := ∅) (by omega)
-          (hm C') AlphaRetarget.image_empty'
-        rw [hx, hx] at ih
+        have ih := (hs γ hsrc βs hfrs δ hδs j hj').collapse (m := m) (Α' := ∅) (by omega) hm AlphaRetarget.image_empty'
+        rw [hx, Value.substLifetimes_openBody, hx₂] at ih
         simpa only [List.getElem_map] using ih
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, hx, -, -⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
-        have ih := (hr γ hsrc βs hfrs).collapse (m := m) (Α' := ∅) (by omega)
-          (hm C') AlphaRetarget.image_empty'
-        rw [hx, hx] at ih
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
+        have ih := (hr γ hsrc βs hfrs δ hδs).collapse (m := m) (Α' := ∅) (by omega) hm AlphaRetarget.image_empty'
+        rw [hx, Value.substLifetimes_openBody, hx₂] at ih
         exact ih
 
 theorem SubtypeVDTFH.collapse {D : DeclCtx} {Δ : TyVarCtx} :
@@ -1233,34 +1311,58 @@ theorem SharedDTFH.collapse {D : DeclCtx} {Δ : TyVarCtx} :
       have ih := (h k hk').collapse (m := m) (by omega) hσ
       simp only [e₀, e₁, List.getElem_map]
       exact ih
-  | σ, _, Γ, _, _, .fnPtr (m := k) (C := C) (C' := C') (τs := τs) (τs' := τs') (τ := τ)
-      (τ' := τ') he₀ he₁ hcs hcs' hlen L hc hs hr hw, m + 1, Ξ', hnm, hσ => by
+  | σ, _, Γ, _, _, .fnPtr (m := k) (m' := k') (C := C) (C' := C') (τs := τs) (τs' := τs')
+      (τ := τ) (τ' := τ') he₀ he₁ hcs hcs' hlen L ιf hc hs hr hw, m + 1, Ξ', hnm, hσ => by
       subst he₀ he₁
       obtain ⟨S, hS⟩ := hσ.cofin
       refine .fnPtr (Value.substLifetimes_fnPtr_mapFree σ k C τs τ)
-        (Value.substLifetimes_fnPtr_mapFree σ k C' τs' τ') (hcs.substLifetimesMap σ)
+        (Value.substLifetimes_fnPtr_mapFree σ k' C' τs' τ') (hcs.substLifetimesMap σ)
         (hcs'.substLifetimesMap σ) (by simpa using hlen)
         (L ∪ S ∪ Γ.lifetimes ∪ (Value.fnPtr k C τs τ).allLifetimes ∪
-          (Value.fnPtr k C' τs' τ').allLifetimes)
-        (fun γ hγ βs hfr => ?_) (fun γ hγ βs hfr j hj => ?_) (fun γ hγ βs hfr => ?_)
+          (Value.fnPtr k' C' τs' τ').allLifetimes)
+        (fun γ βs δ => (ιf γ βs δ).map (LftMorph.toFun (LftMorph.nestMap (Option.map σ) Γ Ξ' γ)))
+        (fun γ hγ βs hfr δ hδ => ?_) (fun γ hγ βs hfr δ hδ j hj => ?_)
+        (fun γ hγ βs hfr δ hδ => ?_)
         (by simpa only [Value.substLifetimes_fnPtr_mapFree] using Value.WellFormed.substLifetimes σ hw)
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, -, hCeq, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
-        obtain ⟨hc₁, hc₂, hsat⟩ := hc γ hsrc βs hfrs
-        refine ⟨hcl C' hc₁, hcl C hc₂, fun c hcm => ?_⟩
-        rw [← hCeq] at hcm
-        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hcm
-        exact (hm C').lftLe (hsat c₀ hc₀)
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
+        obtain ⟨hc₁, hιlen, hιlive, hclι, hsat⟩ := hc γ hsrc βs hfrs δ hδs
+        obtain ⟨hl', hcl', hsat'⟩ := LftMorph.fnInst_cond hm hlive (hC C) hιlive hclι hsat
+        exact ⟨hcl C' hc₁, by simp [hιlen], hl', hcl', hsat'⟩
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, hx, -, -⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
         have hj' : j < τs.length := by simpa using hj
-        have ih := (hs γ hsrc βs hfrs j hj').collapse (m := m) (by omega) (hm C')
-        rw [hx, hx] at ih
+        have ih := (hs γ hsrc βs hfrs δ hδs j hj').collapse (m := m) (by omega) hm
+        rw [hx, Value.substLifetimes_openBody, hx₂] at ih
         simpa only [List.getElem_map] using ih
       · obtain ⟨hsrc, hfrs, hγS, hγΓ, hγΞ, hβS, hβΓ, hγβ⟩ := fnPtr_collapse_setup hγ hfr
-        obtain ⟨σ₁, hm, hx, -, -⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
-        have ih := (hr γ hsrc βs hfrs).collapse (m := m) (by omega) (hm C')
-        rw [hx, hx] at ih
+        obtain ⟨σ₁, rfl, -, hx, -, hcl⟩ := hσ.fnPtr_stepD hS hγS hγΓ hγΞ hβS hβΓ hγβ
+        obtain ⟨δ₀, hδ₀⟩ := Infinite.exists_notMem_finset (L ∪ ((Γ.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
+          (Value.fnPtr k C τs τ).allLifetimes ∪ (Value.fnPtr k' C' τs' τ').allLifetimes)
+        have hcl₀ := (hc γ hsrc βs hfrs δ₀ hδ₀).1
+        obtain ⟨hδs, hδS, hδΓ, hδΞ, hδγ, hδβ⟩ := fnPtr_collapse_setupδ (hcl C' hcl₀) hδ
+        obtain ⟨hm, hlive⟩ :=
+          hσ.fnPtr_instD hS hγS hγΓ hγΞ hβS hβΓ hγβ hδS hδΓ hδΞ hδγ hδβ hcl₀
+        obtain ⟨hx₂, hC⟩ := hσ.nestMap_substLifetimes (hS γ hγS) hγΓ
+        have ih := (hr γ hsrc βs hfrs δ hδs).collapse (m := m) (by omega) hm
+        rw [hx, Value.substLifetimes_openBody, hx₂] at ih
         exact ih
   | σ, _, _, _, _, .symbolicElim he₀ he₁, _ + 1, _, _, _ => by
       subst he₀ he₁

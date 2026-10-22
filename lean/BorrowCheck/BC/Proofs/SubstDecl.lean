@@ -3657,12 +3657,14 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro Γ Γ_fb _ v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ ihargs ihret
+      intro Γ Γ_fb _ _ v₀ v₁ γ _ n _ C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ _
+        _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       rw [← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₀,
         ← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₁, hv₀, hv₁]
-      have hop := fun (v : Value) => Value.ArityOk.openLft_iff (D := D) (βs.map some) v 0
+      have hop := fun (l : List (Option Lifetime)) (v : Value) =>
+        Value.ArityOk.openLft_iff (D := D) l v 0
       simp only [Value.ArityOk]
       refine and_congr (Values.ArityOk.congr hlen fun i hi => ?_) ?_
       · have := ihargs i hi
@@ -3851,12 +3853,14 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case fStruct => intros; subst_vars; trivial
   case fBot => intros; subst_vars; trivial
   case fnPtr =>
-      intro Γ Γ_fb _ _ v₀ v₁ γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ ihargs ihret
+      intro Γ Γ_fb _ _ _ v₀ v₁ γ _ n _ C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ _
+        _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       rw [← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₀,
         ← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₁, hv₀, hv₁]
-      have hop := fun (v : Value) => Value.ArityOk.openLft_iff (D := D) (βs.map some) v 0
+      have hop := fun (l : List (Option Lifetime)) (v : Value) =>
+        Value.ArityOk.openLft_iff (D := D) l v 0
       simp only [Value.ArityOk]
       refine and_congr (Values.ArityOk.congr hlen fun i hi => ?_) ?_
       · have := ihargs i hi
@@ -4265,28 +4269,30 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ Γ_fb _ τ_fn τ'_fn γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' _ hC _ _ _ ihargs ihret
+      intro _ Γ_fb _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC'
+        _ _ _ hιlen _ hC _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       simp only [Value.Closed]
       rw [← Value.closedIn_mapOptLifetimes_iff _ τ_fn, ← Value.closedIn_mapOptLifetimes_iff _ τ'_fn,
         hv₀, hv₁]
       have hγ := hfr.1
-      have hCn := LftVarConstraint.closedIn_of_openBody hγ hC
+      have hCn := LftVarConstraint.closedIn_of_openBody hιlen hC
       have hCn' := LftVarConstraint.closedIn_of_openBody hγ hC'
-      have hargs : Values.ClosedIn [n] τs ↔ Values.ClosedIn [n] τs' := by
+      have hargs : Values.ClosedIn [n] τs ↔ Values.ClosedIn [n'] τs' := by
         rw [Values.LC_iff, Values.LC_iff]
         constructor
         · intro hw w hw'
           obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
           exact (Value.closedIn_iff_openBody hγ _).mpr ((ihargs i (by omega)).mpr
-            ((Value.closedIn_iff_openBody hγ _).mp (hw _ (List.getElem_mem (by omega)))))
+            ((Value.closedIn_iff_openBody hιlen _).mp (hw _ (List.getElem_mem (by omega)))))
         · intro hw w hw'
           obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (Value.closedIn_iff_openBody hγ _).mpr ((ihargs i hi).mp
+          exact (Value.closedIn_iff_openBody hιlen _).mpr ((ihargs i hi).mp
             ((Value.closedIn_iff_openBody hγ _).mp (hw _ (List.getElem_mem (by omega)))))
-      have hret : τ.ClosedIn [n] ↔ τ'.ClosedIn [n] :=
-        (Value.closedIn_iff_openBody hγ _).trans (ihret.trans (Value.closedIn_iff_openBody hγ _).symm)
+      have hret : τ.ClosedIn [n] ↔ τ'.ClosedIn [n'] :=
+        (Value.closedIn_iff_openBody hιlen _).trans
+          (ihret.trans (Value.closedIn_iff_openBody hγ _).symm)
       simp only [Value.ClosedIn]
       exact ⟨fun h => ⟨hCn', hargs.mp h.2.1, hret.mp h.2.2⟩,
         fun h => ⟨hCn, hargs.mpr h.2.1, hret.mpr h.2.2⟩⟩
@@ -4442,28 +4448,30 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
   case fStruct => intros; subst_vars; trivial
   case fBot => intros; subst_vars; trivial
   case fnPtr =>
-      intro _ Γ_fb _ _ τ_fn τ'_fn γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' _ hC _ _ _ ihargs ihret
+      intro _ Γ_fb _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr
+        hC' _ _ _ hιlen _ hC _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       simp only [Value.Closed]
       rw [← Value.closedIn_mapOptLifetimes_iff _ τ_fn, ← Value.closedIn_mapOptLifetimes_iff _ τ'_fn,
         hv₀, hv₁]
       have hγ := hfr.1
-      have hCn := LftVarConstraint.closedIn_of_openBody hγ hC
+      have hCn := LftVarConstraint.closedIn_of_openBody hιlen hC
       have hCn' := LftVarConstraint.closedIn_of_openBody hγ hC'
-      have hargs : Values.ClosedIn [n] τs ↔ Values.ClosedIn [n] τs' := by
+      have hargs : Values.ClosedIn [n] τs ↔ Values.ClosedIn [n'] τs' := by
         rw [Values.LC_iff, Values.LC_iff]
         constructor
         · intro hw w hw'
           obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
           exact (Value.closedIn_iff_openBody hγ _).mpr ((ihargs i (by omega)).mpr
-            ((Value.closedIn_iff_openBody hγ _).mp (hw _ (List.getElem_mem (by omega)))))
+            ((Value.closedIn_iff_openBody hιlen _).mp (hw _ (List.getElem_mem (by omega)))))
         · intro hw w hw'
           obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (Value.closedIn_iff_openBody hγ _).mpr ((ihargs i hi).mp
+          exact (Value.closedIn_iff_openBody hιlen _).mpr ((ihargs i hi).mp
             ((Value.closedIn_iff_openBody hγ _).mp (hw _ (List.getElem_mem (by omega)))))
-      have hret : τ.ClosedIn [n] ↔ τ'.ClosedIn [n] :=
-        (Value.closedIn_iff_openBody hγ _).trans (ihret.trans (Value.closedIn_iff_openBody hγ _).symm)
+      have hret : τ.ClosedIn [n] ↔ τ'.ClosedIn [n'] :=
+        (Value.closedIn_iff_openBody hιlen _).trans
+          (ihret.trans (Value.closedIn_iff_openBody hγ _).symm)
       simp only [Value.ClosedIn]
       exact ⟨fun h => ⟨hCn', hargs.mp h.2.1, hret.mp h.2.2⟩,
         fun h => ⟨hCn, hargs.mpr h.2.1, hret.mpr h.2.2⟩⟩
@@ -4830,27 +4838,28 @@ private theorem wellFormedL_compat_of_mapOptLifetimes {D : DeclCtx} (hD : D.Well
 
 /-- The function-pointer step of `subtypeBlock_wellFormedL_compat`. -/
 private theorem fnPtr_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {n : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
-    {βs : List Lifetime} (hβ : βs.length = n) (hlen : τs.length = τs'.length)
-    (hcl : (Value.fnPtr n C τs τ).Closed) (hcl' : (Value.fnPtr n C' τs' τ').Closed)
-    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {βs ιs : List Lifetime} (hβ : βs.length = n') (hι : ιs.length = n)
+    (hlen : τs.length = τs'.length)
+    (hcl : (Value.fnPtr n C τs τ).Closed) (hcl' : (Value.fnPtr n' C' τs' τ').Closed)
+    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C))
     (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
     (ihargs : ∀ k (hk : k < τs.length),
       ((τs'[k].openBody (βs.map some)).WellFormedL D Δ ↔
-        (τs[k].openBody (βs.map some)).WellFormedL D Δ) ∧
+        (τs[k].openBody (ιs.map some)).WellFormedL D Δ) ∧
       ((τs'[k].openBody (βs.map some)).WellFormedL D Δ →
-        Compat D (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))))
-    (ihret : ((τ.openBody (βs.map some)).WellFormedL D Δ ↔
+        Compat D (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))))
+    (ihret : ((τ.openBody (ιs.map some)).WellFormedL D Δ ↔
         (τ'.openBody (βs.map some)).WellFormedL D Δ) ∧
-      ((τ.openBody (βs.map some)).WellFormedL D Δ →
-        Compat D (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)))) :
-    ((Value.fnPtr n C τs τ).WellFormedL D Δ ↔ (Value.fnPtr n C' τs' τ').WellFormedL D Δ) ∧
+      ((τ.openBody (ιs.map some)).WellFormedL D Δ →
+        Compat D (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)))) :
+    ((Value.fnPtr n C τs τ).WellFormedL D Δ ↔ (Value.fnPtr n' C' τs' τ').WellFormedL D Δ) ∧
       ((Value.fnPtr n C τs τ).WellFormedL D Δ →
-        Compat D (Value.fnPtr n C τs τ) (Value.fnPtr n C' τs' τ')) := by
-  have hCiff : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ↔
+        Compat D (Value.fnPtr n C τs τ) (Value.fnPtr n' C' τs' τ')) := by
+  have hCiff : LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) ↔
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') :=
     ⟨fun _ => hC', fun _ => hC⟩
-  have hargs : (∀ v ∈ τs, (v.openBody (βs.map some)).WellFormedL D Δ) ↔
+  have hargs : (∀ v ∈ τs, (v.openBody (ιs.map some)).WellFormedL D Δ) ↔
       ∀ v ∈ τs', (v.openBody (βs.map some)).WellFormedL D Δ := by
     constructor
     · intro h w hw
@@ -4859,10 +4868,10 @@ private theorem fnPtr_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ :
     · intro h w hw
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
       exact (ihargs i hi).1.mp (h _ (List.getElem_mem (by omega)))
-  rw [Value.WellFormedL.fnPtr_iff_at hD βs hβ hcl, Value.WellFormedL.fnPtr_iff_at hD βs hβ hcl']
+  rw [Value.WellFormedL.fnPtr_iff_at hD ιs hι hcl, Value.WellFormedL.fnPtr_iff_at hD βs hβ hcl']
   refine ⟨and_congr hCiff (and_congr hargs ihret.1), ?_⟩
   rintro ⟨hC₀, hτs, hτ⟩
-  refine .fnPtr rfl rfl hβ hβ hlen hC₀ hC' (fun k hk => ?_) (ihret.2 hτ)
+  refine .fnPtr rfl rfl hι hβ hlen hC₀ hC' (fun k hk => ?_) (ihret.2 hτ)
   have hw' := (ihargs k hk).1.mpr (hτs _ (List.getElem_mem hk))
   exact ((ihargs k hk).2 hw').symm
 
@@ -5203,23 +5212,24 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       exact ⟨ih.1.symm, fun hw => (ih.2 (ih.1.mpr hw)).symm⟩
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro Γ Γ_fb _ τ_fn τ'_fn γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
-        hc₀ hc₁
+      intro Γ Γ_fb _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ'
+        _ _ hιlen _ hC hsat _ _ ihargs ihret hc₀ hc₁
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       refine wellFormedL_compat_of_mapOptLifetimes (g := Γ.substDead γ) hD hc₀ hc₁ ?_
       have hm₀ : (Value.fnPtr n C τs τ).Closed := hv₀ ▸ Value.LC_mapOptLifetimes _ _ hc₀
-      have hm₁ : (Value.fnPtr n C' τs' τ').Closed := hv₁ ▸ Value.LC_mapOptLifetimes _ _ hc₁
+      have hm₁ : (Value.fnPtr n' C' τs' τ').Closed := hv₁ ▸ Value.LC_mapOptLifetimes _ _ hc₁
       rw [hv₀, hv₁]
-      have hγl : (βs.map some).length = n := by simp [hfr.1]
+      have hγl : (βs.map some).length = n' := by simp [hfr.1]
+      have hιl : (ιs.map some).length = n := by simp [hιlen]
       have hc₀' := hm₀
       have hc₁' := hm₁
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc₀' hc₁'
       have ihargs := fun k (hk : k < τs.length) => ihargs k hk
         (Value.LC_openLft hγl _ [] (hc₁'.2.1 _ (List.getElem_mem (by omega))))
-        (Value.LC_openLft hγl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
-      have ihret := ihret (Value.LC_openLft hγl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
-      exact fnPtr_wellFormedL_compat hD hfr.1 hlen hm₀ hm₁ hC hC' ihargs ihret
+        (Value.LC_openLft hιl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
+      have ihret := ihret (Value.LC_openLft hιl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
+      exact fnPtr_wellFormedL_compat hD hfr.1 hιlen hlen hm₀ hm₁ hC hC' ihargs ihret
   case literalValue =>
       intros; rename_i he₀ he₁ hc₀ hc₁
       have hc : Compat D _ _ := .literalValue he₀ he₁
@@ -5521,23 +5531,24 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
   case fBot => intros; subst_vars; trivial
   case fFnPtr => intros; subst_vars; trivial
   case fnPtr =>
-      intro Γ Γ_fb _ _ τ_fn τ'_fn γ n C C' τs τs' τ τ' βs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
-        hc₀ hc₁
+      intro Γ Γ_fb _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ'
+        _ _ hιlen _ hC hsat _ _ ihargs ihret hc₀ hc₁
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       refine wellFormedL_compat_of_mapOptLifetimes (g := Γ.substDead γ) hD hc₀ hc₁ ?_
       have hm₀ : (Value.fnPtr n C τs τ).Closed := hv₀ ▸ Value.LC_mapOptLifetimes _ _ hc₀
-      have hm₁ : (Value.fnPtr n C' τs' τ').Closed := hv₁ ▸ Value.LC_mapOptLifetimes _ _ hc₁
+      have hm₁ : (Value.fnPtr n' C' τs' τ').Closed := hv₁ ▸ Value.LC_mapOptLifetimes _ _ hc₁
       rw [hv₀, hv₁]
-      have hγl : (βs.map some).length = n := by simp [hfr.1]
+      have hγl : (βs.map some).length = n' := by simp [hfr.1]
+      have hιl : (ιs.map some).length = n := by simp [hιlen]
       have hc₀' := hm₀
       have hc₁' := hm₁
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc₀' hc₁'
       have ihargs := fun k (hk : k < τs.length) => ihargs k hk
         (Value.LC_openLft hγl _ [] (hc₁'.2.1 _ (List.getElem_mem (by omega))))
-        (Value.LC_openLft hγl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
-      have ihret := ihret (Value.LC_openLft hγl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
-      exact fnPtr_wellFormedL_compat hD hfr.1 hlen hm₀ hm₁ hC hC' ihargs ihret
+        (Value.LC_openLft hιl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
+      have ihret := ihret (Value.LC_openLft hιl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
+      exact fnPtr_wellFormedL_compat hD hfr.1 hιlen hlen hm₀ hm₁ hC hC' ihargs ihret
 /-- **Shared subtyping preserves well-formedness, and a shared-subtyping
 derivation between well-formed values is a compatibility** (closed world).
 

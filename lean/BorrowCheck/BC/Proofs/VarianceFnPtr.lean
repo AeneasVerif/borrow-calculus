@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Proofs.WeakenExcept
+public import BorrowCheck.BC.Proofs.FnPtrSame
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
 public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.VarianceRename
@@ -893,7 +893,7 @@ theorem SharedSubtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) :=
   fnPtr_substDecl_core (SharedSubtype D Δ)
     (fun hγ h₀ h₁ hlen hβ hcl' hcl hsat hargs hret =>
-      .fnPtr hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
+      .fnPtr_same hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
         (fun k hk => hargs k hk (hlen ▸ hk)) hret)
     hcs hct hS hne L hprem
 
@@ -921,7 +921,7 @@ theorem Subtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) :=
   fnPtr_substDecl_core (fun X a b => Subtype D Δ X ∅ a b)
     (fun hγ h₀ h₁ hlen hβ hcl' hcl hsat hargs hret =>
-      .fnPtr hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
+      .fnPtr_same hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
         (fun k hk => hargs k hk (hlen ▸ hk)) hret)
     hcs hct hS hne L hprem
 

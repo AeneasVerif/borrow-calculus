@@ -159,18 +159,20 @@ private theorem SubtypeDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)))
         hcN
         hwN
-  | .fnPtr he₀ he₁ hcs hcs' hlen L hc hs h hwN, hw₀, hw₁, hc₀, hc₁ => by
+  | .fnPtr he₀ he₁ hcs hcs' hlen L ιf hc hs h hwN, hw₀, hw₁, hc₀, hc₁ => by
       subst he₀; subst he₁
-      refine .fnPtr rfl rfl hcs hcs' hlen L hc (fun γ hγ βs hfr k hk => ?_) (fun γ hγ βs hfr => ?_)
-        hwN
-      · obtain ⟨h₀, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+      refine .fnPtr rfl rfl hcs hcs' hlen L ιf hc (fun γ hγ βs hfr δ hδ k hk => ?_)
+        (fun γ hγ βs hfr δ hδ => ?_) hwN
+      · have hιlen := (hc γ hγ βs hfr δ hδ).2.1
+        obtain ⟨h₀, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hιlen
         obtain ⟨h₁, -⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
-        exact (hs γ hγ βs hfr k hk).toSharedH hD (h₁ _ (List.getElem_mem _)).2
+        exact (hs γ hγ βs hfr δ hδ k hk).toSharedH hD (h₁ _ (List.getElem_mem _)).2
           (h₀ _ (List.getElem_mem hk)).2 (h₁ _ (List.getElem_mem _)).1
           (h₀ _ (List.getElem_mem hk)).1
-      · obtain ⟨-, h₀⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hfr.1
+      · have hιlen := (hc γ hγ βs hfr δ hδ).2.1
+        obtain ⟨-, h₀⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₀ hw₀ hιlen
         obtain ⟨-, h₁⟩ := Value.fnPtr_mapOpt_open_wf hD (Γ.substDead γ) hc₁ hw₁ hfr.1
-        exact (h γ hγ βs hfr).toSharedH hD h₀.2 h₁.2 h₀.1 h₁.1
+        exact (h γ hγ βs hfr δ hδ).toSharedH hD h₀.2 h₁.2 h₀.1 h₁.1
 
 private theorem SubtypeVDTFH.toSharedH {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {n : Nat}
     {Γ : LftCtx} {q : Variance} {τ τ' : Value}
@@ -302,10 +304,10 @@ private theorem SubtypeDTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (_hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+    (_hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
       τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by
@@ -440,11 +442,11 @@ private theorem SharedDTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (_hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+    (_hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
       τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by

@@ -167,7 +167,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} [CoreRD D] {Δ : Ty
   case fIfThenElse => intros; intros; trivial
   case fFnPtr => intros; intros; trivial
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
       intros; intros
       obtain ⟨_, _, _, h⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
       exact .fnPtr h

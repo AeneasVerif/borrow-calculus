@@ -240,5 +240,3 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
   ),
   caption: [Operand evaluation rules],
 ) <fig-operand-eval>
-
-#todo[do we really need all lifetime parameters to be live? I think validity is enough.]
