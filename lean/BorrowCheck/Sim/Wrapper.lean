@@ -101,8 +101,7 @@ theorem wrapper_pl_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     fuel, or returns after writing a `u32` literal into `x`. -/
 theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     {x_input : String} (hD : D.WellFormed)
-    (hbchk : ∀ g g_d, D.HasFunDecl g g_d →
-      ∀ hwf : g_d.WellFormed D, g_d.BorrowChecks D hwf)
+    (hbchk : D.BorrowChecks)
     (hf : D.HasFunDecl f f_d) (hlft : f_d.lifetimes = []) (hty : f_d.typeVars = [])
     (hin : f_d.inputs = [(x_input, .lit .u32)]) (hout : f_d.output = .lit .u32)
     (v_u32 : UInt32) (n : Nat) :

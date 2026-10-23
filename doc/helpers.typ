@@ -1011,6 +1011,7 @@
 
 /// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d
 #let jborrowchecks(dctx, fd) = $#dctx tack.r #fd$
+#let jdeclsborrowcheck(dctx) = $tack.r #dctx$
 
 /// The reserved name of the output variable of a function
 #let xout = kw("@out")

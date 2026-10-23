@@ -316,6 +316,13 @@ def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl)
           Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
         Γ'.Le (f_d.lftCtx hwf.validLftCtx)
 
+/-- `⊢ 𝒟`: every function declaration of `𝒟` borrow-checks. The quantification
+    over `hwf` is a Lean-only artefact: `𝒟 ⊢ f_d` is only stated for
+    well-formed declarations, whose well-formedness supplies its contexts. -/
+@[typst "jdeclsborrowcheck" [true] false]
+def DeclCtx.BorrowChecks (D : DeclCtx) : Prop :=
+  ∀ f f_d, D.HasFunDecl f f_d → ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf
+
 /-! ### DocGen annotations -/
 attribute [docRule "Assign"] EvalStmt.assign
 attribute [docRule "Abort"] EvalStmt.abort

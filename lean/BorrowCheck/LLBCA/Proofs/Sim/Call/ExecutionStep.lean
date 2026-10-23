@@ -465,8 +465,7 @@ private theorem callableAt_of_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem call_frozen_induction_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
+    (hbchk : D.BorrowChecks) :
     CallFrozenInductionStep D Δ Γ₀ := by
   intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
   cases n with

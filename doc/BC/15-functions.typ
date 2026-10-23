@@ -175,3 +175,9 @@ variables should be forgettable); the
 output variable holds a value of the declared output type; and the final lifetime
 context is subsumed by the signature context (@sec-lft-ctx-le) (borrow-checking the call
 does not require more constraints than what is declared in the signature).
+
+We state that a declaration context borrow-checks when all its function declarations borrow-check:
+$
+  #jdeclsborrowcheck($cal(D)$) ::=
+    forall f, f_d. thin #dlookup($cal(D)$, $f$) = f_d ==> #jborrowchecks($cal(D)$, $f_d$)
+$

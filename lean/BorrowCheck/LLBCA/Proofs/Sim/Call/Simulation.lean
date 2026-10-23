@@ -14,8 +14,7 @@ callee_sourceTransport; no framed body witness is a premise. -/
 theorem callee_body_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
+    (hbchk : D.BorrowChecks)
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
   source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
 
@@ -26,8 +25,7 @@ theorem call_simulation
     (hs : s = .call p f αs τs ops)
     (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
+    (hbchk : D.BorrowChecks) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
@@ -47,8 +45,7 @@ theorem callPtr_simulation
     {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
     {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
+    (hbchk : D.BorrowChecks) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s

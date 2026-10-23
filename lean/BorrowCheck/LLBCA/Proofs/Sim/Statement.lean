@@ -214,8 +214,7 @@ mutual
 theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : Statement}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
+    (hbchk : D.BorrowChecks)
     (hsymbols : statementSymbols s = ∅) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hinv Out hbc
@@ -520,8 +519,7 @@ decreasing_by
 theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {b : Block}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
+    (hbchk : D.BorrowChecks)
     (hsymbols : blockSymbols b = ∅) :
     BlockSim D Δ Γ n Ω b := by
   intro ν hinj hinv Out hbc
