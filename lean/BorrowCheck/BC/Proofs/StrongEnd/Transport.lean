@@ -1757,7 +1757,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hwb := Value.WellFormedL.mutBorrow_iff.mp hw
       exact .mutBorrow rfl
         (ihsub hwb.2.2 hwb.2.1 (by lcv_close) (by lcv_close) (hctx.kill _) hc hp)
-        (ihcurrent hwb.2.2 (by lcv_close) hctx hc rfl)
+        (ihcurrent hwb.2.2 (by lcv_close) hctx hc rfl).change_alpha_inside
   case fShrBorrow =>
       intros; intros
       rename_i hv hw hlS Ξ _ _ _ hctx hend heq
@@ -1786,8 +1786,9 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       obtain ⟨out, hout, houtInner⟩ :=
         Value.EndLifetimes.shrLoan_inv hend
       rw [hout]
-      refine .shrLoan rfl
-        (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hctx houtInner rfl) ?_
+      have hin := ih (Value.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hctx houtInner rfl
+      rw [Finset.image_insert] at hin
+      refine .shrLoan rfl hin ?_
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hins
       · exact Or.inr (Or.inl (hctx.lftDead hdead))

@@ -968,9 +968,10 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       subst hτ
       have ihsub := ihsub (σ := σ) (hcompat := inferInstance)
       rw [BC.LftCtx.substLifetimesTight_kill σ] at ihsub
-      simp only [Finset.image_empty] at ihsub ihinner
+      simp only [Finset.image_empty] at ihsub
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutBorrow rfl ihsub ihinner
+      exact .mutBorrow rfl ihsub
+        (ihinner (σ := σ) (hcompat := inferInstance)).change_alpha_inside
   case fshrBorrow =>
       intros
       rename_i hτ σ hcompat
@@ -990,6 +991,8 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       intros
       rename_i hτ _ hallow ih σ hcompat
       subst hτ
+      have ih := ih (σ := σ) (hcompat := inferInstance)
+      rw [Finset.image_insert] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
       refine .shrLoan rfl ih ?_
       rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
@@ -1343,9 +1346,9 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       subst hτ
       have hsub' := BC.Subtype.substLifetimes σ hsub
       rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
-      simp only [Finset.image_empty] at hsub' ihinner
+      simp only [Finset.image_empty] at hsub'
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutBorrow rfl hsub' ihinner
+      exact .mutBorrow rfl hsub' ihinner.change_alpha_inside
   case fshrBorrow =>
       intros
       rename_i hτ hcompat
@@ -1365,6 +1368,7 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       intros
       rename_i hτ _ hallow ih hcompat
       subst hτ
+      rw [Finset.image_insert] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
       refine .shrLoan rfl ih ?_
       rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
@@ -1483,7 +1487,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .resLoan rfl
       (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.map_rename_ofOpt] using ht')
-      (by simpa only [Finset.image_empty] using ih)
+      ih.change_alpha_inside
       (by simpa only [BC.Value.substLifetimes, latestFuture_substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftVar.map_rename_ofOpt] using hf')
   case resBorrow =>
@@ -1572,10 +1576,9 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     have hsub' := BC.Subtype.substLifetimes σ hsub
     rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
     rw [← ToBC.substLifetimes σ (v := v_c) rfl] at hsub'
-    simp only [Finset.image_empty] at ih
     simp only [Value.substLifetimes]
     exact .mutBorrow rfl (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.map_rename_ofOpt] using hsub') ih
+        BC.LftVar.map_rename_ofOpt] using hsub') ih.change_alpha_inside
   case deadMutBorrow =>
     intro Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hforget
     subst hv
@@ -1606,7 +1609,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Finset.image_empty] at hsub'
     simp only [Value.substLifetimes]
     exact .cyclicMutBorrow rfl hsub'
-      (BC.Forgettable.substLifetimes σ hforgetC)
+      (BC.Forgettable.substLifetimes σ hforgetC).change_alpha_inside
   case virtualMutLoan =>
     intro Α inside v v_inner β₀ β τ_f τs hv hforget _ ih
     subst hv
@@ -1628,6 +1631,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
        as in the BC-side case. -/
     intro Α inside v v_inner vis ℓ β hv hallow _ ih
     subst hv
+    rw [apply_ite (Finset.image (Option.map σ)), Finset.image_insert] at ih
     simp only [Value.substLifetimes]
     refine .shrLoan rfl (fun hvis => ?_) ih
     rcases hallow hvis with hin | hdead | ⟨γ, hγ, hle⟩

@@ -1781,11 +1781,12 @@ macro_rules
           replace h₀ := hw₀.arityOk
           subst hv
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
-          /- Both premises sit at `∅`, which the renaming fixes. -/
+          /- The subtyping premise sits at `∅`, which the renaming fixes; the
+             inner premise is at `inside = true`, where `Α` is irrelevant. -/
           have hsub := ihsub T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by wf_sub)
           have hfc := ihf T_d αs ρs Γ hΓ (by wf_sub)
-          rw [Finset.image_empty] at hsub hfc
-          exact .mutBorrow rfl hsub hfc
+          rw [Finset.image_empty] at hsub
+          exact .mutBorrow rfl hsub hfc.change_alpha_inside
       case fShrBorrow =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
@@ -1808,7 +1809,9 @@ macro_rules
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
           /- The subsuming loan of the third disjunct is renamed along with the
              index, so `Finset.mem_image_of_mem` names its instantiation. -/
-          exact .shrLoan rfl (ih T_d αs ρs Γ hΓ (by wf_sub)) (hcond.imp id (fun hc => hc.imp
+          have hin := ih T_d αs ρs Γ hΓ (by wf_sub)
+          rw [Finset.image_insert] at hin
+          exact .shrLoan rfl hin (hcond.imp id (fun hc => hc.imp
             (fun hd => hΓ.lft.2 hd)
             (fun ⟨γ, hγ, hle⟩ => ⟨_, Finset.mem_image_of_mem _ hγ, hΓ.lft.1 hle⟩)))
       case fAdt =>

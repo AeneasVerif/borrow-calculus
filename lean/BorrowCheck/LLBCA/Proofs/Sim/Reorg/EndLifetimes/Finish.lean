@@ -2443,7 +2443,8 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           have hk := hctx.kill α
           rw [BC.endLifetime_eq_self' hnone.2.1] at hk
           have hlw := BC.Value.WellFormedL.latestFuture hwf.2.2.2.2.2.1.toL (fun t ht => (hwf.2.2.2.2.2.2 t ht).toL)
-          refine .resLoan rfl ?_ (ih hfc hnone.2.2.2.2 hwf.2.1 (by ww_close) hvv.2.2.2.2.1 hΑempty) ?_
+          refine .resLoan rfl ?_ (ih hfc.change_alpha_inside hnone.2.2.2.2 hwf.2.1 (by ww_close)
+            hvv.2.2.2.2.1 hΑempty).change_alpha_inside ?_
           · exact Subtype.endLifetimesCtx_alphaRecL hD hk hΑempty htype (bcwf hwf.2.1)
               (hc.toBC hnone.2.2.2.2) hp
           · exact Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hfl
@@ -2632,7 +2633,8 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           exact .mutBorrow rfl
             (Subtype.endLifetimesCtx_alphaRecL hD hkill hΑempty hsub
               hwfτc hendc hp)
-            (ih hinner hnone.2.2 hwf.2.2 (by ww_close) hvv.2.2.2.2 hΑempty)
+            (ih hinner.change_alpha_inside hnone.2.2 hwf.2.2 (by ww_close) hvv.2.2.2.2
+              hΑempty).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | deadMutBorrow hsource htarget hp₀ hp hc₀ hc =>
       rename_i α τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c
@@ -2683,8 +2685,8 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           exact .cyclicMutBorrow rfl
             (Subtype.endLifetimesCtx_alphaRec hD hctx hΑempty hsub
               hwf.2.2.1 hc hp)
-            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc
-              hwf.2.2.1 hc)
+            (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑempty hbc.change_alpha_inside
+              hwf.2.2.1 hc).change_alpha_inside
       | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
@@ -2732,7 +2734,19 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       cases hforget with
       | shrLoan hv hguard hinner' =>
           cases hv
-          refine .shrLoan rfl (fun hvis => ?_) (ih hinner' hnone.2 hwf (by ww_close) hvv.2 hΑ)
+          have hΑ' : ∀ b ∈ (if vis = true then insert α Α else Α),
+              BC.LftCtx.endLft Ξ b = b := by
+            intro b hb
+            by_cases hvt : vis = true
+            case pos =>
+              rw [if_pos hvt] at hb
+              rcases Finset.mem_insert.mp hb with rfl | hb
+              case inl => exact BC.endLifetime_eq_self' hnone.1
+              case inr => exact hΑ b hb
+            case neg =>
+              rw [if_neg hvt] at hb
+              exact hΑ b hb
+          refine .shrLoan rfl (fun hvis => ?_) (ih hinner' hnone.2 hwf (by ww_close) hvv.2 hΑ')
           rcases hguard hvis with hin | hdead | ⟨γ, hγ, hle⟩
           · exact Or.inl hin
           · refine Or.inr (Or.inl ?_)

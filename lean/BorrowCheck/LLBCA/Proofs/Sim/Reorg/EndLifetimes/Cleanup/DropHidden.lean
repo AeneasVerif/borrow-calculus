@@ -494,7 +494,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       | shrLoan hv hguard hinner =>
           cases hv
           simpa only [Value.dropDeadHidden]
-            using Forgettable.dropDeadHidden w hinner
+            using Forgettable.dropDeadHidden w (hinner.of_shrLoan_alpha (fun h => nomatch h))
       | _ => simp only [reduceCtorEq] at *
   | .shrLoan false _ (some _) w, Α, inside, h => by
       cases h with

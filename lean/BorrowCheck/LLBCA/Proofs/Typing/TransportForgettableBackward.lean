@@ -149,7 +149,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst hl
               exact .cyclicMutBorrow rfl
                 (hsub.mono (BC.Ctx.Le.kill_dead hwf.2.1))
-                hinner.of_empty_alpha
+                hinner.change_alpha_inside
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
@@ -220,16 +220,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain ⟨hl, rfl⟩ := BC.Value.shrLoan.inj he
                   simp only [BC.LftVar.monadLift_inj] at hl
                   subst hl
-                  refine .shrLoan rfl (fun _ => hdead)
-                    (Forgettable.change_alpha (Α := insert α Α) ?_ ?_)
-                  · exact ih (sizeOf inner) (by
-                      simp only [Value.shrLoan.sizeOf_spec] at hsize
-                      omega) hwf.2 hval.2 rfl
-                      (hinner.mono_alpha (Finset.subset_insert _ _)) rfl
-                  · intro β hβ
-                    rcases Finset.mem_insert.mp hβ with rfl | hβ
-                    · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
-                    · exact Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
+                  refine .shrLoan rfl (fun _ => hdead) ?_
+                  rw [if_pos rfl]
+                  exact ih (sizeOf inner) (by
+                    simp only [Value.shrLoan.sizeOf_spec] at hsize
+                    omega) hwf.2 hval.2 rfl hinner rfl
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | bot | adt | struct | cons => contradiction
               case resLoan | resBorrow => contradiction
@@ -248,7 +243,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     exact .mutLoan rfl hforget (Or.inr (hwf.2.2.2.2.2.2.2.2.1 rfl))
                 | true => simpa only [Value.toBC] using hforget
               exact .resLoan rfl
-                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf hfuture
+                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf.change_alpha_inside hfuture
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with

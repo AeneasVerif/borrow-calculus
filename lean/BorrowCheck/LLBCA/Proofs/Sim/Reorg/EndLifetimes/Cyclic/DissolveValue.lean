@@ -462,8 +462,7 @@ theorem Value.Frozen.dissolveAbsent {Γ : LftCtx} {ℓ₀ : LoanId} {v : Value}
 
 /-- The index side condition of the *forgettable* half, the exact analogue of
     `ForgetSide` (`Preserve.lean`): forgettability carries its own index, which
-    the well-formedness index does not track — `Forgettable-SharedLoan` keeps
-    `Α` and discharges the loan against it, rather than growing it.
+    the well-formedness index does not track.
 
     The three disjuncts are the three ways the restored value's forgettability
     can be obtained at the ambient forgettability index: `inside = true` makes
@@ -471,7 +470,8 @@ theorem Value.Frozen.dissolveAbsent {Γ : LftCtx} {ℓ₀ : LoanId} {v : Value}
     `Α_l` is subsumed by `Α`, which is `Value.WellFormed.change_alpha`'s
     premise. The forgettable descent preserves it: `Forgettable-MutableBorrow`
     and `Forgettable-Box` move the index to `inside = true`;
-    every other recursive value premise keeps `(Α, inside)`. -/
+    `Forgettable-SharedLoan` only enlarges `Α`; every other recursive value
+    premise keeps `(Α, inside)`. -/
 def Value.DissolveSide (Γ : LftCtx) (ℓ₀ : LoanId) (Α_l Α : BC.LftSet)
     (inside : Bool) (v : Value) : Prop :=
   inside = true ∨ Value.DissolveAbsent ℓ₀ v ∨
@@ -488,9 +488,9 @@ theorem Value.DissolveSide.of_absent {Γ : LftCtx} {ℓ₀ : LoanId}
     Value.DissolveSide Γ ℓ₀ Α_l Α inside v :=
   Or.inr (Or.inl h)
 
-/-- Descent through a wrapper: the forgettable rules never change the index
-    except by setting `inside`, so only the absence disjunct has to be
-    transported, and it transports along the read that reaches the child. -/
+/-- Descent through a wrapper that keeps the forgettability index: only the
+    absence disjunct has to be transported, and it transports along the read
+    that reaches the child. -/
 theorem Value.DissolveSide.step {Γ : LftCtx} {ℓ₀ : LoanId}
     {Α_l Α : BC.LftSet} {inside : Bool} {v w : Value}
     (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside v)
@@ -503,6 +503,17 @@ theorem Value.DissolveSide.step {Γ : LftCtx} {ℓ₀ : LoanId}
     obtain ⟨Q', hread'⟩ := hstep Q _ hread
     exact h hread'
   · exact Or.inr (Or.inr h)
+
+/-- Enlarging the forgettability index, as `Forgettable-SharedLoan` does. -/
+theorem Value.DissolveSide.mono_alpha {Γ : LftCtx} {ℓ₀ : LoanId}
+    {Α_l Α Α' : BC.LftSet} {inside : Bool} {v : Value}
+    (h : Value.DissolveSide Γ ℓ₀ Α_l Α inside v) (hsub : Α ⊆ Α') :
+    Value.DissolveSide Γ ℓ₀ Α_l Α' inside v := by
+  rcases h with h | h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (fun β hβ =>
+      (h β hβ).imp_right (fun ⟨γ, hγ, hle⟩ => ⟨γ, hsub hγ, hle⟩)))
 
 /-! ## 4 — the rewriting preserves frozenness
 
@@ -1080,13 +1091,17 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       subst hv
       simp only [Value.dissolveAt]
       refine .shrLoan rfl hallow ?_
+      have hsubΑ : Α ⊆ (if vis = true then insert β Α else Α) := by
+        split
+        case isTrue => exact Finset.subset_insert _ _
+        case isFalse => exact Finset.Subset.refl _
       exact ihf (sizeOf inner)
         (by
           simp only [Value.shrLoan.sizeOf_spec] at hsize
           omega)
         hwf.2
         (fun hread => hunique (.shrLoan rfl rfl hread))
-        (hside.step (fun _ _ hread => ⟨_, .shrLoan rfl rfl hread⟩))
+        ((hside.step (fun _ _ hread => ⟨_, .shrLoan rfl rfl hread⟩)).mono_alpha hsubΑ)
         rfl hinner hval.2
   | shrBorrow hv =>
       subst hv

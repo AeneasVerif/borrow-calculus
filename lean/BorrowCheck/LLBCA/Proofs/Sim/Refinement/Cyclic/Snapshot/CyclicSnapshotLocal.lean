@@ -266,11 +266,10 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | shrLoan he hi hc =>
           cases he
-          refine .shrLoan rfl ?_ (ih hwd.2 hvd.2 hws hc)
           rcases hvis with rfl | rfl
-          · exact hi
-          · intro h
-            cases h
+          · exact .shrLoan rfl hi (ih hwd.2 hvd.2 hws hc)
+          · exact .shrLoan rfl (fun h => by cases h)
+              (ih hwd.2 hvd.2 hws (hc.of_shrLoan_alpha hi))
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf

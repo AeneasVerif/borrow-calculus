@@ -379,7 +379,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
             · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
         | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 hi⟩
+      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha hd)⟩
   | shrBorrow hv => subst hv; simp only [moveShape]
   | deadShrBorrow hv =>
       rename_i β τ ov

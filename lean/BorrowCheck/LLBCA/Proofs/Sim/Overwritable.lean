@@ -168,7 +168,8 @@ theorem Forgettable.overwritable_of_wellFormed
             have hread : Read (.shrLoan vis ℓ β v_inner) _ v_inner :=
               .shrLoan rfl rfl (.base rfl rfl)
             have hinner := ih (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
-              hwi hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
+              hwi hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread)
+              (hforget.of_shrLoan_alpha hguard)
             exact .shrLoan rfl hno hinner
         | shrBorrow hv =>
             subst hv

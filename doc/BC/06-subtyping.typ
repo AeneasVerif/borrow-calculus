@@ -397,8 +397,8 @@ $
 ) <fig-subtyping-shared>
 
 *Enclosing shared lifetimes and filtering*:
-Subtype-MutableBorrow, Subtype-ReservedBorrow, Subtype-ReservedLoan and
-Subtype-Shared-ReservedLoan use the
+Subtype-MutableBorrow, Subtype-ReservedBorrow, Subtype-ReservedLoan,
+Subtype-Shared-ReservedLoan and Forgettable-MutableBorrow use the
 following to update the set of enclosing shared loan lifetimes:
 $
   #plftfilter($Gamma$, $alpha$, $Alpha$) &::=
@@ -810,28 +810,30 @@ recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-SharedLoan],
-      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha union {beta^?}$, $#kw("inside")$, $tau$)$,
       $#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)
         or (exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tshrl($beta^?$, $tau$)$)$,
     ) $),
 
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
       $#jsubtype($cal(D)$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $emptyset$, $tau_c$, $tau_p$)
-        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$,
+        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$,
           $tau_c$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-    ) $,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],

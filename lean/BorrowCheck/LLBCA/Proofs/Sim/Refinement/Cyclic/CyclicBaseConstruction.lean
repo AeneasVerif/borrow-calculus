@@ -211,7 +211,7 @@ private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {�
       injection he with h₁ h₂ h₃
       rw [BC.LftVar.monadLift_inj] at h₁
       subst h₁ h₂ h₃
-      exact ⟨hs, hf⟩
+      exact ⟨hs, hf.change_alpha_inside⟩
   | ifThenElse he => cases he
   | var he => cases he
   | box he => cases he
@@ -259,7 +259,7 @@ theorem Write.rebase_cyclicBase_forgettable
           | nil =>
               obtain ⟨hsub, hi⟩ := forgettable_mutBorrow_inv hfb
               exact .mutBorrow rfl ((hs.mono (BC.Ctx.Le.kill_self Γ _)).trans hsub)
-                (BC.Forgettable.of_subtype hD htarget.2.2.2.2.2.2.1 hs hi)
+                (BC.Forgettable.of_subtype hD htarget.2.2.2.2.2.2.1 hs hi).change_alpha_inside
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv

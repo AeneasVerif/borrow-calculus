@@ -31,7 +31,7 @@ theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
   | mutBorrow he ht hc =>
     injection he
     subst_free
-    exact ⟨ht, hc⟩
+    exact ⟨ht, hc.change_alpha_inside⟩
   | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
   | symbolic he => cases he
@@ -48,7 +48,7 @@ theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value
   | mutBorrow he ht hc =>
     injection he
     subst_free
-    exact ⟨ht, hc⟩
+    exact ⟨ht, hc.change_alpha_inside⟩
   | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
   | symbolic he => cases he
@@ -57,7 +57,8 @@ theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value
 theorem Subtype.mutBorrow_selfBot {α : Option Lifetime} {p c : Value}
     (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) :=
-  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf) (.refl rfl) nofun
+  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf.change_alpha_inside)
+    (.refl rfl) nofun
 
 theorem Subtype.selfBot_of_subtype {a b : Value}
     (hD : D.WellFormed) (hw : a.WellFormed D Δ)

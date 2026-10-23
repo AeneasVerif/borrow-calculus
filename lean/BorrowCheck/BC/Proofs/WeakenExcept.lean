@@ -929,7 +929,10 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       exact .mutBorrow rfl
         (ihs _ Z (hΓ.kill β) (LftCtx.avoids_kill hΓZ β) (by avoid_sub hzv) (by avoid_sub hzv)
           LftSet.lifetimes_empty)
-        (ihc Γ' Z hΓ hΓZ (by avoid_sub hzv) LftSet.lifetimes_empty)
+        -- the inner premise is at `inside = true`, where `Α` is irrelevant
+        (Forgettable.change_alpha
+          (ihc Γ' Z hΓ hΓZ (by avoid_sub hzv) (LftSet.lifetimes_filterLe hΓZ _ _))
+          (fun _ _ => Or.inl rfl))
   case fShrBorrow => intros; rename_i hv _ _ _ _ _ _; exact .shrBorrow hv
   case fMutLoan =>
       intros; rename_i hv _ hallow ih Γ' Z hΓ hΓZ hzv hzA
@@ -939,7 +942,9 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
   case fShrLoan =>
       intros; rename_i hv _ hallow ih Γ' Z hΓ hΓZ hzv hzA
       subst hv
-      refine .shrLoan rfl (ih Γ' Z hΓ hΓZ (by avoid_sub hzv) hzA) (hallow.imp_right ?_)
+      refine .shrLoan rfl
+        (ih Γ' Z hΓ hΓZ (by avoid_sub hzv) (LftSet.lifetimes_insert hzA (by avoid_lft hzv)))
+        (hallow.imp_right ?_)
       rintro (hdead | ⟨γ, hγ, hle⟩)
       · exact Or.inl (hΓ.lftDead hdead (by avoid_lft hzv))
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle (by avoid_lft hzv)⟩

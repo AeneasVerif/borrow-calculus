@@ -95,7 +95,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hβ
       subst hp
       subst hv
-      exact ⟨hsub, hinner⟩
+      exact ⟨hsub, hinner.change_alpha_inside⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -158,7 +158,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hβ
       subst hp
       subst hc
-      exact ⟨hsub, hbc⟩
+      exact ⟨hsub, hbc.change_alpha_inside⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -254,7 +254,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hvis
       subst hβ
       subst hv
-      exact ⟨hallow, hinner⟩
+      exact ⟨hallow, hinner.of_shrLoan_alpha hallow⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -359,9 +359,8 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Side condition of `Value.EndWritePreserves.forgettable`: the write position
     carries the well-formedness index `Α`, while the forgettability obligation
-    is stated at an index `Α'` that is *not* tied to it — `Forgettable` keeps
-    its index at a visible shared loan where `Value.WellFormed` grows it, so the
-    two genuinely diverge along a path.
+    is stated at an index `Α'` that is *not* tied to it, so the two may diverge
+    along a path.
 
     The three disjuncts are the three ways the divergence is harmless.
     `inside = true` makes the forgettability index inert
@@ -1519,7 +1518,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       intro Α' inside hside hf
       obtain ⟨hsub_cf, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
       refine .mutBorrow rfl
-        ?_ (hpres.forgettable ForgetSide.inside hinner_cf)
+        ?_ (hpres.forgettable ForgetSide.inside hinner_cf).change_alpha_inside
       exact BC.Subtype.trans
         (hsub0.mono (BC.Ctx.Le.kill_self (Γ.killSet Alpha) α))
         hsub_cf
@@ -1556,7 +1555,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           .refl (by simp [Value.toBC]), ?_⟩
       intro Α' inside hside hf
       obtain ⟨hsub_cf, hbc_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
-      exact .cyclicMutBorrow rfl hsub_cf hbc_cf
+      exact .cyclicMutBorrow rfl hsub_cf hbc_cf.change_alpha_inside
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -1688,14 +1687,19 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) Α' inside (.shrLoan vis ℓ α out) := by
         intro Α' inside hside hf
         obtain ⟨hallow_cf, hinner_cf⟩ := Forgettable.shrLoan_inv hf
-        refine .shrLoan rfl hallow_cf (hpres.forgettable ?_ hinner_cf)
+        refine .shrLoan rfl hallow_cf ?_
         cases vis with
         | false =>
-            simpa only [Bool.false_eq_true, if_false] using
-              hside.descend (fun h => h.2)
+            exact hpres.forgettable
+              (by simpa only [Bool.false_eq_true, if_false] using
+                hside.descend (fun h => h.2)) hinner_cf
         | true =>
-            simpa only [if_true] using
-              hside.descend_insert (fun h => h.2) (hallow_cf rfl)
+            have hout := hpres.forgettable
+              (by simpa only [if_true] using
+                hside.descend_insert (fun h => h.2) (hallow_cf rfl)) hinner_cf
+            rw [if_pos rfl]
+            exact hout.change_alpha
+              (fun b hb => Or.inr (Or.inr ⟨b, Finset.mem_insert_of_mem hb, BC.LftLe.refl rfl⟩))
       cases vis with
       | false =>
           simp only [Bool.false_eq_true, if_false] at hpres

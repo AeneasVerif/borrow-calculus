@@ -69,7 +69,10 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | mutBorrow hv hs hc => cases hv; exact ih (henv.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hc
+      | mutBorrow hv hs hc =>
+          cases hv
+          exact ih (henv.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+            hc.change_alpha_inside
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -83,7 +86,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hv
           have hvc := (hval.read henv).2.2.2.2.2.2
           have hbc := BC.Forgettable.of_subtypeRecCS hwf.declsWf hlocal.2.2.2.1.toBC
-            hlocal.2.2.2.1.toBC_closed hlocal.2.2.1 hc
+            hlocal.2.2.2.1.toBC_closed hlocal.2.2.1 hc.change_alpha_inside
           exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
             (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 hvc rfl hbc)
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
@@ -112,7 +115,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | shrLoan hv ha hc => cases hv; exact ih (henv.append (.shrLoan rfl rfl (.base rfl rfl))) hc
+      | shrLoan hv ha hc =>
+          cases hv
+          exact ih (henv.append (.shrLoan rfl rfl (.base rfl rfl))) hc.change_alpha_inside
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -121,7 +126,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       cases hf with
       | ifThenElse hv => cases hv
-      | resLoan hv ht hc hl => cases hv; exact ih (henv.append (.resLoan rfl rfl (.base rfl rfl))) hc
+      | resLoan hv ht hc hl =>
+          cases hv
+          exact ih (henv.append (.resLoan rfl rfl (.base rfl rfl))) hc.change_alpha_inside
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv

@@ -1,12 +1,9 @@
 #import "../helpers.typ": *
 = Grammar
 
-We use the terms _value_ and _type_ interchangeably.
-Consequently, we use both $tau$ and $v$ as notations for types.
-
 *Types:*
 $
-  tau, v ::=& &"               "& "types" \
+  tau ::=& &"               "& "types" \
     & tau_"lit" && "literal types (including singletons)" \
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
@@ -15,7 +12,7 @@ $
     & #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] && "ADT" \
-    & #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT constructor application" \
+    & #tcons($Tau$, $n$, $#ov($tau_"layout"$)$, $#ov($tau_"field"$)$) && "ADT constructor application" \
     & #tmutl($alpha^?$, $tau$) && "mutable loan" \
     & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \

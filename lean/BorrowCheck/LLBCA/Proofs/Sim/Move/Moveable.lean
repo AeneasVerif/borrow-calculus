@@ -327,8 +327,16 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
                   · simp at hγ
               | false => simp at hγ
+            have hinner' : Forgettable D Δ Γ ∅ false v_inner := by
+              refine hinner.retarget_alpha (fun γ hγ => Or.inl ?_)
+              cases vis with
+              | true =>
+                  rcases Finset.mem_insert.mp hγ with rfl | hγ
+                  · exact hdead
+                  · simp at hγ
+              | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
-              ih (by omega) hwfInner hal.2 hinner⟩
+              ih (by omega) hwfInner hal.2 hinner'⟩
         | adt hv _ _ _ _ _ _ hfields =>
             subst hv
             simp only [Value.StructMoveable]

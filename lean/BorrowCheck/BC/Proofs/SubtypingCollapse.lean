@@ -774,9 +774,10 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       subst hτ
       have ihsub := ihsub (σ := σ) (hσ := ⟨hσ.out.kill _⟩)
       have ihinner := ihinner (σ := σ) (Ξ' := Ξ') (hσ := hσ)
-      simp only [Finset.image_empty] at ihsub ihinner
+      simp only [Finset.image_empty] at ihsub
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutBorrow rfl ihsub ihinner
+      -- the inner premise is at `inside = true`, where `Α` is irrelevant
+      exact .mutBorrow rfl ihsub (Forgettable.change_alpha ihinner (fun _ _ => Or.inl rfl))
   case fshrBorrow =>
       intros
       rename_i hτ σ Ξ' hσ
@@ -797,6 +798,8 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       rename_i hτ _ hallow ih σ Ξ' hσ
       subst hτ
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
+      have ih := ih (σ := σ) (Ξ' := Ξ') (hσ := hσ)
+      simp only [Finset.image_insert] at ih
       refine .shrLoan rfl ih ?_
       rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hin

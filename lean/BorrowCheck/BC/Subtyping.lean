@@ -541,7 +541,7 @@ inductive Forgettable :
       {β : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow β τ_p τ_c →
       SubtypeM D Δ (Γ.kill β) ∅ .regular τ_c τ_p →
-      Forgettable D Δ Γ ∅ true τ_c →
+      Forgettable D Δ Γ (LftSet.filterLe Γ β Α) true τ_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-SharedBorrow -/
   | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -567,7 +567,7 @@ inductive Forgettable :
   | shrLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value},
       v = .shrLoan β τ →
-      Forgettable D Δ Γ Α inside τ →
+      Forgettable D Δ Γ (insert β Α) inside τ →
       (inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-ReservedBorrow -/

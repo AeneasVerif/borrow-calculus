@@ -2044,7 +2044,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
       $cal(D), #tobc($Delta$), Gamma, emptyset tack.r tau_c <= tau_p$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau_c$)$,
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $tau_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $,
@@ -2069,7 +2069,9 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#kw("vis") = #lltrue arrow.r.double
         (#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)
           or (exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?))$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$,
+        $(#kw("if") thin #kw("vis") = #lltrue thin #kw("then") thin Alpha union {beta^?}
+          thin #kw("else") thin Alpha)$, $#kw("inside")$, $v$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avsl($#kw("vis")$, $ell$, $beta^?$, $v$)$)$,
     ) $),
@@ -2116,7 +2118,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-ReservedLoan],
       $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
         $emptyset$, $v_c$, $tau_p$)
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $Alpha$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
@@ -2171,7 +2173,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-MutableBorrow],
       $cal(D), #tobc($Delta$), Gamma."kill"(beta^?), emptyset tack.r #tobc($v_c$) <= tau_p
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $),

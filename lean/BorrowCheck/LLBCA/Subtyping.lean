@@ -903,7 +903,7 @@ inductive Forgettable :
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
-      BC.Forgettable D Δ.toBC Γ Α true τ_c →
+      BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true τ_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -930,7 +930,7 @@ inductive Forgettable :
       {v v_inner : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime},
       v = .shrLoan vis ℓ β v_inner →
       (vis = true → inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
-      Forgettable D Δ Γ Α inside v_inner →
+      Forgettable D Δ Γ (if vis = true then insert β Α else Α) inside v_inner →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -970,7 +970,7 @@ inductive Forgettable :
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
-      Forgettable D Δ Γ ∅ true v_c →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ α Α) true v_c →
       BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan β (latestFuture τ_f τs)) →
       Forgettable D Δ Γ Α inside v
@@ -1018,7 +1018,7 @@ inductive Forgettable :
       {τ_p_0 τ_p : BC.Value},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
       BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_p →
-      Forgettable D Δ Γ ∅ true v_c →
+      Forgettable D Δ Γ (BC.LftSet.filterLe Γ β Α) true v_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}

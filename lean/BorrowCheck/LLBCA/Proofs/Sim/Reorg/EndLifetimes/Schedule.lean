@@ -935,7 +935,7 @@ private theorem BC.Forgettable.shrLoan_inv' {Δ : BC.TyVarCtx}
       injection htarget with hβ hτ
       subst hβ hτ
       rw [BC.LftVar.toFree?_monadLift]
-      exact ⟨hinner, hallow⟩
+      exact ⟨hinner.change_alpha_insert hallow (Finset.Subset.refl _), hallow⟩
   | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
@@ -962,7 +962,7 @@ private theorem BC.Forgettable.mutBorrow_inv' {Δ : BC.TyVarCtx}
       injection htarget with hβ hp hc
       subst hβ hp hc
       rw [BC.LftVar.toFree?_monadLift]
-      exact ⟨hsub, hinner⟩
+      exact ⟨hsub, hinner.change_alpha_inside⟩
   | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget

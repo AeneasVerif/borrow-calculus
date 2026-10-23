@@ -412,7 +412,6 @@ $
 
 The theorem below essentially tells us that we can derive a type-system from BC where strong lifetime ending replaces regular lifetime ending, at the condition we use strong-endability as the precondition for lifetime ending.
 
-#pagebreak(weak: true)
 *Theorem (Regular ending below strong ending):*
 If
 $

@@ -858,7 +858,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
               ((((ihsub hkill hgc).2 (ihsub hkill hgc).1 hgp (ihsub hkill hgp).1).1
                 hp (Variance.reverse_le_reverse hp) hec hep).mono
                   (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
-              ((ihfc hΓ hgc).1 hp hec)
+              ((ihfc hΓ hgc).1 hp hec).change_alpha_inside
           · simp only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some] at he ⊢
             injection he with hβ hep hec
             rw [LftVar.monadLift_inj] at hβ
@@ -867,7 +867,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
               ((((ihsub hkill hgc).2 (ihsub hkill hgc).1 hgp (ihsub hkill hgp).1).2
                 hp (Variance.reverse_le_reverse hp) hec hep).mono
                   (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
-              ((ihfc hΓ hgc).2 hp hec)
+              ((ihfc hΓ hgc).2 hp hec).change_alpha_inside
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
@@ -926,7 +926,11 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             injection he with hβ hτ
             rw [LftVar.monadLift_inj] at hβ
             subst hβ
-            refine .shrLoan rfl ((ih hΓ hg).1 hp hτ) ?_
+            refine .shrLoan rfl
+              (((ih hΓ hg).1 hp hτ).change_alpha_insert
+                (hcond.imp_right (Or.imp_right fun ⟨γ₀, hmem, hle⟩ =>
+                  ⟨γ₀, Finset.mem_insert_of_mem hmem, hle⟩))
+                (Finset.subset_insert _ _)) ?_
             rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
             · exact Or.inr (Or.inl (LftDead.leDead h
@@ -937,7 +941,11 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             injection he with hβ hτ
             rw [LftVar.monadLift_inj] at hβ
             subst hβ
-            refine .shrLoan rfl ((ih hΓ hg).2 hp hτ) ?_
+            refine .shrLoan rfl
+              (((ih hΓ hg).2 hp hτ).change_alpha_insert
+                (hcond.imp_right (Or.imp_right fun ⟨γ₀, hmem, hle⟩ =>
+                  ⟨γ₀, Finset.mem_insert_of_mem hmem, hle⟩))
+                (Finset.subset_insert _ _)) ?_
             rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
             · exact Or.inr (Or.inl (LftDead.leDead h

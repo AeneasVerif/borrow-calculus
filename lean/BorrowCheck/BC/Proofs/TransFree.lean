@@ -6399,7 +6399,8 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       | mutBorrow he hs hfc =>
         injection he
         subst_free
-        exact .mutBorrow (β := none) rfl (hs.mono (Ctx.Le.kill_dead hd)) hfc
+        exact .mutBorrow (β := none) rfl (hs.mono (Ctx.Le.kill_dead hd))
+          hfc.change_alpha_inside
       | var he | box he | tuple he | lit he | shrBorrow he | mutLoan he | shrLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
       | symbolic he | ifThenElse he => cases he

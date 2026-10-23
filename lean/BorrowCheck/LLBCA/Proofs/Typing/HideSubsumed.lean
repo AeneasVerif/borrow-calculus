@@ -175,15 +175,16 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · exact .shrLoanSubsumed rfl rfl (by decide) hγ hle (.refl rfl)
 
 /-- Hiding preserves forgettability: the side condition of
-    `Forgettable-SharedLoan` only constrains visible loans. -/
+    `Forgettable-SharedLoan` only constrains visible loans, and for the visible
+    loan it discharges the lifetime that the loan adds to its payload's index. -/
 theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) :
     Forgettable D Δ Γ Α inside (.shrLoan false ℓ α v) := by
   cases h with
-  | shrLoan hv _ hi =>
+  | shrLoan hv hguard hi =>
       cases hv
-      exact .shrLoan rfl (fun hf => by cases hf) hi
+      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha hguard)
   | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv

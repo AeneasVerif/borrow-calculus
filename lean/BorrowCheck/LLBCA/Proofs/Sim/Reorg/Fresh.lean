@@ -859,6 +859,11 @@ private theorem subtypeSequence.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ih (hws τ (by simp)) (fun τ' hτ' => hws τ' (by simp [hτ'])) (hs τ (by simp))
           (fun τ' hτ' => hs τ' (by simp [hτ'])) h.2⟩
 
+private theorem BC.LftSet.filterLe_ne_fresh {Γ : BC.LftCtx} {α : Lifetime}
+    {μ : Option Lifetime} {Α : BC.LftSet} (hfresh : Γ.fresh α) :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α, β ≠ some α :=
+  fun _ hβ => BC.LftLiveOpt.ne_fresh hfresh (BC.LftSet.mem_filterLe.mp hβ).1.valid
+
 private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α Α_w : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value}
@@ -870,8 +875,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Forgettable D Δ (Γ.addLive α) Α inside v := by
   /- Well-formedness is only consulted for the BC types a value stores, so its
      own index is independent of the forgettability index and is quantified
-     inside the motive: `Forgettable-SharedLoan` keeps `Α` while
-     `Value.WellFormed` grows it. -/
+     inside the motive: the two indices are grown by different rules (for
+     example `Value.WellFormed` grows its index at hidden shared loans too). -/
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun Α inside v _ =>
@@ -934,7 +939,9 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
       (hw.2.2.2.1.weak hD).toBC_closed (hw.2.2.2.2.2.2.2.2.2.1.closed _) ht
     rw [← BC.LftCtx.addLive_kill hfresh hne] at ht'
-    exact .resLoan rfl ht' (ih BC.LftSet.empty_ne hal.2.2.2.2.1 ⟨_, hw.2.2.2.1⟩) hf'
+    exact .resLoan rfl ht'
+      (ih (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2.1
+        ⟨_, hw.2.2.2.1⟩).change_alpha_inside hf'
   case resBorrow =>
     intro Α inside res_b source ℓ a₀ a b₀ β p f₀ f ts hv hf hΑ hal hw
     subst hv
@@ -1074,7 +1081,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [← BC.LftCtx.addLive_kill hfresh
       (BC.LftLiveOpt.ne_fresh hfresh hal.2.1)] at hsub'
     exact .mutBorrow rfl hsub'
-      (ih BC.LftSet.empty_ne hal.2.2.2.2 ⟨_, hwf.2.2.2.1⟩)
+      (ih (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2
+        ⟨_, hwf.2.2.2.1⟩).change_alpha_inside
   case deadMutBorrow =>
     intro _ inside v β τ_p_0 τ_p τ_c_0 τ_c hv hforget hΑ hal hwf
     subst hv
@@ -1138,9 +1146,9 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1)
         (hwf.2.2.2.2.2.1.closed _) (hwf.2.2.2.2.1.closed _) hsub)
-      (BC.Forgettable.addLive hD hΑ hwf.2.2.2.2.2.1.toL
+      (BC.Forgettable.addLive hD (BC.LftSet.filterLe_ne_fresh hfresh) hwf.2.2.2.2.2.1.toL
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
-        (hwf.2.2.2.2.2.1.closed _) hforgetC)
+        (hwf.2.2.2.2.2.1.closed _) hforgetC).change_alpha_inside
   case virtualMutLoan =>
     intro _ inside v v_inner β₀ β τ_f τs hv hforget
       hinner ih hΑ hal hwf
@@ -1173,11 +1181,22 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     /- `Forgettable-SharedLoan`'s side condition now also allows the loan's
        lifetime to sit below an element of `Α`; that `LftLe` transports by
        `BC.LftLe.addLive_of_ne`, exactly as the deadness disjunct does. -/
-    intro _ inside v v_inner vis ℓ β hv hallow hinner ih hΑ hal hwf
+    intro Α₀ inside v v_inner vis ℓ β hv hallow hinner ih hΑ hal hwf
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.1
-    refine .shrLoan rfl (fun hvis => ?_) (ih hΑ hal.2 ⟨_, hwf.2⟩)
+    have hΑ' : ∀ b ∈ (if vis = true then insert β Α₀ else Α₀), b ≠ some α := by
+      intro b hb
+      by_cases hvt : vis = true
+      case pos =>
+        rw [if_pos hvt] at hb
+        rcases Finset.mem_insert.mp hb with rfl | hb
+        case inl => exact hne
+        case inr => exact hΑ b hb
+      case neg =>
+        rw [if_neg hvt] at hb
+        exact hΑ b hb
+    refine .shrLoan rfl (fun hvis => ?_) (ih hΑ' hal.2 ⟨_, hwf.2⟩)
     rcases hallow hvis with hin | hdead | ⟨γ, hγ, hle⟩
     · exact Or.inl hin
     · exact Or.inr (Or.inl (BC.LftDead.addLive_of_ne hfresh hne hdead))
@@ -1232,11 +1251,6 @@ private theorem BC.LftSet.filterLe_addLive_retarget {Γ : BC.LftCtx} {α : Lifet
     · exact BC.LftLive.addLive hv
   exact Or.inr ⟨β, BC.LftSet.mem_filterLe.mpr ⟨hv', BC.LftLe.addLive_of_ne hfresh hne hle,
     γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hβγ⟩, BC.LftLe.refl rfl⟩
-
-private theorem BC.LftSet.filterLe_ne_fresh {Γ : BC.LftCtx} {α : Lifetime}
-    {μ : Option Lifetime} {Α : BC.LftSet} (hfresh : Γ.fresh α) :
-    ∀ β ∈ BC.LftSet.filterLe Γ μ Α, β ≠ some α :=
-  fun _ hβ => BC.LftLiveOpt.ne_fresh hfresh (BC.LftSet.mem_filterLe.mp hβ).1.valid
 
 /-- Adding a fresh live lifetime preserves the coverage conjunct of the cyclic
     clauses, as for the hidden shared loan's justification. -/

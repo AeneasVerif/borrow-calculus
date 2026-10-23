@@ -941,7 +941,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
       exact ⟨_, .refl, .lit hv⟩
   case fMutBorrow =>
       intros; rename_i hv hsub hinner _ _ F G _
-      exact ⟨_, .refl, .mutBorrow hv hsub hinner⟩
+      exact ⟨_, .refl, .mutBorrow hv hsub hinner.change_alpha_inside⟩
   case fShrBorrow =>
       intros; rename_i hv F G _
       exact ⟨_, .refl, .shrBorrow hv⟩
@@ -953,13 +953,17 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
   case fShrLoan =>
       intros; rename_i hv _ hallow ih F G hc
       subst hv
-      obtain ⟨τ', hτ, hf⟩ := ih F G hc
+      /- A kept loan stays in the residual index; an erased one is covered by `F`. -/
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
-      · exact ⟨_, .shrLoanKeep hτ, .shrLoan rfl hf (Or.inl hins)⟩
-      · exact ⟨_, .shrLoanKeep hτ, .shrLoan rfl hf (Or.inr (Or.inl hdead))⟩
+      · obtain ⟨τ', hτ, hf⟩ := ih F _ (hc.insert_keep _)
+        exact ⟨_, .shrLoanKeep hτ, .shrLoan rfl hf (Or.inl hins)⟩
+      · obtain ⟨τ', hτ, hf⟩ := ih F _ (hc.insert_keep _)
+        exact ⟨_, .shrLoanKeep hτ, .shrLoan rfl hf (Or.inr (Or.inl hdead))⟩
       · rcases hc γ hγ with ⟨c, hc', hγc⟩ | ⟨c, hc', hγc⟩
-        · exact ⟨τ', .shrLoanDrop ⟨c, hc', .trans hle hγc⟩ hτ, hf⟩
-        · exact ⟨_, .shrLoanKeep hτ,
+        · obtain ⟨τ', hτ, hf⟩ := ih F G (hc.insert_drop ⟨c, hc', .trans hle hγc⟩)
+          exact ⟨τ', .shrLoanDrop ⟨c, hc', .trans hle hγc⟩ hτ, hf⟩
+        · obtain ⟨τ', hτ, hf⟩ := ih F _ (hc.insert_keep _)
+          exact ⟨_, .shrLoanKeep hτ,
             .shrLoan rfl hf (Or.inr (Or.inr ⟨c, hc', .trans hle hγc⟩))⟩
   case fResBorrow =>
       intros; rename_i hv _ ih F G hc
@@ -1403,7 +1407,7 @@ private theorem Forgettable.mutBorrow_inv' {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
   | mutBorrow he hs hf =>
     injection he
     subst_free
-    exact ⟨hs, hf⟩
+    exact ⟨hs, hf.change_alpha_inside⟩
   | var he | box he | tuple he | lit he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
   | symbolic he | ifThenElse he => cases he
@@ -1435,7 +1439,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       obtain ⟨-, -, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
       obtain ⟨hs, hfc⟩ := hf.mutBorrow_inv'
       exact .mutBorrow rfl ((hce.le hD (hwc.toWF (by lcv_close)) _ _).trans hs)
-        (ih hwc (by lcv_close) hfc)
+        (ih hwc (by lcv_close) hfc).change_alpha_inside
   | mutLoan _ ih =>
       intro A ins hw hl hf
       cases hf with
@@ -1459,10 +1463,11 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
   | shrLoanDrop _ _ ih =>
       intro A ins hw hl hf
       cases hf with
-      | shrLoan he hfτ _ =>
+      | shrLoan he hfτ hd =>
           injection he
           subst_free
-          exact ih (Value.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hfτ
+          exact (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hfτ).change_alpha_insert
+            hd (Finset.Subset.refl _)
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
       | symbolic he | ifThenElse he => cases he
@@ -1476,7 +1481,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
           obtain ⟨hs, hfp⟩ := hfm.mutBorrow_inv'
           exact .resBorrow rfl
             (.mutBorrow rfl ((hpe.le hD (hwp.toWF (by lcv_close)) _ _).trans hs)
-              (ih hwp (by lcv_close) hfp))
+              (ih hwp (by lcv_close) hfp).change_alpha_inside)
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
       | shrLoan he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
       | symbolic he | ifThenElse he => cases he
@@ -1490,7 +1495,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
           obtain ⟨hs, hfc⟩ := hfm.mutBorrow_inv'
           refine .resLoan rfl
             (.mutBorrow rfl ((hce.le hD (hw'.2.2.2.1.toWF (by lcv_close)) _ _).trans hs)
-              (ihc hw'.2.2.2.1 (by lcv_close) hfc)) ?_
+              (ihc hw'.2.2.2.1 (by lcv_close) hfc).change_alpha_inside) ?_
           cases hfl with
           | mutLoan he' hfτ hd =>
               injection he'

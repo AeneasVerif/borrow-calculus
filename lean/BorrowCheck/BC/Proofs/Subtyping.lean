@@ -131,7 +131,9 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case fLit => intros; rename_i hv _ _; exact .lit hv
   case fMutBorrow =>
       intros; rename_i hv hsub _ _ ihc _ hΓ
-      exact .mutBorrow hv (hsub.mono (hΓ.kill _)) (ihc _ hΓ)
+      -- the inner premise is at `inside = true`, where `Α` is irrelevant
+      exact .mutBorrow hv (hsub.mono (hΓ.kill _))
+        (Forgettable.change_alpha (ihc _ hΓ) (fun _ _ => Or.inl rfl))
   case fShrBorrow => intros; rename_i hv _ _; exact .shrBorrow hv
   case fMutLoan =>
       intros; rename_i hv _ hallow ih _ hΓ

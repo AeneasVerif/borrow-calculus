@@ -217,7 +217,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                       (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hα))))
                     ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
                   (ihc hw.2.2.2.1 hw'.2.2.2.1 hca.2.2.1 hcb.2.2.1 hΓ
-                    (fun _ _ => Or.inl rfl) hfg)
+                    (fun _ _ => Or.inl rfl) hfg.change_alpha_inside)
             | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resBorrow =>
@@ -243,7 +243,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                       hΓ.lftLe)
                     (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hβ))))
                   ((hf.mono hΓ).mono (Ctx.Le.kill_self Γ' β)))
-                (ihp hw.2.1 hw'.2.1 hca.2.1 hcb.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
+                (ihp hw.2.1 hw'.2.1 hca.2.1 hcb.2.1 hΓ (fun _ _ => Or.inl rfl) hfg.change_alpha_inside)
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resLoanActivate =>
@@ -293,7 +293,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               (.transRule (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-            (ihc hwc hwc' hca.2.2 hcb.2.2 hΓ (fun _ _ => Or.inl rfl) hcurrent)
+            (ihc hwc hwc' hca.2.2 hcb.2.2 hΓ (fun _ _ => Or.inl rfl) hcurrent.change_alpha_inside)
       | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
       intro _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ hb
@@ -326,14 +326,14 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | shrLoan hb' hforget hallow =>
           injection hb'
           subst_free
-          refine .shrLoan rfl (ih hwi hwi' hca.2 hcb.2 hΓ ?_ hforget) ?_
-          · /- The target's own `Forgettable-SharedLoan` premise is exactly the
-               justification the index needs for the lifetime
-               `Subtype-SharedLoan` pushes into it. -/
+          refine .shrLoan rfl
+            ((ih hwi hwi' hca.2 hcb.2 hΓ ?_ hforget).change_alpha_insert
+              (LftSet.allowed_insert hallow) (Finset.subset_insert _ _)) ?_
+          · /- The index of the target's premise contains the target loan itself. -/
             intro γ hγ
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact hallow
-            · exact hΑ γ hγ
+            · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, LftLe.refl rfl⟩)
+            · exact LftSet.allowed_insert (hΑ γ hγ)
           · /- The source loan is shorter than the target's, so the target's
                justification carries over to it. -/
             exact hallow.imp_right fun hj =>
@@ -348,7 +348,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
          long, so whichever justification the index carries for it — deadness or
          a further subsuming loan of `Α'` — carries over to the source. -/
       simp only [Value.ClosedIn] at hca
-      exact .shrLoan rfl (ih hwi hwb hca.2 hcb hΓ hΑ hb)
+      exact .shrLoan rfl ((ih hwi hwb hca.2 hcb hΓ hΑ hb).mono_alpha (Finset.subset_insert _ _))
         ((hΑ β hmem).imp_right fun hj =>
           hj.imp (fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
             (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩))
@@ -395,7 +395,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       subst ha; subst hb'
       have hwi := Value.WellFormedL.shrLoan_iff.mp hwa
       simp only [Value.ClosedIn] at hca
-      exact .shrLoan rfl (ih hwi hwb hca.2 hcb hΓ hΑ hb)
+      exact .shrLoan rfl ((ih hwi hwb hca.2 hcb hΓ hΑ hb).mono_alpha (Finset.subset_insert _ _))
         ((loanAllowed_of_dead ins (hΓ.lftDead hdead)).imp_right Or.inl)
   case mutLoanRight =>
       intro Γ₀ _ _ _ α _ _ ha hb' _ hsource ih _ hwa hwb hca hcb Γ' _ _ hΓ hΑ hb
@@ -431,14 +431,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           injection hb'
           subst_free
           simp only [Value.ClosedIn] at hcb
-          refine ih hwa (Value.WellFormedL.shrLoan_iff.mp hwb) hca hcb.2 hΓ ?_ hforget
-          /- As in `Subtype-SharedLoan`: the target loan the rule introduces is
-             the one whose `Forgettable-SharedLoan` premise justifies the new
-             index element. -/
+          refine (ih hwa (Value.WellFormedL.shrLoan_iff.mp hwb) hca hcb.2 hΓ ?_
+            hforget).change_alpha_insert hallow (Finset.Subset.refl _)
+          /- The index of the target's premise contains the target loan itself. -/
           intro γ hγ
           rcases Finset.mem_insert.mp hγ with rfl | hγ
-          · exact hallow
-          · exact hΑ γ hγ
+          · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, LftLe.refl rfl⟩)
+          · exact LftSet.allowed_insert (hΑ γ hγ)
       | _ => simp only [reduceCtorEq] at *
   case adt =>
       intro Γ₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hα hlenτ hτ ihτ hwa hwb₀ hca hcb
@@ -660,7 +659,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                   hΓ.lftLe)
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.fnptr_toRegular.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-            (ihc hwc hwc' hca.2.2 hcb.2.2 hΓ (fun _ _ => Or.inl rfl) hcurrent)
+            (ihc hwc hwc' hca.2.2 hcb.2.2 hΓ (fun _ _ => Or.inl rfl) hcurrent.change_alpha_inside)
       | _ => simp only [reduceCtorEq] at *
   case fnShrBorrow =>
       intro _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ hb
@@ -693,14 +692,14 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | shrLoan hb' hforget hallow =>
           injection hb'
           subst_free
-          refine .shrLoan rfl (ih hwi hwi' hca.2 hcb.2 hΓ ?_ hforget) ?_
-          · /- The target's own `Forgettable-SharedLoan` premise is exactly the
-               justification the index needs for the lifetime
-               `Subtype-SharedLoan` pushes into it. -/
+          refine .shrLoan rfl
+            ((ih hwi hwi' hca.2 hcb.2 hΓ ?_ hforget).change_alpha_insert
+              (LftSet.allowed_insert hallow) (Finset.subset_insert _ _)) ?_
+          · /- The index of the target's premise contains the target loan itself. -/
             intro γ hγ
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact hallow
-            · exact hΑ γ hγ
+            · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, LftLe.refl rfl⟩)
+            · exact LftSet.allowed_insert (hΑ γ hγ)
           · /- The source loan is shorter than the target's, so the target's
                justification carries over to it. -/
             exact hallow.imp_right fun hj =>
@@ -730,7 +729,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                       hΓ.lftLe)
                     (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hβ))))
                   ((hf.fnptr_toRegular.mono hΓ).mono (Ctx.Le.kill_self Γ' β)))
-                (ihp hw.2.1 hw'.2.1 hca.2.1 hcb.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
+                (ihp hw.2.1 hw'.2.1 hca.2.1 hcb.2.1 hΓ (fun _ _ => Or.inl rfl) hfg.change_alpha_inside)
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case fnResBorrowRight =>
@@ -776,7 +775,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                       (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hα))))
                     ((hp.fnptr_toRegular.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
                   (ihc hw.2.2.2.1 hw'.2.2.2.1 hca.2.2.1 hcb.2.2.1 hΓ
-                    (fun _ _ => Or.inl rfl) hfg)
+                    (fun _ _ => Or.inl rfl) hfg.change_alpha_inside)
             | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case fnBox =>
@@ -828,14 +827,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           injection hb'
           subst_free
           simp only [Value.ClosedIn] at hcb
-          refine ih hwa (Value.WellFormedL.shrLoan_iff.mp hwb) hca hcb.2 hΓ ?_ hforget
-          /- As in `Subtype-SharedLoan`: the target loan the rule introduces is
-             the one whose `Forgettable-SharedLoan` premise justifies the new
-             index element. -/
+          refine (ih hwa (Value.WellFormedL.shrLoan_iff.mp hwb) hca hcb.2 hΓ ?_
+            hforget).change_alpha_insert hallow (Finset.Subset.refl _)
+          /- The index of the target's premise contains the target loan itself. -/
           intro γ hγ
           rcases Finset.mem_insert.mp hγ with rfl | hγ
-          · exact hallow
-          · exact hΑ γ hγ
+          · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, LftLe.refl rfl⟩)
+          · exact LftSet.allowed_insert (hΑ γ hγ)
       | _ => simp only [reduceCtorEq] at *
   case fnAdt =>
       intro Γ₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hα hlenτ hτ ihτ hwa hwb₀ hca hcb

@@ -817,9 +817,12 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       subst hτ
       have ihsub := ihsub (σ := σ) (hσ := inferInstance)
       rw [LftCtx.kill_substLifetimesR σ] at ihsub
-      simp only [Finset.image_empty] at ihsub ihinner
+      simp only [Finset.image_empty] at ihsub
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutBorrow rfl ihsub ihinner
+      -- the inner premise is at `inside = true`, where `Α` is irrelevant
+      exact .mutBorrow rfl ihsub
+        (Forgettable.change_alpha (ihinner (σ := σ) (hσ := inferInstance))
+          (fun _ _ => Or.inl rfl))
   case fshrBorrow =>
       intros
       rename_i hτ σ hσ
@@ -840,6 +843,8 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       rename_i hτ _ hallow ih σ hσ
       subst hτ
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
+      have ih := ih (σ := σ) (hσ := inferInstance)
+      simp only [Finset.image_insert] at ih
       refine .shrLoan rfl ih ?_
       rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hin

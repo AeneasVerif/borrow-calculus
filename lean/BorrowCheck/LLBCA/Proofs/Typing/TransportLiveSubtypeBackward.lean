@@ -1540,7 +1540,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           BC.Subtype.trans hce₀ hcurrent.1)
                       (BC.Subtype.forgettable_leftRecCS hD
                         (BC.Value.WellFormedL.resLoan_iff.mp hwfτ).2.2.2.1
-                        hcLCv hce₀ hcurrent.2)
+                        hcLCv hce₀ hcurrent.2).change_alpha_inside
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner) middle :=
                     .activatedResLoanLeft rfl hforgetα hwf.1 hs he'

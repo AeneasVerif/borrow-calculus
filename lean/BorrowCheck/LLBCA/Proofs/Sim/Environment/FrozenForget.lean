@@ -443,17 +443,21 @@ theorem forget_of_subtypeTransport
     (h : BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ)
     (hfrozen : τ.AllFrozen Γ) :
     BC.Forgettable D BC.TyVarCtx.empty Γ_f.frozenOnly ∅ inside τ := by
+  /- The index is either irrelevant (`inside = true`) or made of lifetimes that
+     `keepFrozen Γ` fixes. -/
   have key : ∀ {K : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
       BC.Forgettable D BC.TyVarCtx.empty K Α inside τ →
-      ∀ K', LftMorphism (keepFrozen Γ) K K' → Α = ∅ → τ.AllFrozen Γ →
-        BC.Forgettable D BC.TyVarCtx.empty K' ∅ inside τ := by
+      ∀ K', LftMorphism (keepFrozen Γ) K K' →
+        (inside = true ∨ ∀ a ∈ Α, keepFrozen Γ a = a) → τ.AllFrozen Γ →
+        BC.Forgettable D BC.TyVarCtx.empty K' Α inside τ := by
     intro K Α inside τ h
     apply BC.Forgettable.recSub (t := h)
       (motive_1 := fun _ _ _ _ _ => True)
       (motive_2 := fun _ _ _ _ _ => True)
       (motive_3 := fun Γ₀ Α inside τ _ =>
-        ∀ K', LftMorphism (keepFrozen Γ) Γ₀ K' → Α = ∅ → τ.AllFrozen Γ →
-          BC.Forgettable D BC.TyVarCtx.empty K' ∅ inside τ)
+        ∀ K', LftMorphism (keepFrozen Γ) Γ₀ K' →
+          (inside = true ∨ ∀ a ∈ Α, keepFrozen Γ a = a) → τ.AllFrozen Γ →
+          BC.Forgettable D BC.TyVarCtx.empty K' Α inside τ)
     case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
       | shrLoanSubsumed | box | tuple | bot
       | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
@@ -472,7 +476,7 @@ theorem forget_of_subtypeTransport
         intro K Α inside v τ hv ht ih K' hm hΑ hf
         subst v
         simp only [BC.Value.AllFrozen] at hf
-        exact .box rfl (ih K' hm hΑ hf)
+        exact .box rfl (ih K' hm (.inl rfl) hf)
     case fTuple =>
         intro K Α inside v ts hv ht ih K' hm hΑ hf
         subst v
@@ -486,8 +490,9 @@ theorem forget_of_subtypeTransport
         subst v
         simp only [BC.Value.AllFrozen, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftFrozenOptOrBound_ofOpt] at hall
-        have hfc := ihf K' hm rfl hall.2.2
-        exact .mutBorrow rfl (hsub hm hall.1 hall.2.2 hall.2.1 hf hfc hc) hfc
+        have hfc := (ihf K' hm (.inl rfl) hall.2.2).change_alpha_inside (Α' := ∅)
+        exact .mutBorrow rfl (hsub hm hall.1 hall.2.2 hall.2.1 hf.change_alpha_inside hfc hc)
+          hfc.change_alpha_inside
     case fShrBorrow =>
         intros
         exact .shrBorrow (by assumption)
@@ -502,14 +507,22 @@ theorem forget_of_subtypeTransport
         · exact .inr (by simpa only [keepFrozen_fixed hall.1] using hm.dead hd)
     case fShrLoan =>
         intro K Α inside v α τ hv hf ha ih K' hm hΑ hall
-        subst v; subst Α
+        subst v
         simp only [BC.Value.AllFrozen, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftFrozenOptOrBound_ofOpt] at hall
-        refine .shrLoan rfl (ih K' hm rfl hall.2) ?_
+        have hΑ' : inside = true ∨ ∀ a ∈ insert α Α, keepFrozen Γ a = a := by
+          refine hΑ.imp_right fun hfix a ha => ?_
+          rcases Finset.mem_insert.mp ha with rfl | ha
+          · exact keepFrozen_fixed hall.1
+          · exact hfix a ha
+        refine .shrLoan rfl (ih K' hm hΑ' hall.2) ?_
         rcases ha with hi | hd | ⟨β, hβ, hleβ⟩
         · exact .inl hi
         · exact .inr (.inl (by simpa only [keepFrozen_fixed hall.1] using hm.dead hd))
-        · exact (Finset.notMem_empty β hβ).elim
+        · rcases hΑ with hi | hfix
+          · exact .inl hi
+          · exact .inr (.inr ⟨β, hβ, by
+              simpa only [keepFrozen_fixed hall.1, hfix β hβ] using hm.le hleβ⟩)
     case fResLoan =>
         intro K Α inside v α β p c f hv hmb hfl ihmb ihfl K' hm hΑ hall
         subst v
@@ -536,7 +549,8 @@ theorem forget_of_subtypeTransport
           hm.adtLftForgettable (fun α hα => keepFrozen_fixed (by
             simpa using hall.1 _ (List.mem_map_of_mem hα))) hlft
         exact .adt rfl hd hlenA hlenT hlf
-          (fun j hj hs => ih j hj hs K' hm rfl (hall.2 _ (List.getElem_mem hj)))
+          (fun j hj hs => ih j hj hs K' hm (.inr fun a ha => absurd ha (Finset.notMem_empty a))
+            (hall.2 _ (List.getElem_mem hj)))
     case fCons =>
         intro K Α inside v T Td n ts vs hv hd hlenT hn hlenV hf ih K' hm hΑ hall
         subst v
@@ -559,7 +573,8 @@ theorem forget_of_subtypeTransport
         subst v
         simp only [BC.Value.AllFrozen] at hall
         exact .ifThenElse rfl (ih₀ K' hm hΑ hall.1) (ih₁ K' hm hΑ hall.2)
-  exact key h Γ_f.frozenOnly (keepFrozen_morphism hle) rfl hfrozen
+  exact key h Γ_f.frozenOnly (keepFrozen_morphism hle)
+    (.inr fun a ha => absurd ha (Finset.notMem_empty a)) hfrozen
 
 end BorrowCheck.LLBCA.FrozenForget
 

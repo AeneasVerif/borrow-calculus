@@ -62,7 +62,7 @@ private theorem bcForgettable_normalize_borrow {D Δ Γ Α inside} {α : Option 
       injection hv with hα hp hc
       rw [BC.LftVar.monadLift_inj] at hα
       subst hα hp hc
-      exact .mutBorrow rfl (by simpa only [kill_normalize] using hs) hf
+      exact .mutBorrow rfl (by simpa only [kill_normalize] using hs) hf.change_alpha_inside
   | lit hv | var hv | tuple hv | shrBorrow hv | mutLoan hv | shrLoan hv
   | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
@@ -139,7 +139,7 @@ private theorem bcForgettable_mutBorrow_inv {Δ' : BC.TyVarCtx}
       subst hβ
       subst hp
       subst hc
-      exact ⟨hsub, hinner⟩
+      exact ⟨hsub, hinner.change_alpha_inside⟩
   | _ => simp_all
 
 /-- Inversion of `BC.Forgettable-MutableLoan`. -/
@@ -344,7 +344,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (BC.Value.WellFormed.mutBorrow_iff.mpr
             ⟨hrl.1, hrl.2.2.1, hrl.2.2.2.1, lftVar_LC_bind _ []⟩)
         rw [BC.LftCtx.kill_eq_of_dead hd] at ht
-        exact .bot rfl rfl (.mutBorrow rfl (ht.mono (BC.Ctx.Le.kill_self _ _)) hf) (.refl rfl)
+        exact .bot rfl rfl
+          (.mutBorrow rfl (ht.mono (BC.Ctx.Le.kill_self _ _)) hf.change_alpha_inside) (.refl rfl)
           nofun
       · intro hf
         exact (hmem ⟨frozenOpt_valid hf.1, frozenOpt_valid hf.2.1⟩).elim
@@ -425,7 +426,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | resLoan hv ht hc hl =>
             cases hv
             rw [BC.LftCtx.kill_eq_of_dead hd] at ht
-            exact .resLoan rfl ht hc hl
+            exact .resLoan rfl ht hc.change_alpha_inside hl
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
@@ -716,9 +717,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.shrLoan vis ℓ α inner) →
             Forgettable D Δ (Γ.killSet Alpha) Α inside
               (.shrLoan vis ℓ none inner) :=
-        fun hf =>
-          .shrLoan rfl (fun _ => Or.inr (Or.inl BC.LftDead.empty))
-            (Forgettable.shrLoan_inv hf).2
+        fun hf => by
+          refine .shrLoan rfl (fun _ => Or.inr (Or.inl BC.LftDead.empty)) ?_
+          refine (Forgettable.shrLoan_inv hf).2.change_alpha
+            (fun b hb => Or.inr (Or.inr ⟨b, ?_, BC.LftLe.refl rfl⟩))
+          split
+          case isTrue => exact Finset.mem_insert_of_mem hb
+          case isFalse => exact hb
       have hnewEnd :
           (Value.shrLoan vis ℓ α inner).Endable
             D Δ (Γ.killSet Alpha) →
@@ -841,7 +846,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) := by
         intro Α inside hf
         obtain ⟨hsub_cf, hbc_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
-        exact .cyclicMutBorrow rfl hsub_cf hbc_cf
+        exact .cyclicMutBorrow rfl hsub_cf hbc_cf.change_alpha_inside
       have hnewEnd :
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).Endable
             D Δ (Γ.killSet Alpha) →

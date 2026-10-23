@@ -1331,10 +1331,9 @@ subsumed by `Subtype-SharedLoan-Dead-Left`. -/
     Unlike `Subtype.change_alpha`, this single statement also subsumes the
     upward-relaxation direction of `Subtype.relax_alpha`.
 
-    The `inside = true` case is sound because no rule changes `inside` while
-    threading `Α`: the only two rules that rebind `inside`,
-    `Forgettable-MutableBorrow` and `Forgettable-Adt`, simultaneously reset `Α`
-    to `∅`, so `inside` is constant along every `Α`-inheriting path. -/
+    The `inside = true` case is sound because no rule turns `inside` back to
+    `false` while threading `Α`: `Forgettable-MutableBorrow` sets `inside = true`
+    (after which `Α` is irrelevant), and `Forgettable-Adt` resets `Α` to `∅`. -/
 theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v)
@@ -1409,9 +1408,9 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .tuple hv (fun i hi => ih i hi Α'' hΑ'')
   case fLit => intros; rename_i hv _ _; exact .lit hv
   case fMutBorrow =>
-      -- both premises are already at `∅`, so they are reused as they stand
-      intros; rename_i hv hsub hinner _ _ _ _
-      exact .mutBorrow hv hsub hinner
+      -- the inner premise is at `inside = true`, where `Α` is irrelevant
+      intros; rename_i hv hsub _ _ ih Α'' _
+      exact .mutBorrow hv hsub (ih _ (fun _ _ => Or.inl rfl))
   case fShrBorrow => intros; rename_i hv _ _; exact .shrBorrow hv
   case fMutLoan =>
       -- `Forgettable-MutableLoan` does not consult `Α`
@@ -1419,7 +1418,15 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoan hv (ih Α'' hΑ'') hallow
   case fShrLoan =>
       intros; rename_i hv _ hallow ih Α'' hΑ''
-      refine .shrLoan hv (ih Α'' hΑ'') ?_
+      refine .shrLoan hv (ih (insert _ Α'') ?_) ?_
+      · intro b hb
+        rcases Finset.mem_insert.mp hb with hbeq | hbΑ
+        · subst hbeq
+          exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, LftLe.refl rfl⟩)
+        · rcases hΑ'' b hbΑ with hins | hdead | ⟨δ, hδ, hle⟩
+          · exact Or.inl hins
+          · exact Or.inr (Or.inl hdead)
+          · exact Or.inr (Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩)
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hins
       · exact Or.inr (Or.inl hdead)
@@ -1448,6 +1455,26 @@ theorem Forgettable.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Forgettable D Δ Γ Α inside v) (hsub : Α ⊆ Α') :
     Forgettable D Δ Γ Α' inside v :=
   h.change_alpha (fun β hβ => Or.inr (Or.inr ⟨β, hsub hβ, LftLe.refl rfl⟩))
+
+/-- The side condition of `Forgettable-SharedLoan` survives enlarging the
+    enclosing set. -/
+theorem LftSet.allowed_insert {Γ : LftCtx} {Α : LftSet} {ins : Bool}
+    {x β : Option Lifetime} (h : ins = true ∨ LftDead Γ x ∨ ∃ γ ∈ Α, LftLe Γ x γ) :
+    ins = true ∨ LftDead Γ x ∨ ∃ γ ∈ insert β Α, LftLe Γ x γ :=
+  h.imp_right (Or.imp_right fun ⟨γ, hγ, hle⟩ => ⟨γ, Finset.mem_insert_of_mem hγ, hle⟩)
+
+/-- The lifetime that `Forgettable-SharedLoan` adds to the enclosing set can be
+    removed again when the loan's own side condition holds. -/
+theorem Forgettable.change_alpha_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime}
+    (h : Forgettable D Δ Γ (insert β Α) inside v)
+    (hβ : inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ) (hsub : Α ⊆ Α') :
+    Forgettable D Δ Γ Α' inside v :=
+  h.change_alpha (fun b hb => by
+    rcases Finset.mem_insert.mp hb with hbeq | hbΑ
+    · subst hbeq
+      exact hβ
+    · exact Or.inr (Or.inr ⟨b, hsub hbΑ, LftLe.refl rfl⟩))
 
 /-- A forgettability derivation with no enclosing shared loan is a derivation at
     any `Α`. -/

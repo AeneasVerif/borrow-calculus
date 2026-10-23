@@ -1564,10 +1564,10 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rename_i hv _ ih Α'' hΑ''
     exact .tuple hv (fun i hi => ih i hi Α'' hΑ'')
   case mutBorrow =>
-    -- `Forgettable-MutableBorrow` resets the index, so its premises are reused
+    -- the inner premise sits at `inside = true`, where the index is inert
     intros
-    rename_i hv hsub hinner _ _ _
-    exact .mutBorrow hv hsub hinner
+    rename_i hv hsub _ ih _ _
+    exact .mutBorrow hv hsub (ih _ (fun _ _ => Or.inl rfl))
   case deadMutBorrow =>
     intros
     rename_i hv hbc _ hΑ''
@@ -1595,15 +1595,28 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .fakeMutLoan hv hallow (ih Α'' hΑ'')
   case shrLoan =>
     intros
-    rename_i hv hvis _ ih Α'' hΑ''
-    refine .shrLoan hv (fun hvistrue => ?_) (ih Α'' hΑ'')
-    rcases hvis hvistrue with hin | hdead | ⟨γ, hγ, hle⟩
-    · exact Or.inl hin
-    · exact Or.inr (Or.inl hdead)
-    · rcases hΑ'' γ hγ with hin | hdead | ⟨δ, hδ, hle'⟩
+    rename_i vis _ β hv hvis _ ih Α'' hΑ''
+    have hallow : vis = true →
+        _ ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α'', BC.LftLe Γ β γ := fun hvistrue => by
+      rcases hvis hvistrue with hin | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hin
-      · exact Or.inr (Or.inl (BC.LftDead.leDead hdead hle))
-      · exact Or.inr (Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle'⟩)
+      · exact Or.inr (Or.inl hdead)
+      · rcases hΑ'' γ hγ with hin | hdead | ⟨δ, hδ, hle'⟩
+        · exact Or.inl hin
+        · exact Or.inr (Or.inl (BC.LftDead.leDead hdead hle))
+        · exact Or.inr (Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle'⟩)
+    refine .shrLoan hv hallow (ih _ (fun b hb => ?_))
+    by_cases hvt : vis = true
+    case pos =>
+      rw [if_pos hvt] at hb ⊢
+      rcases Finset.mem_insert.mp hb with hbeq | hbΑ
+      case inl =>
+        subst hbeq
+        exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩)
+      case inr => exact BC.LftSet.allowed_insert (hΑ'' b hbΑ)
+    case neg =>
+      rw [if_neg hvt] at hb ⊢
+      exact hΑ'' b hb
   case shrBorrow =>
     intros
     rename_i hv _ _
@@ -1614,8 +1627,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .deadShrBorrow hv
   case resLoan =>
     intros
-    rename_i hv ht hf hbc ih Α'' hΑ''
-    exact .resLoan hv ht hf (hbc.change_alpha hΑ'')
+    rename_i hv ht _ hbc ih Α'' hΑ''
+    exact .resLoan hv ht (ih _ (fun _ _ => Or.inl rfl)) (hbc.change_alpha hΑ'')
   case resBorrow =>
     intros
     rename_i hv hf Α'' hΑ''
@@ -1652,6 +1665,34 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intros
     rename_i hv _ _
     exact .bot hv
+
+/-- Inside a mutable borrow the index is **inert**: the first disjunct of
+    `Forgettable-SharedLoan` always fires, so `Α` may be replaced by anything. -/
+theorem Forgettable.change_alpha_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : BC.LftSet} {v : Value}
+    (h : Forgettable D Δ Γ Α true v) :
+    Forgettable D Δ Γ Α' true v :=
+  h.change_alpha (fun _ _ => Or.inl rfl)
+
+/-- The lifetime that `Forgettable-SharedLoan` adds to the enclosing set can be
+    removed again when the loan's own side condition holds. -/
+theorem Forgettable.of_shrLoan_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {inside vis : Bool} {β : Option Lifetime} {v : Value}
+    (h : Forgettable D Δ Γ (if vis = true then insert β Α else Α) inside v)
+    (hguard : vis = true → inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ) :
+    Forgettable D Δ Γ Α inside v :=
+  h.change_alpha (fun b hb => by
+    by_cases hvt : vis = true
+    case pos =>
+      rw [if_pos hvt] at hb
+      rcases Finset.mem_insert.mp hb with hbeq | hbΑ
+      case inl =>
+        subst hbeq
+        exact hguard hvt
+      case inr => exact Or.inr (Or.inr ⟨b, hbΑ, BC.LftLe.refl rfl⟩)
+    case neg =>
+      rw [if_neg hvt] at hb
+      exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.refl rfl⟩))
 
 /-- A forgettability derivation with no enclosing shared loan is a derivation at
     any `Α`. -/
@@ -2020,9 +2061,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .tuple (by assumption) (by aesop)
   case mutBorrow =>
     intros
-    exact .mutBorrow (by assumption)
-      ((by assumption : BC.Subtype _ _ _ _ _ _).mono (hΓΓ'.kill _))
-      (by assumption)
+    rename_i hv hsub _ ih
+    exact .mutBorrow hv (hsub.mono (hΓΓ'.kill _)) ih.change_alpha_inside
   case deadMutBorrow =>
     intros
     exact .deadMutBorrow (by assumption)
@@ -2037,9 +2077,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
       ((by assumption : BC.Forgettable _ _ _ _ _ _).mono hΓΓ')
   case cyclicMutBorrow =>
     intros
-    exact .cyclicMutBorrow (by assumption)
-      ((by assumption : BC.Subtype _ _ _ _ _ _).mono hΓΓ')
-      ((by assumption : BC.Forgettable _ _ _ _ _ _).mono hΓΓ')
+    rename_i hv hsub hbc
+    exact .cyclicMutBorrow hv (hsub.mono hΓΓ') (hbc.mono hΓΓ').change_alpha_inside
   case virtualMutLoan =>
     intros
     exact .virtualMutLoan (by assumption)
@@ -2080,7 +2119,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case resLoan =>
     intros
     rename_i hv ht hi hf ih
-    exact .resLoan hv (ht.mono (hΓΓ'.kill _)) ih (hf.mono hΓΓ')
+    exact .resLoan hv (ht.mono (hΓΓ'.kill _)) ih.change_alpha_inside (hf.mono hΓΓ')
   case resBorrow =>
     intros
     rename_i hv hf
