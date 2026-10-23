@@ -1,9 +1,12 @@
 #import "../helpers.typ": *
 = Grammar
 
+We use the terms _value_ and _type_ interchangeably.
+Consequently, we use both $tau$ and $v$ as notations for types.
+
 *Types:*
 $
-  tau ::=& &"               "& "types" \
+  tau, v ::=& &"               "& "types" \
     & tau_"lit" && "literal types (including singletons)" \
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
