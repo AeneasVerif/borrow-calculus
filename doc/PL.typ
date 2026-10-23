@@ -36,6 +36,8 @@
 #let callinit(s, f, ls, ts, ops, s2, b) = $
   #kw("init_call") cal(D) thin #s thin #f thin #ls thin #ts thin #ops = #s2, #b$
 #let pop(s, s2) = $#kw("pop_frame") \(#s\) = #s2$
+#let proginit(f, v, s2, b) = plProgramInit($cal(D)$, f, v, s2, b)
+#let progeval(n, f, v, out) = plEvalProgram($cal(D)$, n, f, v, out)
 #let rules2(columns: (1fr, 1fr), ..rs) = {
   grid(columns: columns, column-gutter: 1em, row-gutter: 1.2em, ..rs)
 }
@@ -548,7 +550,60 @@ pointer, then proceeds like a regular call:
   caption: [Function pointer calls],
 )
 
-= Determinism up to block renaming
+= Program evaluation
+
+*Program outcomes:*
+$
+  o_p ::=& &"          "& "program outcome" \
+    & #ooutoffuel && "exhausted fuel" \
+    & #oabort && "aborted execution" \
+    & v_"u32" && "returned value"
+$
+
+Given a function $f$ of type $#kw("fn") (#tu32) -> #tu32$, we can use $f$ as
+a program entry point: evaluating a program with entry point $f$
+and input $v_"u32"$ simply evaluates the call of $f$ on $v_"u32"$ in an empty state.
+
+#figure(
+  grid(columns: 1, row-gutter: 1.2em,
+    $ #nrule(name: [Program-Init],
+      $#dlookup($cal(D)$, $f$) = f_d$,
+      $#dfield($f_d$, "lifetimes") = [] quad #dfield($f_d$, "typeVars") = []$,
+      $#dfield($f_d$, "inputs") = [x_"input" : #tu32]
+        quad #dfield($f_d$, "output") = #tu32$,
+      $#dfield($f_d$, "locals") = #ov($x^l_"local" : tau^l_"local"$)$,
+      $#kw("vars") = #xout |-> #vbot($#tu32$), x_"input" |-> v_"u32",
+        #ov($x^l_"local" |-> #vbot($tau^l_"local"$)$)$,
+      $#allocframe($(nothing, [])$, $#kw("vars").#kw("reverse")$, $S_e$)
+        quad b = #dfield($f_d$, "body")$,
+      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$) $,
+    $ #nrule(name: [Eval-Program-Return],
+      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $(#rreturn, S_1)$)$,
+      $#evalop($S_1$, $#emove($#xout$)$, $v'_"u32"$)$,
+      $#progeval($n$, $f$, $v_"u32"$, $v'_"u32"$)$) $,
+    $ #nrule(name: [Eval-Program-Stop],
+      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $o$)
+        quad o in {#oabort, #ooutoffuel}$,
+      $#progeval($n$, $f$, $v_"u32"$, $o$)$) $,
+  ),
+  caption: [Program evaluation],
+)
+
+*Theorem (borrow-checked programs do not go wrong).*
+Given a declaration context $cal(D)$ that is well-formed and borrow-checks
+and an entry point $f$ of type $#kw("fn") (#tu32) -> #tu32$,
+calling $f$ on an input $v_"u32"$ either diverges, aborts, or computes a result:
+$
+  & (forall n. thin #progeval($n$, $f$, $v_"u32"$, $#ooutoffuel$)) or \
+  & (exists n, o_p. thin
+      (forall n' >= n. thin #progeval($n'$, $f$, $v_"u32"$, $o_p$)) and
+      (o_p = #oabort or exists v'_"u32". thin o_p = v'_"u32")).
+$
+This theorem is proved in Lean in `lean/BorrowCheck/Sim.lean`.
+
+= Determinism up to block identifier substitution
 
 == Closed states and block identifier substitutions
 

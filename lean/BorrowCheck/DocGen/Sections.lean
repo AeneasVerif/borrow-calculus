@@ -71,6 +71,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``PL.StateRead, ``PL.StateWrite, ``PL.PlaceEval, ``PL.IsPointerOf,
         ``PL.EvalOp, ``PL.EvalRv,
         ``PL.EvalStmt, ``PL.EvalBlock,
-        ``PL.AllocFrame, ``PL.PopFrame, ``PL.CallInit ]) ]
+        ``PL.AllocFrame, ``PL.PopFrame, ``PL.CallInit,
+        ``PL.ProgramInit, ``PL.EvalProgram ]) ]
 
 end BorrowCheck.DocGen

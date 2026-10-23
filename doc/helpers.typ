@@ -1152,6 +1152,11 @@
 #let plPopFrame(s, s2) = $#kw("pop_frame") \(#s\) = #s2$
 #let plCallInit(d, s, f, ls, ts, ops, se, b) = $
   #kw("init_call") #d thin #s thin #f thin #ls thin #ts thin #ops = #se, #b$
+#let plProgramInit(d, f, v, se, b) = $
+  #kw("init_program") #d thin #f thin #v = #se, #b$
+#let plEvalProgram(d, n, f, v, out) = $#d tack.r_#n #f (#v) arrow.b.double #out$
+#let plProgramOutcome(o) = o
+#let plProgramValue(v) = v
 #let signatureSubst(lparams, tparams, ls, ts) = $
   {#lparams [i] |-> #ls [i], #tparams [j] |-> #ts [j]}$
 #let plCtorSubst(td, ls, ts) = signatureSubst(

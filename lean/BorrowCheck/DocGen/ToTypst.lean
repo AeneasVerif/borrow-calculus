@@ -76,9 +76,12 @@ partial def renderRun (cs : List Char) : String :=
           | [] => ""
         go rest "" (flush ++ g ++ sep)
       | none =>
-        if c.isAlpha then go rest (buf.push c) acc
+        -- Digits continue a letter run: typst also reads `u32` as one identifier.
+        if c.isAlpha || (c.isDigit && !buf.isEmpty) then go rest (buf.push c) acc
         else go rest "" (flush ++ c.toString)
   (go cs "" "").trimAsciiEnd.toString
+
+#guard renderRun "u32".toList = "\"u32\""
 
 private def translateNameAux (n : Name) (sharedSubscript : Bool) : String := Id.run do
   let cs := (n.eraseMacroScopes.toString (escape := false)).toList

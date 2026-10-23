@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
+public import BorrowCheck.BC.Proofs.SubstId
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
@@ -517,59 +518,9 @@ namespace BorrowCheck.LLBCA.Call
 open private related_operand_chain
   from BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
-private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename id) = α := by
-  cases α with
-  | none => rfl
-  | some a =>
-      cases a with
-      | free a => rfl
-      | bound b => rfl
-
 theorem value_subst_identity (v : BC.Value) :
-    v.subst ⟨id, BC.Value.var⟩ = v := by
-  have hσ : BC.Subst.shift ⟨id, BC.Value.var⟩ = ⟨id, BC.Value.var⟩ := by
-    simp only [BC.Subst.shift, BC.Value.shiftLft]
-  apply BC.Value.rec
-    (motive_1 := fun v => v.subst ⟨id, BC.Value.var⟩ = v)
-    (motive_2 := fun vs => vs.map (BC.Value.subst ⟨id, BC.Value.var⟩) = vs)
-    (t := v)
-  case lit | var | symbolic =>
-    intros
-    simp only [BC.Value.subst]
-  case tuple =>
-    intro vs ih
-    simp only [BC.Value.subst, ih]
-  case mutBorrow =>
-    intro α p c ihp ihc
-    simp only [BC.Value.subst, rename_id_opt, ihp, ihc]
-  case shrBorrow | mutLoan | shrLoan =>
-    intro α v ih
-    simp only [BC.Value.subst, rename_id_opt, ih]
-  case resBorrow =>
-    intro α p β f ihp ihf
-    simp only [BC.Value.subst, rename_id_opt, ihp, ihf]
-  case resLoan =>
-    intro α p c β f ihp ihc ihf
-    simp only [BC.Value.subst, rename_id_opt, ihp, ihc, ihf]
-  case box | bot =>
-    intro v ih
-    simp only [BC.Value.subst, ih]
-  case adt =>
-    intro T αs vs ih
-    simp only [BC.Value.subst, rename_id_opt, List.map_id', ih]
-  case cons =>
-    intro T n ts vs iht ihv
-    simp only [BC.Value.subst, iht, ihv]
-  case ifThenElse =>
-    intro s left right ihl ihr
-    simp only [BC.Value.subst, ihl, ihr]
-  case fnPtr =>
-    intro n C τs τ ihs ih
-    simp only [BC.Value.subst, hσ, ihs, ih, rename_id_opt, List.map_id']
-  case nil => rfl
-  case cons =>
-    intro v vs ih ihs
-    simp only [List.map_cons, ih, ihs]
+    v.subst ⟨id, BC.Value.var⟩ = v :=
+  BC.Value.subst_id v
 
 private theorem map_applyLft_id (α : Option Lifetime) :
     α.map (BC.Subst.applyLft ⟨id, BC.Value.var⟩) = α := by

@@ -6719,3 +6719,39 @@
 ],
   caption: [PL call initialization],
 )
+
+#v(2em)
+
+#figure(
+[
+  #align(center, $ #nrule(
+      name: [Program-Init],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."lifetimes" = #nil quad f_(d)."typeVars" = #nil quad f_(d)."inputs" = [(x_("input"), #tlit($#tu32$))] quad f_(d)."output" = #tlit($#tu32$)$, $f_(d)."locals" = "locals" quad "vars" = (#xout, #vbot($#tlit($#tu32$)$)) :: ((x_("input"), #avlit($#lvu32($v_("u32")$)$)) :: #kw("map")\((p |-> (p."fst", #vbot($p."snd"$))), "locals"\))$, $#plAllocFrame($#plState($emptyset$, $#nil$)$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = f_(d)."body"$),
+      $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$)$,
+    ) $)
+],
+  caption: [PL program initialization],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Program-Return],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n$, $b$, $#llbcState($#rreturn$, $S_(1)$)$)$, $#plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $#avlit($#lvu32($v'_("u32")$)$)$)$),
+      $#plEvalProgram($D$, $n$, $f$, $v_("u32")$, $#plProgramValue($v'_("u32")$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Program-Stop],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n$, $b$, $o$)$, $o = #oabort or o = #ooutoffuel$),
+      $#plEvalProgram($D$, $n$, $f$, $v_("u32")$, $#plProgramOutcome($o$)$)$,
+    ) $,
+  )
+],
+  caption: [PL program evaluation rules],
+)
