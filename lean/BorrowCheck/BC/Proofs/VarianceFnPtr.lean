@@ -7,24 +7,23 @@ public import BorrowCheck.BC.Proofs.VarianceRename
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.TyVars
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
-public import BorrowCheck.BC.Proofs.CallableShapeSubst
+public import BorrowCheck.BC.Proofs.SubstDeclOpen
 
 /-!
 # Variance soundness under a function-pointer binder
 
 Helpers for the function-pointer case of variance soundness
-(`WfVariance.substDeclBoth_nodes`, `Variance.lean`). The components of a
+(`WfVariance.substDeclM_nodes`, `Variance.lean`). The components of a
 function pointer are compared opened at fresh lifetimes `γ⃗`; under the
 instantiation of a declaration `T_d` these become extra binders of the
 extended declaration `T_d.extendLfts γ⃗`, instantiated by themselves
 (`Value.substDecl_openBody_extendOpt`). The variance premises transfer to the
 extended declaration (`WfVariance.extendLfts`). The rules compare the components after
 `replace_dead(Γ, γ, ·)` at a fresh `γ`; those of an instantiated pointer are its components
-instantiated at the replaced arguments (`TypeDecl.replArgs`, `Value.substDecl_mapOpt_repl`,
-moved here from `DeepTF/ReplaceDead.lean`), so the two instantiated function pointers are
-related by `SharedSubtype-FnPtr` / `Subtype-FnPtr` once the opened components and the
-constraints at the replaced arguments are (`FnPrem`, `fnPtr_substDecl_prems`, moved here from
-`DeepTF/Variance.lean`; `SharedSubtype.fnPtr_substDecl`, `Subtype.fnPtr_substDecl`).
+instantiated at the replaced arguments (`TypeDecl.replArgs`, `Value.substDecl_mapOpt_repl`),
+so the two instantiated function pointers are related by `Subtype-FnPtr` once the opened
+components and the constraints at the replaced arguments are (`FnPrem`,
+`fnPtr_substDecl_prems`; `SharedSubtype.fnPtr_substDecl`, `Subtype.fnPtr_substDecl`).
 -/
 
 @[expose] public section
@@ -110,17 +109,17 @@ theorem WfVarLft.extendLfts {T_d : TypeDecl} {γs : List Lifetime} {α : Option 
 /-- **Variance conditions survive extending the declaration** with fresh
     (invariant) lifetime binders. -/
 theorem WfVariance.extendLfts {D : DeclCtx} {γs : List Lifetime} :
-    ∀ (N : Nat) {sh : Bool} {p : Variance} {T_d : TypeDecl} (τ : Value), τ.nodes < N →
-      WfVariance D sh p T_d τ → WfVariance D sh p (T_d.extendLfts γs) τ := by
+    ∀ (N : Nat) {p : Variance} {T_d : TypeDecl} (τ : Value), τ.nodes < N →
+      WfVariance D p T_d τ → WfVariance D p (T_d.extendLfts γs) τ := by
   intro N
   induction N with
-  | zero => intro _ _ _ τ hN; exact absurd hN (Nat.not_lt_zero _)
+  | zero => intro _ _ τ hN; exact absurd hN (Nat.not_lt_zero _)
   | succ N IH =>
-  intro sh p T_d τ hN h
+  intro p T_d τ hN h
   cases h with
   | lit heq => exact .lit heq
   | var hi heq hname hle => exact .var hi heq hname hle
-  | @tuple _ _ _ _ vs heq hvs =>
+  | @tuple _ _ _ vs heq hvs =>
       subst heq
       simp only [Value.nodes] at hN
       exact .tuple rfl (fun i hi =>
@@ -145,34 +144,30 @@ theorem WfVariance.extendLfts {D : DeclCtx} {γs : List Lifetime} :
   | resLoan heq hα hβ hp hc hf =>
       subst heq
       simp only [Value.nodes] at hN
-      exact .resLoan rfl hα.extendLfts hβ.extendLfts (fun hs => IH _ (by omega) (hp hs))
+      exact .resLoan rfl hα.extendLfts hβ.extendLfts (IH _ (by omega) hp)
         (IH _ (by omega) hc) (IH _ (by omega) hf)
-  | shrLoanRegular heq hα h₀ =>
+  | shrLoan heq hα h₀ =>
       subst heq
       simp only [Value.nodes] at hN
-      exact .shrLoanRegular rfl hα.extendLfts (IH _ (by omega) h₀)
-  | shrLoanShared heq h₀ =>
-      subst heq
-      simp only [Value.nodes] at hN
-      exact .shrLoanShared rfl (IH _ (by omega) h₀)
+      exact .shrLoan rfl hα.extendLfts (IH _ (by omega) h₀)
   | box heq h₀ =>
       subst heq
       simp only [Value.nodes] at hN
       exact .box rfl (IH _ (by omega) h₀)
-  | @adt _ _ _ _ U U_d αs ts heq hd hlenα hlenτ hl hts =>
+  | @adt _ _ _ U U_d αs ts heq hd hlenα hlenτ hl hts =>
       subst heq
       simp only [Value.nodes] at hN
       exact .adt rfl hd hlenα hlenτ (fun i hi => (hl i hi).extendLfts)
         (fun j hj => IH _ (by have := Values.nodes_getElem_le ts j hj; omega) (hts j hj))
-  | @cons _ _ _ _ U n ts ws heq hws =>
+  | @cons _ _ _ U n ts ws heq hws =>
       subst heq
       simp only [Value.nodes] at hN
       exact .cons rfl (fun k hk =>
         IH _ (by have := Values.nodes_getElem_le ws k hk; omega) (hws k hk))
   | bot heq => exact .bot heq
-  | @fnPtr _ _ _ _ n C fs f₀ βs₀ heq hfr hfs hf₀ hcl hC =>
+  | @fnPtr _ _ _ n C fs f₀ βs₀ heq hfr hfs hf₀ hcl hC =>
       subst heq
-      have hwv : WfVariance D sh p T_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl hC
+      have hwv : WfVariance D p T_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl hC
       simp only [Value.nodes] at hN
       obtain ⟨βs, hβ⟩ := Fresh.exists (T_d.boundLifetimes ∪ γs.toFinset ∪
         (Value.fnPtr n C fs f₀).allLifetimes) n
@@ -385,7 +380,7 @@ theorem LftVarConstraint.openFree_substConstraints_extendOpt {T_d : TypeDecl}
   simp only [Function.comp_apply, LftVarConstraint.toFree, ha, hb, TypeDecl.substLftVar_ofOpt,
     LftVar.toFree?_ofOpt, LftOptConstraint.substArgs]
 
-/-! ### Function pointers under a declaration (moved from `DeepTF/SubstDeclTrans.lean`) -/
+/-! ### Function pointers under a declaration -/
 
 /-- The opened constraints of an instantiated function pointer, at the extended
     declaration. -/
@@ -539,68 +534,6 @@ theorem TypeDecl.mem_replArgs_substDead {T_d : TypeDecl} {ηs : List Lifetime} {
   · rcases hd _ hi with h | h
     · exact .inl h
     · simp at h
-
-/-- The type variables outside the annotations of a `callable` type are `Callable`. -/
-theorem Value.Callable.tyVarCallable_of_mem {D : DeclCtx} {Δ : TyVarCtx} {x : Value}
-    (h : x.Callable D Δ) : ∀ a ∈ x.tyvars, TyVarCallable Δ a := by
-  induction h with
-  | lit he => subst he; simp [Value.tyvars]
-  | var he hv =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_singleton] at ha
-      subst ha
-      exact hv
-  | tuple he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | mutBorrow he _ _ ihp ihc =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_union] at ha
-      rcases ha with ha | ha
-      · exact ihp a ha
-      · exact ihc a ha
-  | shrBorrow he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars] at ha
-      exact ih a ha
-  | box he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars] at ha
-      exact ih a ha
-  | adt he _ _ _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | cons he _ ih =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, foldl_union_mem] at ha
-      rcases ha with ha | ⟨τ, hτ, ha⟩
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ih i hi a ha
-  | fnPtr he _ _ _ ihs iht =>
-      subst he
-      intro a ha
-      simp only [Value.tyvars, Finset.mem_union, foldl_union_mem] at ha
-      rcases ha with (ha | ⟨τ, hτ, ha⟩) | ha
-      · simp at ha
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        exact ihs i hi a (by rw [Value.openBody, Value.tyvars_openLft_eq]; exact ha)
-      · exact iht a (by rw [Value.openBody, Value.tyvars_openLft_eq]; exact ha)
 
 theorem Option.getD_map_mapOpt (o : Option Value) (a : String)
     (g : Option Lifetime → Option Lifetime) :
@@ -757,9 +690,9 @@ theorem fnPtr_substDecl_prems (P : LftCtx → Value → Value → Prop) {Γ : Lf
 theorem Value.WellFormed.mapOptV {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {v : Value}
     (h : v.WellFormed D Δ) (g : Option Lifetime → Option Lifetime) :
     (v.mapOptLifetimes g).WellFormed D Δ := by
-  obtain ⟨hc, hl, hcs⟩ := Value.WellFormed.iff_closed_L.mp h
+  obtain ⟨hc, hl⟩ := Value.WellFormed.iff_closed_L.mp h
   exact Value.WellFormed.iff_closed_L.mpr ⟨(Value.closedIn_mapOptLifetimes_iff g v).mpr hc,
-    (Value.WellFormedL.mapOptLifetimes_iff hD v g hc).mpr hl, Value.WellFormedCS.mapOpt v g hcs⟩
+    (Value.WellFormedL.mapOptLifetimes_iff hD v g hc).mpr hl⟩
 
 /-- The side conditions on the arguments survive a map of their lifetimes. -/
 theorem SubstWfOkC.mapOpt {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx} {τs τs' : List Value}
@@ -782,16 +715,10 @@ theorem SubstWfOkC.mapOpt {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx} {τs τ
     intro ρs h v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
     exact (Value.closedIn_mapOptLifetimes_iff g u).mpr (h u hu)
-  have hcall : ∀ {ρs : List Value}, VarCallableHyp D Δ T_d ρs →
-      VarCallableHyp D Δ (T_d.extendLfts ηs) (ρs.map (Value.mapOptLifetimes g)) := by
-    intro ρs h a ha
-    show ((T_d.tyArg (ρs.map (Value.mapOptLifetimes g)) a).getD (.var a)).Callable D Δ
-    rw [TypeDecl.tyArg_map_ext, Option.getD_map_mapOpt]
-    exact (h a ha).mapOpt g
   refine ⟨⟨hok.decls, (List.length_map _).symm ▸ hok.len, (List.length_map _).symm ▸ hok.len',
     hwl hok.argsWF,
-    hwl hok.argsWF', ?_, hcl hok.closed, hcl hok.closed'⟩, hcall hok.callable,
-    hcall hok.callable', hwf hok.argsWF, hwf hok.argsWF'⟩
+    hwl hok.argsWF', ?_, hcl hok.closed, hcl hok.closed'⟩, hwf hok.argsWF, hwf hok.argsWF',
+    hok.nodup⟩
   simp only [List.map_map, Function.comp_def, Value.shape_mapOptLifetimes]
   exact hok.shape
 
@@ -865,65 +792,80 @@ theorem fnPtr_substDecl_core (P : LftCtx → Value → Value → Prop) {Q : Prop
   simp only [List.getElem_map] at h' ⊢
   exact h'
 
-/-- **Function pointers instantiated at two argument lists**, shared subtyping: the
-    premises of `SharedSubtype-FnPtr` at a fresh `γ` (components after
-    `replace_dead(Γ, γ, ·)`, in `Γ.freshBelow γ`) are the old-shape premises (`FnPrem`) of
-    the instantiations at the replaced arguments (`Value.substDecl_mapOpt_repl`), in `T_d`
-    extended by the other free lifetimes `η⃗` of the pointer. -/
+/-- **Function pointers instantiated at two argument lists**: the premises of
+    `Subtype-FnPtr` at a fresh `γ` (components after `replace_dead(Γ, γ, ·)`, in
+    `Γ.freshBelow γ`, in the `fnptr` mode) are the old-shape premises (`FnPrem`) of the
+    instantiations at the replaced arguments (`Value.substDecl_mapOpt_repl`), in `T_d` extended
+    by the other free lifetimes `η⃗` of the pointer. Every mode. -/
+theorem SubtypeM.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {m : SubtypeMode}
+    {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
+    (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
+    (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
+    (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
+    (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
+      Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+      FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
+        n C fs f₀
+        (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
+        (τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
+        (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) :
+    SubtypeM D Δ Γ Α m ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
+      ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) :=
+  fnPtr_substDecl_core (fun X a b => SubtypeM D Δ X ∅ .fnptr a b)
+    (fun hγ h₀ h₁ hlen hβ hcl' hcl hsat hargs hret =>
+      .fnPtr_same hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
+        (fun k hk => hargs k hk (hlen ▸ hk)) hret)
+    hcs hct hS hne L hprem
+
+/-- `SubtypeM.fnPtr_substDecl`, for shared subtyping. -/
 theorem SharedSubtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
     (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
-    (hc₀ : ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).Callable D Δ)
-    (hc₁ : ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).Callable D Δ)
-    (hw₁ : ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).WellFormed D Δ)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
-      FnPrem (SharedSubtype D Δ) (Γ.freshBelow γ) (T_d.extendLfts ηs) n C fs f₀
+      FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
+        n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
         (τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
         (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) :
     SharedSubtype D Δ Γ ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) :=
-  fnPtr_substDecl_core (SharedSubtype D Δ)
-    (fun hγ h₀ h₁ hlen hβ hcl' hcl hsat hargs hret =>
-      .fnPtr_same hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
-        (fun k hk => hargs k hk (hlen ▸ hk)) hret)
-    hcs hct hS hne L hprem
+  SubtypeM.fnPtr_substDecl L hcs hct hS hne hprem
 
-/-- `SharedSubtype.fnPtr_substDecl`, for regular subtyping. -/
+/-- `SubtypeM.fnPtr_substDecl`, for regular subtyping. -/
 theorem Subtype.fnPtr_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {T_d : TypeDecl} {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     {αs αt : List (Option Lifetime)} {τs τt : List Value} (L : Finset Lifetime)
     (hcs : ∀ v ∈ τs, v.Closed) (hct : ∀ v ∈ τt, v.Closed) {ηs : List Lifetime}
     (hS : (Value.fnPtr n C fs f₀).allLifetimes ⊆ T_d.boundLifetimes ∪ ηs.toFinset)
     (hne : (Value.fnPtr n C fs f₀).noEmptyLifetime)
-    (hc₀ : ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).Callable D Δ)
-    (hc₁ : ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).Callable D Δ)
-    (hw₁ : ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).WellFormed D Δ)
     (hprem : ∀ γ, γ ∉ L ∪ Γ.lifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes → ∀ γs,
       Fresh n γs (L ∪ (Γ.freshBelow γ).lifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
         ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
-      FnPrem (fun X a b => Subtype D Δ X ∅ a b) (Γ.freshBelow γ) (T_d.extendLfts ηs) n C fs f₀
+      FnPrem (fun X a b => SubtypeM D Δ X ∅ .fnptr a b) (Γ.freshBelow γ) (T_d.extendLfts ηs)
+        n C fs f₀
         (T_d.replArgs ηs (Γ.substDead γ) αs) (T_d.replArgs ηs (Γ.substDead γ) αt)
         (τs.map (Value.mapOptLifetimes (Γ.substDead γ)))
         (τt.map (Value.mapOptLifetimes (Γ.substDead γ))) γs) :
     Subtype D Δ Γ Α ((Value.fnPtr n C fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs)
       ((Value.fnPtr n C fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) :=
-  fnPtr_substDecl_core (fun X a b => Subtype D Δ X ∅ a b)
-    (fun hγ h₀ h₁ hlen hβ hcl' hcl hsat hargs hret =>
-      .fnPtr_same hc₀ hc₁ hw₁ hγ rfl h₀ h₁ hlen hβ hcl' rfl hcl hsat
-        (fun k hk => hargs k hk (hlen ▸ hk)) hret)
-    hcs hct hS hne L hprem
+  SubtypeM.fnPtr_substDecl L hcs hct hS hne hprem
 
 theorem fresh_split {γ : Lifetime} {G A B : Finset Lifetime} (h : γ ∉ G ∪ A ∪ B) :
     γ ∉ G ∧ γ ∉ A ∧ γ ∉ B := by

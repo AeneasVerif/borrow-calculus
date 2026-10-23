@@ -116,12 +116,12 @@ def FnPremAt (Γ : LftCtx) (n : Nat) (βs : List Lifetime) (δ : Lifetime)
 /-- The closure properties of the comparison of the components that the
     function-pointer steps need. -/
 structure FnRelOps : Prop where
-  mono : ∀ {Γ Γ' : LftCtx} {a b : Value}, Ctx.Le Γ Γ' → R Γ a b → R Γ' a b
   trans : ∀ {Γ : LftCtx} {a b c : Value}, R Γ a b → R Γ b c → R Γ a c
   rename : ∀ {Γ : LftCtx} {a b : Value} (ρ : Equiv.Perm Lifetime), R Γ a b →
     R (Γ.substLifetimes ρ) (a.substLifetimes ρ) (b.substLifetimes ρ)
   collapse : ∀ {Γ Ξ' : LftCtx} {σ : Lifetime → Lifetime} {a b : Value},
-    LftMorph (Option.map σ) Γ Ξ' → R Γ a b → R Ξ' (a.substLifetimes σ) (b.substLifetimes σ)
+    LftMorph (Option.map σ) Γ Ξ' → R Γ a b →
+      R Ξ' (a.substLifetimes σ) (b.substLifetimes σ)
 
 variable {R}
 
@@ -701,36 +701,11 @@ theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
   | .symbolic .., _, _, _, hp => hp
   | .ifThenElse .., _, _, _, hp => hp
 
-/-- The comparison of the components of `Subtype-FnPtr`. -/
-abbrev SubR (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value → Prop :=
-  fun Γ a b => Subtype D Δ Γ ∅ a b
-
-theorem SubR.ops (D : DeclCtx) (Δ : TyVarCtx) : FnRelOps (SubR D Δ) where
-  mono h hs := hs.mono h
-  trans h₁ h₂ := .transRule h₁ h₂
-  rename ρ h := by
-    have := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 h (σ := ρ)
-    rwa [Finset.image_empty] at this
-  collapse hσ h := by
-    have := h.collapse hσ
-    rwa [Finset.image_empty] at this
-
-/-- The comparison of the components of `SharedSubtype-FnPtr`. -/
-abbrev SharedR (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value → Prop :=
-  SharedSubtype D Δ
-
-theorem SharedR.ops (D : DeclCtx) (Δ : TyVarCtx) : FnRelOps (SharedR D Δ) where
-  mono h hs := hs.mono h
-  trans h₁ h₂ := .transRule h₁ h₂
-  rename ρ h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1 h (σ := ρ)
-  collapse hσ h := h.collapse hσ
-
 /-- The comparison of the components of `Subtype-FnPtr` in mode `m`. -/
 abbrev ModeR (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : LftCtx → Value → Value → Prop :=
   fun Γ a b => SubtypeM D Δ Γ ∅ m a b
 
 theorem ModeR.ops (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : FnRelOps (ModeR D Δ m) where
-  mono h hs := hs.mono h
   trans h₁ h₂ := .transRule h₁ h₂
   rename ρ h := by
     have := subtypeMBlock_substLifetimes.1 h (σ := ρ)
@@ -739,6 +714,14 @@ theorem ModeR.ops (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : FnRelOps (Mo
     have := h.collapse hσ
     rwa [Finset.image_empty] at this
 
+/-- The premise of Subtype-SharedBorrow is a shared subtyping. -/
+theorem SubtypeM.share_toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
+    {τ τ' : Value} (h : SubtypeM D Δ Γ ∅ m.share τ τ') : SharedSubtype D Δ Γ τ τ' := by
+  cases m with
+  | regular => exact h
+  | shared => exact h
+  | fnptr => exact h.fnptr_toShared
+
 /-- **Transport of a peeled invariant along subtyping** (in both modes). If `P` is
     monotone in the context and preserved by the `Subtype-FnPtr` steps of the mode and the
     `Subtype-SharedBorrow` steps, then every subtyping derivation preserves `fnPeel P`, in
@@ -746,7 +729,7 @@ theorem ModeR.ops (D : DeclCtx) (Δ : TyVarCtx) (m : SubtypeMode) : FnRelOps (Mo
 theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode}
     {P : LftCtx → Value → Prop}
     (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ m) Γ f g → P Γ f → P Γ g)
+    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
     (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
     {Γ : LftCtx} {Α : LftSet} {a b : Value} (h : SubtypeM D Δ Γ Α m a b) :
@@ -785,7 +768,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
   case shrBorrow =>
       intros; rename_i he₀ he₁ hle hs _ _ Γ₀ hΓ hp
       subst he₀ he₁
-      exact hShr (hΓ.lftLe hle) (hs.mono hΓ) hp
+      exact hShr (hΓ.lftLe hle) (hs.share_toShared.mono hΓ) hp
   case mutLoan =>
       intros; rename_i he₀ he₁ hle _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
@@ -793,13 +776,13 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_le (hΓ.lftLe hle)) (ih hm _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
   case resLoan =>
-      intros; rename_i he₀ he₁ _ hle _ _ _ _ _ _ ihf hm Γ₀ hΓ hp
+      intros; rename_i he₀ he₁ _ hle _ _ _ _ _ ihf hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
       exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_le (hΓ.lftLe hle)) (ihf hm _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
   case sharedResLoan =>
-      intros; rename_i hms he₀ he₁ _ hle _ _ _ _ _ ihf hm Γ₀ hΓ hp
+      intros; rename_i hms he₀ he₁ _ hle _ _ _ _ ihf hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
       exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
@@ -809,7 +792,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₀ he₁
       exact ih hm _ hΓ hp
   case resLoanActivate =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ _ _ hp
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ _ _ hp
       subst he₀ he₁
       exact hp
   case sharedResLoanActivate =>
@@ -817,11 +800,11 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₀ he₁
       exact hp
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ _ _ _ hp
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ _ hp
       subst he₀ he₁
       exact hp
   case shrLoanSubsumed =>
-      intros; rename_i he₀ he₁ _ _ _ ih hm Γ₀ hΓ hp
+      intros; rename_i he₀ he₁ _ _ _ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
       exact ih hm _ hΓ hp
   case bot =>
@@ -829,17 +812,17 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₁
       trivial
   case sharedBot =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ _
+      intros; rename_i he₀ he₁ _ _ _ _ _
       subst he₁
       trivial
   case mutLoanDeadLeft =>
-      intros; rename_i he₀ he₁ hd _ ih hm Γ₀ hΓ hp
+      intros; rename_i he₀ he₁ _ hd _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp
       exact ih hm _ hΓ (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
         (Ctx.Le.kill_dead (hΓ.lftDead hd)) hp)
   case shrLoanDeadLeft =>
-      intros; rename_i he₀ he₁ _ _ ih hm Γ₀ hΓ hp
+      intros; rename_i he₀ he₁ _ _ _ ih hm Γ₀ hΓ hp
       subst he₀ he₁
       exact ih hm _ hΓ hp
   case sharedShrLoanLeft =>
@@ -847,7 +830,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₀ he₁
       exact ih (hms ▸ hm) _ hΓ hp
   case mutLoanRight =>
-      intros; rename_i he₀ he₁ _ _ ih _ hm Γ₀ hΓ hp
+      intros; rename_i he₀ he₁ _ _ _ ih _ hm Γ₀ hΓ hp
       subst he₀ he₁
       simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
       exact ih hm _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
@@ -869,20 +852,20 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       subst he₀ he₁
       exact ih hm _ hΓ hp
   case fnPtr =>
-      intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv₀ hv₁ hlen
+      intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen
         hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hm Γ₀ hΓ hp
       subst hm hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
       subst hΓ' hΓ₃
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
-      exact hFn ((FnRel.of_at (ModeR.ops D Δ _) hγ hv₀ hv₁ hfr hδ
+      exact hFn ((FnRel.of_at (ModeR.ops D Δ .fnptr) hγ hv₀ hv₁ hfr hδ
         ⟨hlen, hC', ιs, hιlen, hιlive, hC, hsat, hargs, hret⟩).mono (ModeR.ops D Δ _) hΓ) hp
 
 /-- **Transport of a peeled invariant along subtyping.** -/
 theorem Subtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {P : LftCtx → Value → Prop}
     (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (SubR D Δ) Γ f g → P Γ f → P Γ g)
+    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
     (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
     {Γ : LftCtx} {Α : LftSet} {m b : Value} (h : Subtype D Δ Γ Α m b) :
@@ -893,7 +876,7 @@ theorem Subtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {P : LftCtx → V
 theorem SharedSubtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx}
     {P : LftCtx → Value → Prop}
     (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
-    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (SharedR D Δ) Γ f g → P Γ f → P Γ g)
+    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (ModeR D Δ .fnptr) Γ f g → P Γ f → P Γ g)
     (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
     {Γ : LftCtx} {m b : Value} (h : SharedSubtype D Δ Γ m b) :
@@ -939,10 +922,10 @@ theorem Subtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lft
     {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
     (h : Subtype D Δ Γ Α (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
     Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
-      FnRel (SubR D Δ) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
-  have := Subtype.fnPeel_transport (P := fnOpenInv (SubR D Δ) (.fnPtr n C τs τ))
-    (fun hle h => fnOpenInv.mono (SubR.ops D Δ) hle h)
-    (fun hgh h => fnOpenInv.step (SubR.ops D Δ) hgh h)
+      FnRel (ModeR D Δ .fnptr) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
+  have := Subtype.fnPeel_transport (P := fnOpenInv (ModeR D Δ .fnptr) (.fnPtr n C τs τ))
+    (fun hle h => fnOpenInv.mono (ModeR.ops D Δ .fnptr) hle h)
+    (fun hgh h => fnOpenInv.step (ModeR.ops D Δ .fnptr) hgh h)
     (fun _ _ h => absurd h fnOpenInv.not_shrBorrow) h Γ (Ctx.Le.refl Γ) (Or.inl rfl)
   exact this
 
@@ -951,10 +934,10 @@ theorem SharedSubtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
     (h : SharedSubtype D Δ Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
     Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
-      FnRel (SharedR D Δ) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
-  have := SharedSubtype.fnPeel_transport (P := fnOpenInv (SharedR D Δ) (.fnPtr n C τs τ))
-    (fun hle h => fnOpenInv.mono (SharedR.ops D Δ) hle h)
-    (fun hgh h => fnOpenInv.step (SharedR.ops D Δ) hgh h)
+      FnRel (ModeR D Δ .fnptr) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
+  have := SharedSubtype.fnPeel_transport (P := fnOpenInv (ModeR D Δ .fnptr) (.fnPtr n C τs τ))
+    (fun hle h => fnOpenInv.mono (ModeR.ops D Δ .fnptr) hle h)
+    (fun hgh h => fnOpenInv.step (ModeR.ops D Δ .fnptr) hgh h)
     (fun _ _ h => absurd h fnOpenInv.not_shrBorrow) h Γ (Ctx.Le.refl Γ) (Or.inl rfl)
   exact this
 
@@ -971,7 +954,8 @@ theorem Subtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
         ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
             (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
             (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n' C' τs' τ').allLifetimes →
-          FnPremAt (SubR D Δ) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead γ) C)
+          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead
+              γ) C)
             (τs.map (Value.mapOptLifetimes (Γ.substDead γ))) (τ.mapOptLifetimes (Γ.substDead γ))
             (LftVarConstraint.mapFree (Γ.substDead γ) C')
             (τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
@@ -990,7 +974,8 @@ theorem SharedSubtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∀ δ, δ ∉ ((Γ.freshBelow γ).extend βs (LftVarConstraint.openFree (βs.map some)
             (LftVarConstraint.mapFree (Γ.substDead γ) C'))).lifetimes ∪
             (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n' C' τs' τ').allLifetimes →
-          FnPremAt (SharedR D Δ) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead γ) C)
+          FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ) n βs δ (LftVarConstraint.mapFree (Γ.substDead
+              γ) C)
             (τs.map (Value.mapOptLifetimes (Γ.substDead γ))) (τ.mapOptLifetimes (Γ.substDead γ))
             (LftVarConstraint.mapFree (Γ.substDead γ) C')
             (τs'.map (Value.mapOptLifetimes (Γ.substDead γ)))
@@ -1006,7 +991,7 @@ private def shrOpenInv (D : DeclCtx) (Δ : TyVarCtx) (α : Option Lifetime) (τ 
     g = .shrBorrow β τ' ∧ LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ'
 
 private theorem shrOpenInv.not_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime}
-    {τ : Value} {Γ : LftCtx} {f g : Value} (hf : FnRel (SubR D Δ) Γ f g) :
+    {τ : Value} {Γ : LftCtx} {f g : Value} (hf : FnRel (ModeR D Δ .fnptr) Γ f g) :
     ¬ shrOpenInv D Δ α τ Γ f := by
   obtain ⟨γ, hγ⟩ := Lifetime.exists_fresh (Γ.lifetimes ∪ f.allLifetimes ∪ g.allLifetimes)
   obtain ⟨_, _, _, _, _, _, _, _, hv₀, -, -⟩ := hf γ hγ

@@ -354,7 +354,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω_r := by
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω_r := by
   obtain ⟨Ω_n, hsteps_n, hi_n, hn_n, hm_n, hl_n, hb_n⟩ :=
     hinv.normalize_hidden_resLoan_current hnosb hloan hborrow hinnerBorrow hinnerDead
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos

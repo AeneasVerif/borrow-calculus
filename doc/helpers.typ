@@ -200,8 +200,6 @@
 #let jtymove(delta, name) = jtyvar(delta, name, kw("Move"))
 /// Forgettability constraint: Δ ⊢ a : Forget
 #let jtyforget(delta, name) = jtyvar(delta, name, kw("Forget"))
-/// Callability constraint: Δ ⊢ a : Callable
-#let jtycallable(delta, name) = jtyvar(delta, name, kw("Callable"))
 
 #let tyvarempty = $emptyset$
 
@@ -233,6 +231,11 @@
 /// Subtyping modes
 #let mregular = kw("regular")
 #let mshared = kw("shared")
+#let mfnptr = kw("fnptr")
+/// share(m): the mode under a shared borrow
+#let pshare(m) = $#kw("share") (#m)$
+/// adt_mode(T_d, j, m): the mode of the j-th type argument of an ADT
+#let padtmode(td, j, m) = $#box[#raw("adt_mode")$(#td, #j, #m)$]$
 
 /// Mode-carrying subtyping: 𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'
 #let jmsubtype(dctx, delta, g, alpha, m, a, b) = $#dctx, #delta, #g, #alpha, #m tack.r #a <= #b$
@@ -313,8 +316,8 @@
 /// Δ(T_d): the type-variable context bound by a declaration
 #let dtyvarctx(decl) = $Delta(#decl)$
 
-/// wf_variance(𝒟, shared, polarity, T_d, τ)
-#let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
+/// wf_variance(𝒟, polarity, T_d, τ)
+#let pwfvariance(dctx, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #polar, #decl, #t)$]$
 
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
@@ -466,8 +469,10 @@
 /// Copyable predicate: copyable(Δ, τ)
 #let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
 
-/// Callable predicate (liveness-free): callable(𝒟, Δ, τ)
-#let pcallable(dctx, delta, t) = $#box[#raw("callable")$(#dctx, #delta, #t)$]$
+/// fn_vars(𝒟, τ): the type variables of τ compared in fnptr mode
+#let pfnvars(dctx, t) = $#box[#raw("fn_vars")$(#dctx, #t)$]$
+/// type_vars(τ): the type variables occurring in τ
+#let ptyvars(t) = $#box[#raw("type_vars")$(#t)$]$
 
 
 /// Moveable predicate: moveable(𝒟, Δ, τ)
@@ -601,9 +606,9 @@
 /// strong_endable(𝒟, Δ, Γ, τ): strong endability
 #let pstrongendable(dctx, delta, gamma, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #ty)$]$
 
-/// has_dead_borrow(𝒟, Δ, Γ, τ): τ may use a lifetime dead in Γ through a borrow or an
-/// ADT lifetime argument, or contains a function pointer that is not callable
-#let phasdeadborrow(dctx, delta, gamma, ty) = $#box[#raw("has_dead_borrow")$(#dctx, #delta, #gamma, #ty)$]$
+/// has_dead_borrow(𝒟, Γ, τ): τ may use a lifetime dead in Γ through a borrow or an
+/// ADT lifetime argument, or a dead lifetime in a function pointer or in a Callable ADT argument
+#let phasdeadborrow(dctx, gamma, ty) = $#box[#raw("has_dead_borrow")$(#dctx, #gamma, #ty)$]$
 
 /// strong_endable(𝒟, Δ, Γ, Ω): pointwise strong endability
 #let pstrongendableenv(dctx, delta, gamma, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #omega)$]$
@@ -611,10 +616,10 @@
 /// dead(A): lifetime-ending marker for the concrete seed set A
 #let ldeadset(a) = $#ldead($#a$)$
 
-/// 𝒟, Δ, Γ ⊢ x ≃ x': end lifetimes dead in the supplied target context Γ.
-/// 𝒟 and Δ are needed by the Bottom and Cons rules, which may replace an
-/// annotation by any compatible well-formed type.
-#let jend(dctx, delta, gamma, x, x2) = $#dctx, #delta, #gamma tack.r #x tilde.eq #x2$
+/// 𝒟, Γ ⊢ x ≃ x': end lifetimes dead in the supplied target context Γ.
+/// 𝒟 is needed by the Bottom and Cons rules, which may replace an
+/// annotation by any compatible type.
+#let jend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq #x2$
 #let jstrongend(dctx, delta, gamma, x, x2) = $#dctx, #delta, #gamma tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
@@ -652,7 +657,7 @@
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
 
-#let prawcyclicrepr(dctx, delta, v, v2) = $#dctx, #delta tack.r #v approx #v2$
+#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v approx #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
 #let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$
@@ -1062,8 +1067,6 @@
 /// f_d.forget[j]
 #let dforgetclause(fd, j) = dat(fd, "forget", j)
 
-/// f_d.callable[j]
-#let dcallableclause(fd, j) = dat(fd, "callable", j)
 
 
 

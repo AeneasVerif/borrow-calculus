@@ -5,7 +5,6 @@ public import BorrowCheck.BC.Rvalue
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
-public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Endable
 
 @[expose] public section
@@ -301,7 +300,6 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EnvAccess Γ Ω p .mut τ_c π →
       Compat D τ_p τ_c →
       Value.AllValidLifetimes Γ τ_p →
-      Value.WellFormed D Δ τ_p →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
@@ -316,7 +314,6 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       LftLive Γ α → LftLive Γ β → LftLe Γ (some α) (some β) →
       Compat D τ_p τ_c → Compat D τ_p τ_f →
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
-      τ_p.WellFormed D Δ → τ_f.WellFormed D Δ →
       EnvWrite Ω π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω' →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
@@ -416,8 +413,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
         τ_j.isMoveable D Δ) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ' ∅ false τ_j) →
-      (∀ τ_j ∈ τs, τ_j.Callable D Δ) →
-      τ_fn.Callable D Δ → Value.AllLiveLifetimes Γ τ_fn →
+      (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
       τ = τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv τ Ω'

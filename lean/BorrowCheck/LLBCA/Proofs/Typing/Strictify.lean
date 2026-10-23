@@ -222,7 +222,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           refine ⟨⟨hw.1, ?_, hw.2.2.1, hc, hw.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.1
           · intro Λ
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hw.2.2.2.2 (hs _)
+            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _)
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
@@ -271,7 +271,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1
           · intro Λ
-            exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hw.2.2.2.2.2.2.2.2.2.1 (hs _)
+            exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hs _)
               ⟨[], by simp⟩ hw.2.2.2.2.2.2.1 (fun hv => (hhidden hv).1)
               (fun hv => (hhidden hv).2.2) (fun hv => (hhidden hv).2.1)
               hw.2.2.2.2.2.2.2.2.1
@@ -301,7 +301,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hcompat : CompatType D c.strictView τ := by
                 simpa only [CompatType, Value.strictView_toBC] using hw.2.1
               exact ⟨⟨hf, hcompat, hc, hw.2.2.2⟩,
-                fun Λ => .botBotValue rfl rfl (.refl rfl) hw.2.2.2 (hs Λ) hf hcompat⟩
+                fun Λ => .botBotValue rfl rfl (.refl rfl) (hs Λ) hf hcompat⟩
       | tuple vs =>
           have hfields : ∀ i (hi : i < vs.length),
               vs[i].strictView.WellFormed D Δ Γ Α false ∧
@@ -323,7 +323,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               simpa only [List.getElem_map] using (hfields i hi).2 _)
       | adt T tag cons αs ts vs =>
           obtain ⟨hdecl, hvs, hargs⟩ := hw
-          obtain ⟨Td, hd, hshape, hα, ht, hcall, htag, hfield⟩ := hdecl
+          obtain ⟨Td, hd, hshape, hα, ht, htag, hfield⟩ := hdecl
           have hlf : Values.AllValidLifetimes Γ vs := by
             cases αs with
             | none => exact hl
@@ -343,7 +343,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hw
             exact (hfields i hi').1
           constructor
-          · refine ⟨⟨Td, hd, hshape, hα, ht, hcall, htag, ?_⟩, hnewFields, hargs⟩
+          · refine ⟨⟨Td, hd, hshape, hα, ht, htag, ?_⟩, hnewFields, hargs⟩
             dsimp only
             intro fields he
             obtain ⟨hlen, hcompat, htyped⟩ := hfield fields he
@@ -356,7 +356,6 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 htyped hc i (by simpa only [strictView_list_map, List.length_map] using hi') hif
           · intro Λ
             refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl)
-              (fun j hj => hargs _ (List.getElem_mem hj))
               (fun as as' h₀ h₁ => by cases h₀; cases h₁; exact .refl rfl)
               (by simp [strictView_list_map]) ?_ ?_
             · intro i hi'
@@ -365,7 +364,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               cases αs with
               | none => simp [hc] at hshape
               | some as =>
-                  refine ⟨Td, as, rfl, hd, hα as rfl, htag, hcall hc, ?_⟩
+                  refine ⟨Td, as, rfl, hd, hα as rfl, htag, ?_⟩
                   intro fields he i hi' hif
                   simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC] using
                     (hfield fields he).2.2 hc i

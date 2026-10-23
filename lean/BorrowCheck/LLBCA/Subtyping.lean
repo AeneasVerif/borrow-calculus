@@ -127,7 +127,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ (some α₀) β →
       BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-CyclicMutableBorrow -/
@@ -138,7 +137,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-DeadMutableBorrow -/
@@ -148,7 +146,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-SharedBorrow (uses the borrow's stored initial view `τ₀`, not a
@@ -239,7 +236,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       LftLe Γ (some α₀) α' → LftGe Γ (some β₀) β' →
       τ_view ∈ τ_p :: τs → BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f_0 →
-      BC.Value.WellFormed D Δ.toBC τ'_f →
       BC.SharedSubtype D Δ.toBC Γ (.resBorrow α' τ_view β' τ'_f) τ →
       SharedSubtypeVT D Δ Γ v τ
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -249,7 +245,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       τ = .mutBorrow β' τ'_f τ'_c →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
-      BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f_0 → BC.Value.WellFormed D Δ.toBC τ'_f →
+      BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f_0 →
       BC.SharedSubtype D Δ.toBC Γ τ_view τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -277,7 +273,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {β : Option Lifetime} {β' : Option Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       LftGe Γ (some α₀) α' → LftLe Γ (some β₀) β' →
-      BC.Compat D τ_p τ'_p → BC.Value.WellFormed D Δ.toBC τ'_p →
+      BC.Compat D τ_p τ'_p →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
       τ_view ∈ τ_f :: τs →
       BC.SharedSubtype D Δ.toBC Γ (.resLoan α' τ'_p τ'_c β' τ_view) τ →
@@ -296,7 +292,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       τ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftDead Γ α' →
-      BC.Compat D τ_p τ'_p → BC.Value.WellFormed D Δ.toBC τ'_p →
+      BC.Compat D τ_p τ'_p →
       BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
       SharedSubtypeVT D Δ Γ v_l (.mutLoan β' τ'_f) →
       SharedSubtypeVT D Δ Γ v τ
@@ -311,7 +307,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       LftDead Γ α →
       BC.Compat D τ_p τ_c →
       BC.Compat D τ_c τ_f →
-      BC.Value.WellFormed D Δ.toBC τ_p → BC.Value.WellFormed D Δ.toBC τ_c →
       SharedSubtypeVT D Δ Γ v (.mutLoan β τ_f) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Box -/
@@ -345,7 +340,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {v_inner : Option Value} {τ₀ τ_b : BC.Value},
       v = .bot v_inner τ₀ →
       τ = .bot τ_b →
-      BC.Compat D τ₀ τ_b → BC.Value.WellFormed D Δ.toBC τ_b →
+      BC.Compat D τ₀ τ_b →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Bot-Enter -/
   | botEnter : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -357,7 +352,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {τ_b : BC.Value},
       τ = .bot τ_b →
-      CompatType D v τ_b → BC.Value.WellFormed D Δ.toBC τ_b →
+      CompatType D v τ_b →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-SharedLoan-Left -/
   | shrLoanLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -399,9 +394,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
-        BC.Value.Callable D Δ.toBC τs'[j]) →
-      (∀ j (hj : j < τs'.length), BC.Value.WellFormed D Δ.toBC τs'[j]) →
       (hn : n < T_d.constructors.length) →
       T_d.fieldTypes n αs' τs' = τf →
       (hlen : vs.length = τf.length) →
@@ -421,7 +413,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       τ = .cons T n τs' μs →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), BC.Value.WellFormed D Δ.toBC τs'[j]) →
       (hlen : vs.length = μs.length) →
       (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
       SharedSubtypeVT D Δ Γ v τ
@@ -495,7 +486,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c →
       LftGe Γ α β →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-DeadMutableBorrow -/
@@ -506,7 +496,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c →
       LftGe Γ α β →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-CyclicMutableBorrow -/
@@ -517,7 +506,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v_c →
       LftGe Γ α β →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
@@ -623,7 +611,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       List.IsPrefix τs τs' →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
-      BC.Value.WellFormed D Δ.toBC τ'_f →
       (res' = false → LftDead Γ (some α')) →
       Subtype D Δ Γ Α Λ v v'
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -634,7 +621,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .cyclicResBorrow ℓ Α_c β₀ β' τ_f_0 τ'_f τ_p τs' →
       LftGe Γ β β' → List.IsPrefix τs τs' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
-      BC.Value.WellFormed D Δ.toBC τ'_f →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       Subtype D Δ Γ Α Λ v v'
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -670,7 +656,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
       LftGe Γ α α' → LftLe Γ β β' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Value.WellFormed D Δ.toBC τ'_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
@@ -714,7 +699,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .activatedResLoan α τ_p τ_c β τ_f v →
       LftDead Γ α →
       BC.Compat D τ_p τ_c → BC.Compat D τ_c τ_f →
-      BC.Value.WellFormed D Δ.toBC τ_p → BC.Value.WellFormed D Δ.toBC τ_c →
       BC.Subtype D Δ.toBC Γ Α v.toBC (.mutLoan β τ_f) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Box -/
@@ -742,7 +726,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .bot (some v'_inner) τ_b →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Forgettable D Δ Γ Α false v'_inner →
-      CompatType D v'_inner τ_b → BC.Value.WellFormed D Δ.toBC τ_b →
+      CompatType D v'_inner τ_b →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot-Bot-Empty -/
   | botBotEmpty : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
@@ -750,14 +734,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       {τ τ_b : BC.Value},
       v = .bot none τ →
       v' = .bot none τ_b →
-      BC.Compat D τ τ_b → BC.Value.WellFormed D Δ.toBC τ_b →
+      BC.Compat D τ τ_b →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot-Bot-Value -/
   | botBotValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner w_inner : Value} {τ τ' : BC.Value},
       v = .bot (some v_inner) τ →
       v' = .bot (some w_inner) τ' →
-      BC.Compat D τ τ' → BC.Value.WellFormed D Δ.toBC τ' →
+      BC.Compat D τ τ' →
       Subtype D Δ Γ Α Λ v_inner w_inner →
       Forgettable D Δ Γ Α false w_inner →
       CompatType D w_inner τ' →
@@ -826,7 +810,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       (cons' = true ↔ αs'? = none) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), BC.Value.WellFormed D Δ.toBC τs'[j]) →
       (∀ αs αs', αs? = some αs → αs'? = some αs' →
         BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
       (hlen : vs.length = vs'.length) →
@@ -840,8 +823,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
         ∃ T_d αs', αs'? = some αs' ∧ D.HasTypeDecl T T_d ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
-        (∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
-          BC.Value.Callable D Δ.toBC τs'[j]) ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             -- `HasType D Δ Γ Α vs'[k] τf[k]`, inlined: it is defined after this

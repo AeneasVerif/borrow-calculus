@@ -247,7 +247,6 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v' →
       BC.Compat D τ τ' →
       BC.Value.AllValidLifetimes Γ τ' →
-      BC.Value.WellFormed D Δ.toBC τ' →
       Copy D Δ Γ source target
   /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
       above its pinned initial visible type by shared subtyping (BC may copy a
@@ -276,7 +275,6 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       Place Γ Ω p .mut v π →
       Moveable D Δ Ω v →
       BC.Compat D v.toBC τ_bot →
-      BC.Value.WellFormed D Δ.toBC τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
@@ -381,7 +379,6 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω p .mut v_c π →
       BC.Compat D τ_p v_c.toBC →
       BC.Value.AllValidLifetimes Γ τ_p →
-      BC.Value.WellFormed D Δ.toBC τ_p →
       LftLive Γ β →
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
@@ -452,7 +449,6 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ α → LftLive Γ β → BC.LftLe Γ (some α) (some β) →
       BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
-      BC.Value.WellFormed D Δ.toBC τ_p → BC.Value.WellFormed D Δ.toBC τ_f →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
@@ -508,8 +504,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
         τ_j.isMoveable D Δ.toBC) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         BC.Forgettable D Δ.toBC Γ' ∅ false τ_j) →
-      (∀ τ_j ∈ τs, τ_j.Callable D Δ.toBC) →
-      τ_fn.Callable D Δ.toBC → BC.Value.AllLiveLifetimes Γ τ_fn →
+      (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
       v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv v Ω'

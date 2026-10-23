@@ -223,7 +223,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') : CallerTransport Ω Ω' := by
   induction h with
-  | move _ _ _ _ _ hw =>
+  | move _ _ _ _ hw =>
       intro x u' hmem
       obtain ⟨u, hm, hu⟩ := EnvWrite.named_mem hw hmem
       rcases hu with rfl | ⟨P, hwr⟩

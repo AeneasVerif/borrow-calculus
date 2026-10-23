@@ -31,60 +31,6 @@ theorem Fresh.substLifetimes_fnPtr (ρ : Equiv.Perm Lifetime) {Γ : LftCtx} {n :
   rwa [Finset.image_union, ← LftCtx.lifetimes_substLifetimes,
     ← Value.allLifetimes_substLifetimes] at this
 
-section perm
-variable (ρ : Equiv.Perm Lifetime)
-
-/-! ### `callable` -/
-
-/-- Callability is invariant under renaming along a permutation. -/
-theorem Value.Callable.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} :
-    ∀ (τ : Value), τ.Callable D Δ → (τ.substLifetimes ρ).Callable D Δ := by
-  intro τ h
-  induction h with
-  | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
-  | var heq hv => subst heq; simp only [Value.substLifetimes]; exact .var rfl hv
-  | tuple heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .tuple rfl (fun i hi => by
-      simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | mutBorrow heq _ _ ihp ihc =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .mutBorrow rfl ihp ihc
-  | shrBorrow heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_rename_bind]
-    exact .shrBorrow rfl ih
-  | box heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .box rfl ih
-  | adt heq hd hc _ ih =>
-    subst heq
-    simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    exact .adt rfl hd hc
-      (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons heq _ ih =>
-    subst heq
-    simp only [Value.substLifetimes]
-    exact .cons rfl (fun k hk => by
-      simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | @fnPtr v n C τs τ βs heq hfr _ _ ihs ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun i hi => ?_) ?_
-    · rw [← Value.substLifetimes_fnPtr, Value.allLifetimes_substLifetimes]
-      exact hfr.substLifetimes ρ
-    · have hi' : i < τs.length := by simpa using hi
-      rw [List.getElem_map, ← Value.substLifetimes_openBody]
-      exact ihs i hi'
-    · rw [← Value.substLifetimes_openBody]
-      exact ih
-
-end perm
-
 section
 variable (σ : Lifetime → Lifetime) [LftRenaming σ]
 
@@ -99,12 +45,6 @@ theorem LftLe.substLifetimesR {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe �
 theorem LftDead.substLifetimesR {Γ : LftCtx} {a : Option Lifetime} (h : LftDead Γ a) :
     LftDead (LftCtx.substLifetimes σ Γ) (a.map σ) :=
   LftDead.substLifetimes (LftRenaming.perm σ) h
-
-/-- `callable` is invariant under renaming. -/
-theorem Value.Callable.substLifetimesR {D : DeclCtx} {Δ : TyVarCtx}
-    {τ : Value} (h : τ.Callable D Δ) :
-    (τ.substLifetimes σ).Callable D Δ :=
-  Value.Callable.substLifetimes (LftRenaming.perm σ) τ h
 
 theorem LftComp.substLifetimesR {Γ : LftCtx} {p : Variance} {α β : Option Lifetime}
     (h : LftComp Γ p α β) :
@@ -365,12 +305,10 @@ theorem Value.WellFormedLayout.substLifetimes (σ : Lifetime → Lifetime) {Δ :
 section
 variable (σ : Lifetime → Lifetime) [LftRenaming σ]
 
-/-- Renaming the free lifetimes along a permutation preserves well-formedness. -/
+omit [LftRenaming σ] in
+/-- Renaming the free lifetimes preserves well-formedness. -/
 theorem Value.WellFormed.substLifetimesR {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormed D Δ) : (τ.substLifetimes σ).WellFormed D Δ := by
-  have hcsR : ∀ x : Value, x.Callable D Δ →
-      (x.substLifetimes σ).Callable D Δ :=
-    fun _ hx => Value.Callable.substLifetimesR σ hx
   induction h with
   | lit heq => subst heq; simp only [Value.substLifetimes]; exact .lit rfl
   | var heq hv => subst heq; simp only [Value.substLifetimes]; exact .var rfl hv
@@ -381,15 +319,12 @@ theorem Value.WellFormed.substLifetimesR {Δ : TyVarCtx} {τ : Value}
       refine .tuple rfl (fun τ hτ => ?_)
       obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
       exact ih τ₀ hτ₀
-  | adt heq hd hα hτ _ hcs ih =>
+  | adt heq hd hα hτ _ ih =>
       subst heq
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adt rfl hd (by simpa using hα) (by simpa using hτ) (fun τ hτ' => ?_)
-        (fun j hj hcj => ?_)
-      · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
-        exact ih τ₀ hτ₀
-      · simp only [List.getElem_map]
-        exact hcsR _ (hcs j (by simpa using hj) hcj)
+      obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
+      exact ih τ₀ hτ₀
   | @cons v T n τs υs T_d heq _ hd hτ hn hυ hcomp _ ihτs ihυ =>
       subst heq
       simp only [Value.substLifetimes]
@@ -436,11 +371,10 @@ theorem Value.WellFormed.substLifetimesR {Δ : TyVarCtx} {τ : Value}
       subst heq
       simp only [Value.substLifetimes]
       exact .ifThenElse rfl (Compat.substLifetimes σ hc) ih₀ ih₁
-  | @fnPtr v n C τs τ βs heq hcs hlen hC _ _ ihs ih =>
+  | @fnPtr v n C τs τ βs heq hlen hC _ _ ihs ih =>
       subst heq
-      have hcs' := hcsR _ hcs
-      rw [Value.substLifetimes_fnPtr] at hcs' ⊢
-      refine .fnPtr (βs := βs.map σ) rfl hcs' (by simpa using hlen) ?_ (fun τ_k hk => ?_) ?_
+      rw [Value.substLifetimes_fnPtr]
+      refine .fnPtr (βs := βs.map σ) rfl (by simpa using hlen) ?_ (fun τ_k hk => ?_) ?_
       · rw [← LftVarConstraint.substLifetimes_openBody]
         exact LftVarConstraint.closed_substLifetimes_iff.mpr hC
       · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hk
@@ -493,6 +427,20 @@ theorem LftSet.filterLe_image_subst (σ : Lifetime → Lifetime)
   exact Or.inl (LftSet.mem_filterLe.mpr ⟨hv', LftLe.substLifetimesR σ hle,
     γ.map σ, Finset.mem_image_of_mem _ hγ,
     LftLe.substLifetimesR σ hβγ⟩)
+
+theorem LftSet.filterLe_image_subset (σ : Lifetime → Lifetime)
+    {Γ : LftCtx} [hσ : LftRenaming σ] {μ : Option Lifetime} {Α : LftSet} :
+    (LftSet.filterLe Γ μ Α).image (Option.map σ) ⊆
+      LftSet.filterLe (LftCtx.substLifetimes σ Γ) (μ.map σ) (Α.image (Option.map σ)) := by
+  intro β hβ
+  obtain ⟨β₀, hβ₀, rfl⟩ := Finset.mem_image.mp hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ₀
+  have hv' : LftLiveNonempty (LftCtx.substLifetimes σ Γ) (β₀.map σ) := by
+    rcases β₀ with _ | b
+    · exact hv.elim
+    · exact LftLive.substLifetimesR σ hv
+  exact LftSet.mem_filterLe.mpr ⟨hv', LftLe.substLifetimesR σ hle,
+    γ.map σ, Finset.mem_image_of_mem _ hγ, LftLe.substLifetimesR σ hβγ⟩
 
 theorem LftSet.filterLe_image_subst_retarget (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [hσ : LftRenaming σ] {μ : Option Lifetime} {Α : LftSet} :
@@ -575,16 +523,16 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
           (Γ := LftCtx.substLifetimes σ Γ) (Α := Α.image (Option.map σ)) rfl rfl)
   case symbolicElim =>
       intros
-      rename_i hs ht σ hσ
+      rename_i hs ht hne σ hσ
       subst hs; subst ht
       simp only [Value.substLifetimes]
-      exact .symbolicElim rfl rfl
+      exact .symbolicElim rfl rfl hne
   case symbolicSubtype =>
       intros
-      rename_i hs ht hsub ih σ hσ
+      rename_i hs ht hne hsub ih σ hσ
       subst hs; subst ht
       simp only [Value.substLifetimes] at ih ⊢
-      exact .symbolicSubtype rfl rfl ih
+      exact .symbolicSubtype rfl rfl hne ih
   case ifThenElse =>
       intros
       rename_i hs ht h₀ h₁ ih₀ ih₁ σ hσ
@@ -604,38 +552,37 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       simp only [Value.substLifetimes]
       exact .ifThenElse rfl ih₀ ih₁
   case resLoan =>
-      intro Γ Α _ v₀ v₁ α α' β β' p p' c c' f f' hv hw ha hb hp hwp hc hf ihp ihc ihf σ hσ
+      intro Γ Α _ v₀ v₁ α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihp ihc ihf σ hσ
       subst hv; subst hw
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resLoan rfl rfl (LftLe.substLifetimesR σ ha) (LftLe.substLifetimesR σ hb)
-        (by simpa using ihp) (hwp.substLifetimesR σ)
-        ((ihc (hσ := hσ)).change_alpha (LftSet.filterLe_image_subst σ)) ihf
+        (by simpa using ihp)
+        ((ihc (hσ := hσ)).mono_alpha (LftSet.filterLe_image_subset σ)) ihf
   case resBorrow =>
-      intro Γ Α _ v₀ v₁ α α' β β' p p' f f' hv hw ha hb hp hf hwf ihp ihf σ hσ
+      intro Γ Α _ v₀ v₁ α α' β β' p p' f f' hv hw ha hb hp hf ihp ihf σ hσ
       subst hv; subst hw
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resBorrow rfl rfl (LftLe.substLifetimesR σ ha) (LftLe.substLifetimesR σ hb)
-        ((ihp (hσ := hσ)).change_alpha (LftSet.filterLe_image_subst σ))
-        (by simpa using ihf) (hwf.substLifetimesR σ)
+        ((ihp (hσ := hσ)).mono_alpha (LftSet.filterLe_image_subset σ))
+        (by simpa using ihf)
   case resLoanActivate =>
-      intro Γ Α _ v₀ v₁ α β p c f hv hw hd hcf hfg ihfg σ hσ
+      intro Γ Α _ v₀ v₁ α β p c f hv hw hne hd hcf hfg ihfg σ hσ
       subst hv; subst hw
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .resLoanActivate rfl rfl (LftDead.substLifetimesR σ hd)
+      exact .resLoanActivate rfl rfl hne (LftDead.substLifetimesR σ hd)
         (Compat.substLifetimes σ hcf)
         (by simpa only [Value.substLifetimes, LftVar.map_rename_bind, Finset.image_empty] using ihfg)
   case resBorrowActivate =>
-      intro Γ Α _ v₀ v₁ α β p f hv hw hd σ hσ
+      intro Γ Α _ v₀ v₁ α β p f hv hw hne hd σ hσ
       subst hv; subst hw
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .resBorrowActivate rfl rfl (LftDead.substLifetimesR σ hd)
+      exact .resBorrowActivate rfl rfl hne (LftDead.substLifetimesR σ hd)
   case resLoanDeadRight =>
-      intro Γ Α _ v₀ v₁ α β p c f hv hw hd hpc hcf hwp hwc σ hσ
+      intro Γ Α _ v₀ v₁ α β p c f hv hw hne hd hpc hcf σ hσ
       subst hv; subst hw
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .resLoanDeadRight rfl rfl (LftDead.substLifetimesR σ hd)
+      exact .resLoanDeadRight rfl rfl hne (LftDead.substLifetimesR σ hd)
         (Compat.substLifetimes σ hpc) (Compat.substLifetimes σ hcf)
-        (hwp.substLifetimesR σ) (hwc.substLifetimesR σ)
   case resBorrowRight =>
       intro Γ Α _ v₀ v₁ α β p f hv hw σ hσ
       subst hv; subst hw
@@ -663,14 +610,14 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       exact .transRule ih₀ ih₁
   case mutBorrow =>
       intros
-      rename_i h₀ h₁ hle _ hwf _ ihp ihc σ hσ
+      rename_i h₀ h₁ hle _ _ ihp ihc σ hσ
       subst h₀
       subst h₁
       simp only [Finset.image_empty] at ihp
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .mutBorrow rfl rfl
-        (LftLe.substLifetimesR σ hle) ihp (hwf.substLifetimesR σ)
-        ((ihc (hσ := hσ)).change_alpha (LftSet.filterLe_image_subst σ))
+        (LftLe.substLifetimesR σ hle) ihp
+        ((ihc (hσ := hσ)).mono_alpha (LftSet.filterLe_image_subset σ))
   case shrBorrow =>
       intros
       rename_i h₀ h₁ hle hshared ihs σ hσ
@@ -701,11 +648,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       /- Subtype-SharedLoan-Subsumed: the witness `β ∈ Α` travels into the
          renamed index by `Finset.mem_image_of_mem`. -/
       intros
-      rename_i h₀ h₁ hmem hle _ ih σ hσ
+      rename_i h₀ h₁ hne hmem hle _ ih σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .shrLoanSubsumed rfl rfl
+      exact .shrLoanSubsumed rfl rfl hne
         (Finset.mem_image_of_mem (Option.map σ) hmem)
         (LftLe.substLifetimesR σ hle) ih
   case box =>
@@ -726,36 +673,38 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hcomponent)
   case bot =>
       intros
-      rename_i h₀ h₁ _ hc hwf ih σ hσ
+      rename_i h₀ h₁ _ hc hbot ih σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes]
-      exact .bot rfl rfl ih (Compat.substLifetimes σ hc) (hwf.substLifetimesR σ)
+      refine .bot rfl rfl ih (Compat.substLifetimes σ hc) fun hm => ?_
+      obtain ⟨τ'', rfl⟩ := hbot hm
+      exact ⟨τ''.substLifetimes σ, by simp only [Value.substLifetimes]⟩
   case mutLoanDeadLeft =>
       intros
-      rename_i h₀ h₁ hdead _ ih σ hσ
+      rename_i h₀ h₁ hne hdead _ ih σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutLoanDeadLeft rfl rfl
+      exact .mutLoanDeadLeft rfl rfl hne
         (LftDead.substLifetimesR σ hdead) ih
   case shrLoanDeadLeft =>
       intros
-      rename_i h₀ h₁ hdead _ ih σ hσ
+      rename_i h₀ h₁ hne hdead _ ih σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .shrLoanDeadLeft rfl rfl
+      exact .shrLoanDeadLeft rfl rfl hne
         (LftDead.substLifetimesR σ hdead) ih
   case mutLoanRight =>
       intros
-      rename_i h₀ h₁ _ _ ihinner ihforget σ hσ
+      rename_i h₀ h₁ hne _ _ ihinner ihforget σ hσ
       subst h₀
       subst h₁
       have ihinner := ihinner (σ := σ) (hσ := inferInstance)
       rw [LftCtx.kill_substLifetimesR σ] at ihinner
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      exact .mutLoanRight rfl rfl ihinner ihforget
+      exact .mutLoanRight rfl rfl hne ihinner ihforget
   case mutLoanSame =>
       intros
       rename_i h₀ h₁ _ ih σ hσ
@@ -773,33 +722,24 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       exact .shrLoanRight rfl rfl ih
   case adt =>
       intros
-      rename_i h₀ h₁ hd hlenα hlfts hlenτ _ hcontra hcall ih σ hσ
+      rename_i h₀ h₁ hd hlenα hlfts hlenτ _ ih σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adt rfl rfl hd (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
-        (fun j hj => by
-          simpa only [List.getElem_map] using
-            (hcontra j (by simpa using hj)).substLifetimesR σ)
-        (fun j hj hcj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
           LftComp.substLifetimesR σ hlft
       · have harg := ih (σ := σ) j (by simpa using hj)
         simpa only [List.getElem_map] using harg
-      · obtain ⟨hc, hc'⟩ := hcall j (by simpa using hj) hcj
-        simp only [List.getElem_map]
-        exact ⟨hc.substLifetimesR σ, hc'.substLifetimesR σ⟩
   case cons =>
       intros
-      rename_i h₀ h₁ hlenτ hargs hwf hlenυ hsubs ihυ σ hσ
+      rename_i h₀ h₁ hlenτ hargs hlenυ hsubs ihυ σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes]
       refine .cons rfl rfl (by simpa using hlenτ) (fun j hj => ?_)
-        (fun j hj => by
-          simpa only [List.getElem_map] using (hwf j (by simpa using hj)).substLifetimesR σ)
         (by simpa) (fun k hk => ?_)
       · simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))
@@ -807,17 +747,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hd hα hlenτ hargs hcall hwf' hn hfields hlenυ hsubs ihυ σ hσ
+      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_
-        (fun j hj hcj => by
-          simpa only [List.getElem_map] using
-            Value.Callable.substLifetimesR σ (hcall j (by simpa using hj) hcj))
-        (fun j hj => by
-          simpa only [List.getElem_map] using
-            (hwf' j (by simpa using hj)).substLifetimesR σ) hn
+      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -827,18 +761,11 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hd hα hone hlenτ hargs hcall hwf hwf' hfields hlenυ hsubs ihυ σ hσ
+      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ σ hσ
       subst h₀
       subst h₁
       simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
-        (fun j hj hcj => by
-          simpa only [List.getElem_map] using
-            Value.Callable.substLifetimesR σ (hcall j (by simpa using hj) hcj))
-        (fun j hj => by
-          simpa only [List.getElem_map] using (hwf j (by simpa using hj)).substLifetimesR σ)
-        (fun j hj => by
-          simpa only [List.getElem_map] using (hwf' j (by simpa using hj)).substLifetimesR σ)
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · intro j hj
@@ -963,7 +890,7 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       /- The opened premises are renamed along `σ`, the fresh lifetimes `β⃗`, `δ`
          becoming the fresh lifetimes `σ(β⃗)`, `σ(δ)` and the instantiations `ι⃗`
          the live lifetimes `σ(ι⃗)`. -/
-      intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwf' hγ hΓ_fb hv₀ hv₁ hlen hfr
+      intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen hfr
         hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret σ hσ
       subst hΓ_fb hΓ' hΓ₃
       unfold Value.replaceDead at hv₀ hv₁
@@ -981,8 +908,7 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       rw [hext] at hext₃
       have hδ' := Lifetime.not_mem_substLifetimesR σ hδ
       rw [hext] at hδ'
-      refine .fnPtr (ιs := ιs.map σ) (hcs.substLifetimesR σ) (hcs'.substLifetimesR σ)
-        (hwf'.substLifetimesR σ)
+      refine .fnPtr (ιs := ιs.map σ)
         (Lifetime.not_mem_substLifetimesR σ hγ) rfl hv₀'.symm hv₁'.symm
         (by simpa only [List.length_map] using hlen) hfr' ?_ rfl hδ' rfl
         (by simpa only [List.length_map] using hιlen) ?_ ?_ ?_ ?_ ?_
@@ -1017,12 +943,12 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       exact .fnPtr rfl
   case sharedResLoan =>
       intros
-      rename_i hv hw ha hb hp hwp hc hf ihc ihf σ hσ
+      rename_i hv hw ha hb hp hc hf ihc ihf σ hσ
       subst_vars
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .sharedResLoan rfl rfl rfl (LftLe.substLifetimesR σ ha) (LftLe.substLifetimesR σ hb)
-        (Compat.substLifetimes σ hp) (hwp.substLifetimesR σ)
-        ((ihc (hσ := hσ)).change_alpha (LftSet.filterLe_image_subst σ)) ihf
+        (Compat.substLifetimes σ hp)
+        ((ihc (hσ := hσ)).mono_alpha (LftSet.filterLe_image_subset σ)) ihf
   case sharedResLoanActivate =>
       intros
       rename_i hv hw hd hpc hcf σ _
@@ -1032,10 +958,10 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         (Compat.substLifetimes σ hpc) (Compat.substLifetimes σ hcf)
   case sharedBot =>
       intros
-      rename_i h₀ h₁ hc hwf σ _
+      rename_i h₀ h₁ hc σ _
       subst_vars
       simp only [Value.substLifetimes]
-      exact .sharedBot rfl rfl rfl (Compat.substLifetimes σ hc) (hwf.substLifetimesR σ)
+      exact .sharedBot rfl rfl rfl (Compat.substLifetimes σ hc)
   case sharedShrLoanLeft =>
       intros
       rename_i h₀ h₁ _ ih σ _

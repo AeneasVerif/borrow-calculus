@@ -7,11 +7,15 @@ context $Delta$, and lifetime context $Gamma$.
 Lifetimes are _covariant_ in loans (a loan with a shorter lifetime is a subtype), and
 _contravariant_ in borrows (a borrow with a longer lifetime is a subtype).
 The judgement additionally carries the following:
-- the *mode* $m in {#mregular, #mshared}$ distinguishes regular subtyping from
-  _shared_ subtyping, which compares the types seen through a shared borrow and
-  admits the additional rules of @fig-subtyping-shared. The only important rule
+- the *mode* $m in {#mregular, #mshared, #mfnptr}$ distinguishes the different
+  kind of subtyping: regular subtyping, _shared_ subtyping (to compare types
+  seen through shared borrows and
+  admits the additional rules of @fig-subtyping-shared), and _function pointer_
+  subtyping. For shared subtyping, the only important rule
   is `Subtype-Shared-SharedLoan-Left`, that allows eliminating shared loans
   through subtyping: shared loans seen through shared borrows don't matter.
+  We use the $#mfnptr$ mode to compare the types inside function pointers: see
+  the explanations about function pointer subtyping mode.
 - a *set of shared loan lifetimes* $Alpha$, which records
   the lifetimes of directly encompassing shared loans.
   This set of lifetimes allows us to ignore shared loans that are directly inside
@@ -35,6 +39,14 @@ $
   &::= #jmequiv($cal(D)$, $Delta$, $Gamma$, $#mregular$, $tau$, $tau'$) \
   #jsequiv($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)
   &::= #jmequiv($cal(D)$, $Delta$, $Gamma$, $#mshared$, $tau$, $tau'$).
+$
+We use the following helpers to update the mode when subtyping a shared borrow
+or the $j$-th type argument of an ADT (@sec-type-declarations):
+$
+  #pshare($m$) &::= #kw("if") thin m = #mfnptr thin #kw("then") thin #mfnptr
+    thin #kw("else") thin #mshared \
+  #padtmode($T_d$, $j$, $m$) &::= #kw("if") thin #dat($T_d$, "callable", $j$)
+    thin #kw("then") thin #mfnptr thin #kw("else") thin m
 $
 
 *Variance-indexed comparisons.*
@@ -89,14 +101,13 @@ $
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
-      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_"p"$, $tau_"p"$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_"p"$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_"p"$, $tau_"p"$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$, $tau_"c"$, $tau'_"c"$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tmutb($alpha^?$, $tau_"p"$, $tau_"c"$)$, $#tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$)$,
     ) $),
     $ #nrule(
       name: [Subtype-SharedBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#mshared$, $tau$, $tau'$)$,
+      $Gamma tack.r alpha^? >= beta^? quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#pshare($m$)$, $tau$, $tau'$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tshrb($alpha^?$, $tau$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -110,8 +121,7 @@ $
       $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $m$,
           $tau_p$, $tau'_p$)
-        quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_f$, $tau_f$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_f$)$,
+        quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_f$, $tau_f$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
         $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
@@ -119,6 +129,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-ReservedBorrow-Activate],
+      $m != #mfnptr$,
       $Gamma tack.r #ldead($alpha^?$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
@@ -136,8 +147,7 @@ $
     $ #nrule(
       name: [Subtype-ReservedLoan],
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
-      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_p$, $tau_p$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_p$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $m$, $tau'_p$, $tau_p$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$,
           $tau_c$, $tau'_c$)
         quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_f$, $tau'_f$)$,
@@ -148,6 +158,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-ReservedLoan-Activate],
+      $m != #mfnptr$,
       $Gamma tack.r #ldead($alpha^?$)$,
       $#jcompat($cal(D)$, $tau_c$, $tau_f$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
@@ -159,11 +170,10 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-ReservedLoan-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
+      $m != #mfnptr$,$
+      Gamma tack.r #ldead($alpha^?$)$,
       $#jcompat($cal(D)$, $tau_p$, $tau_c$)
         quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
-      $#pwellformed($cal(D)$, $Delta$, $tau_p$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_c$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tmutl($beta^?$, $tau_f$)$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
@@ -176,8 +186,9 @@ $
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Subsumed],
-      $beta^? in Alpha quad Gamma tack.r alpha^? <= beta^?
-        quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
+      $m != #mfnptr$,
+      $beta^? in Alpha quad Gamma tack.r alpha^? <= beta^?$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -189,21 +200,26 @@ $
       name: [Subtype-Bot],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau$)
         quad #jcompat($cal(D)$, $tau_b$, $tau$)$,
-      $#pwellformed($cal(D)$, $Delta$, $tau_b$)$,
+      $m = #mfnptr arrow.r.double exists tau''. thin tau = #tbot($tau''$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$) quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
+      $m != #mfnptr$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$) quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
+      $m != #mfnptr$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
+      $m != #mfnptr$,
       $#jmsubtype($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $Alpha$, $m$, $tau$, $tau'$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
@@ -235,11 +251,7 @@ $
       $#ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length")
         quad #ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
-      $forall j. quad vmsubtype(cal(D), Delta, Gamma, m, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
-      $forall j. quad #pwellformed($cal(D)$, $Delta$, $tau'_j$)$,
-      $forall j. quad #dat($T_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $tau_j$)
-        and #pcallable($cal(D)$, $Delta$, $tau'_j$)$,
+      $forall j. quad vmsubtype(cal(D), Delta, Gamma, padtmode(T_d, j, m), dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
@@ -248,8 +260,7 @@ $
     $ #nrule(
       name: [Subtype-Cons],
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
-        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
-        quad forall j. quad #pwellformed($cal(D)$, $Delta$, $tau'_j$)$,
+        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
       $forall k. quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$, $upsilon'_k$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
@@ -263,9 +274,6 @@ $
       $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $forall j. quad #dat($T_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $tau'_j$)
-        quad forall j. quad #pwellformed($cal(D)$, $Delta$, $tau'_j$)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
@@ -284,10 +292,6 @@ $
       $#dfield($T_d$, "constructors").#kw("length") = 1$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $forall j. quad #dat($T_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $tau_j$)
-        quad forall j. quad #pwellformed($cal(D)$, $Delta$, $tau_j$)
-        quad forall j. quad #pwellformed($cal(D)$, $Delta$, $tau'_j$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $0$).#kw("fields").#kw("length")$,
@@ -300,9 +304,6 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
-      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)$,
-      $#pcallable($cal(D)$, $Delta$, $tau'_"fn"$)$,
-      $#pwellformed($cal(D)$, $Delta$, $tau'_"fn"$)$,
       $gamma in.not #plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$,
       $Gamma' = #lfreshbelow($Gamma$, $gamma$)$,
       $#preplacedead($Gamma$, $gamma$, $tau_"fn"$) = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
@@ -315,21 +316,21 @@ $
       $#ov($iota_i$).#kw("length") = n$,
       $forall i. thin #jlftlive($Gamma'''$, $iota_i$)$,
       $Gamma''' tack.r #topen($#ov($iota_i$)$, $C$)$,
-      $forall k. quad #jmsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$, $m$,
+      $forall k. quad #jmsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$, $#mfnptr$,
           $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($iota_i$)$, $tau_k$)$)$,
-      $#jmsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$, $m$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma'''$, $emptyset$, $#mfnptr$,
           $#topen($#ov($iota_i$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_"fn"$, $tau'_"fn"$)$,
     ) $),
     $ #nrule(
       name: [Subtype-Symbolic-Elim],
-      $$,
+      $m != #mfnptr$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SymbolicSubtype],
-      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_"lit"$, $tau'_"lit"$)$,
+      $m != #mfnptr quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $tau_"lit"$, $tau'_"lit"$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
     ) $,
@@ -361,7 +362,7 @@ $
     ) $),
     $ #nrule(
       name: [Subtype-Shared-Bot],
-      $#jcompat($cal(D)$, $tau$, $tau_p$) quad #pwellformed($cal(D)$, $Delta$, $tau_p$)$,
+      $#jcompat($cal(D)$, $tau$, $tau_p$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#mshared$, $tau$, $#tbot($tau_p$)$)$,
     ) $,
     $ #nrule(
@@ -374,8 +375,7 @@ $
     $ #nrule(
       name: [Subtype-Shared-ReservedLoan],
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
-      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau'_p$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#mshared$,
           $tau_c$, $tau'_c$)
         quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#mshared$, $tau_f$, $tau'_f$)$,
@@ -395,6 +395,19 @@ $
     ) $),),
   caption: [Additional rules for shared subtyping],
 ) <fig-subtyping-shared>
+
+*Enclosing shared lifetimes and filtering*:
+Subtype-MutableBorrow, Subtype-ReservedBorrow, Subtype-ReservedLoan and
+Subtype-Shared-ReservedLoan use the
+following to update the set of enclosing shared loan lifetimes:
+$
+  #plftfilter($Gamma$, $alpha$, $Alpha$) &::=
+    {gamma | gamma in Gamma.#kw("live") and Gamma tack.r gamma <= alpha
+      and exists beta in Alpha, Gamma tack.r gamma <= beta} \
+  #plftfilter($Gamma$, $emptyset$, $Alpha$) &::= emptyset
+$
+where $alpha$, $beta$ and $gamma$ are non-empty lifetimes (the result is lifted
+to a set of optional lifetimes).
 
 #info[
 Subtype-MutableBorrow in the shared mode is subtle as the lifetime of the mutable borrow may evolve
@@ -427,8 +440,54 @@ p1 = &**p0;
 
 
 *Function pointers (Subtype-FnPtr):*
-we preserve the invariant that function pointers use callable types.
-We open the bound lifetimes of the supertype with fresh lifetimes $#ov($beta$)$, and
+Because function pointers describe _computations_, in contrast with the other
+types that describe data, we can only safely add support for function pointers
+if we constrain their subtyping.
+The issue is that otherwise, ending lifetimes changes the signature of a function
+pointer after its creation, and it may then no longer be safe to call (see the
+counter-example below).
+
+#info[
+*Function pointer subtyping mode*:
+Some subtyping rules are not safe to apply on function pointer types,
+hence the #mfnptr subtyping mode.
+For instance, it is not safe to allow eliminating dead loans in function pointer types.
+Counter-example:
+```rust
+// Allocates a box, mutably borrows the content, then calls
+// continuation f on it (below, we use `f = Box::free`).
+fn g<'a>(f: fn(Box<mut_loan 'a u32>)) {
+    let mut b: Box<u32> = Box::new(0);
+    let r = &'a mut *b;
+    // b -> Box<mut_loan 'a u32>
+    // r -> &'a mut u32
+
+    // f is not allowed to deallocate b as it contains a loan
+    f(move b);
+
+    // we can still use r here
+    *r = 1;
+}
+
+let g = g::<'a>;
+// g -> fn(fn(Box<mut_loan 'a u32))
+end('a);
+// g -> fn(fn(Box<mut_loan ∅ u32))
+//   <= fn(fn(Box<u32)) // the problematic step
+
+// We can now call g with Box::free (!)
+let f: fn(Box<u32>) = free<u32>;
+g(move f) // use after free
+```
+
+As ADTs use type variables in an opaque manner, an ADT may declare some of its
+type parameters as `Callable` if they may be used inside function pointers:
+if a type parameter is declared as callable, we subtype it with the the #mfnptr subtyping
+mode when subtyping the ADT.
+]
+
+When subtyping function pointers, we also open the bound lifetimes of the supertype
+with fresh lifetimes $#ov($beta$)$, and
 instantiate those of the subtype with lifetimes $#ov($iota_i$)$ that need only
 be live (this means
 in particular that we can substitute some bound lifetimes of the subtype with,
@@ -559,32 +618,6 @@ that are shorter than all the subset of live lifetimes in the context, but I
 believe that this doesn't actually allow more subtypings).
 ]
 
-Subtype-MutableBorrow, Subtype-ReservedBorrow, Subtype-ReservedLoan and
-Subtype-Shared-ReservedLoan use the
-following to update the set of enclosing shared loan lifetimes:
-$
-  #plftfilter($Gamma$, $alpha$, $Alpha$) &::=
-    {gamma | gamma in Gamma.#kw("live") and Gamma tack.r gamma <= alpha
-      and exists beta in Alpha, Gamma tack.r gamma <= beta} \
-  #plftfilter($Gamma$, $emptyset$, $Alpha$) &::= emptyset
-$
-where $alpha$, $beta$ and $gamma$ are non-empty lifetimes (the result is lifted
-to a set of optional lifetimes).
-
-#info[
-Several rules like `Subtype-MutableBorrow` have very specific well-formedness
-premises (e.g., $#pwellformed($cal(D)$, $Delta$, $tau'_"p"$)$). These
-premises are present only to ensure that types inside function pointers
-remain callable - this is not necessarily preserved by the subtyping relation.
-In practice, an implementation should always manipulate well-formed types,
-but in the rules we have to make these explicit; we add exactly the premises
-we need (in `Subtype-MutableBorrow`, the well-formedness of the current
-type is preserved by subtyping, which goes in the right direction).
-
-We add similar premises to `End-Bottom` for that reason (note that the End- rules
-need access to the declaration context only because of this rule).
-]
-
 #info[
 Subtyping implies shared subtyping: if
 $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)$ and $tau$ is
@@ -658,9 +691,9 @@ end('a);
 // use after free by calling h.
 ```
 
-However, `Subtype-ReservedBorrow-Right` and `Subtype-ReservedLoan-Dead-Right`,
-which we introduced for the same purpose, are valid in the presence of function
-pointers.
+However, `Subtype-ReservedBorrow-Right`, which we introduced for the same purpose, is
+valid in the presence of function pointers, while `Subtype-ReservedLoan-Dead-Right`
+is forbidden in the $#mfnptr$ mode.
 ] <info-dead-right>
 
 #info[

@@ -63,11 +63,11 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
               List.getElem_set_ne (fun heq => hji heq.symm)]))
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   cases hview with
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2
+      exact .resLoanDeadRight rfl hd hp hf
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -92,7 +92,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
             h.sharedView hΓΓ' hcomponent
         · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
             hcomponents j hjSource)
-  | bot hτ hc hw1 => exact .bot hτ (hcompatTarget hc) hw1
+  | bot hτ hc => exact .bot hτ (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf
@@ -578,7 +578,6 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
-    (hτs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     {Γ' : BC.LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ') :
     BC.Subtype D Δ.toBC Γ' ∅
       (Value.adt T n? cons αs τs (vs.set i target)).toBC
@@ -596,7 +595,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
       | some lfts => exact .refl (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun _ _ => hτs _ (List.getElem_mem _))
+      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
         (by simp) (fun k hk => ?_)
       by_cases hki : k = i
       · subst k
@@ -635,14 +634,14 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC Γ' ∅
           (Value.adt T n? cons αs τs (vs.set i target)).toBC
           (Value.adt T n? cons αs τs vs).toBC :=
-      Value.EndTransform.adt_subtypeBack h hlookup htargetWf.2.2 hΓΓ'
+      Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   cases hview with
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2
+      exact .resLoanDeadRight rfl hd hp hf
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -654,12 +653,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hd hα hlenτ hcompat hw1 hw2 hm hfield hlen hcomponents =>
+  | adt hsource hτv hd hα hlenτ hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
-      refine .adt rfl hτv hd hα hlenτ hcompat hw1 hw2 hm hfield (by simpa using hlen)
+      refine .adt rfl hτv hd hα hlenτ hcompat hm hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
@@ -670,10 +669,10 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
           hcomponents j (by simpa using hjSource) hj'
-  | cons hsource hτv hlenτ hcompat hw1 hlen hcomponents =>
+  | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      refine .cons rfl hτv hlenτ hcompat hw1 (by simpa using hlen) (fun j hj => ?_)
+      refine .cons rfl hτv hlenτ hcompat (by simpa using hlen) (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
@@ -683,7 +682,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
           hcomponents j (by simpa using hjSource)
-  | bot hτ hc hw1 => exact .bot hτ (hcompatTarget hc) hw1
+  | bot hτ hc => exact .bot hτ (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf
@@ -741,7 +740,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     sourceWf := hsourceWf
     targetWf := htargetWf
     subtypeBack :=
-      Value.EndTransform.adt_subtypeBack h hlookup htargetWf.2.2 (BC.Ctx.Le.refl Γ)
+      Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl Γ)
     sharedView := h.adt_sharedView hD hlookup htargetWf
     placeEval := ?_
     mutLoanTargets := ?_

@@ -547,7 +547,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (Value.adt T n? true αs τs υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hcallADT, hmatch⟩, hwfυs, hwfa⟩ := hwf
+          obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ Α := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -556,7 +556,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
-          refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hcallADT, ?_⟩,
+          refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf', hwfa⟩
           obtain ⟨hnlt, hrest⟩ := hmatch
           refine ⟨hnlt, fun τf hτf => ?_⟩

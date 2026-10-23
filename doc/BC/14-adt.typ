@@ -7,8 +7,8 @@ every constructor has a list of fields.
 A #kw("where") block gathers the constraints that the lifetime and type
 variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
-moveable under some conditions over its type parameters), an optional
-#kw("Callable") marker, and _callability_ clauses (@sec-callable).
+moveable under some conditions over its type parameters), and _callability_
+clauses (@sec-subtyping).
 We unify structures and enumerations: a structure is an enumeration with a single
 constructor.
 
@@ -27,8 +27,6 @@ $
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Move") thin #kw("if") thin
         #ov($#kw("move_clause")$) )^?$),
-    grid.cell(colspan: 2,
-      $( #kw("has") thin #kw("Callable") )^?$),
   )
 $
 
@@ -68,20 +66,13 @@ The clauses list conditions about the input types: which ones must be moveable f
 the type to be moveable, and which ones must be forgettable for the type to be
 forgettable.
 
-The optional #kw("Callable") marker states whether the whole
-ADT itself can eventually be callable: if present, it is callable if all
-its type arguments are callable.
-The callability clause (about the type parameters, not to be confused
-with the #kw("Callable") marker that applies to the whole ADT)
-constrain the type parameters that must _always_ be callable (this is
-an invariant we must preserve):
-$a : #kw("Callable")$ marks $a$ as callable, $a : emptyset$ does not.
-
-The moveability and forgettability clauses and the #kw("Callable") marker
-are used, respectively, by the
-moveability predicate (@sec-operand), the forgettable judgement
-(@sec-subtyping), and the callability predicate (@sec-callable). What it means for the clauses
+The moveability and forgettability clauses are used, respectively, by the
+moveability predicate (@sec-operand) and the forgettable judgement
+(@sec-subtyping). What it means for the clauses
 themselves to be well formed is defined in the rest of this section.
+
+The callability clause declares the type parameters that may be used in function
+pointers inside the ADT.
 
 
 The lifetimes and type parameters are annotated with a variance, which indicates
@@ -103,8 +94,6 @@ Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
   $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
   index $i$ must be moveable.
-- $#dfield($T_d$, "hasCallable")$: the boolean stating whether $T_d$ has the
-  #kw("Callable") marker.
 - $#dfield($T_d$, "callable")$: the (mandatory) callability clause of $T_d$;
   $#dat($T_d$, "callable", $i$)$ is the boolean stating whether the type variable
   of index $i$ is marked #kw("Callable").
@@ -115,8 +104,7 @@ Given a type declaration $T_d$ we write:
 
 We write $#dtyvarctx($T_d$)$ for the type-variable context of $T_d$: it binds
 the type variables of $T_d$, carrying the #kw("Move") constraints of its move
-clause (if any), the #kw("Forget") constraints of its forget clause and the
-#kw("Callable") constraints of its callability clause.
+clause (if any) and the #kw("Forget") constraints of its forget clause.
 
 We also write, for a declaration $T_d$ instantiated at the arguments
 $#ov($alpha^?_i$)$ and $#ov($tau_j$)$,
@@ -169,9 +157,6 @@ forall #dcons($T_d$, $n$), thin forall i, quad
   #pwellformed($cal(D)$, $#dtyvarctx($T_d$)$,
     $#dconsfield($T_d$, $n$, $i$)$),
 $
-In particular, every type
-variable occurring in a function-pointer type, or in an argument at a #kw("Callable")-marked
-parameter of an ADT, must be marked #kw("Callable").
 
 == Well-formed variance conditions
 
@@ -210,10 +195,9 @@ polarity (_WfVariance-FnPtr_): the supertype of a function pointer may only
 strengthen its constraints (_Subtype-FnPtr_) (note that we tried not adding
 these variance constraints, but it proved to be incompatible with subtyping).
 
-The predicate $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$ checks
+The predicate $#pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$ checks
 that the type $tau$ uses the binders of the declaration $T_d$ consistently with
-their declared variance. The boolean $#kw("shared")$ indicates whether we are inside
-a shared borrow, and the variance $p$ is the current *polarity*.
+their declared variance. The variance $p$ is the current *polarity*.
 
 #figure(
   grid(
@@ -222,74 +206,68 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     $ #nrule(
       name: [WfVariance-Literal],
       $$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_"lit"$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Var],
       $#dat($T_d$, "typeVars", $i$) = a^#kw("variance")
         quad p <= #kw("variance")$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $a$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $a$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Tuple],
-      $forall i. quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_i$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $(#ov($tau_i$))$)$,
+      $forall i. quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau_i$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $(#ov($tau_i$))$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-MutBorrow],
       $#pwfvarlft($T_d$, $alpha^?$, $p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_c$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
+      $#pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau_c$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-SharedBorrow],
       $#pwfvarlft($T_d$, $alpha^?$, $p$)$,
-      $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-MutLoan],
       $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
-        quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tmutl($alpha^?$, $tau$)$)$,
+        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tmutl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-ReservedBorrow],
       $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
         quad #pwfvarlft($T_d$, $beta^?$, $p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau_p$)$,
+      $#pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-ReservedLoan],
       $#pwfvarlft($T_d$, $alpha^?$, $p$)
         quad #pwfvarlft($T_d$, $beta^?$, $#vreverse($p$)$)$,
-      $#kw("shared") = #kw("false") arrow.r.double
-        #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_c$)
-        quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_f$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
+      $#pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau_c$)
+        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau_f$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
     ) $,
     $ #nrule(
-      name: [WfVariance-SharedLoan-Regular],
+      name: [WfVariance-SharedLoan],
       $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
-        quad #pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [WfVariance-SharedLoan-Shared],
-      $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
+        quad #pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Box],
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tbox($tau$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $tau$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Adt],
@@ -297,30 +275,30 @@ a shared borrow, and the variance $p$ is the current *polarity*.
       $#dfield($U_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
         quad #dfield($U_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $forall i. quad #pwfvarlft($T_d$, $alpha^?_i$, $#vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$)$)$,
-      $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
+      $forall j. quad #pwfvariance($cal(D)$,
         $#vcompose($p$, $#dvariance($U_d$, "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$,
         $#tadt[$Upsilon$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Cons],
-      $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $upsilon_k$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
+      $forall k. quad #pwfvariance($cal(D)$, $p$, $T_d$, $upsilon_k$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$,
         tcons($Upsilon$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$))$,
     ) $,
     $ #nrule(
       name: [WfVariance-FnPtr],
       $#pfreshv($n$, $#ov($beta$)$, $#dfield($T_d$, "lifetimes") union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)$,
-      $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $#topen($#ov($beta$)$, $tau_k$)$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#topen($#ov($beta$)$, $tau$)$)$,
+      $forall k. quad #pwfvariance($cal(D)$, $#vreverse($p$)$, $T_d$, $#topen($#ov($beta$)$, $tau_k$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#topen($#ov($beta$)$, $tau$)$)$,
       $forall (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $C$). quad #pwfvarlft($T_d$, $gamma^?$, $#vreverse($p$)$)
         and #pwfvarlft($T_d$, $gamma'^?$, $p$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Bottom],
       $$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tbot($tau$)$)$,
+      $#pwfvariance($cal(D)$, $p$, $T_d$, $#tbot($tau$)$)$,
     ) $,
   ),
   caption: [Well-formed variance rules],
@@ -331,7 +309,7 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 has _well-formed variance conditions_ if for every constructor $#dcons($T_d$, $n$)$
 we have:
 $
-#pwfvariance($cal(D)$, $#kw("false")$, $#vcovar$, $T_d$,
+#pwfvariance($cal(D)$, $#vcovar$, $T_d$,
   tcons($Tau$, $n$, $#ov($a$)$, $#ov($tau$)$))
 $
 (i.e., every constructor uses the lifetimes and type variables consistently with
@@ -409,16 +387,40 @@ but we prefer not to, especially as we should never need a contravariant type to
 
 == Well-formed callability conditions
 
-If $#dfield($T_d$, "hasCallable")$ holds, posing
-$Delta := #dfield($T_d$, "typeVars") union {a : #kw("Callable") | a in #dfield($T_d$, "typeVars")}$
-(we mark _all_ type variables as callable, not only the ones that are declared
-as callable by the type declaration),
-we require that for every constructor
-$#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
+We write $#ptyvars($tau$)$ for the type variables occurring in $tau$, layout annotations excluded, and
+$#pfnvars($cal(D)$, $tau$)$ for those that (may) be used in a function pointer in $tau$:
+#[
+  #show math.equation: set block(breakable: true)
 $
-#pcallable($cal(D)$, $Delta$, $tau_k$)
+& #pfnvars($cal(D)$, $tau_"lit"$) = #pfnvars($cal(D)$, $a$) = #pfnvars($cal(D)$, $#tbot($tau$)$)
+  = #pfnvars($cal(D)$, $#tsymb($s$, $tau_"lit"$)$) = emptyset \
+& #pfnvars($cal(D)$, $(#ov($tau_i$))$) = union.big_i #pfnvars($cal(D)$, $tau_i$) \
+& #pfnvars($cal(D)$, $#tbox($tau$)$) = #pfnvars($cal(D)$, $#tshrb($alpha^?$, $tau$)$)
+  = #pfnvars($cal(D)$, $#tmutl($alpha^?$, $tau$)$)
+  = #pfnvars($cal(D)$, $#tshrl($alpha^?$, $tau$)$) = #pfnvars($cal(D)$, $tau$) \
+& #pfnvars($cal(D)$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+  = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_c$) \
+& #pfnvars($cal(D)$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+  = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_f$) \
+& #pfnvars($cal(D)$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+  = #pfnvars($cal(D)$, $tau_p$) union #pfnvars($cal(D)$, $tau_c$) union #pfnvars($cal(D)$, $tau_f$) \
+& #pfnvars($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$)
+  = #pfnvars($cal(D)$, $tau_0$) union #pfnvars($cal(D)$, $tau_1$) \
+& #pfnvars($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) =
+  union.big_j (#kw("if") thin #dat($T_d$, "callable", $j$) thin #kw("then") thin #ptyvars($tau_j$)
+  thin #kw("else") thin #pfnvars($cal(D)$, $tau_j$))
+  quad #text[where] #dlookup($cal(D)$, $Tau$) = T_d \
+& #pfnvars($cal(D)$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
+  = union.big_k #pfnvars($cal(D)$, $upsilon_k$) \
+& #pfnvars($cal(D)$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
+  = #ptyvars($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
 $
-(all the fields are callable, assuming that all the type variables are callable).
+]
+We require that every such type variable be marked #kw("Callable"):
+$
+forall n thin k. quad #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.eq
+  {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "callable", $j$)}
+$
 
 == Well-formed type declaration
 

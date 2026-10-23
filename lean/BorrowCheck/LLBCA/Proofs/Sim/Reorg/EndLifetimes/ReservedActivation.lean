@@ -63,7 +63,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
         else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂ ∧
       DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ ∧
       Ω₂.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r := by
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r := by
   classical
   have hD := hinv.wellFormed.declsWf
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
@@ -157,10 +157,10 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     | true => simp only [borrowNew, ↓reduceIte, Value.toBC]; rfl
   obtain ⟨Ω_bc, heq, hend⟩ := hinv.bcEnd
   rw [← heq] at hend
-  have he₁ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
+  have he₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca hend hloan hwLoan'
       (by intro target hold; simpa only [hLoanImage] using hold)
-  have he₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
+  have he₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow'
       (by intro target hold; simpa only [hBorrowImage] using hold)
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl,
@@ -295,14 +295,14 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hn := hmk hb
       exact (transportForgettableBackward hD hn hnv rfl
         (BC.Subtype.forgettable_leftRecCS hD hn.toBC
-          hn.toBC_closed ((hn.weak hD).toBC_CS) hsub.of_empty_alpha
+          hn.toBC_closed hsub.of_empty_alpha
           ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
         (fun _ _ => Or.inl rfl)
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
     · have hn := (hmk hb).change_alpha hret
       exact transportForgettableBackward hD hn hnv rfl
         (BC.Subtype.forgettable_leftRecCS hD hn.toBC
-          hn.toBC_closed ((hn.weak hD).toBC_CS) hsub.of_empty_alpha (hforget.toBC hb))
+          hn.toBC_closed hsub.of_empty_alpha (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -328,7 +328,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
         else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) Ω' ∧
       DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   classical
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   obtain ⟨cut, hwrite, hlocal, hto⟩ :=
@@ -523,7 +523,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hn : new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true)
     (hto : new.toBC = old.toBC)
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
-    (hnoHard : ¬ old.NoHardPendingIn (Γ.killSet Alpha))
+    (hnoHard : ¬ old.HardHeadLive (Γ.killSet Alpha))
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
@@ -552,7 +552,8 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    hforget he (fun h => (hnoHard h).elim) (fun hf => (hnotFrozen hf).elim) (.refl hto)
+    hforget he (fun h => (hnoHard h.hardHeadLive).elim) (fun h _ => (hnoHard h).elim)
+    (fun hf => (hnotFrozen hf).elim) (.refl hto)
     hval hnewVal
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

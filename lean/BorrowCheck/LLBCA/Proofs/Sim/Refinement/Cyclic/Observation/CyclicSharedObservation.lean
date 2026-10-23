@@ -75,7 +75,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     False := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | resLoan hv ha hb hp _ hc hm hs =>
+  | resLoan hv ha hb hp hc hm hs =>
       cases hv
       exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
   | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
@@ -224,7 +224,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-      apply BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (.empty)
+      apply BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty)
       rw [hentry, hc]
       exact hobs
 

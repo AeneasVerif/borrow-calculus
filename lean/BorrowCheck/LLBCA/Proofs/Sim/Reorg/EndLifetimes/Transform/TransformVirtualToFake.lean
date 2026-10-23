@@ -81,12 +81,12 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
             (htargetInnerWf.weak hD).toBC_closed⟩)
         ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed) hshape
   cases hview with
-  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        hwN1 hwN2 (Value.virtualMutLoan_fakeMutLoan_sharedView
+        (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -126,8 +126,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hD hΓΓ'
           (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
-  | bot hτ hcompat hwN1 =>
-      exact .bot hτ (hcompatTarget hcompat) hwN1
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
@@ -139,20 +139,20 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           hD hsourceWf htargetWf hseq hto hΓΓ' hinner)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
-  | mutBorrow hv hτ hle hp hwN1 hinner => cases hv
-  | deadMutBorrow hv hτ hle hp hwN1 hc => cases hv
+  | mutBorrow hv hτ hle hp hinner => cases hv
+  | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
-  | cons hv hτ hshared hlen hwN1 hfields => cases hv
+  | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
   | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
-  | botBot hv hτ hc hwN1 => cases hv
+  | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
-  | cyclicMutBorrow hv hτ hle hp hwN1 hc => cases hv
+  | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv

@@ -34,7 +34,6 @@
 #let tycapcopy = raw("Copy")
 #let tycapmove = raw("Move")
 #let tycapforget = raw("Forget")
-#let tycapcallable = raw("Callable")
 
 // Function pointers. The reference writes `sig_𝒟(f, α⃗?, τ⃗)` (taking the function
 // name), `{∅ ↦ γ}(τ)` with `tsubst`, and "up to lifetimes" in prose; the Lean
@@ -65,3 +64,7 @@
 // `BC.Path.Disjoint`. The reference writes `disjoint(π_b, π_l)` inline in
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.
 #let pdisjoint(a, b) = $#box[#raw("disjoint")$(#a, #b)$]$
+
+// `BC.Value.InFnVars 𝒟 τ a`: the membership `a ∈ fn_vars(𝒟, τ)`. The reference
+// defines `fn_vars` by equations (doc/BC/14-adt.typ) and has no membership helper.
+#let jinfnvars(dctx, t, a) = $#a in #helpers.pfnvars(dctx, t)$

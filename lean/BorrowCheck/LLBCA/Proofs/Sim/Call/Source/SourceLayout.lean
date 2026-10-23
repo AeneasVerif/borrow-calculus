@@ -322,7 +322,6 @@ theorem source_folded_branch
   have hcompat := unfold_cons_compat hd hc hwroot
   have hwnew := (BC.Compat.wellFormedL_iff hD hcompat).mpr hwroot.toL
   have hwout := envWrite_wellFormed hD he (envAccess_read ha) hw hcompat
-    (cons_fieldTypes_wellFormedCS hD hd hwroot)
   have hrelArgs := BC.Value.LayoutEquivalent.adt
     (αs := (αs.map (Option.map σ.applyLft)).map BC.LftVar.ofOpt) rfl rfl hd hlen hargs
   have hwi := layout_wellFormed hD hrelArgs hi.toL hi.1

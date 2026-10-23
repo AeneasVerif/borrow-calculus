@@ -730,7 +730,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
       (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
   case adt =>
     intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlenT hc _ ht hlen hs hf ih h
+      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Value.ClosedCycles.adt
     intro i hi

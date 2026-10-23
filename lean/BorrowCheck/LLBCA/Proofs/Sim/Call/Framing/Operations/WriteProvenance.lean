@@ -123,7 +123,7 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ := by
   cases h with
-  | move hop hp hm hcompat hwfb hw =>
+  | move hop hp hm hcompat hw =>
       rename_i p' π τ_bot
       have hr := place_envRead hp
       have hnew : ∀ {P name w}, Read (Value.bot none τ_bot) P (.var name w) →

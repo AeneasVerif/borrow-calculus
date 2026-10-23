@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.WellFormed
-public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Endable
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Moveable
@@ -190,10 +189,6 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         (cons = true ↔ αs? = none) ∧
         (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
-        -- in ADT form, the type arguments at the `Callable`-marked parameters
-        -- are callable
-        (cons = false → ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-          BC.Value.Callable D Δ.toBC τs[j]) ∧
         n < T_d.constructors.length ∧
         let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
         ∀ τf, T_d.fieldTypes n αs τs = τf →
@@ -224,8 +219,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      a shared supertype of the signature of `f` instantiated with some lifetime
      arguments `κ^?⃗` (free lifetimes, or `∅` for the lifetimes which have ended
      since the creation of the pointer), the fresh lifetimes `β⃗` being bound by
-     `τ_fn,0`, and this signature and the type arguments are callable and have
-     valid lifetimes. The
+     `τ_fn,0`, and this signature and the type arguments have valid lifetimes.
+     The
      conditions marked with (*) are stated on the instantiations `κs'` and
      `τs'`: in the intermediate states of the lifetime-ending reorganization
      (`allowDead`), they are the instantiations in which the dead lifetimes
@@ -261,8 +256,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
             κs.length = f_d.lifetimes.length ∧
             BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
-            -- the signature is callable and (*) has valid lifetimes
-            (f_d.sig βs κs τs).Callable D Δ.toBC ∧
+            -- (*) the signature has valid lifetimes
             (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs) τs').AllValidLifetimes
               Γ) ∧
           BC.Value.WellFormed D Δ.toBC τ_fn ∧
@@ -280,8 +274,6 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
               BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) ∧
               BC.Forgettable D Δ.toBC
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
-          -- the type arguments are callable
-          (∀ τ_j ∈ τs, τ_j.Callable D Δ.toBC) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
              fresh lifetimes `β⃗'` such that `τ'_j = replace_dead(Γ', γ, τ_j)`, with
              `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, is well formed, satisfies the move clause of

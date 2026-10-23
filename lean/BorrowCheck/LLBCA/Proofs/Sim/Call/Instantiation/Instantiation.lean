@@ -56,66 +56,6 @@ private theorem wellFormedL_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       exact BC.Value.WellFormedL.fnPtr_iff.mpr
         ⟨βs, hlen, hC, fun v hv => ihs v hv (hτs v hv), ih hτ⟩
 
-/-- The callability premise of `Eval-Call` gives the `callable` premise of the
-    instantiation lemmas below. -/
-theorem callableClause_callableShape {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {f_d : BC.FunDecl} {τs : List BC.Value}
-    (hcl : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ ∧ τ_j.AllLiveLifetimes Γ) :
-    ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ := fun j τ_j hj hc => (hcl j τ_j hj hc).1
-
-/-- The type arguments of a call instantiate the `Callable` type variables of
-    `Δ(f_d)` with `callable` types. -/
-private theorem tyArg_callableShape {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {T_d : BC.TypeDecl} (hbinders : T_d.typeVars = f_d.binders.typeVars)
-    (hnd : f_d.typeVars.Nodup) {τs : List BC.Value}
-    (hlenτ : τs.length = f_d.typeVars.length)
-    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ) :
-    ∀ a, BC.TyVarCallable f_d.tyVarCtx a →
-      ((T_d.tyArg τs a).getD (.var a)).Callable D Δ := by
-  intro a ha
-  simp only [BC.TyVarCallable, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, _, heq⟩ | ⟨i, hi, _, heq⟩ | ⟨i, hi, hci, heq⟩
-  · simp at heq
-  · simp at heq
-  · injection heq with hname
-    subst hname
-    have hndT : (T_d.typeVars.map BC.TyVarBinder.name).Nodup := by
-      simpa [hbinders, BC.FunDecl.binders, Function.comp_def] using hnd
-    have hiT : i < T_d.typeVars.length := by simpa [hbinders, BC.FunDecl.binders] using hi
-    have hnameT : (T_d.typeVars[i]).name = f_d.typeVars[i] := by
-      simp [hbinders, BC.FunDecl.binders]
-    have hiτ : i < τs.length := by omega
-    rw [← hnameT, BC.TypeDecl.tyArg_getElem hndT hiT, List.getElem?_eq_getElem hiτ,
-      Option.getD_some]
-    exact hcall i _ (List.getElem?_eq_getElem hiτ)
-      (by simp only [BC.FunDecl.callableClause, hci, Option.getD_some])
-
-private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}
-    {τs : List BC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hbinders : T_d.typeVars = f_d.binders.typeVars)
-    (hnd : f_d.typeVars.Nodup)
-    (hαs : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α)
-    (hlenτ : τs.length = f_d.typeVars.length)
-    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ)
-    (hτ : τ.WellFormed D f_d.tyVarCtx) :
-    (τ.substDecl T_d αs τs).WellFormed D Δ := by
-  have hlen : T_d.typeVars.length ≤ τs.length := by
-    simp [hbinders, BC.FunDecl.binders, hlenτ]
-  have hvar : ∀ a ∈ f_d.tyVarCtx.names, a ∈ T_d.boundTypeVars ∨ a ∈ Δ.names := by
-    intro a ha
-    left
-    simpa [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
-      using ha
-  exact (BC.Value.WellFormed.substTy_of hD hlen hargsWF hvar
-      (tyArg_callableShape hbinders hnd hlenτ hcall) τ hτ).of_eraseFree hD
-    (BC.Value.eraseFree_substDecl (fun v hv => (hargsWF v hv).closed) τ αs hαs)
-
 private theorem adapter_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}
     {τs : List BC.Value} {τ : BC.Value}
@@ -145,51 +85,16 @@ private theorem free_LC {αs : List Lifetime} :
     declaration substitution intentionally erases unbound layout lifetimes. -/
 theorem substFunDecl_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup) (hlenτ : τs.length = f_d.typeVars.length)
+    (hD : D.WellFormed) (hlenτ : τs.length = f_d.typeVars.length)
     (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ)
     (hτ : τ.WellFormed D f_d.tyVarCtx) :
     (τ.substFunDecl f_d αs τs).WellFormed D Δ :=
-  adapter_wellFormed hD rfl hnd free_LC hlenτ hargsWF hcall hτ
+  (adapter_wellFormedLayout hD rfl free_LC hlenτ (fun v hv => (hargsWF v hv).toLayout)
+    hτ.toLayout).toWF
 
-/-- Actual total substitution also preserves WF, including local layout
-    lifetimes outside the signature. Enumerating their complete finite support
-    lets the existing declaration-substitution theorem apply without erasure. -/
-theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
-    (hlenτ : τs.length = f_d.typeVars.length)
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
-      τs[j]? = some (σ.applyTy a))
-    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ)
-    (hτ : τ.WellFormed D f_d.tyVarCtx)
-    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
-    (τ.subst σ).WellFormed D Δ := by
-  classical
-  let T_d : BC.TypeDecl :=
-    { f_d.binders with
-      lifetimes := τ.allLifetimes.toList.map (fun α => ⟨α, .invariant⟩) }
-  let αs := τ.allLifetimes.toList.map (fun α => some (BC.LftVar.free (σ.applyLft α)))
-  have hnames : (T_d.lifetimes.map BC.LftBinder.name).Nodup := by
-    simpa [T_d, Function.comp_def] using Finset.nodup_toList τ.allLifetimes
-  have heq : τ.subst σ = τ.substDecl T_d αs τs := by
-    apply subst_eq_substDecl_of_support
-    · intro α hα
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (Finset.mem_toList.mpr hα)
-      have hi' : i < T_d.lifetimes.length := by simpa [T_d] using hi
-      have hlookup := BC.TypeDecl.lftArg_getElem (αs := αs) hnames hi'
-      simpa [T_d, αs, List.getElem?_eq_getElem hi] using hlookup
-    · intro a ha
-      exact tyArg_of_signature hnd hσty (List.mem_toFinset.mp (hscope ha))
-  rw [heq]
-  refine adapter_wellFormed hD rfl hnd (fun α hα => ?_) hlenτ hargsWF hcall hτ
-  obtain ⟨β, -, rfl⟩ := List.mem_map.mp hα
-  trivial
-
-/-- `subst_wellFormed` for layouts: no callability premise is needed. -/
+/-- Total substitution preserves the well-formedness of layouts, including local layout
+    lifetimes outside the signature. Enumerating their complete finite support lets the
+    existing declaration-substitution theorem apply without erasure. -/
 theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
@@ -221,7 +126,22 @@ theorem subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   obtain ⟨β, -, rfl⟩ := List.mem_map.mp hα
   trivial
 
-/-- `declared_types_subst_wellFormed` for layouts: no callability premise is needed. -/
+/-- Actual total substitution also preserves WF, including local layout
+    lifetimes outside the signature (`subst_wellFormedLayout`). -/
+theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      τs[j]? = some (σ.applyTy a))
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hτ : τ.WellFormed D f_d.tyVarCtx)
+    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
+    (τ.subst σ).WellFormed D Δ :=
+  (subst_wellFormedLayout hD hnd hlenτ hσty (fun v hv => (hargsWF v hv).toLayout) hτ.toLayout
+    hscope).toWF
+
+/-- `declared_types_subst_wellFormed` for layouts. -/
 theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
@@ -231,7 +151,7 @@ theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) :
     ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormedLayout D Δ := by
-  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hcall, hc, hall, hne, hmov⟩
+  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hc, hall, hne, hmov⟩
   intro τ hτ
   apply subst_wellFormedLayout hD ht hlenτ hσty hargsWF (hall τ hτ).toLayout
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
@@ -248,19 +168,11 @@ theorem declared_types_subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hlenτ : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
       τs[j]? = some (σ.applyTy a))
-    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hcallτ : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-      τ_j.Callable D Δ) :
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ) :
     ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
-      (τ.subst σ).WellFormed D Δ := by
-  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hcall, hc, hall, hne, hmov⟩
-  intro τ hτ
-  apply subst_wellFormed hD ht hlenτ hσty hargsWF hcallτ (hall τ hτ)
-  simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
-  rcases hτ with (hin | hlocal) | rfl
-  · exact (hsig τ (List.mem_append_left _ hin)).2
-  · exact hlocals τ hlocal
-  · exact (hsig f_d.output (List.mem_append_right _ (List.mem_singleton_self _))).2
+      (τ.subst σ).WellFormed D Δ := fun τ hτ =>
+  (declared_types_subst_wellFormedLayout hD hwf hlenτ hσty (fun v hv => (hargsWF v hv).toLayout)
+    τ hτ).toWF
 
 end BorrowCheck.LLBCA.Call
 

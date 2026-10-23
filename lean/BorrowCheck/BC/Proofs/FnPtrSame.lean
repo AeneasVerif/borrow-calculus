@@ -24,26 +24,31 @@ theorem Ctx.LeExcept.freshBelow_self (Γ : LftCtx) (δ : Lifetime) :
   · exact hx (Finset.mem_singleton.mpr he)
   · exact hl hl'
 
+/-- Subtyping at `∅` survives the addition of a fresh lifetime below the live ones, in every
+    mode. -/
+theorem SubtypeM.weaken_freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
+    {v₀ v₁ : Value} (h : SubtypeM D Δ Γ ∅ m v₀ v₁) {δ : Lifetime} (hδΓ : δ ∉ Γ.live)
+    (hδ₀ : δ ∉ v₀.allLifetimes) (hδ₁ : δ ∉ v₁.allLifetimes) :
+    SubtypeM D Δ (Γ.freshBelow δ) ∅ m v₀ v₁ :=
+  subtypeMBlock_leExcept.1 h _ _ (Ctx.LeExcept.freshBelow_self Γ δ)
+    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδΓ)
+    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₀)
+    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₁)
+    (fun z _ hm => by simp [LftSet.lifetimes] at hm)
+
 /-- Shared subtyping survives the addition of a fresh lifetime below the live ones. -/
 theorem SharedSubtype.weaken_freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁) {δ : Lifetime} (hδΓ : δ ∉ Γ.live)
     (hδ₀ : δ ∉ v₀.allLifetimes) (hδ₁ : δ ∉ v₁.allLifetimes) :
     SharedSubtype D Δ (Γ.freshBelow δ) v₀ v₁ :=
-  (subtypeBlock_leExcept (D := D) (Δ := Δ)).1 h _ _ (Ctx.LeExcept.freshBelow_self Γ δ)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδΓ)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₀)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₁)
+  SubtypeM.weaken_freshBelow h hδΓ hδ₀ hδ₁
 
 /-- Subtyping at `∅` survives the addition of a fresh lifetime below the live ones. -/
 theorem Subtype.weaken_freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : Subtype D Δ Γ ∅ v₀ v₁) {δ : Lifetime} (hδΓ : δ ∉ Γ.live)
     (hδ₀ : δ ∉ v₀.allLifetimes) (hδ₁ : δ ∉ v₁.allLifetimes) :
     Subtype D Δ (Γ.freshBelow δ) ∅ v₀ v₁ :=
-  (subtypeBlock_leExcept (D := D) (Δ := Δ)).2.1 h _ _ (Ctx.LeExcept.freshBelow_self Γ δ)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδΓ)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₀)
-    (fun _ hz => Finset.mem_singleton.mp hz ▸ hδ₁)
-    (fun z _ hm => by simp [LftSet.lifetimes] at hm)
+  SubtypeM.weaken_freshBelow h hδΓ hδ₀ hδ₁
 
 /-- The ingredients of the function-pointer rules at the instantiation `ι⃗ := β⃗` and a
     fresh `δ`, from premises in the shape of the uninstantiated rules. -/
@@ -115,13 +120,37 @@ theorem fnPtr_same_setup {R : LftCtx → Value → Value → Prop} {Γ : LftCtx}
       (hop _ _ hδ₀ (hτs₀X _ (List.getElem_mem hk)))
   · exact hweak hret hδl (hop _ _ hδ₀ hτ₀X) (hop _ _ hδ₁ hτ₁X)
 
-/-- **`SharedSubtype-FnPtr` from premises of the uninstantiated shape** (same arity, both
-    pointers opened at `β⃗`, compared in `Γ''`): instantiate at `ι⃗ := β⃗`. -/
+/-- **`Subtype-FnPtr` from premises of the uninstantiated shape** (same arity, both
+    pointers opened at `β⃗`, compared in `Γ''`): instantiate at `ι⃗ := β⃗`. Every mode. -/
+theorem SubtypeM.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {Α : LftSet}
+    {m : SubtypeMode}
+    {τ_fn τ'_fn : Value} {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
+    {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
+    (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
+    (hΓ' : Γ' = Γ.freshBelow γ)
+    (hv₀ : Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
+    (hv₁ : Value.replaceDead Γ γ τ'_fn = .fnPtr n C' τs' τ')
+    (hlen : τs.length = τs'.length)
+    (hfr : Fresh n βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes))
+    (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
+    (hΓ'' : Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+    (hsat : Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C))
+    (hargs : ∀ k (hk : k < τs.length),
+      SubtypeM D Δ Γ'' ∅ .fnptr (τs'[k].openBody (βs.map some))
+        (τs[k].openBody (βs.map some)))
+    (hret : SubtypeM D Δ Γ'' ∅ .fnptr (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
+    SubtypeM D Δ Γ Α m τ_fn τ'_fn := by
+  subst hΓ' hΓ''
+  obtain ⟨δ, hδ, hlive, hsat', hargs', hret'⟩ := fnPtr_same_setup
+    (R := fun Θ a b => SubtypeM D Δ Θ ∅ .fnptr a b)
+    (fun h hδΓ hδ₀ hδ₁ => h.weaken_freshBelow hδΓ hδ₀ hδ₁) hv₁ hlen hfr hC' hsat hargs hret
+  exact .fnPtr hγ rfl hv₀ hv₁ hlen hfr hC' rfl hδ rfl hfr.1 hlive hC hsat' hargs' hret'
+
+/-- **`SharedSubtype-FnPtr` from premises of the uninstantiated shape**. -/
 theorem SharedSubtype.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx}
     {τ_fn τ'_fn : Value} {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
     {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hcs : Value.Callable D Δ τ_fn) (hcs' : Value.Callable D Δ τ'_fn)
-    (hwf' : Value.WellFormed D Δ τ'_fn)
     (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
     (hΓ' : Γ' = Γ.freshBelow γ)
     (hv₀ : Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
@@ -133,22 +162,16 @@ theorem SharedSubtype.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : Lf
     (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
     (hsat : Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C))
     (hargs : ∀ k (hk : k < τs.length),
-      SharedSubtype D Δ Γ'' (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some)))
-    (hret : SharedSubtype D Δ Γ'' (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
-    SharedSubtype D Δ Γ τ_fn τ'_fn := by
-  subst hΓ' hΓ''
-  obtain ⟨δ, hδ, hlive, hsat', hargs', hret'⟩ := fnPtr_same_setup (R := SharedSubtype D Δ)
-    (fun h hδΓ hδ₀ hδ₁ => h.weaken_freshBelow hδΓ hδ₀ hδ₁) hv₁ hlen hfr hC' hsat hargs hret
-  exact .fnPtr hcs hcs' hwf' hγ rfl hv₀ hv₁ hlen hfr hC' rfl hδ rfl hfr.1 hlive hC hsat'
-    hargs' hret'
+      SubtypeM D Δ Γ'' ∅ .fnptr (τs'[k].openBody (βs.map some))
+        (τs[k].openBody (βs.map some)))
+    (hret : SubtypeM D Δ Γ'' ∅ .fnptr (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
+    SharedSubtype D Δ Γ τ_fn τ'_fn :=
+  SubtypeM.fnPtr_same hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hC hsat hargs hret
 
-/-- **`Subtype-FnPtr` from premises of the uninstantiated shape** (same arity, both
-    pointers opened at `β⃗`, compared in `Γ''`): instantiate at `ι⃗ := β⃗`. -/
+/-- **`Subtype-FnPtr` from premises of the uninstantiated shape**. -/
 theorem Subtype.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} {Α : LftSet}
     {τ_fn τ'_fn : Value} {γ : Lifetime} {n : Nat} {C C' : List LftVarConstraint}
     {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
-    (hcs : Value.Callable D Δ τ_fn) (hcs' : Value.Callable D Δ τ'_fn)
-    (hwf' : Value.WellFormed D Δ τ'_fn)
     (hγ : γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes)
     (hΓ' : Γ' = Γ.freshBelow γ)
     (hv₀ : Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ)
@@ -160,15 +183,11 @@ theorem Subtype.fnPtr_same {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' : LftCtx} 
     (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
     (hsat : Γ''.SatisfiesList (LftVarConstraint.openFree (βs.map some) C))
     (hargs : ∀ k (hk : k < τs.length),
-      Subtype D Δ Γ'' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some)))
-    (hret : Subtype D Δ Γ'' ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
-    Subtype D Δ Γ Α τ_fn τ'_fn := by
-  subst hΓ' hΓ''
-  obtain ⟨δ, hδ, hlive, hsat', hargs', hret'⟩ := fnPtr_same_setup
-    (R := fun Θ a b => Subtype D Δ Θ ∅ a b)
-    (fun h hδΓ hδ₀ hδ₁ => h.weaken_freshBelow hδΓ hδ₀ hδ₁) hv₁ hlen hfr hC' hsat hargs hret
-  exact .fnPtr hcs hcs' hwf' hγ rfl hv₀ hv₁ hlen hfr hC' rfl hδ rfl hfr.1 hlive hC hsat'
-    hargs' hret'
+      SubtypeM D Δ Γ'' ∅ .fnptr (τs'[k].openBody (βs.map some))
+        (τs[k].openBody (βs.map some)))
+    (hret : SubtypeM D Δ Γ'' ∅ .fnptr (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) :
+    Subtype D Δ Γ Α τ_fn τ'_fn :=
+  SubtypeM.fnPtr_same hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hC hsat hargs hret
 
 end BorrowCheck.BC
 

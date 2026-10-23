@@ -72,13 +72,13 @@ theorem BC.Value.EndLifetimes.write_left_llbca
     {Γ : BC.LftCtx}
     {v old new out : Value} {τ' : BC.Value}
     {P : PathElems}
-    (hend : v.toBC.EndLifetimes D Δ Γ τ')
+    (hend : v.toBC.EndLifetimes D Γ τ')
     (hread : Read v P old)
     (hwrite : Write v P new out)
     (hsame : ∀ {target},
-      old.toBC.EndLifetimes D Δ Γ target →
-      new.toBC.EndLifetimes D Δ Γ target) :
-    out.toBC.EndLifetimes D Δ Γ τ' := by
+      old.toBC.EndLifetimes D Γ target →
+      new.toBC.EndLifetimes D Γ target) :
+    out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
   | @ifThenElse source new out inner inner' s b τ_i_0 τ P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
@@ -265,17 +265,17 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       have hunfolded :
           consFlag = true →
             (Value.adt T n consFlag αs τs
-              (vs.set index target)).toBC.EndLifetimes D Δ Γ τ' := by
+              (vs.set index target)).toBC.EndLifetimes D Γ τ' := by
         intro hcons
         subst hcons
         simp only [Value.toBC] at hend ⊢
         cases hend with
-        | cons hsource htarget hlenτ hcompatτ hwfτ hlenυ hends =>
+        | cons hsource htarget hlenτ hcompatτ hlenυ hends =>
             injection hsource
             subst_vars
             obtain ⟨hi, hget⟩ :=
               List.getElem?_eq_some_iff.mp hlookup
-            exact .cons rfl rfl hlenτ hcompatτ hwfτ
+            exact .cons rfl rfl hlenτ hcompatτ
               (by simpa only [List.length_map, List.length_set] using hlenυ)
               (fun j hj => by
                 by_cases hji : j = index
@@ -308,16 +308,16 @@ private theorem bindingsToBC_endLifetimes_set_left
       List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧
-          p.2.EndLifetimes D Δ Γ p'.2)
+          p.2.EndLifetimes D Γ p'.2)
         (bindingsToBC bindings) targets →
       bindings[i]? = some (b, root) →
       (∀ {target},
-        root.toBC.EndLifetimes D Δ Γ target →
-        root'.toBC.EndLifetimes D Δ Γ target) →
+        root.toBC.EndLifetimes D Γ target →
+        root'.toBC.EndLifetimes D Γ target) →
       List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧
-          p.2.EndLifetimes D Δ Γ p'.2)
+          p.2.EndLifetimes D Γ p'.2)
         (bindingsToBC (bindings.set i (b, root'))) targets := by
   intro bindings
   induction bindings with
@@ -357,13 +357,13 @@ theorem BC.Env.EndLifetimes.write_left_llbca
     {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env} {π : Path}
     {old new : Value}
-    (hend : BC.Env.EndLifetimes D Δ Γ Ω.toBC Ω_r)
+    (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω_r)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hsame : ∀ {target},
-      old.toBC.EndLifetimes D Δ Γ target →
-      new.toBC.EndLifetimes D Δ Γ target) :
-    BC.Env.EndLifetimes D Δ Γ Ω'.toBC Ω_r := by
+      old.toBC.EndLifetimes D Γ target →
+      new.toBC.EndLifetimes D Γ target) :
+    BC.Env.EndLifetimes D Γ Ω'.toBC Ω_r := by
   cases hread with
   | base hlook hread =>
       cases hwrite with
@@ -400,10 +400,10 @@ private theorem endLifetime_coe_endIf (Γ : BC.LftCtx) (α : Option Lifetime) :
 
 private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
     {α α' β β' : Option Lifetime} {p c f target : BC.Value}
-    (h : (BC.Value.resLoan α p c β f).EndLifetimes D Δ Γ target)
+    (h : (BC.Value.resLoan α p c β f).EndLifetimes D Γ target)
     (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
     (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
-    (BC.Value.resLoan α' p c β' f).EndLifetimes D Δ Γ target := by
+    (BC.Value.resLoan α' p c β' f).EndLifetimes D Γ target := by
   cases h with
   | resLoan hs ht hα hβ hp hc hf =>
       injection hs with h1 h2 h3 h4 h5
@@ -417,10 +417,10 @@ private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
 
 private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
     {α α' β β' : Option Lifetime} {p f target : BC.Value}
-    (h : (BC.Value.resBorrow α p β f).EndLifetimes D Δ Γ target)
+    (h : (BC.Value.resBorrow α p β f).EndLifetimes D Γ target)
     (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
     (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
-    (BC.Value.resBorrow α' p β' f).EndLifetimes D Δ Γ target := by
+    (BC.Value.resBorrow α' p β' f).EndLifetimes D Γ target := by
   cases h with
   | resBorrow hs ht hα hβ hp hf =>
       injection hs with h1 h2 h3 h4
@@ -436,8 +436,8 @@ theorem DirectSimpleEnd.endTarget
     {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env}
     (hstep : DirectSimpleEnd Γ Ω Ω')
-    (hend : BC.Env.EndLifetimes D Δ Γ Ω.toBC Ω_r) :
-    BC.Env.EndLifetimes D Δ Γ Ω'.toBC Ω_r := by
+    (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω_r) :
+    BC.Env.EndLifetimes D Γ Ω'.toBC Ω_r := by
   cases hstep with
   | @resLoanKeep π res vis ℓ α₀ α p c β₀ β f ts hr hd hl hw =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
@@ -575,8 +575,8 @@ theorem SimpleReorgEnd.endTarget
     {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env}
     (hsteps : SimpleReorgEnd Γ Ω Ω')
-    (hend : BC.Env.EndLifetimes D Δ Γ Ω.toBC Ω_r) :
-    BC.Env.EndLifetimes D Δ Γ Ω'.toBC Ω_r := by
+    (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω_r) :
+    BC.Env.EndLifetimes D Γ Ω'.toBC Ω_r := by
   induction hsteps with
   | refl =>
       exact hend

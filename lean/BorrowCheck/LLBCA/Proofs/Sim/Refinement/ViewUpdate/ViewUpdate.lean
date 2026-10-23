@@ -304,7 +304,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
-  | adt hv hτ hT' hlenα hlenτ hcompat _ hwfτ hm' hfields hlen htyping ih =>
+  | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
       rw [BC.LftVar.map_ofOpt_inj] at hα
@@ -312,7 +312,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
       refine ⟨_, _, _, _, _, π, hm', hpl,
-        .cons rfl rfl hlenτ hcompat hwfτ ?_ ?_⟩
+        .cons rfl rfl hlenτ hcompat ?_ ?_⟩
       · rw [hfields]; exact hlen
       · intro k hk
         subst hfields
@@ -351,7 +351,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
         (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
-  | resLoan hv ha hb hp _ hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
       have hf : False := SharedReservedRoot.resLoan
@@ -361,7 +361,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hv
       rw [← htarget] at hs
       exact ((BC.LftDead.leDead hs.mutLoan_adt_dead hb).not_live hal.1).elim
-  | resBorrow hv ha hb hm hf _ hs =>
+  | resBorrow hv ha hb hm hf hs =>
       rw [← htarget] at hs
       have hh := hs.toShape
       simp only [BC.Value.shape, reduceCtorEq] at hh
@@ -523,7 +523,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
-    | resLoan hv ha hb hp _ hc hm hs ih =>
+    | resLoan hv ha hb hp hc hm hs ih =>
         subst hv
         rw [← htarget] at hs
         have hf : False := SharedReservedRoot.resLoan
@@ -533,7 +533,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         subst hv
         rw [← htarget] at hs
         exact ((BC.LftDead.leDead hs.mutLoan_cons_dead hb).not_live hal.1).elim
-    | resBorrow hv ha hb hm hf _ hs =>
+    | resBorrow hv ha hb hm hf hs =>
         rw [← htarget] at hs
         have hh := hs.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
@@ -1395,134 +1395,6 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         cases hτ
   · exact Or.inr hshared
 
-/-- When the BC image of a well-formed LLBCα value is an ADT type, the type
-    arguments of that ADT are well formed and callable at the `Callable`-marked
-    parameters. -/
-theorem Value.WellFormed.toBC_adt_args {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {T : String}
-    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (hwf : v.WellFormed D Δ Γ Α allowDead) (hto : v.toBC = .adt T αs τs) :
-    (∀ T_d, D.HasTypeDecl T T_d → ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-      BC.Value.Callable D Δ.toBC τs[j]) ∧
-    ∀ j (hj : j < τs.length), BC.Value.WellFormed D Δ.toBC τs[j] := by
-  have ofBC : ∀ {τ : BC.Value}, τ.WellFormed D Δ.toBC → τ = .adt T αs τs →
-      (∀ T_d, D.HasTypeDecl T T_d → ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-        BC.Value.Callable D Δ.toBC τs[j]) ∧
-      ∀ j (hj : j < τs.length), BC.Value.WellFormed D Δ.toBC τs[j] := by
-    intro τ hτ he
-    subst he
-    obtain ⟨⟨T_d, hd, -, -, hcall⟩, hargs, -⟩ := BC.Value.WellFormed.adt_iff.mp hτ
-    refine ⟨fun T_d' hd' => ?_, fun j hj => hargs _ (List.getElem_mem hj)⟩
-    obtain rfl := hd.unique hd'
-    exact hcall
-  suffices main : ∀ n (v : Value) (Α : BC.LftSet), sizeOf v < n →
-      v.WellFormed D Δ Γ Α allowDead → v.toBC = .adt T αs τs →
-      (∀ T_d, D.HasTypeDecl T T_d → ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-        BC.Value.Callable D Δ.toBC τs[j]) ∧
-      ∀ j (hj : j < τs.length), BC.Value.WellFormed D Δ.toBC τs[j] from
-    main _ v Α (Nat.lt_succ_self _) hwf hto
-  intro n
-  induction n with
-  | zero =>
-    intro v Α hn
-    exact absurd hn (Nat.not_lt_zero _)
-  | succ n ih =>
-    intro v Α hn hwf hto
-    apply Value.toBC_cases hto
-    case adt =>
-      intro T' n αs? τs' vs hv hτ
-      subst hv
-      injection hτ with hT hα hτs
-      subst hT hτs
-      obtain ⟨⟨T_d, hd, -, -, -, hcall, -⟩, -, hargs⟩ := hwf
-      refine ⟨fun T_d' hd' => ?_, fun j hj => hargs _ (List.getElem_mem hj)⟩
-      obtain rfl := hd.unique hd'
-      exact hcall rfl
-    case mutLoanHidden =>
-      intro ℓ α₀ α τ_f τs' hv hτ
-      subst hv
-      exact ofBC (BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2) hτ.symm
-    case cyclicMutLoanHidden =>
-      intro ℓ Α_c α τ_f τs' hv hτ
-      subst hv
-      exact ofBC (BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2) hτ.symm
-    case resLoanHidden =>
-      intro ℓ α₀ α τ_p inner β₀ β τ_f τs' hv hτ
-      subst hv
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, hf, hs⟩ := hwf
-      exact ofBC (BC.Value.WellFormed.latestFuture hf hs) hτ.symm
-    case cyclicResLoanHidden =>
-      intro ℓ Α_c β₀ β τ_f τs' inner hv hτ
-      subst hv
-      obtain ⟨-, -, -, -, -, hf, hs⟩ := hwf
-      exact ofBC (BC.Value.WellFormed.latestFuture hf hs) hτ.symm
-    case shrLoanHidden =>
-      intro ℓ α inner τ_inner hv hinner hτ
-      subst hv hτ
-      simp only [Value.shrLoan.sizeOf_spec] at hn
-      exact ih inner _ (by omega) hwf.2 hinner
-    case fnPtr =>
-      intro f τs' τ_fn τ_fn_0 hv hτ
-      subst hv
-      obtain ⟨f_d, -, -, n, C₀, τs_fn, τ', -, -, hfn, -⟩ := hwf
-      exact ofBC hfn hτ.symm
-    case tuple =>
-      intros; rename_i hτ _ _; cases hτ
-    case litUntagged =>
-      intros; rename_i hτ; cases hτ
-    case litHidden =>
-      intros; rename_i hτ; cases hτ
-    case litVisible =>
-      intros; rename_i hτ; cases hτ
-    case var =>
-      intros; rename_i hτ; cases hτ
-    case mutLoanVisible =>
-      intros; rename_i hτ; cases hτ
-    case deadMutBorrow =>
-      intros; rename_i hτ; cases hτ
-    case virtualMutLoan =>
-      intros; rename_i hτ; cases hτ
-    case cyclicMutLoanVisible =>
-      intros; rename_i hτ; cases hτ
-    case cyclicMutBorrow =>
-      intros; rename_i hτ; cases hτ
-    case mutBorrow =>
-      intros; rename_i hτ; cases hτ
-    case cons =>
-      intros; rename_i hτ; cases hτ
-    case fakeMutLoan =>
-      intros; rename_i hτ; cases hτ
-    case shrLoanVisible =>
-      intros; rename_i hτ; cases hτ
-    case shrBorrow =>
-      intros; rename_i hτ; cases hτ
-    case deadShrBorrow =>
-      intros; rename_i hτ; cases hτ
-    case resLoanReserved =>
-      intros; rename_i hτ; cases hτ
-    case resLoanVisible =>
-      intros; rename_i hτ; cases hτ
-    case resBorrowReserved =>
-      intros; rename_i hτ; cases hτ
-    case resBorrowMutable =>
-      intros; rename_i hτ; cases hτ
-    case activatedResLoan =>
-      intros; rename_i hτ; cases hτ
-    case activatedResBorrow =>
-      intros; rename_i hτ; cases hτ
-    case cyclicResLoanVisible =>
-      intros; rename_i hτ; cases hτ
-    case cyclicResBorrow =>
-      intros; rename_i hτ; cases hτ
-    case box =>
-      intros; rename_i hτ; cases hτ
-    case bot =>
-      intros; rename_i hτ; cases hτ
-    case ifThenElseTrue =>
-      intros; rename_i hτ; cases hτ
-    case ifThenElseFalse =>
-      intros; rename_i hτ; cases hτ
-
 /-- A completed physical branch is a checked refinement preserving the full
     invariant, counted acyclicity, and exact chosen BC environment. Its actual
     named write is retained for caller-frame preservation. -/
@@ -1552,11 +1424,10 @@ theorem PhysicalViewUpdatePlaceResult.refines
   have hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
     intro Γ' Α'
-    have hargs := hwf.toBC_adt_args hto
     rw [htow, hto]
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
-      (hargs.1 _ hT) hargs.2 hc rfl rfl (fun i hi => .refl rfl)
+      hc rfl rfl (fun i hi => .refl rfl)
   have hinv' :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by

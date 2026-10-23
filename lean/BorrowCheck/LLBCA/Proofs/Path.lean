@@ -1460,6 +1460,132 @@ def Value.childAt : Value → PathElem → Option Value
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
+/-- A child is smaller than its parent. -/
+theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = some c) :
+    sizeOf c < sizeOf v := by
+  cases v with
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | var x u =>
+      cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.var.sizeOf_spec]
+          omega
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | box u =>
+      cases e with
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.box.sizeOf_spec]
+          omega
+      | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | mutBorrow ℓ α₀ α τ_0 τ u =>
+      cases e with
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.mutBorrow.sizeOf_spec]
+          omega
+      | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c u =>
+      cases e with
+      | cycle =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.cyclicMutBorrow.sizeOf_spec]
+          omega
+      | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h
+  | virtualMutLoan α₀ α u τ_f τs =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.virtualMutLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | fakeMutLoan α u =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.fakeMutLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | shrLoan vis ℓ α u =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.shrLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | resLoan res ℓ α₀ α p u vis β₀ β f ts =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.resLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | activatedResLoan α p c₀ β f u =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.activatedResLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | activatedResBorrow α p β f u =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.activatedResBorrow.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts u =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.cyclicResLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | ifThenElse σ b u τ_i_0 τ =>
+      cases e with
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.ifThenElse.sizeOf_spec]
+          omega
+      | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h
+  | deadMutBorrow | deadShrBorrow =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | bot o τ =>
+      cases e with
+      | bot =>
+          cases o with
+          | none => simp [Value.childAt] at h
+          | some u =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              subst h
+              simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
+              omega
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h
+  | tuple vs | adt _ _ _ _ _ vs =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at h
+          have hm := List.sizeOf_lt_of_mem (List.mem_of_getElem? h)
+          simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
+          omega
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+
 /-- `v.UnfoldedPath Pi`: following the path elements `Pi` from `v`, no `field`
     element ever selects a field of a *folded* ADT (one whose `cons` flag is
     `false`).

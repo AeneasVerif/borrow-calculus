@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Symbols
-public import BorrowCheck.BC.Proofs.WellFormedCS
+public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.HR.LCv
 
 @[expose] public section
@@ -485,135 +485,6 @@ theorem Value.substSymbols_openBody (ρ : SymbolId → SymbolId)
     (τ.openBody βs).substSymbols ρ = (τ.substSymbols ρ).openBody βs :=
   Value.substSymbols_openLft ρ βs τ 0
 
-/-- Callability does not depend on symbol names. -/
-theorem Value.Callable.substSymbols {D : DeclCtx} {Δ : TyVarCtx}
-    (σ : SymbolId → SymbolId) :
-    ∀ {τ : Value}, τ.Callable D Δ → (τ.substSymbols σ).Callable D Δ := by
-  intro τ h
-  induction h with
-  | lit heq =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .lit rfl
-  | var heq hv =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .var rfl hv
-  | tuple heq _ ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .tuple rfl (fun i hi => by
-        simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | mutBorrow heq _ _ ihp ihc =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .mutBorrow rfl ihp ihc
-  | shrBorrow heq _ ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .shrBorrow rfl ih
-  | box heq _ ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .box rfl ih
-  | adt heq hd hc _ ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .adt rfl hd hc (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons heq _ ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      exact .cons rfl (fun k hk => by
-        simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | @fnPtr v n C τs τ βs heq hfr _ _ ihs ih =>
-      subst heq
-      simp only [Value.substSymbols]
-      refine .fnPtr (βs := βs) rfl ?_ (fun k hk => ?_) ?_
-      · have := Value.allLifetimes_substSymbols σ (Value.fnPtr n C τs τ)
-        simp only [Value.substSymbols] at this
-        rwa [this]
-      · have hk' : k < τs.length := by simpa using hk
-        simpa only [List.getElem_map, Value.substSymbols_openBody] using ihs k hk'
-      · simpa only [Value.substSymbols_openBody] using ih
-
-/-- Symbol interpretation preserves the `callable` part of
-    well-formedness. -/
-theorem Value.WellFormedCS.substSymbols {D : DeclCtx} {Δ : TyVarCtx} (σ : SymbolId → SymbolId) :
-    ∀ (v : Value), v.WellFormedCS D Δ → (v.substSymbols σ).WellFormedCS D Δ := by
-  intro v
-  induction v using Value.induct_open with
-  | lit l => intro _; simp [Value.substSymbols]
-  | var a => intro _; simp [Value.substSymbols]
-  | symbolic s l => intro _; simp [Value.substSymbols]
-  | bot τ _ =>
-      intro h
-      simpa only [Value.substSymbols] using h
-  | tuple vs ih =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.tuple_iff, List.forall_mem_map] at h ⊢
-      exact fun v hv => ih v hv (h v hv)
-  | mutBorrow α p c ihp ihc =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.mutBorrow_iff] at h ⊢
-      exact ⟨ihp h.1, ihc h.2⟩
-  | shrBorrow α v ih =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.shrBorrow_iff] at h ⊢
-      exact ih h
-  | mutLoan α v ih =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.mutLoan_iff] at h ⊢
-      exact ih h
-  | shrLoan α v ih =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.shrLoan_iff] at h ⊢
-      exact ih h
-  | box v ih =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.box_iff] at h ⊢
-      exact ih h
-  | resBorrow α p β f ihp ihf =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.resBorrow_iff] at h ⊢
-      exact ⟨ihp h.1, ihf h.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.resLoan_iff] at h ⊢
-      exact ⟨ihp h.1, ihc h.2.1, ihf h.2.2⟩
-  | ifThenElse s a b iha ihb =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.ifThenElse_iff] at h ⊢
-      exact ⟨iha h.1, ihb h.2⟩
-  | cons T n τs υs _ ihυ =>
-      intro h
-      simp only [Value.substSymbols, Value.WellFormedCS.cons_iff, List.forall_mem_map] at h ⊢
-      exact ⟨h.1, fun υ hυ => ihυ υ hυ (h.2 υ hυ)⟩
-  | adt T αs τs ih =>
-      intro h
-      rw [Value.WellFormedCS.adt_iff] at h
-      simp only [Value.substSymbols]
-      rw [Value.WellFormedCS.adt_iff]
-      refine ⟨fun T_d hd j hj hcj => ?_, ?_⟩
-      · have hj' : j < τs.length := by simpa using hj
-        simp only [List.getElem_map]
-        exact Value.Callable.substSymbols σ (h.1 T_d hd j hj' hcj)
-      · simp only [List.forall_mem_map]
-        exact fun τ hτ => ih τ hτ (h.2 τ hτ)
-  | fnPtr n C τs τ _ _ ihopen =>
-      intro h
-      rw [Value.WellFormedCS.fnPtr_iff] at h
-      obtain ⟨hcs, hβ⟩ := h
-      have hcs' := Value.Callable.substSymbols σ hcs
-      simp only [Value.substSymbols] at hcs' ⊢
-      rw [Value.WellFormedCS.fnPtr_iff]
-      refine ⟨hcs', fun βs hβlen => ⟨fun τ' hτ' => ?_, ?_⟩⟩
-      · obtain ⟨τ'', hτ'', rfl⟩ := List.mem_map.mp hτ'
-        rw [← Value.substSymbols_openBody]
-        exact (ihopen 0 (βs.map some)).1 τ'' hτ'' ((hβ βs hβlen).1 τ'' hτ'')
-      · rw [← Value.substSymbols_openBody]
-        exact (ihopen 0 (βs.map some)).2 (hβ βs hβlen).2
-
 /-- Symbol interpretation preserves well-formed layouts. -/
 theorem Value.WellFormedLayout.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WellFormedLayout D Δ) (σ : SymbolId → SymbolId) :
@@ -626,7 +497,6 @@ theorem Value.WellFormed.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WellFormed D Δ) (σ : SymbolId → SymbolId) :
     (v.substSymbols σ).WellFormed D Δ :=
   (hw.toL.substSymbols (Value.ClosedIn.toLCv hw.closed) σ).toWF (hw.closed.substSymbols σ)
-    (hw.toCS.substSymbols σ _)
 
 end BorrowCheck.BC
 

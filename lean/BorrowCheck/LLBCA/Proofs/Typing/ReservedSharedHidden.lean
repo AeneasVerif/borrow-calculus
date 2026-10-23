@@ -32,15 +32,15 @@ theorem SharedSubtypeVT.resLoan_hidden_future
           exact .refl rfl
         · exact .trans hs.1 (ih hm hs.2)
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub hf.toL)
-  have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp hp
+  have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .sharedResLoanActivate rfl rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
   have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ :=
-    .mutLoanDeadLeft rfl rfl hdead hshared
-  exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hp hcurrent hmem
+    .mutLoanDeadLeft rfl rfl (by decide) hdead hshared
+  exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
     (.transRule hactivate hhide)
 
 theorem SharedSubtypeVT.resBorrow_mutable_view
@@ -57,8 +57,8 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
   have hpin : BC.SharedSubtype D Δ.toBC Γ τ_f τ_f_0 :=
     hw.2.2.2.2.2.2.1.toSharedRec
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
-  exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin hw.2.2.2.2.2.2.2.2.1
-    (.resBorrowActivate rfl rfl hdead)
+  exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
+    (.resBorrowActivate rfl rfl (by decide) hdead)
 
 end BorrowCheck.LLBCA
 

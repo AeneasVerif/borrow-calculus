@@ -19,7 +19,7 @@ def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   EndableLifetimeCtx Γ Alpha ∧
   Endable D Δ (Γ.killSet Alpha) Ω ∧
-  Env.EndLifetimes D Δ (Γ.killSet Alpha) Ω Ω' ∧
+  Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
 end BC
@@ -35,7 +35,7 @@ def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : En
   ∃ Ωe,
     ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe ∧
     Ωe.noLifetimeFor (Γ.killSet Alpha) ∧
-    Env.EndLifetimes D Δ (Γ.killSet Alpha) Ωe Ω'
+    Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω'
 
 theorem BC.LftCtx.dead_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {α : Lifetime} (hα : α ∈ Alpha) :

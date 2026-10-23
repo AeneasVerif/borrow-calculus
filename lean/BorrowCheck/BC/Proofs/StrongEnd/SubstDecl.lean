@@ -10,7 +10,7 @@ public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.BC.Proofs.EndCongr
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
-public import BorrowCheck.BC.Proofs.CallableShapeSubst
+public import BorrowCheck.BC.Proofs.SubstDeclOpen
 
 @[expose] public section
 
@@ -26,13 +26,11 @@ by compatibility rather than semantically ended. -/
 
 /-- The side conditions on the *target* type arguments of an instantiation that make the
     instantiated layout annotations well formed (proof-only): the annotations are well
-    formed in `Δ₁`, whose variables are binders of `T_d`, and the arguments at its
-    `Callable` variables are `callable`. -/
+    formed in `Δ₁`, whose variables are binders of `T_d`. -/
 structure AnnOk (D : DeclCtx) (T_d : TypeDecl) (Δ₁ Δ : TyVarCtx) (τs' : List Value) : Prop where
   len : T_d.typeVars.length ≤ τs'.length
   argsWF : ∀ v ∈ τs', v.WellFormed D Δ
   vars : ∀ a ∈ Δ₁.names, a ∈ T_d.boundTypeVars ∨ a ∈ Δ.names
-  callable : ∀ a, TyVarCallable Δ₁ a → ((T_d.tyArg τs' a).getD (.var a)).Callable D Δ
 
 /-- A type well formed in `Δ₁`, instantiated at arguments satisfying `AnnOk`, is well
     formed. -/
@@ -40,36 +38,21 @@ theorem AnnOk.wfInst {D : DeclCtx} {T_d : TypeDecl} {Δ₁ Δ : TyVarCtx} {τs' 
     (h : AnnOk D T_d Δ₁ Δ τs') (hD : D.WellFormed) {σ : Value} (hσ : σ.WellFormed D Δ₁)
     (αs : List (Option Lifetime)) :
     (σ.substDecl T_d (αs.map LftVar.ofOpt) τs').WellFormed D Δ :=
-  (Value.WellFormed.substTy_of hD h.len h.argsWF h.vars h.callable σ hσ).of_eraseFree hD
+  (Value.WellFormed.substTy_of hD h.len h.argsWF h.vars σ hσ).of_eraseFree hD
     (Value.eraseFree_substDecl (fun v hv => (h.argsWF v hv).closed) σ _
       (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα))
 
-/-- `AnnOk` from `SubstWfOkC`, at the `Callable`-annotated context of the declaration. -/
+/-- `AnnOk` from `SubstWfOkC`, at the context of the declaration. -/
 theorem SubstWfOkC.annOk {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx} {τs τs' : List Value}
     (hok : SubstWfOkC D T_d Δ τs τs') : AnnOk D T_d T_d.tyVarCtx Δ τs' :=
-  ⟨le_of_eq hok.len', hok.argsWF', fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha),
-    hok.callable'⟩
+  ⟨le_of_eq hok.len', hok.argsWF', fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha)⟩
 
-/-- `AnnOk` at the `Callable`-annotated context of a declared type, from the positional
-    facts on its arguments. -/
-theorem AnnOk.of_positional {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
-    (hd : D.HasTypeDecl T T_d) {Δ : TyVarCtx} {τs' : List Value}
-    (hlen : T_d.typeVars.length = τs'.length) (hwf : ∀ v ∈ τs', v.WellFormed D Δ)
-    (hcall : ∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
-      τs'[j].Callable D Δ) :
-    AnnOk D T_d T_d.tyVarCtx Δ τs' := by
-  refine ⟨le_of_eq hlen, hwf, fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha),
-    fun a ha => ?_⟩
-  simp only [TyVarCallable, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨_, _, _, _, _, heq⟩ | ⟨_, _, _, heq⟩ | ⟨i, hi, hci, heq⟩
-  · exact absurd heq (by simp)
-  · exact absurd heq (by simp)
-  injection heq with hname
-  subst hname
-  have hlt : i < τs'.length := by omega
-  rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi, List.getElem?_eq_getElem hlt,
-    Option.getD_some]
-  exact hcall i hlt hci
+/-- `AnnOk` at the context of a declared type, from the positional facts on its
+    arguments. -/
+theorem AnnOk.of_positional {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx} {τs' : List Value}
+    (hlen : T_d.typeVars.length = τs'.length) (hwf : ∀ v ∈ τs', v.WellFormed D Δ) :
+    AnnOk D T_d T_d.tyVarCtx Δ τs' :=
+  ⟨le_of_eq hlen, hwf, fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha)⟩
 
 private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Γ : LftCtx}
     {αs : List (Option Lifetime)} {α : Lifetime} :
@@ -111,25 +94,25 @@ private theorem Value.substDecl_endLifetimesRec :
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → ∀ {Δ₁ : TyVarCtx}, τ.WellFormed D Δ₁ →
       ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
         SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
-        (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
-        Value.EndLifetimes D Δ Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+        (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
+        Value.EndLifetimes D Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
           (τ.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs') := by
   have hlist : ∀ vs : List Value,
       (∀ v ∈ vs, ∀ {T_d : TypeDecl} {Γ : LftCtx},
         v.WellFormedL D T_d.boundTyVarCtx → v.Closed → ∀ {Δ₁ : TyVarCtx}, v.WellFormed D Δ₁ →
         ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
           SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
-          (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
-          Value.EndLifetimes D Δ Γ (v.substDecl T_d (αs.map LftVar.ofOpt) τs)
+          (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
+          Value.EndLifetimes D Γ (v.substDecl T_d (αs.map LftVar.ofOpt) τs)
             (v.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs')) →
       ∀ {T_d : TypeDecl} {Γ : LftCtx},
       (∀ v ∈ vs, v.WellFormedL D T_d.boundTyVarCtx) → (∀ v ∈ vs, v.Closed) →
       ∀ {Δ₁ : TyVarCtx}, (∀ v ∈ vs, v.WellFormed D Δ₁) →
       ∀ {Δ : TyVarCtx} {αs : List (Option Lifetime)} {τs τs' : List Value},
         SubstWfOk D T_d Δ τs τs' → AnnOk D T_d Δ₁ Δ τs' → (hlen : τs.length = τs'.length) →
-        (∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) →
+        (∀ j (hj : j < τs.length), Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) →
         ∀ i (hi : i < (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
-          Value.EndLifetimes D Δ Γ (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[i]
+          Value.EndLifetimes D Γ (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[i]
             ((vs.map (Value.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs'))[i]'(by
               simpa using hi)) := by
     intro vs ih T_d Γ hwf hcl Δ₁ hW Δ αs τs τs' hok hann hlen hends i hi
@@ -201,7 +184,6 @@ private theorem Value.substDecl_endLifetimesRec :
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
       exact .bot rfl rfl (hcompat hok (Value.WellFormedL.bot_iff.mp hwf) hc)
-        (hann.wfInst hok.decls (Value.WellFormed.bot_iff.mp hW) _)
   case cVar =>
       intro a T_d Γ _ _ _ _ Δ αs τs τs' _ _ hlen hends
       simp only [Value.substDecl, TypeDecl.tyArg]
@@ -264,9 +246,9 @@ private theorem Value.substDecl_endLifetimesRec :
     let Γ' := Γ.addLives βs
     have hok' : SubstWfOk D T_d' Δ τs τs' :=
       ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
-    have hann' : AnnOk D T_d' Δ₁ Δ τs' := ⟨hann.len, hann.argsWF, hann.vars, hann.callable⟩
+    have hann' : AnnOk D T_d' Δ₁ Δ τs' := ⟨hann.len, hann.argsWF, hann.vars⟩
     obtain ⟨-, hWs, hWr⟩ := Value.WellFormed.fnPtr_at hD hW hlenβ
-    have hends' : ∀ j (hj : j < τs.length), Value.EndLifetimes D Δ Γ' τs[j] (τs'[j]'(by omega)) :=
+    have hends' : ∀ j (hj : j < τs.length), Value.EndLifetimes D Γ' τs[j] (τs'[j]'(by omega)) :=
       fun j hj => (hends j hj).addLives_fresh fun β hb => hβτs β hb j hj
     have hagree : Γ.AgreeOn Γ' K := fun x hx => by
       rw [LftCtx.addLives_live]
@@ -485,15 +467,13 @@ private theorem Value.substDecl_endLifetimesRec :
       have hW' := Value.WellFormed.cons_iff.mp hW
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substDecl]
-      refine .cons rfl rfl (by simp) ?_ (fun j hj => ?_) (by simp)
+      refine .cons rfl rfl (by simp) ?_ (by simp)
         (hlist υs ihυ hw.2.2 (Values.LC_iff.mp hc.2) hW'.2.2 hok hann hlen hends)
-      · intro j hj
-        simp only [List.length_map] at hj
-        simp only [List.getElem_map]
-        exact hcompat hok (hw.1 _ (List.getElem_mem hj))
-          (Values.LC_iff.mp hc.1 _ (List.getElem_mem hj))
+      intro j hj
+      simp only [List.length_map] at hj
       simp only [List.getElem_map]
-      exact hann.wfInst hok.decls (hW'.1 _ (List.getElem_mem (by simpa using hj))) _
+      exact hcompat hok (hw.1 _ (List.getElem_mem hj))
+        (Values.LC_iff.mp hc.1 _ (List.getElem_mem hj))
 
 /-- Instantiating a *declared* type commutes with normalization in `Γ`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
@@ -504,9 +484,9 @@ theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     (hok : SubstWfOk D T_d Δ τs τs') {Δ₁ : TyVarCtx} (hann : AnnOk D T_d Δ₁ Δ τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega))) :
+      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) :
     ∀ τ : Value, τ.WellFormedLayout D T_d.boundTyVarCtx → τ.WellFormed D Δ₁ →
-      Value.EndLifetimes D Δ Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      Value.EndLifetimes D Γ (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
         (τ.substDecl T_d ((endLftArgs Γ αs).map LftVar.ofOpt) τs') :=
   fun τ hw hW => Value.substDecl_endLifetimesRec τ hw.toL (hw.closed _) hW hok hann hlen hends
 
@@ -519,11 +499,11 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     (hann : AnnOk D T_d T_d.tyVarCtx Δ τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Δ Γ τs[j] (τs'[j]'(by omega)))
+      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega)))
     (h : T_d.fieldTypes n αs τs = τf) :
     ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Γ αs) τs').length,
       ∀ k (hk : k < τf.length),
-        Value.EndLifetimes D Δ Γ τf[k]
+        Value.EndLifetimes D Γ τf[k]
           ((T_d.fieldTypes n (endLftArgs Γ αs) τs')[k]'(by omega)) := by
   subst h
   simp only [TypeDecl.fieldTypes]

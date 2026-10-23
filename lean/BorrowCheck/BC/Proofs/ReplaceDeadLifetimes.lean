@@ -8,7 +8,7 @@ module
 public import BorrowCheck.BC.Proofs.LftMapTransport
 public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.BC.Proofs.Equivariance
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.OpenClose
 
 @[expose] public section

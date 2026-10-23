@@ -32,7 +32,7 @@ theorem SharedSubtype.coherent_cons_viewRec
     have hi : SharedSubtype D Δ Γ c (.mutLoan (a >>= fun x => pure (LftVar.free x)) c) :=
       .sharedMutLoanRight rfl rfl rfl (.refl rfl)
     have he : SharedSubtype D Δ Γ (.mutLoan (a >>= fun x => pure (LftVar.free x)) c) c :=
-      .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+      .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD (Value.WellFormed.mutLoan_iff.mp hw).1
       hcl.2 hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
     exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
@@ -59,8 +59,8 @@ theorem SharedSubtype.coherent_cons_viewRec
           (InitialLoanPath.resLoan (α := none) (β := none) rfl .empty (.refl rfl)).toShared hw
         have hi : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
           .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
-            (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
-              (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
+            (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) .empty hh.1
+              (hh.1.symm.trans hh.2.1))
         obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD hh.2.2.2.2.1 hcl.2.2.2.2
           hl.unfoldStep.2.2.2.2 (hco.mono he) htl (.transRule hi hs)
         exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
@@ -73,13 +73,9 @@ theorem SharedSubtype.coherent_cons_viewRec
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := Value.WellFormedL.adt_iff.mp hw.toL
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
-    obtain ⟨⟨Td', hd', -, -, hcall⟩, hwts, -⟩ := Value.WellFormed.adt_iff.mp hw
-    cases hT.unique hd'
     have forward : SharedSubtype D Δ Γ (.adt U (as.map LftVar.ofOpt) ts)
         (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
-      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) hcall
-        (fun j hj => hwts _ (List.getElem_mem hj)) (fun j hj => hwts _ (List.getElem_mem hj))
-        rfl rfl (fun _ _ => .refl rfl)
+      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨backward, -, hvalid⟩ :=
       SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
         (Γ := Γ) (c := 0) hD hT (by omega) hw

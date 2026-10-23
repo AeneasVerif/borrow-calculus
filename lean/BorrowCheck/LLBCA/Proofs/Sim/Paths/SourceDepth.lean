@@ -104,19 +104,18 @@ theorem SharedSubtype.coherent_reserved_current
       ⟨α, child, rfl⟩
   · have hh := Value.WellFormed.resLoan_iff.mp hw
     have hl' := hl.unfoldStep
-    have hwpc : p₀.WellFormed D Δ ∧ c₀.WellFormed D Δ := ⟨hh.2.2.1, hh.2.2.2.1⟩
     rcases β with _ | β
     · have forward : SharedSubtype D Δ Γ (.resLoan α p₀ c₀ none f₀) f₀ :=
         .transRule (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
-            hwpc.1 (.refl rfl) (.refl rfl))
+            (.refl rfl) (.refl rfl))
           (.transRule (.sharedResLoanActivate rfl (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
-            (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
+            (.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
       have hsf : SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c b f) := by
         rcases α with _ | α
         · exact .transRule (.transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
-            (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
-              (hh.1.symm.trans hh.2.1) hwpc.1 hwpc.2)) hs
+            (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) .empty hh.1
+              (hh.1.symm.trans hh.2.1))) hs
         · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed) (by simp)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         coherent_reserved_current hD hh.2.2.2.2.1 hl'.2.2.2.2 (hco.mono forward) ha hsf
@@ -128,8 +127,8 @@ theorem SharedSubtype.coherent_reserved_current
       rcases α with _ | α
       · exact ((LftDead.empty.leDead hα).not_live ha).elim
       · exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
-          hl'.2.2.2.1, hco.resLoan_current hl hh.2.2.1, hc,
-          fun c' hc' => .sharedResLoan rfl rfl rfl hα hβ hp hwp hc'.of_empty_alpha hf⟩
+          hl'.2.2.2.1, hco.resLoan_current hl, hc,
+          fun c' hc' => .sharedResLoan rfl rfl rfl hα hβ (hp hwp) hc'.of_empty_alpha hf⟩
   · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .sharedMutLoanRight rfl rfl rfl
       (.refl rfl)
     have hd : LftDead Γ α := by
@@ -141,13 +140,13 @@ theorem SharedSubtype.coherent_reserved_current
       · exact hd.not_live ha
       · cases hobs.1
     have he : SharedSubtype D Δ Γ (.mutLoan α child) child :=
-      .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+      .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)
     rcases α with _ | α
     · obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         coherent_reserved_current hD (Value.WellFormed.mutLoan_iff.mp hw).1 hl.unfoldStep.2
           (hco.mono he) ha (.transRule hi hs)
       exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
-        fun c' hc => .mutLoanDeadLeft rfl rfl hd (rebuild c' hc)⟩
+        fun c' hc => .mutLoanDeadLeft rfl rfl (by decide) hd (rebuild c' hc)⟩
     · exact (hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.1)).elim
   · have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRight rfl rfl (.refl rfl)
     have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .sharedShrLoanLeft rfl rfl rfl

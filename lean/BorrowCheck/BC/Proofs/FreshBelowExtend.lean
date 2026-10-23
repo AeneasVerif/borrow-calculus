@@ -271,13 +271,12 @@ theorem Forgettable.extend_addSink {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     (hαΓ : α ∉ Γ.live) (hαβ : α ∉ βs)
     (hαC : ∀ c ∈ C, c.shorter ≠ some α ∧ c.longer ≠ some α)
     (hτα : α ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
-    (hcs : τ.WellFormedCS D Δ)
     (h : Forgettable D Δ (Γ.extend βs C) ∅ inside τ) :
     Forgettable D Δ (Γ'.extend βs C) ∅ inside τ := by
   obtain ⟨hcon, -, hdead⟩ := LftCtx.extend_addSink_rel hlive hsub hsub' hαΓ hαβ hαC
   refine Forgettable.keep hD (F := (Γ.extend βs C).live ∪ τ.lifetimes)
     Finset.subset_union_left hcon (fun x hx hxn => hdead x ?_ hxn)
-    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc hcs h
+    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
   rintro rfl
   rcases Finset.mem_union.mp hx with hx | hx
   · rcases LftCtx.mem_extendPre_live.mp
@@ -294,10 +293,10 @@ theorem Forgettable.freshBelow_keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
     {A A' : LftCtx} {γ : Lifetime} {F : Finset Lifetime} {inside : Bool} {τ : Value}
     (hF : A.live ⊆ F) (hcon : A.constraints ⊆ A'.constraints) (hlive : A.live ⊆ A'.live)
     (hdead : ∀ x ∈ F, x ∉ A.live → x ∉ A'.live) (hτ : τ.lifetimes ⊆ F)
-    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) (hcs : τ.WellFormedCS D Δ)
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
     (h : Forgettable D Δ (A.freshBelow γ) ∅ inside τ) :
     Forgettable D Δ (A'.freshBelow γ) ∅ inside τ := by
-  refine Forgettable.keep hD (F := insert γ F) ?_ ?_ ?_ (fun β hβ => by simp at hβ) ?_ hw hc hcs h
+  refine Forgettable.keep hD (F := insert γ F) ?_ ?_ ?_ (fun β hβ => by simp at hβ) ?_ hw hc h
   · intro x hx
     change x ∈ insert γ A.live at hx
     rcases Finset.mem_insert.mp hx with rfl | hx
@@ -334,12 +333,11 @@ theorem LftCtx.not_mem_extend_live {Γ : LftCtx} {βs : List Lifetime} {C : List
 theorem Forgettable.freshBelow {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {A : LftCtx} {γ : Lifetime} {inside : Bool} {τ : Value}
     (hγ : γ ∉ A.live) (hγτ : γ ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
-    (hcs : τ.WellFormedCS D Δ)
     (h : Forgettable D Δ A ∅ inside τ) :
     Forgettable D Δ (A.freshBelow γ) ∅ inside τ := by
   refine Forgettable.keep hD (F := A.live ∪ τ.lifetimes) Finset.subset_union_left
     (fun c hc => Finset.mem_union_left _ hc) (fun x hx hxA hxA' => ?_)
-    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc hcs h
+    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
   change x ∈ insert γ A.live at hxA'
   rcases Finset.mem_insert.mp hxA' with rfl | hxA'
   · rcases Finset.mem_union.mp hx with hx | hx

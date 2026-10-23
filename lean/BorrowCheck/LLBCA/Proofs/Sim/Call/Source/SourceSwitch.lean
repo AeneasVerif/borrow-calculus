@@ -69,13 +69,13 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
-  | resLoan hv ha hb hp _ hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hm hf _ hs =>
+  | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
@@ -194,7 +194,7 @@ theorem source_symbolicPlace
   obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
   have hscalar := SharedSubtypeVT.trans hwf.declsWf hwv hs
-    (BC.SubtypeM.symbolicElim rfl rfl)
+    (BC.SubtypeM.symbolicElim rfl rfl (by decide))
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
@@ -256,14 +256,14 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
-  | resLoan hv ha hb hp _ hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
-  | resBorrow hv ha hb hm hf _ hs =>
+  | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])

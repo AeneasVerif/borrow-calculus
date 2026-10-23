@@ -7,9 +7,7 @@ variable it mentions is bound by $Delta$, all lifetimes are properly bound
 (or free), the promised and current types of
 every mutable borrow and the two branches of every conditional are compatible,
 every ADT type and every ADT constructor have
-the proper number of arguments, the type arguments of an ADT at its
-#kw("Callable")-marked parameters and every function-pointer type are callable
-(@sec-callable), and every constructor application has fields
+the proper number of arguments, and every constructor application has fields
 compatible with the types declared by the type declaration.
 #[
   #show math.equation: set block(breakable: true)
@@ -22,9 +20,7 @@ $
   exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length") and \
   & quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") and \
-  & quad forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$) and \
-  & quad forall j. thin #dat($T_d$, "callable", $j$) arrow.r.double
-    #pcallable($cal(D)$, $Delta$, $tau_j$) \
+  & quad forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$) \
 #pwellformed($cal(D)$, $Delta$, $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)$) &::=
   (forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$)) and \
   & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
@@ -67,7 +63,6 @@ $
 $
 $
   & #pwellformed($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
-  & quad #pcallable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) and \
   & quad exists #ov($beta$). thin #ov($beta$).#kw("length") = n and \
   & quad #pclosed($#topen($#ov($beta$)$, $C$)$) and \
   & quad (forall k, #pwellformed($cal(D)$, $Delta$, $#topen($#ov($beta$)$, $tau_k$)$)) and \

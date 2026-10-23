@@ -13,7 +13,6 @@
 module
 
 public import BorrowCheck.BC.Proofs.SubtypingRename
-public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Proofs.AllValid
 
 @[expose] public section
@@ -808,36 +807,6 @@ theorem Value.noLifetimeFor.fnPtr_forall {Γ : LftCtx} {n : Nat}
       (fnPtr_fresh_swap_open hβ hΓ (hτsρ τ' hτ')).2] at this
   · have := Value.noLifetimeFor.substLifetimes ρ _ hτ
     rwa [(fnPtr_fresh_swap_open hβ hΓ hτρ).1, (fnPtr_fresh_swap_open hβ hΓ hτρ).2] at this
-
-/-- Callability of a function pointer holds at every fresh choice of opening
-    lifetimes. -/
-theorem Value.Callable.fnPtr_forall {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value}
-    (h : (Value.fnPtr n C τs τ).Callable D Δ) {βs' : List Lifetime}
-    (hfr' : Fresh n βs' (Value.fnPtr n C τs τ).allLifetimes) :
-    (∀ τ' ∈ τs, (τ'.openBody (βs'.map some)).Callable D Δ) ∧
-      (τ.openBody (βs'.map some)).Callable D Δ := by
-  obtain ⟨βs, hfr, hτs, hτ⟩ : ∃ βs : List Lifetime,
-      Fresh n βs (Value.fnPtr n C τs τ).allLifetimes ∧
-      (∀ k (hk : k < τs.length), Value.Callable D Δ (τs[k].openBody (βs.map some))) ∧
-      Value.Callable D Δ (τ.openBody (βs.map some)) := by
-    cases h with
-    | fnPtr heq hfr hτs hτ => cases heq; exact ⟨_, hfr, hτs, hτ⟩
-    | _ => cases ‹_ = _›
-  obtain ⟨ρ, hβ, hfix⟩ := hfr.exists_perm hfr'
-  obtain ⟨-, hτsl, hτl⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
-    (τ := τ)
-  have hopen : ∀ x : Value, (∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C τs τ).allLifetimes) →
-      (x.openBody (βs.map some)).substLifetimes ρ = x.openBody (βs'.map some) := by
-    intro x hx
-    rw [Value.substLifetimes_openBody, Value.substLifetimes_eq_self fun a ha => hfix a (hx a ha),
-      hβ]
-  refine ⟨fun τ' hτ' => ?_, ?_⟩
-  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ'
-    have := Value.Callable.substLifetimes ρ _ (hτs k hk)
-    rwa [hopen _ (hτsl _ hτ')] at this
-  · have := Value.Callable.substLifetimes ρ _ hτ
-    rwa [hopen _ hτl] at this
 
 
 end BorrowCheck.BC

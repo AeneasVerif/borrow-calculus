@@ -132,7 +132,7 @@ theorem SharedSubtype.preserves_promiseField
     (motive_1 := fun Γ _ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-      intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw
+      intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv hw
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv hw
       intros
@@ -151,14 +151,14 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case sharedResLoan =>
-      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
         simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hd₀] using ihf
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case resBorrow =>
-      intro Γ _ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf
+      intro Γ _ v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -181,7 +181,7 @@ theorem SharedSubtype.preserves_promiseField
       obtain ⟨p, hp, hqp⟩ := ih₀ q hq
       exact ⟨p, hp, .transRule hrq hqp⟩
   case mutBorrow =>
-      intro Γ _ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih
+      intro Γ _ v w α β p p' a b he₀ he₁ hl hp hs ihp ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -210,7 +210,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w as bs he₀ he₁ hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case sharedBot =>
-      intro Γ _ v w a b he₀ he₁ hs _
+      intro Γ _ v w a b he₀ he₁ _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case mutLoanDeadLeft =>
       intro Γ _ v w α a b he₀ he₁ hd hs ih
@@ -228,16 +228,16 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case adt =>
-      intro Γ _ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih
+      intro Γ _ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case cons =>
-      intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih
+      intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -261,10 +261,10 @@ theorem SharedSubtype.preserves_promiseField
       · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case bot =>
-      intro Γ _ v w a b he₀ he₁ _ hs _
+      intro Γ _ v w a b he₀ he₁ _ _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case resLoan =>
-      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc _ ihf
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc _ ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
@@ -483,7 +483,7 @@ theorem Value.preparationChild_image
       refine ⟨hc, ?_⟩
       intro η hη
       simp only [Value.cyclicSnapshot, Value.toBC]
-      exact .mutLoanDeadLeft rfl rfl hd hη
+      exact .mutLoanDeadLeft rfl rfl (by decide) hd hη
   case h_3 =>
       cases hr
       simp only [Value.toBC] at hs

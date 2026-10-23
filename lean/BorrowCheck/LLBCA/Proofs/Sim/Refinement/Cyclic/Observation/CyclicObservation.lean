@@ -161,9 +161,8 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hchildType := hwr.2.2.2.toSharedRec
           have hchildView : BC.SharedSubtype D Δ.toBC Γ child.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
             .transRule hchildType (.transRule
-              (.resLoanDeadRight rfl rfl hwr.1 hhead.1 (hhead.1.symm.trans hhead.2.1)
-                (BC.Value.WellFormed.resLoan_iff.mp hwr.2.1).2.2.1
-                (BC.Value.WellFormed.resLoan_iff.mp hwr.2.1).2.2.2.1) hs)
+              (.resLoanDeadRight rfl rfl (by decide) hwr.1 hhead.1
+                (hhead.1.symm.trans hhead.2.1)) hs)
           have hchildRead := hr.append (.activatedResLoan rfl rfl (.base rfl rfl))
           have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
             List.mem_append_left _ hh
@@ -204,7 +203,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           simp only [Value.toBC]
           apply BC.SubtypeM.transRule (.sharedResLoanActivate rfl rfl rfl hnewRoot.1 hnewHead.1
             (hnewHead.1.symm.trans hnewHead.2.1))
-          apply BC.SubtypeM.mutLoanDeadLeft rfl rfl .empty
+          apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) .empty
           have hxW := (hnew.weak hΩ.declsWf).toBCWF
           exact .transRule
             ((hf' _ hΩ.declsWf ((htable.erase _ _ _).wellFormed hΩ.declsWf hxW)).2 _)
@@ -287,7 +286,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst hc
       refine ⟨tables, _, ht, hroot, ?_⟩
       simp only [Value.toBC]
-      exact .mutLoanDeadLeft rfl rfl hd hobs
+      exact .mutLoanDeadLeft rfl rfl (by decide) hd hobs
   | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hh hT hs
@@ -352,7 +351,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       | true =>
           simp only [Value.toBC]
           simp only [Value.toBC] at hs
-          exact .mutLoanDeadLeft rfl rfl hs.mutLoan_adt_inv.1 hlatest
+          exact .mutLoanDeadLeft rfl rfl (by decide) hs.mutLoan_adt_inv.1 hlatest
 
 /-- A finite empty-projection observation through an arbitrary retained graph
     can be exposed by a finite sequence of actual source snapshots. Induction

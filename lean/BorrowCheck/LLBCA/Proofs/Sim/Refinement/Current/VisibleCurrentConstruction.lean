@@ -135,8 +135,8 @@ theorem VisibleViewSpine.write_wellFormed
           rw [he] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CyclicRepr.of_write hs.read hleaf hw
-          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hcallA, hbound, ?_⟩,
+          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
             Values.WellFormed.set hvals hi hchild, hhead⟩
           dsimp only
           intro τf hf
@@ -306,16 +306,11 @@ theorem EnvWrite.visible_current_constructor_refines
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
-  obtain ⟨⟨Td', hd', -, -, hcsτ⟩, hwfτ, -⟩ :=
-    BC.Value.WellFormed.adt_iff.mp (hacc.wellFormedWF hborrowWf.2.2.2)
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hD hT hc (by simpa using hlenα.symm) hwr hal.2.2.2
-      (fun j hj hcj => by
-        obtain rfl := hT.unique hd'
-        exact (hcsτ j hj hcj))
-      (fun j hj => hwfτ _ (List.getElem_mem hj)) hborrowWf.2.2.2
+      hborrowWf.2.2.2
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

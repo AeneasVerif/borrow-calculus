@@ -113,11 +113,11 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       (ht.weak hD).toBC_closed ((BC.Compat.closed_iff hD hc).mp (hs.weak hD).toBC_closed)
       ((s.shape h).trans hc.toShape)
   cases hv with
-  | resLoan he ha hb hp hw1 hi hm hsub =>
+  | resLoan he ha hb hp hi hm hsub =>
       cases s with
       | loan =>
           cases he
-          exact .resLoan rfl ha hb hp hw1 (h.sharedView hΓ hi) hm hsub
+          exact .resLoan rfl ha hb hp (h.sharedView hΓ hi) hm hsub
       | cyclicLoan | activatedLoan | activatedBorrow => cases he
   | cyclicResLoan he hb hm hsub =>
       cases s with
@@ -125,11 +125,11 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
           cases he
           exact .cyclicResLoan rfl hb hm hsub
       | loan | activatedLoan | activatedBorrow => cases he
-  | activatedResLoan he hτ hd hp hw1 hcur hi =>
+  | activatedResLoan he hτ hd hp hcur hi =>
       cases s with
       | activatedLoan =>
           cases he
-          exact .activatedResLoan rfl hτ hd hp hw1 hcur (h.sharedView hΓ hi)
+          exact .activatedResLoan rfl hτ hd hp hcur (h.sharedView hΓ hi)
       | loan | cyclicLoan | activatedBorrow => cases he
   | activatedResBorrow he hτ hi =>
       cases s with
@@ -149,17 +149,17 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
           cases he
           exact .activatedResBorrowSkip rfl (h.sharedView hΓ hi)
       | loan | cyclicLoan | activatedLoan => cases he
-  | bot hτ hcomp hw1 => exact .bot hτ (hc hcomp) hw1
+  | bot hτ hcomp => exact .bot hτ (hc hcomp)
   | mutLoanRight hτ hi =>
       exact .mutLoanRight hτ (s.sharedView hD h hs ht
         (hΓ.trans (BC.Ctx.Le.kill_self Γ' _)) hi)
   | shrLoanRight hτ hi =>
       exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
-  | resLoanDeadRight hτ hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight hτ hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst hτ
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2 (s.sharedView hD h hs ht hΓ hi)
+      exact .resLoanDeadRight rfl hd hp hf (s.sharedView hD h hs ht hΓ hi)
   | resBorrowRight hτ hi =>
       have hsmall := resBorrowRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall

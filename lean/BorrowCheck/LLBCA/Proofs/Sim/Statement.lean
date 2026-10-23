@@ -157,7 +157,7 @@ private theorem namespace_image_wellFormed_live
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact ⟨(hw.toBC_V hi.core.wellFormedAndLive.declsWf).substSymbols ν,
+      exact ⟨hw.toBC_V.substSymbols ν,
         (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
           (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)⟩
 
@@ -275,7 +275,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           cases he
   | free p =>
       cases hbc with
-      | free he hacc hdrop hcompat hwb hwr hOut =>
+      | free he hacc hdrop hcompat hwr hOut =>
           simp only [statementWithSymbols] at he
           injection he with hp
           subst hp
@@ -286,7 +286,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact Call.var_payload_frozen_of_wf
               (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
           obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
-            Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwb hwr
+            Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwr
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
           simp only [Set.mem_singleton_iff, himage]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -426,7 +426,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           have hwΩ := fun p hp => (namespace_image_wellFormed_live hinv ν p hp).1
           have hwroot := Call.envAccess_wellFormed hwΩ hacc
           have hwr := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc) hwΩ
-            (Call.unfold_cons_compat hdecl hc hwroot) (Call.cons_fieldTypes_wellFormedCS hD hdecl hwroot)
+            (Call.unfold_cons_compat hdecl hc hwroot)
           have hbody := block_checking_of_layout hD hi' hlayout hwr (hbodies c _ hget)
           rw [← hsyntax] at hbody
           have hbsymbols : blockSymbols b₀ = ∅ := by

@@ -22,7 +22,7 @@ theorem subtype_of_namespaceRec
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v w : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormedL D Δ)
-    (hcv : v.Closed) (hcw : w.Closed) (hcs : v.WellFormedCS D Δ)
+    (hcv : v.Closed) (hcw : w.Closed)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w := by
   classical
@@ -31,7 +31,6 @@ theorem subtype_of_namespaceRec
   have hs' := hs.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols hcv.toLCv ν)
     (BC.Value.ClosedIn.substSymbols ν hcv) (BC.Value.ClosedIn.substSymbols ν hcw)
-    (BC.Value.WellFormedCS.substSymbols ν _ hcs)
   simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hs'
 
 
@@ -42,7 +41,7 @@ theorem subtype_of_namespace
     (hcw : w.Closed)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w :=
-  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.WellFormed.closed _ hw) hcw hw.toCS hs
+  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.WellFormed.closed _ hw) hcw hs
 
 theorem endable_of_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -83,10 +82,8 @@ theorem hasType_of_namespace_layout
   have hwt := (hs.wellFormedL_iff hD hcs).mp hws
   have hwτν := hwτ.substSymbols ν
   exact subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
-    (hw.weak hD).toBC_CS
-    (.trans hs (hl.symm.subtypeRecCS hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
-      ((hs.closed_iff hD).mp hcs) hwτν.toL hwt hwτν.toCS
-      (hs.wf_fwd hD (((hw.weak hD).toBCWF).substSymbols ν)).toCS).2)
+    (.trans hs (hl.symm.subtypeRecCS hD .regular Δ.toBC Γ ∅
+      (BC.Value.WellFormed.closed _ hwτν) ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
 
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -113,7 +110,7 @@ theorem callee_env_namespace
   apply List.map_congr_left
   intro p hp
   have hs : p.2.symbols = ∅ := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
     simp only [BC.FunDecl.env, List.mem_append, List.mem_map,
       List.mem_reverse, List.mem_singleton] at hp
     rcases hp with (⟨q, hq, rfl⟩ | hp) | rfl

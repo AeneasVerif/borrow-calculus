@@ -26,8 +26,6 @@ theorem callee_directReorg_realization
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
@@ -47,7 +45,7 @@ theorem callee_directReorg_realization
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
+  callee_runtime_direct η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
     hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he
 
 /-- Compose the actual prepared source trace through arbitrary intermediate
@@ -70,8 +68,6 @@ theorem callee_reorg_realization
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
@@ -124,7 +120,7 @@ theorem callee_reorg_realization
           hs_i, hw_i⟩ := ih hs hws E ν hn ha hi hb hv hframe
         rw [← hbi] at hbB
         obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f⟩ :=
-          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf hcall
+          callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hs_i hw hl heargs hf
             hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i
             (hframe.trans hf_i) hstep
         rw [hbi] at hbc'
@@ -153,8 +149,6 @@ theorem callee_runtime_reorg
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
@@ -174,7 +168,7 @@ theorem callee_runtime_reorg
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S :=
-  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
+  (callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
     hσ hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb hv hsaved he).1
 
 end BorrowCheck.LLBCA.Call

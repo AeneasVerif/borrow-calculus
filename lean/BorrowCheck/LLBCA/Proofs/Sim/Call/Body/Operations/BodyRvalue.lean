@@ -2,7 +2,12 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyOperand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyInstantiation
-public import BorrowCheck.BC.Proofs.DeepTF.SubstEmpty
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.WeakenExcept
+public import BorrowCheck.BC.Proofs.LftMorph
+public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodySubst
 
 @[expose] public section
@@ -18,14 +23,6 @@ theorem mapped_getElem {α β : Type} {f : α → β} {xs : List α}
       exact ⟨x, rfl, by simpa only [List.getElem?_map, hx, Option.map_some,
         Option.some.injEq] using h⟩
 
-private theorem orBound_rename {P_d P : Option BC.LftVar → Prop} {g : Lifetime → Lifetime}
-    (hn : P_d none → P none) (hf : ∀ a, P_d (some (.free a)) → P (some (.free (g a))))
-    {α : Option BC.LftVar} {A : List Nat} (h : BC.LftVar.orBound P_d α A) :
-    BC.LftVar.orBound P (α.map (BC.LftVar.rename g)) A := by
-  rcases α with _ | (a | b)
-  · exact hn h
-  · exact hf a h
-  · exact h
 
 
 
@@ -48,7 +45,7 @@ theorem sig_subst_ty {D : BC.DeclCtx} (hD : D.WellFormed) {f : String} {f_d : BC
     (hlτ : τs.length = f_d.typeVars.length) :
     (f_d.sig γs αs τs).subst ⟨id, ty⟩ =
       f_d.sig γs αs (τs.map (BC.Value.subst ⟨id, ty⟩)) := by
-  have hwdecl := (hD.2 f f_d hf).2.2.2.2.2.2.2.2.2.2.1
+  have hwdecl := (hD.2 f f_d hf).2.2.2.2.2.2.2.2.2.1
   have hsh : (⟨id, ty⟩ : BC.Subst).shift = ⟨id, ty⟩ := BC.Subst.shift_eq_of_LC hcl
   have hlen : f_d.binders.typeVars.length ≤ τs.length := by
     simp only [BC.FunDecl.binders, List.length_map, hlτ, Nat.le_refl]

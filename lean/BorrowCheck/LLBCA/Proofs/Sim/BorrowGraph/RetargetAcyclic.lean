@@ -432,12 +432,12 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow =>
-    intro Α Λ source target ℓ α₀ α β p₀ p p' c c' hs ht ha hp _ hc ih
+    intro Α Λ source target ℓ α₀ α β p₀ p p' c c' hs ht ha hp hc ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
-      p p' f ts ts' hs ht ha hb hp _ hc hpre hseq hd hf hty hvis ih ihf
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case cyclicMutBorrow | cyclicResLoan | resBorrow | cyclicResBorrow
@@ -445,7 +445,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' hs ht ha hp _ hc
+    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' hs ht ha hp hc
     subst hs; subst ht
     rfl
   case deadShrBorrow =>

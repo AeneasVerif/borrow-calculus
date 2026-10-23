@@ -21,7 +21,7 @@ theorem InitialLoanPath.reverse_of_coherent
   | mutLoan he hd hp ih =>
       subst he
       have hchild : AccessCoherent D Δ Γ _ :=
-        hc.mono (.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+        hc.mono (.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
       exact .sharedMutLoanRight rfl rfl rfl
         ((ih (Value.WellFormed.mutLoan_iff.mp hw).1 hl.unfoldStep.2 hchild).mono (Ctx.Le.kill_self Γ _))
   | shrLoan he hp ih =>
@@ -40,10 +40,10 @@ theorem InitialLoanPath.reverse_of_coherent
           obtain rfl := AccessCoherent.resLoan_empty_observer hc hl
           have hforward : SharedSubtype D Δ Γ (.resLoan none p current none c) c :=
             .transRule (.sharedResLoanActivate rfl rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
-              (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl rfl))
           have hback := ih hh.2.2.2.2.1 hl.unfoldStep.2.2.2.2 (hc.mono hforward)
           exact .transRule (.sharedMutLoanRight rfl rfl rfl (hback.mono (Ctx.Le.kill_self Γ none)))
-            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
+            (.resLoanDeadRight rfl rfl (by decide) .empty hh.1 (hh.1.symm.trans hh.2.1))
 
 theorem InitialLoanPath.project_coherent_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected target : Value}

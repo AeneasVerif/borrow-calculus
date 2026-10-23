@@ -39,30 +39,29 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro he hΓ
       cases hv
       cases he
-  | cyclicResBorrow hv ht hge hm hc hwf hs =>
+  | cyclicResBorrow hv ht hge hm hc hs =>
       intro he hΓ
       subst he
       cases hv
-      have hwp := hw.2.2.2.2.2.2.1
       have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec).mono hΓ
       have hβ' := (hΓ.lftDead hd).leDead hge
-      exact .deadMutBorrow rfl ht (.deadLe hβ') hc hwf (hshared.transRule hs)
+      exact .deadMutBorrow rfl ht (.deadLe hβ') hc (hshared.transRule hs)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
   | shrLoanRight ht hs ih =>
       intro he hΓ
       exact .shrLoanRight ht (ih he hΓ)
-  | resLoanDeadRight ht hdead hpc hcf hwp hwc hs ih =>
+  | resLoanDeadRight ht hdead hpc hcf hs ih =>
       intro he hΓ
-      exact .resLoanDeadRight ht hdead hpc hcf hwp hwc (ih he hΓ)
+      exact .resLoanDeadRight ht hdead hpc hcf (ih he hΓ)
   | resBorrowRight ht hs ih =>
       intro he hΓ
       exact .resBorrowRight ht (ih he hΓ)
-  | bot ht hc hwb =>
+  | bot ht hc =>
       intro he hΓ
       cases he
-      exact .bot ht (hcompat.trans hc) hwb
+      exact .bot ht (hcompat.trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
@@ -161,16 +160,16 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrLoanRight ht hs ih =>
       intro he hΓ
       exact .shrLoanRight ht (ih he hΓ)
-  | resLoanDeadRight ht hd hpc hcf hwp hwc hs ih =>
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
-      exact .resLoanDeadRight ht hd hpc hcf hwp hwc (ih he hΓ)
+      exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
   | resBorrowRight ht hs ih =>
       intro he hΓ
       exact .resBorrowRight ht (ih he hΓ)
-  | bot ht hc hwb =>
+  | bot ht hc =>
       intro he hΓ
       cases he
-      exact .bot ht (hcompat.trans hc) hwb
+      exact .bot ht (hcompat.trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv

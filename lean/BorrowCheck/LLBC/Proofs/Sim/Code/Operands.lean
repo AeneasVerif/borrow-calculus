@@ -74,7 +74,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω → EnvToLLBC D Δ Ω Ω_l →
         CodeOpTransfer D Δ Ω Ω_l op_l v Ω' := by
   induction h with
-  | move hop hp hm hc _ hw =>
+  | move hop hp hm hc hw =>
       intro op_l hcode Ω_l hs hEnv
       subst hop
       rw [BC.Operand.subst] at hcode

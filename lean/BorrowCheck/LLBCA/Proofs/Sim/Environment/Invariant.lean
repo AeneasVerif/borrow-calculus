@@ -710,15 +710,87 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
     (hlen₂.trans hlen₁) huntouched
 
+/-- The head of `v` has no hard lifetime dead in `Γ`: the clauses of
+    `Value.NoHardPendingIn` on the node itself, without its children. -/
+def Value.HardHeadLive (Γ : LftCtx) : Value → Prop
+  | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
+  | .mutBorrow _ α₀ _ _ _ _ => BC.LftLive Γ α₀
+  | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
+  | .virtualMutLoan α₀ α _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
+  | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
+  | .resLoan _ _ α₀ _ _ _ _ β₀ _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
+  | .cyclicResLoan _ _ _ β₀ β _ _ _ => BC.LftLive Γ β₀ ∧ BC.LftLive Γ β
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
+  | _ => True
+
+/-- Every node of `v` whose head has a hard lifetime dead in `Γ` lies below a node
+    whose BC view is a subtype of an endable type with valid lifetimes (an endable
+    source). The value written at the destination of `Eval-CallPtr-Body-Return`
+    has this shape: it is below the visible output type, all of whose lifetimes
+    are live. -/
+inductive Value.HardCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+  | source : ∀ {v : Value} {T : BC.Value},
+      BC.Subtype D Δ.toBC Γ ∅ v.toBC T →
+      T.Endable D Δ.toBC Γ →
+      T.AllValidLifetimes Γ →
+      HardCovered D Δ Γ v
+  | node : ∀ {v : Value},
+      v.HardHeadLive Γ →
+      (∀ e c, v.childAt e = some c → HardCovered D Δ Γ c) →
+      HardCovered D Δ Γ v
+
+theorem Value.NoHardPendingIn.hardHeadLive {Γ : LftCtx} {v : Value}
+    (h : v.NoHardPendingIn Γ) : v.HardHeadLive Γ := by
+  cases v with
+  | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+      simpa only [Value.NoHardPendingIn, Value.HardHeadLive] using h
+  | mutBorrow =>
+      simp only [Value.NoHardPendingIn] at h
+      exact h.1
+  | virtualMutLoan | resLoan | cyclicResLoan =>
+      simp only [Value.NoHardPendingIn] at h
+      exact ⟨h.1, h.2.1⟩
+  | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan
+  | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
+  | ifThenElse =>
+      trivial
+
+theorem Value.NoHardPendingIn.childAt {Γ : LftCtx} {v c : Value} {e : PathElem}
+    (h : v.NoHardPendingIn Γ) (hc : v.childAt e = some c) : c.NoHardPendingIn Γ :=
+  h.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+
+theorem Value.NoHardPendingIn.hardCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} (h : v.NoHardPendingIn Γ) : v.HardCovered D Δ Γ := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      subst hsize
+      exact .node h.hardHeadLive fun e c hc =>
+        ih (sizeOf c) (Value.sizeOf_childAt hc) (h.childAt hc) rfl
+
+/-- A rewrite of the head of a node that keeps its children and the liveness of its
+    hard lifetimes keeps it covered through its children. -/
+theorem Value.HardCovered.of_head {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {old new : Value} (hhead : old.HardHeadLive Γ → new.HardHeadLive Γ)
+    (hch : ∀ e c, new.childAt e = some c → old.childAt e = some c) :
+    old.HardHeadLive Γ → (∀ e c, old.childAt e = some c → c.HardCovered D Δ Γ) →
+      new.HardCovered D Δ Γ :=
+  fun hh hc => .node (hhead hh) fun e c h => hc e c (hch e c h)
+
 /-- The relaxed endability of the lifetime-ending pipeline: every named binding
     of the current frame is either endable (the reference's `endable`, which is
     what a BC ending provides), or has no *hard* head at all (no borrow or loan
     whose concrete lifetime dies), so that the ending never needs a give-back
-    fact inside it. The second option is used when ending the fresh lifetime of
-    `Eval-CallPtr-Body-Return`, where caller memory need not be endable. -/
+    fact inside it, or has each dying hard head below an endable source
+    (`Value.HardCovered`). The last two options are used when ending the fresh
+    lifetime of `Eval-CallPtr-Body-Return`, where caller memory need not be
+    endable: the binding receiving the output is covered by the output's BC
+    supertype, the visible output type. -/
 def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
-    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ ∨ v.NoHardPendingIn Γ
+    (.named x, v) ∈ Ω.curFrame.bindings →
+      v.Endable D Δ Γ ∨ v.NoHardPendingIn Γ ∨ v.HardCovered D Δ Γ
 
 theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
@@ -756,7 +828,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   outerFrozen : Env.OuterFramesFrozen Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω' Ω'_r
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable. -/

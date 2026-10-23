@@ -83,7 +83,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hv
           have hvc := (hval.read henv).2.2.2.2.2.2
           have hbc := BC.Forgettable.of_subtypeRecCS hwf.declsWf hlocal.2.2.2.1.toBC
-            hlocal.2.2.2.1.toBC_closed ((hlocal.2.2.2.1.weak hwf.declsWf).toBC_CS) hlocal.2.2.1 hc
+            hlocal.2.2.2.1.toBC_closed hlocal.2.2.1 hc
           exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
             (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 hvc rfl hbc)
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv

@@ -25,7 +25,6 @@
 #include "BC/07-path.typ"
 #include "BC/08-place.typ"
 #include "BC/09-operand.typ"
-#include "BC/09-callable.typ"
 #include "BC/10-rvalue.typ"
 #include "BC/11-reorganization.typ"
 #include "BC/12-well-formed.typ"

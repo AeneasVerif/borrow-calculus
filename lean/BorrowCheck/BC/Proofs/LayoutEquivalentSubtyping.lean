@@ -11,8 +11,8 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.HR.Open
-public import BorrowCheck.BC.Proofs.CallableShape
-public import BorrowCheck.BC.Proofs.CallableShapeSubst
+public import BorrowCheck.BC.Proofs.OpenMap
+public import BorrowCheck.BC.Proofs.SubstDeclOpen
 
 @[expose] public section
 
@@ -814,187 +814,6 @@ theorem Value.LayoutEquivalent.fnPtr_inv {D : DeclCtx} {n n' : Nat}
   | bot he₀ => cases he₀
   | ifThenElse he₀ => cases he₀
 
-/-- **`callable` is invariant under layout equivalence**: layout annotations
-    (`⊥` types, constructor layout arguments) never occur in a `callable` type. -/
-theorem Value.LayoutEquivalent.callableShape {D : DeclCtx} {v w : Value}
-    (h : LayoutEquivalent D v w) :
-    ∀ {Δ : TyVarCtx},
-      (v.Callable D Δ → w.Callable D Δ) ∧
-        (w.Callable D Δ → v.Callable D Δ) := by
-  induction h with
-  | refl he =>
-    subst he
-    intro Δ
-    exact ⟨id, id⟩
-  | tuple he₀ he₁ hlen _ ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | tuple he hs =>
-        cases he
-        exact .tuple rfl (fun i hi => (ih i (by omega)).1 (hs i (by omega)))
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | tuple he hs =>
-        cases he
-        exact .tuple rfl (fun i hi => (ih i hi).2 (hs i (by omega)))
-      | _ => cases ‹_ = _›
-  | mutBorrow he₀ he₁ _ _ ihp ihc =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | mutBorrow he hp hc =>
-        cases he
-        exact .mutBorrow rfl (ihp.1 hp) (ihc.1 hc)
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | mutBorrow he hp hc =>
-        cases he
-        exact .mutBorrow rfl (ihp.2 hp) (ihc.2 hc)
-      | _ => cases ‹_ = _›
-  | shrBorrow he₀ he₁ _ ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | shrBorrow he hτ =>
-        cases he
-        exact .shrBorrow rfl (ih.1 hτ)
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | shrBorrow he hτ =>
-        cases he
-        exact .shrBorrow rfl (ih.2 hτ)
-      | _ => cases ‹_ = _›
-  | box he₀ he₁ _ ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | box he hτ =>
-        cases he
-        exact .box rfl (ih.1 hτ)
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | box he hτ =>
-        cases he
-        exact .box rfl (ih.2 hτ)
-      | _ => cases ‹_ = _›
-  | adt he₀ he₁ _ hlen _ ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | adt he hd hc hτs =>
-        cases he
-        exact .adt rfl hd hc (fun j hj => (ih j (by omega)).1 (hτs j (by omega)))
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | adt he hd hc hτs =>
-        cases he
-        exact .adt rfl hd hc (fun j hj => (ih j hj).2 (hτs j (by omega)))
-      | _ => cases ‹_ = _›
-  | cons he₀ he₁ _ _ hlen _ ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | cons he hυ =>
-        cases he
-        exact .cons rfl (fun k hk => (ih k (by omega)).1 (hυ k (by omega)))
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | cons he hυ =>
-        cases he
-        exact .cons rfl (fun k hk => (ih k hk).2 (hυ k (by omega)))
-      | _ => cases ‹_ = _›
-  | fnPtr he₀ he₁ hlen _ _ ihs ih =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      refine Value.Callable.fnPtr_of_open (fun βs hβ => ⟨fun k hk => ?_, ?_⟩)
-      · exact (ihs βs hβ k (by omega)).1 ((hv.fnPtr_open hβ).1 k (by omega))
-      · exact (ih βs hβ).1 ((hv.fnPtr_open hβ).2)
-    · intro hw
-      refine Value.Callable.fnPtr_of_open (fun βs hβ => ⟨fun k hk => ?_, ?_⟩)
-      · exact (ihs βs hβ k hk).2 ((hw.fnPtr_open hβ).1 k (by omega))
-      · exact (ih βs hβ).2 ((hw.fnPtr_open hβ).2)
-  | mutLoan he₀ he₁ _ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-  | shrLoan he₀ he₁ _ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-  | resBorrow he₀ he₁ _ _ _ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-  | resLoan he₀ he₁ _ _ _ _ _ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-  | bot he₀ he₁ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-  | ifThenElse he₀ he₁ _ _ _ _ =>
-    subst he₀ he₁
-    intro Δ
-    constructor
-    · intro hv
-      cases hv with
-      | _ => cases ‹_ = _›
-    · intro hw
-      cases hw with
-      | _ => cases ‹_ = _›
-
 private theorem Values.map_shape_eq {vs ws : List Value} (hlen : vs.length = ws.length)
     (h : ∀ i (hi : i < vs.length) (hi' : i < ws.length), vs[i].shape = ws[i].shape) :
     vs.map Value.shape = ws.map Value.shape :=
@@ -1064,138 +883,130 @@ theorem Value.LayoutEquivalent.shape_eq {D : DeclCtx} {v w : Value}
 private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (N : Nat)
     (IH : ∀ v w : Value, v.nodes < N → LayoutEquivalent D v w →
-      ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
+      ∀ (m : SubtypeMode) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
         v.ClosedIn [] → w.ClosedIn [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-        v.WellFormedCS D Δ → w.WellFormedCS D Δ → Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v)
+        SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v)
     (h : LayoutEquivalent D v w) :
-    v.nodes ≤ N → ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
+    v.nodes ≤ N → ∀ (m : SubtypeMode) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
       v.ClosedIn [] → w.ClosedIn [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      v.WellFormedCS D Δ → w.WellFormedCS D Δ → Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+      SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
   induction h with
   | refl he =>
       subst he
-      intro _ Δ Γ Α _ _ _ _ _ _
+      intro _ _ Δ Γ Α _ _ _ _
       exact ⟨.refl rfl, .refl rfl⟩
   | @tuple v w vs ws he₀ he₁ hlen hs ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
         have := Values.nodes_getElem_le vs i hi
         omega
       simp only [Value.ClosedIn] at hlc
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.tuple_iff] at hcs hcs'
       constructor
       · refine .tuple rfl rfl hlen ?_
         intro i hi
-        exact (ih i hi (hb i hi) Δ Γ Α (by lcv_close) (by lcv_close)
-          (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))
-          (hcs _ (List.getElem_mem hi)) (hcs' _ (List.getElem_mem (by omega)))).1
+        exact (ih i hi (hb i hi) m Δ Γ Α (by lcv_close) (by lcv_close)
+          (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))).1
       · refine .tuple rfl rfl hlen.symm ?_
         intro i hi
-        exact (ih i (by omega) (hb i (by omega)) Δ Γ Α
+        exact (ih i (by omega) (hb i (by omega)) m Δ Γ Α
           (by lcv_close) (by lcv_close)
-          (hw _ (List.getElem_mem (by omega))) (hw' _ (List.getElem_mem hi))
-          (hcs _ (List.getElem_mem (by omega))) (hcs' _ (List.getElem_mem (by omega)))).2
+          (hw _ (List.getElem_mem (by omega))) (hw' _ (List.getElem_mem hi))).2
   | mutBorrow he₀ he₁ hp hc ihp ihc =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+      intro hN m Δ Γ Α hlc hlc' hw hw'
+      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
+      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.mutBorrow_iff] at hcs hcs'
-      have hp' := ihp (by omega) Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1 hcs.1 hcs'.1
-      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2 (Value.WellFormed.mutBorrow_iff.mp hwfW).2.1
-          (ihc (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2 hcs.2 hcs'.2).1,
-        .mutBorrow rfl rfl (.refl rfl) hp'.1 (Value.WellFormed.mutBorrow_iff.mp hwfV).2.1 (ihc (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2 hcs.2 hcs'.2).2⟩
+      have hp' := ihp (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1
+      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2
+          (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2).1,
+        .mutBorrow rfl rfl (.refl rfl) hp'.1
+          (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2).2⟩
   | shrBorrow he₀ he₁ hv ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.shrBorrow_iff] at hcs hcs'
-      have hh := ih (by omega) Δ Γ ∅ (by lcv_close) (by lcv_close) hw hw' hcs hcs'
-      exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toSharedRec),
-        .shrBorrow rfl rfl (.refl rfl) (hh.2.toSharedRec)⟩
+      have hh := ih (by omega) m.share Δ Γ ∅ (by lcv_close) (by lcv_close) hw hw'
+      exact ⟨.shrBorrow rfl rfl (.refl rfl) hh.1, .shrBorrow rfl rfl (.refl rfl) hh.2⟩
   | mutLoan he₀ he₁ hv ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.mutLoan_iff] at hcs hcs'
-      exact ⟨.mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw hw' hcs hcs').1,
-        .mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw hw' hcs hcs').2⟩
+      have hh := ih (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw hw'
+      exact ⟨.mutLoan rfl rfl (.refl rfl) hh.1, .mutLoan rfl rfl (.refl rfl) hh.2⟩
   | shrLoan he₀ he₁ hv ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.shrLoan_iff] at hcs hcs'
-      exact ⟨.shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw hw' hcs hcs').1,
-        .shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw hw' hcs hcs').2⟩
+      have hh := ih (by omega) m Δ Γ (insert a Α) (by lcv_close) (by lcv_close) hw hw'
+      exact ⟨.shrLoan rfl rfl (.refl rfl) hh.1, .shrLoan rfl rfl (.refl rfl) hh.2⟩
   | resBorrow he₀ he₁ hp hf ihp ihf =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+      intro hN m Δ Γ Α hlc hlc' hw hw'
+      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
+      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.2.2.1
       rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.resBorrow_iff] at hcs hcs'
-      have hf' := ihf (by omega) Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2 hcs.2 hcs'.2
+      have hf' := ihf (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2
       exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (ihp (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1 hcs.1 hcs'.1).1 hf'.2 (Value.WellFormed.resBorrow_iff.mp hwfW).2.2.1,
+          (ihp (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1).1 hf'.2,
         .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (ihp (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1 hcs.1 hcs'.1).2 hf'.1 (Value.WellFormed.resBorrow_iff.mp hwfV).2.2.1⟩
+          (ihp (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1).2 hf'.1⟩
   | resLoan he₀ he₁ hp hc hf ihp ihc ihf =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+      intro hN m Δ Γ Α hlc hlc' hw hw'
+      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
+      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.2.2.2.1
       rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.resLoan_iff] at hcs hcs'
-      have hp' := ihp (by omega) Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2.1 hw'.2.2.1 hcs.1 hcs'.1
-      have hf' := ihf (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw.2.2.2.2 hw'.2.2.2.2 hcs.2.2 hcs'.2.2
+      have hp' := ihp (by omega) m Δ Γ ∅ (by lcv_close) (by lcv_close) hw.2.2.1 hw'.2.2.1
+      have hf' := ihf (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw.2.2.2.2 hw'.2.2.2.2
       exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.2 (Value.WellFormed.resLoan_iff.mp hwfW).2.2.1 (ihc (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1 hw'.2.2.2.1 hcs.2.1 hcs'.2.1).1 hf'.1,
+          hp'.2 (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1
+            hw'.2.2.2.1).1 hf'.1,
         .resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.1 (Value.WellFormed.resLoan_iff.mp hwfV).2.2.1 (ihc (by omega) Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1 hw'.2.2.2.1 hcs.2.1 hcs'.2.1).2 hf'.2⟩
+          hp'.1 (ihc (by omega) m Δ Γ _ (by lcv_close) (by lcv_close) hw.2.2.2.1
+            hw'.2.2.2.1).2 hf'.2⟩
   | box he₀ he₁ hv ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.box_iff] at hcs hcs'
-      exact ⟨.box rfl rfl (ih (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw hw' hcs hcs').1,
-        .box rfl rfl (ih (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw hw' hcs hcs').2⟩
+      exact ⟨.box rfl rfl (ih (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw hw').1,
+        .box rfl rfl (ih (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw hw').2⟩
   | @adt v w T T_d αs vs ws he₀ he₁ hd hlen hs ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+      intro hN m Δ Γ Α hlc hlc' hw hw'
+      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
+      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
         have := Values.nodes_getElem_le vs i hi
@@ -1203,13 +1014,11 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       simp only [Value.ClosedIn] at hlc
       rw [← LftVar.map_ofOpt_toFree?_of_closed hlc.1]
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.adt_iff] at hcs hcs'
-      have hv : ∀ i (hi : i < vs.length), ∀ p,
-          SubtypeV D Δ Γ p vs[i] ws[i] := by
-        intro i hi p
-        have hh := ih i hi (hb i hi) Δ Γ ∅ (by lcv_close) (by lcv_close)
+      have hv : ∀ i (hi : i < vs.length), ∀ m' p,
+          SubtypeMV D Δ Γ m' p vs[i] ws[i] := by
+        intro i hi m' p
+        have hh := ih i hi (hb i hi) m' Δ Γ ∅ (by lcv_close) (by lcv_close)
           (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
-          (hcs.2 _ (List.getElem_mem hi)) (hcs'.2 _ (List.getElem_mem (by omega)))
         cases p with
         | covariant => exact .covariant hh.1
         | contravariant => exact .contravariant hh.2
@@ -1220,68 +1029,52 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         | covariant => exact .refl rfl
         | contravariant => exact .refl rfl
         | invariant => exact ⟨.refl rfl, .refl rfl⟩
-      have hcall : ∀ j (hj : j < vs.length), T_d.callable[j]? = some true →
-          vs[j].Callable D Δ ∧ ws[j].Callable D Δ := by
-        intro j hj hcj
-        have hcs₀ := (hcs.1 T_d hd j hj hcj)
-        exact ⟨hcs₀, ((hs j hj).callableShape).1 hcs₀⟩
       constructor
       · exact .adt rfl rfl hd rfl (fun i hi => hl _ _)
-          hlen (fun i hi => hv i hi _)
-          (fun j hj => (Value.WellFormed.adt_iff.mp hwfW).2.1 _ (List.getElem_mem hj)) hcall
+          hlen (fun i hi => hv i hi _ _)
       · refine SubtypeM.adt rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm ?_
-          (fun j hj => (Value.WellFormed.adt_iff.mp hwfV).2.1 _ (List.getElem_mem hj))
-          (Value.Callable.adtArgs_symm hlen hcall)
         intro i hi
-        have hh := ih i (by omega) (hb i (by omega)) Δ Γ ∅
+        have hh := ih i (by omega) (hb i (by omega)) (T_d.adtMode i m) Δ Γ ∅
           (by lcv_close) (by lcv_close)
           (hw.2 _ (List.getElem_mem (by omega))) (hw'.2 _ (List.getElem_mem hi))
-          (hcs.2 _ (List.getElem_mem (by omega))) (hcs'.2 _ (List.getElem_mem (by omega)))
         cases T_d.tyVarVariance i with
         | covariant => exact .covariant hh.2
         | contravariant => exact .contravariant hh.1
         | invariant => exact .invariant hh.2 hh.1
   | @cons v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+      intro hN m Δ Γ Α hlc hlc' hw hw'
+      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
+      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
         have := Values.nodes_getElem_le vs i hi
         omega
       simp only [Value.ClosedIn] at hlc
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.cons_iff] at hcs hcs'
       constructor
-      · refine .cons rfl rfl hlent ht
-          (fun j hj => (Value.WellFormed.cons_iff.mp hwfW).1 _ (List.getElem_mem hj)) hlenv ?_
+      · refine .cons rfl rfl hlent ht hlenv ?_
         intro i hi
-        exact (ih i hi (hb i hi) Δ Γ Α (by lcv_close) (by lcv_close)
-          (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
-          (hcs.2 _ (List.getElem_mem hi)) (hcs'.2 _ (List.getElem_mem (by omega)))).1
+        exact (ih i hi (hb i hi) m Δ Γ Α (by lcv_close) (by lcv_close)
+          (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))).1
       · refine .cons rfl rfl hlent.symm
-          (fun i hi => (ht i (by omega)).symm)
-          (fun j hj => (Value.WellFormed.cons_iff.mp hwfV).1 _ (List.getElem_mem hj)) hlenv.symm ?_
+          (fun i hi => (ht i (by omega)).symm) hlenv.symm ?_
         intro i hi
-        exact (ih i (by omega) (hb i (by omega)) Δ Γ Α
+        exact (ih i (by omega) (hb i (by omega)) m Δ Γ Α
           (by lcv_close) (by lcv_close)
-          (hw.2.2 _ (List.getElem_mem (by omega))) (hw'.2.2 _ (List.getElem_mem hi))
-          (hcs.2 _ (List.getElem_mem (by omega))) (hcs'.2 _ (List.getElem_mem (by omega)))).2
+          (hw.2.2 _ (List.getElem_mem (by omega))) (hw'.2.2 _ (List.getElem_mem hi))).2
   | bot he₀ he₁ hc =>
       subst he₀; subst he₁
-      intro _ Δ Γ Α hlc hlc' hw hw' hcs hcs'
-      have hwfV := Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
-      have hwfW := Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
-      exact ⟨.bot rfl rfl (.bot rfl) (.symm (.bot rfl hc)) (Value.WellFormed.bot_iff.mp hwfW),
-        .bot rfl rfl (.bot rfl) (.symm (.bot rfl hc.symm)) (Value.WellFormed.bot_iff.mp hwfV)⟩
+      intro _ m Δ Γ Α _ _ _ _
+      exact ⟨.bot rfl rfl (.bot rfl) (.symm (.bot rfl hc)) (fun _ => ⟨_, rfl⟩),
+        .bot rfl rfl (.bot rfl) (.symm (.bot rfl hc.symm)) (fun _ => ⟨_, rfl⟩)⟩
   | @fnPtr v w n C τs τs' τ τ' he₀ he₁ hlen hs hτ =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       have hwfV : (Value.fnPtr n C τs τ).WellFormed D Δ :=
-        Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw, hcs⟩
+        Value.WellFormed.iff_closed_L.mpr ⟨hlc, hw⟩
       have hwfW : (Value.fnPtr n C τs' τ').WellFormed D Δ :=
-        Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw', hcs'⟩
+        Value.WellFormed.iff_closed_L.mpr ⟨hlc', hw'⟩
       simp only [Value.nodes] at hN
       obtain ⟨γ, hγ⟩ := Infinite.exists_notMem_finset (Γ.lifetimes ∪
         (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes)
@@ -1313,25 +1106,18 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       have hβ' : (βs.map some).length = n := by rw [List.length_map]; exact hlenβ
       have hwβ := (Value.WellFormedL.fnPtr_iff_at hD βs hlenβ hlcm).mp hwm
       have hwβ' := (Value.WellFormedL.fnPtr_iff_at hD βs hlenβ hlcm').mp hwm'
-      have hcsm := Value.WellFormedCS.mapOpt _ g hcs
-      simp only [Value.mapOptLifetimes, Value.WellFormedCS.fnPtr_iff] at hcsm
-      have hcsβ := hcsm.2 βs hlenβ
-      have hcsm' := Value.WellFormedCS.mapOpt _ g hcs'
-      simp only [Value.mapOptLifetimes, Value.WellFormedCS.fnPtr_iff] at hcsm'
-      have hcsβ' := hcsm'.2 βs hlenβ
       have hrec : ∀ a b : Value,
           LayoutEquivalent D (a.openBody (βs.map some)) (b.openBody (βs.map some)) →
           a.nodes < N → a.ClosedIn [n] → b.ClosedIn [n] →
           (a.openBody (βs.map some)).WellFormedL D Δ →
-          (b.openBody (βs.map some)).WellFormedL D Δ →
-          (a.openBody (βs.map some)).WellFormedCS D Δ →
-          (b.openBody (βs.map some)).WellFormedCS D Δ → ∀ (Γ' : LftCtx) (Α' : LftSet),
-          Subtype D Δ Γ' Α' (a.openBody (βs.map some)) (b.openBody (βs.map some)) ∧
-            Subtype D Δ Γ' Α' (b.openBody (βs.map some)) (a.openBody (βs.map some)) := by
-        intro a b hab ha hlca hlcb hwa hwb hcsa hcsb Γ' Α'
+          (b.openBody (βs.map some)).WellFormedL D Δ → ∀ (Γ' : LftCtx) (Α' : LftSet),
+          SubtypeM D Δ Γ' Α' .fnptr (a.openBody (βs.map some)) (b.openBody (βs.map some)) ∧
+            SubtypeM D Δ Γ' Α' .fnptr (b.openBody (βs.map some))
+              (a.openBody (βs.map some)) := by
+        intro a b hab ha hlca hlcb hwa hwb Γ' Α'
         exact IH (a.openBody (βs.map some)) (b.openBody (βs.map some))
-          (by rw [Value.openBody, Value.nodes_openLft]; exact ha) hab Δ Γ' Α'
-          (Value.LC_openLft hβ' _ [] hlca) (Value.LC_openLft hβ' _ [] hlcb) hwa hwb hcsa hcsb
+          (by rw [Value.openBody, Value.nodes_openLft]; exact ha) hab .fnptr Δ Γ' Α'
+          (Value.LC_openLft hβ' _ [] hlca) (Value.LC_openLft hβ' _ [] hlcb) hwa hwb
       simp only [Value.ClosedIn] at hlcm hlcm'
       have hlcs := Values.LC_iff.mp hlcm.2.1
       have hlcs' := Values.LC_iff.mp hlcm'.2.1
@@ -1347,25 +1133,22 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree g C))
       have hcomp : ∀ k (hk : k < (τs.map (Value.mapOptLifetimes g)).length),
           ∀ (Γ' : LftCtx) (Α' : LftSet),
-          Subtype D Δ Γ' Α' ((τs.map (Value.mapOptLifetimes g))[k].openBody (βs.map some))
+          SubtypeM D Δ Γ' Α' .fnptr
+              ((τs.map (Value.mapOptLifetimes g))[k].openBody (βs.map some))
               ((τs'.map (Value.mapOptLifetimes g))[k].openBody (βs.map some)) ∧
-            Subtype D Δ Γ' Α' ((τs'.map (Value.mapOptLifetimes g))[k].openBody (βs.map some))
+            SubtypeM D Δ Γ' Α' .fnptr
+              ((τs'.map (Value.mapOptLifetimes g))[k].openBody (βs.map some))
               ((τs.map (Value.mapOptLifetimes g))[k].openBody (βs.map some)) :=
         fun k hk Γ' Α' =>
         hrec _ _ (hsm βs hlenβ k hk) (hb k hk) (hlcs _ (List.getElem_mem hk))
           (hlcs' _ (List.getElem_mem (hlenm ▸ hk)))
-          (hwβ.2.1 _ (List.getElem_mem hk)) (hwβ'.2.1 _ (List.getElem_mem (hlenm ▸ hk)))
-          (hcsβ.1 _ (List.getElem_mem hk)) (hcsβ'.1 _ (List.getElem_mem (hlenm ▸ hk))) Γ' Α'
-      have hret := hrec _ _ (hτm βs hlenβ) hbτ hlcm.2.2 hlcm'.2.2 hwβ.2.2 hwβ'.2.2 hcsβ.2 hcsβ'.2
-      have hcs : (Value.fnPtr n C τs τ).Callable D Δ ∧
-          (Value.fnPtr n C τs' τ').Callable D Δ := by
-        have hcs₀ := ((Value.WellFormedCS.fnPtr_iff.mp hcs).1)
-        exact ⟨hcs₀, ((Value.LayoutEquivalent.fnPtr rfl rfl hlen hs hτ).callableShape).1 hcs₀⟩
+          (hwβ.2.1 _ (List.getElem_mem hk)) (hwβ'.2.1 _ (List.getElem_mem (hlenm ▸ hk))) Γ' Α'
+      have hret := hrec _ _ (hτm βs hlenβ) hbτ hlcm.2.2 hlcm'.2.2 hwβ.2.2 hwβ'.2.2
       constructor
-      · exact .fnPtr_same (βs := βs) hcs.1 hcs.2 hwfW hγ rfl (by simp only [Value.mapOptLifetimes, hg])
+      · exact .fnPtr_same (βs := βs) hγ rfl (by simp only [Value.mapOptLifetimes, hg])
           (by simp only [Value.mapOptLifetimes, hg]) hlenm (hmk _ (fun x hx => hx)) hwβ.1 rfl
           hwβ.1 hsat (fun k hk => (hcomp k hk _ ∅).2) (hret _ ∅).1
-      · refine .fnPtr_same (βs := βs) hcs.2 hcs.1 hwfV hγ' rfl (by simp only [Value.mapOptLifetimes, hg])
+      · refine .fnPtr_same (βs := βs) hγ' rfl (by simp only [Value.mapOptLifetimes, hg])
           (by simp only [Value.mapOptLifetimes, hg]) hlenm.symm (hmk _ (fun x hx => ?_)) hwβ.1 rfl
           hwβ.1 hsat (fun k hk => (hcomp k (hlenm ▸ hk) _ ∅).1) (hret _ ∅).2
         simp only [Finset.mem_union] at hx ⊢
@@ -1375,30 +1158,25 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         · exact Or.inl (Or.inr hx)
   | ifThenElse he₀ he₁ h₀ h₁ ih₀ ih₁ =>
       subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
+      intro hN m Δ Γ Α hlc hlc' hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.ClosedIn] at hlc
       unfold_wfr hw hw'
-      simp only [Value.WellFormedCS.ifThenElse_iff] at hcs hcs'
-      have hh₀ := ih₀ (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1 hcs.1 hcs'.1
-      have hh₁ := ih₁ (by omega) Δ Γ Α (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2 hcs.2 hcs'.2
-      exact ⟨.ifThenElse rfl rfl hh₀.1 hh₁.1,
-        .ifThenElse rfl rfl hh₀.2 hh₁.2⟩
+      have hh₀ := ih₀ (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw.2.1 hw'.2.1
+      have hh₁ := ih₁ (by omega) m Δ Γ Α (by lcv_close) (by lcv_close) hw.2.2 hw'.2.2
+      exact ⟨.ifThenElse rfl rfl hh₀.1 hh₁.1, .ifThenElse rfl rfl hh₀.2 hh₁.2⟩
 
 /-- Layout-equivalent values are subtypes of each other in both directions, in any
-    context, when both satisfy the `callable` part of well-formedness
-    (`Value.WellFormedCS`; the rules require their annotations and the targets of their
-    contravariant premises to be well formed).
-    Only closedness outside the layout annotations is needed otherwise. -/
+    context and mode. Only closedness outside the layout annotations is needed. -/
 theorem Value.LayoutEquivalent.subtypeRecCS {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) :
-    ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
+    ∀ (m : SubtypeMode) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
       v.ClosedIn [] → w.ClosedIn [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      v.WellFormedCS D Δ → w.WellFormedCS D Δ → Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+      SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
   have key : ∀ N (v w : Value), v.nodes < N → LayoutEquivalent D v w →
-      ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
+      ∀ (m : SubtypeMode) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
         v.ClosedIn [] → w.ClosedIn [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-        v.WellFormedCS D Δ → w.WellFormedCS D Δ → Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+        SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
     intro N
     induction N with
     | zero => exact fun v _ hv => absurd hv (Nat.not_lt_zero _)
@@ -1411,7 +1189,7 @@ theorem Value.LayoutEquivalent.subtype {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : LftSet) (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRecCS hD Δ Γ Α hv.closed hw.closed hv.toL hw.toL hv.toCS hw.toCS
+  h.subtypeRecCS hD .regular Δ Γ Α hv.closed hw.closed hv.toL hw.toL
 
 /-- **Layout equivalence relates closed values to closed values**: it only
     changes layout annotations, up to compatibility (`Compat.closed_iff`). -/

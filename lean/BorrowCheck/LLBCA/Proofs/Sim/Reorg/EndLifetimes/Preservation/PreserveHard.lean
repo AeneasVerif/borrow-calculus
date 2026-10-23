@@ -37,12 +37,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnewNoHard :
       old.NoHardPendingIn (Γ.killSet Alpha) →
       new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewCovered :
+      old.HardHeadLive (Γ.killSet Alpha) →
+      (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
+      new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
-    (hend' : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω'_r)
+    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -60,7 +64,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
-      hread hnewWf hnewForget hnewEndable hnewNoHard hnewFrozen hback
+      hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback
       hinv.allValid hnewVal
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →

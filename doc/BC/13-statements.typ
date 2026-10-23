@@ -96,7 +96,6 @@ We give the rules for statement evaluation below.
         quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau$)$,
       $#jcompat($cal(D)$, $tau_b$, $#tbox($tau$)$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_b$)
         quad #jwrite($Omega$, $pi$, $#tbot($tau_b$)$, $Omega'$)$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$, $#efree($p$)$,
         ${#ostate($#runit$, $Gamma$, $Omega'$)}$)$,
@@ -184,8 +183,6 @@ We give the rules for statement evaluation below.
         #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau_j$)$,
-      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
       $forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
@@ -212,9 +209,7 @@ We give the rules for statement evaluation below.
       $forall k. thin tau'_k = #topen($#ov($alpha_i$)$, $tau_k$)
         quad tau'_"out" = #topen($#ov($alpha_i$)$, $tau_"out"$)
         quad Gamma tack.r #topen($#ov($alpha_i$)$, $C$)$,
-      $forall k. thin #pcallable($cal(D)$, $Delta$, $tau'_k$)
-        quad forall k. thin #jalllive($Gamma$, $tau'_k$)$,
-      $#pcallable($cal(D)$, $Delta$, $tau'_"out"$)
+      $forall k. thin #jalllive($Gamma$, $tau'_k$)
         quad #jalllive($Gamma$, $tau'_"out"$)$,
       $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length")$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
@@ -249,14 +244,10 @@ with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
 + Access the destination place $p$ for writing, obtaining its current type $tau_"dest"$ and environment path $pi_"dest"$. The type $tau_"dest"$ must be forgettable (a subtype of $bot$) and compatible with the rvalue type.
 + Write $tau_"rv"$ at path $pi_"dest"$ in $Omega_1$, producing the final environment $Omega_2$.
 
-Calling a function requires satisfying the moveability, forgettability, callability and lifetime constraints
+Calling a function requires satisfying the moveability, forgettability and lifetime constraints
 declared by the function declaration.
 Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
-
-Calling a function pointer (#link(<fig-statement-eval>)[_Eval-CallPtr_])
-differs from regular function calls in that we require the input and output
-types to be callable (@sec-callable) and only use live lifetimes.
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it

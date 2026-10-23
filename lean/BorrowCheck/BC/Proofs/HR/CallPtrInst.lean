@@ -16,19 +16,24 @@ module
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.SubtypingCollapse
 public import BorrowCheck.BC.Proofs.LftMorph
-public import BorrowCheck.BC.Proofs.DeepTF.CoreReplaceDead
+public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubtyping
 public import BorrowCheck.BC.Proofs.HR.LayoutMapAgree
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
 public import BorrowCheck.BC.Proofs.WFReopen
-public import BorrowCheck.BC.Proofs.CallableShape
+public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.AllValidLive
 
 @[expose] public section
 
 namespace BorrowCheck.BC
+
+/-- All its lifetimes live in `Γ` (the conditions of `Eval-CallPtr` on the output type),
+    and well formed. -/
+abbrev CallWF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (x : Value) : Prop :=
+  x.AllLiveLifetimes Γ ∧ x.WellFormed D Δ
 
 /-! ### `replace_dead` below a fresh lifetime -/
 
@@ -247,7 +252,7 @@ theorem FunDecl.substDecl_mapOpt {D : DeclCtx} {f_d : FunDecl} (hwf : f_d.WellFo
     (g : Option Lifetime → Option Lifetime) :
     (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).mapOptLifetimes g =
       τ.substDecl f_d.binders ((κs.map g).map LftVar.ofOpt) (τs.map (Value.mapOptLifetimes g)) := by
-  obtain ⟨-, -, -, -, hsig, -, -, -, -, -, -, hne, -⟩ := hwf
+  obtain ⟨-, -, -, -, hsig, -, -, -, -, -, hne, -⟩ := hwf
   have hS : τ.allLifetimes ⊆ f_d.binders.boundLifetimes := by
     intro x hx
     have := (hsig τ hτ).1 hx
@@ -277,30 +282,17 @@ theorem LftVarConstraint.closed_openBody_mapFree {bs bs' : List Lifetime}
   exact (LftVarConstraint.closed_openLft_congr (by simp [hlen]) _).mp h₁
 
 /-- The components of a well-formed function pointer, opened at lifetimes of the right
-    number and mapped, are well formed and `callable`. -/
+    number and mapped, are well formed. -/
 theorem Value.WellFormed.fnPtr_components {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value}
     (hw : (Value.fnPtr n C τs τ).WellFormed D Δ) {αs : List Lifetime} (hαlen : αs.length = n)
     (g : Option Lifetime → Option Lifetime) :
     (∀ k (hk : k < τs.length),
-      ((τs[k].openBody (αs.map some)).mapOptLifetimes g).WellFormed D Δ ∧
-        ((τs[k].openBody (αs.map some)).mapOptLifetimes g).Callable D Δ) ∧
-      ((τ.openBody (αs.map some)).mapOptLifetimes g).WellFormed D Δ ∧
-        ((τ.openBody (αs.map some)).mapOptLifetimes g).Callable D Δ := by
+      ((τs[k].openBody (αs.map some)).mapOptLifetimes g).WellFormed D Δ) ∧
+      ((τ.openBody (αs.map some)).mapOptLifetimes g).WellFormed D Δ := by
   obtain ⟨-, hwτs, hwτ⟩ := hw.fnPtr_at hD hαlen
-  have hc := (Value.WellFormed.fnPtr_iff.mp hw).1
-  obtain ⟨hcτs, hcτ⟩ := hc.fnPtr_open hαlen
-  exact ⟨fun k hk => ⟨Value.wellFormed_mapOptLifetimes hD g (hwτs _ (List.getElem_mem hk)),
-    (hcτs k hk).mapOpt g⟩, Value.wellFormed_mapOptLifetimes hD g hwτ, hcτ.mapOpt g⟩
-
-/-- **Shared subtyping between `callable`, well-formed types is regular subtyping**
-    (`SharedSubtype.toSharedDTF`, `SharedDTF.toSubtypeDTFC`). -/
-theorem SharedSubtype.toSubtypeC {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {a b : Value} (h : SharedSubtype D Δ Γ a b) (hca : a.Callable D Δ)
-    (hcb : b.Callable D Δ) (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ) (Α : LftSet) :
-    Subtype D Δ Γ Α a b :=
-  (SharedDTF.toSubtypeDTFC hD (SharedSubtype.toSharedDTF hD h hwa (hwb.closed _)) hca hcb hwa
-    hwb Α).toSubtype
+  exact ⟨fun k hk => Value.wellFormed_mapOptLifetimes hD g (hwτs _ (List.getElem_mem hk)),
+    Value.wellFormed_mapOptLifetimes hD g hwτ⟩
 
 /-- A type with all its lifetimes live in `Γ` is layout equivalent to (hence a subtype and
     a supertype of) its `replace_dead` instance in `Γ.freshBelow γ`. -/
@@ -336,7 +328,7 @@ theorem SharedSubtype.fnPremAt_of {D : DeclCtx} {Δ : TyVarCtx}
     ∃ δ, δ ∉ ((Γ.freshBelow γ₂).extend βs₂ (LftVarConstraint.openFree (βs₂.map some)
         (LftVarConstraint.mapFree (Γ.substDead γ₂) C'))).lifetimes ∪
         (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n' C' τs' τ').allLifetimes ∧
-      FnPremAt (SharedR D Δ) (Γ.freshBelow γ₂) n βs₂ δ
+      FnPremAt (ModeR D Δ .fnptr) (Γ.freshBelow γ₂) n βs₂ δ
         (LftVarConstraint.mapFree (Γ.substDead γ₂) C)
         (τs.map (Value.mapOptLifetimes (Γ.substDead γ₂))) (τ.mapOptLifetimes (Γ.substDead γ₂))
         (LftVarConstraint.mapFree (Γ.substDead γ₂) C')
@@ -347,13 +339,13 @@ theorem SharedSubtype.fnPremAt_of {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨rfl, rfl, rfl, rfl⟩ := heq
     have hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs₂.map some)
         (LftVarConstraint.mapFree (Γ.substDead γ₂) C)) := by
-      obtain ⟨-, βs, hlen, hC, -⟩ := Value.WellFormed.fnPtr_iff.mp hw'
+      obtain ⟨βs, hlen, hC, -⟩ := Value.WellFormed.fnPtr_iff.mp hw'
       exact LftVarConstraint.closed_openBody_mapFree (hβ₂.1.trans hlen.symm) _ hC
-    obtain ⟨δ, hδ, hlive, hsat, hargs, hret⟩ := fnPtr_same_setup (R := SharedR D Δ)
+    obtain ⟨δ, hδ, hlive, hsat, hargs, hret⟩ := fnPtr_same_setup (R := ModeR D Δ .fnptr)
       (τ_fn := Value.fnPtr n C τs τ) (τ'_fn := Value.fnPtr n C τs τ)
       (τs := τs.map (Value.mapOptLifetimes (Γ.substDead γ₂)))
       (τ := τ.mapOptLifetimes (Γ.substDead γ₂))
-      (fun h hδ ha hb => SharedSubtype.weaken_freshBelow h hδ ha hb)
+      (fun h hδ ha hb => SubtypeM.weaken_freshBelow h hδ ha hb)
       (by simp only [Value.replaceDead, Value.mapOptLifetimes]) rfl hβ₂ hcl
       (LftCtx.extend_satisfiesList_self _ _ _) (fun _ _ => .refl rfl) (.refl rfl)
     exact ⟨δ, hδ, rfl, hcl, βs₂, by simpa using hβ₂.1, hlive, hcl, hsat, hargs, hret⟩
@@ -378,8 +370,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     {βs : List Lifetime} {κs : List (Option Lifetime)} {τs_v : List Value} {n₀ : Nat}
     (hβ : Fresh n₀ βs ((Γ.freshBelow γ).lifetimes ∪ Values.allLifetimes τs_v))
     (hκ : κs.length = f_d.lifetimes.length) (hτlen : τs_v.length = f_d.typeVars.length)
-    (hwτs : ∀ τ ∈ τs_v, τ.WellFormed D Δ) (hcτs : ∀ τ ∈ τs_v, τ.Callable D Δ)
-    (hcsig : (f_d.sig βs κs τs_v).Callable D Δ)
+    (hwτs : ∀ τ ∈ τs_v, τ.WellFormed D Δ)
     {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ_out : Value}
     (hpin : SharedSubtype D Δ (Γ.freshBelow γ) (f_d.sig βs κs τs_v) (.fnPtr n C τs τ_out))
     (hwV : (Value.fnPtr n C τs τ_out).WellFormed D Δ)
@@ -432,7 +423,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     with hout
   set Csig := LftOptConstraint.closeBody βs (f_d.instConstraints κs) with hCsig
   have hsigeq : f_d.sig βs κs τs_v = .fnPtr βs.length Csig ins out := rfl
-  have hwsig := FunDecl.sig_wellFormed hD hf βs κs hτlen hwτs hcτs hcsig
+  have hwsig := FunDecl.sig_wellFormed hD hf βs κs hτlen hwτs
   rw [hsigeq] at hpin hwsig
   -- F-open at fresh `γ₂`, `β⃗₂`
   set V := Value.fnPtr n C τs τ_out with hV
@@ -620,7 +611,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         Value.substFunDecl f_d lγ (τs_v.map (Value.replaceDead Γ₀ γ)) τ := by
     intro τ hτ
     have hτc : τ.Closed := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, hwfτ, -⟩ := hwf
+      obtain ⟨-, -, -, -, -, -, -, -, -, hwfτ, -⟩ := hwf
       refine (hwfτ τ ?_).closed
       simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ ⊢
       tauto
@@ -643,7 +634,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     List.mem_append_right _ (List.mem_singleton_self _)
   have hwout : (Value.substFunDecl f_d lγ (τs_v.map (Value.replaceDead Γ₀ γ))
       f_d.output).WellFormed D Δ := by
-    have h := hwsigc.2.1
+    have h := hwsigc.2
     rw [hout, hsigcomp _ houtsig] at h
     exact h
   refine ⟨lγ, by simp [hlγdef, hκ], fun α hα => ?_, hinlen, fun c hc => ?_,
@@ -678,27 +669,22 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hget
       simp only [hins, List.getElem_map, heq]
     have hmem := hmemsig x τ_k (List.mem_of_getElem? hget)
-    have hcoll : SharedSubtype D Δ Γ₀
+    have hcoll : SubtypeM D Δ Γ₀ ∅ .fnptr
         (((τs.map (Value.mapOptLifetimes sd₂))[k]'(by simpa using hk)).openBody
           (βs₂.map some) |>.substLifetimes σ')
         (((ins.map (Value.mapOptLifetimes sd₂))[k]'(by simpa using hk')).openBody
-          (ιs.map some) |>.substLifetimes σ') :=
-      (hargs k (by simpa using hk')).collapse hm
+          (ιs.map some) |>.substLifetimes σ') := by
+      simpa only [Finset.image_empty] using (hargs k (by simpa using hk')).collapse hm
     simp only [List.getElem_map] at hcoll
     rw [hcol, hcolζ, hinsk, hsigcomp τ_k hmem] at hcoll
-    obtain ⟨hwr, hcr⟩ := hwsigc.1 k hk'
-    rw [hinsk, hsigcomp τ_k hmem] at hwr hcr
     exact .transRule (Value.subtype_replaceDead_of_allLive hD (hwτs' _ (List.getElem_mem hk))
-      (hlivek _ (List.getElem_mem hk)) Γ₀ ∅).1
-      (hcoll.toSubtypeC hD (hwVc.1 k hk).2 hcr (hwVc.1 k hk).1 hwr ∅)
-  · have hcoll : SharedSubtype D Δ Γ₀
+      (hlivek _ (List.getElem_mem hk)) Γ₀ ∅).1 hcoll.fnptr_toRegular
+  · have hcoll : SubtypeM D Δ Γ₀ ∅ .fnptr
         (((out.mapOptLifetimes sd₂).openBody (ιs.map some)).substLifetimes σ')
-        (((τ_out.mapOptLifetimes sd₂).openBody (βs₂.map some)).substLifetimes σ') :=
-      hret.collapse hm
+        (((τ_out.mapOptLifetimes sd₂).openBody (βs₂.map some)).substLifetimes σ') := by
+      simpa only [Finset.image_empty] using hret.collapse hm
     rw [hcolζ, hcol, hout, hsigcomp _ houtsig] at hcoll
-    have hcl := hwsigc.2.2
-    rw [hout, hsigcomp _ houtsig] at hcl
-    exact .transRule (hcoll.toSubtypeC hD hcl hwVc.2.2 hwout hwVc.2.1 ∅)
+    exact .transRule hcoll.fnptr_toRegular
       (Value.subtype_replaceDead_of_allLive hD hwτout' hliveout Γ₀ ∅).2
 
 /-! ### The constraints of the pinned type at the lifetimes of a call -/
@@ -1307,47 +1293,6 @@ theorem Forgettable.freshBelow_of_not_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   have hcol := h.collapse (LftMorph.freshBelow_away hγ hγ'.2)
   rwa [Finset.image_empty, Value.substLifetimes_eq_self fun x hx => by
     simp [show x ≠ γ from fun h => ha (h ▸ hx)]] at hcol
-
-/-! ### `callable` types have no symbolic value -/
-
-/-- A `callable` type mentions no symbolic identifier (outside its layout annotations). -/
-theorem Value.Callable.symbols_eq_empty {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
-    (h : τ.Callable D Δ) : τ.symbols = ∅ := by
-  induction h with
-  | lit he => subst he; simp only [Value.symbols]
-  | var he _ => subst he; simp only [Value.symbols]
-  | tuple he _ ih =>
-      subst he
-      simp only [Value.symbols]
-      refine (Values.foldl_symbols_eq_empty _ _).mpr ⟨rfl, fun τ hτ => ?_⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-      exact ih i hi
-  | mutBorrow he _ _ ih₁ ih₂ =>
-      subst he
-      simp only [Value.symbols, ih₁, ih₂, Finset.union_empty]
-  | shrBorrow he _ ih => subst he; simp only [Value.symbols, ih]
-  | box he _ ih => subst he; simp only [Value.symbols, ih]
-  | adt he _ _ _ ih =>
-      subst he
-      simp only [Value.symbols]
-      refine (Values.foldl_symbols_eq_empty _ _).mpr ⟨rfl, fun τ hτ => ?_⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-      exact ih i hi
-  | cons he _ ih =>
-      subst he
-      simp only [Value.symbols]
-      refine (Values.foldl_symbols_eq_empty _ _).mpr ⟨rfl, fun τ hτ => ?_⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-      exact ih i hi
-  | fnPtr he _ _ _ ih ihτ =>
-      subst he
-      simp only [Value.symbols]
-      rw [(Values.foldl_symbols_eq_empty _ _).mpr ⟨rfl, fun τ hτ => ?_⟩]
-      · rw [← Value.symbols_openLft _ _ 0, Finset.empty_union]
-        exact ihτ
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
-        rw [← Value.symbols_openLft _ _ 0]
-        exact ih i hi
 
 end BorrowCheck.BC
 

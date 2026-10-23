@@ -208,8 +208,8 @@ theorem Value.LCv_closeLft_any (βs : List Lifetime) (τ : Value) :
 
 /-- Ending lifetimes keeps a value locally closed outside its layout
     annotations. -/
-theorem Value.EndLifetimes.LCv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {τ τ' : Value} {A : List Nat}, τ.EndLifetimes D Δ Γ τ' → τ.LCv A → τ'.LCv A := by
+theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
+    ∀ {τ τ' : Value} {A : List Nat}, τ.EndLifetimes D Γ τ' → τ.LCv A → τ'.LCv A := by
   intro τ τ' A hend hlc
   induction hend generalizing A with
   | symbolic he he' => subst_vars; trivial
@@ -253,10 +253,10 @@ theorem Value.EndLifetimes.LCv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       refine ⟨fun α hαm => ?_, lcv_of_get hlen fun j hj => ih j hj (lcv_get hlc.2 hj)⟩
       obtain ⟨a, -, rfl⟩ := List.mem_map.mp hαm
       exact LftVar.closedIn_ofOpt _ _
-  | cons hτ hτ' hlenτ hcompat _ hlenυ hendsυ ihυ =>
+  | cons hτ hτ' hlenτ hcompat hlenυ hendsυ ihυ =>
       subst_vars
       exact lcv_of_get hlenυ fun k hk => ihυ k hk (lcv_get hlc hk)
-  | bot hτ hτ' _ _ => subst_vars; trivial
+  | bot hτ hτ' _ => subst_vars; trivial
   | @fnPtr Γ₀ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he₀ he₁ hfr hΓ' hlen hlen' _ hcl _
       hcl₀ _ hC ihs ih =>
       subst he₀; subst he₁; subst hC

@@ -322,8 +322,7 @@ theorem move_instantiateWithSymbols_layout
   obtain ⟨Ω_a', hwa', hr'⟩ := hr.write (.bot rfl rfl hc) hwt'
   exact ⟨τ_a, Ω_a', .move rfl haa ((hτa.isMoveable Δ).mpr hmti) hwa',
     hτa, hr', hwta,
-    envWrite_wellFormed hD hwa' (envAccess_read haa) hwa (.bot rfl (.refl rfl))
-      (BC.Value.WellFormedCS.bot_iff.mpr hwta.toCS)⟩
+    envWrite_wellFormed hD hwa' (envAccess_read haa) hwa (.bot rfl (.refl rfl))⟩
 
 private theorem related_operand_chain {n : Nat}
     (R : Fin (n + 1) → BC.Env → Prop)
@@ -402,16 +401,14 @@ theorem evalOp_instantiateWithSymbols_layout
       · simp only [BC.Literal.Val.toType, instantiateValueWithSymbols]
         exact .refl rfl
       · simp only [BC.Literal.Val.toType]
-        exact ⟨trivial, by simp only [BC.Value.WellFormedL],
-          by simp only [BC.Value.WellFormedCS.lit_iff]⟩
+        exact ⟨trivial, by simp only [BC.Value.WellFormedL]⟩
   | literalValue hop ht he =>
       subst hop; subst ht; subst he
       simp only [instantiateOperandWithSymbols]
       refine ⟨_, Ω_a, .literalValue rfl rfl rfl, ?_, hr, ?_, hwa⟩
       · simp only [instantiateValueWithSymbols]
         exact .refl rfl
-      · exact ⟨trivial, by simp only [BC.Value.WellFormedL],
-          by simp only [BC.Value.WellFormedCS.lit_iff]⟩
+      · exact ⟨trivial, by simp only [BC.Value.WellFormedL]⟩
   | tuple hop ht henv hzero hlast htypes hs ih =>
       subst hop; subst ht
       rename_i Ω Ω' ops vs Ωs
@@ -548,12 +545,7 @@ theorem evalOp_instantiateWithSymbols_layout
             exact (hσ v (hargsWF v hv)).closed
           · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hυ
             exact (hPs i).2.2.1
-        refine ⟨hconsC, ?_, BC.Value.WellFormedCS.cons_iff.mpr ⟨fun υ hυ => ?_, fun υ hυ => ?_⟩⟩
-        rotate_left
-        · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
-          exact (hσ v (hargsWF v hv)).toCS
-        · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hυ
-          exact (hPs i).2.2.toCS
+        refine ⟨hconsC, ?_⟩
         apply (hfold.wellFormedL_iff hD hconsC).mpr
         simp only [BC.Value.WellFormedL]
         refine ⟨⟨T_d, hd, by simp [Function.comp_def, hα],

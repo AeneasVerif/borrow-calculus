@@ -744,7 +744,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
-          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwfRoot.2.2.2.2.2.2.2.2.2.1
+          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             ?_ (List.prefix_refl _) hwfRoot.2.2.2.2.2.2.1 ?_ ?_ ?_
             hwfRoot.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hk] using hinnerSub
@@ -819,7 +819,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl) hwfRoot.2.2.2.2
+            (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
@@ -1005,7 +1005,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (by simp) (by simp) rfl
-            (fun _ _ => .refl rfl) (fun j hj => hwfRoot.2.2 _ (List.getElem_mem hj)) (by simp)
+            (fun _ _ => .refl rfl) (by simp)
             (by simp) (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j

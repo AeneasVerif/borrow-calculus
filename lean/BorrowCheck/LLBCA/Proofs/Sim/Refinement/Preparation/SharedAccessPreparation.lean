@@ -158,7 +158,7 @@ private theorem conditionalReach_forward
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       exact id
-  | sharedResLoan hs ht hα hβ hp _ hc hf ihc ihf =>
+  | sharedResLoan hs ht hα hβ hp _ hf ihc ihf =>
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       exact fun hr => ⟨hr.1.leDead hα, fun hd => ihf (hr.2 (hd.leDead hβ))⟩
@@ -174,7 +174,7 @@ private theorem conditionalReach_forward
   | symbolicElim hs ht | symbolicSubtype hs ht =>
       subst hs
       exact fun hc => hc.elim
-  | fnPtr _ _ _ _ _ hv₀ =>
+  | fnPtr _ _ hv₀ =>
       obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hv₀
       exact fun hc => hc.elim
   | sharedBot hs ht =>
@@ -225,7 +225,7 @@ private theorem conditionalReach_forward
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       exact fun hr => hr.2
-  | resLoan hs ht hα hβ hp _ hc hf _ ihc ihf =>
+  | resLoan hs ht hα hβ hp hc hf _ ihc ihf =>
       subst hs; subst ht
       simp only [conditionalReach, BC.LftVar.toFree?_monadLift]
       exact fun hr => ⟨hr.1.leDead hα, fun hd => ihf (hr.2 (hd.leDead hβ))⟩
@@ -525,11 +525,11 @@ private theorem shared_access_preparation_fuel_supported
                     | some a => simp at ha₀
                   have hn : BC.SharedSubtype D Δ.toBC Γ (.resLoan none p initial none f) f :=
                     (BC.InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwF
-                  have hF := BC.Value.WellFormed.resLoan_iff.mp hwF
                   have hback : BC.SharedSubtype D Δ.toBC Γ f (.resLoan none p initial none f) :=
                     .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl))
-                      (.resLoanDeadRight (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1)
-                        hF.2.2.1 hF.2.2.2.1)
+                      (.resLoanDeadRight (β := none) rfl rfl
+                        (by decide : BC.SubtypeMode.shared ≠ .fnptr) .empty hh.1
+                        (hh.1.symm.trans hh.2.1))
                   have hvf := hview.trans hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hn
                   obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                     shared_access_preparation_fuel_supported hFuel hinv hr hvf hh.2.2.2.2.1
@@ -545,10 +545,10 @@ private theorem shared_access_preparation_fuel_supported
                   obtain ⟨a, rfl, hla⟩ := hα.live_right _ rfl hliveσ
                   have hwhole := hview
                   cases hview with
-                  | resLoan he ha hb hp₀ _ hvchild hm hbase =>
+                  | resLoan he ha hb hp₀ hvchild hm hbase =>
                       subst v
                       rename_i child storedPromise promiseView currentView storedFuture futureView
-                        suffix res vis ℓ a₀ b₀ α αView β βView _
+                        suffix res vis ℓ a₀ b₀ α αView β βView
                       obtain ⟨view, hmem, ha₀, hb₀, hp₁, hchildView, hf₁⟩ :=
                         hwhole.pending_current hwf.declsWf
                           (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf)
@@ -574,8 +574,9 @@ private theorem shared_access_preparation_fuel_supported
                       obtain ⟨xs, hrroot, hvroot, hbelow, htarget, hlife, hfrozen, hi, hbc⟩ :=
                         hprep.lift_pending_current hinv hr hwhole
                           (BC.LftLiveOptV_free.mp hl₀.unfoldStep.1) hr₁ hv₁
-                          hb ht hα hβ hpromise
-                          (BC.Value.WellFormed.resLoan_iff.mp (hsub.wf_fwd hwf.declsWf hwF)).2.2.1
+                          hb ht hα hβ
+                          (hpromise (BC.Value.WellFormed.resLoan_iff.mp
+                            (hsub.wf_fwd hwf.declsWf hwF)).2.2.1)
                           hfuture hv hf
                       exact ⟨Ω₁, _, _, hprep, hrroot, hvroot, hbelow, htarget, hlife, hfrozen,
                         .resLoanCurrent
@@ -623,9 +624,9 @@ private theorem shared_access_preparation_fuel_supported
                       subst v
                       have hd := hs.live_reserved_mutLoan_dead hla hwf.declsWf
                       exact ((hd.leDead hβ).not_live (hwf.allLive_of_envRead hr).1).elim
-                  | resBorrow he hα hβ hm hf _ hs =>
+                  | resBorrow he hα hβ hm hf hs =>
                       exact (hs.resBorrow_not_live_resLoan hwf.declsWf hla).elim
-                  | activatedResLoan he ht hd hp _ hc hi | resLoanDeadRight ht hd hp hc _ _ hi =>
+                  | activatedResLoan he ht hd hp hc hi | resLoanDeadRight ht hd hp hc hi =>
                       injection ht with h₁
                       rw [BC.LftVar.monadLift_inj] at h₁
                       subst h₁
@@ -646,7 +647,7 @@ private theorem shared_access_preparation_fuel_supported
             · obtain ⟨α, initial, rfl⟩ := hml
               have hd := hsub.live_reserved_mutLoan_dead hlive hwf.declsWf
               have hn : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α initial) initial :=
-                .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+                .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)
               have hvinner := hview.trans hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hn
               obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
                 shared_access_preparation_fuel_supported hFuel hinv hr hvinner
@@ -655,7 +656,7 @@ private theorem shared_access_preparation_fuel_supported
                   hwholeAccess hT hc hp hwrite
               refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
                 .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
-                .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+                .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
                 fun Ξ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Ξ h.unfoldStep.2⟩), ?_, hctor.mutLoan_of_dead hd hl₀⟩
               intro Ξ h
               simp only [BCValueAllFrozenDeep] at h ⊢
@@ -748,7 +749,7 @@ private theorem shared_access_preparation_fuel_supported
               simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
             have hviewInner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hdead (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hdead (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hviewInner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hinner
@@ -756,7 +757,7 @@ private theorem shared_access_preparation_fuel_supported
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
               .mutLoan rfl rfl (.refl rfl) hb,
-              .mutLoanDeadLeft rfl rfl hdead ht,
+              .mutLoanDeadLeft rfl rfl (by decide) hdead ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hdead hl₀⟩
             intro Γ' h
@@ -890,12 +891,12 @@ private theorem shared_access_preparation_fuel_supported
                 subst hfe
                 obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
                 simp_all only [reduceCtorEq]
-            | resBorrow hv hle hge hm hc _ hs =>
+            | resBorrow hv hle hge hm hc hs =>
                 subst v
                 exact (not_dead_of_live_le
                   (hwf.allLive_of_envRead hr).1 hle
                   (by simpa only [BC.LftVar.toFree?_monadLift] using (hs.constructor_resBorrow_dead hl₀ trivial))).elim
-            | resLoan hv hge hle hc _ hs hm hb =>
+            | resLoan hv hge hle hc hs hm hb =>
                 subst v
                 exact (not_dead_of_live_le
                   (hwf.allLive_of_envRead hr).2.2.1 hle
@@ -910,14 +911,14 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨hd, hs⟩ := hsub.mutLoan_box_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvinner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
                 (.derefBox rfl rfl rfl hacc) hT hc hp (.derefBox rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
-              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
             intro Γ' h
@@ -991,7 +992,7 @@ private theorem shared_access_preparation_fuel_supported
             | none => exact (hge.not_le_none (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
             | some a =>
                 cases hview with
-                | mutBorrow hv ht hle hpromise hpw hchild =>
+                | mutBorrow hv ht hle hpromise hchild =>
                     subst v
                     simp only [BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_inj] at ht
                     obtain ⟨rfl, rfl, rfl⟩ := ht
@@ -1012,9 +1013,9 @@ private theorem shared_access_preparation_fuel_supported
                           (.mutBorrow (some a) promise η) :=
                       .mutBorrow hctor
                     refine ⟨Ω₁, _, .mutBorrow (some a) promise η, hprep, hrroot,
-                      .mutBorrow rfl rfl hle hpromise hpw hv₁,
-                      .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hpw hb.of_empty_alpha,
-                      .mutBorrow rfl rfl hge hpromiseInv hσpw ht.of_empty_alpha,
+                      .mutBorrow rfl rfl hle hpromise hv₁,
+                      .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.of_empty_alpha,
+                      .mutBorrow rfl rfl hge hpromiseInv ht.of_empty_alpha,
                       fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hv Γ' h.unfoldStep.2.2⟩), ?_, hctor'⟩
                     intro Γ' h
                     simp only [BCValueAllFrozenDeep] at h ⊢
@@ -1067,10 +1068,10 @@ private theorem shared_access_preparation_fuel_supported
                       Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
                         himage hl₀ hprep hr₁ hv₁ hctor
                     exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
-                | cyclicMutBorrow hv ht hge hc _ hs =>
+                | cyclicMutBorrow hv ht hge hc hs =>
                     subst v
                     exact hp.not_cyclicMutBorrow_adt.elim
-                | cyclicResBorrow hv ht hborrowLife hm hfutureCompat hfw hs =>
+                | cyclicResBorrow hv ht hborrowLife hm hfutureCompat hs =>
                     subst v
                     simp only [BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_inj] at ht
                     obtain ⟨rfl, rfl, rfl⟩ := ht
@@ -1097,14 +1098,14 @@ private theorem shared_access_preparation_fuel_supported
                       hprep.finish_reserved_current hinv hr hloan hbase hl₀.unfoldStep.2.2
                         hr₁ hv₁ hctor
                     refine ⟨Ω₂, _, .mutBorrow (some a) promise η, hprep₂, hr₂,
-                      .cyclicResBorrow rfl rfl hborrowLife List.mem_cons_self hfutureCompat hfw hbase₂,
-                      .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hpwF hb.of_empty_alpha,
-                      .mutBorrow rfl rfl hge hpromiseInv hσpw htarget.of_empty_alpha,
+                      .cyclicResBorrow rfl rfl hborrowLife List.mem_cons_self hfutureCompat hbase₂,
+                      .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.of_empty_alpha,
+                      .mutBorrow rfl rfl hge hpromiseInv htarget.of_empty_alpha,
                       fun Ξ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hv Ξ h.unfoldStep.2.2⟩), ?_, .mutBorrow hctor⟩
                     intro Ξ h
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, h.2.1, hf Ξ h.2.2⟩
-                | deadMutBorrow hv ht hge hc _ hs =>
+                | deadMutBorrow hv ht hge hc hs =>
                     subst v
                     simp only [BC.Value.mutBorrow.injEq, BC.LftVar.monadLift_inj] at ht
                     obtain ⟨rfl, rfl, rfl⟩ := ht
@@ -1131,12 +1132,12 @@ private theorem shared_access_preparation_fuel_supported
                     subst hfe
                     obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
                     simp_all only [reduceCtorEq]
-                | resBorrow hv hle hge hm hc _ hs =>
+                | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (not_dead_of_live_le
                       (hwf.allLive_of_envRead hr).1 hle
                       (by simpa only [BC.LftVar.toFree?_monadLift] using (hs.constructor_resBorrow_dead hl₀ trivial))).elim
-                | resLoan hv hge hle hc _ hs hm hb =>
+                | resLoan hv hge hle hc hs hm hb =>
                     subst v
                     exact (not_dead_of_live_le
                       (hwf.allLive_of_envRead hr).2.2.1 hle
@@ -1152,7 +1153,7 @@ private theorem shared_access_preparation_fuel_supported
               (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvinner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
@@ -1160,7 +1161,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.derefMutBorrow (α := some _) rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
-              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
             intro Γ' h
@@ -1185,7 +1186,6 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl hσc
                 (.mutBorrow rfl rfl hge hc'
-                  (BC.Value.WellFormed.mutBorrow_iff.mp (hsub.wf_fwd hwf.declsWf hwF)).2.1
                       hs.of_empty_alpha)
                 (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hp
                 (.derefMutBorrow (α := some _) rfl rfl rfl hwrite₁)
@@ -1210,7 +1210,6 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl hσc
                 (.mutBorrow rfl rfl hge hc'
-                  (BC.Value.WellFormed.mutBorrow_iff.mp (hsub.wf_fwd hwf.declsWf hwF)).2.1
                       hs.of_empty_alpha)
                 (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hp
                 (.derefMutBorrow (α := some _) rfl rfl rfl hwrite₁)
@@ -1410,12 +1409,12 @@ private theorem shared_access_preparation_fuel_supported
                     subst hfe
                     obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
                     simp_all only [reduceCtorEq]
-                | resBorrow hv hle hge hm hc _ hs =>
+                | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (not_dead_of_live_le
                       (hwf.allLive_of_envRead hr).1 hle
                       (by simpa only [BC.LftVar.toFree?_monadLift] using (hs.constructor_resBorrow_dead hl₀ trivial))).elim
-                | resLoan hv hge hle hc _ hs hm hb =>
+                | resLoan hv hge hle hc hs hm hb =>
                     subst v
                     exact (not_dead_of_live_le
                       (hwf.allLive_of_envRead hr).2.2.1 hle
@@ -1431,7 +1430,7 @@ private theorem shared_access_preparation_fuel_supported
               (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvinner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
@@ -1439,7 +1438,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.derefShrBorrow (α := some _) rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
-              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
             intro Γ' h
@@ -1503,7 +1502,7 @@ private theorem shared_access_preparation_fuel_supported
         obtain ⟨σ₁, rfl, hwrite₁⟩ := BC.Write.mutLoan_output hwrite
         have hD := hinv.core.wellFormedAndLive.declsWf
         have hsub₁ := BC.SubtypeM.transRule hsub
-          (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+          (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
         obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
           shared_access_preparation_fuel_supported hFuel hinv hr hview hw hl₀ hl.unfoldStep.2 hσc.2
             hsub₁ hacc hT hc hp hwrite₁
@@ -1644,12 +1643,12 @@ private theorem shared_access_preparation_fuel_supported
                 subst hfe
                 obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
                 simp_all only [reduceCtorEq]
-            | resBorrow hv hle hge hm hc _ hs =>
+            | resBorrow hv hle hge hm hc hs =>
                 subst v
                 exact (not_dead_of_live_le
                   (hwf.allLive_of_envRead hr).1 hle
                   (by simpa only [BC.LftVar.toFree?_monadLift] using (hs.constructor_resBorrow_dead hl₀ trivial))).elim
-            | resLoan hv hge hle hc _ hs hm hb =>
+            | resLoan hv hge hle hc hs hm hb =>
                 subst v
                 exact (not_dead_of_live_le
                   (hwf.allLive_of_envRead hr).2.2.1 hle
@@ -1664,7 +1663,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨hd, hs⟩ := hsub.mutLoan_tuple_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvinner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
@@ -1672,7 +1671,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.fieldTuple rfl hget rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self Γ α)),
-              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
             intro Γ' h
@@ -1766,10 +1765,10 @@ private theorem shared_access_preparation_fuel_supported
           have hiInitial : i < initialFields.length := by omega
           have hwhole := hvcons
           cases hvcons with
-          | cons hv ht hlenτ hh _ hlenV hcomponents =>
+          | cons hv ht hlenτ hh hlenV hcomponents =>
               subst v
               cases ht
-              rename_i flag αv τv values _
+              rename_i flag αv τv values
               have hiValue : i < values.length := by omega
               have hrchild := hr.append
                 (Read.fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl))
@@ -1798,10 +1797,8 @@ private theorem shared_access_preparation_fuel_supported
               have htarget : BC.SharedSubtype D Δ.toBC Γ
                   (.cons rootT rootN υs (initialFields.set i η))
                   (.cons rootT rootN currentτs (currentFields.set i σ₁)) :=
-                .cons rfl rfl hlenArgs hhead
-                  (fun j hj => (BC.Value.WellFormed.cons_iff.mp (hsub.wf_fwd hwf.declsWf hwF)).1 _
-                    (List.getElem_mem hj))
-                  (by simpa using hlen) (BC.SharedSubtype.set_pair hlen hfields ht)
+                .cons rfl rfl hlenArgs hhead (by simpa using hlen) (BC.SharedSubtype.set_pair hlen
+                    hfields ht)
               have hctor' := hctorBase.trans (hctor.cons_set hiInitial)
               exact ⟨Ω₁, root, _, hprep, hrroot, hvroot,
                 hctor'.sharedSubtypeRec hwf.declsWf hwF, htarget,
@@ -1879,12 +1876,12 @@ private theorem shared_access_preparation_fuel_supported
               subst hfe
               obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
               simp_all only [reduceCtorEq]
-          | resBorrow hv hle hge hm hc _ hs =>
+          | resBorrow hv hle hge hm hc hs =>
               subst v
               exact (not_dead_of_live_le
                 (hwf.allLive_of_envRead hr).1 hle
                 (by simpa only [BC.LftVar.toFree?_monadLift] using (hs.constructor_resBorrow_dead (hvalid Γ hl₀) trivial))).elim
-          | resLoan hv hge hle hc _ hs hm hb =>
+          | resLoan hv hge hle hc hs hm hb =>
               subst v
               exact (not_dead_of_live_le
                 (hwf.allLive_of_envRead hr).2.2.1 hle
@@ -1913,14 +1910,10 @@ private theorem shared_access_preparation_fuel_supported
             have hidx : 0 < U_d.constructors.length := by omega
             obtain ⟨⟨Ud, hUd, hα, _⟩, _⟩ := BC.Value.WellFormedV.adt_iff.mp hw
             cases hUd.unique hd
-            obtain ⟨⟨Ud', hUd', -, -, hcallU⟩, hυsW, -⟩ := BC.Value.WellFormed.adt_iff.mp hwF
-            cases hUd'.unique hd
             have hexpand : BC.SharedSubtype D Δ.toBC Γ (.adt U (βs.map BC.LftVar.ofOpt) υs)
                 (.cons U 0 υs (U_d.fieldTypes 0 βs υs)) :=
               .adtStruct rfl rfl hd (by simpa only [List.length_map] using hα.symm) hn rfl
-                (fun j hj => .refl rfl) hcallU
-                (fun j hj => hυsW _ (List.getElem_mem hj)) (fun j hj => hυsW _ (List.getElem_mem hj))
-                rfl rfl (fun j hj => .refl rfl)
+                (fun j hj => .refl rfl) rfl rfl (fun j hj => .refl rfl)
             have hvcons := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hexpand
             obtain ⟨hb, ht, hlift⟩ :=
@@ -1937,7 +1930,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨hd, hs⟩ := hsub.mutLoan_cons_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview
-              (BC.SubtypeM.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+              (BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl))
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
               shared_access_preparation_fuel_supported hFuel hinv hr hvinner
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
@@ -1945,7 +1938,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.fieldCons rfl hget rfl rfl hwrite₁)
             refine ⟨Ω₁, w, _, hprep, hr₁,
               .mutLoanRight rfl (hv₁.mono (BC.Ctx.Le.kill_self _ _)),
-              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
+              .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl (by decide) hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
             intro Γ' h
@@ -1980,10 +1973,10 @@ private theorem shared_access_preparation_fuel_supported
             have hn : BC.SharedSubtype D Δ.toBC Γ (.resLoan α promise current β future) future :=
               .transRule
                 (.resLoan rfl rfl (.deadLe .empty) (.refl rfl)
-                  (.refl rfl) (BC.Value.WellFormed.resLoan_iff.mp hwF).2.2.1 (.refl rfl) (.refl rfl))
+                  (.refl rfl) (.refl rfl) (.refl rfl))
                 (.transRule (.sharedResLoanActivate rfl rfl rfl .empty hwparts.1
                   (hwparts.1.symm.trans hwparts.2.1))
-                  (.mutLoanDeadLeft rfl rfl
+                  (.mutLoanDeadLeft rfl rfl (by decide)
                     (by simpa only [BC.LftVar.toFree?_monadLift] using hd) (.refl rfl)))
             have hs := hsub.resLoan_cons_future hwf.declsWf hwF
             have hvb := SharedSubtypeVT.trans hwf.declsWf

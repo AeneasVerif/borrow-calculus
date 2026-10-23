@@ -90,10 +90,6 @@ The types specific to our system:
 - #tfnptr($n$, $C$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
   output type $tau$, binding $n$ lifetimes subject to the constraints $C$
   (@sec-bound-lifetimes).
-  Function pointers are subject
-  to constraints: because ending a lifetime makes us loose information about the types,
-  they can not manipulate arbitrary BC type, and can only be called when their type is _callable_ (@sec-callable)
-  (note that callable subsumes all the types expressible in safe Rust today).
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
 identifier that we mark as #lfrozen(lstatic) in the lifetime context for the duration of

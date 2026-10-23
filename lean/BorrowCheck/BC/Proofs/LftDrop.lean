@@ -3,9 +3,7 @@
 
   `Value.LftDrop P τ τ'` holds when `τ'` is `τ` with some of its lifetimes
   replaced by `∅`, the kept free lifetimes satisfying `P`; layout annotations
-  and function-pointer constraints are unconstrained. Callability, which reads
-  `∅` as live, survives dropping lifetimes when the kept ones are live in the
-  target context (`Value.Callable.ofLftDrop`). Instantiated signatures drop
+  and function-pointer constraints are unconstrained. Instantiated signatures drop
   their lifetimes with their arguments (`FunDecl.sig_lftDrop`), and so does any
   lifetime map that sends lifetimes to themselves or to `∅`
   (`Value.lftDrop_mapOptNoLayout`).
@@ -299,132 +297,6 @@ theorem Value.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ
         exact ih i (by simpa using hi) (by simpa using hi') (k + 1)) (ihτ (k + 1))
   | symbolic => intro k; simp only [Value.closeLft]; exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Value.closeLft]; exact .ifThenElse (ih₀ k) (ih₁ k)
-
-/-! ### Callability survives dropping lifetimes -/
-
-private theorem LftVar.Drop.ofOpt {P : Lifetime → Prop} {a : Option Lifetime}
-    {y : Option LftVar} (h : LftVar.Drop P (LftVar.ofOpt a) y) :
-    ∃ b, y = LftVar.ofOpt b := by
-  rcases h with rfl | ⟨rfl, -⟩
-  · exact ⟨none, rfl⟩
-  · exact ⟨a, rfl⟩
-
-private theorem LftVar.Drop.ofOpt' {P : Lifetime → Prop} {a : Option Lifetime}
-    {y : Option LftVar} (h : LftVar.Drop P (a : Option LftVar) y) :
-    ∃ b : Option Lifetime, y = (b : Option LftVar) := by
-  rcases a with _ | a
-  · rcases h with rfl | ⟨rfl, -⟩
-    · exact ⟨none, rfl⟩
-    · exact ⟨none, rfl⟩
-  · rcases h with rfl | ⟨rfl, -⟩
-    · exact ⟨none, rfl⟩
-    · exact ⟨some a, rfl⟩
-
-/-- **Callability survives dropping lifetimes to `∅`**: the structure of the
-    target is that of the callable source. -/
-theorem Value.Callable.ofLftDrop {D : DeclCtx} {Δ : TyVarCtx} :
-    ∀ (τ : Value) {P : Lifetime → Prop} {τ' : Value}, τ.Callable D Δ → Value.LftDrop P τ τ' →
-      τ'.Callable D Δ := by
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro l P τ' _ hd; cases hd; exact .lit rfl
-  case var =>
-    intro a P τ' hc hd
-    cases hd
-    cases hc with
-    | var he hv => exact .var he hv
-    | _ => cases ‹_ = _›
-  case tuple =>
-    intro τs ih P τ' hc hd
-    cases hd with
-    | tuple hlen h =>
-        cases hc with
-        | tuple he hcs =>
-            cases he
-            exact .tuple rfl (fun i hi => ih _ (List.getElem_mem (by omega))
-              (hcs i (by omega)) (h i (by omega) hi))
-        | _ => cases ‹_ = _›
-  case mutBorrow =>
-    intro α τ_p τ_c ihp ihc P τ' hc hd
-    cases hc with
-    | mutBorrow he hp hcc =>
-        cases he
-        cases hd with
-        | mutBorrow hα' hdp hdc =>
-            obtain ⟨b, rfl⟩ := hα'.ofOpt'
-            exact .mutBorrow rfl (ihp hp hdp) (ihc hcc hdc)
-    | _ => cases ‹_ = _›
-  case shrBorrow =>
-    intro α τ ih P τ' hc hd
-    cases hc with
-    | shrBorrow he hcc =>
-        cases he
-        cases hd with
-        | shrBorrow hα' hd' =>
-            obtain ⟨b, rfl⟩ := hα'.ofOpt'
-            exact .shrBorrow rfl (ih hcc hd')
-    | _ => cases ‹_ = _›
-  case mutLoan => intro α τ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case shrLoan => intro α τ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case resLoan => intro α τ_p τ_c β τ_f _ _ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case resBorrow => intro α τ_p β τ_f _ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case bot => intro τ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case symbolic => intro s l P τ' hc _; cases hc <;> cases ‹_ = _›
-  case ifThenElse => intro s τ₀ τ₁ _ _ P τ' hc _; cases hc <;> cases ‹_ = _›
-  case box =>
-    intro τ ih P τ' hc hd
-    cases hc with
-    | box he hcc =>
-        cases he
-        cases hd with
-        | box hd' => exact .box rfl (ih hcc hd')
-    | _ => cases ‹_ = _›
-  case adt =>
-    intro T αs τs ih P τ' hc hd
-    cases hc with
-    | @adt _ _ T_d αs₀ _ he hdecl hcl hτs =>
-        cases he
-        cases hd with
-        | adt hlenα hα hlen h =>
-            rename_i αs' τs'
-            have hlenα' : αs₀.length = αs'.length := by simpa using hlenα
-            have hαs' : ∀ i (hi : i < αs'.length), ∃ b, αs'[i] = LftVar.ofOpt b := by
-              intro i hi
-              have := hα i (by simp; omega) hi
-              simp only [List.getElem_map] at this
-              exact this.ofOpt
-            choose g hg using hαs'
-            have heq : αs' = (List.ofFn (fun i : Fin αs'.length => g i i.2)).map LftVar.ofOpt := by
-              apply List.ext_getElem (by simp)
-              intro i h₁ h₂
-              simp only [List.getElem_map, List.getElem_ofFn]
-              exact hg i h₁
-            rw [heq]
-            exact .adt rfl hdecl hcl
-              (fun j hj => ih _ (List.getElem_mem (by omega)) (hτs j (by omega))
-                (h j (by omega) hj))
-    | _ => cases ‹_ = _›
-  case cons =>
-    intro T n τs υs _ ihυ P τ' hc hd
-    cases hc with
-    | cons he hυs =>
-        cases he
-        cases hd with
-        | cons hlen h =>
-            exact .cons rfl (fun k hk => ihυ _ (List.getElem_mem (by omega))
-              (hυs k (by omega)) (h k (by omega) hk))
-    | _ => cases ‹_ = _›
-  case fnPtr =>
-    intro n C τs τ _ _ ihop P τ' hc hd
-    cases hd with
-    | @fnPtr _ _ C' _ τs' _ τ'' hlen h hτ =>
-        obtain ⟨βs, hfr⟩ := Fresh.exists ((Value.fnPtr n C τs τ).allLifetimes ∪
-          (Value.fnPtr n C' τs' τ'').allLifetimes) n
-        obtain ⟨hτs, hτb⟩ := hc.fnPtr_forall (hfr.mono Finset.subset_union_left)
-        exact .fnPtr rfl (hfr.mono Finset.subset_union_right)
-          (fun k hk => (ihop 0 (βs.map some)).1 _ (List.getElem_mem (by omega))
-            (hτs _ (List.getElem_mem (by omega))) ((h k (by omega) hk).openLft 0))
-          ((ihop 0 (βs.map some)).2 hτb (hτ.openLft 0))
 
 /-! ### Instantiation and signatures -/
 

@@ -74,11 +74,11 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
         (BC.Value.ClosedIn.toLCv hw.2.2.2.1.closed) hβl hbaseOld
         (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)
       exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-        (.mutLoanDeadLeft rfl rfl .empty hbase)
+        (.mutLoanDeadLeft rfl rfl (by decide) .empty hbase)
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
       subst v
       exact (((hs.mutLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.1).elim
-  | resLoan he hge hle hc _ hi hm hs =>
+  | resLoan he hge hle hc hi hm hs =>
       subst v
       exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht

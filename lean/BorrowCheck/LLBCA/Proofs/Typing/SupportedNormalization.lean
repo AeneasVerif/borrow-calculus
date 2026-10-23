@@ -43,7 +43,7 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
   | cyclicResBorrow =>
       exact ⟨BC.Value.WellFormedL.toLayout h.toBC h.toBC_closed, h.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
   | adt =>
-      obtain ⟨T_d, hd, hs, hα, hτ, -, hrest⟩ := h.1
+      obtain ⟨T_d, hd, hs, hα, hτ, hrest⟩ := h.1
       exact ⟨⟨T_d, hd, hs, hα, hτ, hrest⟩, (fun _x _hx => (h.2.2 _x _hx)),
         Values.WeakWellFormed.bcWellFormed h.2.1⟩
   | bot inner τ =>
@@ -108,13 +108,13 @@ theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
 
 private theorem bc_end_self {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFormed)
     {Ξ : BC.LftCtx} {τ : BC.Value}
-    (h : BC.Value.AllValidLifetimes Ξ τ) (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Δb Ξ τ :=
+    (h : BC.Value.AllValidLifetimes Ξ τ) (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Ξ τ :=
   BC.Value.EndLifetimes.refl_of_noLifetime hD (BC.Value.AllValidLifetimes.noLifetimeFor h) hw
 
 mutual
 theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) :
-    v.EndLifetimes D Δ Ξ v := by
+    v.EndLifetimes D Ξ v := by
   cases v with
   | ifThenElse s b v τ_i_0 τ =>
       exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.1 hl.1)
@@ -210,8 +210,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           have he := hw.1.choose_spec.2.1.mp rfl
           subst αs
           have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl
-          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun j hj => hw.2.2 _ (List.getElem_mem hj))
-            rfl (fun i hi => hs.get hi hi)
+          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl (fun i hi => hs.get hi hi)
       | false =>
           cases αs with
           | none =>
@@ -234,15 +233,15 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 (fun i hi => hs.get hi hi)
   | bot inner τ =>
       cases inner with
-      | none => exact .botNone rfl rfl (.refl rfl) hw
+      | none => exact .botNone rfl rfl (.refl rfl)
       | some v =>
-          exact .botSome rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl) (.refl rfl) hw.2.2
+          exact .botSome rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl) (.refl rfl)
 termination_by sizeOf v
 
 theorem Values.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {vs : List Value} (hD : D.WellFormed) (hw : Values.WeakWellFormed D Δ vs)
     (hl : Values.AllValidLifetimes Ξ vs) :
-    List.Forall₂ (Value.EndLifetimes D Δ Ξ) vs vs := by
+    List.Forall₂ (Value.EndLifetimes D Ξ) vs vs := by
   cases vs with
   | nil => exact .nil
   | cons v vs =>

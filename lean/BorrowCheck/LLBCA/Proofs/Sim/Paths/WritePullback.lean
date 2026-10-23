@@ -94,7 +94,7 @@ theorem Write.same_path_shared
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hw
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp (ih hwc hw' hs).of_empty_alpha
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hwc hw' hs).of_empty_alpha
   | derefShrBorrow hv hP hout hw ih =>
       subst hv
       subst hP
@@ -117,7 +117,7 @@ theorem Write.same_path_shared
       subst hv; subst hP; subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hw
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ih hwc hw'
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ih hwc hw'
           hs).of_empty_alpha (.refl rfl)
   | fieldTuple hv hi hP hout hw ih =>
       subst hv
@@ -138,7 +138,7 @@ theorem Write.same_path_shared
       subst old
       obtain ⟨hwτ, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hw
       have hs' := ih (hwυ _ (List.mem_of_getElem? hi)) hw' hs
-      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (fun j hj => hwτ _ (List.getElem_mem hj))
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
         (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
 
@@ -171,14 +171,13 @@ theorem WriteRelated.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current promise promise' : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
     (hle : LftGe Γ α β) (hc : SharedSubtype D Δ Γ promise' promise)
-    (hwp : promise'.WellFormed D Δ)
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.mutBorrow α promise source) (.deref :: Pi)
       (.mutBorrow β promise' current) (.deref :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
-  exact .mutBorrow rfl rfl hle hc hwp (h hwInner hwInner' hs).of_empty_alpha
+  exact .mutBorrow rfl rfl hle hc (h hwInner hwInner' hs).of_empty_alpha
 
 theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
@@ -196,14 +195,14 @@ theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current p p' f f' : Value} {α α' β β' : Option Lifetime}
     {Pi Pi' : PathElems}
     (ha : LftGe Γ α α') (hb : LftLe Γ β β')
-    (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f') (hwp : p'.WellFormed D Δ)
+    (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f')
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.resLoan α p source β f) (.loan :: Pi)
       (.resLoan α' p' current β' f') (.loan :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hi⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hi'⟩ := hw'.cons_inv
-  exact .sharedResLoan rfl rfl rfl ha hb hp hwp (h hi hi' hs).of_empty_alpha hf
+  exact .sharedResLoan rfl rfl rfl ha hb hp (h hi hi' hs).of_empty_alpha hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -211,7 +210,7 @@ theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     WriteRelated D Δ Γ (.mutLoan α source) (.loan :: Pi) current Pi' := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
-  exact .mutLoanDeadLeft rfl rfl hd (h hwInner hw' hs)
+  exact .mutLoanDeadLeft rfl rfl (by decide) hd (h hwInner hw' hs)
 
 theorem WriteRelated.source_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -263,7 +262,6 @@ theorem WriteRelated.replace_cons
     {e : Value} {Pi Pi' : PathElems}
     (hlenτ : τs.length = σs.length)
     (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
-    (hwσ : ∀ σ ∈ σs, σ.WellFormed D Δ)
     (hlen : vs.length = ws.length) (hi : i < vs.length)
     (hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j])
     (h : WriteRelated D Δ Γ e Pi (ws[i]'(by omega)) Pi') :
@@ -279,7 +277,7 @@ theorem WriteRelated.replace_cons
   rw [← heq'] at hwInner'
   have hinner := h hwInner hwInner' hs
   simp only [List.set_set]
-  exact .cons rfl rfl hlenτ hcompat (fun j hj => hwσ _ (List.getElem_mem hj))
+  exact .cons rfl rfl hlenτ hcompat
     (by simpa using hlen)
     (SharedSubtype.set_pair hlen hfields hinner)
 

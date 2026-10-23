@@ -22,7 +22,7 @@ module
 
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.Substitution
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 
 @[expose] public section
 
@@ -352,22 +352,15 @@ theorem Value.wellFormed_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ :
     (τ.mapOptLifetimes g).WellFormed D Δ :=
   Value.WellFormed.iff_closed_L.mpr
     ⟨Value.LC_mapOptLifetimes g τ hw.closed,
-      (Value.WellFormedL.mapOptLifetimes_iff hD τ g hw.closed).mpr hw.toL, hw.toCS.mapOpt _ g⟩
+      (Value.WellFormedL.mapOptLifetimes_iff hD τ g hw.closed).mpr hw.toL⟩
 
 /-- Lifetime maps outside the layout annotations preserve well-formedness. -/
 theorem Value.wellFormed_mapOptLifetimesNoLayout {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} (g : Option Lifetime → Option Lifetime) {τ : Value}
     (hw : τ.WellFormed D Δ) : (τ.mapOptLifetimesNoLayout g).WellFormed D Δ := by
-  refine Value.WellFormed.iff_closed_L.mpr
+  exact Value.WellFormed.iff_closed_L.mpr
     ⟨Value.LC_mapOptLifetimesNoLayout g τ hw.closed,
-      (Value.WellFormedL.mapOptLifetimesNoLayout_iff hD g τ).mpr hw.toL, ?_⟩
-  -- the `callable` part only depends on the lifetime-erased type, which the map keeps
-  apply Value.WellFormedCS.of_mapOpt _ (fun _ => none)
-  have he := Value.mapOptLifetimesNoLayout_mapOpt (g₁ := g) (g₂ := fun α => α)
-    (h := fun _ => none) (fun _ => rfl) τ
-  rw [Value.mapOptLifetimesNoLayout_id] at he
-  rw [← he]
-  exact hw.toCS.mapOpt _ _
+      (Value.WellFormedL.mapOptLifetimesNoLayout_iff hD g τ).mpr hw.toL⟩
 
 /-- Moveability only depends on which lifetimes outside the layout annotations
     are `∅`: two lifetime images of `τ` agreeing on that are equally
@@ -544,7 +537,6 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   have hok : SubstOk D Δ Δ (lftDecl F) αs [] Ξ Γ :=
     ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa, by simp [lftDecl],
       fun v hv => by simp at hv,
-      fun a hca => by rw [lftDecl_tyArg]; exact Value.Callable.var rfl hca,
       fun a ha => Or.inr ha⟩
   have hs := Forgettable.substDeclCS (T_d := lftDecl F) (αs := αs) (ρs := []) hD h Γ hok ha
   have hαs : (αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)) = αs.map LftVar.ofOpt :=

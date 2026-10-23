@@ -18,7 +18,7 @@ inductive RawRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       EnvSubtype D Δ Γ Ω Ω' →
       RawRefine D Δ Γ Ω Ω'
   | eqModComp : ∀ {Ω Ω' : Env},
-      EnvEqModComp D Δ Ω Ω' →
+      EnvEqModComp D Ω Ω' →
       RawRefine D Δ Γ Ω Ω'
   | refl : ∀ {Ω Ω' : Env},
       Ω' = Ω →

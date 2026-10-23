@@ -603,8 +603,8 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hc : target.toBC = vs[i].toBC := by
         rw [hget]
         exact hiddenWrap_toBC hinner hw
-      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hcall, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
-      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hcall, hn, fun τf hτf => ?_⟩,
+      obtain ⟨⟨T_d, hd, hcons, hαs, hτs, hn, hall⟩, hvs, hτwf⟩ := hwfRoot
+      refine ⟨⟨T_d, hd, hcons, hαs, hτs, hn, fun τf hτf => ?_⟩,
         Values.WellFormed.set hvs hi ?_, hτwf⟩
       · obtain ⟨hlen, hcompat, hfold⟩ := hall τf hτf
         refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hc' k hk hk' => ?_⟩

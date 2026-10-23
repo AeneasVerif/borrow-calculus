@@ -207,11 +207,11 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst source; subst target
     simpa only [Value.mutLoanView] using ih Q
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf _ hres Q
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf _ hseq Q
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case activatedResBorrow =>
@@ -227,8 +227,8 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     simp only [Value.mutLoanView]
   case resLoan =>
-    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' hα hβ hp _ hsub hpre hseq hd hf ht hvis ih ihf Q
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts' hv hv' hα hβ hp hsub
+      hpre hseq hd hf ht hvis ih ihf Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicResLoan =>
@@ -244,19 +244,19 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoanRight =>
-    intro Α Λ v v' α β p c f hv hd hpc hcf _ _ ht Q
+    intro Α Λ v v' α β p c f hv hd hpc hcf ht Q
     subst v'
     simp only [Value.mutLoanView]
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp _ hs ih Q
+    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp _ hc Q
+    intro Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp hc Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case deadMutBorrow =>
-    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp _ hc Q
+    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case shrBorrow =>
@@ -327,8 +327,8 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
         · have hi' : ¬ i < vs'.length := by omega
           simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
   case adt =>
-    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlents hargs _ hheader hlen hs hf ih Q
+    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' hv hv' hshape hshape' hlents hargs hheader
+      hlen hs hf ih Q
     subst v; subst v'
     cases Q with
     | nil => simp only [Value.mutLoanView]
@@ -339,15 +339,15 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
         · have hi' : ¬ i < vs'.length := by omega
           simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
   case bot =>
-    intro Α Λ v v' vc vc' τ hv hv' hs hf hc _ ih ihf Q
+    intro Α Λ v v' vc vc' τ hv hv' hs hf hc ih ihf Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case botBotEmpty =>
-    intro Α Λ v v' τ τ' hv hv' hc _ Q
+    intro Α Λ v v' τ τ' hv hv' hc Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case botBotValue =>
-    intro Α Λ v v' vc vc' τ τ' hv hv' hc _ hs hf ht ih ihf Q
+    intro Α Λ v v' vc vc' τ τ' hv hv' hc hs hf ht ih ihf Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case virtualMutLoanRight =>

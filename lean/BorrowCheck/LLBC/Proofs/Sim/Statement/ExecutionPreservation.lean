@@ -308,21 +308,20 @@ theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
-    (hc : BC.Compat D v.toBC τ) (hτ : BC.Value.WellFormed D Δ.toBC τ)
-    (hw : EnvWrite Ω π (.bot none τ) Ω') :
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=
-  EnvWrite.weak_move h hp hc hτ hw
+  EnvWrite.weak_move h hp hc hw
 
 theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
   cases he with
-  | free hsyntax hp hf hc hwb hover hw henv hout =>
+  | free hsyntax hp hf hc hover hw henv hout =>
       cases hout
       rw [henv]
       have hwhole := hs.relocate hp
-        (by simpa only [Value.toBC] using hc.symm) hwb hw
+        (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he
   | switchBranch he | switchFallback he | switchSymbolic he | «match» he

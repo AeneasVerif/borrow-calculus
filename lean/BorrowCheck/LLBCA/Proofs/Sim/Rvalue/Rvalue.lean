@@ -449,7 +449,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat D τ_p τ_c)
-    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p) (hwp : BC.Value.WellFormed D Δ.toBC τ_p)
+    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan (some α) τ_p) Ω_r') :
     RvSim D Δ Γ Ω (.mutBorrow p)
@@ -457,6 +457,10 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
+  have hcp : τ_p.Closed := (hcompat.closed_iff hwf.declsWf).mpr (access_toBC_closed hwf hacc)
+  have hwp : BC.Value.WellFormed D Δ.toBC τ_p :=
+    ((BC.Compat.wellFormedL_iff hwf.declsWf hcompat hcp).mpr
+      (access_toBC_wellFormed hwf hacc)).toWF hcp
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_c, i_l, hpl, hto, hal, hup, hmut⟩ :=
     access_toBC_mut_supported hwf hclosed hacc
@@ -475,7 +479,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p τ_p v_c
   refine ⟨Ω', target,
-    EvalRv.mutBorrow rfl hpl (by simpa only [hto] using hcompat) hwfτ hwp
+    EvalRv.mutBorrow rfl hpl (by simpa only [hto] using hcompat) hwfτ
       hβ hαβ hfresh hwrite rfl,
     ?_,
     envWrite_toBC hpl hacc hwrite hwr
@@ -507,12 +511,16 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
     (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
     (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
-    (hwp : BC.Value.WellFormed D Δ.toBC τ_p) (hwfF : BC.Value.WellFormed D Δ.toBC τ_f)
     (hwr : BC.EnvWrite Ω.toBC π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
     RvSim D Δ Γ Ω (.resBorrow p) (.resBorrow (some α) τ_p (some β) τ_f) Ω_r' := by
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwfHeld
+  have hcp : τ_p.Closed := (hpc.closed_iff hwf.declsWf).mpr (access_toBC_closed hwf hacc)
+  have hwp : BC.Value.WellFormed D Δ.toBC τ_p :=
+    ((BC.Compat.wellFormedL_iff hwf.declsWf hpc hcp).mpr
+      (access_toBC_wellFormed hwf hacc)).toWF hcp
+  have hwfF : BC.Value.WellFormed D Δ.toBC τ_f := hpf.wf_fwd hwf.declsWf hwp
   obtain ⟨i, Pi⟩ := π
   obtain ⟨current, i_l, hpl, hto, hal, hup, hmut⟩ :=
     access_toBC_mut_supported hwf hclosed hacc
@@ -548,7 +556,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       hloanWf htargetWf hloanLive htargetLive hfreshSet
       (BC.PathElems.bot_not_mem_toLLBCA Pi) (hup root hlook)
   have heval : EvalRv D Δ Γ Ω (.resBorrow p) target Ω' :=
-    .resBorrow rfl hpl hfresh hα hβ hab hpc' hpf halp half hwp hwfF hwrite rfl
+    .resBorrow rfl hpl hfresh hα hβ hab hpc' hpf halp half hwrite rfl
   have hloanClosed : loan.ClosedCycles :=
     Value.ClosedCycles.resLoan (hpl.closedCycles hclosed)
   have hclosed' := hclosed.envWrite hwrite hloanClosed (hpl.cycleFreePath hclosed)
@@ -870,7 +878,7 @@ theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut τ_c π)
     (hcompat : BC.Compat D τ_p τ_c)
-    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p) (hwpF : BC.Value.WellFormed D Δ.toBC τ_p)
+    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π (.mutLoan (some α) τ_p) Ω_r') :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.mutBorrow p) v Ω' ∧
@@ -890,7 +898,7 @@ theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ_p).mpr hwfτ
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvMutBorrow_sim hinv ha₀
     (hcompat.substSymbolsRec hwp hwc hwfτ.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv
-      η.symm) hl₀ (hwpF.substSymbols η.symm) hβ hαβ hwr₀
+      η.symm) hl₀ hβ hαβ hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
@@ -904,7 +912,6 @@ theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
     (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
     (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
-    (hwpF : BC.Value.WellFormed D Δ.toBC τ_p) (hwfF : BC.Value.WellFormed D Δ.toBC τ_f)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π
       (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.resBorrow p) v Ω' ∧
@@ -927,8 +934,7 @@ theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hpc.substSymbolsRec hwp hwc halp.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv η.symm)
     (hpf.substSymbolsRec hwp hwf halp.toLCv half.toLCv η.symm)
     ((allValidLifetimes_substSymbols η.symm Γ τ_p).mpr halp)
-    ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half)
-    (hwpF.substSymbols η.symm) (hwfF.substSymbols η.symm) hwr₀
+    ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half) hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
@@ -1236,9 +1242,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
       τ_j.isMoveable D Δ.toBC)
     (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
-      BC.Forgettable D Δ.toBC Γ' ∅ false τ_j)
-    (hcall : ∀ τ_j ∈ τs, τ_j.Callable D Δ.toBC)
-    (hcallsig : τ_fn.Callable D Δ.toBC) :
+      BC.Forgettable D Δ.toBC Γ' ∅ false τ_j) :
     (Value.fnPtr f τs τ_fn τ_fn).WellFormed D Δ Γ ∅ ∧
       Value.AllValidLifetimes Γ (.fnPtr f τs τ_fn τ_fn) := by
   have hfdecl := hD.2 f f_d hf
@@ -1256,7 +1260,6 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     exact (hκ κ₀ hκ₀).liveOpt
   have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs
     (BC.LftVar.openFreeList (βs.map some) κs) hlτ hτw
-    hcall (hsigeq ▸ hcallsig)
   have hvsig := BC.FunDecl.sig_allValid hD hf hβ hκ' hτv hτc
   rw [← hsigeq] at hwsig hvsig
   have hβsig : ∀ β ∈ βs, β ∉ τ_fn.allLifetimes := fun β hb => by
@@ -1288,8 +1291,8 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
         · exact Finset.mem_union_right _ hx,
       by simp [BC.LftVar.openFreeList, hlκ], hsigeq ▸ .refl rfl,
-      hsigeq ▸ hcallsig, hsigeq ▸ hvsig⟩,
-    hwsig, hτw, hτsym, hτv, hmove, fun j τ_j hj hc => ?_, hcall,
+      hsigeq ▸ hvsig⟩,
+    hwsig, hτw, hτsym, hτv, hmove, fun j τ_j hj hc => ?_,
     fun γ hγ j τ_j hj => ?_, .refl rfl, hwsig, ⟨n, C, τs', τ', hshape⟩⟩,
     ⟨hτv, hvsig, hvsig⟩⟩
   · -- the forget clause, at the opening lifetimes of `Rv-FnPtr`
@@ -1342,7 +1345,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     refine ⟨βs₁, BC.Value.replaceDead
         (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)) γ τ_j,
       hfr₁.mono fun x hx => ?_, rfl, BC.Value.wellFormed_mapOptLifetimes hD _ (hτw τ_j hτj),
-      fun hm => isMoveable_mapOpt_of_callable _ (hcall τ_j hτj) (hmove j τ_j hj hm),
+      fun hm => isMoveable_mapOpt_of_allLive (hτl τ_j hτj) (hmove j τ_j hj hm) _,
       fun hc => ?_⟩
     · rcases Finset.mem_union.mp hx with hx | hx
       · simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
@@ -1353,8 +1356,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     have hF₁ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
     rw [hE, BC.Value.substLifetimes_eq_self
       (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁
-    have hF₂ := BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj)
-      (hτw τ_j hτj).toCS hF₁
+    have hF₂ := BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj) hF₁
     rw [← BC.Value.mapOptLifetimes_id τ_j] at hF₂
     -- the type argument is its own `replace_dead` instance outside the layout annotations
     refine forgettable_mapOpt_agree hD (hτw τ_j hτj) (fun x hx => ?_)
@@ -1384,8 +1386,6 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
       τ_j.isMoveable D Δ.toBC)
     (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ' ∅ false τ_j)
-    (hcall : ∀ τ_j ∈ τs, τ_j.Callable D Δ.toBC)
-    (hcallsig : τ_fn.Callable D Δ.toBC) (hsiglive : BC.Value.AllLiveLifetimes Γ τ_fn)
     (hsigSymb : τ_fn.substSymbols ν = τ_fn) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.fnPtr f n κs τs) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
@@ -1395,7 +1395,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
   have hwf₀ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwf
   obtain ⟨hwt, hal⟩ := Value.WellFormed.of_rvFnPtr hwf₀.declsWf hf hlκ hlτ hfresh hsig hshape
-    hκ hΓ' hτl hτw hτsym hmove hforget hcall hcallsig
+    hκ hΓ' hτl hτw hτsym hmove hforget
   have leaf : ∀ {Q r}, Read (Value.fnPtr f τs τ_fn τ_fn) Q r → r = .fnPtr f τs τ_fn τ_fn := by
     intro Q r hr
     cases Q with
@@ -1416,7 +1416,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
     rw [leaf hread]
     simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
   refine ⟨Ω, _, EvalRv.fnPtr rfl hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget
-    hcall hcallsig hsiglive rfl rfl,
+    hτsym rfl rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwf', hanon, hfrozen⟩, hclosed.consAnon hcc,
       hacyc.consAnon_noMutOrCyclicBorrow hnb⟩, rfl, ?_⟩
   simpa only [Value.toBCWithSymbols, Value.toBC] using hsigSymb
@@ -1429,16 +1429,16 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ := by
   cases hbc with
-  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwp hwf hwr =>
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
       subst hrv; subst hτ
-      exact rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwp hwf hwr
+      exact rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
   | op hrv ho =>
       subst hrv
       obtain ⟨Ω', v, he, hi, hb, ht⟩ := operand_sim_of_namespace η.injective ho hinv
       exact ⟨Ω', v, .op rfl he, hi, hb, ht⟩
-  | mutBorrow hrv hacc hcompat hwfτ hwp hβ hαβ hwr hτ =>
+  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv; subst hτ
-      exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hwp hβ hαβ hwr
+      exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv; subst hτ
       exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
@@ -1457,12 +1457,11 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   | new hrv ho hτ =>
       subst hrv; subst hτ
       exact rvNew_sim_of_namespace η.injective hinv ho
-  | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget hcall hcallsig hsiglive
-      hτ hΩ =>
+  | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget _ hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
       exact rvFnPtr_sim_of_namespace η hinv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw
-        hτsym hmove hforget hcall hcallsig hsiglive (by
+        hτsym hmove hforget (by
           rw [hsig, hf.fnSig_eq]
           exact BC.Value.substSymbols_eq_self_of_symbols _
             (BC.FunDecl.sig_symbols_empty (hinv.1.1.declsWf.2 _ _ hf) hτsym))
@@ -1474,17 +1473,17 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     (hD : D.WellFormed) (hsym : RvalueFnArgsSymbolFree rv) :
     RvSim D Δ Γ Ω rv τ Ω_r' := by
   cases hbc with
-  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwp hwf hwr =>
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
       subst hrv
       subst hτ
-      exact rvResBorrow_sim hinv hacc hα hβ hab hpc hpf halp half hwp hwf hwr
+      exact rvResBorrow_sim hinv hacc hα hβ hab hpc hpf halp half hwr
   | op hrv ho =>
       subst hrv
       exact rvOp_sim (operand_sim ho hinv)
-  | mutBorrow hrv hacc hcompat hwfτ hwp hβ hαβ hwr hτ =>
+  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
-      exact rvMutBorrow_sim hinv hacc hcompat hwfτ hwp hβ hαβ hwr
+      exact rvMutBorrow_sim hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv
       subst hτ
@@ -1512,14 +1511,13 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hrv
       subst hτ
       exact rvNew_sim hinv ho
-  | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget hcall hcallsig hsiglive
-      hτ hΩ =>
+  | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget _ hτ hΩ =>
       subst hrv
       subst hτ
       subst hΩ
       simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
         rvFnPtr_sim_of_namespace id hinv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw
-          hsym hmove hforget hcall hcallsig hsiglive (BC.Value.substSymbols_id _)
+          hsym hmove hforget (BC.Value.substSymbols_id _)
 
 end BorrowCheck.LLBCA
 

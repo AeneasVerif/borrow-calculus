@@ -52,12 +52,12 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
       simp only [List.map_map, Function.comp_def]
-  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv =>
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       rename_i p vc tp tf π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, wc, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
@@ -80,7 +80,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hrv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
       exact ⟨w, Ω'_l, .op (by simp [BC.Rvalue.subst]) hop_l, hrel, hfinal⟩
-  | mutBorrow hrv hp hc hvalid hwP hβ hα hfresh hw hv =>
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
       rename_i p v_c τ_p π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
@@ -209,20 +209,20 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
       simp only [List.map_map, Function.comp_def]
-  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv =>
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact EvalRv.toLLBC hctx hEnv
-        (.resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hwP hwF hw hv)
+        (.resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv)
   | op hrv hop =>
       subst hrv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
         OperandSimulation.weak_evalOp_transfer hop hctx hEnv
       exact ⟨w, Ω'_l, .op (by simp [BC.Rvalue.subst]) hop_l, hrel, hfinal⟩
-  | mutBorrow hrv hp hc hvalid hwP hβ hα hfresh hw hv =>
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
       rename_i p v_c τ_p π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv

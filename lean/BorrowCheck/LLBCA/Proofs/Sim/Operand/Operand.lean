@@ -348,7 +348,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
     envWrite_toBC hpl hacc_full hwl hwr_full (by simp only [Value.toBC])
       hclosed (hmut.consAnonList (held := held)) (hup.consAnonList (held := held))
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v hcompat hwτ hwl, ?_, ?_, htoν⟩
+    EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν⟩
   · refine ⟨⟨wf_move_relocate hwf rfl hcompat.symm hwτ hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
@@ -612,7 +612,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hread with
       | base _ hv => simp at hv
       | _ => simp only [reduceCtorEq] at *
-  | ifThenElse hv ho hc hcompat hvalid _ ih =>
+  | ifThenElse hv ho hc hcompat hvalid ih =>
       subst ho
       intro Q vis ℓ A α τ_f τs hr
       cases hr with
@@ -669,7 +669,7 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         cases hr with
         | base hp he => cases he
         | _ => simp only [reduceCtorEq] at *
-    | ifThenElse hv ho hc hcompat hvalid _ ih =>
+    | ifThenElse hv ho hc hcompat hvalid ih =>
         subst ho
         intro Q ℓ A β₀ β f₀ f p ts hr
         cases hr with
@@ -1315,19 +1315,19 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
     simp [BCCopyableShape] at hbad
   case consAdt =>
     intro Γ₀ Α v₀ v₁ T Td n αs' τs τs' υs τf
-      he₀ he₁ hd hlenα hlenτ hcomp _ _ hn hf hlenυ hfields ih hshape hcopy hfrozen Α'
+      he₀ he₁ hd hlenα hlenτ hcomp _ hn hf hlenυ hfields ih hshape hcopy hfrozen Α'
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
   case adtStruct =>
     intro Γ₀ Α v₀ v₁ T Td αs τs τs' υs τf
-      he₀ he₁ hd hlenα hone hlenτ hcomp hf hlenυ hfields _ _ _ ih hshape hcopy hfrozen Α'
+      he₀ he₁ hd hlenα hone hlenτ hcomp hf hlenυ hfields _ _ ih hshape hcopy hfrozen Α'
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
   case adtStructAdt =>
     intro Γ₀ Α v₀ v₁ T Td αs αs' τs τs'
-      he₀ he₁ hd hone hlenα hlenα' hlenτ hcomp _ _ hfields _ _ ih hshape hcopy hfrozen Α'
+      he₀ he₁ hd hone hlenα hlenα' hlenτ hcomp _ hfields _ ih hshape hcopy hfrozen Α'
     subst he₀
     simp [BCCopyShape] at hshape
   case covariant => intros; trivial
@@ -1795,7 +1795,7 @@ private theorem Value.ExactCopyFrozenResult.ifThenElse
   refine ⟨.ifThenElse s b out τ' τ',
     .ifThenElse rfl rfl hcopy
       (BC.Compat.ofShapeRec hsource.2.1.toL hother.1 (hsource.2.1.closed _) (hwτ'.closed _)
-        hother.2.symm) hliveτ hwτ', ?_, ?_,
+        hother.2.symm) hliveτ, ?_, ?_,
     wf_consAnon_ifThenElse hw hwrap hlive
       ⟨shiftPath ρ, inner, τ_i_0, τ, consAnon_envRead_succ.mpr hread⟩⟩
   · cases b with
@@ -2178,7 +2178,6 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               (BC.Subtype.forgettable_leftRecCS hD
                 (htoTarget ▸ htargetInnerWf.toBC)
                 (htoTarget ▸ htargetInnerWf.toBC_closed)
-                (htoTarget ▸ (htargetInnerWf.weak hD).toBC_CS)
                 hback hbcSrc)
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ ∅ :=
@@ -2639,7 +2638,7 @@ private theorem Value.ExactCopyResult.ifThenElse
   have hwrap : (Value.ifThenElse s b out τ' τ').WellFormed D Δ Γ ∅ :=
     ⟨houtWf, hwOther, hcompat', .refl rfl, hwOther⟩
   refine ⟨.ifThenElse s b out τ' τ',
-    .ifThenElse rfl rfl hc hcOther hlOther hwOther, ?_,
+    .ifThenElse rfl rfl hc hcOther hlOther, ?_,
     wf_consAnon_ifThenElse hw hwrap ⟨houtLive, hlOther, hlOther⟩
       ⟨shiftPath ρ, inner, τ_i_0, τ, consAnon_envRead_succ.mpr hread⟩⟩
   cases b with
@@ -2787,12 +2786,12 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs =>
           cases hs
-  | resLoan hv ha hb hp _ hc hm hs =>
+  | resLoan hv ha hb hp hc hm hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
       exact ((SharedReservedRoot.resLoan hnotDead hs).copy halτ hcp).elim
-  | resBorrow hv ha hb hm hf _ hs =>
+  | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hal.1

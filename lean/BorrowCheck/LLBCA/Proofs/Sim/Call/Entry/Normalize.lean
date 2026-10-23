@@ -128,7 +128,7 @@ end
 theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env}
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
-    (hend : Env.EndLifetimes D Δ Γ Ω Ω') :
+    (hend : Env.EndLifetimes D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' := by
   have hendableTarget : Env.EndableDying D Δ (Γ.killSet ∅) Ω := by
     rw [killSet_empty]
@@ -148,10 +148,10 @@ theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hweak : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
-    (hend : BC.Env.EndLifetimes D Δ.toBC Γ Ω.toBC Ω'_r)
+    (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω'_r)
     (hD : D.WellFormed := by assumption) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧
-      Env.EndLifetimes D Δ Γ Ω Ω' ∧ Ω'.toBC = Ω'_r := by
+      Env.EndLifetimes D Γ Ω Ω' ∧ Ω'.toBC = Ω'_r := by
   obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hweak hnone hend
   exact ⟨Ω', reorg_empty_ending hnone hclosed hmeta, hmeta, himage⟩
 
@@ -164,10 +164,10 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hend : BC.Env.EndLifetimes D Δ.toBC Γ.freeze Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ.freeze Ω Γ.freeze Ω' ∧
       Env.SimInvariant D Δ Γ.freeze [] Ω' ∧
-      Env.EndLifetimes D Δ Γ.freeze Ω Ω' ∧ Ω'.toBC = Ω'_r := by
+      Env.EndLifetimes D Γ.freeze Ω Ω' ∧ Ω'.toBC = Ω'_r := by
   obtain ⟨Ω', hreorg, hmeta, himage⟩ :=
     normalize_with_image
       (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
@@ -179,7 +179,7 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hdrop
   have hnone₀ : Ω.noLifetimeFor (Γ.freeze.killSet ∅) := by
     simpa only [killSet_empty] using hnone
-  have hmeta₀ : Env.EndLifetimes D Δ (Γ.freeze.killSet ∅) Ω Ω' := by
+  have hmeta₀ : Env.EndLifetimes D (Γ.freeze.killSet ∅) Ω Ω' := by
     simpa only [killSet_empty] using hmeta
   have hfrozen : ∀ α, BC.LftLive (Γ.freeze.killSet ∅) α →
       α ∈ (Γ.freeze.killSet ∅).frozen := by
@@ -325,7 +325,7 @@ theorem Call.body_sim_of_normalizable_entry
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hend : BC.Env.EndLifetimes D Δ.toBC Γ.freeze Ω.toBC Ω'_r)
+    (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r)
     (hbc : BC.EvalBlock D Δ.toBC Γ.freeze Ω'_r b Out)
     (hbody : ∀ Ω', BlockSim D Δ Γ.freeze n Ω' b) :
     ∃ out, EvalBlock D Δ Γ.freeze Ω n b out ∧ Outcome.Sim D Δ Out out := by

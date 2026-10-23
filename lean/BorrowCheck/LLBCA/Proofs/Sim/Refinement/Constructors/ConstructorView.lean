@@ -98,9 +98,9 @@ theorem Access.write_shared_refinement
           injection hv
           cases hPi
           subst_free
-          obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+          obtain ⟨-, -, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2 hwc
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hs'.of_empty_alpha,
+          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs'.of_empty_alpha,
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
@@ -163,9 +163,9 @@ theorem Access.write_shared_refinement
           injection hv
           cases hPi
           subst_free
-          obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
+          obtain ⟨-, -, -, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1 hwc
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs'.of_empty_alpha
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs'.of_empty_alpha
               (.refl rfl),
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
@@ -205,10 +205,9 @@ theorem Access.write_shared_refinement
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
           have hal := live_get hsource.unfoldStep i hi
           rw [hvalue] at hal
-          obtain ⟨hwτ, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwf
+          obtain ⟨-, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hal (hwυ _ (List.mem_of_getElem? hget))
-          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl)
-            (fun j hj => hwτ _ (List.getElem_mem hj)) (by simp)
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
             (shared_set hget hs'),
             BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
@@ -228,13 +227,10 @@ theorem Access.write_constructor_refinement
     (hlenα : αs.length = T_d.lifetimes.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ)
-    (hcs : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-      τs[j].Callable D Δ)
-    (hwfτ : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ)
     (hwf : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
   ha.write_shared_refinement
-    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hcs hwfτ hc rfl rfl
+    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
       (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
     (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
       (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT

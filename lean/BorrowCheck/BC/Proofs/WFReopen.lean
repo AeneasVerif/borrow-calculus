@@ -366,19 +366,15 @@ theorem Value.WellFormed.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCtx}
 /-- **Well-formedness transfers between two types with a common renaming.** -/
 theorem Value.WellFormed.of_substLifetimes_eq {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) {v : Value} (h : v.WellFormed D Δ) {w : Value}
-    (heq : w.substLifetimes σ = v.substLifetimes σ) : w.WellFormed D Δ := by
-  refine Value.WellFormed.iff_layout_CS.mpr ⟨h.toLayout.of_substLifetimes_eq hD σ heq, ?_⟩
-  have h₁ := h.toCS.mapOpt _ (Option.map σ)
-  rw [← Value.substLifetimes_eq_mapOpt, ← heq, Value.substLifetimes_eq_mapOpt] at h₁
-  exact Value.WellFormedCS.of_mapOpt _ _ h₁
+    (heq : w.substLifetimes σ = v.substLifetimes σ) : w.WellFormed D Δ :=
+  (h.toLayout.of_substLifetimes_eq hD σ heq).toWF
 
 /-- **Well-formedness does not depend on the lifetimes opening a binder.** -/
 theorem Value.WellFormed.reopen {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {τ : Value}
     {βs γs : List Lifetime} (hlen : βs.length = γs.length)
     (h : (τ.openBody (βs.map some)).WellFormed D Δ) :
     (τ.openBody (γs.map some)).WellFormed D Δ :=
-  Value.WellFormed.iff_layout_CS.mpr
-    ⟨h.toLayout.reopen hD hlen, Value.WellFormedCS.reopen hlen h.toCS⟩
+  (h.toLayout.reopen hD hlen).toWF
 
 /-- The premises of `WellFormed-FnPtr` hold at every choice of opening
     lifetimes. -/
@@ -388,7 +384,7 @@ theorem Value.WellFormed.fnPtr_at {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
     LftVarConstraint.Closed (LftVarConstraint.openBody (γs.map some) C) ∧
       (∀ τ' ∈ τs, (τ'.openBody (γs.map some)).WellFormed D Δ) ∧
       (τ.openBody (γs.map some)).WellFormed D Δ := by
-  obtain ⟨-, βs, hlen, hC, hτs, hτ⟩ := Value.WellFormed.fnPtr_iff.mp h
+  obtain ⟨βs, hlen, hC, hτs, hτ⟩ := Value.WellFormed.fnPtr_iff.mp h
   have hl : βs.length = γs.length := by omega
   refine ⟨?_, fun τ' hτ' => (hτs τ' hτ').reopen hD hl, hτ.reopen hD hl⟩
   have := (LftVarConstraint.closed_openLft_congr (k := 0) (a := βs.map some)

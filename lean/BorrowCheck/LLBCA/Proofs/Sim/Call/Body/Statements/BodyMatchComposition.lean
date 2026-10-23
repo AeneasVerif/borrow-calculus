@@ -30,7 +30,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   classical
   have hL : σ.lft = σ.applyLft := by rfl
   have hwadt := envAccess_wellFormed hw ha
-  obtain ⟨⟨U_d, hu, hl, hlen, -⟩, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwadt
+  obtain ⟨⟨U_d, hu, hl, hlen⟩, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwadt
   have he := hu.unique hd
   subst U_d
   have hstates : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
@@ -39,7 +39,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     have hk := hbounds k (BC.PartialMap.mem_of_getElem? hb)
     exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
       (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk rfl rfl
-        (fun _ _ => .refl rfl)) (cons_fieldTypes_wellFormedCS hD hd hwadt)
+        (fun _ _ => .refl rfl))
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
