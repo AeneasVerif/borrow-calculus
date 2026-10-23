@@ -227,7 +227,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ _ _ _ _ _ ihc ihf hkill hc
+      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -238,11 +238,11 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
       subst_vars
       simp only [Value.CopyableD] at *
   case resLoanActivate =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ hc
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ hc
       subst he₀; subst he₁
       exact hc
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _ _ _ _ hc
+      intros; rename_i he₀ he₁ _ hd _ _ _ hc
       subst he₀; subst he₁
       exact hc
   case fResLoan => intros; trivial
@@ -290,7 +290,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
          `Subtype-SharedLoan-Dead-Left` — the source's shared loan is dropped
          and relaxed copyability of the inner type is all that is needed. -/
       intros
-      rename_i he₀ he₁ _ _ _ ih hkill hc
+      rename_i he₀ he₁ _ _ _ _ ih hkill hc
       subst he₀; subst he₁
       exact ⟨LftVar.closedIn_bind_free [] _, ih hkill hc⟩
   case tuple =>
@@ -301,17 +301,17 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
       exact ih i hi hkill (Values.CopyableD_get hc i (by omega))
   case mutLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ hdead _ ih hkill hc
+      rename_i he₀ he₁ _ hdead _ ih hkill hc
       subst he₀; subst he₁
       exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, hdead⟩, ih hkill hc⟩
   case shrLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ _ _ ih hkill hc
+      rename_i he₀ he₁ _ _ _ _ ih hkill hc
       subst he₀; subst he₁
       exact ⟨LftVar.closedIn_bind_free [] _, ih hkill hc⟩
   case mutLoanRight =>
       intros
-      rename_i he₀ he₁ _ _ ih _ hkill hc
+      rename_i he₀ he₁ _ _ _ ih _ hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -329,7 +329,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
       subst he₀; subst he₁
       exact ih hkill hc.2
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
       intros
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
@@ -339,7 +339,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α :
   | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
   case sharedResLoan =>
-      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
+      intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb

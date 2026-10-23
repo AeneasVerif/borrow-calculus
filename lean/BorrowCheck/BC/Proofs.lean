@@ -35,8 +35,6 @@ public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.SubtypeTransport
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
-public import BorrowCheck.BC.Proofs.DeepTF.SubstEmpty
-public import BorrowCheck.BC.Proofs.DeepTF.Collapse
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.MoveTransport
 public import BorrowCheck.BC.Proofs.CopyTransport
@@ -63,9 +61,8 @@ public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 public import BorrowCheck.BC.Proofs.AllValidLive
 public import BorrowCheck.BC.Proofs.AllValidNoEmpty
 public import BorrowCheck.BC.Proofs.Equivariance
-public import BorrowCheck.BC.Proofs.CallableShape
-public import BorrowCheck.BC.Proofs.CallableShapeSubst
-public import BorrowCheck.BC.Proofs.WellFormedCS
+public import BorrowCheck.BC.Proofs.OpenMap
+public import BorrowCheck.BC.Proofs.SubstDeclOpen
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.FnPtrSame
 

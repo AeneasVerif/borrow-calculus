@@ -7,7 +7,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 
 @[expose] public section
 

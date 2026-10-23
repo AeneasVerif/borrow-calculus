@@ -37,11 +37,10 @@ theorem physical_view_frameTransport
   have hback : ∀ (Ξ : BC.LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Ξ Α w.toBC v.toBC := by
     intro Ξ Α
-    have hargs := hwf.toBC_adt_args hto
     rw [htow, hto]
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using hα.symm) rfl (fun j hj => .refl rfl)
-      (hargs.1 _ hT) hargs.2 hc rfl rfl (fun i hi => .refl rfl)
+      hc rfl rfl (fun i hi => .refl rfl)
   have hi :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by

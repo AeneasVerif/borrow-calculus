@@ -71,7 +71,7 @@ theorem EnvWrite.rebase_cyclicBase_read
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω')
-    (hq : EnvRead Ω q v) (hfut : future.WellFormed D Δ.toBC)
+    (hq : EnvRead Ω q v)
     (hΩw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∃ w, EnvRead Ω' q w ∧ CyclicRepr D Δ Γ v w ∧
       (∀ Α, BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC) := by
@@ -104,7 +104,7 @@ theorem EnvWrite.rebase_cyclicBase_read
               simp only [List.append_nil] at hpath
               rw [hpath] at hread
               cases hread.det hrroot
-              exact (Write.base rfl rfl).rebase_cyclicBase_image (.base rfl rfl) hs hfut hlw
+              exact (Write.base rfl rfl).rebase_cyclicBase_image (.base rfl rfl) hs hlw
             · obtain ⟨S, hpath, hS, oldValue, hold, hwrite⟩ := habove
               cases hread.det hold
               have hleafRead : Read v S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
@@ -112,7 +112,7 @@ theorem EnvWrite.rebase_cyclicBase_read
                 obtain ⟨mid, hm, hs⟩ := hrroot.split
                 cases hread.det hm
                 exact hs
-              exact hwrite.rebase_cyclicBase_image hleafRead hs hfut hvw
+              exact hwrite.rebase_cyclicBase_image hleafRead hs hvw
           · refine ⟨v, .base ?_ hread, .refl v, fun Α => .refl rfl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
@@ -195,7 +195,6 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       have hread := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hread' := hborrow'.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread
-        (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).2.2.2.2.2.1
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread'
       exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', .trans (hback ∅) ht⟩
@@ -209,7 +208,6 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       have hread₀ := hloan₀.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       have hread := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
-        (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).2.2.2.2.2.1
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread
       have htyped' : HasType D Δ Γ ∅ current p' := by

@@ -45,7 +45,8 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hD _ k hk
+    intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ hΓ_fb hv₀ hv₁
+      _ _ _ _ _ _ _ _ _ _ _ _ hD _ k hk
     subst hΓ_fb
     unfold BC.Value.replaceDead at hv₀ hv₁
     obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
@@ -78,7 +79,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn ⊢
     exact ih hD (BC.Value.WellFormedV.shrLoan_iff.mp hsrc).1 n hn
   case sharedResLoan =>
-    intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf hD hsrc n hn
+    intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact ihf hD (BC.Value.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
@@ -88,7 +89,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag.eq_def] at hn ⊢
     exact hn
   case resLoanDeadRight =>
-    intro Γ _ v w a b p c f hv hw hd hpc hcf _ _ hD hsrc n hn
+    intro Γ _ v w a b p c f hv hw hd hpc hcf hD hsrc n hn
     subst_vars
     rw [constructorTag.eq_def] at hn ⊢
     exact hn
@@ -113,17 +114,17 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn
     exact ih hD hsrc n hn
   case adt =>
-    intro Γ _ v w T td as as' ts ts' hv hw hd hla hl hlt ht _ _ ih hD hsrc n hn
+    intro Γ _ v w T td as as' ts ts' hv hw hd hla hl hlt ht _ hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn
   case cons =>
-    intro Γ _ v w T index ts ts' fields fields' hv hw hlt ht _ hlf hf ih hD hsrc n hn
+    intro Γ _ v w T index ts ts' fields fields' hv hw hlt ht hlf hf ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn
   case consAdt =>
-    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs _ _ hi hf hlf hs ih hD hsrc
+    intro Γ _ v w T td index as ts ts' fields typed hv hw hd hla hlt hargs hi hf hlf hs ih hD hsrc
       n hn
     subst_vars
     simp only [constructorTag] at hn ⊢
@@ -136,7 +137,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       simpa only [hz] using hn
     · cases hn
   case adtStruct =>
-    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs _ _ _ hf hlf hs ih hD hsrc n hn
+    intro Γ _ v w T td as ts ts' fields typed hv hw hd hla hone hlt hargs hf hlf hs ih hD hsrc n hn
     subst_vars
     have hex : ∃ td', D.HasTypeDecl T td' ∧ td'.constructors.length = 1 :=
       ⟨td, hd, hone⟩
@@ -165,7 +166,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag.eq_def] at hn ⊢
     exact hn
   case resLoan =>
-    intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp _ hc hf ihc _ ihf hD hsrc n hn
+    intro Γ _ v w a a' b b' p p' c c' f f' hv hw ha hb hp hc hf ihc _ ihf hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact ihf hD (BC.Value.WellFormedV.resLoan_iff.mp hsrc).2.2.2.2.1 n hn
@@ -295,7 +296,7 @@ theorem SharedSubtypeVT.cons_index_eq
       exact hs.cons_index_eq hΩ
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
-  | resLoan hv ha hb hp _ hc hm hs =>
+  | resLoan hv ha hb hp hc hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).2.2.1
       have hfalse : False :=
@@ -305,7 +306,7 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       have hl := (hΩ.allLive_of_envRead hr).1
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
-  | resBorrow hv ha hb hm hf _ hs =>
+  | resBorrow hv ha hb hm hf hs =>
       have hh := hs.toShape
       simp only [BC.Value.shape, reduceCtorEq] at hh
   | virtualMutLoanSkip hv hs =>
@@ -343,7 +344,7 @@ theorem SharedSubtypeVT.cons_index_eq
       have hbase' := hΩ.toWellFormed.cml_payload_view hr hb hm'
       have hleft := BC.SubtypeM.transRule hbase hs.mutLoan_cons_inv.2
       have hright := BC.SubtypeM.transRule hbase' hs'
-      exact BC.SharedSubtype.common_source_cons_index hleft hright hΩ.declsWf (hw.toBC_V hΩ.declsWf)
+      exact BC.SharedSubtype.common_source_cons_index hleft hright hΩ.declsWf hw.toBC_V
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot

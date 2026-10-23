@@ -113,14 +113,8 @@ theorem erased_list_relation {vs ws : List BC.Value}
 theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : w.WellFormed D δ := by
-  have hcs : w.WellFormedCS D δ := by
-    apply BC.Value.WellFormedCS.of_mapOpt _ (fun _ => none)
-    have h := BC.Value.WellFormedCS.mapOpt _ (fun _ => none) hv.toCS
-    simp only [BC.Value.eraseLifetimes] at he
-    rw [← he]
-    exact h
-  refine BC.Value.WellFormed.iff_closed_L.mpr ⟨BC.Value.LC_of_mapOptLifetimes (fun _ => none) w ?_,
-    (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).1, hcs⟩
+  refine BC.Value.WellFormedL.toWF (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).1
+    (BC.Value.LC_of_mapOptLifetimes (fun _ => none) w ?_)
   have hlc : v.eraseLifetimes.ClosedIn [] := BC.Value.LC_mapOptLifetimes (fun _ => none) v hv.closed
   rw [he] at hlc
   exact hlc

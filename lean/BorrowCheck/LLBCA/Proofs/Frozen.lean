@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.OpenClose
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.CompatClosed
 
 @[expose] public section

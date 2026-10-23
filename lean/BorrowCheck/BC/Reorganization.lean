@@ -178,25 +178,25 @@ inductive Value.noLifetimeFor : LftCtx → Value → Prop where
 noncomputable def Value.endDeadLifetimes (Γ : LftCtx) (τ : Value) : Value :=
   τ.mapOptLifetimesNoLayout (fun α => if LftDead Γ α then none else α)
 
-@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true, true, true]]
-inductive Value.EndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
+@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true, true]]
+inductive Value.EndLifetimes (D : DeclCtx) :
     LftCtx →
     Value → Value → Prop where
   | lit : ∀ {Γ : LftCtx} {τ τ' : Value} {l : Literal.Ty},
       τ = .lit l →
       τ' = .lit l →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ τ'
   | var : ∀ {Γ : LftCtx} {τ τ' : Value} {name : String},
       τ = .var name →
       τ' = .var name →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ τ'
   | tuple : ∀ {Γ : LftCtx} {τ τ' : Value} {τs τs' : List Value},
       τ = .tuple τs →
       τ' = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        EndLifetimes D Δ Γ τs[i] τs'[i]) →
-      EndLifetimes D Δ Γ τ τ'
+        EndLifetimes D Γ τs[i] τs'[i]) →
+      EndLifetimes D Γ τ τ'
   | adt : ∀ {Γ : LftCtx} {τ τ' : Value} {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       τ = .adt T (αs.map LftVar.ofOpt) τs →
@@ -204,108 +204,107 @@ inductive Value.EndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), αs'[i] = Γ.endLft αs[i]) →
       (hlen : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), EndLifetimes D Δ Γ τs[j] τs'[j]) →
-      EndLifetimes D Δ Γ τ τ'
+      (∀ j (hj : j < τs.length), EndLifetimes D Γ τs[j] τs'[j]) →
+      EndLifetimes D Γ τ τ'
   | cons : ∀ {Γ : LftCtx} {τ τ' : Value} {T : String} {n : Nat}
       {τs τs' υs υs' : List Value},
       τ = .cons T n τs υs →
       τ' = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), EndLifetimes D Δ Γ υs[k] υs'[k]) →
-      EndLifetimes D Δ Γ τ τ'
+      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      EndLifetimes D Γ τ τ'
   | mutBorrowDead : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : Value},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow none τ'_p τ'_c →
       LftDead Γ α →
-      EndLifetimes D Δ Γ τ_p τ'_p →
-      EndLifetimes D Δ Γ τ_c τ'_c →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ_p τ'_p →
+      EndLifetimes D Γ τ_c τ'_c →
+      EndLifetimes D Γ τ τ'
   | mutBorrowLive : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : Value},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
       LftLiveNonempty Γ α →
-      EndLifetimes D Δ Γ τ_p τ'_p →
-      EndLifetimes D Δ Γ τ_c τ'_c →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ_p τ'_p →
+      EndLifetimes D Γ τ_c τ'_c →
+      EndLifetimes D Γ τ τ'
   | shrBorrowDead : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow none τ'₀ →
       LftDead Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | shrBorrowLive : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
       LftLiveNonempty Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | mutLoanDead : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan none τ'₀ →
       LftDead Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | mutLoanLive : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan α τ'₀ →
       LftLiveNonempty Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | shrLoanDead : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan none τ'₀ →
       LftDead Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | shrLoanLive : ∀ {Γ : LftCtx} {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan α τ'₀ →
       LftLiveNonempty Γ α →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | resBorrow : ∀ {Γ : LftCtx} {τ τ' τ_p τ'_p τ_f τ'_f : Value}
       {α α' β β' : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
       τ' = .resBorrow α' τ'_p β' τ'_f →
       α' = Γ.endLft α →
       β' = Γ.endLft β →
-      EndLifetimes D Δ Γ τ_p τ'_p →
-      EndLifetimes D Δ Γ τ_f τ'_f →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ_p τ'_p →
+      EndLifetimes D Γ τ_f τ'_f →
+      EndLifetimes D Γ τ τ'
   | resLoan : ∀ {Γ : LftCtx} {τ τ' τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
       {α α' β β' : Option Lifetime},
       τ = .resLoan α τ_p τ_c β τ_f →
       τ' = .resLoan α' τ'_p τ'_c β' τ'_f →
       α' = Γ.endLft α →
       β' = Γ.endLft β →
-      EndLifetimes D Δ Γ τ_p τ'_p →
-      EndLifetimes D Δ Γ τ_c τ'_c →
-      EndLifetimes D Δ Γ τ_f τ'_f →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ_p τ'_p →
+      EndLifetimes D Γ τ_c τ'_c →
+      EndLifetimes D Γ τ_f τ'_f →
+      EndLifetimes D Γ τ τ'
   | box : ∀ {Γ : LftCtx} {τ τ' τ₀ τ'₀ : Value},
       τ = .box τ₀ →
       τ' = .box τ'₀ →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   /-- End-Bottom: a bottom's annotation is only a memory-layout witness, so
-      ending may replace it by any well-formed compatible type — in particular by the one
+      ending may replace it by any compatible type — in particular by the one
       obtained by normalizing its dead lifetimes. -/
   | bot : ∀ {Γ : LftCtx} {τ τ' τ₀ τ'₀ : Value},
       τ = .bot τ₀ →
       τ' = .bot τ'₀ →
-      Compat D τ₀ τ'₀ → Value.WellFormed D Δ τ'₀ →
-      EndLifetimes D Δ Γ τ τ'
+      Compat D τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   /-- End-FnPtr: the binder is opened with fresh lifetimes, made live, and closed
       back; the constraints are ended with `endConstraints`. The premise
       `closed(open(β⃗, C))` is a Lean-only artefact: `end_Γ'(C)` is only defined
@@ -322,33 +321,33 @@ inductive Value.EndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       (hlen' : τs.length = τs'.length) →
       /- `∀ k. End(…, τ''_k) ∧ τ'_k = close(β⃗, τ''_k)` is split in two premises:
          Lean does not accept the judgement nested inside a conjunction -/
-      (∀ k (hk : k < τs.length), EndLifetimes D Δ Γ' (τs[k].openBody (βs.map some)) τs''[k]) →
+      (∀ k (hk : k < τs.length), EndLifetimes D Γ' (τs[k].openBody (βs.map some)) τs''[k]) →
       (∀ k (hk : k < τs.length), τs'[k] = τs''[k].closeBody βs) →
-      EndLifetimes D Δ Γ' (τ₀.openBody (βs.map some)) τ''₀ →
+      EndLifetimes D Γ' (τ₀.openBody (βs.map some)) τ''₀ →
       τ'₀ = τ''₀.closeBody βs →
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
       C' = LftOptConstraint.closeBody βs
         (endConstraints Γ' (LftVarConstraint.openFree (βs.map some) C)) →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ τ'
   | symbolic : ∀ {Γ : LftCtx} {τ τ' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       τ = .symbolic s τ_lit →
       τ' = .symbolic s τ_lit →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ τ'
   | ifThenElse : ∀ {Γ : LftCtx} {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
       τ = .ifThenElse s τ₀ τ₁ →
       τ' = .ifThenElse s τ'₀ τ'₁ →
-      EndLifetimes D Δ Γ τ₀ τ'₀ →
-      EndLifetimes D Δ Γ τ₁ τ'₁ →
-      EndLifetimes D Δ Γ τ τ'
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ₁ τ'₁ →
+      EndLifetimes D Γ τ τ'
 
-/-- `has_dead_borrow(𝒟, Δ, Γ, τ)`: `τ` may use a lifetime dead in `Γ`, through a
+/-- `has_dead_borrow(𝒟, Γ, τ)`: `τ` may use a lifetime dead in `Γ`, through a
     borrow or as an ADT lifetime argument (ADTs are opaque, so their lifetime
     arguments are conservatively treated as if they were used by a borrow). Loan
     lifetimes are ignored, and so are the activation lifetime `α?` of a
     reserved borrow (ending it activates the borrow) and the lifetimes of a
-    reserved loan. For function pointers, a constraint whose longer lifetime is
-    dead also counts, and so does not being callable
-    (`doc/BC/17-strong-reorg.typ`).
+    reserved loan. A function pointer, and an ADT argument at a `Callable`
+    parameter, count as soon as one of their lifetimes is dead
+    (`Γ ⊢ live(τ)` does not hold) (`doc/BC/17-strong-reorg.typ`).
 
     The reference defines `has_dead_borrow` by equations; it is mechanized as an
     inductive predicate, so that its lifetime metavariables range over optional
@@ -358,146 +357,133 @@ inductive Value.EndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
     the reserved-loan equation gives constructors with the premise `Γ ⊢ dead(α?)`
     (for `A`) or `¬ (Γ ⊢ dead(α?))` (for each disjunct of `B`). -/
 @[rules "Types that may use a dead lifetime", "HasDeadBorrow",
-  typst "phasdeadborrow" [true, true, true, true] false]
-inductive Value.HasDeadBorrow (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Prop where
+  typst "phasdeadborrow" [true, true, true] false]
+inductive Value.HasDeadBorrow (D : DeclCtx) : LftCtx → Value → Prop where
   | tuple : ∀ {Γ : LftCtx} {v : Value} {τs : List Value} {i : Nat},
       v = .tuple τs →
       (hi : i < τs.length) →
-      HasDeadBorrow D Δ Γ τs[i] →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τs[i] →
+      HasDeadBorrow D Γ v
   | adtLifetime : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
       {τs : List Value} {i : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       (hi : i < αs.length) →
       LftDead Γ αs[i] →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ v
   | adtArg : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
       {τs : List Value} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       (hj : j < τs.length) →
-      HasDeadBorrow D Δ Γ τs[j] →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τs[j] →
+      HasDeadBorrow D Γ v
+  /-- The third disjunct of the ADT equation: an argument at a `Callable`
+      parameter has a lifetime that is not live. -/
+  | adtCallable : ∀ {Γ : LftCtx} {v : Value} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
+      v = .adt T (αs.map LftVar.ofOpt) τs →
+      D.HasTypeDecl T T_d →
+      (hj : j < τs.length) →
+      T_d.callable[j]? = some true →
+      ¬ Value.AllLiveLifetimes Γ τs[j] →
+      HasDeadBorrow D Γ v
   | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value}
       {k : Nat},
       v = .cons T n τs υs →
       (hk : k < υs.length) →
-      HasDeadBorrow D Δ Γ υs[k] →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ υs[k] →
+      HasDeadBorrow D Γ v
   | box : ∀ {Γ : LftCtx} {v τ : Value},
       v = .box τ →
-      HasDeadBorrow D Δ Γ τ →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ →
+      HasDeadBorrow D Γ v
   | mutBorrowDead : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow α τ_p τ_c →
       LftDead Γ α →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ v
   | mutBorrowPromised : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow α τ_p τ_c →
-      HasDeadBorrow D Δ Γ τ_p →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_p →
+      HasDeadBorrow D Γ v
   | mutBorrowCurrent : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow α τ_p τ_c →
-      HasDeadBorrow D Δ Γ τ_c →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_c →
+      HasDeadBorrow D Γ v
   | shrBorrowDead : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
       LftDead Γ α →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ v
   | shrBorrow : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
-      HasDeadBorrow D Δ Γ τ →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ →
+      HasDeadBorrow D Γ v
   | mutLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .mutLoan α τ →
-      HasDeadBorrow D Δ Γ τ →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ →
+      HasDeadBorrow D Γ v
   | shrLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ →
-      HasDeadBorrow D Δ Γ τ →
-      HasDeadBorrow D Δ Γ v
-  /-- The first disjunct of the function-pointer equation:
-      `¬ callable(𝒟, Δ, τ)`. -/
-  | fnPtrNotCallable : ∀ {Γ : LftCtx} {v : Value} {n : Nat}
+      HasDeadBorrow D Γ τ →
+      HasDeadBorrow D Γ v
+  | fnPtr : ∀ {Γ : LftCtx} {v : Value} {n : Nat}
       {C : List LftVarConstraint} {τs : List Value} {τ : Value},
       v = .fnPtr n C τs τ →
-      ¬ Value.Callable D Δ (.fnPtr n C τs τ) →
-      HasDeadBorrow D Δ Γ v
-  | fnPtrInput : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value} {βs : List Lifetime} {k : Nat},
-      v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
-      (hk : k < τs.length) →
-      HasDeadBorrow D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some)) →
-      HasDeadBorrow D Δ Γ v
-  | fnPtrOutput : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value} {βs : List Lifetime},
-      v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
-      HasDeadBorrow D Δ (Γ.addLives βs) (τ.openBody (βs.map some)) →
-      HasDeadBorrow D Δ Γ v
-  | fnPtrConstraint : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value} {βs : List Lifetime} {γ γ' : Option Lifetime},
-      v = .fnPtr n C τs τ →
-      Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
-      (⟨γ, γ'⟩ : LftVarConstraint) ∈ LftVarConstraint.openBody (βs.map some) C →
-      LftDead (Γ.addLives βs) γ' →
-      HasDeadBorrow D Δ Γ v
+      ¬ Value.AllLiveLifetimes Γ (.fnPtr n C τs τ) →
+      HasDeadBorrow D Γ v
   | resBorrowDead : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v = .resBorrow α τ_p β τ_f →
       LftDead Γ β →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ v
   | resBorrowPromised : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime}
       {τ_p τ_f : Value},
       v = .resBorrow α τ_p β τ_f →
-      HasDeadBorrow D Δ Γ τ_p →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_p →
+      HasDeadBorrow D Γ v
   | resBorrowFuture : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v = .resBorrow α τ_p β τ_f →
-      HasDeadBorrow D Δ Γ τ_f →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_f →
+      HasDeadBorrow D Γ v
   /-- The `then` branch of the reserved-loan equation. -/
   | resLoanDead : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
-      HasDeadBorrow D Δ Γ τ_f →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_f →
+      HasDeadBorrow D Γ v
   /-- The `else` branch of the reserved-loan equation (three disjuncts). -/
   | resLoanPromised : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
       ¬ LftDead Γ α →
-      HasDeadBorrow D Δ Γ τ_p →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_p →
+      HasDeadBorrow D Γ v
   | resLoanCurrent : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
       ¬ LftDead Γ α →
-      HasDeadBorrow D Δ Γ τ_c →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_c →
+      HasDeadBorrow D Γ v
   | resLoanFuture : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
       ¬ LftDead Γ α →
-      HasDeadBorrow D Δ Γ τ_f →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ_f →
+      HasDeadBorrow D Γ v
   | ifThenElseLeft : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
       v = .ifThenElse s τ₀ τ₁ →
-      HasDeadBorrow D Δ Γ τ₀ →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ₀ →
+      HasDeadBorrow D Γ v
   | ifThenElseRight : ∀ {Γ : LftCtx} {v : Value} {s : SymbolId} {τ₀ τ₁ : Value},
       v = .ifThenElse s τ₀ τ₁ →
-      HasDeadBorrow D Δ Γ τ₁ →
-      HasDeadBorrow D Δ Γ v
+      HasDeadBorrow D Γ τ₁ →
+      HasDeadBorrow D Γ v
 
-noncomputable instance (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : Value) :
-    Decidable (τ.HasDeadBorrow D Δ Γ) :=
+noncomputable instance (D : DeclCtx) (Γ : LftCtx) (τ : Value) :
+    Decidable (τ.HasDeadBorrow D Γ) :=
   Classical.propDecidable _
 
 /-- Strong lifetime ending removes dead loans and replaces with compatible
     bottom values the outermost borrows and ADTs that may use a lifetime dead
-    in `Γ` or contain a function pointer that is not callable
-    (`has_dead_borrow`). -/
+    in `Γ` (`has_dead_borrow`). -/
 @[rules "BC strong lifetime-ending rules", "StrongEnd",
   typst "jstrongend" [true, true, true, true, true]]
 inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
@@ -531,15 +517,14 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt T (αs.map LftVar.ofOpt) τs →
       τ' = .bot τ_b →
-      (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Δ Γ →
+      (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Γ →
       Compat D τ_b (.adt T (αs.map LftVar.ofOpt) τs) →
-      Value.WellFormed D Δ τ_b →
       StrongEndLifetimes D Δ Γ τ τ'
   | adt : ∀ {Γ : LftCtx} {τ τ' : Value} {T : String}
       {αs : List (Option Lifetime)} {τs τs' : List Value},
       τ = .adt T (αs.map LftVar.ofOpt) τs →
       τ' = .adt T (αs.map LftVar.ofOpt) τs' →
-      ¬ (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Δ Γ →
+      ¬ (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Γ →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), StrongEndLifetimes D Δ Γ τs[j] τs'[j]) →
       StrongEndLifetimes D Δ Γ τ τ'
@@ -549,7 +534,6 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       τ' = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), StrongEndLifetimes D Δ Γ υs[k] υs'[k]) →
       StrongEndLifetimes D Δ Γ τ τ'
@@ -557,15 +541,14 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .bot τ_b →
-      (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Δ Γ →
+      (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Γ →
       Compat D τ_b (.mutBorrow α τ_p τ_c) →
-      Value.WellFormed D Δ τ_b →
       StrongEndLifetimes D Δ Γ τ τ'
   | mutBorrowLive : ∀ {Γ : LftCtx} {τ τ' τ_p τ_c τ'_p τ'_c : Value}
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
-      ¬ (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Δ Γ →
+      ¬ (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Γ →
       StrongEndLifetimes D Δ Γ τ_p τ'_p →
       StrongEndLifetimes D Δ Γ τ_c τ'_c →
       StrongEndLifetimes D Δ Γ τ τ'
@@ -573,15 +556,14 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .bot τ_b →
-      (Value.shrBorrow α τ₀).HasDeadBorrow D Δ Γ →
+      (Value.shrBorrow α τ₀).HasDeadBorrow D Γ →
       Compat D τ_b (.shrBorrow α τ₀) →
-      Value.WellFormed D Δ τ_b →
       StrongEndLifetimes D Δ Γ τ τ'
   | shrBorrowLive : ∀ {Γ : LftCtx} {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
-      ¬ (Value.shrBorrow α τ₀).HasDeadBorrow D Δ Γ →
+      ¬ (Value.shrBorrow α τ₀).HasDeadBorrow D Γ →
       StrongEndLifetimes D Δ Γ τ₀ τ'₀ →
       StrongEndLifetimes D Δ Γ τ τ'
   | mutLoanDead : ∀ {Γ : LftCtx} {τ τ' τ₀ τ'₀ : Value}
@@ -624,16 +606,15 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       τ = .resBorrow α τ_p β τ_f →
       τ' = .bot τ_b →
       LftLiveNonempty Γ α →
-      (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Δ Γ →
+      (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Γ →
       Compat D τ_b (.resBorrow α τ_p β τ_f) →
-      Value.WellFormed D Δ τ_b →
       StrongEndLifetimes D Δ Γ τ τ'
   | resBorrowLive : ∀ {Γ : LftCtx} {τ τ' τ_p τ'_p τ_f τ'_f : Value}
       {α β : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
       τ' = .resBorrow α τ'_p β τ'_f →
       LftLiveNonempty Γ α →
-      ¬ (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Δ Γ →
+      ¬ (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Γ →
       StrongEndLifetimes D Δ Γ τ_p τ'_p →
       StrongEndLifetimes D Δ Γ τ_f τ'_f →
       StrongEndLifetimes D Δ Γ τ τ'
@@ -652,22 +633,21 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       StrongEndLifetimes D Δ Γ τ_f τ'_f →
       StrongEndLifetimes D Δ Γ τ τ'
   /-- StrongEnd-Bottom: as for `End-Bottom`, the annotation may be replaced by
-      any well-formed compatible type. -/
+      any compatible type. -/
   | bot : ∀ {Γ : LftCtx} {τ τ' τ_b τ'_b : Value},
       τ = .bot τ_b →
       τ' = .bot τ'_b →
-      Compat D τ_b τ'_b → Value.WellFormed D Δ τ'_b →
+      Compat D τ_b τ'_b →
       StrongEndLifetimes D Δ Γ τ τ'
   /-- StrongEnd-FnPtr-Dead: a function pointer satisfying `has_dead_borrow` (it
-      may use a dead lifetime, or is not callable) is replaced by a
+      may use a dead lifetime) is replaced by a
       compatible bottom. -/
   | fnPtrDead : ∀ {Γ : LftCtx} {τ τ' τ₀ τ_b : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value},
       τ = .fnPtr n C τs τ₀ →
       τ' = .bot τ_b →
-      (Value.fnPtr n C τs τ₀).HasDeadBorrow D Δ Γ →
+      (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ →
       Compat D τ_b (.fnPtr n C τs τ₀) →
-      Value.WellFormed D Δ τ_b →
       StrongEndLifetimes D Δ Γ τ τ'
   /-- StrongEnd-FnPtr-Live: the binder is opened with fresh lifetimes, made live,
       and closed back; the constraints are ended with `endConstraints`. The
@@ -676,7 +656,7 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       {C C' : List LftVarConstraint} {τs τs' τs'' : List Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
       τ' = .fnPtr n C' τs' τ'₀ →
-      ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Δ Γ →
+      ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ →
       Fresh n βs (Γ.lifetimes ∪ τ.allLifetimes) →
       Γ' = Γ.addLives βs →
       (hlen : τs.length = τs''.length) →
@@ -702,11 +682,11 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       StrongEndLifetimes D Δ Γ τ₁ τ'₁ →
       StrongEndLifetimes D Δ Γ τ τ'
 
-@[typst "jend" [true, true, true, true, true]]
-def Env.EndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+@[typst "jend" [true, true, true, true]]
+def Env.EndLifetimes (D : DeclCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Δ Γ p.2 p'.2)
+    (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "jstrongend" [true, true, true, true, true]]
@@ -751,13 +731,13 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
   | adtDead : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
       {τs : List Value},
       v = .adt T (αs.map LftVar.ofOpt) τs →
-      (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Δ Γ →
+      (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Γ →
       Forgettable D Δ Γ ∅ false (.adt T (αs.map LftVar.ofOpt) τs) →
       StrongEndable D Δ Γ v
   | adt : ∀ {Γ : LftCtx} {v : Value} {T : String} {αs : List (Option Lifetime)}
       {τs : List Value},
       v = .adt T (αs.map LftVar.ofOpt) τs →
-      ¬ (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Δ Γ →
+      ¬ (Value.adt T (αs.map LftVar.ofOpt) τs).HasDeadBorrow D Γ →
       (∀ j (hj : j < τs.length), StrongEndable D Δ Γ τs[j]) →
       StrongEndable D Δ Γ v
   | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value},
@@ -770,23 +750,23 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
       StrongEndable D Δ Γ v
   | mutBorrowDead : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow α τ_p τ_c →
-      (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Δ Γ →
+      (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Γ →
       Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c) →
       StrongEndable D Δ Γ v
   | mutBorrowLive : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow α τ_p τ_c →
-      ¬ (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Δ Γ →
+      ¬ (Value.mutBorrow α τ_p τ_c).HasDeadBorrow D Γ →
       StrongEndable D Δ Γ τ_p →
       StrongEndable D Δ Γ τ_c →
       StrongEndable D Δ Γ v
   | shrBorrowDead : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
-      (Value.shrBorrow α τ).HasDeadBorrow D Δ Γ →
+      (Value.shrBorrow α τ).HasDeadBorrow D Γ →
       Forgettable D Δ Γ ∅ false (.shrBorrow α τ) →
       StrongEndable D Δ Γ v
   | shrBorrowLive : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrBorrow α τ →
-      ¬ (Value.shrBorrow α τ).HasDeadBorrow D Δ Γ →
+      ¬ (Value.shrBorrow α τ).HasDeadBorrow D Γ →
       StrongEndable D Δ Γ τ →
       StrongEndable D Δ Γ v
   | mutLoan : ∀ {Γ : LftCtx} {v : Value} {α : Option Lifetime} {τ : Value},
@@ -803,12 +783,12 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
   | fnPtrDead : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value},
       v = .fnPtr n C τs τ →
-      (Value.fnPtr n C τs τ).HasDeadBorrow D Δ Γ →
+      (Value.fnPtr n C τs τ).HasDeadBorrow D Γ →
       StrongEndable D Δ Γ v
   | fnPtrLive : ∀ {Γ : LftCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ : Value} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
-      ¬ (Value.fnPtr n C τs τ).HasDeadBorrow D Δ Γ →
+      ¬ (Value.fnPtr n C τs τ).HasDeadBorrow D Γ →
       Fresh n βs (Γ.lifetimes ∪ v.allLifetimes) →
       (∀ k (hk : k < τs.length),
         StrongEndable D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some))) →
@@ -825,14 +805,14 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
       v = .resBorrow α τ_p β τ_f →
       LftLe Γ α β →
       ¬ LftDead Γ α →
-      (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Δ Γ →
+      (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Γ →
       Forgettable D Δ Γ ∅ false (.resBorrow α τ_p β τ_f) →
       StrongEndable D Δ Γ v
   | resBorrowLive : ∀ {Γ : LftCtx} {v : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v = .resBorrow α τ_p β τ_f →
       LftLe Γ α β →
       ¬ LftDead Γ α →
-      ¬ (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Δ Γ →
+      ¬ (Value.resBorrow α τ_p β τ_f).HasDeadBorrow D Γ →
       StrongEndable D Δ Γ τ_p →
       StrongEndable D Δ Γ τ_f →
       StrongEndable D Δ Γ v
@@ -849,7 +829,7 @@ inductive Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value �
       v = .resLoan α τ_p τ_c β τ_f →
       LftLe Γ α β →
       ¬ LftDead Γ α →
-      ¬ τ_p.HasDeadBorrow D Δ Γ →
+      ¬ τ_p.HasDeadBorrow D Γ →
       StrongEndable D Δ Γ τ_p →
       StrongEndable D Δ Γ τ_c →
       StrongEndable D Δ Γ τ_f →
@@ -939,7 +919,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       EndableLifetimeCtx Γ Alpha →
       Endable D Δ (Γ.killSet Alpha) Ω →
-      Env.EndLifetimes D Δ (Γ.killSet Alpha) Ω Ω' →
+      Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' →
       Γ' = Γ.killSet Alpha →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | equiv :
@@ -1081,6 +1061,7 @@ attribute [docRule "FnPtr"] Value.noLifetimeFor.fnPtr
 attribute [docRule "Tuple"] Value.HasDeadBorrow.tuple
 attribute [docRule "Adt-Lifetime"] Value.HasDeadBorrow.adtLifetime
 attribute [docRule "Adt-Arg"] Value.HasDeadBorrow.adtArg
+attribute [docRule "Adt-Callable"] Value.HasDeadBorrow.adtCallable
 attribute [docRule "Cons"] Value.HasDeadBorrow.cons
 attribute [docRule "Box"] Value.HasDeadBorrow.box
 attribute [docRule "MutBorrow-Dead"] Value.HasDeadBorrow.mutBorrowDead
@@ -1090,10 +1071,7 @@ attribute [docRule "SharedBorrow-Dead"] Value.HasDeadBorrow.shrBorrowDead
 attribute [docRule "SharedBorrow"] Value.HasDeadBorrow.shrBorrow
 attribute [docRule "MutLoan"] Value.HasDeadBorrow.mutLoan
 attribute [docRule "SharedLoan"] Value.HasDeadBorrow.shrLoan
-attribute [docRule "FnPtr-NotCallable"] Value.HasDeadBorrow.fnPtrNotCallable
-attribute [docRule "FnPtr-Input"] Value.HasDeadBorrow.fnPtrInput
-attribute [docRule "FnPtr-Output"] Value.HasDeadBorrow.fnPtrOutput
-attribute [docRule "FnPtr-Constraint"] Value.HasDeadBorrow.fnPtrConstraint
+attribute [docRule "FnPtr"] Value.HasDeadBorrow.fnPtr
 attribute [docRule "ReservedBorrow-Dead"] Value.HasDeadBorrow.resBorrowDead
 attribute [docRule "ReservedBorrow-Promised"] Value.HasDeadBorrow.resBorrowPromised
 attribute [docRule "ReservedBorrow-Future"] Value.HasDeadBorrow.resBorrowFuture

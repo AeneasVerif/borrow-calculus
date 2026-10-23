@@ -15,7 +15,7 @@ including a bottom with a nonlive layout annotation. -/
 theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     (τ : BC.Value) (h : τ.AllValidLifetimes Γ) (hwf : τ.WellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
-    BC.Value.EndLifetimes D Δ Γ τ τ :=
+    BC.Value.EndLifetimes D Γ τ τ :=
   BC.Value.EndLifetimes.refl_of_noLifetime hD h.noLifetimeFor hwf
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
@@ -33,7 +33,7 @@ private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lif
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
 theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.WellFormed)
     (v : Value) {w : Value} (h : v.AllValidLifetimes Γ) (hw : v.WeakWellFormed D Δ)
-    (he : Value.EndLifetimes D Δ Γ v w) : Value.EndLifetimes D Δ Γ v v := by
+    (he : Value.EndLifetimes D Γ v w) : Value.EndLifetimes D Γ v v := by
   induction he with
   | lit hs ht => subst_vars; exact .lit rfl rfl
   | ifThenElse hs ht hc hi₀ hτ ih =>
@@ -132,16 +132,16 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
         rfl (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)) (hw.2.2 _ (List.getElem_mem hi)))
         rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2.2 i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
-  | cons hs ht hlτ hτ _ hlv hv ih =>
+  | cons hs ht hlτ hτ hlv hv ih =>
       subst_vars
-      exact .cons rfl rfl rfl (fun i hi => .refl rfl) (fun j hj => hw.2.2 _ (List.getElem_mem hj)) rfl
+      exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
         (fun i hi => ih i hi (Values.AllValidLifetimes.get h i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl) hw
-  | botSome hs ht hv hc _ ih =>
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botSome hs ht hv hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl) hw.2.2
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
   | fnPtr hs ht _ _ hτ hτ₀ =>
       subst_vars
       exact .fnPtr rfl rfl rfl (fun j hj => (endDead_self_of_valid (h.1 _ (List.getElem_mem hj))).symm)
@@ -283,8 +283,8 @@ private theorem erased_fields {Γ : BC.LftCtx} {vs : List Value}
 theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (v : Value) {w : Value}
     (h : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
-    (hw : v.WeakWellFormed D Δ) (he : Value.EndLifetimes D Δ Γ v w) :
-    Value.EndLifetimes D Δ Γ v (v.restrictCyclicSets Γ) := by
+    (hw : v.WeakWellFormed D Δ) (he : Value.EndLifetimes D Γ v w) :
+    Value.EndLifetimes D Γ v (v.restrictCyclicSets Γ) := by
   induction he with
   | lit hs ht => subst_vars; exact .lit rfl rfl
   | ifThenElse hs ht hc hi₀ hτ ih =>
@@ -383,17 +383,17 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       · intro i hi
         have hr := ih i hi (erased_fields h.2.2 i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
         simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
-  | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ _ hlv hv ih =>
+  | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
       subst_vars
       refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
-        (fun j hj => hw.2.2 _ (List.getElem_mem hj)) (by simp [Values.restrictCyclicSets_eq_map]) ?_
+        (by simp [Values.restrictCyclicSets_eq_map]) ?_
       intro i hi
       have hr := ih i hi (erased_fields h i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
       simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
-  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl) hw
-  | botSome hs ht hv hc _ ih =>
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botSome hs ht hv hc ih =>
       subst_vars
-      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl) hw.2.2
+      exact .botSome rfl rfl (ih h hw.2.1) (.refl rfl)
   | @fnPtr _ _ _ τs _ _ _ _ _ hs ht _ _ hτ hτ₀ =>
       subst_vars
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at h
@@ -403,8 +403,8 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
 
 theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hD : D.WellFormed) (h : Env.AllValidLifetimes Γ Ω)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Δ Γ Ω Ω') :
-    Env.EndLifetimes D Δ Γ Ω Ω := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Γ Ω Ω') :
+    Env.EndLifetimes D Γ Ω Ω := by
   refine ⟨rfl, ?_⟩
   have hh := he.2
   change ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γ at h
@@ -421,10 +421,10 @@ theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
 /-- Identity on the saved caller can be combined with any actual metadata
 ending of the callee. This constructs a legal frame-preserving ending choice. -/
 theorem metadata_ending_pushCallFrame {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {Ω_c Ω'_c Ω Ω₁ : Env} (hc : Env.EndLifetimes D Δ Γ Ω_c Ω'_c)
+    {Ω_c Ω'_c Ω Ω₁ : Env} (hc : Env.EndLifetimes D Γ Ω_c Ω'_c)
     (hD : D.WellFormed) (hcaller : Env.AllValidLifetimes Γ Ω)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Δ Γ Ω Ω₁) :
-    Env.EndLifetimes D Δ Γ (Ω_c.pushCallFrame Ω) (Ω'_c.pushCallFrame Ω) := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Γ Ω Ω₁) :
+    Env.EndLifetimes D Γ (Ω_c.pushCallFrame Ω) (Ω'_c.pushCallFrame Ω) := by
   have ht := env_ending_refl_of_valid hD hcaller hw he
   refine ⟨?_, ?_⟩
   · simp only [Env.frames, Env.pushCallFrame, List.map_append, List.map_cons]

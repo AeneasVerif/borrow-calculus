@@ -229,7 +229,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
-  refine ⟨.move rfl hpl hmoveable hcompat hwτ hwr, ?_, ?_⟩
+  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,

@@ -26,8 +26,9 @@ theorem ConstructorRefines.project_loan_pathRec
       exact hp.project_observation hw hnew hl trivial
   case h_4 =>
       have hc := h.project_loan_pathRec hD (Value.WellFormed.mutLoan_iff.mp hi).1
-        hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
-          (.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
+        hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl
+            rfl)))
+          (.transRule hnew (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl rfl)))
       exact .sharedMutLoanRight rfl rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
@@ -53,8 +54,8 @@ theorem ConstructorRefines.project_loan_pathRec
         have hh := Value.WellFormed.resLoan_iff.mp ht
         exact .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ
             none)))
-          (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1)
-            hh.2.2.1 hh.2.2.2.1)
+          (.resLoanDeadRight (α := none) (β := none) rfl rfl (by decide) .empty hh.1
+            (hh.1.symm.trans hh.2.1))
       · obtain ⟨f, hf, hfold, rebuild⟩ :=
           hold.resLoan_initial_lens (hp.wellFormed hw) (Value.WellFormed.resLoan_iff.mp hi).2.2.1
             (LftLiveOptV_free.mp hli.unfoldStep.1) hD

@@ -49,7 +49,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     trivial
   case fnPtr =>
     intros
-    rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
     trivial
   case resLoan | sharedResLoan =>

@@ -112,8 +112,7 @@ theorem runtime_subtype_framed
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
   have hs₀ := envSubtype_substSymbols η.symm hD hw
-    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η)
-    (bindings_toBCWithSymbols_wellFormedCS hi.core.wellFormedAndLive η) hs
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) hs
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hl₀ : BC.Env.AllValidLifetimes Γ (E_r.substSymbols η.symm) := by
     intro p hp
@@ -221,15 +220,14 @@ theorem runtime_end_framed
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hg : BC.EndableLifetimeCtx Γ Alpha)
     (hl : BC.Endable D Δ.toBC (Γ.killSet Alpha) (E.toBCWithSymbols ν))
-    (he : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) (E.toBCWithSymbols ν) E_r) :
+    (he : BC.Env.EndLifetimes D (Γ.killSet Alpha) (E.toBCWithSymbols ν) E_r) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.endLifetimes Alpha) E_r ν S := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hl he
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
   have hl₀ := hl.substSymbolsRec hD hw
-    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η)
-    (bindings_toBCWithSymbols_wellFormedCS hi.core.wellFormedAndLive η) η.symm
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) η.symm
   have he₀ := he.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
   obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=

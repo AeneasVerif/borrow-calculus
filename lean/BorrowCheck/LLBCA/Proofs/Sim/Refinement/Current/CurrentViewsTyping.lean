@@ -31,30 +31,30 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
-  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi ih =>
-      exact .resLoanDeadRight ht hd hp hf hwN1 hwN2 (ih hrel hsrc hw)
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
   | resBorrowRight ht hi ih =>
       exact .resBorrowRight ht (ih hrel hsrc hw)
-  | resLoan hv ha hb hp hwN1 hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resLoan rfl ha hb hp hwN1 hc hm hs
-  | resBorrow hv ha hb hm hf hwN1 hs =>
+      exact .resLoan rfl ha hb hp hc hm hs
+  | resBorrow hv ha hb hm hf hs =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resBorrow rfl ha hb hm hf hwN1 hs
+      exact .resBorrow rfl ha hb hm hf hs
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .cyclicResLoan rfl hb hm hs
-  | cyclicResBorrow hv ht hb hm hf hwN1 hc =>
+  | cyclicResBorrow hv ht hb hm hf hc =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicResBorrow rfl ht hb hm hf hwN1 hc
-  | activatedResLoan hv ht hd hp hwN1 hc hl ih =>
+      exact .cyclicResBorrow rfl ht hb hm hf hc
+  | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .activatedResLoan rfl ht hd hp hwN1 hc hl
+      exact .activatedResLoan rfl ht hd hp hc hl
   | activatedResBorrow hv ht hb ih =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -88,18 +88,18 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
         (Values.WellFormed.get hsrc i (by omega)) (Values.WellFormed.get hw i hi)
-  | mutBorrow hv hσ hge hp hwN1 hs ih =>
+  | mutBorrow hv hσ hge hp hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .mutBorrow rfl hσ hge hp hwN1 (ih hr hsrc.2.2.2.1 hw.2.2.2.1)
-  | cyclicMutBorrow hv hσ hge hp hwN1 hc =>
+      exact .mutBorrow rfl hσ hge hp (ih hr hsrc.2.2.2.1 hw.2.2.2.1)
+  | cyclicMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicMutBorrow rfl hσ hge hp hwN1 hc
-  | deadMutBorrow hv hσ hge hp hwN1 hc =>
+      exact .cyclicMutBorrow rfl hσ hge hp hc
+  | deadMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .deadMutBorrow rfl hσ hge hp hwN1 hc
+      exact .deadMutBorrow rfl hσ hge hp hc
   | shrBorrow hv hσ hge hs =>
       rw [hv] at hrel
       obtain ⟨τ', rfl, hc⟩ := hrel.invert
@@ -140,35 +140,35 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .box rfl hσ (ih hr hsrc hw)
-  | botBot hv hσ hc hwN1 =>
+  | botBot hv hσ hc =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .botBot rfl hσ hc hwN1
+      exact .botBot rfl hσ hc
   | botEnter hv hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hlenα hlenτ hc hwN1 hwN2 hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hwN1 hwN2 hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hlenτ hc hwN1 hlen hs ih =>
+  | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .cons rfl hσ hlenτ hc hwN1 (hlen'.symm.trans hlen) ?_
+      refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
-  | bot hσ hc hwN1 => exact .bot hσ (hrel.compatType hD hsrc hw hc) hwN1
+  | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert

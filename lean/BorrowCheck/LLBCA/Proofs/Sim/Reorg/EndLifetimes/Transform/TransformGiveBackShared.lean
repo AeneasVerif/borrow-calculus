@@ -173,11 +173,11 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2
+      exact .resLoanDeadRight rfl hd hp hf
         (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -189,7 +189,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
-  | mutBorrow hsource hτ hle hpromise hw1 hinner =>
+  | mutBorrow hsource hτ hle hpromise hinner =>
       /- The ended borrow pins the shared core of the borrowed value as its
          initial current view, and every shared view of the value is bounded
          by its shared core. -/
@@ -198,9 +198,9 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'
       rw [hcore] at hcoreLe
       exact .deadMutBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hpromise
-        hw1 hcoreLe
-  | bot hτ hcompat hw1 =>
-      exact .bot hτ (hcompatTarget hcompat) hw1
+        hcoreLe
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.returnMutBorrow_sharedView
@@ -394,11 +394,11 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2
+      exact .resLoanDeadRight rfl hd hp hf
         (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -433,8 +433,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       cases vis_l with
       | true => exact .fakeMutLoanSkip rfl hsharedInner
       | false => exact hsharedInner
-  | bot hτ hcompat hw1 =>
-      exact .bot hτ (hcompatTarget hcompat) hw1
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.returnMutLoan_sharedView
@@ -584,11 +584,11 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf hw1 hw2
+      exact .resLoanDeadRight rfl hd hp hf
         (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
@@ -605,8 +605,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       cases hsource
       subst hτ
       exact .deadShrBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hshared
-  | bot hτ hcompat hw1 =>
-      exact .bot hτ (hcompatTarget hcompat) hw1
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.killShrBorrow_sharedView

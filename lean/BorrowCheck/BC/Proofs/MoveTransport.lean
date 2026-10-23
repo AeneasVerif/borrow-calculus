@@ -68,7 +68,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hjmove
-  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩ | ⟨_, _, _, heq⟩
+  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩
   · injection heq with hname _
     rw [hmove] at hmove'
     injection hmove' with hCC
@@ -76,8 +76,6 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
     subst hij
     exact hsel i hj' hC'
-  · injection heq with _ hc
-    simp at hc
   · injection heq with _ hc
     simp at hc
 
@@ -385,7 +383,7 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             simp only [Value.isMoveable_resLoan, LftVar.monadLift_eq_none] at hmv
             rw [hmv.2.1] at hb
             have hd := LftDead.leDead LftDead.empty hb
-            exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl hd hf.toSubtype, hmv.2.2⟩
+            exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl (by decide) hd hf.toSubtype, hmv.2.2⟩
         | resLoanLeft he hpc hcf hcs hce hforget hsub =>
             injection he
             subst_free
@@ -584,7 +582,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 hmv _ (List.getElem_mem (by omega))⟩
-        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ _ hn hfeq hlenυ hfields =>
+        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hfeq hlenυ hfields =>
             injection he₀ with hT hn' hτ heμ
             subst hT; subst hn'; subst hτ; subst heμ; subst he₁
             obtain rfl := hd.unique hdg

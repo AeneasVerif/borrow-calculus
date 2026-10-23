@@ -154,7 +154,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case adt =>
     intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hshape hshape' hlenT hc _ ht hlen hs hf ih h
+      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi

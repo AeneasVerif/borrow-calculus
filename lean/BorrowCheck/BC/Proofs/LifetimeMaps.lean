@@ -1,6 +1,7 @@
 /-
-  BorrowCheck.BC.Proofs.Callable — monotonicity of callability and of
-  endability.
+  BorrowCheck.BC.Proofs.LifetimeMaps — maps of the optional free lifetimes (valid and
+  live lifetimes, moveability, symbols), endability of live types, and the
+  function pointers reachable through shared subtyping.
 
   Endability is preserved by a context weakening that kills no lifetime (dead lifetimes of
   the weaker context are already dead): its premises only read deadness, the
@@ -8,7 +9,6 @@
 -/
 module
 
-public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Endable
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.HR.OpenPrelude
@@ -332,13 +332,12 @@ theorem Value.AllValidLifetimes.endDead {Γ Γ' Ξ : LftCtx}
 
 
 
-/-- Well-formedness only depends on the names and the `Callable` constraints of the
-    type-variable context. -/
+/-- Well-formedness only depends on the names of the type-variable context. -/
 theorem Value.WellFormed.names_congr {D : DeclCtx} {Δ Δ' : TyVarCtx}
-    (hn : Δ.names = Δ'.names) (hc : ∀ a, TyVarCallable Δ a ↔ TyVarCallable Δ' a) (v : Value) :
+    (hn : Δ.names = Δ'.names) (v : Value) :
     v.WellFormed D Δ ↔ v.WellFormed D Δ' :=
-  ⟨Value.WellFormed.names_mono (fun _ h => hn ▸ h) (fun a h => (hc a).mp h) v,
-    Value.WellFormed.names_mono (fun _ h => hn ▸ h) (fun a h => (hc a).mpr h) v⟩
+  ⟨Value.WellFormed.names_mono (fun _ h => hn ▸ h) v,
+    Value.WellFormed.names_mono (fun _ h => hn ▸ h) v⟩
 
 /-- Live lifetimes are valid. -/
 theorem Value.AllLiveLifetimes.allValid {Γ : LftCtx} :
@@ -536,7 +535,7 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sharedResLoan =>
-    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ ih hr
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ ih hr
     subst he he'
     exact ih hr
   case sharedResLoanActivate =>
@@ -544,15 +543,15 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact hr
   case resLoanDeadRight =>
-    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ _ _ hr
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
     subst he he'
     exact hr
   case sharedBot =>
-    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _
     subst he'
     trivial
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
@@ -580,7 +579,7 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case bot =>
-    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _ _
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
   case resLoanActivate =>
@@ -588,7 +587,7 @@ theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact hr
   case resLoan =>
-    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ _ ih hr
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ ih hr
     subst he he'
     exact ih hr
 @[simp] theorem LftVar.toFree?_monadLift (a : Option Lifetime) :
@@ -640,7 +639,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sharedResLoan =>
-    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ ih hr
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hr.1.leDead hge, fun hd => ih (hr.2 (hd.leDead hle))⟩
@@ -650,7 +649,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact hr.2
   case resLoanDeadRight =>
-    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ _ _ hr
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hd, hr⟩
@@ -675,11 +674,11 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst he he'
     exact ih hr
   case sharedBot =>
-    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _
     subst he'
     trivial
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
@@ -712,7 +711,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [LftCtx.kill_eq_of_dead hd] at ih
     exact ih hr
   case bot =>
-    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _ _
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
   case resLoanActivate =>
@@ -721,7 +720,7 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact hr.2
   case resLoan =>
-    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ _ ih hr
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hr.1.leDead hge, fun hd => ih (hr.2 (hd.leDead hle))⟩

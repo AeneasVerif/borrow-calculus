@@ -63,7 +63,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
   | fnPtr f τs τ_fn τ_fn_0 =>
       obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', -, ⟨βs, κs, -, hlκ, hsub, -⟩, hwfτ_fn, hwfτ,
-        -, -, -, -, -, -, hpin, hw₀, -⟩ := h
+        -, -, -, -, -, hpin, hw₀, -⟩ := h
       have hc₀ := hpin.toCompatRec hD hw₀.toL
       exact ⟨hwfτ, hwfτ_fn, f_d, hf,
         ⟨βs, κs, hlκ, (hsub.toCompatRec_target hD hw₀.toL).trans hc₀⟩,
@@ -94,8 +94,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         hpin.wf_fwd hD hf, hp, strong_sequence_weak hD hs hp hts⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hcall, hn, hf⟩, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hshape, hα, ht, hcall, hn, ?_⟩, hvs.weak hD, hh⟩
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
+      refine ⟨⟨Td, hd, hshape, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
       dsimp only
       intro fields he
       have hfields := hf fields he
@@ -167,9 +167,9 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (`BC.Value.WellFormedV`). -/
 theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
-    (hw : v.WellFormed D Δ Γ Α allow) (hD : D.WellFormed) :
+    (hw : v.WellFormed D Δ Γ Α allow) :
     BC.Value.WellFormedV D Δ.toBC v.toBC :=
-  ⟨hw.toBC_closed, hw.toBC, (hw.weak hD).toBC_CS⟩
+  ⟨hw.toBC_closed, hw.toBC⟩
 
 /-- The BC image of a well-formed value with valid lifetimes is closed outside
     its layout annotations. -/

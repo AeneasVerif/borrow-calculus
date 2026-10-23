@@ -14,19 +14,24 @@ public import BorrowCheck.BC.Proofs.SubtypeToShared
 
 namespace BorrowCheck.BC
 
-theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {Γ : LftCtx}
+theorem SubtypeMV.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
+    {p : Variance} {τ τ' : Value} (h : SubtypeMV D Δ Γ m p τ τ') : τ.shape = τ'.shape := by
+  cases h with
+  | covariant h => exact h.toShape
+  | contravariant h => exact h.toShape.symm
+  | invariant h _ => exact h.toShape
+
+theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
-    (hctors : T_d.WellFormedCtors D)
+    (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCallable D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-      τs[j].Callable D Δ ∧ τs'[j].Callable D Δ)
+      SubtypeMV D Δ Γ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j])
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       Subtype D Δ Γ Α (T_d.fieldTypes n αs τs)[k]
@@ -47,16 +52,14 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {Γ
         Option.getD_none]
     rw [hempty] at hk
     simp at hk
-  have hwf : WfVariance D false .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
+  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
     hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
   have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors _ (TypeDecl.ctor_mem hn) k hk
-  exact (hwf.substDecl hwff.toCS.outermostCS hshape
+  exact (hwf.substDecl (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
-    (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
-      (hτ j hj).toSharedRec))
-    rfl (SubstWfOkC.of_positional hcons.2.2.2.2.1 hok hlenτ hcall hargs hargs') hwff
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
     (Value.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
 

@@ -136,7 +136,7 @@ theorem LftCtx.endableLifetimeCtx_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ 
 theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hD : D.WellFormed) (hnone : ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
-    Env.EndLifetimes D Δ Γ Ω Ω := by
+    Env.EndLifetimes D Γ Ω Ω := by
   unfold Env.EndLifetimes
   generalize Ω.bindings = ps at hnone hwf
   induction ps with

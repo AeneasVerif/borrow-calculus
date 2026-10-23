@@ -23,8 +23,7 @@ theorem envSubtype_renameSymbols
       exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
         (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..)).toL
         (hw p (List.mem_cons_self ..)).1
-        ((hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1)
-        (hw p (List.mem_cons_self ..)).toCS⟩
+        ((hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1)⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)))
 
 /-- The targets of an environment subtyping are well formed when the sources
@@ -183,8 +182,6 @@ theorem envSubtype_instantiateWithSymbols
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
-    (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
-      x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_d)
     (hsub : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (instantiateEnvWithSymbols ν σ Ω)
@@ -198,7 +195,7 @@ theorem envSubtype_instantiateWithSymbols
   have hnames : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ := fun x hx => by
     simpa only [BC.Value.subst, BC.Subst.applyTy] using
       hσ (.var x) (BC.Value.WellFormed.var_iff.mpr hx)
-  have hs₁ := envSubtype_subst hD B hm hbound hnamesB hvars hwf hnames hcallv
+  have hs₁ := envSubtype_subst hD B hm hbound hnamesB hvars hwf hnames
     (fun p hp => (hw₀ p hp).toWF) hs₀
   have hw₁ : ∀ p ∈ (substEnv σ (Ω.substSymbols η.symm)).bindings,
       p.2.WellFormedV D Δ := by
@@ -283,8 +280,6 @@ theorem callee_prepared_envSubtype
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcallargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     {ν : SymbolId → SymbolId} {F K : Finset SymbolId} {Ξ : BC.LftCtx}
     {Ω Ω' : BC.Env}
     (hν : Function.Injective ν) (hp : PreparedSourceNamespace F K Ω)
@@ -309,8 +304,7 @@ theorem callee_prepared_envSubtype
       (fun _ hc => liftContext_caller_constraint hc))
     (callee_type_variable_wellFormed hσty hw)
   · intro τ hτ
-    exact callee_wellFormed_subst hD hnd hlenτ.symm hσty hw hcallargs hτ
-  · exact callee_type_variable_callableShape hσty hcallargs
+    exact callee_wellFormed_subst hD hnd hlenτ.symm hσty hw hτ
   · simpa only [hfix] using hwΩ
   · exact hr
 

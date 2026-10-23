@@ -70,12 +70,12 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
                 lcv_close))
         hsourceCompat
   cases hview with
-  | resLoanDeadRight ht hd hp hf hwN1 hwN2 hi =>
+  | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        hwN1 hwN2 (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
+        (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
@@ -94,8 +94,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       injection hv
       subst_vars
       exact .shrLoanLeft rfl (h.sharedView hΓΓ' hinner)
-  | bot hτ hcompat hwN1 =>
-      exact .bot hτ (hcompatTarget hcompat) hwN1
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α
@@ -105,20 +105,20 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hinner)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
-  | mutBorrow hv hτ hle hp hwN1 hinner => cases hv
-  | deadMutBorrow hv hτ hle hp hwN1 hc => cases hv
+  | mutBorrow hv hτ hle hp hinner => cases hv
+  | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
-  | cons hv hτ hshared hlen hwN1 hfields => cases hv
+  | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
   | virtualMutLoanSkip hv hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
   | box hv hτ hinner => cases hv
-  | botBot hv hτ hc hwN1 => cases hv
-  | cyclicMutBorrow hv hτ hle hp hwN1 hc => cases hv
+  | botBot hv hτ hc => cases hv
+  | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv

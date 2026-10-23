@@ -265,36 +265,6 @@ private theorem liveNonempty_of_not_dead {Ξ : BC.LftCtx} {α : Option Lifetime}
   · exact absurd .empty hd
   · exact BC.LftDead.some_iff.not.mp hd |> not_not.mp
 
-set_option hygiene false in
-/-- The `callable` part of the well-formedness of a component of `b`, read from `hsb`. -/
-local macro "kr_cs" : tactic => `(tactic| first
-  | assumption
-  | (simp only [BC.Value.WellFormedCS.tuple_iff, BC.Value.WellFormedCS.cons_iff,
-      BC.Value.WellFormedCS.adt_iff, BC.Value.WellFormedCS.box_iff,
-      BC.Value.WellFormedCS.shrBorrow_iff, BC.Value.WellFormedCS.mutLoan_iff,
-      BC.Value.WellFormedCS.shrLoan_iff, BC.Value.WellFormedCS.bot_iff,
-      BC.Value.WellFormedCS.mutBorrow_iff, BC.Value.WellFormedCS.resLoan_iff,
-      BC.Value.WellFormedCS.resBorrow_iff] at hsb
-     first
-     | exact hsb
-     | exact hsb.1
-     | exact hsb.2
-     | exact hsb.2.1
-     | exact hsb.2.2
-     | exact hsb _ (List.getElem_mem _)
-     | exact hsb.1 _ (List.getElem_mem _)
-     | exact hsb.2 _ (List.getElem_mem _))
-  | (simp at hsb
-     first
-     | exact hsb
-     | exact hsb.1
-     | exact hsb.2
-     | exact hsb.2.1
-     | exact hsb.2.2
-     | exact hsb _ (List.getElem_mem _)
-     | exact hsb.1 _ (List.getElem_mem _)
-     | exact hsb.2 _ (List.getElem_mem _)))
-
 /-- A well-formed relational lifetime normalization is an ordinary ending.
     Opaque bottom/constructor layout positions use actual endpoint WF to
     turn the relation's shape equality into compatibility. Only the recursive
@@ -304,8 +274,8 @@ local macro "kr_cs" : tactic => `(tactic| first
     opened at fresh lifetimes (`End-FnPtr`). -/
 theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {a b : BC.Value} (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
-    (hr : BC.KillRel Ξ a b) (hca : a.Closed) (hcb : b.Closed) (hsb : b.WellFormedCS D Δ) :
-    BC.Value.EndLifetimes D Δ Ξ a b := by
+    (hr : BC.KillRel Ξ a b) (hca : a.Closed) (hcb : b.Closed) :
+    BC.Value.EndLifetimes D Ξ a b := by
   induction a using BC.Value.induct_open generalizing b Ξ with
   | lit l =>
       match b with
@@ -324,7 +294,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       | .tuple ss =>
           simp only [BC.KillRel] at hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb
           refine .tuple rfl rfl hr.length ?_
           intro i hi
           exact ih _ (List.getElem_mem hi)
@@ -332,7 +302,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             (hwb _ (List.getElem_mem (by simpa only [← hr.length] using hi)))
             (hr.get i hi (by simpa only [← hr.length] using hi))
             (hca _ (List.getElem_mem hi))
-            (hcb _ (List.getElem_mem (by simpa only [← hr.length] using hi))) (by kr_cs)
+            (hcb _ (List.getElem_mem (by simpa only [← hr.length] using hi)))
   | fnPtr n C ts t _ _ ihopen =>
       match b with
       | .fnPtr m C' ss u =>
@@ -357,7 +327,6 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
           have hl : (βs.map some).length = n := by simp [hlen]
           have hwa' := BC.Value.WellFormedL.fnPtr_open hD hwa hca₀ (βs.map some) hl
           have hwb' := BC.Value.WellFormedL.fnPtr_open hD hwb hcb₀ (βs.map some) hl
-          have hsb' := (BC.Value.WellFormedCS.fnPtr_iff.mp hsb).2 βs hlen
           have hlen' : ts.length = ss.length := hrs.length
           have hcl : BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) := by
             intro c hc
@@ -379,7 +348,6 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
                 (hrs.get i hi hi'))
               (BC.Value.LC_openBody hl (hca.2.1 _ (List.getElem_mem hi)))
               (BC.Value.LC_openBody hl (hcb.2.1 _ (List.getElem_mem hi')))
-              (hsb'.1 _ (List.getElem_mem hi'))
           · intro i hi
             have hi' : i < ss.length := by omega
             simp only [List.getElem_map]
@@ -387,7 +355,7 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
               (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hi') h))).symm
           · exact (ihopen 0 (βs.map some)).2 hwa'.2.2 hwb'.2.2
               (killRel_openLft _ _ 0 (fun β hβ => (hfa β hβ).2) hr)
-              (BC.Value.LC_openBody hl hca.2.2) (BC.Value.LC_openBody hl hcb.2.2) hsb'.2
+              (BC.Value.LC_openBody hl hca.2.2) (BC.Value.LC_openBody hl hcb.2.2)
           · exact (BC.Value.closeBody_openBody hnd (fun β hβ => (hfb β hβ).2)).symm
           · rw [BC.LftOptConstraint.closeBody,
               ← endConstraints_openFree C (fun β hβ => (hfa β hβ).1.1) hcl]
@@ -398,8 +366,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
           obtain ⟨rfl, hp, hc⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
           simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
-          have hep := ihp hwa.2.1 hwb.2.1 hp hca.2.1 hcb.2.1 (by kr_cs)
-          have hec := ihc hwa.2.2 hwb.2.2 hc hca.2.2 hcb.2.2 (by kr_cs)
+          have hep := ihp hwa.2.1 hwb.2.1 hp hca.2.1 hcb.2.1
+          have hec := ihc hwa.2.2 hwb.2.2 hc hca.2.2 hcb.2.2
           obtain ⟨a, rfl⟩ := BC.LftVar.closed_iff_exists_ofOpt.mp hca.1
           rw [BC.LftCtx.killOpt_ofOpt]
           by_cases hd : BC.LftDead Ξ a
@@ -412,8 +380,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       | .shrBorrow β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs)
-          have he := ih hwa hwb hτ hca.2 hcb.2 (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
+          have he := ih hwa hwb hτ hca.2 hcb.2
           obtain ⟨a, rfl⟩ := BC.LftVar.closed_iff_exists_ofOpt.mp hca.1
           rw [BC.LftCtx.killOpt_ofOpt]
           by_cases hd : BC.LftDead Ξ a
@@ -426,8 +394,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       | .mutLoan β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs)
-          have he := ih hwa hwb hτ hca.2 hcb.2 (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
+          have he := ih hwa hwb hτ hca.2 hcb.2
           obtain ⟨a, rfl⟩ := BC.LftVar.closed_iff_exists_ofOpt.mp hca.1
           rw [BC.LftCtx.killOpt_ofOpt]
           by_cases hd : BC.LftDead Ξ a
@@ -440,8 +408,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       | .shrLoan β τ' =>
           obtain ⟨rfl, hτ⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs)
-          have he := ih hwa hwb hτ hca.2 hcb.2 (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
+          have he := ih hwa hwb hτ hca.2 hcb.2
           obtain ⟨a, rfl⟩ := BC.LftVar.closed_iff_exists_ofOpt.mp hca.1
           rw [BC.LftCtx.killOpt_ofOpt]
           by_cases hd : BC.LftDead Ξ a
@@ -460,9 +428,9 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
           simp only [BC.LftCtx.killOpt_ofOpt]
           simp only [← BC.LftVar.monadLift_eq_ofOpt]
           exact .resLoan rfl rfl rfl rfl
-            (ihp hwa.2.2.1 hwb.2.2.1 hp hca.2.1 hcb.2.1 (by kr_cs))
-            (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc hca.2.2.1 hcb.2.2.1 (by kr_cs))
-            (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf hca.2.2.2.2 hcb.2.2.2.2 (by kr_cs))
+            (ihp hwa.2.2.1 hwb.2.2.1 hp hca.2.1 hcb.2.1)
+            (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc hca.2.2.1 hcb.2.2.1)
+            (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf hca.2.2.2.2 hcb.2.2.2.2)
   | resBorrow α p β f ihp ihf =>
       match b with
       | .resBorrow α' p' β' f' =>
@@ -474,20 +442,20 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
           simp only [BC.LftCtx.killOpt_ofOpt]
           simp only [← BC.LftVar.monadLift_eq_ofOpt]
           exact .resBorrow rfl rfl rfl rfl
-            (ihp hwa.2.1 hwb.2.1 hp hca.2.1 hcb.2.1 (by kr_cs)) (ihf hwa.2.2 hwb.2.2 hf hca.2.2.2 hcb.2.2.2 (by kr_cs))
+            (ihp hwa.2.1 hwb.2.1 hp hca.2.1 hcb.2.1) (ihf hwa.2.2 hwb.2.2 hf hca.2.2.2 hcb.2.2.2)
   | box τ ih =>
       match b with
       | .box τ' =>
           simp only [BC.KillRel] at hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs)
-          exact .box rfl rfl (ih hwa hwb hr hca hcb (by kr_cs))
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
+          exact .box rfl rfl (ih hwa hwb hr hca hcb)
   | adt T αs ts ih =>
       match b with
       | .adt U βs ss =>
           obtain ⟨rfl, rfl, hrs⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb
           obtain ⟨as₀, rfl⟩ : ∃ as₀ : List (Option Lifetime), αs = as₀.map BC.LftVar.ofOpt :=
             ⟨_, (BC.LftVar.map_ofOpt_toFree?_of_closed hca.1).symm⟩
           have has : (as₀.map BC.LftVar.ofOpt).map Ξ.killOpt = (as₀.map Ξ.endLft).map BC.LftVar.ofOpt := by
@@ -500,19 +468,15 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             (hwb.2 _ (List.getElem_mem (by simpa only [← hrs.length] using hi)))
             (hrs.get i hi (by simpa only [← hrs.length] using hi))
             (hca.2 _ (List.getElem_mem hi))
-            (hcb.2 _ (List.getElem_mem (by simpa only [← hrs.length] using hi))) (by kr_cs)
+            (hcb.2 _ (List.getElem_mem (by simpa only [← hrs.length] using hi)))
   | cons T n ts vs iht ihv =>
       match b with
       | .cons U m ss ws =>
           obtain ⟨rfl, rfl, hshapes, hfields⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb (by kr_cs) (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb
           have hlen := BC.Values.shape_map_length hshapes
-          refine .cons rfl rfl hlen ?_
-            (fun i hi => (hwb.1 _ (List.getElem_mem hi)).toWF (hcb.1 _ (List.getElem_mem hi))
-              (by simp only [BC.Value.WellFormedCS.cons_iff] at hsb
-                  exact hsb.1 _ (List.getElem_mem hi)))
-            hfields.length ?_
+          refine .cons rfl rfl hlen ?_ hfields.length ?_
           · intro i hi
             have hi' : i < ss.length := hlen ▸ hi
             exact BC.Compat.ofShapeRec (hwa.1 _ (List.getElem_mem hi))
@@ -524,15 +488,14 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
               (hwb.2.2 _ (List.getElem_mem (by simpa only [← hfields.length] using hi)))
               (hfields.get i hi (by simpa only [← hfields.length] using hi))
               (hca.2 _ (List.getElem_mem hi))
-              (hcb.2 _ (List.getElem_mem (by simpa only [← hfields.length] using hi))) (by kr_cs)
+              (hcb.2 _ (List.getElem_mem (by simpa only [← hfields.length] using hi)))
   | bot τ ih =>
       match b with
       | .bot τ' =>
           simp only [BC.KillRel] at hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
           exact .bot rfl rfl (BC.Compat.ofShapeRec hwa hwb hca hcb hr)
-            (hwb.toWF hcb (by simpa only [BC.Value.WellFormedCS.bot_iff] using hsb))
   | symbolic s τ =>
       match b with
       | .symbolic t τ' =>
@@ -543,17 +506,17 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       | .ifThenElse t σ₀ σ₁ =>
           obtain ⟨rfl, h₀, h₁⟩ := hr
           simp only [BC.Value.WellFormedL] at hwa hwb
-          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb (by kr_cs) (by kr_cs)
+          simp only [BC.Value.Closed, BC.Value.ClosedIn] at hca hcb
           exact .ifThenElse rfl rfl
-            (ih₀ hwa.2.1 hwb.2.1 h₀ hca.1 hcb.1 (by kr_cs)) (ih₁ hwa.2.2 hwb.2.2 h₁ hca.2 hcb.2 (by kr_cs))
+            (ih₀ hwa.2.1 hwb.2.1 h₀ hca.1 hcb.1) (ih₁ hwa.2.2 hwb.2.2 h₁ hca.2 hcb.2)
 
 /-- `killRel_endLifetimesRec` for well-formed endpoints. -/
 theorem killRel_endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx}
     {a b : BC.Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
-    (hr : BC.KillRel Ξ a b) : BC.Value.EndLifetimes D Δ Ξ a b :=
+    (hr : BC.KillRel Ξ a b) : BC.Value.EndLifetimes D Ξ a b :=
   killRel_endLifetimesRec hD hwa.toL hwb.toL hr (BC.Value.WellFormed.closed _ hwa)
-    (BC.Value.WellFormed.closed _ hwb) hwb.toCS
+    (BC.Value.WellFormed.closed _ hwb)
 
 end BorrowCheck.LLBCA.FrozenForget
 

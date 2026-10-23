@@ -202,7 +202,7 @@ private theorem weak_sequence_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Compat D (τ.subst Δ.layoutSubst) ((latestFuture τ ts).subst Δ.layoutSubst) :=
   Call.compat_layout hD hτ.arityOk (weak_latestFuture hτ ht).2
 
-/-- `TyVarCtx.WellFormed.layout_type` for layouts (no `Callable` clause needed). -/
+/-- `TyVarCtx.WellFormed.layout_type` for layouts. -/
 theorem TyVarCtx.WellFormed.layout_typeLayout {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     {τ : BC.Value} (ht : τ.WellFormedLayout D Δ.toBC) :
@@ -217,12 +217,7 @@ theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     {τ : BC.Value} (ht : τ.WellFormed D Δ.toBC) :
     (τ.subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := by
-  have hcall : ∀ a, BC.TyVarCallable Δ.toBC a →
-      (Δ.layoutSubst.applyTy a).Callable D BC.TyVarCtx.empty := by
-    intro a ha
-    obtain ⟨μ, hm, hc⟩ := hΔ.callable ha
-    simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hc
-  refine Call.value_subst_wellFormed hD Δ.layoutSubst ?_ hcall ht
+  refine Call.value_subst_wellFormed hD Δ.layoutSubst ?_ ht
   intro a ha
   obtain ⟨μ, hm⟩ := ha
   simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
@@ -292,7 +287,7 @@ private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String
         shapeSubstTy (fun a => (σ.ty a).shape)
           (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs).shape := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -345,13 +340,7 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.eraseLifetimes] at he
       rw [he]
       exact h
-    have hcs : τs'[i].WellFormedCS D BC.TyVarCtx.empty := by
-      apply BC.Value.WellFormedCS.of_mapOpt _ (fun _ => none)
-      have h := BC.Value.WellFormedCS.mapOpt _ (fun _ => none) hw₀.toCS
-      simp only [BC.Value.eraseLifetimes] at he
-      rw [he]
-      exact h
-    exact ⟨hwL.toWF hcl hcs, hc.toShape⟩
+    exact ⟨hwL.toWF hcl, hc.toShape⟩
   have hwτs' : ∀ t ∈ τs', t.WellFormed D BC.TyVarCtx.empty := by
     intro t ht
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht

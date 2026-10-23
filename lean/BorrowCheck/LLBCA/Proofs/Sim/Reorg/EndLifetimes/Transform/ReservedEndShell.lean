@@ -84,7 +84,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
                subtypes the contents. -/
             simpa only [ReservedShell.wrap, Value.toBC] using
               BC.SubtypeM.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
-                hs.2.2.2.2.2.2.2.2.2.1 h.subtypeBack.of_empty_alpha (.refl rfl)
+                h.subtypeBack.of_empty_alpha (.refl rfl)
     | cyclicLoan vis =>
         cases vis with
         | false | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])

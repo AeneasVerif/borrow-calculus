@@ -115,7 +115,7 @@ theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hv := (hi.core.wellFormedAndLive.bindingsWf
-    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC_V hi.core.wellFormedAndLive.declsWf
+    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC_V
   cases b with
   | anon => simp at he
   | named x =>
@@ -140,8 +140,6 @@ theorem callee_runtime_direct
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
@@ -296,7 +294,6 @@ theorem callee_runtime_direct
         (callee_type_variable_forgettable hD hσty hw hl hf
           (fun _ hc => liftContext_caller_constraint hc))
         (callee_type_variable_wellFormed hσty hw) htypes
-        (callee_type_variable_callableShape hσty hcall)
         (fun p hp => (hwθ p hp).toWF) hsθ
       have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
       have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
@@ -443,27 +440,26 @@ theorem callee_runtime_direct
       have hwθ := env_wellFormed_substSymbols θ hwΩ
       have hgroup := liftContext_endable hσlft hfresh hsig hg
       have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL)
-        (fun p hp => (hwΩ p hp).1) (fun p hp => (hwΩ p hp).toCS) θ
+        (fun p hp => (hwΩ p hp).1) θ
       have hendraw : BC.Endable D Δ.toBC
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (substEnv σ (Ω.substSymbols θ)) := by
         intro p hp
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
         exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hg
-          hw hl heargs hf hcall (hwθ q hq).toLayout (hwθ q hq).toCS (hendθ q hq)
+          hw hl heargs hf (hwθ q hq).toLayout (hendθ q hq)
       have hfinishθ := hfinish.substSymbols θ
-      have hfinishraw : BC.Env.EndLifetimes D Δ.toBC
+      have hfinishraw : BC.Env.EndLifetimes D
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (substEnv σ (Ω.substSymbols θ)) (substEnv σ (Ω'.substSymbols θ)) := by
         exact map_source_relation
           (fun _ _ hs ha => ⟨hs.1,
-            callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hw hl hcall hcl _ hZ
+            callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hw hl hcl _ hZ
               ha hs.2⟩)
           hfinishθ (fun p hp => (hwθ p hp).arityOk)
       have hendB := hendraw.substSymbolsRec hD
         (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toL)
-        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1)
-        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toCS) (↑η)
+        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1) (↑η)
       have hfinishB := hfinishraw.substSymbols (↑η)
       have hendactual := hb.symm.endable hD hws (actual_source_wellFormed hi ν) hendB
       have hfinishactual := hb.endLifetimes_left hfinishB

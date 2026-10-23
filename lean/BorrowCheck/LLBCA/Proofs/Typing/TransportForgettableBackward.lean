@@ -178,7 +178,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   have hkillForget :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
                     hwf.2.2.1.forgettable_leftRecCS hD hwf.1.toBC
-                      (hwf.1.weak hD).toBC_closed (hwf.1.weak hD).toBC_CS
+                      (hwf.1.weak hD).toBC_closed
                       (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hcurrentForget :=
                     hkillForget.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
@@ -296,7 +296,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
               have hi := hwf.2.2.2.forgettable_leftRecCS hD hwf.2.2.1.toBC
-                (hwf.2.2.1.weak hD).toBC_closed (hwf.2.2.1.weak hD).toBC_CS hfuture
+                (hwf.2.2.1.weak hD).toBC_closed hfuture
               exact .activatedResLoan rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
@@ -311,7 +311,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
               have hi := hwf.2.2.forgettable_leftRecCS hD hwf.2.1.toBC
-                (hwf.2.1.weak hD).toBC_closed (hwf.2.1.weak hD).toBC_CS hf
+                (hwf.2.1.weak hD).toBC_closed hf
               exact .activatedResBorrow rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
@@ -342,7 +342,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case resLoan | resBorrow => contradiction
           case symbolic | ifThenElse | fnPtr => contradiction
       | adt T m cons αs τs vs =>
-          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hcallτ, hm, hrest⟩ := hwf.1
+          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
             simpa only [BC.TypeDecl.fieldTypes, List.length_map] using (hrest _ rfl).1
           have hvs : Values.AllValidLifetimes Γv vs := by
@@ -397,11 +397,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     omega
                   · exact hsub.forgettable_leftRecCS hD
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                      ((Values.WellFormed.get hwf.2.1 k hk).weak hD).toBC_CS
                         (BC.TypeDecl.fieldTypes_forgettableLC hD hd hlenτ
                           (fun _x _hx => (hwf.2.2 _x _hx).toL)
                           (fun τ hτ => (hwf.2.2 τ hτ).closed)
-                          hlft hvars (hcallτ rfl) (fun τ hτ => (hwf.2.2 τ hτ).toCS)
+                          hlft hvars
                           m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
@@ -422,7 +421,6 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     omega
                   · exact hsub.forgettable_leftRecCS hD
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                      ((Values.WellFormed.get hwf.2.1 k hk).weak hD).toBC_CS
                       (hfields k (hlenf ▸ hk))
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | cons => contradiction

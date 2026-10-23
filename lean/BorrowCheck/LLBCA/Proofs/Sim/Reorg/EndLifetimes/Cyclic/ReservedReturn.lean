@@ -83,7 +83,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) hb.2.2.2.2.2.1 (.refl rfl)
+    exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts))
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
@@ -180,8 +180,8 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
 
 private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Value}
-    (h : BC.Value.EndLifetimes D Δ Γ (.mutLoan (some β) f) target) :
-    BC.Value.EndLifetimes D Δ Γ
+    (h : BC.Value.EndLifetimes D Γ (.mutLoan (some β) f) target) :
+    BC.Value.EndLifetimes D Γ
       (.mutLoan (BC.LftVar.ofOpt (if BC.LftDead Γ (some β) then none else some β)) f)
         target := by
   cases h with
@@ -225,7 +225,7 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
       EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω' ∧
       DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   classical
   let β'_l := if BC.LftDead (Γ.killSet Alpha) (some β_l) then none else some β_l
   obtain ⟨Ω', houterWrite⟩ := hloan.write_exists (new := if vis then .fakeMutLoan β'_l v_f else v_f)
@@ -438,7 +438,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       have he : mode = true := hm rfl
       subst mode
       exact hnewWf)
-    hforget hendable (fun h => absurd h.1 hdead.not_live) hfrozen hback hinv.allValid hlNew
+    hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
+    hfrozen hback hinv.allValid hlNew
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

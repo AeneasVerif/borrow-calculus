@@ -55,7 +55,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
   case deadMutBorrow =>
-      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp _ hc
+      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp hc
       subst_vars
       simp only [Value.namespaceAtoms, List.Subset.refl]
   case deadShrBorrow =>

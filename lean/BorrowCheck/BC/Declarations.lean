@@ -93,18 +93,13 @@ structure TypeDecl where
   /-- Mandatory forget constraints: one boolean per type parameter, requiring
       forgettability outside an indirection when true. -/
   forget : List Bool
-  /-- Mandatory callability clause: one boolean per type parameter, marking it
-      `Callable` when true (`doc/BC/14-adt.typ`). The reference's
+  /-- Mandatory callability clause: one boolean per type parameter, selecting it
+      (`a : Callable`) when true (`doc/BC/14-adt.typ`). The reference's
       `T_d.callable[j]` is encoded as `T_d.callable[j]? = some true`, as for
       `forget`; Consistency makes the lookup total. -/
   callable : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
-  /-- The optional `has Callable` marker: when present, the type is callable
-      if all its type arguments are callable; its absence means the type is
-      *not* callable
-      (`doc/BC/09-callable.typ`). -/
-  hasCallable : Bool
 
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
@@ -160,8 +155,6 @@ structure FunDecl where
   forget : List Bool
   /-- The lifetime constraints declared by the function. -/
   lifetimeConstraints : List LftConstraint
-  /-- The callability clauses: one boolean per type parameter. -/
-  callable : List Bool
 
 /-- `f_d.move[j]`: whether the `j`-th type parameter must be moveable.
 
@@ -177,12 +170,6 @@ def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
 @[typst "dforgetclause" [true, true] false]
 def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
   (f_d.forget[j]?).getD false
-
-/-- `f_d.callable[j]`: whether the `j`-th type parameter must be callable.
-    Total, as `FunDecl.moveClause`. -/
-@[typst "dcallableclause" [true, true] false]
-def FunDecl.callableClause (f_d : FunDecl) (j : Nat) : Bool :=
-  (f_d.callable[j]?).getD false
 
 /-- A declaration context `𝒟`: the type declarations and the function
     declarations. -/
@@ -204,7 +191,6 @@ def TypeDecl.default : TypeDecl where
   forget := []
   callable := []
   lifetimeConstraints := ∅
-  hasCallable := false
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
 
@@ -466,9 +452,8 @@ def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
   | none => none
 
 /-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
-    type variables, with the `Move` constraints of its move clause, the
-    `Forget` constraints of its forget clause and the `Callable` constraints of
-    its callable clause (`doc/BC/15-functions.typ`). -/
+    type variables, with the `Move` constraints of its move clause and the
+    `Forget` constraints of its forget clause (`doc/BC/15-functions.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
   { names := { a | a ∈ f_d.typeVars }
@@ -478,10 +463,7 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
             f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
             f_d.forget[i]? = some true ∧
-            c = ⟨f_d.typeVars[i], .forget⟩) ∨
-        (∃ i, ∃ _ : i < f_d.typeVars.length,
-            f_d.callable[i]? = some true ∧
-            c = ⟨f_d.typeVars[i], .callable⟩) } }
+            c = ⟨f_d.typeVars[i], .forget⟩) } }
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
     signature lifetimes are live *and frozen*: they must outlive the body.

@@ -334,7 +334,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (transportForgettableBackward hD hcurrent.wellFormed
               (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
               (BC.Subtype.forgettable_leftRecCS hD hcurrent.wellFormed.toBC
-                hcurrent.wellFormed.toBC_closed ((hcurrent.wellFormed.weak hD).toBC_CS)
+                hcurrent.wellFormed.toBC_closed
                 hcurrent.subtypeBack.of_empty_alpha
                 (hf.toBC hc).change_alpha_inside)).change_alpha
               (fun _ _ => Or.inl rfl)
@@ -349,7 +349,6 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
               BC.SubtypeM.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                hwf.2.2.2.2.2.2.2.2.2.1
                 (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)) (.refl rfl)
     | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
@@ -359,7 +358,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
           (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
             hcurrent.wellFormed.toBC
-            hcurrent.wellFormed.toBC_closed ((hcurrent.wellFormed.weak hD).toBC_CS)
+            hcurrent.wellFormed.toBC_closed
             (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha
           (fun _ _ => Or.inl rfl)
         have htarget :
@@ -488,7 +487,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           ⟨hwf.1, hcompat, hwf.2.2.1, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
-            BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2
+            BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
@@ -519,7 +518,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               rfl
             (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
               hinner.wellFormed.toBC
-              hinner.wellFormed.toBC_closed ((hinner.wellFormed.weak hD).toBC_CS)
+              hinner.wellFormed.toBC_closed
               (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside)
         have hforget :
             Forgettable D Δ Γ ∅ true
@@ -623,7 +622,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                   rfl
                 (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
                   hinner.wellFormed.toBC
-                  hinner.wellFormed.toBC_closed ((hinner.wellFormed.weak hD).toBC_CS)
+                  hinner.wellFormed.toBC_closed
                   (hwf.1.toBC hwf.2.2.1))
             have htargetWf :
                 (Value.bot
@@ -658,10 +657,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs
               (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcallA,
+          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
             hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcallA, hnnlt, ?_⟩,
+          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
             hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -712,7 +711,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map, Value.toBC]
             exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
-              (fun _ _ => hwf.2.2 _ (List.getElem_mem _)) (by simp)
+              (by simp)
               (fun k hk => by
                 have hkSource : k < vs.length := by simpa using hk
                 simpa only [List.getElem_map] using

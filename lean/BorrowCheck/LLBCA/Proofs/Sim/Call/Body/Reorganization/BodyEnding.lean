@@ -153,9 +153,8 @@ private theorem liveNonempty_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
 
 /-- Actual ending derivations commute with total substitution when substituted
 type variables have no metadata left to end in the selected target context. The
-instantiations of the variables of `Δ` are well formed (and callable at the `Callable`
-variables) in `Δ'`, so that the annotations asked `well_formed` by End-Cons and End-Bottom
-stay so; the other variables are left unchanged. -/
+instantiations of the variables of `Δ` are well formed in `Δ'`; the other variables are
+left unchanged. -/
 theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {σ : BC.Subst}
     (hD : D.WellFormed)
@@ -165,10 +164,9 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
     (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
     (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
     (hσwf : ∀ a ∈ Δ.names, (σ.applyTy a).WellFormed D Δ')
-    (hσcall : ∀ a, BC.TyVarCallable Δ a → (σ.applyTy a).Callable D Δ')
     (hσvar : ∀ a, a ∉ Δ.names → σ.applyTy a = .var a)
-    {τ τ' : BC.Value} (h : τ.EndLifetimes D Δ Ξ τ') :
-    τ.ArityOk D → (τ.subst σ).EndLifetimes D Δ' Γ (τ'.subst σ) := by
+    {τ τ' : BC.Value} (h : τ.EndLifetimes D Ξ τ') :
+    τ.ArityOk D → (τ.subst σ).EndLifetimes D Γ (τ'.subst σ) := by
   induction h generalizing σ Γ with
   | symbolic hs ht =>
       intro ha
@@ -179,7 +177,8 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
       intro ha
       subst hs; subst ht
       simp only [BC.Value.subst]
-      exact .ifThenElse rfl rfl (ihl hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.1) (ihr hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2)
+      exact .ifThenElse rfl rfl (ihl hdead hlive hvars hcl hZ hσwf hσvar ha.1) (ihr hdead hlive
+          hvars hcl hZ hσwf hσvar ha.2)
   | lit hτ hτ' =>
       intro ha
       subst hτ; subst hτ'
@@ -343,7 +342,7 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
       · have hk' : k < τs.length := by simpa using hk
         rw [List.getElem_map, List.getElem_map,
           ← hA _ (fun x hx => hWτ x (hcomp.2.1 _ (List.getElem_mem hk') x hx))]
-        exact ihs k hk' hdead' hlive' hvars' hcl₁ hZ₁ hσwf hσcall hσvar
+        exact ihs k hk' hdead' hlive' hvars' hcl₁ hZ₁ hσwf hσvar
           ((BC.Value.ArityOk.openLft_iff _ _ 0).mpr (ha.1.get k hk'))
       · have hk' : k < τs.length := by simpa using hk
         rw [List.getElem_map, List.getElem_map, hs' k hk']
@@ -351,7 +350,7 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
         rw [← hs' k hk']
         exact List.getElem_mem _
       · rw [← hA _ (fun x hx => hWτ x (hcomp.2.2 x hx))]
-        exact ih₀ hdead' hlive' hvars' hcl₁ hZ₁ hσwf hσcall hσvar
+        exact ih₀ hdead' hlive' hvars' hcl₁ hZ₁ hσwf hσvar
           ((BC.Value.ArityOk.openLft_iff _ _ 0).mpr ha.2)
       · rw [h₀']
         exact hB _ (fun x hx => hWτ' x (hcomp'.2.2 x (h₀' ▸ hx)))
@@ -385,7 +384,8 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       have hi' : i < τs.length := by simpa only [List.length_map] using hi
-      simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ hσwf hσcall hσvar (ha.get i hi')
+      simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ hσwf hσvar (ha.get i
+          hi')
   | adt hτ hτ' hlenα hαs hlen hs ih =>
       rename_i T αs αs' τs τs'
       intro ha
@@ -400,67 +400,69 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
         exact endLifetime_subst hdead hlive _
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ hσwf hσcall hσvar (ha.get i hi')
-  | cons hτ hτ' hlenτ hsτ hwτs hlenυ hsυ ihυ =>
+        simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ hσwf hσvar (ha.get i
+            hi')
+  | cons hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
       rename_i T n τs τs' υs υs'
       intro ha
       subst hτ; subst hτ'
       obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
       simp only [BC.Value.subst]
       refine .cons rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
-        (fun j hj => by
-          have hj' : j < τs'.length := by simpa only [List.length_map] using hj
-          simpa only [List.getElem_map] using
-            value_subst_wellFormed hD σ hσwf hσcall (hwτs j hj'))
         (by simpa only [List.length_map] using hlenυ) ?_
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using compat_subst_of_closed hD hcl (haτ.get i hi') (hsτ i hi')
       · intro i hi
         have hi' : i < υs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ihυ i hi' hdead hlive hvars hcl hZ hσwf hσcall hσvar (haυ.get i hi')
+        simpa only [List.getElem_map] using ihυ i hi' hdead hlive hvars hcl hZ hσwf hσvar (haυ.get i
+            hi')
   | mutBorrowDead hτ hτ' hd hp hc ihp ihc =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
-      exact .mutBorrowDead rfl rfl (hdead hd) (ihp hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.1)
-        (ihc hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2)
+      exact .mutBorrowDead rfl rfl (hdead hd) (ihp hdead hlive hvars hcl hZ hσwf hσvar ha.1)
+        (ihc hdead hlive hvars hcl hZ hσwf hσvar ha.2)
   | mutBorrowLive hτ hτ' hl hp hc ihp ihc =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
-      exact .mutBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ihp hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.1)
-        (ihc hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2)
+      exact .mutBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ihp hdead hlive hvars hcl hZ hσwf
+          hσvar ha.1)
+        (ihc hdead hlive hvars hcl hZ hσwf hσvar ha.2)
   | shrBorrowDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
-      exact .shrBorrowDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .shrBorrowDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσvar ha)
   | shrBorrowLive hτ hτ' hl hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
-      exact .shrBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .shrBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf
+          hσvar ha)
   | mutLoanDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
-      exact .mutLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .mutLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσvar ha)
   | mutLoanLive hτ hτ' hl hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
-      exact .mutLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .mutLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf
+          hσvar ha)
   | shrLoanDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
-      exact .shrLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .shrLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ hσwf hσvar ha)
   | shrLoanLive hτ hτ' hl hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
-      exact .shrLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
+      exact .shrLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ hσwf
+          hσvar ha)
   | resLoan hτ hτ' hα hβ hp hc hf ihp ihc ihf =>
       intro ha
       subst hτ; subst hτ'
@@ -468,7 +470,8 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
       exact .resLoan rfl rfl
         ((congrArg (Option.map σ.lft) hα).trans (endLifetime_subst hdead hlive _))
         ((congrArg (Option.map σ.lft) hβ).trans (endLifetime_subst hdead hlive _))
-        (ihp hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.1) (ihc hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2.1) (ihf hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2.2)
+        (ihp hdead hlive hvars hcl hZ hσwf hσvar ha.1) (ihc hdead hlive hvars hcl hZ hσwf hσvar
+            ha.2.1) (ihf hdead hlive hvars hcl hZ hσwf hσvar ha.2.2)
   | resBorrow hτ hτ' hα hβ hp hf ihp ihf =>
       intro ha
       subst hτ; subst hτ'
@@ -476,18 +479,18 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.L
       exact .resBorrow rfl rfl
         ((congrArg (Option.map σ.lft) hα).trans (endLifetime_subst hdead hlive _))
         ((congrArg (Option.map σ.lft) hβ).trans (endLifetime_subst hdead hlive _))
-        (ihp hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.1) (ihf hdead hlive hvars hcl hZ hσwf hσcall hσvar ha.2)
+        (ihp hdead hlive hvars hcl hZ hσwf hσvar ha.1) (ihf hdead hlive hvars hcl hZ hσwf hσvar
+            ha.2)
   | box hτ hτ' hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst]
-      exact .box rfl rfl (ih hdead hlive hvars hcl hZ hσwf hσcall hσvar ha)
-  | bot hτ hτ' hc hwT =>
+      exact .box rfl rfl (ih hdead hlive hvars hcl hZ hσwf hσvar ha)
+  | bot hτ hτ' hc =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst]
       exact .bot rfl rfl (compat_subst_of_closed hD hcl ha hc)
-        (value_subst_wellFormed hD σ hσwf hσcall hwT)
 
 end BorrowCheck.LLBCA.Call
 

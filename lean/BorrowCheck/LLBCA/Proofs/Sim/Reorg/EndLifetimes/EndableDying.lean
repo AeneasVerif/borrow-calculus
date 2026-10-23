@@ -57,7 +57,7 @@ private theorem Env.ReorgInvariant.headSource
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
     (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen)
-    (hnh : v.NoHardPendingIn (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
+    (hnh : v.HardHeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
     BCValueEndableSource D Δ Γ Alpha v.toBC :=
   (hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
@@ -74,7 +74,8 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     by_contra hout
     have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
     exact hα₀ (hinv.group.frozen_live hfrozen.1)
-  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h.1) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v, rfl⟩) with
+  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v,
+      rfl⟩) with
     ⟨α'₀, α', τ'_p_0, τ'_p, current', heq, htype⟩ | ⟨vis', α'₀, α', τ'_f, τs', heq, -⟩
   · injection heq
     subst_vars
@@ -109,8 +110,7 @@ private theorem Value.endableDying_of_read
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf
             (by simpa only [Value.toBC] using hwf.toBC)
             (by simpa only [Value.toBC, BC.Value.Closed] using
-              (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-            (by simpa only [Value.toBC] using (hwf.weak hinv.wellFormed.declsWf).toBC_CS) hs
+              (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
           simp only [Value.toBC, BCValueChildSources] at hc
           exact EndableSource.of_source hc
       | false =>
@@ -148,8 +148,7 @@ private theorem Value.endableDying_of_read
       refine ⟨fun hd => ?_, fun hd => hinv.pending_resBorrow_return hr hd⟩
       have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h.1)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
-        ((hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-        (hwf.weak hinv.wellFormed.declsWf).toBC_CS hs
+        ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       cases res with
       | true =>
           simp only [Value.toBC, BCValueChildSources] at hc
@@ -168,8 +167,7 @@ private theorem Value.endableDying_of_read
       refine ⟨hinv.pending_cyclicResBorrow_return hr hd, ?_⟩
       have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
-        ((hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-        (hwf.weak hinv.wellFormed.declsWf).toBC_CS hs
+        ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
       simp only [Value.toBC, BCValueChildSources] at hc
       exact EndableSource.of_source hc
   | .resLoan res _ _ _ _ w vis _ _ _ _, _, hr, hwf => by
@@ -181,10 +179,9 @@ private theorem Value.endableDying_of_read
       · obtain ⟨hres, hd⟩ := h
         subst hres
         exact hinv.pending_resLoan_current hr hd
-      · have hs := hinv.headSource hr hwf hd (fun hf => hf.2.2.1) (fun h => h.2.1)
+      · have hs := hinv.headSource hr hwf hd (fun hf => hf.2.2.1) (fun h => h.2)
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
-          ((hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-          (hwf.weak hinv.wellFormed.declsWf).toBC_CS hs
+          ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
         cases res with
         | true =>
             simp only [Value.toBC, BCValueChildSources] at hc
@@ -214,8 +211,7 @@ private theorem Value.endableDying_of_read
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf
             (by simpa only [Value.toBC] using hwf.toBC)
             (by simpa only [Value.toBC, BC.Value.Closed] using
-              (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
-            (by simpa only [Value.toBC] using (hwf.weak hinv.wellFormed.declsWf).toBC_CS) hs
+              (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
           simp only [Value.toBC, BCValueChildSources] at hc
           exact EndableSource.of_source hc
       | false =>

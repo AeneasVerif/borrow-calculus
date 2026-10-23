@@ -35,10 +35,6 @@ abbrev TyVarMove (Δ : TyVarCtx) (name : String) : Prop :=
 abbrev TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
   BC.TyVarForget Δ.toBC name
 
-@[typst "jtycallable" [true, true]]
-abbrev TyVarCallable (Δ : TyVarCtx) (name : String) : Prop :=
-  BC.TyVarCallable Δ.toBC name
-
 /-- `σ_Δ`: the finite type substitution instantiating every type variable
     `a ∈ Δ` by `Δ[a]`; missing variables and all lifetimes are unchanged. -/
 @[typst "llbcTyVarSubst" [true] false]

@@ -91,9 +91,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .activatedResBorrowRight hv ht
   case resLoan =>
     intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' hα hβ hp hwR1 hsub hpre hseq hd hf ht hvis ih ihf
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf
     subst v; subst v'
-    apply Subtype.resLoan rfl rfl hα hβ hp hwR1
+    apply Subtype.resLoan rfl rfl hα hβ hp
     · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
     · exact hpre
     · exact hseq
@@ -116,9 +116,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' α β p c f hv hd hpc hcf ht
     exact .activatedResLoanRight hv hd hpc hcf ht
   case mutBorrow =>
-    intro Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hwR1 hs ih
+    intro Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hs ih
     subst v; subst w
-    apply Subtype.mutBorrow rfl rfl hα hp hwR1
+    apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case cyclicMutBorrow =>
     intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
@@ -201,9 +201,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact (ih i hi).narrowLoans (saturated_component_subset (tuple_source_cover hi))
   case adt =>
     intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws
-      hv hw hshape hshape' hlents hargs hwR1 hh hlen hs hf ih
+      hv hw hshape hshape' hlents hargs hh hlen hs hf ih
     subst v; subst w
-    apply Subtype.adt rfl rfl hshape hshape' hlents hargs hwR1 hh hlen
+    apply Subtype.adt rfl rfl hshape hshape' hlents hargs hh hlen
     · intro i hi
       apply (ih i hi).narrowLoans
       simpa only [Value.loanSet, Value.loans] using
@@ -211,16 +211,16 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (tuple_source_cover hi)
     · exact hf
   case bot =>
-    intro Α Λ v w vc vc' τ hv hw hs hf hc hwB1 ih ihf
+    intro Α Λ v w vc vc' τ hv hw hs hf hc ih ihf
     subst v; subst w
-    exact .bot rfl rfl ih hf hc hwB1
+    exact .bot rfl rfl ih hf hc
   case botBotEmpty =>
-    intro Α Λ v w τ τ' hv hw hc hwB1
-    exact .botBotEmpty hv hw hc hwB1
+    intro Α Λ v w τ τ' hv hw hc
+    exact .botBotEmpty hv hw hc
   case botBotValue =>
-    intro Α Λ v w vc vc' τ τ' hv hw hc hwB1 hs hf ht ih ihf
+    intro Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih ihf
     subst v; subst w
-    exact .botBotValue rfl rfl hc hwB1 ih hf ht
+    exact .botBotValue rfl rfl hc ih hf ht
   case virtualMutLoanRight =>
     intro Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih ihf
     subst v; subst w

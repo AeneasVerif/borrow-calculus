@@ -40,8 +40,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
     $ #nrule(
       name: [Rv-MutableBorrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
-      $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_p$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$) quad #jallvalid($Gamma$, $tau_p$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
@@ -54,7 +53,6 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $#jcompat($cal(D)$, $tau_p$, $tau_c$)
         quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
       $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
-      $#pwellformed($cal(D)$, $Delta$, $tau_p$) quad #pwellformed($cal(D)$, $Delta$, $tau_f$)$,
       $#jwrite($Omega$, $pi$,
         $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
@@ -106,9 +104,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
         quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
-      $forall j, thin #pcallable($cal(D)$, $Delta$, $tau_j$)$,
-      $#pcallable($cal(D)$, $Delta$, $tau_"fn"$)
-        quad #jalllive($Gamma$, $tau_"fn"$)$,
+      $forall j, thin #symbof($tau_j$) = emptyset$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#efnptr($f$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
     ) $),
@@ -133,10 +129,8 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
 ) <fig-rvalue-eval>
 
 Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) is somewhat
-different from calling a function (_Eval-Call_, @sec-statements): we require
-the input and output types, as well as all the type arguments (we do not require
-all type parameters to be used in the signature), to be `Callable`
-and do not require the lifetime
+different from calling a function (_Eval-Call_, @sec-statements): we
+do not require the lifetime
 constraints declared in the #kw("where") clause to hold immediately (they only
 need to hold at the moment we call the function pointer); consequently,
 we check that the type parameters that

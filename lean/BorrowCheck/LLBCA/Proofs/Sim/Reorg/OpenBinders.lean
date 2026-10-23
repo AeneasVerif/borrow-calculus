@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.Rename
 public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax

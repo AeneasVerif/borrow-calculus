@@ -125,14 +125,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         (fun h => ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.2.2.1, hfrozen hcur⟩)
   obtain ⟨Ω_bc, heq, hend⟩ := hinv.bcEnd
   rw [← heq] at hend
-  have he₁ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
+  have he₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca hend hloan hwLoan
       (by
         intro target hold
         cases vis with
         | false => simpa only [Value.toBC] using hold
         | true => simpa only [Value.toBC, BC.LftVar.ofOpt_some] using hold)
-  have he₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
+  have he₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow
       (by intro target hold; simpa only [Value.toBC, hto] using hold)
   have houtNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → out.NoHardPendingIn (Γ.killSet Alpha) := by
@@ -308,7 +308,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
-      BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   obtain ⟨Ω₁, out, hresolve, hinv₁, hnosb₁, hhard, hcount, hmass, hloan₁, hborrow₁, hto⟩ :=
     hinv.resolve_cyclicResBorrow_checked hnosb hloan hborrow hcurrent hfuture hdisj
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
@@ -434,26 +434,26 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   /- The BC end point does not move: at `π_b` this is the same `End-MutableBorrow`
      step the give-back takes, and at `π_l` the BC image is literally unchanged
      because the restored value realizes the loan's latest future view. -/
-  have htarget₁ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
+  have htarget₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca
       hend hborrow hwrite_b (by
         intro target hold
         simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
           BC.Value.EndLifetimes.mutBorrow_none_left hβPending
             (by simpa only [Value.toBC] using hold))
-  have htarget₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
+  have htarget₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca
       htarget₁ hloan₁ hwrite_l (by
         intro target hold
         cases vis with
         | true =>
-            show BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha)
+            show BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (Value.fakeMutLoan α_l v_f).toBC target
             simp only [Value.toBC]
             rw [hto_r]
             simpa only [Value.toBC] using hold
         | false =>
-            show BC.Value.EndLifetimes D Δ.toBC (Γ.killSet Alpha) v_f.toBC target
+            show BC.Value.EndLifetimes D (Γ.killSet Alpha) v_f.toBC target
             rw [hto_r]
             simpa only [Value.toBC] using hold)
   have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=

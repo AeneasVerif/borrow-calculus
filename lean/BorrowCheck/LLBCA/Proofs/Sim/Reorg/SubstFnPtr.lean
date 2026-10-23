@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtend
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.SigRename
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 @[expose] public section
@@ -18,7 +18,6 @@ renaming compatible with the context transports the function-pointer clause.
   lifetimes is fresh for the renamed result (`BC.Value.substLifetimes_closeBody_fresh`);
   hence an instantiated signature renames to an instantiated signature
   (`BC.FunDecl.sig_substLifetimes_fresh`).
-* Callability is transported along any lifetime map (`BC.Value.Callable.mapOpt`).
 * A compatible renaming extends to a compatible renaming of the context with a fresh
   lifetime placed below the live ones, sending it to a given fresh lifetime
   (`LftSubstCompat.freshBelow_renaming`).
@@ -87,7 +86,7 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩

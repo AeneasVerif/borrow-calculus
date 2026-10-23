@@ -8,58 +8,55 @@ The challenge is of course to design a stronger forgettable operation that is co
 The type system we define is consistent with Rust - it should be trivially applicable to Rust.
 
 *Definition ($#box[#raw("has_dead_borrow")]$):*
-$#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$ holds when $tau$ may use a lifetime dead in
+$#phasdeadborrow($cal(D)$, $Gamma$, $tau$)$ holds when $tau$ may use a lifetime dead in
 $Gamma$, through a borrow or as an ADT lifetime argument (ADTs are opaque, so
 we conservatively treat their lifetime arguments as if they were used by a
 borrow). We ignore lifetimes used in loans (we can eliminate loans), and thus
 the activation lifetime $alpha^?$ of a reserved borrow (ending it activates the borrow)
-and the lifetimes of a reserved loan. For function pointers, a constraint whose
-longer lifetime is dead (e.g. $emptyset$) also counts, and so does not being callable
-($#pcallable($cal(D)$, $Delta$, $tau$)$, @sec-callable).
+and the lifetimes of a reserved loan. A function pointer, and an ADT argument at a
+#kw("Callable") parameter, count as soon as one of their lifetimes is dead
+($#jalllive($Gamma$, $tau$)$ does not hold, @sec-all-live).
 #[
   #show math.equation: set block(breakable: true)
 $
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$) ::= #kw("false") \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $a$) ::= #kw("false") \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$) ::= exists i. thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_i$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) ::= \
+& #phasdeadborrow($cal(D)$, $Gamma$, $tau_"lit"$) ::= #kw("false") \
+& #phasdeadborrow($cal(D)$, $Gamma$, $a$) ::= #kw("false") \
+& #phasdeadborrow($cal(D)$, $Gamma$, $(#ov($tau_i$))$) ::= exists i. thin #phasdeadborrow($cal(D)$, $Gamma$, $tau_i$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) ::= \
 & quad quad (exists i. thin Gamma tack.r #ldead($alpha^?_i$))
-  or (exists j. thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_j$)) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) ::=
-  exists k. thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$) ::= #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
-& quad quad (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_p$)
-  or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_c$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) ::=
-  (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) ::= #kw("false") \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
-& quad quad not #pcallable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) or exists #ov($beta$). thin
-  #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) and \
-& quad quad ((exists k. thin #phasdeadborrow($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$))
-  or #phasdeadborrow($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$) \
-& quad quad quad or (exists (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $C$). thin
-  #laddlivev($Gamma$, $#ov($beta$)$) tack.r #ldead($gamma'^?$))) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
-& quad quad (Gamma tack.r #ldead($beta^?$)) or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_p$)
-  or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_f$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) ::= \
+  or (exists j. thin #phasdeadborrow($cal(D)$, $Gamma$, $tau_j$)) \
+& quad quad or (exists T_d thin j. thin #dlookup($cal(D)$, $Tau$) = T_d
+  and #dat($T_d$, "callable", $j$) and not #jalllive($Gamma$, $tau_j$)) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) ::=
+  exists k. thin #phasdeadborrow($cal(D)$, $Gamma$, $upsilon_k$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tbox($tau$)$) ::= #phasdeadborrow($cal(D)$, $Gamma$, $tau$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
+& quad quad (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_p$)
+  or #phasdeadborrow($cal(D)$, $Gamma$, $tau_c$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) ::=
+  (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($cal(D)$, $Gamma$, $tau$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #phasdeadborrow($cal(D)$, $Gamma$, $tau$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #phasdeadborrow($cal(D)$, $Gamma$, $tau$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tbot($tau$)$) ::= #kw("false") \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::=
+  not #jalllive($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
+& quad quad (Gamma tack.r #ldead($beta^?$)) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_p$)
+  or #phasdeadborrow($cal(D)$, $Gamma$, $tau_f$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) ::= \
 & quad quad #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then")
-    thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_f$) \
-& quad quad #kw("else") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_p$) or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_c$)
-    or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_f$) \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("false") \
-& #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::=
-  #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_0$) or #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_1$)
+    thin #phasdeadborrow($cal(D)$, $Gamma$, $tau_f$) \
+& quad quad #kw("else") thin #phasdeadborrow($cal(D)$, $Gamma$, $tau_p$) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_c$)
+    or #phasdeadborrow($cal(D)$, $Gamma$, $tau_f$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("false") \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::=
+  #phasdeadborrow($cal(D)$, $Gamma$, $tau_0$) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_1$)
 $
 ]
 
 *Definition ($#box[#raw("strong_endable")]$):*
 Strong ending replaces with $bot$ every outermost borrow or ADT satisfying
-$#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$ (in short: whenever we need to end an inner borrow, we "forget"
+$#phasdeadborrow($cal(D)$, $Gamma$, $tau$)$ (in short: whenever we need to end an inner borrow, we "forget"
 the outer borrow) --- we require such a value to be forgettable.
 It also eliminates dead loans and activated reserved borrows and loans.
 
@@ -83,7 +80,7 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $a$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$) ::= forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_i$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) thin #kw("then") \
+& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) thin #kw("then") \
 & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) \
 & quad quad #kw("else") \
 & quad quad quad forall j. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_j$) \
@@ -91,12 +88,12 @@ $
 & quad quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) thin #kw("then") \
+& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) thin #kw("then") \
 & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
 & quad quad #kw("else") \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_c$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) thin #kw("then") \
+& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) thin #kw("then") \
 & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tshrb($alpha^?$, $tau$)$) \
 & quad quad #kw("else") \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
@@ -104,7 +101,7 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) thin #kw("then") thin #kw("true") \
+& quad quad #kw("if") thin #phasdeadborrow($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) thin #kw("then") thin #kw("true") \
 & quad quad #kw("else") thin exists #ov($beta$). thin
   #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) and \
 & quad quad quad (forall k. thin #pstrongendable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$)) \
@@ -113,7 +110,7 @@ $
 & quad quad (Gamma tack.r alpha^? <= beta^?) and \
 & quad quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
-& quad quad #kw("else if") thin #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) thin #kw("then") \
+& quad quad #kw("else if") thin #phasdeadborrow($cal(D)$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) thin #kw("then") \
 & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) \
 & quad quad #kw("else") \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)) \
@@ -123,7 +120,7 @@ $
 & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) and \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_f$)$) \
 & quad quad #kw("else") \
-& quad quad quad not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and \
+& quad quad quad not #phasdeadborrow($cal(D)$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and \
 & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_c$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::= \
@@ -194,7 +191,7 @@ $
 Unlike regular ending, the strong-ending judgement
 $#jstrongend($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$ additionally removes loans and
 replaces with $bot$ the outermost borrows and ADTs satisfying
-$#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
+$#phasdeadborrow($cal(D)$, $Gamma$, $tau$)$.
 
 #figure(
   grid(
@@ -218,14 +215,14 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Dead],
-      $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
-      $#jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$) quad #pwellformed($cal(D)$, $Delta$, $tau_b$)$,
+      $#phasdeadborrow($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Live],
-      $not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
+      $not #phasdeadborrow($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
@@ -259,16 +256,15 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     $ #nrule(
       name: [StrongEnd-ReservedBorrow-Dead],
       $#jlftlive($Gamma$, $alpha^?$)
-        quad #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-      $#jcompat($cal(D)$, $tau_b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_b$)$,
+        quad #phasdeadborrow($cal(D)$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-ReservedBorrow-Live],
       $#jlftlive($Gamma$, $alpha^?$)
-        quad not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+        quad not #phasdeadborrow($cal(D)$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_f$, $tau'_f$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$,
@@ -301,23 +297,22 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     ) $,
     $ #nrule(
       name: [StrongEnd-Bottom],
-      $#jcompat($cal(D)$, $tau$, $tau'$) quad #pwellformed($cal(D)$, $Delta$, $tau'$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-FnPtr-Dead],
-      $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
-      $#jcompat($cal(D)$, $tau_b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_b$)$,
+      $#phasdeadborrow($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-FnPtr-Live],
-      $not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $not #phasdeadborrow($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
       $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)$,
       $Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
       $forall k. thin #jstrongend($cal(D)$, $Delta$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
@@ -337,16 +332,15 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Dead],
-      $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-        quad #jcompat($cal(D)$, $tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-        quad #pwellformed($cal(D)$, $Delta$, $tau_b$)$,
+      $#phasdeadborrow($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+        quad #jcompat($cal(D)$, $tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Live],
-      $not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+      $not #phasdeadborrow($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
         quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_c$, $tau'_c$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
@@ -355,16 +349,15 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Adt-Dead],
-      $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
+      $#phasdeadborrow($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
         quad #jcompat($cal(D)$, $tau_b$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
-      $#pwellformed($cal(D)$, $Delta$, $tau_b$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Adt],
-      $not #phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
+      $not #phasdeadborrow($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
         quad forall j. quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_j$, $tau'_j$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau'_j$)$]$)$,
@@ -373,8 +366,7 @@ $#phasdeadborrow($cal(D)$, $Delta$, $Gamma$, $tau$)$.
     $ #nrule(
       name: [StrongEnd-Cons],
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
-      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
-        quad forall j. quad #pwellformed($cal(D)$, $Delta$, $tau'_j$)$,
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $forall k. quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
         tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
@@ -427,7 +419,7 @@ $
 #pendablelifetimectx($Gamma$, $Alpha$) quad
 #pwellformed($cal(D)$, $Delta$, $Omega$) quad
 #pstrongendableenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$) \
-#jend($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad
+#jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad
 #jstrongend($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega''$),
 $
 then

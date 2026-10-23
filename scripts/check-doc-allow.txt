@@ -77,22 +77,13 @@ Overwritable-Symbolic
 Overwritable-IfThenElse
 
 # --- Equational definitions mechanized as inductive judgements --------------
-# The reference defines callable (09-callable), moveable (09-operand), all_valid /
-# all_live (04-lifetimes), no_lifetime_for (llbca), has_dead_borrow / strong_endable
-# (17-strong-reorg), endable (11-reorganization) and well_formed (12-well-formed) by
+# The reference defines moveable (09-operand), all_valid / all_live (04-lifetimes),
+# no_lifetime_for (llbca), has_dead_borrow / strong_endable (17-strong-reorg),
+# endable (11-reorganization), well_formed (12-well-formed) and fn_vars (14-adt) by
 # equations, one clause per type former. Lean mechanizes each as an inductive
 # judgement with one constructor per clause (one per disjunct / branch), so that its
 # lifetime metavariables range over free lifetimes as the reference convention
 # requires (doc/BC/01-grammar.typ). The generated rule names have no counterpart.
-Callable-Adt
-Callable-Box
-Callable-Cons
-Callable-FnPtr
-Callable-Literal
-Callable-MutBorrow
-Callable-SharedBorrow
-Callable-Tuple
-Callable-Var
 Endable-Adt
 Endable-Adt-Pending
 Endable-Bottom
@@ -110,14 +101,30 @@ Endable-SharedLoan
 Endable-Symbolic
 Endable-Tuple
 Endable-Var
+FnVars-Adt-Callable
+FnVars-Adt-NotCallable
+FnVars-Box
+FnVars-Cons
+FnVars-FnPtr
+FnVars-IfThenElse-Left
+FnVars-IfThenElse-Right
+FnVars-MutBorrow-Current
+FnVars-MutBorrow-Promised
+FnVars-MutLoan
+FnVars-ReservedBorrow-Future
+FnVars-ReservedBorrow-Promised
+FnVars-ReservedLoan-Current
+FnVars-ReservedLoan-Future
+FnVars-ReservedLoan-Promised
+FnVars-SharedBorrow
+FnVars-SharedLoan
+FnVars-Tuple
 HasDeadBorrow-Adt-Arg
+HasDeadBorrow-Adt-Callable
 HasDeadBorrow-Adt-Lifetime
 HasDeadBorrow-Box
 HasDeadBorrow-Cons
-HasDeadBorrow-FnPtr-Constraint
-HasDeadBorrow-FnPtr-Input
-HasDeadBorrow-FnPtr-NotCallable
-HasDeadBorrow-FnPtr-Output
+HasDeadBorrow-FnPtr
 HasDeadBorrow-IfThenElse-Left
 HasDeadBorrow-IfThenElse-Right
 HasDeadBorrow-MutBorrow-Current

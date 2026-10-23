@@ -52,8 +52,8 @@ theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     (hD : D.WellFormed)
     (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hw : ∀ b ∈ Ω.bindings, b.2.WeakWellFormed D Δ)
-    (he : Env.EndLifetimes D Δ Γ Ω Ω₁) :
-    Env.EndLifetimes D Δ Γ Ω (envRestrictCyclicSets Γ Ω) ∧
+    (he : Env.EndLifetimes D Γ Ω Ω₁) :
+    Env.EndLifetimes D Γ Ω (envRestrictCyclicSets Γ Ω) ∧
       HiddenEq Ω (envRestrictCyclicSets Γ Ω) := by
   refine ⟨⟨(envRestrictCyclicSets_frames Γ Ω).symm, ?_⟩,
     ⟨(envRestrictCyclicSets_frames Γ Ω).symm, ?_⟩⟩
@@ -82,11 +82,11 @@ theorem env_ending_restrict {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     callers equal to them up to `HiddenEq`. Frame-free environments are
     included. -/
 theorem select_metadata_outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
-    (h : Env.EndLifetimes D Δ Γ Ω Ω₁)
+    (h : Env.EndLifetimes D Γ Ω Ω₁)
     (hv : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hD : D.WellFormed) (hw : ∀ b ∈ Ω.outFrames.bindings, b.2.WeakWellFormed D Δ) :
-    ∃ Ω', Env.EndLifetimes D Δ Γ Ω Ω' ∧
+    ∃ Ω', Env.EndLifetimes D Γ Ω Ω' ∧
       Ω'.curFrame.bindings = Ω₁.curFrame.bindings ∧
       HiddenEq Ω.outFrames Ω'.outFrames := by
   cases Ω with
@@ -183,7 +183,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
-    (hend : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧

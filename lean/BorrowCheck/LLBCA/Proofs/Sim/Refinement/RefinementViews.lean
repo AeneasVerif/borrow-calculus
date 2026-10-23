@@ -110,16 +110,16 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | shrLoanRight hσ h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .shrLoanRight hσ (ih heq hwf hsub hcurrent)
-  | resLoanDeadRight hσ hd hpc hcf hwp hwc h ih =>
+  | resLoanDeadRight hσ hd hpc hcf h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .resLoanDeadRight hσ hd hpc hcf hwp hwc (ih heq hwf hsub hcurrent)
+      exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
   | resBorrowRight hσ h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .resBorrowRight hσ (ih heq hwf hsub hcurrent)
-  | bot hσ hc hwb =>
+  | bot hσ hc =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
-      exact .bot hσ (hc.borrow_views hcurrent) hwb
+      exact .bot hσ (hc.borrow_views hcurrent)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv

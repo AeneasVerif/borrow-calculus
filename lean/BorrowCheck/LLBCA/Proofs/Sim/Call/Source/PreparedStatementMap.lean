@@ -603,8 +603,6 @@ theorem callee_reorg_instantiateRenamed
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft)
@@ -621,7 +619,7 @@ theorem callee_reorg_instantiateRenamed
     rw [hη a] at hmem
     exact havoid s a hmem
   have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
-    hw hl heargs hf hcall hθ havoidθ hwΩ he
+    hw hl heargs hf hθ havoidθ hwΩ he
   have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :

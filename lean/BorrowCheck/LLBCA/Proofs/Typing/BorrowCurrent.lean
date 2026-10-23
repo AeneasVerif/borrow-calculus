@@ -3,7 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.Proofs.AllValid
-public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
@@ -195,7 +195,7 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases he
       cases ht
       cases Option.some.inj hproj
-      exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hc'⟩
+      exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc'⟩
   | mutBorrow hs ho hl hp hc hwf ihp ihc =>
       subst hs
       have hx := ht.trans ho
@@ -203,7 +203,7 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst_free
       cases Option.some.inj hproj
       simp only [Value.currentIdx, LftVar.toFree?_monadLift]
-      exact ⟨hc.toSubtype, fun c' hc' => .mutBorrow rfl rfl hl hp.toSubtype hwp hc'⟩
+      exact ⟨hc.toSubtype, fun c' hc' => .mutBorrow rfl rfl hl hp.toSubtype hc'⟩
   | resLoanLeft hs hpc hcf hcs hce hf hi hwL ih =>
       subst hs
       obtain ⟨hcur, hrep⟩ := ih hβ hproj hwp ht
@@ -288,12 +288,12 @@ private theorem CurrentObservation.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | mutBorrow hs ht hl hc _ hi ihc ih =>
+  | mutBorrow hs ht hl hc hi ihc ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
         .transRule ho.2.2.1 hc, .transRule (hi.shared_change_alpha ∅) ho.2.2.2⟩
-  | resBorrow hs ht hα hβ hp hf _ ihp ihf =>
+  | resBorrow hs ht hα hβ hp hf ihp ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
@@ -306,7 +306,7 @@ private theorem CurrentObservation.backward
   | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | sharedResLoan hs ht hα hβ hp _ hc hf ihc ihf =>
+  | sharedResLoan hs ht hα hβ hp hc hf ihc ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
@@ -341,11 +341,19 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | sharedBot hs ht hc | bot hs ht _ hc =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht =>
       subst ht
       intro ho
       exact ho.elim
-  | fnPtr _ _ _ _ _ _ hv₁ =>
+  | sharedBot hs ht =>
+      subst ht
+      intro ho
+      exact ho.elim
+  | bot hs ht =>
+      subst ht
+      intro ho
+      exact ho.elim
+  | fnPtr _ _ _ hv₁ =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
       intro ho
       exact ho.elim
@@ -371,7 +379,7 @@ private theorem CurrentObservation.backward
   | resLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact id
-  | resLoan hs ht hα hβ hp _ hc hf _ ihc ihf =>
+  | resLoan hs ht hα hβ hp hc hf _ ihc ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩

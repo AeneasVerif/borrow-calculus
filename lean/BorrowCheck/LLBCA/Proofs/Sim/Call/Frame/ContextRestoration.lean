@@ -124,8 +124,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       change v.WellFormed D Δ Γ' Α allowDead
       exact value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
-      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hcallA, hmlt, hfields⟩, hvs, hwt⟩ := h
-      refine ⟨⟨T_d, hd, hshape, hα, hτ, hcallA, hmlt, ?_⟩, ?_, hwt⟩
+      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
+      refine ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
       · dsimp only
         intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
@@ -150,7 +150,10 @@ decreasing_by
     first
       | decreasing_tactic
       | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
+        simp only [Value.tuple.sizeOf_spec]
+        omega
+      | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        simp only [Value.adt.sizeOf_spec]
         omega
 
 /-- All cross-frame linkage transports with semantic context order; only

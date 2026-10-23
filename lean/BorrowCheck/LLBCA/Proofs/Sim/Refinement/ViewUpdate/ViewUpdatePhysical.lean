@@ -60,7 +60,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   have hal := hΩ.allLive_of_envRead hr
-  obtain ⟨⟨T_d', hT', hshape, hαs, hτs, -, hclt, hfields⟩, hwfs, hhead⟩ := hwf
+  obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, hfields⟩, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
   subst T_d'
   simp only [Option.getD_some] at hfields
@@ -149,7 +149,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
     simp only [targetTypes, BC.TypeDecl.fieldTypes, List.length_map]
   have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs outs) := by
-    refine ⟨⟨T_d, hT, by simp, by simp, hτs, by simp, hclt, ?_⟩,
+    refine ⟨⟨T_d, hT, by simp, by simp, hτs, hclt, ?_⟩,
       Values.WellFormed.of_get (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩
     dsimp only
@@ -167,7 +167,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       omega) hk'
   refine ⟨.adt T c true none τs outs,
     .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => .refl rfl)
-      (fun j hj => hhead _ (List.getElem_mem hj)) (by simp) hlenOut.symm
+      (by simp) hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
       (by simp), hto_out,
     Values.AllValidLifetimes.of_get (fun i hi =>

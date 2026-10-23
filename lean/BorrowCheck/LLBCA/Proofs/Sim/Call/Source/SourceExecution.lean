@@ -180,13 +180,13 @@ private theorem source_statement_step
         obtain ⟨out, he, hi, hn, hf⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
       cases htarget with
-      | free he hacc hdrop hcompat hwb hwr hOut =>
+      | free he hacc hdrop hcompat hwr hOut =>
           injection he with hp
           subst hp
           subst C
           rename_i τ π τ_b Ω_r'
           obtain ⟨E', heval, hinv', himage, hframes, hv'⟩ :=
-            free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwb hwr
+            free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwr
           have hmem : BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft)
               (E'.toBCWithSymbols ν) ∈
               ({BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft) Ω_r'} :

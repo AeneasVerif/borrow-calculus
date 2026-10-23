@@ -8,9 +8,9 @@ public import BorrowCheck.BC.Proofs.Reorganization
 
 namespace BorrowCheck.BC
 
-theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v w : Value} (h : EndLifetimes D Δ Γ v w) (ρ : SymbolId → SymbolId) :
-    EndLifetimes D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ) := by
+theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
+    {v w : Value} (h : EndLifetimes D Γ v w) (ρ : SymbolId → SymbolId) :
+    EndLifetimes D Γ (v.substSymbols ρ) (w.substSymbols ρ) := by
   induction h with
   | lit hv hw =>
       subst hv; subst hw
@@ -56,10 +56,10 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       intro j hj
       have hj' : j < τs.length := by simpa only [List.length_map] using hj
       simpa only [List.getElem_map] using ih j hj'
-  | cons hv hw hlenτ hc hwT hlenυ hs ih =>
+  | cons hv hw hlenτ hc hlenυ hs ih =>
       subst hv; subst hw
       simp only [Value.substSymbols]
-      refine .cons rfl rfl hlenτ hc hwT
+      refine .cons rfl rfl hlenτ hc
         (by simpa only [List.length_map] using hlenυ) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
@@ -107,18 +107,18 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       subst hv; subst hw
       simp only [Value.substSymbols]
       exact .box rfl rfl ih
-  | bot hv hw hc hwT =>
+  | bot hv hw hc =>
       subst hv; subst hw
       simp only [Value.substSymbols]
-      exact .bot rfl rfl hc hwT
+      exact .bot rfl rfl hc
   | ifThenElse hv hw ht hf iht ihf =>
       subst hv; subst hw
       simp only [Value.substSymbols]
       exact .ifThenElse rfl rfl iht ihf
 
-theorem Env.EndLifetimes.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : EndLifetimes D Δ Γ Ω Ω') (ρ : SymbolId → SymbolId) :
-    EndLifetimes D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+theorem Env.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : EndLifetimes D Γ Ω Ω') (ρ : SymbolId → SymbolId) :
+    EndLifetimes D Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
   unfold EndLifetimes Env.substSymbols at *
   generalize Ω.bindings = ps at *
   generalize Ω'.bindings = qs at *
@@ -126,148 +126,9 @@ theorem Env.EndLifetimes.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | nil => exact .nil
   | cons hp hs ih => exact .cons ⟨hp.1, hp.2.substSymbols ρ⟩ ih
 
-/-- `v` is a bottom `⊥ y` under a stack of loans. Proof-only. -/
-inductive Value.BotUnderLoans (y : Value) : Value → Prop
-  | bot : BotUnderLoans y (.bot y)
-  | mutLoan {α : Option LftVar} {σ : Value} : BotUnderLoans y σ → BotUnderLoans y (.mutLoan α σ)
-  | shrLoan {α : Option LftVar} {σ : Value} : BotUnderLoans y σ → BotUnderLoans y (.shrLoan α σ)
-  | resLoan {α β : Option LftVar} {p c f : Value} :
-      BotUnderLoans y f → BotUnderLoans y (.resLoan α p c β f)
-
-/-- A subtyping into a bottom `⊥ y` under loans either goes through `Subtype-Bot`, which
-    asks `y` to be `well_formed`, or starts from such a bottom. -/
-theorem SubtypeM.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {m : SubtypeMode} {v₀ v₁ y : Value} (h : SubtypeM D Δ Γ Α m v₀ v₁)
-    (hy : Value.BotUnderLoans y v₁) :
-    y.WellFormed D Δ ∨ Value.BotUnderLoans y v₀ :=
-  match h with
-  | .refl he => by
-      subst he
-      exact .inr hy
-  | .transRule h₁ h₂ => by
-      rcases SubtypeM.botUnderLoans h₂ hy with hw | hb
-      · exact .inl hw
-      · exact SubtypeM.botUnderLoans h₁ hb
-  | .bot _ hv₁ _ _ hwf => by
-      subst hv₁
-      cases hy with
-      | bot => exact .inl hwf
-  | .mutLoan hv₀ hv₁ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ =>
-          rcases ih hσ with hw | hb
-          · exact .inl hw
-          · exact .inr (.mutLoan hb)
-  | .shrLoan hv₀ hv₁ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | shrLoan hσ =>
-          rcases ih hσ with hw | hb
-          · exact .inl hw
-          · exact .inr (.shrLoan hb)
-  | .resLoan hv₀ hv₁ _ _ _ _ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | resLoan hσ =>
-          rcases ih hσ with hw | hb
-          · exact .inl hw
-          · exact .inr (.resLoan hb)
-  | .resLoanActivate hv₀ hv₁ .. => by
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ => exact .inr (.resLoan hσ)
-  | .resLoanDeadRight hv₀ hv₁ .. => by
-      subst hv₀ hv₁
-      cases hy with
-      | resLoan hσ => exact .inr (.mutLoan hσ)
-  | .shrLoanSubsumed hv₀ hv₁ _ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      rcases ih hy with hw | hb
-      · exact .inl hw
-      · exact .inr (.shrLoan hb)
-  | .mutLoanDeadLeft hv₀ hv₁ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      rcases ih hy with hw | hb
-      · exact .inl hw
-      · exact .inr (.mutLoan hb)
-  | .shrLoanDeadLeft hv₀ hv₁ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      rcases ih hy with hw | hb
-      · exact .inl hw
-      · exact .inr (.shrLoan hb)
-  | .mutLoanRight hv₀ hv₁ hs _ => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ => exact ih hσ
-  | .mutLoanSame hv₀ hv₁ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ => exact ih hσ
-  | .shrLoanRight hv₀ hv₁ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | shrLoan hσ => exact ih hσ
-  | .literalValue _ hv₁ | .mutBorrow _ hv₁ .. | .shrBorrow _ hv₁ .. | .resBorrow _ hv₁ ..
-  | .resBorrowActivate _ hv₁ .. | .resBorrowRight _ hv₁ .. | .box _ hv₁ ..
-  | .tuple _ hv₁ .. | .adt _ hv₁ .. | .cons _ hv₁ .. | .consAdt _ hv₁ ..
-  | .adtStruct _ hv₁ .. | .symbolicElim _ hv₁ | .symbolicSubtype _ hv₁ ..
-  | .ifThenElse _ hv₁ .. => by
-      subst hv₁
-      cases hy
-  | .sharedBot _ _ hv₁ _ hwf => by
-      subst hv₁
-      cases hy with
-      | bot => exact .inl hwf
-  | .sharedShrLoanLeft _ hv₀ hv₁ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      rcases ih hy with hw | hb
-      · exact .inl hw
-      · exact .inr (.shrLoan hb)
-  | .sharedMutLoanRight _ hv₀ hv₁ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ => exact ih hσ
-  | .sharedResLoan _ hv₀ hv₁ _ _ _ _ _ hs => by
-      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
-      subst hv₀ hv₁
-      cases hy with
-      | resLoan hσ =>
-          rcases ih hσ with hw | hb
-          · exact .inl hw
-          · exact .inr (.resLoan hb)
-  | .sharedResLoanActivate _ hv₀ hv₁ .. => by
-      subst hv₀ hv₁
-      cases hy with
-      | mutLoan hσ => exact .inr (.resLoan hσ)
-  | .fnPtr _ _ _ _ _ _ hr .. => by
-      cases hy with
-      | bot => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
-      | mutLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
-      | shrLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
-      | resLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
-
-/-- A subtyping into a bottom `⊥ y` under loans either goes through `Subtype-Bot`, which
-    asks `y` to be `well_formed`, or starts from such a bottom. -/
-theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ y : Value} (h : Subtype D Δ Γ Α v₀ v₁) (hy : Value.BotUnderLoans y v₁) :
-    y.WellFormed D Δ ∨ Value.BotUnderLoans y v₀ :=
-  SubtypeM.botUnderLoans h hy
-
 theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
-    (hw : v.WellFormedL D Δ) (hc : v.Closed) (hcs : v.WellFormedCS D Δ)
+    (hw : v.WellFormedL D Δ) (hc : v.Closed)
     (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
   have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → τ.LCv [] →
@@ -289,15 +150,15 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       refine .tuple rfl fun i hi => ?_
       have hi' : i < τs.length := by simpa only [List.length_map] using hi
       simpa only [List.getElem_map] using
-        ih i hi' (hw _ (List.getElem_mem hi')) (hc _ (List.getElem_mem hi')) (by cs_close)
+        ih i hi' (hw _ (List.getElem_mem hi')) (hc _ (List.getElem_mem hi'))
   | mutBorrow hv hd hs ih =>
       subst hv
       simp only [Value.WellFormedL.mutBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .mutBorrow rfl
-        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.2 hc.2.2 hc.2.1 (by cs_close))
-        (ih hw.2.2 hc.2.2 (by cs_close))
+        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.2 hc.2.2 hc.2.1)
+        (ih hw.2.2 hc.2.2)
   | shrBorrow hv =>
       subst hv
       simp only [Value.substSymbols]
@@ -307,45 +168,43 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       simp only [Value.WellFormedL.mutLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      exact .mutLoan rfl (ih hw hc.2 (by cs_close))
+      exact .mutLoan rfl (ih hw hc.2)
   | shrLoan hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.shrLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      exact .shrLoan rfl (ih hw hc.2 (by cs_close))
+      exact .shrLoan rfl (ih hw hc.2)
   | resBorrow hv hp hd ih =>
       subst hv
       simp only [Value.WellFormedL.resBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      exact .resBorrow rfl (ih hw.2.1 hc.2.1 (by cs_close))
-        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.1 hc.2.1 hc.2.2.2 (by cs_close))
+      exact .resBorrow rfl (ih hw.2.1 hc.2.1)
+        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.1 hc.2.1 hc.2.2.2)
   | @resLoan v α β τ_p τ_c τ_f hv hsc hsf hd ihc ihf =>
       subst hv
       simp only [Value.WellFormedL.resLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      refine .resLoan rfl (ihc hw.2.2.2.1 hc.2.2.1 (by cs_close)) (ihf hw.2.2.2.2 hc.2.2.2.2 (by cs_close)) ?_
+      refine .resLoan rfl (ihc hw.2.2.2.1 hc.2.2.1) (ihf hw.2.2.2.2 hc.2.2.2.2) ?_
       intro hdead
       have hwm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).WellFormedL D Δ :=
         Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
       have hcm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).Closed :=
         ⟨hc.1, hc.2.1, hc.2.2.1⟩
       have hwfm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).WellFormed D Δ :=
-        ((hd hdead).botUnderLoans .bot).resolve_right (fun hb => by cases hb)
+        hwm.toWF hcm
       have hf := Forgettable.of_subtype (inside := false) hD hwfm (hd hdead) (.bot rfl)
-      have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm hwfm.toCS
+      have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm
       simp only [Value.substSymbols] at hf'
-      have hwf := hwfm.substSymbols ρ
-      simp only [Value.substSymbols] at hwf
-      exact .bot rfl rfl hf' (.refl rfl) hwf
+      exact .bot rfl rfl hf' (.refl rfl) nofun
   | box hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.box_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      exact .box rfl (ih hw hc (by cs_close))
+      exact .box rfl (ih hw hc)
   | bot hv =>
       subst hv
       simp only [Value.substSymbols]
@@ -358,7 +217,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       subst hv
       simp only [Value.substSymbols]
       exact .adtPending rfl hd hp (by
-        simpa only [Value.substSymbols] using hf.substSymbols_of_compatRec hD hρ hw hc hcs)
+        simpa only [Value.substSymbols] using hf.substSymbols_of_compatRec hD hρ hw hc)
   | @adt v T T_d αs τs hv hd hnp hsel ih =>
       subst hv
       simp only [Value.substSymbols]
@@ -366,7 +225,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hj' : j < τs.length := by simpa only [List.length_map] using hj
       simpa only [List.getElem_map] using
         ih j hj' hfj ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj'))
-          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hj')) (by cs_close)
+          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hj'))
   | @cons v T n τs υs hv hs ih =>
       subst hv
       simp only [Value.substSymbols]
@@ -374,7 +233,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hk' : k < υs.length := by simpa only [List.length_map] using hk
       simpa only [List.getElem_map] using
         ih k hk' ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk'))
-          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hk')) (by cs_close)
+          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hk'))
   | symbolic hv =>
       subst hv
       simp only [Value.substSymbols]
@@ -384,22 +243,22 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
-      exact .ifThenElse rfl (ih₀ hw.2.1 hc.1 (by cs_close)) (ih₁ hw.2.2 hc.2 (by cs_close))
+      exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
 
 theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
     (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ :=
-  h.substSymbolsRec hD hw.toL hw.closed hw.toCS ρ
+  h.substSymbolsRec hD hw.toL hw.closed ρ
 
 theorem Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
-    (hcs : ∀ p ∈ Ω.bindings, p.2.WellFormedCS D Δ) (ρ : SymbolId → SymbolId) :
+    (ρ : SymbolId → SymbolId) :
     Endable D Δ Γ (Ω.substSymbols ρ) := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (h q hq).substSymbolsRec hD (hw q hq) (hc q hq) (hcs q hq) ρ
+  exact (h q hq).substSymbolsRec hD (hw q hq) (hc q hq) ρ
 
 theorem Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)

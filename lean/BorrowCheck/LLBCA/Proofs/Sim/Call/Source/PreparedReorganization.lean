@@ -137,8 +137,7 @@ theorem directReorg_renameSymbols
       rw [← hΩ, env_substSymbols_substLifetimes]
   | endLifetimes hg he hf hΓ =>
       exact .endLifetimes hg
-        (he.substSymbolsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1)
-          (fun p hp => (hw p hp).toCS) ρ)
+        (he.substSymbolsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1) ρ)
         (hf.substSymbols ρ) hΓ
 
 theorem reorg_renameSymbols
@@ -298,8 +297,6 @@ theorem callee_directReorg
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ)
     (hθ : Function.Injective θ)
     (havoid : ∀ s a, θ s ∉ (σ.applyTy a).symbols)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -317,11 +314,6 @@ theorem callee_directReorg
     change a ∈ f_d.typeVars at ha
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
-  have hσcall : ∀ a, BC.TyVarCallable f_d.tyVarCtx a →
-      (σ.applyTy a).Callable D Δ := by
-    intro a ha
-    obtain ⟨j, hj, hcj⟩ := Call.callable_clause_index ha
-    exact hcall j _ (hσty j a hj) hcj
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
@@ -363,7 +355,7 @@ theorem callee_directReorg
         ?_ (envAccess_subst_lift hm (ha.substSymbols θ))
         (compat_subst_of_closed hD hcl hw'θ.arityOk hcθ.symm).symm
         (callee_allValid_subst hσty hfallback hcl hl hl'θ)
-        (value_subst_wellFormed hD σ htypes hσcall hw'θ) ?_ rfl
+        (value_subst_wellFormed hD σ htypes hw'θ) ?_ rfl
       · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa] using
           envAccess_subst_lift hm (hg.substSymbols θ)
       · simpa only [BC.Value.substSymbols, BC.Value.subst] using
@@ -378,7 +370,7 @@ theorem callee_directReorg
         ?_ (envAccess_subst_lift hm (ha.substSymbols θ))
         (compat_subst_of_closed hD hcl hw'θ.arityOk hcθ.symm).symm
         (callee_allValid_subst hσty hfallback hcl hl hl'θ)
-        (value_subst_wellFormed hD σ htypes hσcall hw'θ) ?_ rfl
+        (value_subst_wellFormed hD σ htypes hw'θ) ?_ rfl
       · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa] using
           envAccess_subst_lift hm (hg.substSymbols θ)
       · simpa only [BC.Value.substSymbols, BC.Value.subst] using
@@ -386,7 +378,7 @@ theorem callee_directReorg
   | subtype hΓ hs hv =>
       subst Ξ'
       exact callee_reorg_subtype hD hσlft hσty hfallback hfresh
-        (fun α ha => Ξ.frozenLive (hsig α ha)) hw hl hf hcall hcl hwθ
+        (fun α ha => Ξ.frozenLive (hsig α ha)) hw hl hf hcl hwθ
         (envSubtype_renameSymbols θ hD hwΩ hs)
         (env_allValid_substSymbols θ hv)
   | equiv hle hge hΩ =>
@@ -410,10 +402,9 @@ theorem callee_directReorg
       exact callee_reorg_substLifetimes hσlft hσty hfallback hfresh hsig hi hf
   | endLifetimes hg he hfinish hΓ =>
       subst Ξ'
-      exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
+      exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
         hcl _ hZ hwθ hg
-        (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1)
-          (fun p hp => (hwΩ p hp).toCS) θ)
+        (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1) θ)
         (hfinish.substSymbols θ)
 /-- Compatibility name for prepared direct checking transport. -/
 alias callee_directReorg_checking := callee_directReorg
@@ -435,8 +426,6 @@ theorem callee_reorg_preserving_source
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ)
     (hθ : Function.Injective θ)
     (havoid : ∀ s a, θ s ∉ (σ.applyTy a).symbols)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -461,7 +450,7 @@ theorem callee_reorg_preserving_source
         intro hs hw₀
         obtain ⟨hr, hs', hw'⟩ := ih hs hw₀
         refine ⟨hr.tail (callee_directReorg hD hσlft hσty hfallback hfresh
-          hs' hw hl heargs hf hcall hθ havoid hw' hstep), ?_,
+          hs' hw hl heargs hf hθ havoid hw' hstep), ?_,
           directReorg_wellFormed_full hD hstep hw'⟩
         intro α ha
         rw [directReorg_frozen_eq hstep]
@@ -483,15 +472,13 @@ theorem callee_reorg
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ)
     (hθ : Function.Injective θ)
     (havoid : ∀ s a, θ s ∉ (σ.applyTy a).symbols)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbols θ))
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) :=
-  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
+  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
     hθ havoid hwΩ h).1
 
 /-- Compatibility name used by prepared statement transport. -/
@@ -516,8 +503,6 @@ theorem callee_prepared_reorg
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hcall : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC)
     (hν : Function.Injective ν)
     (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
     (hp : PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω)
@@ -556,14 +541,14 @@ theorem callee_prepared_reorg
       rw [← hη _ hmem]
       exact η.apply_symm_apply (ρ s)
     exact hρ.2.2 s (he ▸ Finset.mem_image.mpr ⟨θ s, hmem, rfl⟩)
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hw hl heargs hf hcall
+  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
     hθ havoid hwΩ h
   have hwraw : ∀ p ∈ (substEnv σ (Ω.substSymbols θ)).bindings,
       p.2.WellFormedV D Δ.toBC := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact callee_wellFormedV_subst hD hnd hlenτ.symm hσty (fun τ hτ => (hw τ hτ).toV) hcall
+    exact callee_wellFormedV_subst hD hnd hlenτ.symm hσty (fun τ hτ => (hw τ hτ).toV)
       ((hwΩ r hr).substSymbols θ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :

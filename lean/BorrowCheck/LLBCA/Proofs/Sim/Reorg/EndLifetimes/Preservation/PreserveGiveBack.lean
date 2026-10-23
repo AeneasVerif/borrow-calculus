@@ -184,8 +184,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC := by
     simp only [Value.toBC]
     rw [htoCurrent]
-    exact .mutBorrow rfl rfl (.deadLe hαPending)
-      (.refl rfl) hborrowWf.2.2.2.2 (.refl rfl)
+    exact .mutBorrow rfl rfl (.deadLe hαPending) (.refl rfl) (.refl rfl)
   have hbval := hinv.allValid.read hborrow
   have hcurVal : current.AllValidLifetimes Γ := hbval.2.2.2.2
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
@@ -199,6 +198,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       hborrow hdeadWf
       hdeadEnd
       (fun h => absurd h.1 hα₀.not_live)
+      (fun h _ => absurd h hα₀.not_live)
       (by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
@@ -321,7 +321,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         have hmt : mode = true := hm rfl
         subst hmt
         exact hfakeWf) hloanForget hfakeEnd
-      (fun h => absurd h.1 hα₀.not_live) hloanFrozen
+      (fun h => absurd h.1 hα₀.not_live) (fun h _ => absurd h.1 hα₀.not_live) hloanFrozen
       hloanBack hvalid₁ hnewVal
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable,
@@ -410,7 +410,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hD : D.WellFormed := hinv.wellFormed.declsWf
@@ -651,7 +651,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D Δ.toBC (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hdead : BC.LftDead (Γ.killSet Alpha) α := by

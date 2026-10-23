@@ -22,9 +22,12 @@ with an index of type `T` is specialised to that index being `c`: the new motive
 drops that index, the old motive is the new one at `c` and `True` at the other
 constructors of `T`. Each minor premise with a binder of type `T` is instantiated
 at `c`; induction hypotheses at another constructor of `T` are removed, and the
-minor premises with a hypothesis `c = c'` for another constructor `c'` are discharged.
-When the major premise has an index of type `T`, the new recursor concludes for
-that index being `c`.
+minor premises with a hypothesis `c = c'` for another constructor `c'` (or `c ≠ c`)
+are discharged; hypotheses `c ≠ c'` and `c = c' → P` are removed. Indices are
+compared up to weak head normalisation; an induction hypothesis at an index that
+does not reduce to a constructor keeps the old motive, i.e. a case analysis on the
+index. When the major premise has an index of type `T`, the new recursor concludes
+for that index being `c`.
 
 Proofs about one judgement of a large mutual block then keep the shape of
 the recursor of the smaller block they were written for.
@@ -51,10 +54,40 @@ private def isReflConstEq (ty : Expr) : Bool :=
   | some (_, a, b) => a.isConst && a == b
   | none => false
 
-/-- A hypothesis is trivial when it is `True` under binders: an induction
-    hypothesis about a dropped judgement. -/
-private def isTrivialHyp (ty : Expr) : MetaM Bool :=
-  if isReflConstEq ty then return true else
+/-- Two distinct constructors (constants). -/
+private def isDistinctCtors (a b : Expr) : MetaM Bool := do
+  let env ← getEnv
+  match a.constName?, b.constName? with
+  | some x, some y => return x != y && env.isConstructor x && env.isConstructor y
+  | _, _ => return false
+
+/-- `c ≠ c'` between two distinct constructors, or `c = c' → P`: a hypothesis that holds
+    once the index is specialised. -/
+private def isSpecTrivial (ty : Expr) : MetaM Bool := do
+  if ty.isAppOfArity ``Ne 3 then
+    return ← isDistinctCtors ty.appFn!.appArg! ty.appArg!
+  if ty.isArrow then
+    match ty.bindingDomain!.eq? with
+    | some (_, a, b) => return ← isDistinctCtors a b
+    | none => return false
+  return false
+
+/-- A proof of a hypothesis recognised by `isSpecTrivial`. -/
+private def specTrivialProof (ty : Expr) : MetaM Expr := do
+  let (dom, concl) ← if ty.isAppOfArity ``Ne 3 then
+      pure (← mkEq ty.appFn!.appArg! ty.appArg!, mkConst ``False)
+    else pure (ty.bindingDomain!, ty.bindingBody!)
+  withLocalDeclD `h dom fun h => do mkLambdaFVars #[h] (← mkNoConfusion concl h)
+
+/-- `c ≠ c` for a constant `c`: a hypothesis that makes a specialised case vacuous. -/
+private def isAbsurdNe (ty : Expr) : Bool :=
+  ty.isAppOfArity ``Ne 3 && ty.appFn!.appArg!.isConst && ty.appFn!.appArg! == ty.appArg!
+
+/-- A hypothesis is trivial when it is `True` under binders (an induction
+    hypothesis about a dropped judgement), or holds once the index is specialised. -/
+private def isTrivialHyp (ty : Expr) : MetaM Bool := do
+  if isReflConstEq ty then return true
+  if ← isSpecTrivial ty then return true
   forallTelescope ty fun _ concl => return concl.isConstOf ``True
 
 /-- The position of the first binder of type `T` in a telescope. -/
@@ -77,9 +110,25 @@ private def isAbsurdEq (T : Name) (ctors : List Name) (ty : Expr) : Bool :=
   | none => false
 
 /-- `isTrivialHyp` up to weak head normalisation of the conclusion. -/
-private def isTrivialHypWhnf (ty : Expr) : MetaM Bool :=
-  if isReflConstEq ty then return true else
+private def isTrivialHypWhnf (ty : Expr) : MetaM Bool := do
+  if isReflConstEq ty then return true
+  if ← isSpecTrivial ty then return true
   forallTelescope ty fun _ concl => return (← whnf concl).isConstOf ``True
+
+/-- A specialised case is vacuous when it has a hypothesis `c = c'` (distinct
+    constructors) or `c ≠ c`. -/
+private def isVacuousHyp (T : Name) (ctors : List Name) (ty : Expr) : Bool :=
+  isAbsurdEq T ctors ty || isAbsurdNe ty
+
+/-- Discharge a vacuous case. -/
+private def dischargeVacuous (T : Name) (ctors : List Name) (ys : Array Expr) (concl : Expr) :
+    MetaM Expr := do
+  if let some h ← ys.findM? fun y => return isAbsurdEq T ctors (← inferType y) then
+    return ← mkNoConfusion concl h
+  let some h ← ys.findM? fun y => return isAbsurdNe (← inferType y)
+    | throwError "no absurd hypothesis"
+  let hty ← inferType h
+  mkFalseElim concl (mkApp h (← mkEqRefl hty.appArg!))
 
 /-- A folding pattern for an abbreviation `A xs := H as`: the head `H`, and for each
     argument of `H` either the index of the variable of `xs` it is, or a closed term. -/
@@ -200,20 +249,25 @@ def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : Li
     let subst (e : Expr) : MetaM Expr := do
       Core.betaReduce (e.replaceFVars motives motiveVals)
     -- the clean types of the new minor premises: motive applications rewritten
-    let rw (e : Expr) : Expr := e.replace fun t =>
+    -- an index that does not reduce to a constructor (e.g. `adt_mode(T_d, j, m)`) keeps
+    -- the old motive, read off the new one by case analysis on the index
+    let rw (e : Expr) : MetaM Expr := Meta.transform e (post := fun t => do
       let f := t.getAppFn
       match motives.idxOf? f with
-      | none => none
+      | none => return .continue
       | some i =>
         let args := t.getAppArgs
+        if args.isEmpty then return .continue
         match newIdx[i]! with
-        | none => some (mkConst ``True)
+        | none => return .done (mkConst ``True)
         | some jj => match motivePos[i]! with
-          | none => some (mkAppN newMotives[jj]! args)
+          | none => return .done (mkAppN newMotives[jj]! args)
           | some p =>
-            if args[p]!.isConstOf cName then
-              some (mkAppN newMotives[jj]! (args[:p].toArray ++ args[p + 1:].toArray))
-            else some (mkConst ``True)
+            let a ← whnf args[p]!
+            if a.isConstOf cName then
+              return .done (mkAppN newMotives[jj]! (args[:p].toArray ++ args[p + 1:].toArray))
+            else if ctors.any a.isConstOf then return .done (mkConst ``True)
+            else return .done (← Core.betaReduce (mkAppN motiveVals[i]! args)))
     -- classify the minor premises
     let mut newMinorDecls : Array (Name × BinderInfo × Expr) := #[]
     -- `none`: dropped motive; `some (pos?, j?)`: position of the specialised binder,
@@ -227,10 +281,10 @@ def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : Li
         let (pos, ty) ← forallTelescope decl.type fun ys concl => do
           let pos ← if spec.isSome then specPos T ys else pure none
           match pos with
-          | none => return (none, rw (← mkForallFVars ys concl))
-          | some p => return (some p, rw (← instBinder ys p cExpr concl))
+          | none => return (none, ← rw (← mkForallFVars ys concl))
+          | some p => return (some p, ← rw (← instBinder ys p cExpr concl))
         let vacuous ← forallTelescope ty fun ys _ =>
-          ys.anyM fun y => return isAbsurdEq T ctors (← inferType y)
+          ys.anyM fun y => return isVacuousHyp T ctors (← inferType y)
         if vacuous then
           kinds := kinds.push (some (pos, none))
         else
@@ -244,7 +298,10 @@ def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : Li
               if isReflConstEq yty then
                 eqs := eqs.push y
                 refls := refls.push (← mkEqRefl (yty.appFn!.appArg!))
-            return (← mkForallFVars ys' concl).replaceFVars eqs refls
+              else if ← isSpecTrivial yty then
+                eqs := eqs.push y
+                refls := refls.push (← specTrivialProof yty)
+            return (← mkForallFVars ys' (concl.replaceFVars eqs refls)).replaceFVars eqs refls
           let base := decl.userName.eraseMacroScopes.toString
           let name :=
             if fprefix.contains (jm + 1) then Name.mkSimple ("f" ++ capitalize base)
@@ -261,10 +318,7 @@ def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : Li
         | some j =>
             let ys' ← ys.filterM fun y => return !(← isTrivialHypWhnf (← inferType y))
             return mkAppN newMinors[j]! ys'
-        | none =>
-            let some h ← ys.findM? fun y => return isAbsurdEq T ctors (← inferType y)
-              | throwError "no absurd hypothesis"
-            mkNoConfusion concl h
+        | none => dischargeVacuous T ctors ys concl
       let mut minorVals : Array Expr := #[]
       for idx in [0:minors.size] do
         let ty ← subst (← minors[idx]!.fvarId!.getDecl).type
@@ -301,7 +355,7 @@ def deriveRestrictedRec (newName recName : Name) (keep : List Nat) (fprefix : Li
       -- the indices and the major premise
       let some jm ← conclusionMotive motives body | throwError "unexpected recursor body"
       match motivePos[jm]! with
-      | none => finish rest rest (rw body)
+      | none => finish rest rest (← rw body)
       | some p =>
           let x := rest[p]!
           let major := rest[rest.size - 1]!
@@ -397,17 +451,18 @@ def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
           mkLambdaFVars ys (mkAppN (mkConst (T ++ `casesOn) [Level.one])
             ((#[cmotive, x] ++ alts).push major)))
     let subst (e : Expr) : MetaM Expr := Core.betaReduce (e.replaceFVars motives motiveVals)
-    let rw (e : Expr) : Expr := e.replace fun t =>
+    let rw (e : Expr) : MetaM Expr := Meta.transform e (post := fun t => do
       match motives.idxOf? t.getAppFn with
-      | none => none
+      | none => return .continue
       | some i =>
         let args := t.getAppArgs
+        if args.isEmpty then return .continue
         match motivePos[i]! with
-        | none => some (mkAppN newMotives[idxOf i none]! args)
-        | some p => match args[p]!.constName? with
-          | some d => some (mkAppN newMotives[idxOf i (some d)]!
+        | none => return .done (mkAppN newMotives[idxOf i none]! args)
+        | some p => match (← whnf args[p]!).constName? with
+          | some d => return .done (mkAppN newMotives[idxOf i (some d)]!
               (args[:p].toArray ++ args[p + 1:].toArray))
-          | none => none
+          | none => return .done (← Core.betaReduce (mkAppN motiveVals[i]! args)))
     let cleanTy (ty : Expr) : MetaM Expr := forallTelescope ty fun ys concl => do
       let ys' ← ys.filterM fun y => return !(← isTrivialHyp (← inferType y))
       let mut eqs : Array Expr := #[]
@@ -417,7 +472,10 @@ def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
         if isReflConstEq yty then
           eqs := eqs.push y
           refls := refls.push (← mkEqRefl (yty.appFn!.appArg!))
-      return (← mkForallFVars ys' concl).replaceFVars eqs refls
+        else if ← isSpecTrivial yty then
+          eqs := eqs.push y
+          refls := refls.push (← specTrivialProof yty)
+      return (← mkForallFVars ys' (concl.replaceFVars eqs refls)).replaceFVars eqs refls
     -- minors: position of the `T` binder
     let mut minorPos : Array (Option Nat) := #[]
     for mi in minors do
@@ -431,9 +489,9 @@ def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
         let some p := minorPos[idx]! | continue
         let decl ← minors[idx]!.fvarId!.getDecl
         let ty ← forallTelescope decl.type fun ys concl => do
-          return rw (← instBinder ys p (mkConst c) concl)
+          rw (← instBinder ys p (mkConst c) concl)
         let vacuous ← forallTelescope ty fun ys _ =>
-          ys.anyM fun y => return isAbsurdEq T ctors (← inferType y)
+          ys.anyM fun y => return isVacuousHyp T ctors (← inferType y)
         if vacuous then continue
         let base := decl.userName.eraseMacroScopes.toString
         let name := if pfx == "" then Name.mkSimple base else Name.mkSimple (pfx ++ capitalize base)
@@ -447,7 +505,7 @@ def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
       let name := if fprefix.contains (jm + 1) then Name.mkSimple ("f" ++ capitalize base)
         else Name.mkSimple base
       table := table.push ((idx, none), newMinorDecls.size)
-      newMinorDecls := newMinorDecls.push (name, decl.binderInfo, ← cleanTy (rw decl.type))
+      newMinorDecls := newMinorDecls.push (name, decl.binderInfo, ← cleanTy (← rw decl.type))
     withLocalDecls (newMinorDecls.map fun (n, bi, t) => (n, bi, fun _ => pure t))
         fun newMinors => do
       let lookup (key : Nat × Option Name) : Option Nat :=
@@ -457,10 +515,7 @@ def deriveSplitRec (newName recName : Name) (fprefix : List Nat) (T : Name)
         | some j =>
             let ys' ← ys.filterM fun y => return !(← isTrivialHypWhnf (← inferType y))
             return mkAppN newMinors[j]! ys'
-        | none =>
-            let some h ← ys.findM? fun y => return isAbsurdEq T ctors (← inferType y)
-              | throwError "no absurd hypothesis"
-            mkNoConfusion concl h
+        | none => dischargeVacuous T ctors ys concl
       let mut minorVals : Array Expr := #[]
       for idx in [0:minors.size] do
         let ty ← subst (← minors[idx]!.fvarId!.getDecl).type

@@ -49,7 +49,6 @@ theorem Env.LayoutEquivalent.subtype_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
-    (hcsa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedCS D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
   unfold LayoutEquivalent EnvSubtype at *
@@ -64,10 +63,9 @@ theorem Env.LayoutEquivalent.subtype_left
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
             have hwp := hwa p (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRecCS hD Δ Γ ∅ hwq.closed (by lcv_close) hwq.toL
-              hwp hwq.toCS (hcsa p (List.mem_cons_self ..))).2).trans hq.2
+            exact SubtypeM.transRule (hp.2.symm.subtypeRecCS hD .regular Δ Γ ∅ hwq.closed
+              (by lcv_close) hwq.toL hwp).2 hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
-              (fun p hp => hcsa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 
 /-- `Env.LayoutEquivalent.subtype_left` in the split form of well-formedness. -/
@@ -77,8 +75,7 @@ theorem Env.LayoutEquivalent.subtype_leftV
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' :=
-  h.subtype_left hD (fun p hp => (hwa p hp).toL) (fun p hp => (hwa p hp).toCS)
-    (fun p hp => (hw p hp).toWF) hs
+  h.subtype_left hD (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toWF) hs
 
 private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Value}
     (hlen : vs.length = ws.length)

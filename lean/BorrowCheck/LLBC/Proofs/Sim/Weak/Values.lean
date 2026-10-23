@@ -55,9 +55,10 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           simp only [Value.toBC, if_true]
           exact .ifThenElse rfl hc' (hw.2.2.1.symm.trans hc')
   | @ifThenElse source target child child' s b other₀ other other'
-      hv hv' hi hcOther hvalid hwOther ih =>
+      hv hv' hi hcOther hvalid ih =>
       subst hv; subst hv'
       obtain ⟨hwChild, hcChild⟩ := ih hw.1
+      have hwOther := hcOther.wf_fwd hD hw.2.1
       have hnew : (Value.ifThenElse s b child' other' other').WeakWellFormed D Δ :=
         ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.1.trans hcOther), .refl rfl, hwOther⟩
       refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC hw.toBC_closed hnew.toBC_closed ?_⟩

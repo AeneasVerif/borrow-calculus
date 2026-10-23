@@ -2,8 +2,13 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
-public import BorrowCheck.BC.Proofs.Callable
-public import BorrowCheck.BC.Proofs.DeepTF.SubstEmpty
+public import BorrowCheck.BC.Proofs.LifetimeMaps
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.WeakenExcept
+public import BorrowCheck.BC.Proofs.LftMorph
+public import BorrowCheck.BC.Proofs.ReplaceDeadSubst
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 
 @[expose] public section
@@ -304,7 +309,6 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             subst hα hτp hτc hPi ho'
             intro hwo Α
             exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (BC.Value.WellFormed.mutBorrow_iff.mp hwo).2.1
               (ih hab hinner' (BC.Value.WellFormed.mutBorrow_iff.mp hwo).2.2.1 _)
       | base hp' _ =>
           subst hp
@@ -397,7 +401,6 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             subst hα hτp hτc hβ hτf hPi ho'
             intro hwo Α
             exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-              (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.1
               (ih hab hinner' (BC.Value.WellFormed.resLoan_iff.mp hwo).2.2.2.1 _) (.refl rfl)
       | base hp' _ =>
           subst hp
@@ -458,7 +461,6 @@ theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             subst hτ
             intro hwo Α
             refine .cons rfl rfl rfl (fun j _ => .refl rfl)
-              (fun j hj => (BC.Value.WellFormed.cons_iff.mp hwo).1 _ (List.getElem_mem hj))
               (by simp) (fun j hj => ?_)
             by_cases hji : j = i
             · subst hji

@@ -248,7 +248,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
         ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
     rw [← hfieldTypes] at hlenf hcompat
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, fun h => absurd h (by decide), hn, ?_⟩, hvsWf,
+    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf,
       hτargsWf⟩
     intro fields he
     subst fields

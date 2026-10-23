@@ -114,7 +114,7 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hbelow : BC.SharedSubtype D Δ.toBC Γ η current)
     (htarget : BC.SharedSubtype D Δ.toBC Γ η target)
     (hα : BC.LftGe Γ (some a) a') (hβ : BC.LftLe Γ b b')
-    (hp : BC.Compat D promise promise') (hwp' : promise'.WellFormed D Δ.toBC)
+    (hp : BC.Compat D promise promise')
     (hf : BC.SharedSubtype D Δ.toBC Γ future future')
     (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
@@ -144,11 +144,11 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     · rw [hv]
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hv)
-  refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hvF.2.2.1 hnew hm'
-      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hvF.2.2.1 (.refl rfl) hf₀),
+  refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm'
+      (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf₀),
     .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl rfl) (.refl rfl)
-      (.refl rfl) hvF.2.2.1 hbelow.of_empty_alpha (.refl rfl),
-    .sharedResLoan rfl (α := some a) (β := b) rfl rfl hα hβ hp hwp' htarget.of_empty_alpha hf, ?_,
+      (.refl rfl) hbelow.of_empty_alpha (.refl rfl),
+    .sharedResLoan rfl (α := some a) (β := b) rfl rfl hα hβ hp htarget.of_empty_alpha hf, ?_,
         ?_,
     hprep.refinement.preserves hinv, hprep.toBC_eq⟩
   · intro Ξ h
@@ -246,8 +246,9 @@ theorem EnvRead.prepare_pending_current_constructor
   rw [← coeLft_eq_map αs] at hbelow hlife
   obtain ⟨xs, hlift⟩ := hprep.lift_pending_current hinv hr hview
     (BC.LftLiveOptV_free.mp hli.unfoldStep.1) hr' hnew
-    hbelow htarget hα hβ hpromise
-    (BC.Value.WellFormed.resLoan_iff.mp (hsub.wf_fwd hwf.declsWf (hview.wellFormedWF hwf.declsWf hvw))).2.2.1
+    hbelow htarget hα hβ
+    (hpromise (BC.Value.WellFormed.resLoan_iff.mp
+      (hsub.wf_fwd hwf.declsWf (hview.wellFormedWF hwf.declsWf hvw))).2.2.1)
     hfuture hlife
       (fun Ξ h => by
         rw [coeLft_eq_map] at h

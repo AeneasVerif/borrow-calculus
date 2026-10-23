@@ -760,7 +760,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
           have hc := ih (sizeOf c) (by simp at hsize; omega) rfl hwf.2.2.2.1
             (fun hr => hunique (.resLoan rfl rfl hr))
           simp only [Value.dissolveAt, Value.toBC]
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwf.2.2.2.2.2.2.2.2.2.1
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             (hc _) (.refl rfl)
   | resBorrow | cyclicResBorrow => exact .refl rfl
   | activatedResLoan | activatedResBorrow | var | virtualMutLoan | fnPtr =>
@@ -786,7 +786,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2.2.2.1
         (fun hr => hunique (.derefMutBorrow rfl rfl hr))
       simp only [Value.dissolveAt, Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwf.2.2.2.2 (hi _)
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hi _)
   | cyclicMutLoan vis ℓ Α_c α τ'_f τ's =>
       by_cases hℓ : ℓ = ℓ₀
       · obtain ⟨rfl, rfl⟩ := hunique (Q := []) (.base rfl (by rw [hℓ]))
@@ -804,7 +804,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner =>
       by_cases hℓ : ℓ = ℓ₀
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) hwf.2.2.2.2.1 (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) (.refl rfl)
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
         exact .refl rfl
   | fakeMutLoan α inner =>
@@ -833,7 +833,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       | true =>
           simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
           exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
-            (fun _ _ => hwf.2.2 _ (List.getElem_mem _)) (by simp)
+            (by simp)
             (fun k hk => by
               have hkSource : k < vs.length := by simpa using hk
               have hlt := Values.getElem_sizeOf_lt vs k hkSource
@@ -1384,7 +1384,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             refine ⟨⟨hwf.1, BC.LftDead.empty,
                 hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩, ?_⟩
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) hwf.2.2.2.2.1 (.refl rfl)
+            exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) (.refl rfl)
           · have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c inner :=
               fun hread => hunique (.cyclicMutBorrow rfl rfl hread)
             have hinner := ihwT (sizeOf inner) (by simp at hsize ⊢; omega)
@@ -1475,7 +1475,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
                 transportForgettableBackward hD hinner.1 hdv rfl
                   (hinner.2.forgettable_leftRecCS hD hinner.1.toBC
-                    hinner.1.toBC_closed ((hinner.1.weak hD).toBC_CS)
+                    hinner.1.toBC_closed
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
                   CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1
@@ -1509,10 +1509,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have htargetWf :
               (Value.adt T n? cons αs τ's
                 (vs.map (Value.dissolveAt ℓ₀ v_f))).WellFormed D Δ Γ Α mode := by
-            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcall, hnnlt, hctor⟩,
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, hctor⟩,
               hvsWf, hwfa⟩ := hwf
             simp only [Value.WellFormed]
-            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hcall, hnnlt, ?_⟩,
+            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
               hfieldsWf, hwfa⟩
             intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1551,7 +1551,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
                 Value.toBC]
               exact .cons rfl rfl rfl (fun _ _ => .refl rfl)
-                (fun _ _ => hwf.2.2 _ (List.getElem_mem _)) (by simp)
+                (by simp)
                 (fun k hk => by
                   have hkSource : k < vs.length := by simpa using hk
                   simpa only [List.getElem_map] using
@@ -1634,33 +1634,33 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f v) τ := by
   intro Γ' v τ hview
   induction hview with
-  | resLoanDeadRight ht hd hp hf hw1 hw2 hi ih =>
+  | resLoanDeadRight ht hd hp hf hi ih =>
       intro hΓ hsource
-      exact .resLoanDeadRight ht hd hp hf hw1 hw2 (ih hΓ hsource)
+      exact .resLoanDeadRight ht hd hp hf (ih hΓ hsource)
   | resBorrowRight ht hi ih =>
       intro hΓ hsource
       exact .resBorrowRight ht (ih hΓ hsource)
-  | resLoan hv ha hb hp hw1 hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv
       exact .resLoan rfl ha hb hp
-        hw1 (ih hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩) hm hs
-  | resBorrow hv ha hb hm hf hw1 hs =>
+        (ih hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩) hm hs
+  | resBorrow hv ha hb hm hf hs =>
       intro hΓ hsource
       subst hv
-      exact .resBorrow rfl ha hb hm hf hw1 hs
+      exact .resBorrow rfl ha hb hm hf hs
   | cyclicResLoan hv hb hm hs =>
       intro hΓ hsource
       subst hv
       exact .cyclicResLoan rfl hb hm hs
-  | cyclicResBorrow hv ht hb hm hf hw1 hc =>
+  | cyclicResBorrow hv ht hb hm hf hc =>
       intro hΓ hsource
       subst hv
-      exact .cyclicResBorrow rfl ht hb hm hf hw1 hc
-  | activatedResLoan hv ht hd hp hw1 hc hl ih =>
+      exact .cyclicResBorrow rfl ht hb hm hf hc
+  | activatedResLoan hv ht hd hp hc hl ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv
-      exact .activatedResLoan rfl ht hd hp hw1 hc
+      exact .activatedResLoan rfl ht hd hp hc
         (ih hΓ ⟨Α, hw.2.2.1, fun hr => hocc (.activatedResLoan rfl rfl hr)⟩)
   | activatedResBorrow hv ht hl ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
@@ -1702,26 +1702,26 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         ⟨_, Values.WellFormed.get hwf i hiSource,
           hunique.fieldTuple hiSource⟩
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
-  | mutBorrow hv hτ hle hp hw1 hinner ih =>
+  | mutBorrow hv hτ hle hp hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
       exact .mutBorrow rfl hτ hle hp
-        hw1 (ih hΓΓ' ⟨_, hwf.2.2.2.1,
+        (ih hΓΓ' ⟨_, hwf.2.2.2.1,
             fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩)
-  | cyclicMutBorrow hv hτ hle hp hw1 hc =>
+  | cyclicMutBorrow hv hτ hle hp hc =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
       simp only [Value.dissolveAt]
       split
       · exact .deadMutBorrow rfl hτ
           (.deadLe (BC.LftDead.leDead (hΓΓ'.lftDead hwf.2.1) hle))
-          hp hw1 hc
-      · exact .cyclicMutBorrow rfl hτ hle hp hw1 hc
-  | deadMutBorrow hv hτ hle hp hw1 hc =>
+          hp hc
+      · exact .cyclicMutBorrow rfl hτ hle hp hc
+  | deadMutBorrow hv hτ hle hp hc =>
       rename_i v_inner
       intro _ _
       subst hv
-      exact .deadMutBorrow rfl hτ hle hp hw1 hc
+      exact .deadMutBorrow rfl hτ hle hp hc
   | shrBorrow hv hτ hle hshared =>
       intro _ _
       subst hv
@@ -1810,24 +1810,24 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .box rfl hτ
         (ih hΓΓ' ⟨_, hwf,
             fun hread => hunique (.derefBox rfl rfl hread)⟩)
-  | botBot hv hτ hc hw1 =>
+  | botBot hv hτ hc =>
       rename_i v_inner _ _
       intro _ _
       subst hv
       cases v_inner with
-      | none => exact .botBot rfl hτ hc hw1
-      | some w => exact .botBot rfl hτ hc hw1
+      | none => exact .botBot rfl hτ hc
+      | some w => exact .botBot rfl hτ hc
   | botEnter hv hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
       exact .botEnter rfl
         (ih hΓΓ' ⟨_, hwf.2.2.1,
             fun hread => hunique (.bot rfl rfl hread)⟩)
-  | adt hv hτ hd hα hlenτ hcompat hw1 hw2 hm hfields hlen hcomponents ih =>
+  | adt hv hτ hd hα hlenτ hcompat hm hfields hlen hcomponents ih =>
       rename_i vs
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
-      refine .adt rfl hτ hd hα hlenτ hcompat hw1 hw2 hm hfields
+      refine .adt rfl hτ hd hα hlenτ hcompat hm hfields
         (by simpa [Values.dissolveAt_eq_map] using hlen)
         (fun k hk hk' => ?_)
       have hkSource : k < vs.length := by
@@ -1836,12 +1836,12 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         ⟨_, Values.WellFormed.get hwf.2.1 k hkSource,
           hunique.fieldAdt hkSource⟩
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
-  | cons hv hτ hlenτ hcompat hw1 hlen hcomponents ih =>
+  | cons hv hτ hlenτ hcompat hlen hcomponents ih =>
       rename_i vs _
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
       refine .cons rfl hτ hlenτ hcompat
-        hw1 (by simpa [Values.dissolveAt_eq_map] using hlen)
+        (by simpa [Values.dissolveAt_eq_map] using hlen)
         (fun k hk => ?_)
       have hkSource : k < vs.length := by
         simpa [Values.dissolveAt_eq_map] using hk
@@ -1849,12 +1849,12 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         ⟨_, Values.WellFormed.get hwf.2.1 k hkSource,
           hunique.fieldAdt hkSource⟩
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
-  | bot hτ hcompat hw1 =>
+  | bot hτ hcompat =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
         hunique.toUnique ∅
       have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
-      exact .bot hτ ((hsub.toCompatRec hD hwr).trans hcompat) hw1
+      exact .bot hτ ((hsub.toCompatRec hD hwr).trans hcompat)
   | mutLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .mutLoanRight hτ

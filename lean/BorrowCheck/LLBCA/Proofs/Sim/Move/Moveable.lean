@@ -115,9 +115,9 @@ def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
   ∃ ρ, BC.Subtype D Δ Γ ∅ τ ρ ∧ ρ.isMoveable D Δ
 
 private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {τ : BC.Value} (h : BC.Forgettable D Δ Γ ∅ false τ) (hw : τ.WellFormed D Δ) :
+    {τ : BC.Value} (h : BC.Forgettable D Δ Γ ∅ false τ) :
     BC.Value.SubMoveable D Δ Γ τ :=
-  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl) hw, .bot rfl⟩
+  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl) nofun, .bot rfl⟩
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -289,7 +289,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             refine ⟨lft_eq_none_of_dead hdead hal.1,
               BC.Value.SubMoveable.of_forgettable
                 (BC.Subtype.forgettable_left hD hwf.2.2.2.1
-                  (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest) hwf.2.2.2.1⟩
+                  (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest)⟩
         | fakeMutLoan hv hd hinner =>
             subst hv
             simp only [Value.StructMoveable]
@@ -353,7 +353,7 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ k (hk : k < vs.length)
         (hk' : k < (T_d.fieldTypes n αs τs).length),
         HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs)[k] := by
-  obtain ⟨⟨T_d, hd, _, _, hlenτ, -, hn, hfields⟩, _⟩ := hwf
+  obtain ⟨⟨T_d, hd, _, _, hlenτ, hn, hfields⟩, _⟩ := hwf
   simp only [Option.getD_some] at hfields
   obtain ⟨hlen, _, hty⟩ := hfields _ rfl
   exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty trivial k hk hk'⟩
@@ -811,13 +811,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               exact hα lfts rfl
             have hfold : BC.Subtype D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
-              have hcall : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-                  BC.Value.Callable D Δ.toBC τs[j] := by
-                obtain ⟨Td, hd', _, _, _, hc, _⟩ := hwf.1
-                obtain rfl := hd.unique hd'
-                exact hc rfl
-              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl)
-                hcall (fun j hj => hwf.2.2 _ (List.getElem_mem hj)) hn rfl
+              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn rfl
                 (by simp only [List.length_map, hlenvs]) ?_
               intro k hk
               rw [List.length_map] at hk
@@ -831,11 +825,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               (BC.Subtype.wellFormedL_iff hD hfold hconsC).mpr
                 (by simpa only [Value.toBC, coeLft_eq_map] using hwf.toBC)
             have hconsWF : (BC.Value.cons T n τs (vs.map Value.toBC)).WellFormed D Δ.toBC :=
-              hconswf.toWF hconsC (BC.Value.WellFormedCS.cons_iff.mpr
-                ⟨fun τ hτ => (hwf.2.2 τ hτ).toCS, fun υ hυ => by
-                  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
-                  rw [List.getElem_map]
-                  exact ((Values.WellFormed.get hwf.2.1 k (by simpa using hk)).weak hD).toBCWF.toCS⟩)
+              hconswf.toWF hconsC
             have hstfcons : BC.SubtypeTF D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) τ :=
               BC.Subtype.toTransFreeRec hD hconsWF hconsC hτlc

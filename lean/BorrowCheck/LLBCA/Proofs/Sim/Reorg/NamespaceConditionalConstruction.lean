@@ -47,18 +47,18 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | consAdt hs ht hD hα hn hc hi hf hm hr ihr =>
       subst ht
       cases hw
-  | fnPtr _ _ _ _ _ _ ht =>
+  | fnPtr _ _ _ ht =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes ht
       cases hw
   | mutLoan hs ht hl hi ih
   | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       exact ih hw
-  | sharedResLoan hs ht ha hb hc _ hi hf ihi ihf =>
+  | sharedResLoan hs ht ha hb hc _ hf ihi ihf =>
       subst hs; subst ht
       exact ihf hw
   | sharedResLoanActivate hs ht hd hp hf
-  | resLoanDeadRight hs ht hd hp hf _ _ =>
+  | resLoanDeadRight hs ht hd hp hf =>
       subst hs; subst ht
       exact hw
   | mutLoanDeadLeft hs ht hd hi ih
@@ -92,13 +92,13 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | mutLoanRight hs ht hi _ ih =>
       subst hs; subst ht
       exact ih hw
-  | bot hs ht _ _ _ =>
+  | bot hs ht _ _ =>
       subst ht
       cases hw
   | resLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact hw
-  | resLoan hs ht ha hb hp _ hi hf _ _ ihf =>
+  | resLoan hs ht ha hb hp hi hf _ _ ihf =>
       subst hs; subst ht
       exact ihf hw
 
@@ -206,7 +206,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst heq
       exact (sharedView_not_copyable hwf hclosed hacyc hread hm hi
         (.symbolic rfl) (.symbolic rfl)).elim
-  | resBorrow hs ha hb hm hc _ hi =>
+  | resBorrow hs ha hb hm hc hi =>
       subst hs
       subst heq
       have hall := hwf.allLive_of_envRead hread
@@ -214,7 +214,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
         fun hd => (BC.LftDead.leDead hd ha).not_live hall.1
       exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hi).copy
         (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
-  | resLoan hs ha hb hc _ hi hm hj ih =>
+  | resLoan hs ha hb hc hi hm hj ih =>
       subst hs
       subst heq
       have hall := hwf.allLive_of_envRead hread

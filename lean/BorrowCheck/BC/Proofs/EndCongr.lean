@@ -90,21 +90,21 @@ theorem LftCtx.AgreeOn.endConstraints_openFree {Γ Γ₂ : LftCtx} {βs : List L
 
 /-- **Lifetime ending only depends on the liveness of the lifetimes of the
     ended type.** -/
-theorem Value.EndLifetimes.congr_agree {D : DeclCtx} {Δ : TyVarCtx} :
-    ∀ (τ : Value) {Γ Γ₂ : LftCtx} {τ' : Value}, τ.EndLifetimes D Δ Γ τ' →
-      Γ.AgreeOn Γ₂ τ.allLifetimes → τ.EndLifetimes D Δ Γ₂ τ' := by
+theorem Value.EndLifetimes.congr_agree {D : DeclCtx} :
+    ∀ (τ : Value) {Γ Γ₂ : LftCtx} {τ' : Value}, τ.EndLifetimes D Γ τ' →
+      Γ.AgreeOn Γ₂ τ.allLifetimes → τ.EndLifetimes D Γ₂ τ' := by
   intro τ
   induction hsz : τ.size using Nat.strong_induction_on generalizing τ with
   | _ m ih =>
     have IH : ∀ τ₁ : Value, τ₁.size < τ.size → ∀ {Γ Γ₂ : LftCtx} {τ' : Value},
-        τ₁.EndLifetimes D Δ Γ τ' → Γ.AgreeOn Γ₂ τ₁.allLifetimes → τ₁.EndLifetimes D Δ Γ₂ τ' :=
+        τ₁.EndLifetimes D Γ τ' → Γ.AgreeOn Γ₂ τ₁.allLifetimes → τ₁.EndLifetimes D Γ₂ τ' :=
       fun τ₁ h => ih τ₁.size (hsz ▸ h) τ₁ rfl
     intro Γ Γ₂ τ' h hag
     cases h with
     | lit h₀ h₁ => exact .lit h₀ h₁
     | var h₀ h₁ => exact .var h₀ h₁
     | symbolic h₀ h₁ => exact .symbolic h₀ h₁
-    | bot h₀ h₁ hc hwf => exact .bot h₀ h₁ hc hwf
+    | bot h₀ h₁ hc => exact .bot h₀ h₁ hc
     | @tuple _ _ _ τs τs' h₀ h₁ hlen hends =>
       subst h₀
       refine .tuple rfl h₁ hlen fun i hi => IH _ ?_ (hends i hi) (hag.mono ?_)
@@ -126,9 +126,9 @@ theorem Value.EndLifetimes.congr_agree {D : DeclCtx} {Δ : TyVarCtx} :
       · intro x hx
         simp only [Value.allLifetimes]
         exact Finset.mem_union_right _ (Values.mem_foldl_allLifetimes (List.getElem_mem hj) hx)
-    | @cons _ _ _ T n τs τs' υs υs' h₀ h₁ hlenτ hτ hwf hlenυ hends =>
+    | @cons _ _ _ T n τs τs' υs υs' h₀ h₁ hlenτ hτ hlenυ hends =>
       subst h₀
-      refine .cons rfl h₁ hlenτ hτ hwf hlenυ fun k hk => IH _ ?_ (hends k hk) (hag.mono ?_)
+      refine .cons rfl h₁ hlenτ hτ hlenυ fun k hk => IH _ ?_ (hends k hk) (hag.mono ?_)
       · have := Values.size_lt_of_mem (List.getElem_mem hk)
         simp only [Value.size]; omega
       · intro x hx
@@ -283,9 +283,9 @@ theorem Value.EndLifetimes.congr_agree {D : DeclCtx} {Δ : TyVarCtx} :
 
 /-- Lifetime ending survives adding live lifetimes that do not occur in the
     ended type. -/
-theorem Value.EndLifetimes.addLives_fresh {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : τ.EndLifetimes D Δ Γ τ') {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ τ.allLifetimes) :
-    τ.EndLifetimes D Δ (Γ.addLives βs) τ' :=
+theorem Value.EndLifetimes.addLives_fresh {D : DeclCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : τ.EndLifetimes D Γ τ') {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ τ.allLifetimes) :
+    τ.EndLifetimes D (Γ.addLives βs) τ' :=
   Value.EndLifetimes.congr_agree τ h fun x hx => by
     rw [LftCtx.addLives_live]
     simp only [Finset.mem_union, List.mem_toFinset]

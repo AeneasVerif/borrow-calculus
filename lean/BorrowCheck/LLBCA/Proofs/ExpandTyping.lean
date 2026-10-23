@@ -28,13 +28,6 @@ theorem latestFuture_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f : BC.V
   · rw [he]; exact hf
   · exact hs _ hm
 
-theorem latestFuture_wellFormedCS {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f : BC.Value}
-    {τs : List BC.Value} (hf : τ_f.WellFormedCS D Δ) (hs : ∀ τ ∈ τs, τ.WellFormedCS D Δ) :
-    (latestFuture τ_f τs).WellFormedCS D Δ := by
-  rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with he | hm
-  · rw [he]; exact hf
-  · exact hs _ hm
-
 theorem latestFuture_compat {D : BC.DeclCtx} {τ τ_f : BC.Value} {τs : List BC.Value}
     (hf : BC.Compat D τ τ_f) (hs : ∀ τ' ∈ τs, BC.Compat D τ_f τ') :
     BC.Compat D τ (latestFuture τ_f τs) := by
@@ -235,7 +228,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hsub' := hsub.expandRec hD s c hw.1.toBC (by lcv_close) hw.1.toBC_CS
+          have hsub' := hsub.expandRec hD s c hw.1.toBC (by lcv_close)
           rw [← Value.toBC_expand s c w hgw] at hsub'
           have hwf : (BC.Value.mutLoan β (latestFuture f ts)).WellFormedL D Δ.toBC :=
             BC.Value.WellFormedL.mutLoan_iff.mpr
@@ -308,7 +301,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hsub' := hsub.expandRec hD s c hw.2.1.toBC (by lcv_close) hw.2.1.toBC_CS
+          have hsub' := hsub.expandRec hD s c hw.2.1.toBC (by lcv_close)
           rw [← Value.toBC_expand s c w hgw] at hsub'
           simp only [Value.expandFn]
           exact .mutBorrow rfl hsub' (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw)
@@ -334,13 +327,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               simp only [List.bind_eq_flatMap, List.mem_flatMap, List.mem_pure] at hα
               obtain ⟨a, -, rfl⟩ := hα
               exact lc_ofOpt a []
-            have hcsA : (BC.Value.adt T αs' ts).WellFormedCS D Δ.toBC := by
-              obtain ⟨T₀, hd₀, -, -, -, hcall, -⟩ := hw.1
-              refine BC.Value.WellFormedCS.adt_iff.mpr
-                ⟨fun T_d' hd' j hj hcj => ?_, fun τ hτ => (hw.2.2 τ hτ).toCS⟩
-              obtain rfl := hd'.unique hd₀
-              exact hcall rfl j hj hcj
-            rw [coeLft_eq_map] at hwf hlc hcsA
+            rw [coeLft_eq_map] at hwf hlc
             have hbc' := hbc.expandRec hD s c hwf (by lcv_close)
             simp only [BC.Value.expandFn] at hbc'
             exact ⟨αs', rfl, hlen, by simpa only [Bool.false_eq_true, ↓reduceIte] using hbc'⟩
@@ -376,17 +363,15 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
 
 theorem subtypeSequence.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} :
-    ∀ {τ : BC.Value} {τs : List BC.Value}, τ.WellFormedCS D Δ.toBC →
-      (∀ τ' ∈ τs, τ'.WellFormedCS D Δ.toBC) → τ.WellFormedL D Δ.toBC →
+    ∀ {τ : BC.Value} {τs : List BC.Value}, τ.WellFormedL D Δ.toBC →
       (∀ τ' ∈ τs, τ'.WellFormedL D Δ.toBC) → τ.Closed → (∀ τ' ∈ τs, τ'.Closed) →
       subtypeSequence D Δ Γ Α τ τs →
       subtypeSequence D Δ Γ Α (τ.expandFn s c) (τs.map (BC.Value.expandFn s c))
-  | _, [], _, _, _, _, _, _, _ => trivial
-  | τ, τ' :: τs, hcsτ, hcss, hw, hws, hc, hcs, h => by
+  | _, [], _, _, _, _, _ => trivial
+  | τ, τ' :: τs, hw, hws, hc, hcs, h => by
       simp only [subtypeSequence, List.map_cons] at h ⊢
-      exact ⟨h.1.expandRec hD s c hw hc hcsτ,
-        subtypeSequence.expandFn hD s c (hcss τ' (List.mem_cons_self ..))
-          (fun τ'' h'' => hcss τ'' (List.mem_cons_of_mem _ h'')) (hws τ' (List.mem_cons_self ..))
+      exact ⟨h.1.expandRec hD s c hw hc,
+        subtypeSequence.expandFn hD s c (hws τ' (List.mem_cons_self ..))
           (fun τ'' h'' => hws τ'' (List.mem_cons_of_mem _ h''))
           (hcs τ' (List.mem_cons_self ..))
           (fun τ'' h'' => hcs τ'' (List.mem_cons_of_mem _ h'')) h.2⟩
@@ -398,7 +383,7 @@ theorem HasType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     HasType D Δ Γ Α (v.expandFn s c) (τ.expandFn s c) := by
   unfold HasType at h ⊢
   rw [Value.toBC_expand s c v hg]
-  exact h.expandRec hD s c hw.toBC hw.toBC_closed hw.toBC_CS
+  exact h.expandRec hD s c hw.toBC hw.toBC_closed
 
 theorem CompatType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (s : SymbolId) (c : Bool) {v : Value} {τ : BC.Value}
@@ -484,8 +469,7 @@ theorem wellFormed_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed
     (τ.expandFn s c).WellFormed D Δ :=
   BC.Value.WellFormed.iff_closed_L.mpr
     ⟨closedIn_expand s c τ (BC.Value.WellFormed.closed _ h),
-      ((BC.Value.compat_expand s c τ h).wellFormedL_iff hD).mpr h.toL,
-      BC.Value.WellFormedCS.expandFn s c τ h.toCS⟩
+      ((BC.Value.compat_expand s c τ h).wellFormedL_iff hD).mpr h.toL⟩
 
 private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId) (c : Bool)
     (hD : D.WellFormed) {τs : List BC.Value} (h : ∀ τ ∈ τs, τ.WellFormed D Δ) :
@@ -494,8 +478,7 @@ private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId)
   obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
   exact BC.Value.WellFormed.iff_closed_L.mpr
     ⟨closedIn_expand s c τ₀ (BC.Value.WellFormed.closed _ (h τ₀ h₀)),
-      ((BC.Value.compat_expand s c τ₀ (h τ₀ h₀)).wellFormedL_iff hD).mpr (h τ₀ h₀).toL,
-      BC.Value.WellFormedCS.expandFn s c τ₀ (h τ₀ h₀).toCS⟩
+      ((BC.Value.compat_expand s c τ₀ (h τ₀ h₀)).wellFormedL_iff hD).mpr (h τ₀ h₀).toL⟩
 
 /-- **Simplification preserves local well-formedness** of values whose conditionals
     on the guard select the simplified branch. Type-variable concretizations are
@@ -533,8 +516,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 (fun u hu => hg' u (List.mem_cons_of_mem _ hu)) hvs.2 hws.2⟩
       cases v with
       | fnPtr f τs τ_fn τ_fn_0 =>
-          obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, ⟨βs, κs, hfr, hκ, hsub, hcall⟩, hwτ,
-            hwfs, hsym', hvalid, hmove, hforget, hcallc, hfresh, hpin, hw₀, hshape⟩ := hw
+          obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, ⟨βs, κs, hfr, hκ, hsub, hsigv⟩, hwτ,
+            hwfs, hsym', hvalid, hmove, hforget, hfresh, hpin, hw₀, hshape⟩ := hw
           have hsigsym : (f_d.sig βs κs τs).symbols = ∅ :=
             BC.FunDecl.sig_symbols_empty (hD.2 _ _ hf) hsym'
           have hsigwf : (f_d.sig βs κs τs).WellFormedLayout D Δ.toBC :=
@@ -550,8 +533,9 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
               (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx)) (Finset.Subset.refl _)
           simp only [Value.expandFn]
           refine ⟨f_d, hf, hlτ, n, C₀, τs_fn.map (BC.Value.expandFn s c), τ'.expandFn s c,
-            by subst heq; simp only [BC.Value.expandFn], ⟨βs, κs, hfr, hκ, hsub', hcall⟩, hτ hwτ, hwfs, hsym', hvalid,
-            hmove, fun j τ_j hj hc => ?_, hcallc, fun γ hγ j τ_j hj => ?_, hpin', hτ hw₀, ?_⟩
+            by subst heq; simp only [BC.Value.expandFn], ⟨βs, κs, hfr, hκ, hsub', hsigv⟩, hτ hwτ,
+                hwfs, hsym', hvalid,
+            hmove, fun j τ_j hj hc => ?_, fun γ hγ j τ_j hj => ?_, hpin', hτ hw₀, ?_⟩
           · obtain ⟨βs', hfr', hF⟩ := hforget j τ_j hj hc
             exact ⟨βs', hfr'.mono hX, hF⟩
           · obtain ⟨βs', τ'_j, hfr', hinst, hw', hm, hfg⟩ := hfresh γ hγ j τ_j hj
@@ -594,8 +578,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.WellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
-          exact ⟨hw.1, hw.2.1, subtypeSequence.expandFn hD s c hw.2.2.2.1.toCS (fun _x _hx => (hw.2.2.2.2 _x _hx).toCS)
-            hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL)
+          exact ⟨hw.1, hw.2.1, subtypeSequence.expandFn hD s c hw.2.2.2.1.toL (fun _x _hx =>
+              (hw.2.2.2.2 _x _hx).toL)
               hw.2.2.2.1.closed (fun _x _hx => (hw.2.2.2.2 _x _hx).closed) hw.2.2.1,
             hτ hw.2.2.2.1, forall_wf_map s c hD hw.2.2.2.2⟩
       | mutBorrow ℓ α₀ α p₀ p w =>
@@ -619,8 +603,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.WellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
-          exact ⟨hw.1, hw.2.1, subtypeSequence.expandFn hD s c hw.2.2.2.1.toCS (fun _x _hx => (hw.2.2.2.2 _x _hx).toCS)
-            hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL)
+          exact ⟨hw.1, hw.2.1, subtypeSequence.expandFn hD s c hw.2.2.2.1.toL (fun _x _hx =>
+              (hw.2.2.2.2 _x _hx).toL)
               hw.2.2.2.1.closed (fun _x _hx => (hw.2.2.2.2 _x _hx).closed) hw.2.2.1,
             hτ hw.2.2.2.1, forall_wf_map s c hD hw.2.2.2.2⟩
       | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 q w =>
@@ -643,8 +627,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨ih (by simp at hsz; omega) hww hv.2.2.1 hgw, hle,
             HasType.expandFn hD s c hweak hgw hht,
-            subtypeSequence.expandFn hD s c hfw.toCS (fun _x _hx => (htw _x _hx).toCS)
-            hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
+            subtypeSequence.expandFn hD s c hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq,
             hforg.expandFn hD s c hweak hv.2.2.1 hgw, hτ hfw, forall_wf_map s c hD htw⟩
       | fakeMutLoan α w =>
@@ -677,8 +660,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hcl'
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
-          exact ⟨h₁, h₂, h₃, h₄, subtypeSequence.expandFn hD s c hpw.toCS (fun _x _hx => (htw _x _hx).toCS)
-            hpw.toL (fun _x _hx => (htw _x _hx).toL) hpw.closed
+          exact ⟨h₁, h₂, h₃, h₄, subtypeSequence.expandFn hD s c hpw.toL (fun _x _hx => (htw _x
+              _hx).toL) hpw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq, hcl',
             hpin.expandRec hD s c hfw.toL (by lcv_close),
             hτ hpw, hτ hfw, forall_wf_map s c hD htw⟩
@@ -701,8 +684,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
           exact ⟨h₁, hcov, hcl', hpin.expandRec hD s c hfw.toL (by lcv_close),
-            subtypeSequence.expandFn hD s c hpw.toCS (fun _x _hx => (htw _x _hx).toCS)
-            hpw.toL (fun _x _hx => (htw _x _hx).toL) hpw.closed
+            subtypeSequence.expandFn hD s c hpw.toL (fun _x _hx => (htw _x _hx).toL) hpw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq,
             hτ hfw, hτ hpw, forall_wf_map s c hD htw⟩
       | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
@@ -714,8 +696,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.expandFn, Value.WellFormed]
           refine ⟨h₁, h₂, h₃, ih (by simp at hsz; omega) hww hv.2.2.2.2.1 hgw,
             hct.expandFn s c hweak hpw.toL (wf_lcv hpw) hgw, BC.Compat.expandFn s c hpw hfw hpf,
-            subtypeSequence.expandFn hD s c hfw.toCS (fun _x _hx => (htw _x _hx).toCS)
-            hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
+            subtypeSequence.expandFn hD s c hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq, ?_, hvis, hτ hpw, hτ hfw,
             forall_wf_map s c hD htw⟩
           intro hr
@@ -738,8 +719,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
-          exact ⟨hle, hvis, subtypeSequence.expandFn hD s c hfw.toCS (fun _x _hx => (htw _x _hx).toCS)
-            hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
+          exact ⟨hle, hvis, subtypeSequence.expandFn hD s c hfw.toL (fun _x _hx => (htw _x _hx).toL)
+              hfw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq,
             ih (by simp at hsz; omega) hww hv.2.2.2.1 hgw,
             hforg.expandFn hD s c (hww.weak hD) hv.2.2.2.1 hgw,
@@ -751,7 +732,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           exact ih (by simp at hsz; omega) hw hv (hg.child (e := .deref) rfl)
       | adt T n cons αs ts vs =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨⟨T_d, hd, hshape, hαs, hlen, hcall, hn, hfields⟩, hvs, htw⟩ := hw
+          obtain ⟨⟨T_d, hd, hshape, hαs, hlen, hn, hfields⟩, hvs, htw⟩ := hw
           have hgv : ∀ k (hk : k < vs.length), vs[k].GuardsAgree s c := fun k hk =>
             hg.child (e := .field k) (by simp only [Value.childAt, List.getElem?_eq_getElem hk])
           have hvv : Values.AllValidLifetimes Γv vs := by
@@ -775,7 +756,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           cases cons with
           | true =>
               simp only [↓reduceIte]
-              refine ⟨⟨T_d, hd, by simpa using hshape, hαs, hlen, by simp, hn, ?_⟩, hvs', htw⟩
+              refine ⟨⟨T_d, hd, by simpa using hshape, hαs, hlen, hn, ?_⟩, hvs', htw⟩
               intro τf hτf
               obtain ⟨hl, hc, -⟩ := hfields τf hτf
               refine ⟨by simpa only [List.length_map] using hl, ?_, ?_⟩
@@ -795,17 +776,11 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 BC.Value.WellFormedL.adt_iff.mpr
                   ⟨⟨T_d, hd, by simpa using (hαs as rfl).symm, hlen.symm⟩, (fun _x _hx => (htw _x _hx).toL)⟩
               have htsC : ∀ τ ∈ ts, τ.Closed := fun τ hτ => BC.Value.WellFormed.closed _ (htw τ hτ)
-              have hcsA : (BC.Value.adt T (as.map BC.LftVar.ofOpt) ts).WellFormedCS D Δ.toBC :=
-                BC.Value.WellFormedCS.adt_of_get hd (hcall rfl)
-                  (fun j hj => (htw _ (List.getElem_mem hj)).toCS)
               have hts : BC.Values.LCv [] ts := by
                 simp only [Value.AllValidLifetimes] at hv
                 exact BC.Values.LCv_iff.mpr (fun τ hτ => (hv.2.1 τ hτ).toLCv)
               refine ⟨⟨T_d, hd, by simp, hαs,
                 by simpa only [List.length_map] using hlen,
-                fun _ j hj hcj => by
-                  simpa only [List.getElem_map] using
-                    BC.Value.Callable.expandFn s c (hcall rfl j (by simpa using hj) hcj),
                 hn, ?_⟩,
                 hvs', forall_wf_map s c hD htw⟩
               intro τf hτf
@@ -821,7 +796,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 simp only [List.length_map] at hk
                 have hk₀ : k < (T_d.fieldTypes n as ts).length := by omega
                 have hfw := BC.TypeDecl.fieldTypes_wellFormedL hD hd hadt k hk₀
-                have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hcsA hn k
+                have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hn k
                   hk₀ Γ Α
                 have hcomp := hsub.toCompatRec hD (hτL hfw (by lcv_close))
                 have hct := (hc k hk hk₀).expandFn s c (hweak k hk) hfw
@@ -831,7 +806,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
               · intro _ k hk hk'
                 simp only [List.length_map] at hk
                 have hk₀ : k < (T_d.fieldTypes n as ts).length := by omega
-                have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hcsA hn k
+                have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hn k
                   hk₀ Γ Α
                 have hht := HasType.expandFn hD s c (hweak k hk) (hgv k hk)
                   (hh trivial k hk hk₀)
@@ -977,7 +952,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.expandFn] at hres ⊢
       simp only [Value.expandFn]
       exact .fnPtr rfl rfl hres
-  | mutBorrow hv ht hge hc hwN1 hin ih =>
+  | mutBorrow hv ht hge hc hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       simp only [Value.WellFormed] at hw
@@ -986,8 +961,8 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .mutBorrow rfl rfl hge
         (shr_right hD s c hc hτ.2.1 (by lcv_close))
-        (wellFormed_expand hD s c hwN1) (ih hw.2.2.2.1 hτ.2.2 (by lcv_close) hav.2.2.2.2 (hg.child (e := .deref) rfl))
-  | cyclicMutBorrow hv ht hge hc hwN1 hss =>
+        (ih hw.2.2.2.1 hτ.2.2 (by lcv_close) hav.2.2.2.2 (hg.child (e := .deref) rfl))
+  | cyclicMutBorrow hv ht hge hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       simp only [Value.WellFormed] at hw
@@ -996,8 +971,8 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .cyclicMutBorrow rfl rfl hge
         (shr_right hD s c hc hτ.2.1 (by lcv_close))
-        (wellFormed_expand hD s c hwN1) (shr_left hD s c hss hw.2.2.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.2.2.closed)
-  | deadMutBorrow hv ht hge hc hwN1 hss =>
+        (shr_left hD s c hss hw.2.2.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.2.2.closed)
+  | deadMutBorrow hv ht hge hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       simp only [BC.Value.WellFormedL.mutBorrow_iff] at hτ
@@ -1006,7 +981,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .deadMutBorrow rfl rfl hge
         (shr_right hD s c hc hτ.2.1 (by lcv_close))
-        (wellFormed_expand hD s c hwN1) (shr_left hD s c hss hw.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.closed)
+        (shr_left hD s c hss hw.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.closed)
   | shrBorrow hv ht hge hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
@@ -1081,7 +1056,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.WellFormedL.shrLoan_iff] at hτ
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .shrLoan rfl rfl (ih hw.2 hτ (by lcv_close) hav.2 (hg.child (e := .loan) rfl))
-  | resBorrow hv hle hge hmem hc hwN1 hss =>
+  | resBorrow hv hle hge hmem hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv
       simp only [Value.WellFormed] at hw
@@ -1091,9 +1066,9 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn]
       exact .resBorrow rfl hle hge
         (mem_cons_expand s c hmem) (shr_right hD s c hc hsrc.2.2 (by lcv_close))
-        (wellFormed_expand hD s c hwN1) (by simpa only [BC.LftVar.sanitize_bind_free] using (resBorrow_view hD s c hss hτ
+        (by simpa only [BC.LftVar.sanitize_bind_free] using (resBorrow_view hD s c hss hτ
           (by lcv_close)))
-  | cyclicResBorrow hv ht hge hmem hc hwN1 hss =>
+  | cyclicResBorrow hv ht hge hmem hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       simp only [Value.WellFormed] at hw
@@ -1103,7 +1078,8 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .cyclicResBorrow rfl rfl hge (mem_cons_expand s c hmem)
         (shr_right hD s c hc hτ.2.1 (by lcv_close))
-        (wellFormed_expand hD s c hwN1) (shr_left hD s c hss hvw (closed_of_mem_cons hw.2.2.2.2.2.2.1.closed (fun _x _hx => (hw.2.2.2.2.2.2.2 _x _hx).closed) hmem))
+        (shr_left hD s c hss hvw (closed_of_mem_cons hw.2.2.2.2.2.2.1.closed (fun _x _hx =>
+            (hw.2.2.2.2.2.2.2 _x _hx).closed) hmem))
   | activatedResBorrow hv ht hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
@@ -1132,7 +1108,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.expandFn] at hih
       simp only [BC.Value.expandFn]
       exact .resBorrowRight rfl hih
-  | resLoan hv hge hle hc hwN1 hin hmem hss ih =>
+  | resLoan hv hge hle hc hin hmem hss ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv
       simp only [Value.WellFormed] at hw
@@ -1142,7 +1118,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn]
       exact .resLoan rfl hge hle
         (compat_se hD s c hc hw.2.2.2.2.2.2.2.2.2.1.toL hw.2.2.2.2.2.2.2.2.2.1.closed)
-        (wellFormed_expand hD s c hwN1) (ih hw.2.2.2.1 hsrc.2.2.2.1 (by lcv_close) hav.2.2.2.2.1 (hg.child (e := .loan) rfl))
+        (ih hw.2.2.2.1 hsrc.2.2.2.1 (by lcv_close) hav.2.2.2.2.1 (hg.child (e := .loan) rfl))
         (mem_cons_expand s c hmem)
         (by simpa only [BC.LftVar.sanitize_bind_free] using (resLoan_view hD s c hss hτ (by lcv_close)))
   | cyclicResLoan hv hle hmem hss =>
@@ -1154,7 +1130,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn]
       exact .cyclicResLoan rfl hle (mem_cons_expand s c hmem)
         (mutLoan_view hD s c hss hvw (closed_of_mem_cons hw.2.2.2.2.2.1.closed (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).closed) hmem))
-  | activatedResLoan hv ht hdead hc hwN1 hss hin ih =>
+  | activatedResLoan hv ht hdead hc hss hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       simp only [Value.WellFormed] at hw
@@ -1167,7 +1143,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       have hcl := BC.Value.WellFormed.closed _ hw.2.1
       exact .activatedResLoan rfl rfl hdead (compat_se hD s c hc hrl.2.2.1 hcl.2.1)
-        (wellFormed_expand hD s c hwN1) (shr_left hD s c hss hrl.2.2.2.1 hcl.2.2.1) hih
+        (shr_left hD s c hss hrl.2.2.2.1 hcl.2.2.1) hih
   | activatedResLoanSkip hv hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv
@@ -1175,7 +1151,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.AllValidLifetimes] at hav
       simp only [Value.expandFn]
       exact .activatedResLoanSkip rfl (ih hw.2.2.1 hτ (by lcv_close) hav.2.2.1 (hg.child (e := .loan) rfl))
-  | resLoanDeadRight ht hdead hpc hcf hwN1 hwN2 hin ih =>
+  | resLoanDeadRight ht hdead hpc hcf hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst ht
       simp only [BC.Value.WellFormedL.resLoan_iff] at hτ
@@ -1183,7 +1159,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.expandFn] at hih
       simp only [BC.Value.expandFn]
       exact .resLoanDeadRight rfl hdead (compat_se hD s c hpc hτ.2.2.1 hτc.2.1)
-        (compat_se hD s c hcf hτ.2.2.2.1 hτc.2.2.1) (wellFormed_expand hD s c hwN1) (wellFormed_expand hD s c hwN2) hih
+        (compat_se hD s c hcf hτ.2.2.2.1 hτc.2.2.1) hih
   | box hv ht hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
@@ -1206,7 +1182,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simpa only [List.getElem_map] using
         ih i hi (hw.get i hi) (hτ _ (List.getElem_mem (by omega))) (by lcv_close) (hav.get i hi)
           (hg.child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi]))
-  | botBot hv ht hc hwN1 =>
+  | botBot hv ht hc =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       rename_i ow τ₀ τ_b
@@ -1215,10 +1191,10 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ow with
       | none =>
           simp only [Value.expandFn, BC.Value.expandFn]
-          exact .botBot rfl rfl hc' hwN1
+          exact .botBot rfl rfl hc'
       | some w =>
           simp only [Value.expandFn, BC.Value.expandFn]
-          exact .botBot rfl rfl hc' hwN1
+          exact .botBot rfl rfl hc'
   | botEnter hv hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv
@@ -1226,14 +1202,14 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.AllValidLifetimes] at hav
       simp only [Value.expandFn]
       exact .botEnter rfl (ih hw.2.2.1 hτ (by lcv_close) hav (hg.child (e := .bot) rfl))
-  | bot ht hct hwN1 =>
+  | bot ht hct =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst ht
       simp only [BC.Value.WellFormedL.bot_iff] at hτ
       simp only [BC.Value.expandFn]
       have hct' := hct.expand_left s c (hw.weak hD) hg
       unfold CompatType at hct'
-      exact .bot rfl hct' hwN1
+      exact .bot rfl hct'
   | shrLoanLeft hv hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv
@@ -1254,7 +1230,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [BC.Value.WellFormedL.shrLoan_iff] at hτ
       simp only [BC.Value.expandFn]
       exact .shrLoanRight rfl (ih hw hτ (by lcv_close) hav hg)
-  | adt hv ht hd hlenα hlenτ hc hwN1 hwN2 hn hf hlen hin ih =>
+  | adt hv ht hd hlenα hlenτ hc hn hf hlen hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht; subst hf
       rename_i T T_d n cons αs ts αs' ts' vs
@@ -1289,14 +1265,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
               (htw _ (List.getElem_mem hj)).closed
       obtain ⟨hl, hargs⟩ := hargs
       simp only [Value.expandFn, BC.Value.expandFn]
-      refine .adt rfl rfl hd (by simpa using hlenα) hl hargs
-        (fun j hj hcj => by
-          simpa only [List.getElem_map] using
-            BC.Value.Callable.expandFn s c (hwN1 j (by simpa using hj) hcj))
-        (fun j hj => by
-          simpa only [List.getElem_map] using
-            wellFormed_expand hD s c (hwN2 j (by simpa using hj)))
-        hn rfl ?_ ?_
+      refine .adt rfl rfl hd (by simpa using hlenα) hl hargs hn rfl ?_ ?_
       · simpa only [List.length_map, BC.TypeDecl.fieldTypes] using hlen
       · intro k hk hk'
         simp only [List.length_map] at hk
@@ -1306,12 +1275,11 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hwk := Value.WellFormed.expandFn hD hsym s c (hvs.get k hk) (hvv.get k hk) (hgv k hk)
         have hts'C : ∀ τ ∈ ts', τ.Closed := BC.Values.LC_iff.mp hτc.2
         have hfsub := fun Γ₀ => BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hτ hts'C
-          (BC.Value.WellFormedCS.adt_of_get hd hwN1 (fun j hj => (hwN2 j hj).toCS))
           hn k hk₀ Γ₀ ∅
         have hfC := BC.TypeDecl.fieldTypes_getElem_closed hD hd hτc.2 k hk₀
         simpa only [List.getElem_map] using SharedSubtypeVT.trans hD hwk hih
           ((hfsub _).toSharedRec)
-  | cons hv ht hlenτ hc hwN1 hlen hin ih =>
+  | cons hv ht hlenτ hc hlen hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
       rename_i T n cons αs ts ts' vs μs
@@ -1342,7 +1310,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact (BC.Value.compat_expandRec s c _ hwj.toL (wf_lcv hwj)).trans (hc j hj)
       obtain ⟨hl, hargs⟩ := hargs
       simp only [Value.expandFn, BC.Value.expandFn]
-      refine .cons rfl rfl hl hargs hwN1
+      refine .cons rfl rfl hl hargs
         (by simpa only [List.length_map] using hlen) ?_
       intro k hk
       simp only [List.length_map] at hk

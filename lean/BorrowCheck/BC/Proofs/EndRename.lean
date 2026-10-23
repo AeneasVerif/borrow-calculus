@@ -15,7 +15,7 @@ module
 
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.SigRename
-public import BorrowCheck.BC.Proofs.CallableShape
+public import BorrowCheck.BC.Proofs.OpenMap
 
 @[expose] public section
 
@@ -53,9 +53,18 @@ theorem LftOptConstraint.closeBody_substLifetimes (βs : List Lifetime)
 
 /-! ### `has_dead_borrow` -/
 
+/-- Liveness of all the lifetimes of a type is invariant under renaming along a
+    permutation. -/
+theorem Value.AllLiveLifetimes.substLifetimes_iff {Γ : LftCtx} {τ : Value} :
+    (τ.substLifetimes ρ).AllLiveLifetimes (Γ.substLifetimes ρ) ↔ τ.AllLiveLifetimes Γ := by
+  refine ⟨fun h => ?_, Value.AllLiveLifetimes.substLifetimes ρ τ⟩
+  have := Value.AllLiveLifetimes.substLifetimes ρ.symm _ h
+  rwa [LftCtx.substLifetimes_symm, Value.substLifetimes_comp,
+    show (⇑ρ.symm ∘ ⇑ρ) = id from funext (fun x => by simp), Value.substLifetimes_id] at this
+
 /-- `has_dead_borrow(Γ, τ)` is invariant under renaming along a permutation. -/
-theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
-    (h : τ.HasDeadBorrow D Δ Γ) : (τ.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) := by
+theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ : Value}
+    (h : τ.HasDeadBorrow D Γ) : (τ.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) := by
   have hd : ∀ {Γ : LftCtx} {α : Option Lifetime}, LftDead Γ α →
       LftDead (Γ.substLifetimes ρ) (α.map ρ) := fun h => LftDead.substLifetimes ρ h
   induction h with
@@ -71,6 +80,11 @@ theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
     subst heq
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
     exact .adtArg rfl (by simpa using hj) (by simpa only [List.getElem_map] using ih)
+  | adtCallable heq hdecl hj hc hnl =>
+    subst heq
+    simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
+    refine .adtCallable rfl hdecl (by simpa using hj) hc ?_
+    simpa only [List.getElem_map, Value.AllLiveLifetimes.substLifetimes_iff] using hnl
   | cons heq hk _ ih =>
     subst heq
     simp only [Value.substLifetimes]
@@ -107,40 +121,11 @@ theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
     subst heq
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
     exact .shrLoan rfl ih
-  | @fnPtrNotCallable Γ v n C τs τ heq hncs =>
+  | @fnPtr v n C τs τ heq hnl =>
     subst heq
-    refine .fnPtrNotCallable (Value.substLifetimes_fnPtr ρ n C τs τ) (fun hcs => hncs ?_)
-    rw [← Value.substLifetimes_fnPtr] at hcs
-    have := Value.Callable.substLifetimes ρ.symm _ hcs
-    rwa [Value.substLifetimes_comp, show (⇑ρ.symm ∘ ⇑ρ) = id from funext (fun x => by simp),
-      Value.substLifetimes_id] at this
-  | @fnPtrInput Γ v n C τs τ βs k heq hfr hk _ ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtrInput (βs := βs.map ρ) (k := k) rfl ?_ (by simpa using hk) ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
-    · rw [List.getElem_map, ← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ih
-  | @fnPtrOutput Γ v n C τs τ βs heq hfr _ ih =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtrOutput (βs := βs.map ρ) rfl ?_ ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
-    · rw [← Value.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
-      exact ih
-  | @fnPtrConstraint Γ v n C τs τ βs γ γ' heq hfr hmem hdead =>
-    subst heq
-    rw [Value.substLifetimes_fnPtr]
-    refine .fnPtrConstraint (βs := βs.map ρ) (γ := γ.map ρ) (γ' := γ'.map ρ) rfl ?_ ?_ ?_
-    · rw [← Value.substLifetimes_fnPtr]
-      exact hfr.substLifetimes_fnPtr ρ
-    · have := (LftVarConstraint.mem_substLifetimes (σ := ρ)).mpr ⟨_, hmem, rfl⟩
-      rw [LftVarConstraint.substLifetimes_openBody] at this
-      simpa only [LftVar.map_rename_bind] using this
-    · rw [← LftCtx.addLives_substLifetimes]
-      exact hd hdead
+    refine .fnPtr (Value.substLifetimes_fnPtr ρ n C τs τ) ?_
+    rw [← Value.substLifetimes_fnPtr, Value.AllLiveLifetimes.substLifetimes_iff]
+    exact hnl
   | resBorrowDead heq hdead =>
     subst heq
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
@@ -178,9 +163,9 @@ theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
     simp only [Value.substLifetimes]
     exact .ifThenElseRight rfl ih
 
-theorem Value.HasDeadBorrow.substLifetimes_iff {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.HasDeadBorrow.substLifetimes_iff {D : DeclCtx} {Γ : LftCtx}
     {τ : Value} :
-    (τ.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) ↔ τ.HasDeadBorrow D Δ Γ := by
+    (τ.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) ↔ τ.HasDeadBorrow D Γ := by
   refine ⟨fun h => ?_, Value.HasDeadBorrow.substLifetimes ρ⟩
   have := Value.HasDeadBorrow.substLifetimes ρ.symm h
   rwa [LftCtx.substLifetimes_symm, Value.substLifetimes_comp,
@@ -210,9 +195,9 @@ theorem LftVarConstraint.closed_openBody_substLifetimes {βs : List Lifetime}
   exact h
 
 /-- Lifetime ending is invariant under renaming along a permutation. -/
-theorem Value.EndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : τ.EndLifetimes D Δ Γ τ') :
-    (τ.substLifetimes ρ).EndLifetimes D Δ (Γ.substLifetimes ρ) (τ'.substLifetimes ρ) := by
+theorem Value.EndLifetimes.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : τ.EndLifetimes D Γ τ') :
+    (τ.substLifetimes ρ).EndLifetimes D (Γ.substLifetimes ρ) (τ'.substLifetimes ρ) := by
   have hl : ∀ {Γ : LftCtx} {α : Option Lifetime}, LftLiveNonempty Γ α →
       LftLiveNonempty (Γ.substLifetimes ρ) (α.map ρ) :=
     fun h => (LftLiveNonempty.substLifetimes_iff ρ).mpr h
@@ -234,13 +219,12 @@ theorem Value.EndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       (fun j hj => by simpa only [List.getElem_map] using ih j (by simpa using hj))
     simp only [List.getElem_map]
     rw [hα i (by simpa using hi), LftCtx.endLft_substLifetimes]
-  | cons h₀ h₁ hlenτ hc hwf hlenυ _ ih =>
+  | cons h₀ h₁ hlenτ hc hlenυ _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
     exact .cons rfl rfl (by simpa using hlenτ)
       (fun j hj => by
         simpa only [List.getElem_map] using (hc j (by simpa using hj)).substLifetimes ρ)
-      (fun j hj => by simpa only [List.getElem_map] using (hwf j (by simpa using hj)).substLifetimesR ρ)
       (by simpa using hlenυ)
       (fun k hk => by simpa only [List.getElem_map] using ih k (by simpa using hk))
   | mutBorrowDead h₀ h₁ hdead _ _ ihp ihc =>
@@ -289,10 +273,10 @@ theorem Value.EndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     subst h₀ h₁
     simp only [Value.substLifetimes]
     exact .box rfl rfl ih
-  | bot h₀ h₁ hc hwf =>
+  | bot h₀ h₁ hc =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
-    exact .bot rfl rfl (hc.substLifetimes ρ) (hwf.substLifetimesR ρ)
+    exact .bot rfl rfl (hc.substLifetimes ρ)
   | ifThenElse h₀ h₁ _ _ ih₀ ih₁ =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
@@ -328,11 +312,11 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
     fun h => (LftLiveNonempty.substLifetimes_iff ρ).mpr h
   have hd : ∀ {Γ : LftCtx} {α : Option Lifetime}, LftDead Γ α →
       LftDead (Γ.substLifetimes ρ) (α.map ρ) := fun h => LftDead.substLifetimes ρ h
-  have hhd : ∀ {Γ : LftCtx} {v : Value}, v.HasDeadBorrow D Δ Γ →
-      (v.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) :=
+  have hhd : ∀ {Γ : LftCtx} {v : Value}, v.HasDeadBorrow D Γ →
+      (v.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) :=
     fun h => Value.HasDeadBorrow.substLifetimes ρ h
-  have hnd : ∀ {Γ : LftCtx} {v : Value}, ¬ v.HasDeadBorrow D Δ Γ →
-      ¬ (v.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) :=
+  have hnd : ∀ {Γ : LftCtx} {v : Value}, ¬ v.HasDeadBorrow D Γ →
+      ¬ (v.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) :=
     fun h h' => h ((Value.HasDeadBorrow.substLifetimes_iff ρ).mp h')
   induction h with
   | lit h₀ h₁ => subst h₀ h₁; simp only [Value.substLifetimes]; exact .lit rfl rfl
@@ -347,44 +331,43 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
     subst h₀ h₁
     simp only [Value.substLifetimes]
     exact .box rfl rfl ih
-  | adtDead h₀ h₁ hdead hc hwf =>
+  | adtDead h₀ h₁ hdead hc =>
     subst h₀ h₁
     have hdead' := hhd hdead
     have hc' := hc.substLifetimes ρ
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename] at hdead' hc' ⊢
-    exact .adtDead rfl rfl hdead' hc' (hwf.substLifetimesR ρ)
+    exact .adtDead rfl rfl hdead' hc'
   | adt h₀ h₁ hclean hlen _ ih =>
     subst h₀ h₁
     have hclean' := hnd hclean
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename] at hclean' ⊢
     exact .adt rfl rfl hclean' (by simpa using hlen) (fun j hj => by
       simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons h₀ h₁ hlenτ hc hwf hlenυ _ ih =>
+  | cons h₀ h₁ hlenτ hc hlenυ _ ih =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
     exact .cons rfl rfl (by simpa using hlenτ)
       (fun j hj => by
         simpa only [List.getElem_map] using (hc j (by simpa using hj)).substLifetimes ρ)
-      (fun j hj => by simpa only [List.getElem_map] using (hwf j (by simpa using hj)).substLifetimesR ρ)
       (by simpa using hlenυ)
       (fun k hk => by simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | mutBorrowDead h₀ h₁ hdead hc hwf =>
+  | mutBorrowDead h₀ h₁ hdead hc =>
     subst h₀ h₁
     have hdead' := hhd hdead
     have hc' := hc.substLifetimes ρ
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at hdead' hc' ⊢
-    exact .mutBorrowDead rfl rfl hdead' hc' (hwf.substLifetimesR ρ)
+    exact .mutBorrowDead rfl rfl hdead' hc'
   | mutBorrowLive h₀ h₁ hclean _ _ ihp ihc =>
     subst h₀ h₁
     have hclean' := hnd hclean
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at hclean' ⊢
     exact .mutBorrowLive rfl rfl hclean' ihp ihc
-  | shrBorrowDead h₀ h₁ hdead hc hwf =>
+  | shrBorrowDead h₀ h₁ hdead hc =>
     subst h₀ h₁
     have hdead' := hhd hdead
     have hc' := hc.substLifetimes ρ
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at hdead' hc' ⊢
-    exact .shrBorrowDead rfl rfl hdead' hc' (hwf.substLifetimesR ρ)
+    exact .shrBorrowDead rfl rfl hdead' hc'
   | shrBorrowLive h₀ h₁ hclean _ ih =>
     subst h₀ h₁
     have hclean' := hnd hclean
@@ -410,12 +393,12 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
     subst h₀
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at ih ⊢
     exact .resBorrowActivate rfl (hd hdead) ih
-  | resBorrowDead h₀ h₁ hlive hdead hc hwf =>
+  | resBorrowDead h₀ h₁ hlive hdead hc =>
     subst h₀ h₁
     have hdead' := hhd hdead
     have hc' := hc.substLifetimes ρ
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at hdead' hc' ⊢
-    exact .resBorrowDead rfl rfl (hl hlive) hdead' hc' (hwf.substLifetimesR ρ)
+    exact .resBorrowDead rfl rfl (hl hlive) hdead' hc'
   | resBorrowLive h₀ h₁ hlive hclean _ _ ihp ihf =>
     subst h₀ h₁
     have hclean' := hnd hclean
@@ -429,17 +412,17 @@ theorem Value.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {�
     subst h₀ h₁
     simp only [Value.substLifetimes, LftVar.map_rename_bind]
     exact .resLoanLive rfl rfl (hl hlive) ihp ihc ihf
-  | bot h₀ h₁ hc hwf =>
+  | bot h₀ h₁ hc =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
-    exact .bot rfl rfl (hc.substLifetimes ρ) (hwf.substLifetimesR ρ)
-  | fnPtrDead h₀ h₁ hdead hc hwf =>
+    exact .bot rfl rfl (hc.substLifetimes ρ)
+  | fnPtrDead h₀ h₁ hdead hc =>
     subst h₀ h₁
     have hdead' := hhd hdead
     have hc' := hc.substLifetimes ρ
     rw [Value.substLifetimes_fnPtr] at hdead' hc' ⊢
     simp only [Value.substLifetimes] at hc' ⊢
-    exact .fnPtrDead rfl rfl hdead' hc' (hwf.substLifetimesR ρ)
+    exact .fnPtrDead rfl rfl hdead' hc'
   | ifThenElse h₀ h₁ _ _ ih₀ ih₁ =>
     subst h₀ h₁
     simp only [Value.substLifetimes]
@@ -478,11 +461,11 @@ theorem Value.StrongEndable.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
   have hnd' : ∀ {Γ : LftCtx} {α : Option Lifetime}, ¬ LftDead Γ α →
       ¬ LftDead (Γ.substLifetimes ρ) (α.map ρ) :=
     fun h h' => h ((LftDead.substLifetimes_iff ρ).mp h')
-  have hhd : ∀ {Γ : LftCtx} {v : Value}, v.HasDeadBorrow D Δ Γ →
-      (v.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) :=
+  have hhd : ∀ {Γ : LftCtx} {v : Value}, v.HasDeadBorrow D Γ →
+      (v.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) :=
     fun h => Value.HasDeadBorrow.substLifetimes ρ h
-  have hnd : ∀ {Γ : LftCtx} {v : Value}, ¬ v.HasDeadBorrow D Δ Γ →
-      ¬ (v.substLifetimes ρ).HasDeadBorrow D Δ (Γ.substLifetimes ρ) :=
+  have hnd : ∀ {Γ : LftCtx} {v : Value}, ¬ v.HasDeadBorrow D Γ →
+      ¬ (v.substLifetimes ρ).HasDeadBorrow D (Γ.substLifetimes ρ) :=
     fun h h' => h ((Value.HasDeadBorrow.substLifetimes_iff ρ).mp h')
   have hf : ∀ {Γ : LftCtx} {v : Value}, Forgettable D Δ Γ ∅ false v →
       Forgettable D Δ (Γ.substLifetimes ρ) ∅ false (v.substLifetimes ρ) := fun h => by
@@ -667,14 +650,14 @@ theorem Fresh.union_of_not_mem {n : Nat} {βs : List Lifetime} {X Y : Finset Lif
 
 /-- **The premises of `End-FnPtr` hold at every fresh choice of opening
     lifetimes** (fresh for the context, the pointer and its ending). -/
-theorem Value.EndLifetimes.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat}
+theorem Value.EndLifetimes.fnPtr_at {D : DeclCtx} {Γ : LftCtx} {n : Nat}
     {C : List LftVarConstraint} {τs : List Value} {τ₀ out : Value}
-    (h : (Value.fnPtr n C τs τ₀).EndLifetimes D Δ Γ out) {βs : List Lifetime}
+    (h : (Value.fnPtr n C τs τ₀).EndLifetimes D Γ out) {βs : List Lifetime}
     (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes ∪ out.allLifetimes)) :
     ∃ (τs'' : List Value) (τ''₀ : Value) (hlen : τs.length = τs''.length),
       (∀ k (hk : k < τs.length),
-        EndLifetimes D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some)) (τs''[k]'(hlen ▸ hk))) ∧
-      EndLifetimes D Δ (Γ.addLives βs) (τ₀.openBody (βs.map some)) τ''₀ ∧
+        EndLifetimes D (Γ.addLives βs) (τs[k].openBody (βs.map some)) (τs''[k]'(hlen ▸ hk))) ∧
+      EndLifetimes D (Γ.addLives βs) (τ₀.openBody (βs.map some)) τ''₀ ∧
       LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
       out = .fnPtr n (LftOptConstraint.closeBody βs
           (endConstraints (Γ.addLives βs) (LftVarConstraint.openFree (βs.map some) C)))
@@ -735,7 +718,7 @@ theorem Value.EndLifetimes.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
 theorem Value.StrongEndLifetimes.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat}
     {C : List LftVarConstraint} {τs : List Value} {τ₀ out : Value}
     (h : (Value.fnPtr n C τs τ₀).StrongEndLifetimes D Δ Γ out)
-    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Δ Γ) {βs : List Lifetime}
+    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ) {βs : List Lifetime}
     (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes ∪ out.allLifetimes)) :
     ∃ (τs'' : List Value) (τ''₀ : Value) (hlen : τs.length = τs''.length),
       (∀ k (hk : k < τs.length),
@@ -806,7 +789,7 @@ theorem Value.StrongEndLifetimes.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 theorem Value.StrongEndable.fnPtr_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat}
     {C : List LftVarConstraint} {τs : List Value} {τ₀ : Value}
     (h : (Value.fnPtr n C τs τ₀).StrongEndable D Δ Γ)
-    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Δ Γ) {βs : List Lifetime}
+    (hclean : ¬ (Value.fnPtr n C τs τ₀).HasDeadBorrow D Γ) {βs : List Lifetime}
     (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ₀).allLifetimes)) :
     (∀ k (hk : k < τs.length),
       StrongEndable D Δ (Γ.addLives βs) (τs[k].openBody (βs.map some))) ∧

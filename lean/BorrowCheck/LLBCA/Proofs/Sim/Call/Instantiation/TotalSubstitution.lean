@@ -14,7 +14,6 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     typeVars := B.toList.map (fun a => ⟨a, .invariant⟩)
     constructors := []
     move := none
-    hasCallable := false
     forget := B.toList.map (fun _ => false)
     callable := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
@@ -315,8 +314,6 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy a))
     (hwf : ∀ a, BC.TyVarForget Δ_d a → (σ.applyTy a).WellFormed D Δ)
     (hσ : ∀ a ∈ Δ_d.names, (σ.applyTy a).WellFormed D Δ)
-    (hcallv : ∀ a, BC.TyVarCallable Δ_d a →
-      a ∈ Δ_d.names ∧ (σ.applyTy a).Callable D Δ)
     (hwV : ∀ v ∈ vs, ∀ a ∈ v.typeVars, (σ.applyTy a).WellFormed D Δ) :
     ∃ T_d αs τs,
       BC.SubstOk D Δ Δ_d T_d αs τs Ξ Γ ∧
@@ -338,8 +335,7 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     exact Finset.mem_union_right _
       (Finset.mem_biUnion.mpr ⟨v, List.mem_toFinset.mpr hv, ha⟩)
   refine ⟨finiteDecl F B', finiteArgsL F σ, B'.toList.map σ.applyTy, ?_, ?_, ?_⟩
-  · refine ⟨finiteDecl_lftSubstOk hsupport hm, fun a ha => ?_, ?_, ?_, fun a hca => ?_,
-      fun a ha => ?_⟩
+  · refine ⟨finiteDecl_lftSubstOk hsupport hm, fun a ha => ?_, ?_, ?_, fun a ha => ?_⟩
     · rw [finiteDecl_tyArg (Finset.mem_union_left _
         (Finset.mem_filter.mpr ⟨hbound a ha, Or.inl ha⟩))]
       exact hvars a ha
@@ -352,10 +348,6 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
         · exact hσ x hxn
       · obtain ⟨w, hw, hxw⟩ := Finset.mem_biUnion.mp hx
         exact hwV w (List.mem_toFinset.mp hw) x hxw
-    · obtain ⟨hn, hcs⟩ := hcallv a hca
-      rw [finiteDecl_tyArg (Finset.mem_union_left _
-        (Finset.mem_filter.mpr ⟨hnamesB a hn, Or.inr hn⟩))]
-      exact hcs
     · left
       have hmem : a ∈ B' := Finset.mem_union_left _
         (Finset.mem_filter.mpr ⟨hnamesB a ha, Or.inr ha⟩)
@@ -399,18 +391,16 @@ theorem subtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCt
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
-    (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
-      x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
-    (ha : a.WellFormedLayout D Δ_d) (hcs : a.WellFormedCS D Δ_d)
+    (ha : a.WellFormedLayout D Δ_d)
     (h : BC.Subtype D Δ_d Ξ Α a b) :
     BC.Subtype D Δ Γ (Α.image (Option.map σ.applyLft)) (a.subst σ)
       (b.subst σ) := by
   have hb := (h.wellFormedLayout_iff hD).mp ha
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, b] hm hbound hnamesB hvars hwf hσ hcallv
+    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, b] hm hbound hnamesB hvars hwf hσ
       (pair_typeVars_wellFormed hσ ha hb)
   have hs := BC.Subtype.substDeclCS (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok
-    (ha.toWF hcs) (h.wf_fwd hD (ha.toWF hcs))
+    ha.toWF (h.wf_fwd hD ha.toWF)
   rw [hi, ← he a (by simp), ← he b (by simp)] at hs
   exact hs
 
@@ -424,17 +414,15 @@ theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.L
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
-    (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
-      x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
-    (ha : a.WellFormedLayout D Δ_d) (hcs : a.WellFormedCS D Δ_d)
+    (ha : a.WellFormedLayout D Δ_d)
     (h : BC.Forgettable D Δ_d Ξ Α inside a) :
     BC.Forgettable D Δ Γ (Α.image (Option.map σ.applyLft)) inside
       (a.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, a] hm hbound hnamesB hvars hwf hσ hcallv
+    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, a] hm hbound hnamesB hvars hwf hσ
       (pair_typeVars_wellFormed hσ ha ha)
   have hs := BC.Forgettable.substDeclCS (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok
-    (ha.toWF hcs)
+    ha.toWF
   rw [hi, ← he a (by simp)] at hs
   exact hs
 
@@ -450,13 +438,11 @@ theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
-    (hcallv : ∀ x, BC.TyVarCallable Δ_d x →
-      x ∈ Δ_d.names ∧ (σ.applyTy x).Callable D Δ)
     (ha : a.WellFormedLayout D Δ_d) (h : BC.SharedSubtype D Δ_d Ξ a b) :
     BC.SharedSubtype D Δ Γ (a.subst σ) (b.subst σ) := by
   have hb := (h.wellFormedLayout_iff hD).mp ha
   obtain ⟨T_d, αs, τs, hok, he, _⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B ∅ [a, b] hm hbound hnamesB hvars hwf hσ hcallv
+    exists_exact_adapter (Δ := Δ) (D := D) B ∅ [a, b] hm hbound hnamesB hvars hwf hσ
       (pair_typeVars_wellFormed hσ ha hb)
   have hs := BC.SharedSubtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
   rw [← he a (by simp), ← he b (by simp)] at hs
@@ -592,171 +578,6 @@ theorem Value.subst_eq_substLifetimes_ty (τ : Value) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro σ
       simp only [Value.subst, Value.substLifetimes, ih₀ σ, ih₁ σ]
-
-/-- `callable` under the instantiation of type variables (lifetimes unchanged) by
-    closed types that are `callable` where the type variables are `Callable`. -/
-theorem Value.Callable.subst_ty {D : DeclCtx} {Δ Δ' : TyVarCtx} {ty : String → Value}
-    (hcl : ∀ a, (ty a).ClosedIn [])
-    (hty : ∀ a, TyVarCallable Δ a → (ty a).Callable D Δ')
-    {τ : Value} (h : τ.Callable D Δ) :
-    (τ.subst ⟨id, ty⟩).Callable D Δ' := by
-  have hsh : (⟨id, ty⟩ : Subst).shift = ⟨id, ty⟩ := Subst.shift_eq_of_LC hcl
-  have hopen : ∀ (v : Value) (βs : List Lifetime),
-      (v.subst ⟨id, ty⟩).openBody (βs.map some) = (v.openBody (βs.map some)).subst ⟨id, ty⟩ := by
-    intro v βs
-    rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
-    simp [Function.comp_def]
-  induction h with
-  | lit he => subst he; simp only [Value.subst]; exact .lit rfl
-  | var he hv => subst he; simp only [Value.subst]; exact (hty _ hv)
-  | tuple he _ ih =>
-      subst he
-      simp only [Value.subst]
-      exact .tuple rfl (fun i hi => by
-        simpa only [List.getElem_map] using ih i (by simpa using hi))
-  | mutBorrow he _ _ ihp ihc =>
-      subst he
-      simp only [Value.subst, LftVar.rename_id_fun, Option.map_id, id_eq]
-      exact .mutBorrow rfl ihp ihc
-  | shrBorrow he _ ih =>
-      subst he
-      simp only [Value.subst, LftVar.rename_id_fun, Option.map_id, id_eq]
-      exact .shrBorrow rfl ih
-  | box he _ ih =>
-      subst he
-      simp only [Value.subst]
-      exact .box rfl ih
-  | adt he hd hc _ ih =>
-      subst he
-      simp only [Value.subst, LftVar.rename_id_fun, Option.map_id, id_eq, List.map_id']
-      exact .adt rfl hd hc (fun j hj => by
-        simpa only [List.getElem_map] using ih j (by simpa using hj))
-  | cons he _ ih =>
-      subst he
-      simp only [Value.subst]
-      exact .cons rfl (fun k hk => by
-        simpa only [List.getElem_map] using ih k (by simpa using hk))
-  | @fnPtr v n C vs τ βs he hfr _ _ ihs ih =>
-      subst he
-      have hCeq : (C.map fun c => (⟨c.shorter.map (LftVar.rename (⟨id, ty⟩ : Subst).lft),
-          c.longer.map (LftVar.rename (⟨id, ty⟩ : Subst).lft)⟩ : LftVarConstraint)) = C := by
-        simp [LftVar.rename_id_fun]
-      have heq : (Value.fnPtr n C vs τ).subst ⟨id, ty⟩ =
-          Value.fnPtr n C (vs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
-        simp only [Value.subst, hsh, hCeq]
-      rw [heq]
-      apply Value.Callable.fnPtr_of_open
-      intro βs' hβs'
-      have hlen : βs.length = βs'.length := hfr.1.trans hβs'.symm
-      refine ⟨fun k hk => ?_, ?_⟩
-      · have h₁ := ihs k (by simpa using hk)
-        rw [← hopen] at h₁
-        simp only [List.getElem_map]
-        exact Value.Callable.reopen hlen h₁
-      · have h₁ := ih
-        rw [← hopen] at h₁
-        exact Value.Callable.reopen hlen h₁
-
-/-- **`callable` under an instantiation** whose types are closed and
-    `callable` at the `Callable` type variables. -/
-theorem Value.Callable.subst {D : DeclCtx} {Δ Δ' : TyVarCtx} {σ : Subst}
-    (hcl : ∀ a, (σ.ty a).ClosedIn [])
-    (hty : ∀ a, TyVarCallable Δ a → (σ.ty a).Callable D Δ') {τ : Value}
-    (h : τ.Callable D Δ) : (τ.subst σ).Callable D Δ' := by
-  rw [Value.subst_eq_substLifetimes_ty]
-  exact Value.Callable.subst_ty (ty := σ.ty) hcl hty (h.substLifetimesMap σ.lft)
-
-/-- The `callable` part of well-formedness under the instantiation of type variables
-    (lifetimes unchanged) by closed types satisfying it, `callable` where the type
-    variables are `Callable`. -/
-theorem Value.WellFormedCS.subst_ty {D : DeclCtx} {Δ Δ' : TyVarCtx} {ty : String → Value}
-    (hcl : ∀ a, (ty a).ClosedIn []) (hargs : ∀ a, (ty a).WellFormedCS D Δ')
-    (hty : ∀ a, TyVarCallable Δ a → (ty a).Callable D Δ') :
-    ∀ τ : Value, τ.WellFormedCS D Δ → (τ.subst ⟨id, ty⟩).WellFormedCS D Δ' := by
-  have hsh : (⟨id, ty⟩ : Subst).shift = ⟨id, ty⟩ := Subst.shift_eq_of_LC hcl
-  have hopen : ∀ (v : Value) (βs : List Lifetime),
-      (v.subst ⟨id, ty⟩).openBody (βs.map some) = (v.openBody (βs.map some)).subst ⟨id, ty⟩ := by
-    intro v βs
-    rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
-    simp [Function.comp_def]
-  intro τ
-  induction τ using Value.induct_open with
-  | lit l => intro _; simp [Value.subst]
-  | symbolic s l => intro _; simp [Value.subst]
-  | bot τ ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.bot_iff] at h ⊢
-      exact ih h
-  | var a => intro _; simpa only [Value.subst] using hargs a
-  | tuple vs ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.tuple_iff, List.forall_mem_map] at h ⊢
-      exact fun v hv => ih v hv (h v hv)
-  | mutBorrow α p c ihp ihc =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.mutBorrow_iff] at h ⊢
-      exact ⟨ihp h.1, ihc h.2⟩
-  | shrBorrow α v ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.shrBorrow_iff] at h ⊢
-      exact ih h
-  | mutLoan α v ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.mutLoan_iff] at h ⊢
-      exact ih h
-  | shrLoan α v ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.shrLoan_iff] at h ⊢
-      exact ih h
-  | box v ih =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.box_iff] at h ⊢
-      exact ih h
-  | resBorrow α p β f ihp ihf =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.resBorrow_iff] at h ⊢
-      exact ⟨ihp h.1, ihf h.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.resLoan_iff] at h ⊢
-      exact ⟨ihp h.1, ihc h.2.1, ihf h.2.2⟩
-  | ifThenElse s a b iha ihb =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.ifThenElse_iff] at h ⊢
-      exact ⟨iha h.1, ihb h.2⟩
-  | cons U n vs us ihv ihu =>
-      intro h
-      simp only [Value.subst, Value.WellFormedCS.cons_iff, List.forall_mem_map] at h ⊢
-      exact ⟨fun v hv => ihv v hv (h.1 v hv), fun u hu => ihu u hu (h.2 u hu)⟩
-  | adt U βs vs ih =>
-      intro h
-      rw [Value.WellFormedCS.adt_iff] at h
-      simp only [Value.subst]
-      rw [Value.WellFormedCS.adt_iff]
-      refine ⟨fun U_d hd j hj hcj => ?_, ?_⟩
-      · have hj' : j < vs.length := by simpa using hj
-        simp only [List.getElem_map]
-        exact Value.Callable.subst_ty hcl hty (h.1 U_d hd j hj' hcj)
-      · simp only [List.forall_mem_map]
-        exact fun v hv => ih v hv (h.2 v hv)
-  | fnPtr n C vs τ _ _ ihopen =>
-      intro h
-      have hcs' := Value.Callable.subst_ty hcl hty (Value.WellFormedCS.fnPtr_iff.mp h).1
-      obtain ⟨-, hβ⟩ := Value.WellFormedCS.fnPtr_iff.mp h
-      have hCeq : (C.map fun c => (⟨c.shorter.map (LftVar.rename (⟨id, ty⟩ : Subst).lft),
-          c.longer.map (LftVar.rename (⟨id, ty⟩ : Subst).lft)⟩ : LftVarConstraint)) = C := by
-        simp [LftVar.rename_id_fun]
-      have heq : (Value.fnPtr n C vs τ).subst ⟨id, ty⟩ =
-          Value.fnPtr n C (vs.map (Value.subst ⟨id, ty⟩)) (τ.subst ⟨id, ty⟩) := by
-        simp only [Value.subst, hsh, hCeq]
-      rw [heq] at hcs' ⊢
-      rw [Value.WellFormedCS.fnPtr_iff]
-      refine ⟨hcs', fun βs hβlen => ⟨fun v' hv' => ?_, ?_⟩⟩
-      · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hv'
-        rw [hopen]
-        exact (ihopen 0 (βs.map some)).1 v hv ((hβ βs hβlen).1 v hv)
-      · rw [hopen]
-        exact (ihopen 0 (βs.map some)).2 (hβ βs hβlen).2
 
 end BorrowCheck.BC
 
@@ -1127,64 +948,12 @@ theorem value_subst_wellFormedLayout {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
   rw [heq]
   exact value_subst_wellFormedLayout_closed hD σ' hσ'c hσ'w hw
 
-/-- Total substitution preserves the `callable` part of well-formedness when the
-    images of the `Callable` type variables are `callable`: `τ.subst σ` is a lifetime
-    map followed by a type-only instantiation. -/
-theorem value_subst_wellFormedCS {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx} (σ : BC.Subst)
-    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ')
-    (hσcall : ∀ a, BC.TyVarCallable δ a → (σ.applyTy a).Callable D δ')
-    {τ : BC.Value} (hw : τ.WellFormed D δ) : (τ.subst σ).WellFormedCS D δ' := by
-  classical
-  /- Restrict `σ` to the declared type variables (the only ones `τ` mentions); the other
-     `Callable` variables are sent to a literal, so that every image is closed. -/
-  let σ' : BC.Subst := ⟨σ.lft, fun a => if a ∈ δ.names then σ.ty a else
-    if BC.TyVarCallable δ a then .lit .u32 else .var a⟩
-  have hσ'c : ∀ a, (σ'.ty a).ClosedIn [] := by
-    intro a
-    by_cases ha : a ∈ δ.names
-    · simp only [σ', if_pos ha]
-      exact (hσ a ha).closed
-    · by_cases hc : BC.TyVarCallable δ a
-      · simp only [σ', if_neg ha, if_pos hc]
-        simp [BC.Value.ClosedIn]
-      · simp only [σ', if_neg ha, if_neg hc]
-        simp [BC.Value.ClosedIn]
-  have hσ'cs : ∀ a, (σ'.ty a).WellFormedCS D δ' := by
-    intro a
-    by_cases ha : a ∈ δ.names
-    · simp only [σ', if_pos ha]
-      exact (hσ a ha).toCS
-    · by_cases hc : BC.TyVarCallable δ a
-      · simp only [σ', if_neg ha, if_pos hc]
-        simp
-      · simp only [σ', if_neg ha, if_neg hc]
-        simp
-  have hσ'call : ∀ a, BC.TyVarCallable δ a →
-      (σ'.ty a).Callable D δ' := by
-    intro a hc
-    by_cases ha : a ∈ δ.names
-    · simp only [σ', if_pos ha]
-      exact hσcall a hc
-    · simp only [σ', if_neg ha, if_pos hc]
-      exact .lit rfl
-  have heq : τ.subst σ = τ.subst σ' :=
-    subst_congr_ty (σ := σ) (σ' := σ') (v := τ) rfl (fun a ha => by
-      show σ.ty a = if a ∈ δ.names then σ.ty a else
-        if BC.TyVarCallable δ a then .lit .u32 else .var a
-      rw [if_pos (typeVars_mem_names hw.toL a ha)])
-  rw [heq, BC.Value.subst_eq_substLifetimes_ty, BC.Value.substLifetimes_eq_mapOpt]
-  exact BC.Value.WellFormedCS.subst_ty hσ'c hσ'cs hσ'call _ (hw.toCS.mapOpt _ _)
-
-/-- Total substitution preserves well-formedness when the images of the `Callable`
-    type variables are `callable`. -/
+/-- Total substitution preserves well-formedness. -/
 theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : BC.Subst)
     (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ')
-    (hσcall : ∀ a, BC.TyVarCallable δ a → (σ.applyTy a).Callable D δ')
     {τ : BC.Value} (hw : τ.WellFormed D δ) : (τ.subst σ).WellFormed D δ' :=
-  BC.Value.WellFormed.iff_layout_CS.mpr
-    ⟨value_subst_wellFormedLayout hD σ (fun a ha => (hσ a ha).toLayout) hw.toLayout,
-      value_subst_wellFormedCS σ hσ hσcall hw⟩
+  (value_subst_wellFormedLayout hD σ (fun a ha => (hσ a ha).toLayout) hw.toLayout).toWF
 
 /-- A substitution preserving full well-formedness preserves its split form. -/
 theorem subst_wellFormedV_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
@@ -1501,7 +1270,7 @@ theorem signature_subst_allValid {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (τ.subst σ).AllValidLifetimes Γ := by
   obtain ⟨hl, ht⟩ := hwf.2.2.2.2.1 τ hτ
   apply subst_allValid_of_support τ
-  · exact (hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by grind)).closed
+  · exact (hwf.2.2.2.2.2.2.2.2.2.1 τ (by grind)).closed
   · intro α hα
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp (List.mem_toFinset.mp (hl hα))
     exact hαs _ (List.mem_of_getElem? (hσlft i α

@@ -1,6 +1,6 @@
 /-
   BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodySubst — the lifetime
-  predicates of the callee (validity, liveness, callability) under the call
+  predicates of the callee (validity, liveness) under the call
   instantiation `σ`, with function-pointer binders opened at fresh lifetimes.
 
   `τ.subst σ` first renames the lifetimes of `τ` along `σ.lft`, then instantiates
@@ -441,21 +441,6 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- A callable type variable of a function declaration has a callable clause. -/
-theorem callable_clause_index {f_d : BC.FunDecl} {a : String}
-    (h : BC.TyVarCallable f_d.tyVarCtx a) :
-    ∃ j, f_d.typeVars[j]? = some a ∧ f_d.callableClause j = true := by
-  simp only [BC.TyVarCallable, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩ | ⟨i, hi, hc, he⟩
-  · have hc := congrArg BC.TyVarConstraint.capability he
-    cases hc
-  · have hc := congrArg BC.TyVarConstraint.capability he
-    cases hc
-  · injection he with hn _
-    refine ⟨i, ?_, ?_⟩
-    · rw [List.getElem?_eq_getElem hi, hn]
-    · simp only [BC.FunDecl.callableClause, hc, Option.getD_some]
-
 /-- The callee's lifetimes, valid in its context `Ξ`, stay valid after the call
     instantiation in the lifted context. -/
 theorem callee_allValid_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
@@ -488,20 +473,6 @@ theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   · have : σ.ty a = .var a := hfallback a ha
     rw [this]
     exact .var rfl
-
-/-- Callability of a callee type, after the call instantiation, in the lifted
-    context: the type arguments of the callable type variables are callable. -/
-theorem callee_callable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hcl : ∀ a, (σ.ty a).ClosedIn [])
-    (hcallτ : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true → τ.Callable D Δ)
-    (h : τ.Callable D f_d.tyVarCtx) :
-    (τ.subst σ).Callable D Δ := by
-  refine BC.Value.Callable.subst hcl (fun a ha => ?_) h
-  obtain ⟨j, hj, hc⟩ := callable_clause_index ha
-  exact hcallτ j _ (hσty j a hj) hc
-
 
 open Classical in
 /-- The lifetime map of an opened function-pointer premise under a lifetime map

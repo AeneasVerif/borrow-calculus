@@ -86,8 +86,6 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
         (cons = true ↔ αs? = none) ∧
         (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
-        (cons = false → ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-          BC.Value.Callable D Δ.toBC τs[j]) ∧
         n < T_d.constructors.length ∧
           let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
           ∀ τf, T_d.fieldTypes n αs τs = τf →

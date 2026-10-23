@@ -72,9 +72,9 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | literalValue hs ht htags => exact .literalValue hs ht htags
   | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
   | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
-  | ifThenElse hs ht hc hcompat hvalid hwf ih =>
+  | ifThenElse hs ht hc hcompat hvalid ih =>
       exact .ifThenElse hs ht ih hcompat
-        (BC.Value.AllValidLifetimes.monoLive hlive hvalid) hwf
+        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
   | var hs ht hc h ih => exact .var hs ht hc ih
   | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
   | tuple hs ht hl h ih => exact .tuple hs ht hl ih

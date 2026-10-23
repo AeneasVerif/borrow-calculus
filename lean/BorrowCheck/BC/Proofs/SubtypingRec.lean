@@ -34,10 +34,12 @@ derive_restricted_rec Forgettable.recSub from Forgettable.rec keeping [1, 2, 3] 
   specializing SubtypeMode.regular folding [Subtype, SubtypeV, SharedSubtype]
 
 derive_split_rec SubtypeBlock.rec from SubtypeM.rec
-  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular ""] fprefixing [3]
+  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular "", SubtypeMode.fnptr "fn"]
+  fprefixing [3]
   folding [Subtype, SubtypeV, SharedSubtype, SharedSubtypeV]
 derive_split_rec SubtypeBlock.recF from Forgettable.rec
-  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular ""] fprefixing [3]
+  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular "", SubtypeMode.fnptr "fn"]
+  fprefixing [3]
   folding [Subtype, SubtypeV, SharedSubtype, SharedSubtypeV]
 
 attribute [elab_as_elim] SubtypeM.recAll Forgettable.recAll SharedSubtype.recShared

@@ -37,12 +37,12 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
-        ``BC.EvalOp, ``BC.Value.Callable, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
         ``BC.Value.WellFormed,
-        ``BC.WfVariance ])
+        ``BC.WfVariance, ``BC.Value.InFnVars ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,

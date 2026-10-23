@@ -15,7 +15,7 @@ Basic facts about `LftCtx.substDead` and its homomorphic extension to types
 
 namespace BorrowCheck.BC
 
-/-! ### Lifetime maps (moved from `OpenClose`, `LftMapTransport`, `Callable`) -/
+/-! ### Lifetime maps (moved from `OpenClose`, `LftMapTransport`) -/
 
 /-- Mapping the free part of a lifetime without bound part. -/
 @[simp] theorem LftVar.mapFree_ofOpt (g : Option Lifetime → Option Lifetime) (a : Option Lifetime) :
@@ -140,7 +140,7 @@ theorem Value.eq_fnPtr_of_mapOptLifetimes {g : Option Lifetime → Option Lifeti
   obtain ⟨C₀, τs₀, τ₀, hv, -⟩ := Value.mapOptLifetimes_eq_fnPtr h
   exact ⟨C₀, τs₀, τ₀, hv⟩
 
-/-! ### Local closure under lifetime maps (moved from `Callable`, `LftMapTransport`) -/
+/-! ### Local closure under lifetime maps (moved from `LftMapTransport`) -/
 
 /-- Mapping the free part of an optional lifetime keeps it locally closed. -/
 theorem LftVar.LC_mapFree (g : Option Lifetime → Option Lifetime) {A : List Nat} :
