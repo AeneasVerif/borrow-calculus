@@ -836,7 +836,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 have hht := HasType.expandFn hD s c (hweak k hk) (hgv k hk)
                   (hh trivial k hk hk₀)
                 unfold HasType at hht ⊢
-                simpa only [List.getElem_map] using BC.Subtype.transRule hht hsub
+                simpa only [List.getElem_map] using BC.SubtypeM.transRule hht hsub
       | bot ow τ =>
           cases ow with
           | none =>
@@ -1310,7 +1310,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
           hn k hk₀ Γ₀ ∅
         have hfC := BC.TypeDecl.fieldTypes_getElem_closed hD hd hτc.2 k hk₀
         simpa only [List.getElem_map] using SharedSubtypeVT.trans hD hwk hih
-          ((hfsub _).toSharedRec hD (hτe hfw hfC) (BC.Value.ClosedIn.expandFn s c hfC))
+          ((hfsub _).toSharedRec)
   | cons hv ht hlenτ hc hwN1 hlen hin ih =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht

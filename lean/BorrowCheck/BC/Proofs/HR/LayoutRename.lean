@@ -400,9 +400,9 @@ theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁ hc₁
     (Value.LC_mapOptLifetimes _ τ₁ hc₁))).mp hw₁
   exact .transRule ((he₀.subtypeRecCS hD Δ Γ' ∅ hc₀ (by lcv_close) hw₀ hw₀' hcs₀
-      (Value.WellFormedCS.mapOpt _ _ hcs₀)).1.toSharedRec hD hw₀)
+      (Value.WellFormedCS.mapOpt _ _ hcs₀)).1.toSharedRec)
     (.transRule hs ((he₁.subtypeRecCS hD Δ Γ' ∅ hc₁ (by lcv_close) hw₁ hw₁' hcs₁
-      (Value.WellFormedCS.mapOpt _ _ hcs₁)).2.toSharedRec hD hw₁'))
+      (Value.WellFormedCS.mapOpt _ _ hcs₁)).2.toSharedRec))
 
 /-- Forgettability, transported along `lftDecl F`. -/
 theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}

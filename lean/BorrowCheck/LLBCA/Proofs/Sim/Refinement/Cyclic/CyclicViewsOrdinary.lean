@@ -353,7 +353,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       have hlw : (latestFuture f ts').WellFormedL D Δ.toBC :=
         BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1.toL
           (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2.2.2 _x _hx).toL)
-      have hxs := hx.toSharedRec hD hlw
+      have hxs := hx.toSharedRec
       cases res with
       | false =>
           cases vis with
@@ -366,29 +366,32 @@ theorem CyclicRepr.toBC_sharedSubtype
       | true =>
           have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
           simp only [Value.toBC]
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hv.2.2.2.2.2.2.2.2.2.1 hc hxs
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hv.2.2.2.2.2.2.2.2.2.1
+              hc.of_empty_alpha hxs
   | resBorrow res ℓ a₀ α p ts b₀ β f₀ f =>
       obtain ⟨ts', rfl, σs, hviews, xs, -, hx⟩ := h.invert
       have hlw : (latestFuture p ts').WellFormedL D Δ.toBC :=
         BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2 _x _hx).toL)
-      have hl := BC.SharedSubtype.transRule (hx.toSharedRec hD hlw)
+      have hl := BC.SubtypeM.transRule (hx.toSharedRec)
         (latestFuture_sharedSubtype (τ := p) (.refl rfl) hviews)
       cases res with
       | false =>
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hv.2.2.2.2.2.2.2.2.1 hl
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hv.2.2.2.2.2.2.2.2.1 hl.of_empty_alpha
       | true =>
           simp only [Value.toBC]
-          exact .resBorrow (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
+          exact .resBorrow (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl)
+              hl.of_empty_alpha (.refl rfl)
             hv.2.2.2.2.2.2.2.2.1
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
-      have hp' := hp.toSharedRec hD hw.2.2.2.2.2.2.1.toL
+      have hp' := hp.toSharedRec
       have hlw : (latestFuture p' ts').WellFormedL D Δ.toBC :=
         BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2 _x _hx).toL)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hv.2.2.2.2.2.1
-        (.transRule (hx.toSharedRec hD hlw) (latestFuture_sharedSubtype hp' hviews))
+        (.transRule (hx.toSharedRec).of_empty_alpha (latestFuture_sharedSubtype hp'
+            hviews).of_empty_alpha)
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
       rcases hf with rfl | hf
@@ -398,18 +401,17 @@ theorem CyclicRepr.toBC_sharedSubtype
           .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             (BC.Value.WellFormed.resLoan_iff.mp hv.2.1).2.2.1 (.refl rfl) hf.of_empty_alpha
         simp only [Value.toBC]
-        exact hsub.toSharedRec hD hw.2.1.toL
+        exact hsub.toSharedRec
   | activatedResBorrow α p β f v =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       have hsub : BC.Subtype D Δ.toBC Γ Α (.resBorrow α p' β f) (.resBorrow α p β f) :=
         .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp.of_empty_alpha (.refl rfl)
           (BC.Value.WellFormed.resBorrow_iff.mp hv.1).2.2.1
       simp only [Value.toBC]
-      exact hsub.toSharedRec hD hw.1.toL
+      exact hsub.toSharedRec
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
-      have hxs := hx.toSharedRec hD
-        (BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).toL))
+      have hxs := hx.toSharedRec
       cases vis with
       | false =>
           simp only [Value.toBC]
@@ -425,8 +427,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       exact .refl rfl
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨τs', rfl, xs, -, hx⟩ := h.invert
-      have hxs := hx.toSharedRec hD
-        (BC.Value.WellFormedL.latestFuture hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL))
+      have hxs := hx.toSharedRec
       cases vis with
       | false =>
           simp only [Value.toBC]
@@ -449,8 +450,7 @@ theorem CyclicRepr.toBC_sharedSubtype
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       simp only [Value.toBC]
-      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) (hx.toSharedRec hD
-        (BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).toL)))
+      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) (hx.toSharedRec)
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -463,7 +463,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hv.2.2.2.2 hc
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hv.2.2.2.2 hc.of_empty_alpha
   | fakeMutLoan α c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -484,14 +484,14 @@ theorem CyclicRepr.toBC_sharedSubtype
           cases vis' with
           | false =>
               simp only [Value.toBC]
-              exact .shrLoanRight rfl rfl hc
+              exact .shrLoanRight rfl rfl hc.of_empty_alpha
           | true =>
               simp only [Value.toBC]
-              exact .shrLoan rfl rfl hc
+              exact BC.SubtypeM.shrLoan_shared hc
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨τ'_f, τ's, rfl, hf, σs, hviews, xs, -, hx⟩ := h.invert
-      have hl := BC.SharedSubtype.transRule
-        (hx.toSharedRec hD (BC.Value.WellFormedL.latestFuture hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL)))
+      have hl := BC.SubtypeM.transRule
+        (hx.toSharedRec)
         (latestFuture_sharedSubtype hf hviews)
       cases vis with
       | false =>
@@ -567,8 +567,8 @@ theorem CyclicRepr.toBC_sharedSubtype
                   have hi₀ : i < cs.length := by omega
                   have hcw := (Values.WellFormed.get hcs i hi₀).toBC
                   simpa only [List.getElem_map] using
-                    BC.SharedSubtype.transRule (hsubfields i hi' hi₀)
-                      ((htyped trivial i hi₀ (by omega)).toSharedRec hD hcw)
+                    BC.SubtypeM.transRule (hsubfields i hi' hi₀)
+                      ((htyped trivial i hi₀ (by omega)).toSharedRec)
 termination_by sizeOf v
 decreasing_by
   all_goals

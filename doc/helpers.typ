@@ -230,6 +230,15 @@
 #let jssubtype(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 ssubtype #t2$
 #let jsequiv(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 stequiv #t2$
 
+/// Subtyping modes
+#let mregular = kw("regular")
+#let mshared = kw("shared")
+
+/// Mode-carrying subtyping: 𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'
+#let jmsubtype(dctx, delta, g, alpha, m, a, b) = $#dctx, #delta, #g, #alpha, #m tack.r #a <= #b$
+/// Mode-carrying type equivalence: 𝒟, Δ, Γ, m ⊢ τ ≡ τ'
+#let jmequiv(dctx, delta, g, m, a, b) = $#dctx, #delta, #g, #m tack.r #a tequiv #b$
+
 // ── Declarations and variance ───────────────────────────────────────────────
 
 /// Declaration-context lookup: 𝒟[T]. *Partial*: 𝒟[T] = T_d states that T is
@@ -251,6 +260,9 @@
 
 /// Variance-indexed shared subtyping: shared_subtype(𝒟, Δ, Γ, variance, τ, τ')
 #let vssubtype(dctx, delta, gamma, v, t1, t2) = $#box[#raw("shared_subtype")$(#dctx, #delta, #gamma, #v, #t1, #t2)$]$
+
+/// Mode-carrying variance-indexed subtyping: subtype(𝒟, Δ, Γ, m, variance, τ, τ')
+#let vmsubtype(dctx, delta, gamma, m, v, t1, t2) = $#box[#raw("subtype")$(#dctx, #delta, #gamma, #m, #v, #t1, #t2)$]$
 
 /// Variance-indexed lifetime comparison: lifetime_comp(Γ, variance, α?, β?)
 #let vlftcomp(gamma, v, a, b) = $#box[#raw("lifetime_comp")$(#gamma, #v, #a, #b)$]$
@@ -1144,3 +1156,9 @@
   {#lparams [i] |-> #ls [i], #tparams [j] |-> #ts [j]}$
 #let plCtorSubst(td, ls, ts) = signatureSubst(
   dfield(td, "lifetimes"), dfield(td, "typeVars"), ls, ts)
+
+// Link to an example of `BC/00-examples.typ`; plain text in documents without the examples
+// (e.g. `BC-rules.typ`).
+#let exlink(lbl, body) = context {
+  if query(lbl).len() > 0 { link(lbl, body) } else { body }
+}

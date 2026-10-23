@@ -195,15 +195,16 @@ its target's clause supplies `LftDead Γ α`, and `hkill` turns that into
 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a subtyping.** -/
-theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {μ τ : Value} (h : Subtype D Δ Γ Α μ τ) :
+theorem SubtypeM.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {m : SubtypeMode}
+    {μ τ : Value} (h : SubtypeM D Δ Γ Α m μ τ) :
     (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
-  refine Subtype.recSub (t := h)
-    (motive_1 := fun Γ₀ _ μ τ _ =>
+  refine SubtypeM.recAll (t := h)
+    (motive_1 := fun Γ₀ _ _ μ τ _ =>
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowRight
@@ -211,6 +212,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
@@ -257,13 +259,13 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/
-  case mutBorrow | box | adt | cons | consAdt | adtStruct | bot =>
+  case mutBorrow | box | adt | cons | consAdt | adtStruct | bot | sharedBot =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *
   case shrBorrow =>
       intros
-      rename_i he₀ he₁ hlft _ _ hc
+      rename_i he₀ he₁ hlft _ _ _ hc
       subst he₀; subst he₁
       simp only [Value.CopyableD] at hc ⊢
       obtain ⟨b, hb, hnd⟩ := hc
@@ -327,7 +329,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       subst he₀; subst he₁
       exact ih hkill hc.2
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
       intros
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
@@ -336,118 +338,23 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   | fVar | fBox | fTuple | fLit | fMutBorrow
   | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
-
-set_option maxHeartbeats 1000000 in
-/-- **Relaxed copyability is preserved by going down a *shared* subtyping.**
-
-The mirror of `Subtype.copyableD` for `SharedSubtype`. Primitive shared
-transitivity composes the two backward induction hypotheses.
-
-`SharedSubtype-MutableLoan-Dead-Left` is the rule the `mutLoan` clause of
-`Value.CopyableD` was relaxed for: it supplies the `LftDead Γ α` the clause
-asks for, and its premise supplies the rest. `SharedSubtype-SharedBorrow-Dead-
-Right` is vacuous because the target's clause forbids a dead lifetime, and every
-rule whose target is a mutable borrow, a box, an ADT, a folded constructor
-application or a bottom is vacuous because those heads are not
-relaxed-copyable. -/
-theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
-    {μ τ : Value} (h : SharedSubtype D Δ Γ μ τ) :
-    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
-    τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
-  refine SharedSubtype.recShared (t := h)
-    (motive_1 := fun Γ₀ μ τ _ =>
-      (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
-      τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
-    (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowRight
-    ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutLoanDeadLeft ?shrLoanLeft
-    ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
-    ?covariant ?contravariant ?invariant
-  case literalValue => intros; subst_vars; trivial
-  case symbolicElim => intros; subst_vars; trivial
-  case symbolicSubtype => intros; subst_vars; trivial
-  case ifThenElse =>
-      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hkill hc
-      subst he₀; subst he₁
-      exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
-  case resLoan =>
+  case sharedResLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
       rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
       subst hb
       exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hβ⟩, ihf hkill hcf⟩
-  case resBorrow | resBorrowActivate | resBorrowRight =>
-      intros
-      subst_vars
-      simp only [Value.CopyableD] at *
-  case resLoanActivate =>
+  case sharedResLoanActivate =>
       intros; rename_i he₀ he₁ _ _ _ _ hc
       subst he₀; subst he₁
       exact hc
-  case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _ _ _ _ hc
-      subst he₀; subst he₁
-      exact hc
-  case refl =>
-      intros
-      rename_i he₀ _ hc
-      subst he₀
-      exact hc
-  case transRule =>
-      intros
-      rename_i ih₀ ih₁ hkill hc
-      exact ih₀ hkill (ih₁ hkill hc)
-  /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
-     constructor application or a bottom is vacuous: those heads are not
-     relaxed-copyable. -/
-  case mutBorrow | box | bot | adt | cons | consAdt
-  | adtStruct =>
-      intros
-      subst_vars
-      simp only [Value.CopyableD] at *
-  case shrBorrow =>
-      intros
-      rename_i he₀ he₁ hlft _ _ _ hc
-      subst he₀; subst he₁
-      simp only [Value.CopyableD] at hc ⊢
-      obtain ⟨b, hb, hnd⟩ := hc
-      rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
-      subst hb
-      exact ⟨_, LftVar.monadLift_eq_ofOpt _, fun hdead => hnd (.leDead hdead hlft)⟩
-  case mutLoan =>
-      intros
-      rename_i he₀ he₁ hlft _ ih hkill hc
-      subst he₀; subst he₁
-      obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
-      rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
-      subst hb
-      exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hlft⟩, ih hkill hcτ⟩
-  case shrLoan =>
-      intros
-      rename_i he₀ he₁ _ ih hkill hc
-      subst he₀; subst he₁
-      exact ⟨LftVar.closedIn_bind_free [] _, ih hkill hc.2⟩
-  case tuple =>
-      intros
-      rename_i he₀ he₁ hlen _ ih hkill hc
-      subst he₀; subst he₁
-      refine Values.CopyableD_of_get (fun i hi => ?_)
-      exact ih i hi hkill (Values.CopyableD_get hc i (by omega))
-  case mutLoanDeadLeft =>
-      intros
-      rename_i he₀ he₁ hdead _ ih hkill hc
-      subst he₀; subst he₁
-      exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, hdead⟩, ih hkill hc⟩
-  case shrLoanLeft =>
+  case sharedShrLoanLeft =>
       intros
       rename_i he₀ he₁ _ ih hkill hc
       subst he₀; subst he₁
       exact ⟨LftVar.closedIn_bind_free [] _, ih hkill hc⟩
-  case mutLoanRight =>
+  case sharedMutLoanRight =>
       /- The only rule whose premise sits at `Γ.kill α`; the target's clause
          supplies `LftDead Γ α`, and `hkill` turns that into `Γ.kill α = Γ`. -/
       intros
@@ -458,19 +365,22 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       subst hb
       rw [hkill _ hd] at ih
       exact ih hkill hcτ
-  case shrLoanRight =>
-      intros
-      rename_i he₀ he₁ _ ih hkill hc
-      subst he₀; subst he₁
-      exact ih hkill hc.2
-  case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ hv₁
-      intros
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₀
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
-      trivial
-  case covariant | contravariant | invariant =>
-      intros; trivial
+
+/-- **Relaxed copyability is preserved by going down a subtyping.** -/
+theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {μ τ : Value} (h : Subtype D Δ Γ Α μ τ) :
+    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
+    τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' :=
+  SubtypeM.copyableD h
+
+
+/-- **Relaxed copyability is preserved by going down a *shared* subtyping.** -/
+theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
+    {μ τ : Value} (h : SharedSubtype D Δ Γ μ τ) :
+    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
+    τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' :=
+  SubtypeM.copyableD h
+
 
 /-- **Copyability travels backwards along subtyping between frozen types.** -/
 theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}

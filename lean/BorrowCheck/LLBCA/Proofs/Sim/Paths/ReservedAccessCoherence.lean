@@ -57,7 +57,7 @@ theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f hlσ hs ha hα
   exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
-    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) hwp hs)
+    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) hwp hs.of_empty_alpha)
     (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -76,7 +76,8 @@ theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
   exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
-    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs
+    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp
+        hs.of_empty_alpha
       (.refl rfl))
     (.enterReservedLoan (α := some _) rfl (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
       (.inr (.inl rfl)) rfl rfl ha) hα
@@ -145,14 +146,15 @@ private theorem no_live_reserved_empty_future
       subst v
       rcases hs.resLoan_initial_cases (hs.wf_bwd hwf.declsWf htW
           ((hw.weak hwf.declsWf).resLoanView_CS hwf.declsWf hwp hc hm))
-          (BC.Value.WellFormed.resLoan_iff.mp htW).2.2.1 hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
+          (BC.Value.WellFormed.resLoan_iff.mp htW).2.2.1 hα hwf.declsWf with ⟨hd, hrest⟩ | ⟨hd,
+              hrest⟩
       · exact (hd.leDead hb).not_live hv.2.2.1
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
       subst v
-      exact ((hs.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
+      exact ((hs.live_reserved_mutLoan_dead (b := none) hα hwf.declsWf).leDead hl).not_live hv.1
   | resBorrow he ha hb hm hf _ hs =>
-      exact hs.resBorrow_not_live_resLoan (b := none) hα
+      exact hs.resBorrow_not_live_resLoan hwf.declsWf (b := none) hα
   | activatedResLoan he htarget hd hp _ hc hi =>
       injection htarget with hα'
       rw [BC.LftVar.some_free_eq_monadLift] at hα'
@@ -198,10 +200,10 @@ private theorem no_live_reserved_empty_future
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf hw.2.2.2.1.toL
+      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
-        .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
-      have hchildTarget := BC.SharedSubtype.transRule (htyped.toSharedRec hwf.declsWf hchild.toBC)
+        .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) hs
+      have hchildTarget := BC.SubtypeM.transRule (htyped.toSharedRec)
         (.transRule hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget

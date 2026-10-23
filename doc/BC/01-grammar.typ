@@ -31,21 +31,31 @@ $
   s "symbolic identifier (distinct from program variables, used for drop flags)"
 $
 
+#info[
 ⚠ *Convention:* function pointers can locally bind lifetimes, meaning we need
-to handle both free lifetimes and bound lifetimes. In the grammar above,
-$alpha$ and $beta$ designate _lifetime variables_, that can be either free or bound,
-while $alpha^?$ and $beta^?$ designate optional lifetime variables.
+to handle both free lifetimes and bound lifetimes.
 A bound lifetime is a pair #lbound($d$, $i$), where $d$ is a de Bruijn index
 identifying the binder group (the #kw("for") group) and $i$ identifies the
-lifetime index in this group. Except in the grammar above and in the syntax for
+lifetime index in this group.
+As bound variables can be annoying to manipulate, we adopt the following convention.
+
+We only implicitly use bound variables in the grammar, that is the grammar for
+types (and values) above and the syntax for
 function pointer creation (where the lifetime arguments $#ov($alpha$)$ can refer to
-lifetimes bound by the #kw("for")), the notation $alpha$ (and $beta$, etc.)
-designates a _free_ lifetime and the notation $alpha^?$ (and $beta^?$, etc.) an
-optional _free_ lifetime: they can not designate bound lifetimes. Bound lifetimes
-are written explicitly #lbound($d$, $i$) (or $ell^?$, when an optional lifetime may
-be bound, see @sec-bound-lifetimes); in the definitions we fully formalize in this
-document, we always open (then eventually close) binders
-whenever we need to dive into a function pointer for that purpose.
+lifetimes bound by the #kw("for")), where $alpha$ and $beta$ designate _lifetime variables_,
+that can be either free or bound.
+
+In all the other places, we use notation $alpha$ (and $beta$, etc.) to
+designate a _free_ lifetime, and
+bound lifetimes are written explicitly #lbound($d$, $i$) (or $ell^?$, when an optional lifetime may
+be bound, see @sec-bound-lifetimes).
+
+In the definitions that we fully formalize in this
+document, for the purpose of always manipulating free lifetimes, we systematically open (then eventually
+close) binders whenever we need to dive into a function pointer, including in situations
+where it would be simpler or more natural to not open binders (this is for instance the case of
+the compatibility relation).
+]
 
 #info[The same symbolic id $s$ can be used at the same time for literals of
 different types (e.g., #tbool and #tu32): we consider that symbolic ids used for

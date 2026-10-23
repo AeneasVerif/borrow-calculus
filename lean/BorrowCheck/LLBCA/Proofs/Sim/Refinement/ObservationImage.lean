@@ -129,36 +129,36 @@ theorem SharedSubtype.preserves_promiseField
     PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w) := by
   classical
   apply SharedSubtype.recShared (t := h)
-    (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
+    (motive_1 := fun Γ _ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-      intro Γ Γ_fb Γ' Γ''' v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw
+      intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv hw
       intros
       obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hw
       exact promiseFieldBelow_none (by simp only [promiseField])
   case literalValue =>
-      intro Γ v₀ v₁ lit hv hw
+      intro Γ _ v₀ v₁ lit hv hw
       exact promiseFieldBelow_none (by simp [hw, Literal.Val.toType, promiseField])
   case symbolicElim =>
-      intro Γ v₀ v₁ s τ_lit hv hw
+      intro Γ _ v₀ v₁ s τ_lit hv hw
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case symbolicSubtype =>
-      intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih
+      intro Γ _ v₀ v₁ s τ_lit τ'_lit hv hw hs ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case ifThenElse =>
-      intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁
+      intro Γ _ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
-  case resLoan =>
-      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf
+  case sharedResLoan =>
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
         simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hd₀] using ihf
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case resBorrow =>
-      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf
+      intro Γ _ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -167,21 +167,21 @@ theorem SharedSubtype.preserves_promiseField
         simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd, Option.some.injEq] at hq
         subst hq
         exact ⟨f, by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd₀], hf⟩
-  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight =>
+  case sharedResLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight | resLoanActivate =>
       intros
       subst_vars
       exact promiseFieldBelow_refl _
   case refl =>
-      intro Γ v w he
+      intro Γ _ v w he
       subst he
       exact promiseFieldBelow_refl _
   case transRule =>
-      intro Γ v u w h₀ h₁ ih₀ ih₁ r hr
+      intro Γ _ v u w h₀ h₁ ih₀ ih₁ r hr
       obtain ⟨q, hq, hrq⟩ := ih₁ r hr
       obtain ⟨p, hp, hqp⟩ := ih₀ q hq
       exact ⟨p, hp, .transRule hrq hqp⟩
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih
+      intro Γ _ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
@@ -191,58 +191,85 @@ theorem SharedSubtype.preserves_promiseField
         subst hq
         exact ⟨p, by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hdα], hp⟩
   case shrBorrow =>
-      intro Γ v w α β a b he₀ he₁ hl hs ih
+      intro Γ _ v w α β a b he₀ he₁ hl hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case mutLoan =>
-      intro Γ v w α β a b he₀ he₁ hl hs ih
+      intro Γ _ v w α β a b he₀ he₁ hl hs ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · have hdα := LftDead.leDead hd hl
         simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hdα] using ih
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case shrLoan =>
-      intro Γ v w α β a b he₀ he₁ hs ih
+      intro Γ _ v w α β a b he₀ he₁ _ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case box =>
-      intro Γ v w a b he₀ he₁ hs ih
+      intro Γ _ v w a b he₀ he₁ hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case tuple =>
-      intro Γ v w as bs he₀ he₁ hn hs ih
+      intro Γ _ v w as bs he₀ he₁ hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
-  case bot =>
-      intro Γ v w a b he₀ he₁ hs _
+  case sharedBot =>
+      intro Γ _ v w a b he₀ he₁ hs _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case mutLoanDeadLeft =>
-      intro Γ v w α a b he₀ he₁ hd hs ih
+      intro Γ _ v w α a b he₀ he₁ hd hs ih
       simpa only [he₀, he₁, promiseField, LftVar.toFree?_monadLift, if_pos hd] using ih
-  case shrLoanLeft =>
-      intro Γ v w α a b he₀ he₁ hs ih
+  case sharedShrLoanLeft =>
+      intro Γ _ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
-  case mutLoanRight =>
-      intro Γ v w α a b he₀ he₁ hs ih
+  case sharedMutLoanRight =>
+      intro Γ _ v w α a b he₀ he₁ hs ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α
       · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
       · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case shrLoanRight =>
-      intro Γ v w α a b he₀ he₁ hs ih
+      intro Γ _ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih
+      intro Γ _ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case cons =>
-      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih
+      intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case adtStruct =>
-      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
-
+  case shrLoanSubsumed =>
+      intro Γ _ v w α _ a b he₀ he₁ hs _ _ ih
+      simpa only [he₀, he₁, promiseField] using ih
+  case shrLoanDeadLeft =>
+      intro Γ _ v w α a b he₀ he₁ _ hs ih
+      simpa only [he₀, he₁, promiseField] using ih
+  case mutLoanSame =>
+      intro Γ _ v w α a b he₀ he₁ hs ih
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
+  case mutLoanRight =>
+      intro Γ _ v w α a b he₀ he₁ hs _ ih
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
+  case bot =>
+      intro Γ _ v w a b he₀ he₁ _ hs _
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case resLoan =>
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc _ ihf
+      subst hv; subst hw
+      by_cases hd : LftDead Γ β'
+      · have hd₀ := LftDead.leDead hd hb
+        simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hd₀] using ihf
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
 /-- Shared subtyping between live mutable borrows is contravariant in the
     promise. -/
 theorem SharedSubtype.mutBorrow_promise
@@ -441,18 +468,18 @@ theorem Value.preparationChild_image
       | true =>
           have hi : BC.SharedSubtype D Δ.toBC Γ child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
-          have hc := BC.SharedSubtype.transRule hi
+          have hc := BC.SubtypeM.transRule hi
             (by simpa only [Value.toBC] using hs)
           refine ⟨hc, ?_⟩
           intro η hη
           simp only [Value.alphaAt, ↓reduceIte] at hη
           simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
-          exact .shrLoanLeft rfl rfl hη
+          exact .sharedShrLoanLeft rfl rfl rfl hη
   case h_2 =>
       cases hr
       simp only [Value.toBC] at hs
       have hd := obs_dead (BC.LftVar.toFree?_monadLift _) (hs.observation_source ho hl)
-      have hc := BC.SharedSubtype.transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
+      have hc := BC.SubtypeM.transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) hs
       refine ⟨hc, ?_⟩
       intro η hη
       simp only [Value.cyclicSnapshot, Value.toBC]

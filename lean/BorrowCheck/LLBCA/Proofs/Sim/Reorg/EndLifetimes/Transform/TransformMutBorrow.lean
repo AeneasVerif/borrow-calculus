@@ -132,7 +132,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
        filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl) htargetWf.2.2.2.2
+        BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl) htargetWf.2.2.2.2
           h.subtypeBack.of_empty_alpha
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
     placeEval := ?_

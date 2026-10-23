@@ -673,7 +673,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
               simp only [Value.StructMoveable]
-              refine ⟨?_, ρ, BC.Subtype.transRule
+              refine ⟨?_, ρ, BC.SubtypeM.transRule
                 (subtypeSequence.baseToLatest hwf.2.2.1) hsubρ, hmvρ⟩
               rcases hβ with hnone | hdead
               · exact hnone
@@ -688,7 +688,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv; subst hτ
             simp only [Value.StructMoveable]
             exact ⟨lft_eq_none_of_dead (hwf.1 rfl) hal.1,
-              τ, BC.Subtype.transRule (subtypeSequence.baseToLatest hwf.2.2.1) hsub, hmv⟩
+              τ, BC.SubtypeM.transRule (subtypeSequence.baseToLatest hwf.2.2.1) hsub, hmv⟩
         case var =>
             intros
             rename_i hv hτ
@@ -839,7 +839,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hstfcons : BC.SubtypeTF D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) τ :=
               BC.Subtype.toTransFreeRec hD hconsWF hconsC hτlc
-                (BC.Subtype.transRule hfold (by rwa [coeLft_eq_map] at hsub))
+                (BC.SubtypeM.transRule hfold (by rwa [coeLft_eq_map] at hsub))
             simp only [Value.StructMoveable]
             intro w hw
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw

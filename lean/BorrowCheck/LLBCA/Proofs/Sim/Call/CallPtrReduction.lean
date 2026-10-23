@@ -256,7 +256,7 @@ theorem envWrite_exists {Ω Ω' : BC.Env} {π : BC.Path} {a : BC.Value} (b : BC.
       exact ⟨_, .base hl h' rfl⟩
 
 /-- Writing related values at the same path gives related values. -/
-theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+theorem write_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {a b : BC.Value}
     (hab : ∀ Α, BC.Subtype D Δ Γ Α a b) :
     ∀ {v o o' : BC.Value} {P : BC.PathElems}, BC.Write v P a o → BC.Write v P b o' →
@@ -351,7 +351,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
             subst hα hτ hPi ho'
             intro hwo Α
             have hwi := (BC.Value.WellFormed.shrBorrow_iff.mp hwo).1
-            exact .shrBorrow rfl rfl (.refl rfl) ((ih hab hinner' hwi ∅).toSharedRec hD hwi.toL)
+            exact .shrBorrow rfl rfl (.refl rfl) ((ih hab hinner' hwi ∅).toSharedRec)
       | base hp' _ =>
           subst hp
           cases hp'
@@ -483,7 +483,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
 
 /-- Writing related values at the same environment path gives related
     environments. -/
-theorem envWrite_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+theorem envWrite_subtype_congr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {a b : BC.Value} {E Ω₁ Ω₂ : BC.Env} {π : BC.Path}
     (hab : ∀ Α, BC.Subtype D Δ Γ Α a b)
     (h₁ : BC.EnvWrite E π a Ω₁) (h₂ : BC.EnvWrite E π b Ω₂)
@@ -504,7 +504,7 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyV
                 apply hw (x, o)
                 simp only [BC.Env.update, hg]
                 exact List.mem_set (List.getElem?_eq_some_iff.mp hg).1 _
-              have hsub := write_subtype_congr hD hab hw₁ hw₂ hwo ∅
+              have hsub := write_subtype_congr hab hw₁ hw₂ hwo ∅
               simp only [BC.EnvSubtype, BC.Env.update, hg]
               have hlt : π.pos < E.bindings.length := (List.getElem?_eq_some_iff.mp hg).1
               apply List.forall₂_iff_get.mpr

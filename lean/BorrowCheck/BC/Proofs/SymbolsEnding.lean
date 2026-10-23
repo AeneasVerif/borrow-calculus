@@ -136,23 +136,24 @@ inductive Value.BotUnderLoans (y : Value) : Value → Prop
 
 /-- A subtyping into a bottom `⊥ y` under loans either goes through `Subtype-Bot`, which
     asks `y` to be `well_formed`, or starts from such a bottom. -/
-theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ y : Value} (h : Subtype D Δ Γ Α v₀ v₁) (hy : Value.BotUnderLoans y v₁) :
+theorem SubtypeM.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {m : SubtypeMode} {v₀ v₁ y : Value} (h : SubtypeM D Δ Γ Α m v₀ v₁)
+    (hy : Value.BotUnderLoans y v₁) :
     y.WellFormed D Δ ∨ Value.BotUnderLoans y v₀ :=
   match h with
   | .refl he => by
       subst he
       exact .inr hy
   | .transRule h₁ h₂ => by
-      rcases Subtype.botUnderLoans h₂ hy with hw | hb
+      rcases SubtypeM.botUnderLoans h₂ hy with hw | hb
       · exact .inl hw
-      · exact Subtype.botUnderLoans h₁ hb
+      · exact SubtypeM.botUnderLoans h₁ hb
   | .bot _ hv₁ _ _ hwf => by
       subst hv₁
       cases hy with
       | bot => exact .inl hwf
   | .mutLoan hv₀ hv₁ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | mutLoan hσ =>
@@ -160,7 +161,7 @@ theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
           · exact .inl hw
           · exact .inr (.mutLoan hb)
   | .shrLoan hv₀ hv₁ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | shrLoan hσ =>
@@ -168,7 +169,7 @@ theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
           · exact .inl hw
           · exact .inr (.shrLoan hb)
   | .resLoan hv₀ hv₁ _ _ _ _ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | resLoan hσ =>
@@ -184,35 +185,35 @@ theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
       cases hy with
       | resLoan hσ => exact .inr (.mutLoan hσ)
   | .shrLoanSubsumed hv₀ hv₁ _ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       rcases ih hy with hw | hb
       · exact .inl hw
       · exact .inr (.shrLoan hb)
   | .mutLoanDeadLeft hv₀ hv₁ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       rcases ih hy with hw | hb
       · exact .inl hw
       · exact .inr (.mutLoan hb)
   | .shrLoanDeadLeft hv₀ hv₁ _ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       rcases ih hy with hw | hb
       · exact .inl hw
       · exact .inr (.shrLoan hb)
   | .mutLoanRight hv₀ hv₁ hs _ => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | mutLoan hσ => exact ih hσ
   | .mutLoanSame hv₀ hv₁ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | mutLoan hσ => exact ih hσ
   | .shrLoanRight hv₀ hv₁ hs => by
-      have ih := fun hy' => Subtype.botUnderLoans (y := y) hs hy'
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
       subst hv₀ hv₁
       cases hy with
       | shrLoan hσ => exact ih hσ
@@ -223,12 +224,46 @@ theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
   | .ifThenElse _ hv₁ .. => by
       subst hv₁
       cases hy
+  | .sharedBot _ _ hv₁ _ hwf => by
+      subst hv₁
+      cases hy with
+      | bot => exact .inl hwf
+  | .sharedShrLoanLeft _ hv₀ hv₁ hs => by
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
+      subst hv₀ hv₁
+      rcases ih hy with hw | hb
+      · exact .inl hw
+      · exact .inr (.shrLoan hb)
+  | .sharedMutLoanRight _ hv₀ hv₁ hs => by
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
+      subst hv₀ hv₁
+      cases hy with
+      | mutLoan hσ => exact ih hσ
+  | .sharedResLoan _ hv₀ hv₁ _ _ _ _ _ hs => by
+      have ih := fun hy' => SubtypeM.botUnderLoans (y := y) hs hy'
+      subst hv₀ hv₁
+      cases hy with
+      | resLoan hσ =>
+          rcases ih hσ with hw | hb
+          · exact .inl hw
+          · exact .inr (.resLoan hb)
+  | .sharedResLoanActivate _ hv₀ hv₁ .. => by
+      subst hv₀ hv₁
+      cases hy with
+      | mutLoan hσ => exact .inr (.resLoan hσ)
   | .fnPtr _ _ _ _ _ _ hr .. => by
       cases hy with
       | bot => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
       | mutLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
       | shrLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
       | resLoan => simp only [Value.replaceDead, Value.mapOptLifetimes, reduceCtorEq] at hr
+
+/-- A subtyping into a bottom `⊥ y` under loans either goes through `Subtype-Bot`, which
+    asks `y` to be `well_formed`, or starts from such a bottom. -/
+theorem Subtype.botUnderLoans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ y : Value} (h : Subtype D Δ Γ Α v₀ v₁) (hy : Value.BotUnderLoans y v₁) :
+    y.WellFormed D Δ ∨ Value.BotUnderLoans y v₀ :=
+  SubtypeM.botUnderLoans h hy
 
 theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)

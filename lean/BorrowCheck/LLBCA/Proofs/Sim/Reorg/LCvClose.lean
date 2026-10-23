@@ -10,8 +10,7 @@ public meta section
 
 A copy of `BorrowCheck.Tactics.LCv` whose only change is that the validity facts are read
 through `Value.AllValidLifetimes.toLCv` with its now explicit value argument (the upstream
-tactic still calls it with the proof only, so it never uses validity facts; REQUEST filed in
-`reports/par-D-journal.md`). The upstream syntax `lcv_close` is extended with a macro trying
+tactic still calls it with the proof only, so it never uses validity facts). The upstream syntax `lcv_close` is extended with a macro trying
 this version first, so the auto-params `(hl : τ.LCv [] := by lcv_close)` of the upstream
 lemmas are discharged from validity facts in the files importing this one. To be deleted once
 the upstream tactic is fixed.

@@ -83,7 +83,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             /- `subtypeBack` is pinned at `∅`, which is where BC's `Subtype-ReservedLoan`
                subtypes the contents. -/
             simpa only [ReservedShell.wrap, Value.toBC] using
-              BC.Subtype.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+              BC.SubtypeM.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
                 hs.2.2.2.2.2.2.2.2.2.1 h.subtypeBack.of_empty_alpha (.refl rfl)
     | cyclicLoan vis =>
         cases vis with

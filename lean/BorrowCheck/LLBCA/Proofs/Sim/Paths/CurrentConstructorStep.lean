@@ -22,7 +22,7 @@ theorem CurrentConstructorStep.sharedSubtype
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
   have hleaf := ha.wellFormedWF hw
   obtain ⟨hb, ht, hvalid⟩ :=
-    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+    SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
       (Γ := Γ) hD hT hc hleaf
   exact (ha.write_shared_refinement hb (hvalid Γ) hwrite hl hw).1
 
@@ -35,7 +35,7 @@ theorem CurrentConstructorStep.initial_support
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
   have hleaf := ha.wellFormedWF hw
   obtain ⟨hb, ht, hvalid⟩ :=
-    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+    SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
       (Γ := Γ) hD hT hc hleaf
   exact ha.write_initial_support hwrite hvalid
     (fun Ξ h => h.constructor hD hT hc hleaf.toL)

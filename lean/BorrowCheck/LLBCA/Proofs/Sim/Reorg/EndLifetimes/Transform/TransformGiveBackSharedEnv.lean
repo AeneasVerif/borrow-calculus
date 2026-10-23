@@ -99,7 +99,7 @@ private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
       h₀₁.sharedBorrowOrigin hread₁
     exact ⟨π₀, α, τ₀', hread₀,
       .trans hγβ hβα,
-      BC.SharedSubtype.transRule hτ₀₁ hτ₁₂⟩
+      BC.SubtypeM.transRule hτ₀₁ hτ₁₂⟩
   cyclicMutBorrowTarget := by
     intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π₁, β₁, τ₁_p_0, τ₁_p, τ₁_c_0, τ₁_c, v₁_c, hread₁, ht₀₁⟩ :=

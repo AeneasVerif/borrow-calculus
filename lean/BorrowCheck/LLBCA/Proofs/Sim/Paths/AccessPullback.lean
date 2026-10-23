@@ -79,37 +79,37 @@ theorem SharedSubtype.preserves_accessFields
     ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w) := by
   classical
   apply SharedSubtype.recShared (t := h)
-    (motive_1 := fun Γ v w _ =>
+    (motive_1 := fun Γ _ v w _ =>
       ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case literalValue =>
-      intro Γ v₀ v₁ lit hv hw kind
+      intro Γ _ v₀ v₁ lit hv hw kind
       exact accessFieldsBelow_none (by simp [hw, Literal.Val.toType, accessFields])
   case symbolicElim =>
-      intro Γ v₀ v₁ s τ_lit hv hw kind
+      intro Γ _ v₀ v₁ s τ_lit hv hw kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case fnPtr =>
-      intro Γ Γ_fb Γ' Γ''' v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw hlen hfresh hCl' hΓ'
+      intro Γ Γ_fb Γ' Γ''' _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs _ _ _ hγ hΓ_fb hv hw hlen hfresh hCl' hΓ'
         hδ hΓ''' hιlen hιlive hCl hsat hins hout ihins ihout kind
       subst hΓ_fb
       unfold BC.Value.replaceDead at hv hw
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hw
       exact accessFieldsBelow_none (by simp only [accessFields])
   case symbolicSubtype =>
-      intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
+      intro Γ _ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case ifThenElse =>
-      intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁ kind
+      intro Γ _ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁ kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
-  case resLoan =>
-      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf kind
+  case sharedResLoan =>
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc ihf kind
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
         simpa only [accessFields, if_pos hd, if_pos hd₀, LftVar.toFree?_monadLift] using ihf kind
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
   case resBorrow =>
-      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf kind
+      intro Γ _ v w α α' β β' p p' f f' hv hw ha hb hp hf _ ih ihf kind
       subst hv; subst hw
       by_cases hk : kind = 2
       · subst kind
@@ -117,21 +117,21 @@ theorem SharedSubtype.preserves_accessFields
         · exact accessFieldsBelow_none (by simp only [accessFields, ↓reduceIte, if_pos hd, LftVar.toFree?_monadLift])
         · have hd₀ : ¬ LftDead Γ β := fun h => hd (LftDead.leDead h hb)
           simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hd₀, LftVar.toFree?_monadLift] using
-            accessFieldsBelow_some hb (.cons hp .nil)
+            accessFieldsBelow_some hb (.cons (hp.shared_change_alpha ∅) .nil)
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk, LftVar.toFree?_monadLift])
-  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight =>
+  case sharedResLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight | resLoanActivate =>
       intros
       subst_vars
       exact accessFieldsBelow_refl _
   case refl =>
-      intro Γ v w he kind
+      intro Γ _ v w he kind
       subst he
       exact accessFieldsBelow_refl _
   case transRule =>
-      intro Γ v u w h₀ h₁ ih₀ ih₁ kind
+      intro Γ _ v u w h₀ h₁ ih₀ ih₁ kind
       exact accessFieldsBelow_trans (ih₀ kind) (ih₁ kind)
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih kind
+      intro Γ _ v w α β p p' a b he₀ he₁ hl hp _ hs ihp ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 2
       · subst kind
@@ -139,10 +139,10 @@ theorem SharedSubtype.preserves_accessFields
         · exact accessFieldsBelow_none (by simp only [accessFields, ↓reduceIte, if_pos hd, LftVar.toFree?_monadLift])
         · have hdα : ¬ LftDead Γ α := fun h => hd (LftDead.leDead h hl)
           simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hdα, LftVar.toFree?_monadLift] using
-            accessFieldsBelow_some hl (List.Forall₂.cons hs .nil)
+            accessFieldsBelow_some hl (List.Forall₂.cons (hs.shared_change_alpha ∅) .nil)
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk, LftVar.toFree?_monadLift])
   case shrBorrow =>
-      intro Γ v w α β a b he₀ he₁ hl hs ih kind
+      intro Γ _ v w α β a b he₀ he₁ hl hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 3
       · subst kind
@@ -153,65 +153,92 @@ theorem SharedSubtype.preserves_accessFields
             accessFieldsBelow_some hl (List.Forall₂.cons hs .nil)
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk, LftVar.toFree?_monadLift])
   case mutLoan =>
-      intro Γ v w α β a b he₀ he₁ hl hs ih kind
+      intro Γ _ v w α β a b he₀ he₁ hl hs ih kind
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · have hdα := LftDead.leDead hd hl
         simpa only [accessFields, if_pos hd, if_pos hdα, LftVar.toFree?_monadLift] using ih kind
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
   case shrLoan =>
-      intro Γ v w α β a b he₀ he₁ hs ih kind
+      intro Γ _ v w α β a b he₀ he₁ _ hs ih kind
       simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
   case box =>
-      intro Γ v w a b he₀ he₁ hs ih kind
+      intro Γ _ v w a b he₀ he₁ hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 0
       · simpa only [accessFields, if_pos hk, LftVar.toFree?_monadLift] using
           accessFieldsBelow_some (α := none) (β := none) (LftLe.refl rfl)
-            (List.Forall₂.cons hs .nil)
+            (List.Forall₂.cons (hs.shared_change_alpha ∅) .nil)
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
   case tuple =>
-      intro Γ v w as bs he₀ he₁ hn hs ih kind
+      intro Γ _ v w as bs he₀ he₁ hn hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 1
       · simpa only [accessFields, if_pos hk, LftVar.toFree?_monadLift] using
           accessFieldsBelow_some (α := none) (β := none) (LftLe.refl rfl)
-            (SharedSubtype.list_of_get hn hs)
+            (SharedSubtype.list_of_get hn (fun k hk => (hs k hk).shared_change_alpha ∅))
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
-  case bot =>
-      intro Γ v w a b he₀ he₁ hs _ kind
+  case sharedBot =>
+      intro Γ _ v w a b he₀ he₁ hs _ kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case mutLoanDeadLeft =>
-      intro Γ v w α a b he₀ he₁ hd hs ih kind
+      intro Γ _ v w α a b he₀ he₁ hd hs ih kind
       simpa only [he₀, he₁, accessFields, if_pos hd, LftVar.toFree?_monadLift] using ih kind
-  case shrLoanLeft =>
-      intro Γ v w α a b he₀ he₁ hs ih kind
+  case sharedShrLoanLeft =>
+      intro Γ _ v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
-  case mutLoanRight =>
-      intro Γ v w α a b he₀ he₁ hs ih kind
+  case sharedMutLoanRight =>
+      intro Γ _ v w α a b he₀ he₁ hs ih kind
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α
       · simpa only [accessFields, if_pos hd, LftCtx.kill_eq_of_dead hd, LftVar.toFree?_monadLift] using ih kind
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
   case shrLoanRight =>
-      intro Γ v w α a b he₀ he₁ hs ih kind
+      intro Γ _ v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih kind
+      intro Γ _ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht _ _ ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case cons =>
-      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih kind
+      intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht _ hn hs ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case consAdt =>
-      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih kind
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht _ _ hn hf hlen hs ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case adtStruct =>
-      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih kind
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht _ _ _ hf hlen hs ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
-
+  case shrLoanSubsumed =>
+      intro Γ _ v w α _ a b he₀ he₁ hs _ _ ih kind
+      simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
+  case shrLoanDeadLeft =>
+      intro Γ _ v w α a b he₀ he₁ _ hs ih kind
+      simpa only [he₀, he₁, accessFields, LftVar.toFree?_monadLift] using ih kind
+  case mutLoanSame =>
+      intro Γ _ v w α a b he₀ he₁ hs ih kind
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [accessFields, if_pos hd, LftCtx.kill_eq_of_dead hd, LftVar.toFree?_monadLift] using ih kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
+  case mutLoanRight =>
+      intro Γ _ v w α a b he₀ he₁ hs _ ih kind
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [accessFields, if_pos hd, LftCtx.kill_eq_of_dead hd, LftVar.toFree?_monadLift] using ih kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
+  case bot =>
+      intro Γ _ v w a b he₀ he₁ _ hs _ kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case resLoan =>
+      intro Γ _ v w α α' β β' p p' c c' f f' hv hw ha hb hp _ hc hf ihc _ ihf kind
+      subst hv; subst hw
+      by_cases hd : LftDead Γ β'
+      · have hd₀ := LftDead.leDead hd hb
+        simpa only [accessFields, if_pos hd, if_pos hd₀, LftVar.toFree?_monadLift] using ihf kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd, LftVar.toFree?_monadLift])
 theorem SharedSubtype.mutLoan_dead_of_fields
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime}
     {source current : Value} {kind : Nat} {fields : List Value}
@@ -286,8 +313,8 @@ private theorem InitialAccess.mutBorrow
       (.deref :: Q) (.deref :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
   refine ⟨.mutBorrow (some α) promise e, leaf, .deref :: Pi,
-    .mutBorrow (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl) hwp hb,
-    .mutBorrow (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl) hwp hr,
+    .mutBorrow (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl) hwp hb.of_empty_alpha,
+    .mutBorrow (α := some α) (β := some α) rfl rfl (.refl rfl) (.refl rfl) hwp hr.of_empty_alpha,
     .derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha, hs,
     fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hl Γ' h.unfoldStep.2.2⟩), ?_, hw.mutBorrow hle hc hwp'⟩
   intro Γ' h
@@ -333,7 +360,7 @@ private theorem InitialAccess.shrLoan
     InitialAccess D Δ Γ (.shrLoan α σ) current Q Pi_current target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
   refine ⟨.shrLoan α e, leaf, .loan :: Pi,
-    .shrLoan rfl rfl hb, .shrLoan rfl rfl hr,
+    BC.SubtypeM.shrLoan_shared hb, BC.SubtypeM.shrLoan_shared hr,
     .enterSharedLoan rfl (by decide) rfl rfl ha, hs,
     fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hl Γ' h.unfoldStep.2⟩), ?_, hw.source_shrLoan⟩
   intro Γ' h
@@ -369,9 +396,11 @@ private theorem InitialAccess.resLoan_current
       (.resLoan α' p' current β' f') Q (.loan :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hbelow, habove, haccess, hleaf, hlife, hfrozen, hwrite⟩ := h
   refine ⟨.resLoan (some α) p e β f, leaf, .loan :: Pi,
-    .resLoan (α := some α) (α' := some α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hbelow
+    .resLoan (α := some α) (α' := some α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp
+        hbelow.of_empty_alpha
       (.refl rfl),
-    .resLoan (α := some α) (α' := some α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp habove
+    .resLoan (α := some α) (α' := some α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp
+        habove.of_empty_alpha
       (.refl rfl),
     .enterReservedLoan (α := some α) rfl hα (.inr (.inl rfl)) rfl rfl haccess, hleaf,
     fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, hlife Γ' h.unfoldStep.2.2.2.1, h.unfoldStep.2.2.2.2⟩), ?_,
@@ -538,7 +567,7 @@ private theorem InitialAccess.struct
     simpa only [List.length_map] using ha.symm
   obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn hlenα hw
   obtain ⟨hb', ht', hl⟩ :=
-    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+    SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
       (Γ := Γ) (c := 0) hD hT (by omega) hw
   exact (InitialAccess.cons hlenτ hcompat hlen hi hfields (Value.WellFormed.adt_iff.mp hw).2.1
     hwσ h).equiv_source hb hr hl
@@ -684,14 +713,14 @@ private theorem initial_access_fuel
     have hd := ha.toAccess.mutLoan_source_dead hl hs
     have he : SharedSubtype D Δ Γ (.mutLoan α c) c :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
-    have hi : SharedSubtype D Δ Γ c (.mutLoan α c) := .mutLoanRight rfl rfl (.refl rfl)
+    have hi : SharedSubtype D Δ Γ c (.mutLoan α c) := .sharedMutLoanRight rfl rfl rfl (.refl rfl)
     exact (initial_access_fuel hD (Value.WellFormed.mutLoan_iff.mp hw).1
       hls.unfoldStep.2 (hco.mono he) hl (.transRule hi hs) ha).mutLoan hd
   have hm : ∀ α c, source ≠ .mutLoan α c := by simpa only [not_exists] using hm
   by_cases hsl : ∃ α c, source = .shrLoan α c
   · obtain ⟨α, c, rfl⟩ := hsl
     obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
-    have he : SharedSubtype D Δ Γ (.shrLoan α c) c := .shrLoanLeft rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α c) c := .sharedShrLoanLeft rfl rfl rfl (.refl rfl)
     have hi : SharedSubtype D Δ Γ c (.shrLoan α c) := .shrLoanRight rfl rfl (.refl rfl)
     exact (initial_access_fuel hD (Value.WellFormed.shrLoan_iff.mp hw).1
       hls.unfoldStep.2 (hco.mono he) hl (.transRule hi hs) ha).shrLoan
@@ -705,10 +734,10 @@ private theorem initial_access_fuel
     have hpc := hrw.1
     have hcf := hpc.symm.trans hrw.2.1
     have he : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
-      .transRule (.resLoanActivate (α := none) (β := none) rfl rfl .empty hpc hcf)
+      .transRule (.sharedResLoanActivate rfl (α := none) (β := none) rfl rfl .empty hpc hcf)
         (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))
     have hi : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
-      .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+      .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
         (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hpc hcf hrw.2.2.1 hrw.2.2.2.1)
     have ih := initial_access_fuel hD hwf hls.unfoldStep.2.2.2.2 (hco.mono he)
       hl (.transRule hi hs) ha
@@ -770,7 +799,7 @@ private theorem initial_access_fuel
   | enterSharedLoan hv hk hQ hPi ha =>
       subst current; subst Q; subst Pi
       exact (initial_access_fuel hD hw hls hco hl.unfoldStep.2
-        (.transRule hs (.shrLoanLeft rfl rfl (.refl rfl))) ha).target_shrLoan
+        (.transRule hs (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))) ha).target_shrLoan
   | derefBox hv hQ hPi ha =>
       subst current; subst Q; subst Pi
       obtain ⟨c, rfl, hc⟩ := box_source_without_loans hs hm hsl hb hr
@@ -801,9 +830,9 @@ private theorem initial_access_fuel
         | none => exact hα.elim
         | some a => exact ⟨a, rfl⟩
       replace hα : LftLive Γ α := hα
-      rcases hs.live_reserved_source hα with ⟨a, p₀, c₀, b, f₀, rfl⟩ | hm' | hsl'
+      rcases hs.live_reserved_source hD hα with ⟨a, p₀, c₀, b, f₀, rfl⟩ | hm' | hsl'
       · obtain ⟨ha₀, hb₀, hp₀, hc₀, hf₀⟩ :=
-          hs.live_reserved_current hα
+          hs.live_reserved_current hD hα
             (by simpa only [LftVar.toFree?_monadLift] using hr _ p₀ c₀ _ f₀ rfl)
         cases a with
         | none => exact ((LftDead.leDead LftDead.empty ha₀).not_live hα).elim
@@ -848,7 +877,7 @@ private theorem initial_access_fuel
           simpa only [List.length_map] using ha.symm
         obtain ⟨he, he'⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hone hlenα hw
         obtain ⟨hbelow, htarget, hlife⟩ :=
-          (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+          SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
             (Γ := Γ) (c := 0) hD hT (by omega) hw
         have hle : Values.AllValidLifetimes Γ (Td.fieldTypes 0 as ts) := (hlife Γ hls).unfoldStep
         have hfields : ∀ j (hj : j < (Td.fieldTypes 0 as ts).length),

@@ -34,7 +34,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hm)
   exact .cyclicMutLoan rfl hm'
-    (BC.SharedSubtype.transRule (.mutLoan rfl rfl (.refl rfl) hs) hview)
+    (BC.SubtypeM.transRule (.mutLoan rfl rfl (.refl rfl) hs) hview)
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :
@@ -48,8 +48,7 @@ theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     base against the actual retained payload remains a separate obligation. -/
 theorem cyclic_future_uniform {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {τ_f τ'_f : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed) (hw : τ_f.WellFormed D Δ.toBC)
-    (hw' : τ'_f.WellFormed D Δ.toBC)
+    (hD : D.WellFormed) (hw' : τ'_f.WellFormed D Δ.toBC)
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : subtypeSequence D Δ Γ Α τ_f τs) :
     List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) (List.replicate τs.length τ'_f) τs ∧
@@ -57,7 +56,7 @@ theorem cyclic_future_uniform {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hall : ∀ τ ∈ τs, BC.SharedSubtype D Δ.toBC Γ τ'_f τ := by
     intro τ hm
     exact BC.SharedSubtype.trans hD hw' hbase
-      ((hseq.mem_subtype (List.mem_cons_of_mem _ hm)).toShared hD hw)
+      ((hseq.mem_subtype (List.mem_cons_of_mem _ hm)).toShared)
   refine ⟨?_, fun Α' => subtypeSequence.repeat Α' τ'_f τs.length⟩
   clear hseq
   induction τs with

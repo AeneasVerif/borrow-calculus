@@ -189,7 +189,7 @@ theorem SourceConstructorRefines.of_currentStep
   | enterSharedLoan hv hk hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.shrLoanLeft rfl rfl (.refl rfl)))
+      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
         (Value.WellFormed.shrLoan_iff.mp hwf).1 hw hleaf hcap)
   | enterReservedLoan hv ha hk hQ hPi hacc ih =>
       subst hv; subst hPi
@@ -256,7 +256,7 @@ private theorem SourceConstructorRefines.sharedSubtypeCS
       have hw' := Value.WellFormed.resLoan_iff.mp hw
       obtain ⟨hs, hl⟩ := ih hw'.2.2.2.1
       exact ⟨.resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl
-          (.refl rfl) (.refl rfl) (.refl rfl) hw'.2.2.1 hs (.refl rfl),
+          (.refl rfl) (.refl rfl) (.refl rfl) hw'.2.2.1 hs.of_empty_alpha (.refl rfl),
         Value.WellFormedCS.resLoan_iff.mpr ⟨hw'.2.2.1.toCS, hl, hw'.2.2.2.2.1.toCS⟩⟩
   | box h ih =>
       obtain ⟨hs, hl⟩ := ih (Value.WellFormed.box_iff.mp hw)
@@ -264,7 +264,7 @@ private theorem SourceConstructorRefines.sharedSubtypeCS
   | @mutBorrow a p old new h ih =>
       obtain ⟨hs, hl⟩ := ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
       exact ⟨.mutBorrow (α := some a) (β := some a) rfl rfl (.refl rfl) (.refl rfl)
-          (Value.WellFormed.mutBorrow_iff.mp hw).2.1 hs,
+          (Value.WellFormed.mutBorrow_iff.mp hw).2.1 hs.of_empty_alpha,
         Value.WellFormedCS.mutBorrow_iff.mpr ⟨(Value.WellFormed.mutBorrow_iff.mp hw).2.1.toCS, hl⟩⟩
   | @shrBorrow a old new h ih =>
       obtain ⟨hs, hl⟩ := ih (Value.WellFormed.shrBorrow_iff.mp hw).1
@@ -277,7 +277,8 @@ private theorem SourceConstructorRefines.sharedSubtypeCS
   | @shrLoan a old new h ih =>
       obtain ⟨a', rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormed.shrLoan_iff.mp hw).2
       obtain ⟨hs, hl⟩ := ih (Value.WellFormed.shrLoan_iff.mp hw).1
-      exact ⟨.shrLoan (α := a') (β := a') rfl rfl hs, Value.WellFormedCS.shrLoan_iff.mpr hl⟩
+      exact ⟨BC.SubtypeM.shrLoan_shared (α := a') (β := a') hs,
+        Value.WellFormedCS.shrLoan_iff.mpr hl⟩
   | tuple_at hi h ih =>
       obtain ⟨hs, hl⟩ := ih ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi))
       exact ⟨.tuple rfl rfl (by simp) (shared_set_left hi hs),
@@ -301,7 +302,7 @@ private theorem SourceConstructorRefines.sharedSubtypeCS
       obtain ⟨b', rfl⟩ := LftVar.free_of_LC_nil hw'.2.2.2.2
       obtain ⟨hs, hl⟩ := ih hw'.2.1
       exact ⟨.resBorrow (α := none) (α' := none) (β := some b') (β' := some b') rfl rfl
-          (.refl rfl) (.refl rfl) hs (.refl rfl) hw'.2.2.1,
+          (.refl rfl) (.refl rfl) hs.of_empty_alpha (.refl rfl) hw'.2.2.1,
         Value.WellFormedCS.resBorrow_iff.mpr ⟨hl, hw'.2.2.1.toCS⟩⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨hs₀, hl₀⟩ := ih₀ hw

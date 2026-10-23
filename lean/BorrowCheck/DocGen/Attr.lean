@@ -27,6 +27,11 @@ Lean mechanization:
 
 * `@[docRule "Name"]` controls constructor display names and ordering.
 
+* `@[docFigure "Caption"]` starts a separate figure at a rule of a judgement.
+
+* `@[typstFold]` renders instances of an abbreviation's body through the
+  abbreviation's `@[typst]` macro.
+
 Env extensions and `registerBuiltinAttribute` cannot be defined and used in the same
 module, so this infrastructure lives here and is imported by the definition files.
 -/
@@ -279,6 +284,52 @@ initialize registerBuiltinAttribute {
   add := fun decl _ _ =>
     modifyEnv (keepEqualitiesExt.addEntry · decl)
 }
+
+/-- Abbreviations through which instances of their bodies are rendered. -/
+initialize typstFoldExt :
+    SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl Array.append #[]
+  }
+
+/-- `@[typstFold]` on a `@[typst]`-mapped abbreviation `def A xs := B args`:
+    an application of `B` that is an instance of the body (for instance a
+    premise stated with the definition because `A` cannot be used inside the
+    mutual block defining `B`) is rendered as the corresponding application
+    of `A`. -/
+syntax (name := typstFoldAttr) "typstFold" : attr
+
+initialize registerBuiltinAttribute {
+  name := `typstFoldAttr
+  descr := "render instances of this abbreviation's body through the abbreviation"
+  add := fun decl _ _ =>
+    modifyEnv (typstFoldExt.addEntry · decl)
+}
+
+/-- Rules (constructors) that start a new figure, with the figure caption. -/
+initialize docFigureExt :
+    SimplePersistentEnvExtension (Name × String) (Array (Name × String)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl Array.append #[]
+  }
+
+/-- `@[docFigure "Caption"]` on a constructor of a `@[rules ...]` judgement: its
+    rule and the following ones (in `@[docRule]` order) are emitted in a separate
+    figure with the given caption, after the judgement's main figure. -/
+syntax (name := docFigureAttr) "docFigure" str : attr
+
+initialize registerBuiltinAttribute {
+  name := `docFigureAttr
+  descr := "start a new generated figure at this rule"
+  add := fun decl stx _ =>
+    modifyEnv (docFigureExt.addEntry · (decl, stx[1].isStrLit?.getD ""))
+}
+
+/-- The caption of the figure started by the rule `decl`, if any. -/
+def docFigure? (env : Environment) (decl : Name) : Option String :=
+  ((docFigureExt.getState env).find? (·.1 == decl)).map (·.2)
 
 /-- Look up the Typst rendering metadata mapped to `decl`, if any. -/
 def typstEntry? (env : Environment) (decl : Name) : Option TypstEntry :=

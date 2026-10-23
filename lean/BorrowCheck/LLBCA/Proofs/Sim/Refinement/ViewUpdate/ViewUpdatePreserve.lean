@@ -205,10 +205,10 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-            BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) hb
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl rfl) hb
       | true =>
           simpa only [Value.toBC, if_true] using
-            BC.Subtype.ifThenElse (s := s) rfl rfl hb (.refl rfl)
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl hb (.refl rfl)
   | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Α

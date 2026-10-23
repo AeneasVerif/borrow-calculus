@@ -2143,8 +2143,7 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} [CoreRD D] {Δ : TyV
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridgeTF hcons.2.2.2.2.1 hlenτ hτ)
     (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
-      (hτ j hj).toSubtypeV.toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))
-        (hok.closed _ (List.getElem_mem hj))))
+      (hτ j hj).toSubtypeV.toSharedRec))
     rfl hwff.toCS.outermostCS
     (SubstWfOkC.of_positional hcons.2.2.2.2.1 hok hlenτ hcall hargs hargs') hwff
     (Value.WellFormed.arityOk hwff)
@@ -2816,16 +2815,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx
           refine ⟨fun hp he hlv hlw hcs => ?_, fun hp he hlv hlw hcs => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.fwd hp))
+            exact .fnPtr rfl rfl (SubtypeM.transRule h (tr.fwd hp))
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.bwd hp))
+            exact .fnPtr rfl rfl (SubtypeM.transRule h (tr.bwd hp))
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.fwd hp) h)
+            exact .fnPtr rfl rfl (SubtypeM.transRule (tr.fwd hp) h)
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.bwd hp) h)
+            exact .fnPtr rfl rfl (SubtypeM.transRule (tr.bwd hp) h)
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ =>
@@ -4619,8 +4618,7 @@ private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
   have hs : ∀ j (hj : j < τs.length),
       SharedSubtypeV.Comp D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => SharedSubtypeV.Comp.of_wf
-      ((ht j hj).toSubtypeV.toSharedRec hD (hok.args _ (List.getElem_mem hj))
-        (hok.closed _ (List.getElem_mem hj)))
+      ((ht j hj).toSubtypeV.toSharedRec)
   have shared : SubstHdr D Δ Γ T_d αs αs' τs τs' :=
     SubstHdr.ofPositional (hD.consistent hd).2.2.2.1
       (hD.consistent hd).2.2.2.2.1 hok hlenα hα hlenτ
@@ -5698,7 +5696,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} (hD
       | fnPtr he₀ he h' =>
           cases he
           subst he₀
-          exact .fnPtr rfl he₁ (Subtype.transRule h' h)
+          exact .fnPtr rfl he₁ (SubtypeM.transRule h' h)
   | bot he₀ he₁ hf hc hwb =>
       subst he₀
       exact .bot rfl he₁ (Forgettable.of_subtypeRecCS hD hw hlA hwcs h₀.erase.toSubtype hf)
@@ -6309,23 +6307,22 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} [CoreRD D] {Δ : TyVa
       (fun _ _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ _ hlw h₀ h₁ hW => SubtypeTF.trans hD hW hlw (h₀ hW)
         (h₁ ((h₀ hW).toSubtype.wf_fwd hD hW)))
-      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse).2.1 h hw₀ hw₁ hc₀ hc₁
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
+      ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
+      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
+      ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
+      ?fIfThenElse).2.1 h hw₀ hw₁ hc₀ hc₁
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
-    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft
-    | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sSharedMutLoanRight | sMutLoanSame | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
       intros; intros; trivial

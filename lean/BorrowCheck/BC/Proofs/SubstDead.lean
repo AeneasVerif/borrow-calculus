@@ -10,7 +10,7 @@ public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 
 Basic facts about `LftCtx.substDead` and its homomorphic extension to types
 (`Value.mapOptLifetimes`), used by the function-pointer rules of subtyping
-(`Subtype.fnPtr`, `SharedSubtype.fnPtr`).
+(`SubtypeM.fnPtr`, `SubtypeM.fnPtr`).
 -/
 
 namespace BorrowCheck.BC

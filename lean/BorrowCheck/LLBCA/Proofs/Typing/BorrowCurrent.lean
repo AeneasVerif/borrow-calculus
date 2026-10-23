@@ -272,7 +272,10 @@ private theorem CurrentObservation.backward
     (ho : CurrentObservation D Δ Γ observer promise current target) :
     CurrentObservation D Δ Γ observer promise current source := by
   revert ho
-  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  have hₘ : SubtypeM _ _ _ ∅ .shared _ _ := h
+  clear h
+  generalize (∅ : LftSet) = Α at hₘ
+  induction hₘ using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -289,24 +292,25 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
-        .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
+        .transRule ho.2.2.1 hc, .transRule (hi.shared_change_alpha ∅) ho.2.2.2⟩
   | resBorrow hs ht hα hβ hp hf _ ihp ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
-        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
+        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule (hp.shared_change_alpha ∅)
+            ho.2.2.2.2⟩
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hl, ih ho.2⟩
-  | shrLoan hs ht hi ih =>
+  | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
+  | sharedResLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
-  | resLoanActivate hs ht hd hp hf =>
+  | sharedResLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact id
   | resBorrowActivate hs ht hd =>
@@ -324,10 +328,10 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨hd, ih ho⟩
-  | shrLoanLeft hs ht hi ih =>
+  | sharedShrLoanLeft hs ht hi ih =>
       subst hs; subst ht
       exact ih
-  | mutLoanRight hs ht hi ih =>
+  | sharedMutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [CurrentObservation, LftVar.toFree?_monadLift]
       intro ho
@@ -337,7 +341,7 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | sharedBot hs ht hc | bot hs ht _ hc =>
       subst ht
       intro ho
       exact ho.elim
@@ -347,6 +351,30 @@ private theorem CurrentObservation.backward
       exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
+  | shrLoanSubsumed hs ht _ _ hi ih =>
+      subst hs; subst ht
+      exact ih
+  | shrLoanDeadLeft hs ht _ hi ih =>
+      subst hs; subst ht
+      exact ih
+  | mutLoanSame hs ht hi ih =>
+      subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
+      intro ho
+      exact ih ho.2
+  | mutLoanRight hs ht hi _ ih =>
+      subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
+      intro ho
+      rw [LftCtx.kill_eq_of_dead ho.1] at ih
+      exact ih ho.2
+  | resLoanActivate hs ht hd hp hf =>
+      subst hs; subst ht
+      exact id
+  | resLoan hs ht hα hβ hp _ hc hf _ ihc ihf =>
+      subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
+      exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
 private theorem CurrentObservation.project
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value}
     {observer : Lifetime} (h : CurrentObservation D Δ Γ observer promise current source) :

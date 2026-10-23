@@ -402,7 +402,7 @@ structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       SharedSubtype D Δ Γ' (tyD T_d τs' j hj) w
 
 /-- The *raw* variance-indexed header premises, as `WfVariance.substDeclShared`
-    wants them, recovered by feeding `SharedSubtype.refl` to the composed forms.
+    wants them, recovered by feeding `SubtypeM.refl` to the composed forms.
     These supply the variance comparison composed by `substDeclTrans`. -/
 theorem SubstHdr.tyV {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -1535,16 +1535,16 @@ theorem SharedSubtype.substDeclTrans [CoreRD D] (hD : D.WellFormed)
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hp he
     rw [he] at d
-    exact SharedSubtype.transRule d (ht.of_le hp).out_cov
+    exact SubtypeM.transRule d (ht.of_le hp).out_cov
   · intro hp he
     rw [he] at d
-    exact SharedSubtype.transRule d (ht.of_le hp).out_contra
+    exact SubtypeM.transRule d (ht.of_le hp).out_contra
   · intro hp he
     rw [he] at d
-    exact SharedSubtype.transRule (ht.of_le hp).out_cov d
+    exact SubtypeM.transRule (ht.of_le hp).out_cov d
   · intro hp he
     rw [he] at d
-    exact SharedSubtype.transRule (ht.of_le hp).out_contra d
+    exact SubtypeM.transRule (ht.of_le hp).out_contra d
 
 end BorrowCheck.BC
 

@@ -205,8 +205,8 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       obtain ⟨τ_view, hm, hview⟩ := hs.cml_adt_future
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild hΩ.declsWf
-      have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hborrow hm
-      have hsource := BC.SharedSubtype.transRule hbase hview
+      have hbase := hΩ.toWellFormed.cml_payload_view hr hborrow hm
+      have hsource := BC.SubtypeM.transRule hbase hview
       subst P
       subst out
       obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
@@ -224,7 +224,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-      apply BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty)
+      apply BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (.empty)
       rw [hentry, hc]
       exact hobs
 

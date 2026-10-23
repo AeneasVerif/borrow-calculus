@@ -251,7 +251,7 @@ theorem MatchPreparation.shared_spine
       have hinv₁ := h₁.refinement.preserves hinv
       obtain ⟨η₁, hr₁, hs₁, hb₁⟩ := ih₁ hinv hr hs
       obtain ⟨η₂, hr₂, hs₂, hb₂⟩ := ih₂ hinv₁ hr₁ hs₁
-      exact ⟨η₂, hr₂, hs₂, BC.SharedSubtype.transRule hb₂ hb₁⟩
+      exact ⟨η₂, hr₂, hs₂, BC.SubtypeM.transRule hb₂ hb₁⟩
 
 /-- Transport the original selected write through any finite mixed preparation.
     The leaf is fixed for the entire induction; outputs have exactly the

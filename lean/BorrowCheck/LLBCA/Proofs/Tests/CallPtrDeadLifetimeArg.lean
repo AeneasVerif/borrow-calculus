@@ -8,9 +8,8 @@ public import BorrowCheck.LLBCA.Subtyping
 
 @[expose] public section
 
-/-! Counterexample E9 (`reports/report-proof-b18-parametric.md`,
-`reports/ghost-feasibility-2.md` §1.1), **no longer a counterexample** since the γ-replacement
-Subtype-FnPtr (re-checked in Session 25, `reports/gamma-wp3.md`).
+/-! Counterexample E9, **no longer a counterexample** since the γ-replacement
+Subtype-FnPtr.
 
 ```text
 f<'a>(x: fn(for<1> fn(&'a u32))) { abort }

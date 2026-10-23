@@ -196,7 +196,7 @@ theorem Write.rebase_cyclicBase_image
   refine hw.subtype_back_at hr ?_ hsw
   intro Α
   simp only [Value.toBC]
-  apply BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hfut
+  apply BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hfut
   cases suffix with
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
   | cons head tail => exact .refl rfl

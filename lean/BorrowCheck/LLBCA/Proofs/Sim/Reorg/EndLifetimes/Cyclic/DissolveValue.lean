@@ -811,7 +811,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf
         (fun hr => hunique (.fakeMutLoan rfl rfl hr))
       simpa only [Value.dissolveAt, Value.toBC] using
-        BC.Subtype.mutLoan rfl rfl (.refl rfl) (hi Α)
+        BC.SubtypeM.mutLoan rfl rfl (.refl rfl) (hi Α)
   | shrLoan vis ℓ α inner =>
       have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2
         (fun hr => hunique (.shrLoan rfl rfl hr))
@@ -819,11 +819,11 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       | false => simpa only [Value.dissolveAt, Value.toBC] using hi Α
       | true =>
           simpa only [Value.dissolveAt, Value.toBC] using
-            BC.Subtype.shrLoan rfl rfl (.refl rfl) (hi _)
+            BC.SubtypeM.shrLoan rfl rfl (.refl rfl) (hi _)
   | box inner =>
       have hi := ih (sizeOf inner) (by simp only [Value.box.sizeOf_spec] at hsize; omega)
         rfl hwf (fun hr => hunique (.derefBox rfl rfl hr))
-      simpa only [Value.dissolveAt, Value.toBC] using BC.Subtype.box rfl rfl (hi Α)
+      simpa only [Value.dissolveAt, Value.toBC] using BC.SubtypeM.box rfl rfl (hi Α)
   | adt T n? cons αs τ's vs =>
       cases cons with
       | false =>
@@ -848,10 +848,10 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
       cases b with
       | false =>
           simpa only [Value.dissolveAt, Value.toBC, Bool.false_eq_true, if_false] using
-            BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) (hi Α)
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl rfl) (hi Α)
       | true =>
           simpa only [Value.dissolveAt, Value.toBC, if_true] using
-            BC.Subtype.ifThenElse (s := s) rfl rfl (hi Α) (.refl rfl)
+            BC.SubtypeM.ifThenElse (s := s) rfl rfl (hi Α) (.refl rfl)
 
 /-- Inversion of `BC.Forgettable-MutableLoan`: the two facts the dissolved
     cyclic mutable loan hands to the restored value. -/
@@ -1274,10 +1274,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           cases b with
           | false =>
               simpa only [Value.dissolveAt, Value.toBC, Bool.false_eq_true, if_false] using
-                BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) hinner.2
+                BC.SubtypeM.ifThenElse (s := s) rfl rfl (.refl rfl) hinner.2
           | true =>
               simpa only [Value.dissolveAt, Value.toBC, if_true] using
-                BC.Subtype.ifThenElse (s := s) rfl rfl hinner.2 (.refl rfl)
+                BC.SubtypeM.ifThenElse (s := s) rfl rfl hinner.2 (.refl rfl)
       | var name inner =>
           obtain ⟨τ, hlookup, hinnerWf, htype, hfrozen, hwfτ⟩ := hwf
           have huniqueInner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α inner :=
@@ -1430,7 +1430,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             (fun hread => hunique (.fakeMutLoan rfl rfl hread)) rfl hval.2
           refine ⟨hinner.1, ?_⟩
           simpa only [Value.dissolveAt, Value.toBC] using
-            BC.Subtype.mutLoan rfl rfl (.refl rfl) hinner.2
+            BC.SubtypeM.mutLoan rfl rfl (.refl rfl) hinner.2
       | shrLoan vis ℓ α inner =>
           cases vis with
           | false =>
@@ -1447,7 +1447,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (fun hread => hunique (.shrLoan rfl rfl hread)) rfl hval.2
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
               simp only [Value.dissolveAt, Value.toBC]
-              exact BC.Subtype.shrLoan rfl rfl (.refl rfl) hinner.2
+              exact BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hinner.2
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨hwf, .refl rfl⟩
       | deadShrBorrow α τ₀ τ => exact ⟨hwf, .refl rfl⟩
       | box inner =>
@@ -1457,7 +1457,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             (fun hread => hunique (.derefBox rfl rfl hread)) rfl hval
           refine ⟨hinner.1, ?_⟩
           simpa only [Value.dissolveAt, Value.toBC] using
-            BC.Subtype.box rfl rfl hinner.2
+            BC.SubtypeM.box rfl rfl hinner.2
       | bot inner τ =>
           cases inner with
           | none => exact ⟨hwf, .refl rfl⟩

@@ -70,7 +70,7 @@ theorem SourceConstructorRefines.reverse_subtype
       | none =>
           obtain ⟨d, rfl, hc⟩ := h.mutLoan_none_inv
           have hs' : SharedSubtype D Δ Γ c d :=
-            .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+            .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
               (.transRule hs (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
           have hguard : ConstructorRefines D c d ∨ AccessCoherent D Δ Γ c := by
             rcases hg with hg | hg
@@ -84,12 +84,12 @@ theorem SourceConstructorRefines.reverse_subtype
       obtain ⟨d, rfl, hc⟩ := h.shrLoan_inv
       have hs' : SharedSubtype D Δ Γ c d :=
         .transRule (.shrLoanRight rfl rfl (.refl rfl))
-          (.transRule hs (.shrLoanLeft rfl rfl (.refl rfl)))
+          (.transRule hs (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       have hguard : ConstructorRefines D c d ∨ AccessCoherent D Δ Γ c := by
         rcases hg with hg | hg
         · rw [ConstructorRefines] at hg
           exact .inl hg.2
-        · exact .inr (hg.mono (.shrLoanLeft rfl rfl (.refl rfl)))
+        · exact .inr (hg.mono (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       exact .shrLoan rfl rfl (.refl rfl)
         (hc.reverse_subtype hD (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2 hs' hguard)
   | resLoan a p c b f =>
@@ -107,7 +107,7 @@ theorem SourceConstructorRefines.reverse_subtype
               · exact (he (hg.eq_of_not_head (by
                   simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]))).elim
               · obtain ⟨ha, hb, hp, hcurrent, hf⟩ :=
-                  hs.live_reserved_current (α := some a) (β := some b) (β' := some b)
+                  hs.live_reserved_current hD (α := some a) (β := some b) (β' := some b)
                     (LftLiveOptV_free.mp hl.unfoldStep.1)
                     (fun hd => hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.2.1))
                 exact .resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl

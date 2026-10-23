@@ -298,7 +298,7 @@ private theorem Env.dissolve_mutLoanOrigin
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, vis, γ, σs,
       hwrite_b.returnBorrow_mutLoanOrigin hsource,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.Subtype.refl rfl),
+      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
       .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
@@ -672,7 +672,7 @@ private theorem Env.dissolve_mutLoanTarget
     exact ⟨π, vis, γ, σs,
       (EnvWrite.read_disjoint hwrite_l
         ⟨hnotLoanPrefix, hnotReadPrefix⟩).mpr hread₁,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.Subtype.refl rfl),
+      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
       .same rfl⟩
 
 private theorem Env.dissolve_mutBorrowTarget

@@ -819,7 +819,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.Subtype.refl rfl) hwfRoot.2.2.2.2
+            (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl) hwfRoot.2.2.2.2
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all

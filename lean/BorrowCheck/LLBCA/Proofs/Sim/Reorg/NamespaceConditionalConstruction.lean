@@ -23,7 +23,10 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
-  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  have hₘ : BC.SubtypeM _ _ _ ∅ .shared _ _ := h
+  clear h
+  generalize (∅ : BC.LftSet) = Α at hₘ
+  induction hₘ using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => exact he ▸ hw
   | transRule h₀ h₁ ih₀ ih₁ => exact ih₀ (ih₁ hw)
   | literalValue hs ht =>
@@ -38,7 +41,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | resBorrowRight hs ht
   | box hs ht hi ih
   | tuple hs ht hn hi ih
-  | bot hs ht hc
+  | sharedBot hs ht hc
   | adt hs ht hD hn hl hm hi ih
   | cons hs ht hn hc hm hi ih
   | consAdt hs ht hD hα hn hc hi hf hm hr ihr =>
@@ -48,21 +51,21 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes ht
       cases hw
   | mutLoan hs ht hl hi ih
-  | shrLoan hs ht hi ih =>
+  | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       exact ih hw
-  | resLoan hs ht ha hb hc _ hi hf ihi ihf =>
+  | sharedResLoan hs ht ha hb hc _ hi hf ihi ihf =>
       subst hs; subst ht
       exact ihf hw
-  | resLoanActivate hs ht hd hp hf
+  | sharedResLoanActivate hs ht hd hp hf
   | resLoanDeadRight hs ht hd hp hf _ _ =>
       subst hs; subst ht
       exact hw
   | mutLoanDeadLeft hs ht hd hi ih
-  | shrLoanLeft hs ht hi ih =>
+  | sharedShrLoanLeft hs ht hi ih =>
       subst hs; subst ht
       exact ih hw
-  | mutLoanRight hs ht hi ih
+  | sharedMutLoanRight hs ht hi ih
   | shrLoanRight hs ht hi ih =>
       subst hs; subst ht
       exact ih hw
@@ -79,6 +82,25 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       exact ⟨ihi hw.1, ihj hw.2⟩
   | covariant | contravariant | invariant => trivial
+  | shrLoanSubsumed hs ht _ _ hi ih =>
+      subst hs; subst ht
+      exact ih hw
+  | shrLoanDeadLeft hs ht _ hi ih =>
+      subst hs; subst ht
+      exact ih hw
+  | mutLoanSame hs ht hi ih
+  | mutLoanRight hs ht hi _ ih =>
+      subst hs; subst ht
+      exact ih hw
+  | bot hs ht _ _ _ =>
+      subst ht
+      cases hw
+  | resLoanActivate hs ht hd hp hf =>
+      subst hs; subst ht
+      exact hw
+  | resLoan hs ht ha hb hp _ hi hf _ _ ihf =>
+      subst hs; subst ht
+      exact ihf hw
 
 private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {lv : Literal} {lit : BC.Literal.Val}

@@ -25,7 +25,6 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
 private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ₀ Α true)
     (hd : BC.LftDead Γ₀ (some β₀))
     (h : SharedSubtypeVT D Δ Γ v τ) :
@@ -45,7 +44,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst he
       cases hv
       have hwp := hw.2.2.2.2.2.2.1
-      have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono hΓ
+      have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec).mono hΓ
       have hβ' := (hΓ.lftDead hd).leDead hge
       exact .deadMutBorrow rfl ht (.deadLe hβ') hc hwf (hshared.transRule hs)
   | mutLoanRight ht hs ih =>
@@ -78,7 +77,6 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
-    (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α true)
     (hd : BC.LftDead Γ (some β₀)) :
     Value.SharedTransform D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
@@ -87,13 +85,13 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
       hw.2.2.2.1,
-      (hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1.toL,
+      (hw.2.2.2.2.1.baseToLatest).toSharedRec,
       hw.2.2.2.2.2.2.1⟩
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨∅, hn⟩
     shape := by simp only [Value.toBC, BC.Value.shape]
-    sharedView := fun hΓ hs => hs.cut_crb_view hD hw hd rfl hΓ
+    sharedView := fun hΓ hs => hs.cut_crb_view hw hd rfl hΓ
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
@@ -101,7 +99,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨∅, hn⟩, fun hs => hs.cut_crb_view hD hw hd rfl (.refl Γ)⟩⟩
+        fun _ => ⟨⟨∅, hn⟩, fun hs => hs.cut_crb_view hw hd rfl (.refl Γ)⟩⟩
   | cyclicResBorrow hv hQ hcap hl hi =>
       cases hv
       rcases hcap with hm | hi | hn | ⟨γ, he, hle⟩
@@ -433,7 +431,7 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ target σ := by
   intro σ hσ
   have hs := BC.Subtype.trans ht (hdecl.mem_subtype hσ)
-  have hv := SharedSubtypeVT.trans hD hw (hw.shared_toBC hD) (hs.toSharedRec hD hw.toBC)
+  have hv := SharedSubtypeVT.trans hD hw (hw.shared_toBC hD) (hs.toSharedRec)
   exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -462,7 +460,7 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwBorrow := hwLoan.2.2.2.1.read_at hborrow
-  have hlocalCut := Value.SharedTransform.cut_cyclicResBorrow hD hwBorrow hdead
+  have hlocalCut := Value.SharedTransform.cut_cyclicResBorrow hwBorrow hdead
   have hwP := sequence_return_wf hD hwCut hseqP
   have hviews : ∀ σ ∈ f_l :: ts_l, SharedSubtypeVT D Δ Γ v_f σ :=
     sequence_return_views hD hwP.of_empty_alpha

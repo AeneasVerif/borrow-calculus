@@ -131,23 +131,22 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} [CoreRD D] {Δ : Ty
       (fun hu _ _ hlu _ _ huv h₀ h₁ hcs _ _ _ hΓ hΑ hc =>
         h₀ hcs hΓ hΑ (h₁ ((subtyping_wellFormedCS_fwd hD).2 huv
           (Value.WellFormed.iff_closed_L.mpr ⟨hlu, hu, hcs⟩)) hΓ hΑ hc))
-      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
+      ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
+      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
+      ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
+      ?fIfThenElse
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
-    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft
-    | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sSharedMutLoanRight | sMutLoanSame | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
       intros; intros; trivial
@@ -443,7 +442,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} [CoreRD D] {Δ : Ty
       subst ha; subst hb'
       rw [Value.WellFormedCS.adt_iff] at hcsa
       have hwb :=
-        ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hd hlenα hα hlenτ
+        ((SubtypeM.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hd hlenα hα hlenτ
             hτ hwc hcall).wellFormedL_iff hD).mp hwa
       obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
       obtain ⟨⟨T_dw, hdw, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormedL.adt_iff.mp hwa
@@ -493,7 +492,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} [CoreRD D] {Δ : Ty
                 simp only [List.getElem_map]
                 exact (hτ i h₀).toShape), hca.2, hcb.2⟩
           have hdr : SubstHdrT D Δ Γ₀ T_d αs αs' τs τs' :=
-            SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
+            SubstHdrT.ofPositional hndl hndt hsubwf hlenα hα hlenτ hτ
               (fun j hj hp _ _ _ hΓ' hs =>
                 .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha)
               (fun j hj hp _ _ _ hΓ' hs =>
@@ -555,7 +554,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} [CoreRD D] {Δ : Ty
       obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
         Value.WellFormedL.cons_iff.mp hwa
       rw [hdc.unique hd] at hlenf hlenτ
-      have hwb := ((Subtype.consAdt rfl rfl hd hlenα hlenArgs hcompat hcs hwf' hn rfl
+      have hwb := ((SubtypeM.consAdt rfl rfl hd hlenα hlenArgs hcompat hcs hwf' hn rfl
         hlenυ hfields).wellFormedL_iff hD).mp hwa
       obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormedL.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτ'
@@ -793,12 +792,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.botBot rfl rfl hcompat
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.botBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.botBot rfl rfl hcompat) hr (by simp at *; omega))
             | botBot he0' he1' hc1 =>
                 injection he0' with hx; subst hx; subst he1'
@@ -818,22 +817,22 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
         | mutLoanDeadLeft he0 he1 hdead hs =>
             subst he0; subst he1
-            exact Subtype.mutLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
+            exact SubtypeM.mutLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
         | shrLoanDeadLeft he0 he1 hdead hs =>
             subst he0; subst he1
-            exact Subtype.shrLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
+            exact SubtypeM.shrLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
         | @mutBorrow _ _ _ a b _ _ _ _ he0 he1 hle hp hc =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.mutBorrow rfl rfl hle hp hc
+            | refl he => subst he; exact SubtypeM.mutBorrow rfl rfl hle hp hc
             | mutBorrow he0' he1' hle1 hp1 hc1 =>
                 injection he0' with eβ ep ec; subst_vars
-                exact Subtype.mutBorrow rfl rfl (LftLe.trans hle1 hle)
+                exact SubtypeM.mutBorrow rfl rfl (LftLe.trans hle1 hle)
                   (iht hp1 hp (by simp at *; omega)) (iht hc hc1 (by simp at *; omega))
             | mutBorrowBot he0' he1' hcompat1 hpc1 hbot1 =>
                 injection he0' with eβ ep ec; subst_vars
                 refine Subtype.mutBorrowBot rfl rfl
-                  (Compat.trans (Subtype.mutBorrow rfl rfl hle hp hc).toCompat hcompat1)
+                  (Compat.trans (SubtypeM.mutBorrow rfl rfl hle hp hc).toCompat hcompat1)
                   (iht (iht (hc.mono (Ctx.Le.kill_self Γ _)) (hpc1.mono (Ctx.Le.kill_le hle))
                       (by simp at *; omega)) (hp.mono (Ctx.Le.kill_self Γ _))
                     (by simp at *; omega))
@@ -841,13 +840,13 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
                     (by simp at *; omega))
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.mutBorrow rfl rfl hle hp hc).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.mutBorrow rfl rfl hle hp hc).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.mutBorrow rfl rfl hle hp hc) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.mutBorrow rfl rfl hle hp hc) hr (by simp at *; omega))
             | shrBorrow he0' _ _ _ => nomatch he0'
             | mutLoan he0' _ _ _ => nomatch he0'
             | shrLoan he0' _ _ _ => nomatch he0'
@@ -863,23 +862,23 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @shrBorrow _ _ _ a b _ _ he0 he1 hle hss =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.shrBorrow rfl rfl hle hss
+            | refl he => subst he; exact SubtypeM.shrBorrow rfl rfl hle hss
             | shrBorrow he0' he1' hle1 hss1 =>
                 injection he0' with eβ ec; subst_vars
-                exact Subtype.shrBorrow rfl rfl (LftLe.trans hle1 hle) (SharedSubtype.trans hss hss1)
+                exact SubtypeM.shrBorrow rfl rfl (LftLe.trans hle1 hle) (SharedSubtype.trans hss hss1)
             | shrBorrowBot he0' he1' hcompat1 =>
                 injection he0' with eβ ec; subst_vars
                 exact Subtype.shrBorrowBot rfl rfl
-                  (Compat.trans (Subtype.shrBorrow rfl rfl hle hss).toCompat hcompat1)
+                  (Compat.trans (SubtypeM.shrBorrow rfl rfl hle hss).toCompat hcompat1)
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.shrBorrow rfl rfl hle hss).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.shrBorrow rfl rfl hle hss).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.shrBorrow rfl rfl hle hss) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.shrBorrow rfl rfl hle hss) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | mutLoan he0' _ _ _ => nomatch he0'
             | shrLoan he0' _ _ _ => nomatch he0'
@@ -895,24 +894,24 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @mutLoan _ _ _ a b _ _ he0 he1 hle hs =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.mutLoan rfl rfl hle hs
+            | refl he => subst he; exact SubtypeM.mutLoan rfl rfl hle hs
             | mutLoan he0' he1' hle1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.mutLoan rfl rfl (LftLe.trans hle hle1)
+                exact SubtypeM.mutLoan rfl rfl (LftLe.trans hle hle1)
                   (iht (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at *; omega))
             | mutLoanDeadLeft he0' he1' hd1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+                exact SubtypeM.mutLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
                   (iht (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at *; omega))
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.mutLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.mutLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.mutLoan rfl rfl hle hs) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.mutLoan rfl rfl hle hs) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
             | shrLoan he0' _ _ _ => nomatch he0'
@@ -928,24 +927,24 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @shrLoan _ _ _ a b _ _ he0 he1 hle hs =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.shrLoan rfl rfl hle hs
+            | refl he => subst he; exact SubtypeM.shrLoan rfl rfl hle hs
             | shrLoan he0' he1' hle1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.shrLoan rfl rfl (LftLe.trans hle hle1)
+                exact SubtypeM.shrLoan rfl rfl (LftLe.trans hle hle1)
                   (iht hs hs1 (by simp at *; omega))
             | shrLoanDeadLeft he0' he1' hd1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.shrLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+                exact SubtypeM.shrLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
                   (iht hs hs1 (by simp at *; omega))
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.shrLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.shrLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.shrLoan rfl rfl hle hs) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.shrLoan rfl rfl hle hs) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
             | mutLoan he0' _ _ _ => nomatch he0'
@@ -961,19 +960,19 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @box _ _ _ a b he0 he1 hs =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.box rfl rfl hs
+            | refl he => subst he; exact SubtypeM.box rfl rfl hs
             | box he0' he1' hs1 =>
                 injection he0' with eσ; subst_vars
-                exact Subtype.box rfl rfl (iht hs hs1 (by simp at *; omega))
+                exact SubtypeM.box rfl rfl (iht hs hs1 (by simp at *; omega))
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.box rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.box rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.box rfl rfl hs) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.box rfl rfl hs) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
             | mutLoan he0' _ _ _ => nomatch he0'
@@ -982,7 +981,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | boxBot he0' he1' hcompat1 hdrop1 =>
                 injection he0' with eσ; subst_vars
                 exact Subtype.boxBot rfl rfl
-                  (Compat.trans (Subtype.box rfl rfl hs).toCompat hcompat1)
+                  (Compat.trans (SubtypeM.box rfl rfl hs).toCompat hcompat1)
                   (ihf hs hdrop1 (by simp at *; omega))
             | pairBot he0' _ _ _ _ => nomatch he0'
             | litBot he0' _ _ => nomatch he0'
@@ -1001,12 +1000,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
                   (iht hs2 k2 (by simp at *; omega))
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.pair rfl rfl hs1 hs2).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.pair rfl rfl hs1 hs2) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
@@ -1032,12 +1031,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.boxBot rfl rfl hcompat hdrop
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.boxBot rfl rfl hcompat hdrop).mono
                     (Ctx.Le.kill_self Γ _)) hr (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.boxBot rfl rfl hcompat hdrop) hr (by simp at *; omega))
             | botBot he0' he1' hc1 =>
                 injection he0' with e; subst e; subst he1'
@@ -1061,12 +1060,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.pairBot rfl rfl hcompat hdrop1 hdrop2
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.pairBot rfl rfl hcompat hdrop1 hdrop2).mono
                     (Ctx.Le.kill_self Γ _)) hr (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.pairBot rfl rfl hcompat hdrop1 hdrop2) hr (by simp at *; omega))
             | botBot he0' he1' hc1 =>
                 injection he0' with e; subst e; subst he1'
@@ -1090,12 +1089,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.litBot rfl rfl hcompat
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.litBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.litBot rfl rfl hcompat) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
@@ -1119,12 +1118,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.mutBorrowBot rfl rfl hcompat hpc hbot
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.mutBorrowBot rfl rfl hcompat hpc hbot).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.mutBorrowBot rfl rfl hcompat hpc hbot) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
@@ -1148,12 +1147,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
             | refl he => subst he; exact Subtype.shrBorrowBot rfl rfl hcompat
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht ((Subtype.shrBorrowBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
+                exact SubtypeM.shrLoanRight rfl rfl
                   (iht (Subtype.shrBorrowBot rfl rfl hcompat) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
@@ -1174,23 +1173,23 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @mutLoanRight _ _ _ a _ τ_r he0 he1 hs =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.mutLoanRight rfl rfl hs
+            | refl he => subst he; exact SubtypeM.mutLoanRight rfl rfl hs
             | mutLoan he0' he1' hle1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.mutLoanRight rfl rfl
+                exact SubtypeM.mutLoanRight rfl rfl
                   (iht (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at *; omega))
             | mutLoanDeadLeft he0' he1' hd1 hs1 =>
                 injection he0' with eα eσ; subst_vars
                 exact iht (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at *; omega)
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.mutLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.mutLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.mutLoanRight rfl rfl hs) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.mutLoanRight rfl rfl hs) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
             | shrLoan he0' _ _ _ => nomatch he0'
@@ -1206,22 +1205,22 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @shrLoanRight _ _ _ a _ τ_r he0 he1 hs =>
             subst he0; subst he1
             cases h₁ with
-            | refl he => subst he; exact Subtype.shrLoanRight rfl rfl hs
+            | refl he => subst he; exact SubtypeM.shrLoanRight rfl rfl hs
             | shrLoan he0' he1' hle1 hs1 =>
                 injection he0' with eα eσ; subst_vars
-                exact Subtype.shrLoanRight rfl rfl (iht hs hs1 (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl (iht hs hs1 (by simp at *; omega))
             | shrLoanDeadLeft he0' he1' hd1 hs1 =>
                 injection he0' with eα eσ; subst_vars
                 exact iht hs hs1 (by simp at *; omega)
             | mutLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.mutLoanRight rfl rfl
-                  (iht ((Subtype.shrLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                exact SubtypeM.mutLoanRight rfl rfl
+                  (iht ((SubtypeM.shrLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
                     (by simp at *; omega))
             | shrLoanRight he0' he1' hr =>
                 subst he0'; subst he1'
-                exact Subtype.shrLoanRight rfl rfl
-                  (iht (Subtype.shrLoanRight rfl rfl hs) hr (by simp at *; omega))
+                exact SubtypeM.shrLoanRight rfl rfl
+                  (iht (SubtypeM.shrLoanRight rfl rfl hs) hr (by simp at *; omega))
             | mutBorrow he0' _ _ _ _ => nomatch he0'
             | shrBorrow he0' _ _ _ => nomatch he0'
             | mutLoan he0' _ _ _ => nomatch he0'
@@ -1244,12 +1243,12 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
         | @mutLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
             subst he0; subst he1
             have hself := ihf hs hb (by simp at *; omega)
-            exact Subtype.mutLoanDeadLeft rfl rfl hd
+            exact SubtypeM.mutLoanDeadLeft rfl rfl hd
               (Subtype.retarget hself (Compat.symm (Compat.mutLoan rfl Compat.refl)) (le_refl _))
         | @shrLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
             subst he0; subst he1
             have hself := ihf hs hb (by simp at *; omega)
-            exact Subtype.shrLoanDeadLeft rfl rfl hd
+            exact SubtypeM.shrLoanDeadLeft rfl rfl hd
               (Subtype.retarget hself (Compat.symm (Compat.shrLoan rfl Compat.refl)) (le_refl _))
         | @mutBorrow _ _ _ α β _ _ _ _ he0 he1 hle hp hc =>
             subst he0; subst he1
@@ -1300,7 +1299,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
                 injection he0' with eβ eσ; subst_vars
                 have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.mutLoan.sizeOf_spec])
                 have h2 := ihf (hs.mono (Ctx.Le.kill_dead hdB)) h1 (by simp at *; omega)
-                exact Subtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
+                exact SubtypeM.mutLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
                   (Subtype.retarget h2 (Compat.symm (Compat.mutLoan rfl Compat.refl)) (le_refl _))
             | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
             | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
@@ -1326,7 +1325,7 @@ theorem Subtype.forgettable_leftRecCS {D : DeclCtx} [CoreRD D] {Δ : TyVarCtx} {
                 injection he0' with eβ eσ; subst_vars
                 have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.shrLoan.sizeOf_spec])
                 have h2 := ihf hs h1 (by simp at *; omega)
-                exact Subtype.shrLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
+                exact SubtypeM.shrLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
                   (Subtype.retarget h2 (Compat.symm (Compat.shrLoan rfl Compat.refl)) (le_refl _))
             | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
             | shrLoanRight _ he1' _ => exact absurd he1' (by simp)

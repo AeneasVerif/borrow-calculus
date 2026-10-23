@@ -411,8 +411,7 @@ private theorem shared_renamed_layout {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     (hss : BC.SharedSubtype D Δ Γ τ_a τ_c) :
     BC.SharedSubtype D Δ Γ v (τ_c.substSymbols ρ) := by
   have hcc := ((hss.toCompatRec hD hwa.toL hwa.closed).closed_iff hD).mp hwa.closed
-  have hbridge := (hv.subtypeV hD Δ Γ ∅ hwv (hwa.substSymbols ρ)).1.toSharedRec hD
-    hwv.toL hwv.closed
+  have hbridge := (hv.subtypeV hD Δ Γ ∅ hwv (hwa.substSymbols ρ)).1.toSharedRec
   exact .transRule hbridge (hss.substSymbols_of_compatRec hD (compat_substSymbols_cond ρ)
     hwa.toL hwa.closed hcc)
 

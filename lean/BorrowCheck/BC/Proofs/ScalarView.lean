@@ -18,17 +18,17 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} (h : SharedSubtype D Δ Γ a b)
     (lit : Literal.Val) : a.ScalarAdmits lit → b.ScalarAdmits lit := by
   apply SharedSubtype.recShared
-    (motive_1 := fun _ a b _ => a.ScalarAdmits lit → b.ScalarAdmits lit)
+    (motive_1 := fun _ _ a b _ => a.ScalarAdmits lit → b.ScalarAdmits lit)
     (motive_2 := fun _ _ _ _ _ => True)
     (t := h)
   case refl =>
-    intro Γ a b he ha
+    intro Γ _ a b he ha
     simpa only [he] using ha
   case transRule =>
-    intro Γ a b c hab hbc ihab ihbc ha
+    intro Γ _ a b c hab hbc ihab ihbc ha
     exact ihbc (ihab ha)
   case literalValue =>
-    intro Γ a b actual ha hb
+    intro Γ _ a b actual ha hb
     subst ha
     subst hb
     intro hs
@@ -42,7 +42,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
       | u32 n => cases he
       | i32 n => cases he
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight
-  | box | tuple | bot
+  | box | tuple | bot | sharedBot
   | adt | cons | consAdt | adtStruct =>
     intros
     subst_vars
@@ -52,57 +52,67 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
     trivial
-  case resLoan =>
+  case resLoan | sharedResLoan =>
     intros
     subst_vars
     rename_i ihf hsource
     exact ihf hsource
-  case resLoanActivate | resLoanDeadRight =>
+  case resLoanActivate | sharedResLoanActivate | resLoanDeadRight =>
     intros
     subst_vars
     assumption
   case mutLoan =>
-    intro Γ a b α β τ τ' ha hb hl hs ih
+    intro Γ _ a b α β τ τ' ha hb hl hs ih
     subst ha
     subst hb
     exact ih
   case shrLoan =>
-    intro Γ a b α β τ τ' ha hb hs ih
+    intro Γ _ a b α β τ τ' ha hb _ hs ih
     subst ha
     subst hb
     exact ih
-  case mutLoanDeadLeft =>
-    intro Γ a b α τ τ' ha hb hd hs ih
+  case mutLoanDeadLeft | shrLoanDeadLeft =>
+    intro Γ _ a b α τ τ' ha hb hd hs ih
     subst ha
     subst hb
     exact ih
-  case shrLoanLeft =>
-    intro Γ a b α τ τ' ha hb hs ih
+  case sharedShrLoanLeft =>
+    intro Γ _ a b α τ τ' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case sharedMutLoanRight | mutLoanSame =>
+    intro Γ _ a b α τ τ' ha hb hs ih
     subst ha
     subst hb
     exact ih
   case mutLoanRight =>
-    intro Γ a b α τ τ' ha hb hs ih
+    intro Γ _ a b α τ τ' ha hb hs _ ih
+    subst ha
+    subst hb
+    exact ih
+  case shrLoanSubsumed =>
+    intro Γ _ a b α β τ τ' ha hb _ _ hs ih
     subst ha
     subst hb
     exact ih
   case shrLoanRight =>
-    intro Γ a b α τ τ' ha hb hs ih
+    intro Γ _ a b α τ τ' ha hb hs ih
     subst ha
     subst hb
     exact ih
   case symbolicElim =>
-    intro Γ a b s ty ha hb
+    intro Γ _ a b s ty ha hb
     subst ha
     subst hb
     exact id
   case symbolicSubtype =>
-    intro Γ a b s ty ty' ha hb hs ih
+    intro Γ _ a b s ty ty' ha hb hs ih
     subst ha
     subst hb
     exact ih
   case ifThenElse =>
-    intro Γ a b s a₀ a₁ b₀ b₁ ha hb h₀ h₁ ih₀ ih₁ hs
+    intro Γ _ a b s a₀ a₁ b₀ b₁ ha hb h₀ h₁ ih₀ ih₁ hs
     subst ha
     subst hb
     exact ⟨ih₀ hs.1, ih₁ hs.2⟩

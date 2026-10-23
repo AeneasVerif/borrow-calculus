@@ -136,9 +136,7 @@ theorem SourceConstructorRefines.subtypeRec
   | shrBorrow h ih =>
       have hwc := (Value.WellFormed.shrBorrow_iff.mp hw).1
       exact .shrBorrow (α := some _) (β := some _) rfl rfl (.refl rfl)
-        ((ih (Α := ∅) hwc).toSharedRec hD
-          (((h.sharedSubtypeRec hD hwc).wellFormedL_iff hD (h.closed hD hwc)).mpr hwc.toL)
-          (h.closed hD hwc))
+        ((ih (Α := ∅) hwc).toSharedRec)
   | mutLoan h ih =>
       exact .mutLoan (α := none) (β := none) rfl rfl (.refl rfl)
         (ih (Value.WellFormed.mutLoan_iff.mp hw).1)

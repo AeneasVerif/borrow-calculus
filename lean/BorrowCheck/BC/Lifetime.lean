@@ -540,8 +540,8 @@ noncomputable def LftCtx.extend (Γ : LftCtx) (βs : List Lifetime)
     ∃ c ∈ C, c.shorter = some γ ∧ LftDead Γ₁ c.longer))
 
 /-- `Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}`: `Γ` extended with a fresh live lifetime `γ`
-    placed below every live lifetime of `Γ` (the context `Γ'` of Subtype-FnPtr and
-    SharedSubtype-FnPtr, `doc/BC/06-subtyping.typ`). -/
+    placed below every live lifetime of `Γ` (the context `Γ'` of Subtype-FnPtr,
+    `doc/BC/06-subtyping.typ`). -/
 @[typst "lfreshbelow" [true, true] false]
 def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) : LftCtx where
   live := insert γ Γ.live

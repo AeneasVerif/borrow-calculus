@@ -100,7 +100,7 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2 hwc
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hs',
+          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp hs'.of_empty_alpha,
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
@@ -149,7 +149,7 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
             (Value.WellFormed.shrLoan_iff.mp hwf).1
-          exact ⟨.shrLoan rfl rfl hs',
+          exact ⟨BC.SubtypeM.shrLoan_shared hs',
             BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
@@ -165,7 +165,8 @@ theorem Access.write_shared_refinement
           subst_free
           obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1 hwc
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs' (.refl rfl),
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp hs'.of_empty_alpha
+              (.refl rfl),
             BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
                 hsource.unfoldStep.2.2.2.2⟩⟩

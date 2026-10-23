@@ -66,7 +66,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
     (h₀ : SharedSubtype D Δ Γ v₀ v₁) (h₁ : SharedSubtype D Δ Γ v₁ v₂) :
     SharedSubtype D Δ Γ v₀ v₂ := by
   have result : SharedSubtype D Δ Γ v₀ v₂ ∧ v₂.WellFormedL D Δ :=
-    ⟨SharedSubtype.transRule h₀ h₁,
+    ⟨SubtypeM.transRule h₀ h₁,
       ((h₁.wellFormedLayout_iff hD).mp ((h₀.wellFormedLayout_iff hD).mp hw₀.toLayout)).toL⟩
   exact result.1
 

@@ -180,6 +180,32 @@ def rendersAsNotation (e : Expr) : MetaM Bool := do
     return (typstEntry? (← getEnv) n).isSome
   | none => return false
 
+/-- The body of a definition under its parameters. -/
+private def lambdaBody : Expr → Expr
+  | .lam _ _ body _ => lambdaBody body
+  | body => body
+
+/-- If `e` is an instance of the body of a `@[typstFold]` abbreviation, the
+    corresponding application of the abbreviation (the first registered one). -/
+def foldAbbrev? (e : Expr) : MetaM (Option Expr) := do
+  let env ← getEnv
+  let some fn := e.getAppFn.constName? | return none
+  for abbr in typstFoldExt.getState env do
+    let some value := (env.find? abbr).bind (·.value?) | continue
+    unless (lambdaBody value).getAppFn.constName? == some fn do continue
+    let folded? ← withoutModifyingState do
+      let c ← mkConstWithFreshMVarLevels abbr
+      let (xs, _, _) ← forallMetaTelescope (← inferType c)
+      let lhs := mkAppN c xs
+      let some rhs ← unfoldDefinition? lhs | return none
+      let rhs ← whnfCore rhs
+      unless ← withReducible (isDefEq rhs e) do return none
+      let lhs ← instantiateMVars lhs
+      return if lhs.hasExprMVar then none else some lhs
+    if folded?.isSome then
+      return folded?
+  return none
+
 mutual
 
 /-- Does `e` need parentheses when used as an ungrouped argument? -/
@@ -191,6 +217,8 @@ partial def needsParens (e : Expr) : MetaM Bool := do
     return (litListElems? e).isNone
   if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd || fn == ``Bool.not then
     return true
+  if let some folded ← foldAbbrev? e then
+    return ← needsParens folded
   match typstEntry? (← getEnv) fn with
   | some entry =>
       return entry.parenthesize && !(← explicitArgs fn args).isEmpty
@@ -533,6 +561,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return "#kw(\"toBC\")"
     -- Mapped constant application
     if !fn.isAnonymous then
+      if let some folded ← foldAbbrev? e then
+        return ← ppTypst folded
       match typstEntry? (← getEnv) fn with
       | some entry =>
         let expl ← explicitArgs fn args
@@ -1001,7 +1031,9 @@ def renderDefinition (entry : RulesEntry) : TypstM (Array (Bool × String)) := d
 
 /-- Render a whole `@[rules ...]` judgement into a `#figure`. Rules from inductives merged
     via `@[rules_ext ...]` are prepended. Recursive definitions use equation branches.
-    Narrow rules are packed two-per-row; wide rules occupy their own full-width row. -/
+    Narrow rules are packed two-per-row; wide rules occupy their own full-width row.
+    A rule marked `@[docFigure "Caption"]` starts a further figure, so one judgement
+    may render as several consecutive figures. -/
 def renderJudgement (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
     (fun m => m.targetLast.getString! == entry.ind.getString! &&
@@ -1026,34 +1058,53 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
         «prefix» := merge.«prefix»
       }
   let info ← getConstInfo entry.ind
-  let base ← match info with
+  let env ← getEnv
+  /- Each rendered rule carries the caption of the figure it starts, if any
+     (`@[docFigure]`). -/
+  let base : Array (Option String × Bool × String) ← match info with
     | .inductInfo _ =>
       let baseSpecs ← specsFor entry.ind entry.«prefix»
-      baseSpecs.mapM (fun (c, n) => renderCtor n c)
-    | _ => renderDefinition entry
+      baseSpecs.mapM (fun (c, n) => do
+        let (wide, tree) ← renderCtor n c
+        pure (docFigure? env c, wide, tree))
+    | _ => do
+      let rules ← renderDefinition entry
+      pure (rules.map fun (wide, tree) => (none, wide, tree))
   let mut rendered := base
   for merge in merges do
-    let added ← renderMerge merge
+    let added := (← renderMerge merge).map fun (wide, tree) => (none, wide, tree)
     let position := min merge.position rendered.size
     rendered := (rendered.toList.take position ++ added.toList ++
       rendered.toList.drop position).toArray
   let mkGrid (cells : Array String) : String :=
     let body := String.intercalate ",\n" (cells.toList.map (fun c => s!"    {c}"))
     s!"  #grid(\n    columns: 2,\n    column-gutter: 1.5em,\n    row-gutter: 1.5em,\n{body},\n  )"
-  let mut segments : Array String := #[]
-  let mut narrow : Array String := #[]
-  for (wide, tree) in rendered do
-    if wide then
-      if !narrow.isEmpty then
-        segments := segments.push (mkGrid narrow)
-        narrow := #[]
-      segments := segments.push s!"  #align(center, {tree})"
-    else
-      narrow := narrow.push tree
-  if !narrow.isEmpty then
-    segments := segments.push (mkGrid narrow)
-  let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
-  return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
+  let mkFigure (caption : String) (rules : Array (Bool × String)) : String := Id.run do
+    let mut segments : Array String := #[]
+    let mut narrow : Array String := #[]
+    for (wide, tree) in rules do
+      if wide then
+        if !narrow.isEmpty then
+          segments := segments.push (mkGrid narrow)
+          narrow := #[]
+        segments := segments.push s!"  #align(center, {tree})"
+      else
+        narrow := narrow.push tree
+    if !narrow.isEmpty then
+      segments := segments.push (mkGrid narrow)
+    let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
+    return s!"#figure(\n[\n{content}\n],\n  caption: [{caption}],\n)"
+  let mut figures : Array String := #[]
+  let mut caption := entry.title
+  let mut current : Array (Bool × String) := #[]
+  for (start?, wide, tree) in rendered do
+    if let some next := start? then
+      figures := figures.push (mkFigure caption current)
+      caption := next
+      current := #[]
+    current := current.push (wide, tree)
+  figures := figures.push (mkFigure caption current)
+  return String.intercalate "\n\n#v(2em)\n\n" figures.toList
 
 /-- Wide equations put continuations below the whole left-hand side, not in a
     right-hand column whose offset itself consumes most of the page. -/

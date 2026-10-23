@@ -30,7 +30,7 @@ theorem SharedSubtype.coherent_cons_viewRec
     obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
     rw [LftVar.toFree?_monadLift] at hd
     have hi : SharedSubtype D Δ Γ c (.mutLoan (a >>= fun x => pure (LftVar.free x)) c) :=
-      .mutLoanRight rfl rfl (.refl rfl)
+      .sharedMutLoanRight rfl rfl rfl (.refl rfl)
     have he : SharedSubtype D Δ Γ (.mutLoan (a >>= fun x => pure (LftVar.free x)) c) c :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD (Value.WellFormed.mutLoan_iff.mp hw).1
@@ -42,7 +42,7 @@ theorem SharedSubtype.coherent_cons_viewRec
     have hi : SharedSubtype D Δ Γ c (.shrLoan (a >>= fun x => pure (LftVar.free x)) c) :=
       .shrLoanRight rfl rfl (.refl rfl)
     have he : SharedSubtype D Δ Γ (.shrLoan (a >>= fun x => pure (LftVar.free x)) c) c :=
-      .shrLoanLeft rfl rfl (.refl rfl)
+      .sharedShrLoanLeft rfl rfl rfl (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD (Value.WellFormed.shrLoan_iff.mp hw).1
       hcl.2 hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
     exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
@@ -58,7 +58,7 @@ theorem SharedSubtype.coherent_cons_viewRec
         have he : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
           (InitialLoanPath.resLoan (α := none) (β := none) rfl .empty (.refl rfl)).toShared hw
         have hi : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
-          .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+          .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
         obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD hh.2.2.2.2.1 hcl.2.2.2.2
@@ -81,7 +81,7 @@ theorem SharedSubtype.coherent_cons_viewRec
         (fun j hj => hwts _ (List.getElem_mem hj)) (fun j hj => hwts _ (List.getElem_mem hj))
         rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨backward, -, hvalid⟩ :=
-      (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+      SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
         (Γ := Γ) (c := 0) hD hT (by omega) hw
     exact ⟨ts, _, forward, backward, hvalid Γ hl⟩
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons

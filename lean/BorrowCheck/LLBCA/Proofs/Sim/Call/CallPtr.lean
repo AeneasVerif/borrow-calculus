@@ -467,7 +467,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     rw [hs _ hbound.1, hs _ hbound.2] at h
     exact h
   · intro hwΩ
-    exact envWrite_subtype_congr hD
+    exact envWrite_subtype_congr
       (fun Α => BC.Subtype.mono_alpha houtput (Finset.empty_subset Α)) hwriteγ hwrite hwΩ
   · exact BC.EnvWrite.allValid hwrite (hvalid m le_rfl) hliveout.allValid
   · obtain rfl := hdecl.unique hdecl'
@@ -617,7 +617,7 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           rw [Finset.image_empty] at h
           have hback := BC.Value.EndLifetimes.subtype_of_noLifetime hD hq
             (hnone q (List.mem_cons_self ..)) hwqF Ξ
-          exact .cons ⟨hr.1.symm.trans hp.1, BC.Subtype.transRule h hback⟩
+          exact .cons ⟨hr.1.symm.trans hp.1, BC.SubtypeM.transRule h hback⟩
             (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
               (fun p hp => hl p (List.mem_cons_of_mem _ hp))
               (fun q hq => hnone q (List.mem_cons_of_mem _ hq)) _ hrs)

@@ -85,8 +85,8 @@ theorem MatchPreparation.read_sharedBorrow
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
-      exact ⟨i₂, c₂, hr₂, BC.SharedSubtype.transRule hb₂ hb₁,
-        BC.SharedSubtype.transRule hc₂ hc₁⟩
+      exact ⟨i₂, c₂, hr₂, BC.SubtypeM.transRule hb₂ hb₁,
+        BC.SubtypeM.transRule hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

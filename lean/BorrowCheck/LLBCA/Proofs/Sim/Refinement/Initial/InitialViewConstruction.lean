@@ -52,7 +52,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
+      exact ⟨hsrc.1, BC.SubtypeM.transRule hsub hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -179,7 +179,7 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := BC.SharedSubtype.transRule hsub hold.2.1
+  have hcurrent := BC.SubtypeM.transRule hsub hold.2.1
   have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
     obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
     exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf

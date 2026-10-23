@@ -89,7 +89,7 @@ theorem SourceConstructorRefines.pullback_reserved
     ∃ ζ, SourceConstructorRefines D Γ initial ζ ∧ SharedSubtype D Δ Γ source ζ ∧
       SharedSubtype D Δ Γ ζ (.resLoan (some a) p new (some b) f) := by
   have hci : AccessCoherent D Δ Γ initial := hco.mono hold
-  rcases hbase.live_reserved_source (β := some b) ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
+  rcases hbase.live_reserved_source hD (β := some b) ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
   · cases β with
     | none =>
         have hαn := hci.resLoan_empty_observer_var hli hicl.1
@@ -98,11 +98,11 @@ theorem SourceConstructorRefines.pullback_reserved
         | none =>
         have hh := Value.WellFormed.resLoan_iff.mp hw
         have forward : SharedSubtype D Δ Γ (.resLoan none p₀ c₀ none f₀) f₀ :=
-          .transRule (.resLoanActivate (α := none) (β := none) rfl rfl .empty hh.1
+          .transRule (.sharedResLoanActivate rfl (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
             (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))
         have backward : SharedSubtype D Δ Γ f₀ (.resLoan none p₀ c₀ none f₀) :=
-          .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+          .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
         obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -113,7 +113,7 @@ theorem SourceConstructorRefines.pullback_reserved
         have hwrapped := hc.resLoanFuture (a := none) (p := p₀) (c := c₀)
         have hwrappedW := hwrapped.wellFormed hD hw
         exact ⟨_, hwrapped, .transRule
-          (.mutLoanRight (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
+          (.sharedMutLoanRight rfl (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
           (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
             (hh.1.symm.trans (hh.2.1.trans hcompat.symm)) hh.2.2.1 hh.2.2.2.1),
           .transRule ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
@@ -121,7 +121,7 @@ theorem SourceConstructorRefines.pullback_reserved
     | some β =>
         have hn : ¬ LftDead Γ (some β) :=
           LftLiveOpt.not_dead (LftLiveOptV_free.mp hli.unfoldStep.2.1)
-        obtain ⟨hα, hβ, hp, hc₀, hf⟩ := hbase.live_reserved_current (β' := some b) ha hn
+        obtain ⟨hα, hβ, hp, hc₀, hf⟩ := hbase.live_reserved_current hD (β' := some b) ha hn
         cases α with
         | none => exact ((LftDead.empty.leDead hα).not_live ha).elim
         | some α =>
@@ -137,8 +137,9 @@ theorem SourceConstructorRefines.pullback_reserved
                 (Value.reservedCurrent_wellFormed hsW he) hc₀ hs hs'
             exact ⟨_, .resLoanCurrent (LftLiveOptV_free.mp hli.unfoldStep.1)
                 (LftLiveOptV_free.mp hli.unfoldStep.2.1) hζ, rebuild ζ hsource,
-              .resLoan rfl rfl hα hβ hp
-                (Value.WellFormed.resLoan_iff.mp (hbase.wf_fwd hD hw)).2.2.1 htarget hf⟩
+              .sharedResLoan rfl rfl rfl hα hβ hp
+                (Value.WellFormed.resLoan_iff.mp (hbase.wf_fwd hD hw)).2.2.1
+                    htarget.of_empty_alpha hf⟩
   · obtain ⟨α, child, rfl⟩ := hml
     have hd : LftDead Γ α := by
       by_contra hn
@@ -153,17 +154,18 @@ theorem SourceConstructorRefines.pullback_reserved
     | none =>
         obtain ⟨ζ, hc, hs, ht⟩ := pullback_reserved hD ha hb h ih
           (Value.WellFormed.mutLoan_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb hbc hls hco hsW
-          (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase)
+          (.transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)) hbase)
           (.transRule hold (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hnew
-        exact ⟨_, .mutLoan hc, .mutLoanRight (α := none) rfl rfl
+        exact ⟨_, .mutLoan hc, .sharedMutLoanRight rfl (α := none) rfl rfl
             (hs.mono (Ctx.Le.kill_self Γ none)),
           .mutLoanDeadLeft (α := none) rfl rfl .empty ht⟩
   · obtain ⟨α, child, rfl⟩ := hsl
     obtain ⟨ζ, hc, hs, ht⟩ := pullback_reserved hD ha hb h ih
       (Value.WellFormed.shrLoan_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb hbc hls hco hsW
       (.transRule (.shrLoanRight rfl rfl (.refl rfl)) hbase)
-      (.transRule hold (.shrLoanLeft rfl rfl (.refl rfl))) hnew
-    exact ⟨_, .shrLoan hc, .shrLoanRight rfl rfl hs, .shrLoanLeft rfl rfl ht⟩
+      (.transRule hold (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))) hnew
+    exact ⟨_, .shrLoan hc, .shrLoanRight rfl rfl hs.of_empty_alpha, .sharedShrLoanLeft rfl rfl rfl
+        ht⟩
 termination_by sizeOf initial
 
 private theorem pullback_initial_loans
@@ -194,9 +196,9 @@ private theorem pullback_initial_loans
     rcases α with _ | ⟨α⟩ | b
     · obtain ⟨ζ, hc, hs, ht⟩ := pullback_initial_loans hD hhead direct
         (Value.WellFormed.mutLoan_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb hbc hls hco hsW
-        (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase)
+        (.transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)) hbase)
         (.transRule hold (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hnew
-      exact ⟨_, .mutLoan hc, .mutLoanRight (α := none) rfl rfl
+      exact ⟨_, .mutLoan hc, .sharedMutLoanRight rfl (α := none) rfl rfl
           (hs.mono (Ctx.Le.kill_self Γ none)),
         .mutLoanDeadLeft (α := none) rfl rfl .empty ht⟩
     · exact (LftLiveOpt.not_dead (LftLiveOptV_free.mp hli.unfoldStep.1) hd).elim
@@ -207,8 +209,9 @@ private theorem pullback_initial_loans
     obtain ⟨ζ, hc, hs, ht⟩ := pullback_initial_loans hD hhead direct
       (Value.WellFormed.shrLoan_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb hbc hls hco hsW
       (.transRule (.shrLoanRight rfl rfl (.refl rfl)) hbase)
-      (.transRule hold (.shrLoanLeft rfl rfl (.refl rfl))) hnew
-    exact ⟨_, .shrLoan hc, .shrLoanRight rfl rfl hs, .shrLoanLeft rfl rfl ht⟩
+      (.transRule hold (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))) hnew
+    exact ⟨_, .shrLoan hc, .shrLoanRight rfl rfl hs.of_empty_alpha, .sharedShrLoanLeft rfl rfl rfl
+        ht⟩
   by_cases hrl : ∃ α p c β f, initial = .resLoan α p c β f
   · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
     have hd := hbase.constructor_resLoan_dead rfl hlb hhead
@@ -219,7 +222,7 @@ private theorem pullback_initial_loans
       have forward : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
         (InitialLoanPath.resLoan (α := none) (β := none) rfl .empty (.refl rfl)).toShared hw
       have backward : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
-        .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+        .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
           (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
             (hh.1.symm.trans hh.2.1) hh.2.2.1 hh.2.2.2.1)
       obtain ⟨ζ, hc, hs, ht⟩ := pullback_initial_loans hD hhead direct
@@ -230,7 +233,7 @@ private theorem pullback_initial_loans
       have hwrapped := hc.resLoanFuture (a := none) (p := p) (c := c)
       have hww := hwrapped.wellFormed hD hw
       exact ⟨_, hwrapped, .transRule
-          (.mutLoanRight (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
+          (.sharedMutLoanRight rfl (α := none) rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
         (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
           (hh.1.symm.trans (hh.2.1.trans hcompat.symm)) hh.2.2.1 hh.2.2.2.1),
         .transRule ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
@@ -317,7 +320,7 @@ theorem SourceConstructorRefines.pullback_mutBorrow
             exact ⟨_, .resBorrowCurrent hc, rebuild ζ hv,
               .transRule (.resBorrowActivate (α := none) (β := some β) rfl rfl .empty)
                 (.mutBorrow rfl rfl hβ hf
-                  (Value.WellFormed.mutBorrow_iff.mp (hbase.wf_fwd hD hw)).2.1 ht)⟩
+                  (Value.WellFormed.mutBorrow_iff.mp (hbase.wf_fwd hD hw)).2.1 ht.of_empty_alpha)⟩
   have hrb : ∀ α p β f, initial ≠ .resBorrow α p β f := by simpa only [not_exists] using hrb
   obtain ⟨α, q, i, rfl, hα, hp, hb⟩ :=
     hbase.mutBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hlb.unfoldStep.1)) hm hsl hrl hrb
@@ -334,8 +337,10 @@ theorem SourceConstructorRefines.pullback_mutBorrow
     (hsc.mutBorrow hslive (Value.WellFormed.mutBorrow_iff.mp (hn.wf_fwd hD hsW)).2.1)
     (Value.WellFormed.mutBorrow_iff.mp (hn.wf_fwd hD hsW)).2.2.1 hb hs hs'
   exact ⟨_, .mutBorrow hc,
-    .transRule hn (.mutBorrow rfl rfl hβ hq (Value.WellFormed.mutBorrow_iff.mp hw).2.1 hv),
-    .mutBorrow rfl rfl hα hp (Value.WellFormed.mutBorrow_iff.mp (hbase.wf_fwd hD hw)).2.1 ht⟩
+    .transRule hn (.mutBorrow rfl rfl hβ hq (Value.WellFormed.mutBorrow_iff.mp hw).2.1
+        hv.of_empty_alpha),
+    .mutBorrow rfl rfl hα hp (Value.WellFormed.mutBorrow_iff.mp (hbase.wf_fwd hD hw)).2.1
+        ht.of_empty_alpha⟩
 
 theorem SourceConstructorRefines.pullback_shrBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime} {old new : Value}
@@ -369,7 +374,7 @@ theorem SourceConstructorRefines.pullback_mutLoan
   obtain ⟨ζ, hc, hv, ht⟩ := ih hw hicl hli hlb.unfoldStep.2 hbc.2 hls hco hsW
     (.transRule hbase (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hold
     (.transRule hnew (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
-  exact ⟨ζ, hc, hv, .mutLoanRight (α := none) rfl rfl (ht.mono (Ctx.Le.kill_self Γ none))⟩
+  exact ⟨ζ, hc, hv, .sharedMutLoanRight rfl (α := none) rfl rfl (ht.mono (Ctx.Le.kill_self Γ none))⟩
 
 theorem SourceConstructorRefines.pullback_shrLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Option LftVar} {old new : Value}
@@ -378,9 +383,9 @@ theorem SourceConstructorRefines.pullback_shrLoan
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew
   obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
   obtain ⟨ζ, hc, hv, ht⟩ := ih hw hicl hli hlb.unfoldStep.2 hbc.2 hls hco hsW
-    (.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))) hold
-    (.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl)))
-  exact ⟨ζ, hc, hv, .shrLoanRight rfl rfl ht⟩
+    (.transRule hbase (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))) hold
+    (.transRule hnew (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
+  exact ⟨ζ, hc, hv, .shrLoanRight rfl rfl ht.of_empty_alpha⟩
 
 theorem SourceConstructorRefines.pullback_resLoanFuture
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Option LftVar} {p c old new : Value}
@@ -399,7 +404,7 @@ theorem SourceConstructorRefines.pullback_resLoanFuture
       (.refl rfl)).toShared hwt))
   have hh := Value.WellFormed.resLoan_iff.mp hwt
   exact ⟨ζ, hc, hv, .transRule
-    (.mutLoanRight (α := none) rfl rfl (ht.mono (Ctx.Le.kill_self Γ none)))
+    (.sharedMutLoanRight rfl (α := none) rfl rfl (ht.mono (Ctx.Le.kill_self Γ none)))
     (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1)
       hh.2.2.1 hh.2.2.2.1)⟩
 
@@ -474,8 +479,8 @@ theorem SourceConstructorRefines.pullback_cons
         SharedSubtype D Δ Γ ζ (.cons T n args (vs.set i new)) := by
     have hwin := hcinit.wellFormed hD hw
     have hicl' := ((hcinit.sharedSubtypeRec (Γ := Γ) hD hw).closed_iff hD).mpr hicl
-    have hbase' := SharedSubtype.transRule hbackward hbase
-    have hold' := SharedSubtype.transRule hold hforward
+    have hbase' : BC.SharedSubtype _ _ _ _ _ := SubtypeM.transRule hbackward hbase
+    have hold' : BC.SharedSubtype _ _ _ _ _ := SubtypeM.transRule hold hforward
     obtain ⟨_, _, hbargs, hbfields⟩ := hbase'.cons_components hD hwin
     have hscl : source.Closed := (hold.closed_iff hD).mpr hicl
     have hwsF := hsW
@@ -484,9 +489,9 @@ theorem SourceConstructorRefines.pullback_cons
     have hswn := hsf.wf_fwd hD hwsF
     have hswcl := (hsf.closed_iff hD).mp hscl
     obtain ⟨_, _, hsargs, hsfields⟩ :=
-      (SharedSubtype.transRule hsb hold').cons_components hD hswn
+      (show BC.SharedSubtype _ _ _ _ _ from SubtypeM.transRule hsb hold').cons_components hD hswn
     obtain ⟨_, _, hnargs, hnfields⟩ :=
-      (SharedSubtype.transRule hsb hnew).cons_components hD hswn
+      (show BC.SharedSubtype _ _ _ _ _ from SubtypeM.transRule hsb hnew).cons_components hD hswn
     have hlenI := hbfields.length_eq
     have hlenS := hsfields.length_eq
     have hii : i < is.length := by omega
@@ -539,7 +544,7 @@ theorem SourceConstructorRefines.pullback_cons
         (fun j hj hc => hcallA j hj hc) (fun j hj => hwts _ (List.getElem_mem hj))
         (fun j hj => hwts _ (List.getElem_mem hj)) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨hbackward, htarget, hvalid⟩ :=
-      (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+      SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
         (Γ := Γ) (c := 0) hD hT (by omega) hw
     exact finish (.fold hT (by omega)) hforward hbackward (hvalid Γ hli)
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
@@ -589,7 +594,7 @@ theorem SharedSubtypeVT.pending_current
   | resLoan hv hα hβ hp _ hc hm hs =>
       cases hv
       have hn : ¬ BC.LftDead Γ _ := fun hd => (hd.leDead hβ).not_live hl.2.2.1
-      obtain ⟨hα', hβ', hp', hc', hf'⟩ := hs.live_reserved_current ha hn
+      obtain ⟨hα', hβ', hp', hc', hf'⟩ := hs.live_reserved_current hD ha hn
       exact ⟨_, hm, .trans hα' hα, .trans hβ hβ', hp.trans hp',
         hc.trans hD hw.2.2.2.1 hc', hf'⟩
   | resLoanDeadRight ht hd hp hc hi =>

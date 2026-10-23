@@ -1117,7 +1117,7 @@ else {
 
 In the example above: in the borrow-checker implementation it would be nice to keep track of covariance/contravariance/invariant of the parameters (lifetimes and types).
 
-=== Joins (ADTs with loans)
+=== Joins (ADTs with loans) <sec-example-joins-adt-loans>
 
 We carefully crafted the type system to allow joining different ADT constructors that contain loans, so that we can do the following
 (if a constructor contains a borrowed value, we need to push the loan outside to pretend the whole ADT is borrowed):
@@ -1177,7 +1177,7 @@ else {
 }
 ```
 
-=== Invariant join (Polonius legacy)
+=== Invariant join (Polonius legacy) <sec-example-invariant-join>
 
 The following comes from the official rustc test suite and is supported by Polonius
 legacy (but not by NLL nor Polonius next).

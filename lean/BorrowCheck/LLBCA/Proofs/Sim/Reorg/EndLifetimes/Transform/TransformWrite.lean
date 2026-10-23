@@ -53,7 +53,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC Γ' ∅ (Value.box target).toBC
           (Value.box source).toBC := by
       simpa only [Value.toBC] using
-        BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
+        BC.SubtypeM.box rfl rfl (h.subtypeBack.mono hΓΓ')
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
         simpa only [Value.toBC] using
@@ -122,7 +122,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.Subtype.box rfl rfl h.subtypeBack
+        BC.SubtypeM.box rfl rfl h.subtypeBack
     sharedView := h.box_sharedView hD
     placeEval := ?_
     mutLoanTargets := ?_
@@ -338,7 +338,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC Γ' ∅ (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
-        BC.Subtype.mutLoan rfl rfl (.refl rfl)
+        BC.SubtypeM.mutLoan rfl rfl (.refl rfl)
           (h.subtypeBack.mono hΓΓ')
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
@@ -415,7 +415,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.Subtype.mutLoan rfl rfl (.refl rfl) h.subtypeBack
+        BC.SubtypeM.mutLoan rfl rfl (.refl rfl) h.subtypeBack
     sharedView := h.fakeMutLoan_sharedView hD α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1681,10 +1681,10 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
   · cases b with
     | false =>
         simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-          BC.Subtype.ifThenElse rfl rfl (.refl rfl) h.subtypeBack
+          BC.SubtypeM.ifThenElse rfl rfl (.refl rfl) h.subtypeBack
     | true =>
         simpa only [Value.toBC, if_true] using
-          BC.Subtype.ifThenElse rfl rfl h.subtypeBack (.refl rfl)
+          BC.SubtypeM.ifThenElse rfl rfl h.subtypeBack (.refl rfl)
   · intro Ω π π_out P capa out hp hcap
     cases hp with
     | ifThenElse hv hi =>

@@ -158,7 +158,7 @@ theorem PlaceEval.sharedCorePrefix
       subst hv
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread hwf.declsWf
-      have hb := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hborrow List.mem_cons_self
+      have hb := hwf.toWellFormed.cml_payload_view hr hborrow List.mem_cons_self
       obtain ⟨hcw, hcl, hcc⟩ := hread.sharedCore_facts hwf hacyc
       simp only [Value.sharedCore]
       exact .shared (.transRule (Value.sharedCore_toBC hwf.declsWf hchild) hb)
@@ -271,7 +271,7 @@ theorem PlaceEval.sharedCore_observation_forward
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread hwf.declsWf
-      have hb := hwf.toWellFormed.cml_payload_view hD hr hborrow List.mem_cons_self
+      have hb := hwf.toWellFormed.cml_payload_view hr hborrow List.mem_cons_self
       have forward : ∀ {σ : BC.Value},
           SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) σ →
           SharedSubtypeVT D Δ Γ v_c σ := by

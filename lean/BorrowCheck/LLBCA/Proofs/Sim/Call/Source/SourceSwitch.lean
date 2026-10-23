@@ -194,7 +194,7 @@ theorem source_symbolicPlace
   obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
   have hscalar := SharedSubtypeVT.trans hwf.declsWf hwv hs
-    (BC.SharedSubtype.symbolicElim rfl rfl)
+    (BC.SubtypeM.symbolicElim rfl rfl)
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)

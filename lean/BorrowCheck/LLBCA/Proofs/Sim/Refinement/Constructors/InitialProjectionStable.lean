@@ -28,14 +28,14 @@ theorem ConstructorRefines.project_loan_pathRec
       have hc := h.project_loan_pathRec hD (Value.WellFormed.mutLoan_iff.mp hi).1
         hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
           (.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
-      exact .mutLoanRight rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
+      exact .sharedMutLoanRight rfl rfl rfl (hc.mono (Ctx.Le.kill_self Γ none))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
       obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormed.shrLoan_iff.mp hi).2
       have hc := h.project_loan_pathRec hD (Value.WellFormed.shrLoan_iff.mp hi).1
-        hli.unfoldStep.2 hp hw (.transRule hold (.shrLoanLeft rfl rfl (.refl rfl)))
-          (.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl)))
-      exact .shrLoanRight rfl rfl hc
+        hli.unfoldStep.2 hp hw (.transRule hold (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
+          (.transRule hnew (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
+      exact .shrLoanRight rfl rfl hc.of_empty_alpha
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       rename_i old α p c new
@@ -51,12 +51,13 @@ theorem ConstructorRefines.project_loan_pathRec
         have hc := h.project_loan_pathRec hD (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.1
           hli.unfoldStep.2.2.2.2 hp hw holdFuture hnewFuture
         have hh := Value.WellFormed.resLoan_iff.mp ht
-        exact .transRule (.mutLoanRight (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ none)))
+        exact .transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (hc.mono (Ctx.Le.kill_self Γ
+            none)))
           (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1)
             hh.2.2.1 hh.2.2.2.1)
       · obtain ⟨f, hf, hfold, rebuild⟩ :=
           hold.resLoan_initial_lens (hp.wellFormed hw) (Value.WellFormed.resLoan_iff.mp hi).2.2.1
-            (LftLiveOptV_free.mp hli.unfoldStep.1)
+            (LftLiveOptV_free.mp hli.unfoldStep.1) hD
         have hc := h.project_loan_pathRec hD (Value.WellFormed.resLoan_iff.mp hi).2.2.2.2.1
           hli.unfoldStep.2.2.2.2 (hp.trans hf) hw hfold hnewFuture
         exact rebuild new hc

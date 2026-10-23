@@ -31,17 +31,20 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (ha : SharedReservedRoot D Δ Γ observe observer current a) :
     SharedReservedRoot D Δ Γ observe observer current b := by
   revert ha
-  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  have hₘ : BC.SubtypeM _ _ _ ∅ .shared _ _ := h
+  clear h
+  generalize (∅ : BC.LftSet) = Α at hₘ
+  induction hₘ using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ha => ih₁ (ih₀ ha)
-  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
+  | sharedResLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha
       refine ⟨?_, fun hd => ihf (ha.2 (BC.LftDead.leDead hd hβ))⟩
       rcases ha.1 with hd | hc₀
       · exact Or.inl (BC.LftDead.leDead hd hα)
-      · exact Or.inr ⟨hc₀.1, .transRule hc₀.2.1 hc, .trans hα hc₀.2.2⟩
+      · exact Or.inr ⟨hc₀.1, .transRule hc₀.2.1 (hc.shared_change_alpha ∅), .trans hα hc₀.2.2⟩
   | resBorrow hs ht hα hβ hc hf ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
@@ -49,7 +52,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       rcases ha with ha | hb
       · exact Or.inl (fun hd => ha (BC.LftDead.leDead hd hα))
       · exact Or.inr (BC.LftDead.leDead hb hβ)
-  | resLoanActivate hs ht hd hpc hcf =>
+  | sharedResLoanActivate hs ht hd hpc hcf =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun ha => ha.2
@@ -70,7 +73,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun ha hd => ih (ha (BC.LftDead.leDead hd hl))
-  | shrLoan hs ht hi ih =>
+  | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot]
       exact ih
@@ -78,11 +81,11 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun ha => ih (ha hd)
-  | shrLoanLeft hs ht hi ih =>
+  | sharedShrLoanLeft hs ht hi ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot]
       exact ih
-  | mutLoanRight hs ht hi ih =>
+  | sharedMutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha hd
@@ -96,7 +99,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun ha => BC.LftDead.leDead ha hl
-  | bot hs ht hc => subst ht; exact fun _ => trivial
+  | sharedBot hs ht hc => subst ht; exact fun _ => trivial
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
   | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs
@@ -106,6 +109,38 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
+  | shrLoanSubsumed hs ht _ _ hi ih =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot]
+      exact ih
+  | shrLoanDeadLeft hs ht _ hi ih =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot]
+      exact ih
+  | mutLoanSame hs ht hi ih =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      intro ha hd
+      exact ih ha
+  | mutLoanRight hs ht hi _ ih =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      intro ha hd
+      rw [BC.LftCtx.kill_eq_of_dead hd] at ih
+      exact ih ha
+  | bot hs ht _ hc => subst ht; exact fun _ => trivial
+  | resLoanActivate hs ht hd hpc hcf =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      exact fun ha => ha.2
+  | resLoan hs ht hα hβ hp _ hc hf _ ihc ihf =>
+      subst hs; subst ht
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
+      intro ha
+      refine ⟨?_, fun hd => ihf (ha.2 (BC.LftDead.leDead hd hβ))⟩
+      rcases ha.1 with hd | hc₀
+      · exact Or.inl (BC.LftDead.leDead hd hα)
+      · exact Or.inr ⟨hc₀.1, .transRule hc₀.2.1 (hc.shared_change_alpha ∅), .trans hα hc₀.2.2⟩
 theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α β : Option Lifetime} {p c f τ : BC.Value}
     (hb : ¬ BC.LftDead Γ β)

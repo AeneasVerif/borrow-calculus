@@ -166,7 +166,7 @@ private theorem Value.constructorHead_observed
           exact .inr ⟨2, LftVar.toFree? (some β), [p],
             by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
-      exact (SharedSubtype.refl (D := .empty) (Δ := .empty) rfl).observed_head hh hl
+      exact SharedSubtype.observed_head (D := .empty) (Δ := .empty) hh hl (.refl rfl)
 termination_by sizeOf v
 
 private theorem SharedSubtype.constructor_observed
@@ -340,20 +340,20 @@ theorem SharedSubtypeVT.cml_constructor_base
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
-      have hb := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
-      refine BC.SharedSubtype.transRule ?_ hs
-      exact .mutLoanRight rfl rfl (hb.mono (BC.Ctx.Le.kill_self _ _))
+      have hb := (hw.2.2.1.mem_subtype hm).toSharedRec
+      refine BC.SubtypeM.transRule ?_ hs
+      exact .sharedMutLoanRight rfl rfl rfl (hb.mono (BC.Ctx.Le.kill_self _ _))
   | mutLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       rename_i β inner
       cases β with
-      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      | none => exact .sharedMutLoanRight rfl rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
-      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh).of_empty_alpha
   | resLoanDeadRight ht hd hpc hcf hwp hwc hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
@@ -433,25 +433,25 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       subst hv
       cases Option.some.inj he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ hp hf hwf) hs
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec
+      exact .transRule (.resBorrow rfl rfl hα hβ hp.of_empty_alpha hf hwf) hs
   | cyclicResBorrow hv ht hβ hm hf hwf hs =>
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hβ hf hwf (.transRule hp hs)
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec
+      exact .mutBorrow rfl rfl hβ hf hwf (.transRule hp.of_empty_alpha hs.of_empty_alpha)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht
       rename_i β inner
       cases β with
-      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      | none => exact .sharedMutLoanRight rfl rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht
-      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh).of_empty_alpha
   | resLoanDeadRight ht hd hpc hcf hwp hwc hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht
@@ -684,8 +684,8 @@ theorem PlaceEval.constructor_observation_forward
         (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hwf.declsWf htl hh
       have hrchild := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild hwf.declsWf
-      have himage := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hb (List.mem_cons_self)
-      have hbound := BC.SharedSubtype.transRule himage hbase
+      have himage := hwf.toWellFormed.cml_payload_view hr hb (List.mem_cons_self)
+      have hbound := BC.SubtypeM.transRule himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
         (hwf.sharedSubtype_refl hrchild rfl)
         hbound)
@@ -710,10 +710,10 @@ private theorem SharedSubtype.accessReady_back
     (h : SharedSubtype D Δ Γ v w) (kind : Nat) :
     accessReady kind Γ w → accessReady kind Γ v := by
   apply SharedSubtype.recShared (t := h)
-    (motive_1 := fun Γ v w _ => accessReady kind Γ w → accessReady kind Γ v)
+    (motive_1 := fun Γ _ v w _ => accessReady kind Γ w → accessReady kind Γ v)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     simp only [accessReady] at hr
   case literalValue =>
@@ -722,14 +722,14 @@ private theorem SharedSubtype.accessReady_back
   case symbolicElim | symbolicSubtype | ifThenElse =>
     intros; subst_vars
     simp_all only [accessReady]
-  case refl => intro Γ v w he hh; simpa only [he] using hh
-  case transRule => intro Γ v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
-  case resLoan =>
+  case refl => intro Γ _ v w he hh; simpa only [he] using hh
+  case transRule => intro Γ _ v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
+  case sharedResLoan =>
       intros; rename_i hv hw _ hβ _ _ _ _ _ ihf hh
       subst hv; subst hw
       simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
       exact ⟨.leDead hh.1 hβ, ihf hh.2⟩
-  case resLoanActivate | resLoanDeadRight =>
+  case sharedResLoanActivate | resLoanDeadRight | resLoanActivate =>
       intros; subst_vars; assumption
   case resBorrow =>
       intros; rename_i hv hw hα hβ _ _ _ _ _ hh
@@ -764,7 +764,7 @@ private theorem SharedSubtype.accessReady_back
       intros; rename_i hv hw _ _ _ hh
       subst hv; subst hw
       exact hh
-  case bot =>
+  case sharedBot =>
       intros; rename_i hw _ _ hh
       subst hw
       exact hh.elim
@@ -774,7 +774,7 @@ private theorem SharedSubtype.accessReady_back
       simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
       exact ⟨.leDead hh.1 hl, ih hh.2⟩
   case shrLoan =>
-      intros; rename_i hv hw _ ih hh
+      intros; rename_i hv hw _ _ ih hh
       subst hv; subst hw
       exact ih hh
   case mutLoanDeadLeft =>
@@ -782,11 +782,11 @@ private theorem SharedSubtype.accessReady_back
       subst hv; subst hw
       simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
       exact ⟨hd, ih hh⟩
-  case shrLoanLeft =>
+  case sharedShrLoanLeft =>
       intros; rename_i hv hw _ ih hh
       subst hv; subst hw
       exact ih hh
-  case mutLoanRight =>
+  case sharedMutLoanRight =>
       intros; rename_i hv hw _ ih hh
       subst hv; subst hw
       simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
@@ -803,6 +803,35 @@ private theorem SharedSubtype.accessReady_back
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
+  case shrLoanSubsumed =>
+      intros; rename_i hv hw _ _ _ ih hh
+      subst hv; subst hw
+      exact ih hh
+  case shrLoanDeadLeft =>
+      intros; rename_i hv hw _ _ ih hh
+      subst hv; subst hw
+      exact ih hh
+  case mutLoanSame =>
+      intros; rename_i hv hw _ ih hh
+      subst hv; subst hw
+      simp only [accessReady] at hh
+      exact ih hh.2
+  case mutLoanRight =>
+      intros; rename_i hv hw _ _ ih hh
+      subst hv; subst hw
+      simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
+      have he := LftCtx.kill_eq_of_dead hh.1
+      have hb := ih (by simpa only [he] using hh.2)
+      simpa only [he] using hb
+  case bot =>
+      intros; rename_i hw _ _ _ hh
+      subst hw
+      exact hh.elim
+  case resLoan =>
+      intros; rename_i hv hw _ hβ _ _ _ _ _ _ ihf hh
+      subst hv; subst hw
+      simp only [accessReady, LftVar.toFree?_monadLift] at hh ⊢
+      exact ⟨.leDead hh.1 hβ, ihf hh.2⟩
 
 def accessHead : Value → Value
   | .mutLoan _ v | .shrLoan _ v => accessHead v
@@ -823,7 +852,7 @@ private theorem accessHead_subtype
         (accessHead_subtype (Value.WellFormed.mutLoan_iff.mp hw).1 hr.2)
   | shrLoan α v =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
-      exact .shrLoanLeft rfl rfl
+      exact .sharedShrLoanLeft rfl rfl rfl
         (accessHead_subtype (Value.WellFormed.shrLoan_iff.mp hw).1 hr)
   | resLoan α p c β f =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
@@ -833,7 +862,7 @@ private theorem accessHead_subtype
       exact .transRule
         (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hw.2.2.1
           (.refl rfl) (.refl rfl))
-        (.transRule (.resLoanActivate rfl rfl .empty hw.1 (hw.1.symm.trans hw.2.1))
+        (.transRule (.sharedResLoanActivate rfl rfl rfl .empty hw.1 (hw.1.symm.trans hw.2.1))
           (.mutLoanDeadLeft rfl rfl hr.1 (accessHead_subtype hw.2.2.2.2.1 hr.2)))
   | resBorrow α p β f =>
       obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1

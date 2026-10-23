@@ -66,7 +66,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     ⟨hb.2.2.1, .empty, hb.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2,
       hb.2.2.2.1,
-      (hb.2.2.2.2.1.baseToLatest).toSharedRec hD hb.2.2.2.2.2.2.1.toL,
+      (hb.2.2.2.2.1.baseToLatest).toSharedRec,
       hb.2.2.2.2.2.2.1⟩
   have he : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).Endable D Δ (Γ.killSet Alpha) := by

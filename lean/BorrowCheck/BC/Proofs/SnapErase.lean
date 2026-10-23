@@ -230,26 +230,28 @@ theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
       intro hw
       have hwc := (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
       exact fun Γ' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (Value.WellFormed.mutBorrow_iff.mp hw).2.1 (ih hwc Γ')
+        (Value.WellFormed.mutBorrow_iff.mp hw).2.1 (ih hwc Γ').of_empty_alpha
   | mutLoan _ ih =>
       intro hw
       exact fun Γ' => .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormed.mutLoan_iff.mp hw).1 Γ')
   | shrLoanKeep _ ih =>
       intro hw
-      exact fun Γ' => .shrLoan rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ')
+      exact fun Γ' => SubtypeM.shrLoan_shared (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ')
   | shrLoanDrop _ _ ih =>
       intro hw
-      exact fun Γ' => .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 Γ')
+      exact fun Γ' => .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1
+          Γ').of_empty_alpha
   | resBorrow _ ih =>
       intro hw
       have hwp := (Value.WellFormed.resBorrow_iff.mp hw).2.1
-      exact fun Γ' => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hwp Γ') (.refl rfl)
-        (Value.WellFormed.resBorrow_iff.mp hw).2.2.1
+      exact fun Γ' => .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ih hwp Γ').of_empty_alpha
+        (.refl rfl) (Value.WellFormed.resBorrow_iff.mp hw).2.2.1
   | resLoan _ _ ihc ihf =>
       intro hw
       obtain ⟨-, -, hwp, hwc, hwf, -⟩ := Value.WellFormed.resLoan_iff.mp hw
       exact fun Γ' =>
-        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ihc hwc Γ') (ihf hwf Γ')
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ihc hwc Γ').of_empty_alpha
+          (ihf hwf Γ')
   | box _ ih =>
       intro hw
       exact fun Γ' => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw) Γ')
@@ -1706,19 +1708,18 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         obtain ⟨m', hm, hs₂⟩ := h₁ hcsv hcsw Γ₂ A₂ hΓ hA F G y' hcov hE
         obtain ⟨x', hx, hs₁⟩ := h₀ hcsu hcsv Γ₂ A₂ hΓ hA F G m' hcov hm
         exact ⟨x', hx, .transRule hs₁ hs₂⟩)
-      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse).2.1 h hw hw' hc hc' ?csx ?csy
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
+      ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
+      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
+      ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
+      ?fIfThenElse).2.1 h hw hw' hc hc' ?csx ?csy
   case csx =>
     rw [Value.sanitize_of_LC x [] hc]
     exact hcs
@@ -1726,9 +1727,9 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     rw [Value.sanitize_of_LC y [] hc']
     exact hcs'
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
-    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft
-    | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sSharedMutLoanRight | sMutLoanSame | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
       intros; intros; trivial
@@ -2013,7 +2014,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           fun hv => hv.variance.substDecl hv.outerCS hshape hlftB
             (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hargs₂)
             (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
-              (hargs₂ j hj).toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))))
+              (hargs₂ j hj).toSharedRec))
             rfl hokC hv.wf hv.arity hv.noEmpty
         have hargsD : ∀ j (hj : j < T_d.typeVars.length),
             .covariant ≤ (T_d.typeVars[j]).variance →
@@ -2163,7 +2164,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       rw [hw₁] at hE
       rw [hE.inv_fnPtr, ← hw₁]
       exact ⟨_, .refl,
-        (Subtype.fnPtr (Α := G) hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hδ hΓ₃ hιlen hιlive
+        (SubtypeM.fnPtr (Α := G) hcs hcs' hwT hγ hΓ_fb he₀ he₁ hlen hfr hC'cl hΓ' hδ hΓ₃ hιlen
+            hιlive
           hCcl hsat hin hout).mono hΓ⟩
   case covariant =>
       intros; intros; rename_i ih hw hw' hc hc' hS hS'

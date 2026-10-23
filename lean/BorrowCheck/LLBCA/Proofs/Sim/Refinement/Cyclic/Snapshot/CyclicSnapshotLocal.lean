@@ -1547,7 +1547,7 @@ theorem Value.cyclicSnapshot_repr_of
           have hview := (hb.rb (.base rfl rfl)).1.shared hD hv.2.2.2.2.2.2.2.1 bases.ctx
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC bases.ctx (bases.bview ℓ) τ :=
             fun τ hτ => .transRule hview
-              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.2.2.2.2.1.toL)
+              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec)
           clear hv hw hb hview hs
           induction ts with
           | nil => exact .nil
@@ -1591,7 +1591,7 @@ theorem Value.cyclicSnapshot_repr_of
           have hview := (hb.crb (.base rfl rfl)).1.shared hD hv.2.2.2.2.2.2.1 bases.ctx
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC bases.ctx (bases.bview ℓ) τ :=
             fun τ hτ => .transRule hview
-              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.2.2.2.1.toL)
+              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec)
           clear hv hw hb hview hs
           induction ts with
           | nil => exact .nil
@@ -1649,11 +1649,11 @@ theorem Value.cyclicSnapshot_repr_of
             (hs.mono (Value.sizeOf_childAt (v := .bot (some c) τ) (e := .bot) rfl))⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
-      have hsh := hbase.toSharedRec hD hwBase.toL
+      have hsh := hbase.toSharedRec
       have hview := (hb.cmlView (.base rfl rfl)).1.shared hD hwBase bases.ctx
       have hbelow : ∀ τ ∈ τs, BC.SharedSubtype D Δ.toBC bases.ctx (bases.lview ℓ) τ :=
         fun τ hτ => .transRule hview (.transRule hsh
-          ((hv.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.1.toL))
+          ((hv.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec))
       refine ⟨rfl, rfl, rfl, rfl, hsh, _, ?_, ViewExt.refl⟩
       clear hv hw hb hview hsh hs
       induction τs with

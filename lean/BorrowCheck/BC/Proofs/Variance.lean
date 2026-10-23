@@ -394,11 +394,11 @@ private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (wp : τ_p.WellFormed D Δ) (wp' : τ'_p.WellFormed D Δ) :
     SharedSubtypeV D Δ Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
-  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra wp' hc.out_cov)
-  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov wp hc.out_contra)
+  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra wp' hc.out_cov.of_empty_alpha)
+  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov wp hc.out_contra.of_empty_alpha)
   · exact .invariant
-      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 wp' hc.out_inv.1)
-      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 wp hc.out_inv.2)
+      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 wp' hc.out_inv.1.of_empty_alpha)
+      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 wp hc.out_inv.2.of_empty_alpha)
 
 private theorem SubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
@@ -427,13 +427,15 @@ private theorem SharedSubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (wp : τ_p.WellFormed D Δ) (wp' : τ'_p.WellFormed D Δ) :
     SharedSubtypeV D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
-  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp wp' hc.out_cov hf.out_cov)
+  | covariant => exact .covariant (.sharedResLoan rfl rfl rfl hα hβ hp wp'
+      hc.out_cov.of_empty_alpha hf.out_cov)
   | contravariant =>
-      exact .contravariant (.resLoan rfl rfl hα hβ hp.symm wp hc.out_contra hf.out_contra)
+      exact .contravariant (.sharedResLoan rfl rfl rfl hα hβ hp.symm wp
+          hc.out_contra.of_empty_alpha hf.out_contra)
   | invariant =>
       exact .invariant
-        (.resLoan rfl rfl hα.2 hβ.1 hp wp' hc.out_inv.1 hf.out_inv.1)
-        (.resLoan rfl rfl hα.1 hβ.2 hp.symm wp hc.out_inv.2 hf.out_inv.2)
+        (.sharedResLoan rfl rfl rfl hα.2 hβ.1 hp wp' hc.out_inv.1.of_empty_alpha hf.out_inv.1)
+        (.sharedResLoan rfl rfl rfl hα.1 hβ.2 hp.symm wp hc.out_inv.2.of_empty_alpha hf.out_inv.2)
 
 private theorem SubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
@@ -458,11 +460,13 @@ private theorem SharedSubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (wf : τ_f.WellFormed D Δ) (wf' : τ'_f.WellFormed D Δ) :
     SharedSubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
-  | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov hf.out_contra wf')
-  | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra hf.out_cov wf)
+  | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha
+      hf.out_contra wf')
+  | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra.of_empty_alpha
+      hf.out_cov wf)
   | invariant =>
-      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1 hf.out_inv.2 wf')
-        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2 hf.out_inv.1 wf)
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2 wf')
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1 wf)
 
 private theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
@@ -516,16 +520,17 @@ private theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p
   · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1.of_empty_alpha)
       (.shrLoan rfl rfl hlft.2 h.out_inv.2.of_empty_alpha)
 
-/-- `SharedSubtype-SharedLoan` leaves the lifetimes of the two shared loans
-    unconstrained, so no variance premise is needed. -/
+/-- In shared mode the lifetimes of the two shared loans are unconstrained
+    (`SubtypeM.shrLoan_shared`), so no variance premise is needed. -/
 private theorem SharedSubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
     (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
   cases p
-  · exact .covariant (.shrLoan rfl rfl h.out_cov)
-  · exact .contravariant (.shrLoan rfl rfl h.out_contra)
-  · exact .invariant (.shrLoan rfl rfl h.out_inv.1) (.shrLoan rfl rfl h.out_inv.2)
+  · exact .covariant (SubtypeM.shrLoan_shared h.out_cov)
+  · exact .contravariant (SubtypeM.shrLoan_shared h.out_contra)
+  · exact .invariant (SubtypeM.shrLoan_shared h.out_inv.1)
+      (SubtypeM.shrLoan_shared h.out_inv.2)
 
 private theorem SubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {n : Nat}
@@ -584,8 +589,8 @@ private theorem SharedSubtypeV.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
     {a b : Value} (hc : Compat D a b) (wa : a.WellFormed D Δ) (wb : b.WellFormed D Δ) :
     SharedSubtypeV D Δ Γ p (.bot a) (.bot b) :=
   SharedSubtypeV.of_both
-    (.bot rfl rfl (Compat.bot rfl hc) wb)
-    (.bot rfl rfl (Compat.bot rfl (Compat.symm hc)) wa)
+    (.sharedBot rfl rfl rfl (Compat.bot rfl hc) wb)
+    (.sharedBot rfl rfl rfl (Compat.bot rfl (Compat.symm hc)) wa)
 
 private theorem SubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ : Value} : SubtypeV D Δ Γ p τ τ :=

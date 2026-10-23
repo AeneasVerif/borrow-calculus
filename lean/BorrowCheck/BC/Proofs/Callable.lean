@@ -494,93 +494,103 @@ def Value.FnReachable : Value → Prop
 theorem SharedSubtype.fnReachable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τ τ' : Value} (h : SharedSubtype D Δ Γ τ τ') :
     τ.FnReachable → τ'.FnReachable := by
-  refine @SharedSubtype.rec D Δ
-      (fun _ τ τ' _ => τ.FnReachable → τ'.FnReachable)
-      (fun _ _ _ _ _ => True) (fun _ _ _ _ _ => True) (fun _ _ _ _ _ => True)
+  refine @SharedSubtype.recShared D Δ
+      (fun _ _ τ τ' _ => τ.FnReachable → τ'.FnReachable)
       (fun _ _ _ _ _ => True)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+      ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse Γ τ τ' h
-  case sRefl =>
-    intro Γ v₀ τ he hr
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant Γ ∅ τ τ' h
+  case refl =>
+    intro Γ _ v₀ τ he hr
     subst he
     exact hr
-  case sTransRule =>
-    intro Γ τ₀ τ₁ τ₂ _ _ ih₁ ih₂ hr
+  case transRule =>
+    intro Γ _ τ₀ τ₁ τ₂ _ _ ih₁ ih₂ hr
     exact ih₂ (ih₁ hr)
-  case sMutLoan =>
-    intro Γ v₀ v₁ α β τ τ' he he' _ _ ih hr
+  case mutLoan =>
+    intro Γ _ v₀ v₁ α β τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case sShrLoan =>
-    intro Γ v₀ v₁ α β τ τ' he he' _ ih hr
+  case shrLoan =>
+    intro Γ _ v₀ v₁ α β τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case sMutLoanDeadLeft =>
-    intro Γ v₀ v₁ α τ τ' he he' _ _ ih hr
+  case mutLoanDeadLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case sShrLoanLeft =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case sharedShrLoanLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case sMutLoanRight =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case sharedMutLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case sShrLoanRight =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case shrLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case sResLoan =>
-    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ ih hr
+  case sharedResLoan =>
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ ih hr
     subst he he'
     exact ih hr
-  case sResLoanActivate =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
+  case sharedResLoanActivate =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
     subst he he'
     exact hr
-  case sResLoanDeadRight =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ _ _ hr
+  case resLoanDeadRight =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ _ _ hr
     subst he he'
     exact hr
-  case sBot =>
-    intro Γ v₀ v₁ τ τ_p _ he' _ _ _
+  case sharedBot =>
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
-  case sFnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
+  case fnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
-  case sLiteralValue | sMutBorrow | sShrBorrow | sResBorrow | sResBorrowActivate
-    | sResBorrowRight | sBox | sTuple
-    | sAdt | sCons | sConsAdt | sAdtStruct | sSymbolicElim | sSymbolicSubtype
-    | sIfThenElse =>
+  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse =>
     intros
     subst_vars
     simp_all [Value.FnReachable]
-  case sCovariant | sContravariant | sInvariant | refl | transRule | literalValue
-    | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resBorrowActivate
-    | resBorrowRight | resLoan | resLoanActivate | resLoanDeadRight | shrLoanSubsumed
-    | box | tuple | bot | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame
-    | shrLoanRight | adt | cons | consAdt | adtStruct | fnPtr | symbolicElim
-    | symbolicSubtype | ifThenElse | covariant | contravariant | invariant | fVar | fBox
-    | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan | fResBorrow
-    | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse =>
+  case covariant | contravariant | invariant =>
     intros
     trivial
-
+  case shrLoanSubsumed =>
+    intro Γ _ v₀ v₁ α _ τ τ' he he' _ _ _ ih hr
+    subst he he'
+    exact ih hr
+  case shrLoanDeadLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
+    subst he he'
+    exact ih hr
+  case mutLoanSame =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
+    subst he he'
+    exact ih hr
+  case mutLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
+    subst he he'
+    exact ih hr
+  case bot =>
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _ _
+    subst he'
+    trivial
+  case resLoanActivate =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
+    subst he he'
+    exact hr
+  case resLoan =>
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' _ _ _ _ _ _ _ _ ih hr
+    subst he he'
+    exact ih hr
 @[simp] theorem LftVar.toFree?_monadLift (a : Option Lifetime) :
     LftVar.toFree? (a >>= fun x => pure (LftVar.free x)) = a := by
   rw [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
@@ -602,102 +612,119 @@ def Value.FnView (Γ : LftCtx) : Value → Prop
 theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τ τ' : Value} (h : SharedSubtype D Δ Γ τ τ') :
     τ.FnView Γ → τ'.FnView Γ := by
-  refine @SharedSubtype.rec D Δ
-      (fun Γ τ τ' _ => τ.FnView Γ → τ'.FnView Γ)
-      (fun _ _ _ _ _ => True) (fun _ _ _ _ _ => True) (fun _ _ _ _ _ => True)
+  refine @SharedSubtype.recShared D Δ
+      (fun Γ _ τ τ' _ => τ.FnView Γ → τ'.FnView Γ)
       (fun _ _ _ _ _ => True)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+      ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse Γ τ τ' h
-  case sRefl =>
-    intro Γ v₀ τ he hr
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant Γ ∅ τ τ' h
+  case refl =>
+    intro Γ _ v₀ τ he hr
     subst he
     exact hr
-  case sTransRule =>
-    intro Γ τ₀ τ₁ τ₂ _ _ ih₁ ih₂ hr
+  case transRule =>
+    intro Γ _ τ₀ τ₁ τ₂ _ _ ih₁ ih₂ hr
     exact ih₂ (ih₁ hr)
-  case sMutLoan =>
-    intro Γ v₀ v₁ α β τ τ' he he' hle _ ih hr
+  case mutLoan =>
+    intro Γ _ v₀ v₁ α β τ τ' he he' hle _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     intro hd
     exact ih (hr (hd.leDead hle))
-  case sShrLoan =>
-    intro Γ v₀ v₁ α β τ τ' he he' _ ih hr
+  case shrLoan =>
+    intro Γ _ v₀ v₁ α β τ τ' he he' _ _ ih hr
     subst he he'
     exact ih hr
-  case sResLoan =>
-    intro Γ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ ih hr
+  case sharedResLoan =>
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hr.1.leDead hge, fun hd => ih (hr.2 (hd.leDead hle))⟩
-  case sResLoanActivate =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
+  case sharedResLoanActivate =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact hr.2
-  case sResLoanDeadRight =>
-    intro Γ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ _ _ hr
+  case resLoanDeadRight =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' hd _ _ _ _ hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ⟨hd, hr⟩
-  case sMutLoanDeadLeft =>
-    intro Γ v₀ v₁ α τ τ' he he' hd _ ih hr
+  case mutLoanDeadLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' hd _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     exact ih (hr hd)
-  case sShrLoanLeft =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case sharedShrLoanLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case sMutLoanRight =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case sharedMutLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
     intro hd
     rw [LftCtx.kill_eq_of_dead hd] at ih
     exact ih hr
-  case sShrLoanRight =>
-    intro Γ v₀ v₁ α τ τ' he he' _ ih hr
+  case shrLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
     subst he he'
     exact ih hr
-  case sBot =>
-    intro Γ v₀ v₁ τ τ_p _ he' _ _ _
+  case sharedBot =>
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _
     subst he'
     trivial
-  case sFnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
+  case fnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₁
     intros
     obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
     trivial
-  case sLiteralValue | sMutBorrow | sShrBorrow | sResBorrow | sResBorrowActivate
-    | sResBorrowRight | sBox | sTuple
-    | sAdt | sCons | sConsAdt | sAdtStruct | sSymbolicElim | sSymbolicSubtype
-    | sIfThenElse =>
+  case literalValue | mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype | ifThenElse =>
     intros
     subst_vars
     simp_all [Value.FnView]
-  case sCovariant | sContravariant | sInvariant | refl | transRule | literalValue
-    | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resBorrowActivate
-    | resBorrowRight | resLoan | resLoanActivate | resLoanDeadRight | shrLoanSubsumed
-    | box | tuple | bot | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame
-    | shrLoanRight | adt | cons | consAdt | adtStruct | fnPtr | symbolicElim
-    | symbolicSubtype | ifThenElse | covariant | contravariant | invariant | fVar | fBox
-    | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan | fResBorrow
-    | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse =>
+  case covariant | contravariant | invariant =>
     intros
     trivial
-
+  case shrLoanSubsumed =>
+    intro Γ _ v₀ v₁ α _ τ τ' he he' _ _ _ ih hr
+    subst he he'
+    exact ih hr
+  case shrLoanDeadLeft =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
+    subst he he'
+    exact ih hr
+  case mutLoanSame =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ ih hr
+    subst he he'
+    simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
+    intro _
+    exact ih hr
+  case mutLoanRight =>
+    intro Γ _ v₀ v₁ α τ τ' he he' _ _ ih hr
+    subst he he'
+    simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
+    intro hd
+    rw [LftCtx.kill_eq_of_dead hd] at ih
+    exact ih hr
+  case bot =>
+    intro Γ _ v₀ v₁ τ τ_p _ he' _ _ _ _
+    subst he'
+    trivial
+  case resLoanActivate =>
+    intro Γ _ v₀ v₁ α β τ_p τ_c τ_f he he' _ _ _ hr
+    subst he he'
+    simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
+    exact hr.2
+  case resLoan =>
+    intro Γ _ v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he he' hge hle _ _ _ _ _ _ ih hr
+    subst he he'
+    simp only [Value.FnView, LftVar.toFree?_monadLift] at hr ⊢
+    exact ⟨hr.1.leDead hge, fun hd => ih (hr.2 (hd.leDead hle))⟩
 /-- The shared views of a function-pointer type `φ` that keep track of the
     shared subtyping relation: as `Value.FnView`, where every reachable
     function-pointer head is a shared supertype of `φ`. -/

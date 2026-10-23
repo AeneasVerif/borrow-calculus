@@ -36,7 +36,7 @@ theorem SharedSubtypeVT.resLoan_hidden_future
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
-    .resLoanActivate rfl rfl .empty
+    .sharedResLoanActivate rfl rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
   have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ :=
     .mutLoanDeadLeft rfl rfl hdead hshared
@@ -47,7 +47,6 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed)
     (hw : (Value.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f).WellFormed
       D Δ Γ Α allowDead) :
     SharedSubtypeVT D Δ Γ (.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)
@@ -56,7 +55,7 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
   have hpin : BC.SharedSubtype D Δ.toBC Γ τ_f τ_f_0 :=
-    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+    hw.2.2.2.2.2.2.1.toSharedRec
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin hw.2.2.2.2.2.2.2.2.1
     (.resBorrowActivate rfl rfl hdead)

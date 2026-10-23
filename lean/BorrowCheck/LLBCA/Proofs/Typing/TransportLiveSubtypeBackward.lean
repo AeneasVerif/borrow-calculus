@@ -1198,7 +1198,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hb
                   subst hf₀
                   have ht := BC.Subtype.trans hwf.2.2.2
-                    (BC.Subtype.mutLoan rfl rfl hβ hf.toSubtype)
+                    (BC.SubtypeM.mutLoan rfl rfl hβ hf.toSubtype)
                   have hstep : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner)
                       (.activatedResLoan α' p' c' β' f' inner) :=
@@ -1349,7 +1349,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hpMB : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ b Α) p p' :=
                     hp.toSubtype
                   have ht := BC.Subtype.trans hwf.2.2
-                    (BC.Subtype.mutBorrow rfl rfl hβ hf.toSubtype (BC.Value.WellFormed.resBorrow_iff.mp hwfτ'C).2.2.1 hpMB)
+                    (BC.SubtypeM.mutBorrow rfl rfl hβ hf.toSubtype
+                        (BC.Value.WellFormed.resBorrow_iff.mp hwfτ'C).2.2.1 hpMB)
                   have hstep : Subtype D Δ Γ Α Λ
                       (.activatedResBorrow a p b f inner)
                       (.activatedResBorrow α' p' β' f' inner) :=
@@ -2214,7 +2215,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .shrBorrow rfl rfl hα hshared,
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     ⟨BC.LftLe.trans hα hwf.1,
-                      BC.SharedSubtype.transRule hwf.2.1 hshared,
+                      BC.SubtypeM.transRule hwf.2.1 hshared,
                       hwf.2.2.1, (BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'C).1⟩,
                     by
                       simp only [Value.liveTransportWork, bcValueWork,

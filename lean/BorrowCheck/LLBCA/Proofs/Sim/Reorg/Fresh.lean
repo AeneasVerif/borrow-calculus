@@ -1789,7 +1789,7 @@ private theorem BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {α : Option Lifetime} {τ τ' : BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan ↑α τ) τ') :
     BC.SharedSubtype D Δ.toBC Γ τ τ' := by
-  exact .transRule (.mutLoanRight rfl rfl (.refl rfl)) h
+  exact .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h
 
 /-! ### Normalizing the existential witnesses of the reserved views
 
@@ -1989,8 +1989,8 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           BC.LftCtx.killOpt_ofOpt] using hs₁
       have hview₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hviewLiveΞ
       have hτ₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hτLiveΞ
-      have hs' := BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
-        (BC.SharedSubtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+      have hs' := BC.SubtypeM.transRule (BC.SubtypeM.transRule
+        (BC.SubtypeM.sharedResLoan rfl rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
           (by rw [BC.Value.killOutside_eq_mapOptLifetimesNoLayout]; exact BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hwN1) (.refl rfl)
           hview₂.1) hs₁) hτ₂.2
       have hlcΞ : v_c.AllValidLifetimes Ξ :=
@@ -2054,8 +2054,8 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           BC.LftCtx.killOpt_ofOpt] using hs₁
       have hview₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hviewLiveΞ
       have hτ₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hτLiveΞ
-      have hs' := BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
-        (BC.SharedSubtype.resBorrow rfl rfl (.refl rfl) (.refl rfl) hview₂.1 (.refl rfl)
+      have hs' := BC.SubtypeM.transRule (BC.SubtypeM.transRule
+        (BC.SubtypeM.resBorrow rfl rfl (.refl rfl) (.refl rfl) hview₂.1.of_empty_alpha (.refl rfl)
           (by rw [BC.Value.killOutside_eq_mapOptLifetimesNoLayout]; exact BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hwN1))
         hs₁) hτ₂.2
       have ha₀ : Ξ.endLft (some a₀) = some a₀ := BC.LftCtx.endLft_eq_self (hlive hv.1)
@@ -2070,7 +2070,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         have hkf₀ := BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hwf₀
         have hf₁ := BC.SharedSubtype.addLive_killRel hD hctx hf hwf' hwf₀ hkf' hkf₀
           (BC.KillRel.killOutside Ξ τ'_f) (BC.KillRel.killOutside Ξ τ_f_0)
-        exact BC.SharedSubtype.transRule hf₁ (BC.SharedSubtype.killOutside_both
+        exact BC.SubtypeM.transRule hf₁ (BC.SharedSubtype.killOutside_both
           (hv.2.2.2.2.2.1.mono (fun _ hl => hlive hl))).2
   | @cyclicResLoan _ _ v_c _ τ_f τ_view τs vis ℓ Α_c β₀ β₁ β he hle hmem hshared =>
       subst he

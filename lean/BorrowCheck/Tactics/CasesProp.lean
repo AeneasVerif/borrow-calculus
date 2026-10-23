@@ -23,14 +23,32 @@ namespace BorrowCheck.Tactics
 
 open Lean Elab Command Meta
 
+/-- The numbers of parameters, motives and minor premises of a recursor, or of a
+    theorem shaped like one (its motives are the binders named `motive_i`, its minor
+    premises the binders after them concluding in a motive). -/
+private def recShape (recName : Name) (xs : Array Expr) : MetaM (Nat × Nat × Nat) := do
+  match (← getEnv).find? recName with
+  | some (.recInfo info) => return (info.numParams, info.numMotives, info.numMinors)
+  | _ =>
+    let names ← xs.mapM fun x => return (← x.fvarId!.getDecl).userName.toString
+    let isMotive (n : String) := n.startsWith "motive_"
+    let np := (names.findIdx? isMotive).getD 0
+    let mut nm := 0
+    while np + nm < xs.size && isMotive names[np + nm]! do nm := nm + 1
+    let motives := xs[np:np + nm].toArray
+    let mut nmin := 0
+    while np + nm + nmin < xs.size && (← forallTelescope (← inferType xs[np + nm + nmin]!)
+        fun _ c => return motives.contains c.getAppFn) do
+      nmin := nmin + 1
+    return (np, nm, nmin)
+
 def deriveCasesProp (newName recName : Name) (omitted : List Nat) : MetaM Unit := do
-  let info ← getConstInfoRec recName
+  let info ← getConstInfo recName
   forallTelescope info.type fun xs _ => do
-    let np := info.numParams
-    let nm := info.numMotives
+    let (np, nm, nmin) ← recShape recName xs
     let params := xs[0:np].toArray
     let motives := xs[np:np + nm].toArray
-    let allMinors := xs[np + nm:np + nm + info.numMinors].toArray
+    let allMinors := xs[np + nm:np + nm + nmin].toArray
     let minors := (List.range allMinors.size).filter (fun i => !omitted.contains (i + 1))
       |>.map (fun i => allMinors[i]!) |>.toArray
     withLocalDeclD `Goal (mkSort Level.zero) fun goal => do

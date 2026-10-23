@@ -1142,9 +1142,10 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α v w α β p f hs hd hrest ih hctx hval hes hds hw hlS hcsS
       subst Γ₀; subst v
       exact ih rfl hval hes hds
-        (((BC.Subtype.resBorrowActivate (Α := ∅) rfl rfl hd).wellFormedL_iff hD).mp hw)
+        (((BC.SubtypeM.resBorrowActivate (Α := ∅) (m := .regular) rfl rfl hd).wellFormedL_iff
+            hD).mp hw)
         (by lcv_close)
-        ((BC.subtyping_wellFormedCS_fwd hD).2 (BC.Subtype.resBorrowActivate (Α := ∅) rfl rfl hd)
+        ((BC.subtyping_wellFormedCS_fwd hD).2 (BC.SubtypeM.resBorrowActivate (Α := ∅) rfl rfl hd)
           (hw.toWF hlS hcsS))
   case resLoanRight =>
       intro Γ₀ Α v w α β p c f ht hd hpc hcf hrest hwpR hwcR ih hctx hval hes hds hw hlS hcsS
@@ -1165,7 +1166,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       exact ih rfl (BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨hval_u.2.1, hval_u.2.2.2, hval_u.2.2.1⟩)
         (BCValueEndableSource_mono hD hwfM
           ((BC.subtyping_wellFormedCS_fwd hD).2 hrest.toSubtype (hw.toWF hlS hcsS))
-          (BC.Subtype.resBorrowRight (Α := ∅) rfl rfl) hes)
+          (BC.SubtypeM.resBorrowRight (Α := ∅) rfl rfl) hes)
         hds hw hlS hcsS
   case mutBorrow =>
       intro Γ₀ Α₀ source target α β τ_p τ'_p τ_c τ'_c
@@ -1651,9 +1652,10 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α v w α β p f hs hd' hrest ih hctx hw hl hcs hd
       subst Γ₀; subst v
       exact ih rfl
-        (((BC.Subtype.resBorrowActivate (Α := ∅) rfl rfl hd').wellFormedL_iff hD).mp hw)
+        (((BC.SubtypeM.resBorrowActivate (Α := ∅) (m := .regular) rfl rfl hd').wellFormedL_iff
+            hD).mp hw)
         (by lcv_close)
-        ((BC.subtyping_wellFormedCS_fwd hD).2 (BC.Subtype.resBorrowActivate (Α := ∅) rfl rfl hd')
+        ((BC.subtyping_wellFormedCS_fwd hD).2 (BC.SubtypeM.resBorrowActivate (Α := ∅) rfl rfl hd')
           (hw.toWF hl hcs)) hd
   case resLoanRight =>
       intro Γ₀ Α v w α β p c f ht hd' hpc hcf hrest _ _ ih hctx hw hl hcs hd
@@ -2060,7 +2062,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
           hwf.2.2.2.1 (hwf.2.2.1.relax_alpha (fun _ h => absurd h (by simp)))
-          (BC.Subtype.refl rfl) hcurrentSource
+          (BC.SubtypeM.refl rfl) hcurrentSource
           ((hwf.2.2.2.1.weak hinv.wellFormed.declsWf).toBC_closed))
   | virtualMutLoan hvalue hP hinner ih =>
       subst_vars

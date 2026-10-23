@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Proofs.CallableShape — `callable` (`Value.Callable`)
   ignores lifetimes: it is preserved by any map of the optional free lifetimes and
-  by any change of the lifetime context (`reports/gamma-callable.md`, § 4).
+  by any change of the lifetime context.
 -/
 module
 

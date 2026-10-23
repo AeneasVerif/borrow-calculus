@@ -70,7 +70,8 @@ theorem ConstructorRefines.sharedSubtypeRec
       have hw' := Value.WellFormed.mutBorrow_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2
       rw [ha]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hw'.2.1 (h.sharedSubtypeRec hD hw'.2.2.1)
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hw'.2.1 (h.sharedSubtypeRec hD
+          hw'.2.2.1).of_empty_alpha
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
       have hw' := Value.WellFormed.shrBorrow_iff.mp hw
@@ -85,7 +86,7 @@ theorem ConstructorRefines.sharedSubtypeRec
       have hw' := Value.WellFormed.shrLoan_iff.mp hw
       obtain ⟨a, ha⟩ := LftVar.exists_monadLift_of_closed hw'.2
       rw [ha]
-      exact .shrLoan rfl rfl (h.sharedSubtypeRec hD hw'.1)
+      exact BC.SubtypeM.shrLoan_shared (h.sharedSubtypeRec hD hw'.1)
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
       exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
@@ -121,7 +122,7 @@ theorem ConstructorRefines.sharedSubtypeRec
       obtain ⟨b, hb⟩ := LftVar.exists_monadLift_of_closed hw'.2.2.2.2
       rw [ha, hb]
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.sharedSubtypeRec hD hw'.2.1) (.refl rfl) hw'.2.2.1
+        (h.sharedSubtypeRec hD hw'.2.1).of_empty_alpha (.refl rfl) hw'.2.2.1
   case h_11 =>
       subst new
       exact .refl rfl

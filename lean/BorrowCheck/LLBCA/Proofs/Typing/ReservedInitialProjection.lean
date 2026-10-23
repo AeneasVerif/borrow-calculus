@@ -34,7 +34,10 @@ private theorem InitialBorrowView.backward
     (ho : InitialBorrowView D Δ Γ reservation observer future current target) :
     InitialBorrowView D Δ Γ reservation observer future current source := by
   revert ho
-  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  have hₘ : SubtypeM _ _ _ ∅ .shared _ _ := h
+  clear h
+  generalize (∅ : LftSet) = Α at hₘ
+  induction hₘ using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -51,24 +54,25 @@ private theorem InitialBorrowView.backward
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
-        .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
+        .transRule ho.2.2.1 hc, .transRule (hi.shared_change_alpha ∅) ho.2.2.2⟩
   | resBorrow hs ht hα hβ hp hf _ ihp ihf =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       exact fun ho => ⟨.trans hα ho.1, fun hd => ho.2.1 (hd.leDead hβ),
-        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
+        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule (hp.shared_change_alpha ∅)
+            ho.2.2.2.2⟩
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hl, ih ho.2⟩
-  | shrLoan hs ht hi ih =>
+  | shrLoan hs ht _ hi ih =>
       subst hs; subst ht
       exact ih
-  | resLoan hs ht hα hβ hp _ hc hf ihc ihf =>
+  | sharedResLoan hs ht hα hβ hp _ hc hf ihc ihf =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
-  | resLoanActivate hs ht hd hp hf =>
+  | sharedResLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact id
   | resBorrowActivate hs ht hd =>
@@ -86,10 +90,10 @@ private theorem InitialBorrowView.backward
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       exact fun ho => ⟨hd, ih ho⟩
-  | shrLoanLeft hs ht hi ih =>
+  | sharedShrLoanLeft hs ht hi ih =>
       subst hs; subst ht
       exact ih
-  | mutLoanRight hs ht hi ih =>
+  | sharedMutLoanRight hs ht hi ih =>
       subst hs; subst ht
       simp only [InitialBorrowView, LftVar.toFree?_monadLift]
       intro ho
@@ -99,7 +103,7 @@ private theorem InitialBorrowView.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | sharedBot hs ht hc | bot hs ht _ hc =>
       subst ht
       intro ho
       exact ho.elim
@@ -109,6 +113,30 @@ private theorem InitialBorrowView.backward
       exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
+  | shrLoanSubsumed hs ht _ _ hi ih =>
+      subst hs; subst ht
+      exact ih
+  | shrLoanDeadLeft hs ht _ hi ih =>
+      subst hs; subst ht
+      exact ih
+  | mutLoanSame hs ht hi ih =>
+      subst hs; subst ht
+      simp only [InitialBorrowView, LftVar.toFree?_monadLift]
+      intro ho
+      exact ih ho.2
+  | mutLoanRight hs ht hi _ ih =>
+      subst hs; subst ht
+      simp only [InitialBorrowView, LftVar.toFree?_monadLift]
+      intro ho
+      rw [LftCtx.kill_eq_of_dead ho.1] at ih
+      exact ih ho.2
+  | resLoanActivate hs ht hd hp hf =>
+      subst hs; subst ht
+      exact id
+  | resLoan hs ht hα hβ hp _ hc hf _ ihc ihf =>
+      subst hs; subst ht
+      simp only [InitialBorrowView, LftVar.toFree?_monadLift]
+      exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
 private theorem InitialBorrowView.project
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {reservation : Option Lifetime} {observer : Lifetime}
@@ -164,7 +192,7 @@ private theorem InitialBorrowView.realize
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       rw [← LftVar.monadLift_eq_ofOpt]
-      apply SharedSubtype.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 hF h.2.2.2)
+      apply SubtypeM.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 hF h.2.2.2.of_empty_alpha)
       exact .transRule (.resBorrowRight rfl rfl)
         (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) hF)
   | resBorrow α p β f =>
@@ -173,7 +201,7 @@ private theorem InitialBorrowView.realize
       obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.2.2.1
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
-      exact .resBorrow rfl rfl h.1 h.2.2.1 h.2.2.2.2 h.2.2.2.1 hF
+      exact .resBorrow rfl rfl h.1 h.2.2.1 h.2.2.2.2.of_empty_alpha h.2.2.2.1 hF
   | mutLoan α c =>
       simp only [Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
@@ -187,7 +215,7 @@ private theorem InitialBorrowView.realize
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       simp only [InitialBorrowView] at h
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .shrLoanLeft rfl rfl
+      exact .sharedShrLoanLeft rfl rfl rfl
         (InitialBorrowView.realize h (Value.WellFormedL.shrLoan_iff.mp hw) hlc.2
           (Value.WellFormed.shrLoan_iff.mp hW).1 hF)
   | resLoan α p c β f =>
@@ -198,9 +226,9 @@ private theorem InitialBorrowView.realize
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       have hW' := Value.WellFormed.resLoan_iff.mp hW
-      apply SharedSubtype.transRule
+      apply SubtypeM.transRule
         (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hW'.2.2.1 (.refl rfl) (.refl rfl))
-      exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+      exact .transRule (.sharedResLoanActivate rfl rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
         (.mutLoanDeadLeft rfl rfl h.1
           (InitialBorrowView.realize h.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
   | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
@@ -325,7 +353,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
       simp only [InitialBorrowView, LftVar.toFree?_ofOpt] at h
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .mutBorrow rfl rfl h.2.1 h.2.2.1 hF h.2.2.2
+      exact .mutBorrow rfl rfl h.2.1 h.2.2.1 hF h.2.2.2.of_empty_alpha
   | resBorrow α p β f =>
       simp only [Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
@@ -334,7 +362,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       simp only [Value.BorrowReady, LftVar.toFree?_ofOpt] at hr
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       exact .transRule (.resBorrowActivate rfl rfl hr.1)
-        (.mutBorrow rfl rfl h.2.2.1 h.2.2.2.1 hF h.2.2.2.2)
+        (.mutBorrow rfl rfl h.2.2.1 h.2.2.2.1 hF h.2.2.2.2.of_empty_alpha)
   | mutLoan α c =>
       simp only [Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
@@ -350,7 +378,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       simp only [InitialBorrowView] at h
       simp only [Value.BorrowReady] at hr
       rw [← LftVar.monadLift_eq_ofOpt]
-      exact .shrLoanLeft rfl rfl
+      exact .sharedShrLoanLeft rfl rfl rfl
         (InitialBorrowView.realize_mutBorrow (source := c) h hr
           (Value.WellFormedL.shrLoan_iff.mp hw) hlc.2 (Value.WellFormed.shrLoan_iff.mp hW).1 hF)
   | resLoan α p c β f =>
@@ -362,9 +390,9 @@ private theorem InitialBorrowView.realize_mutBorrow
       simp only [Value.BorrowReady] at hr
       rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       have hW' := Value.WellFormed.resLoan_iff.mp hW
-      apply SharedSubtype.transRule
+      apply SubtypeM.transRule
         (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hW'.2.2.1 (.refl rfl) (.refl rfl))
-      exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+      exact .transRule (.sharedResLoanActivate rfl rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
         (.mutLoanDeadLeft rfl rfl h.1
           (InitialBorrowView.realize_mutBorrow h.2 hr.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
   | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
@@ -406,7 +434,8 @@ theorem SharedSubtype.resBorrow_nonloan_to_mutBorrow
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future promise) := by
   obtain ⟨α, p, c, he, hα, hf, hc⟩ := h.resBorrow_nonloan_source hl hm hs hr hb
-  exact .mutBorrow he rfl hα hf (Value.WellFormed.resBorrow_iff.mp (h.wf_fwd hD hw)).2.2.1 hc
+  exact .mutBorrow he rfl hα hf (Value.WellFormed.resBorrow_iff.mp (h.wf_fwd hD hw)).2.2.1
+      hc.of_empty_alpha
 
 end BorrowCheck.BC
 

@@ -1123,8 +1123,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       unfold_wfr hw hw'
       simp only [Value.WellFormedCS.shrBorrow_iff] at hcs hcs'
       have hh := ih (by omega) Δ Γ ∅ (by lcv_close) (by lcv_close) hw hw' hcs hcs'
-      exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toSharedRec hD hw),
-        .shrBorrow rfl rfl (.refl rfl) (hh.2.toSharedRec hD hw')⟩
+      exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toSharedRec),
+        .shrBorrow rfl rfl (.refl rfl) (hh.2.toSharedRec)⟩
   | mutLoan he₀ he₁ hv ih =>
       subst he₀; subst he₁
       intro hN Δ Γ Α hlc hlc' hw hw' hcs hcs'
@@ -1229,7 +1229,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       · exact .adt rfl rfl hd rfl (fun i hi => hl _ _)
           hlen (fun i hi => hv i hi _)
           (fun j hj => (Value.WellFormed.adt_iff.mp hwfW).2.1 _ (List.getElem_mem hj)) hcall
-      · refine Subtype.adt rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm ?_
+      · refine SubtypeM.adt rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm ?_
           (fun j hj => (Value.WellFormed.adt_iff.mp hwfV).2.1 _ (List.getElem_mem hj))
           (Value.Callable.adtArgs_symm hlen hcall)
         intro i hi

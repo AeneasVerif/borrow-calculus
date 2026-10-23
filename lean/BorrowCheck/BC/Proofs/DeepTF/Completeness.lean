@@ -29,19 +29,18 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
       (fun hu _ _ hlu _ hlw h₀ h₁ hW =>
         SharedDTF.trans hD hu hlu hlw (h₀ hW) (h₁ ((h₀ hW).toShared.wf_fwd hD hW)))
       (fun _ _ _ _ _ _ _ _ => trivial)
-      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse).1 h hw₀ hw₁ hc₀ hc₁
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
+      ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
+      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
+      ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
+      ?fIfThenElse).1 h hw₀ hw₁ hc₀ hc₁
   case refl | literalValue | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
     | resBorrowActivate | resBorrowRight | resLoan | resLoanActivate | resLoanDeadRight
     | shrLoanSubsumed | box | tuple | bot | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight
@@ -89,7 +88,7 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
         (Value.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close)
         (Value.WellFormed.mutLoan_iff.mp hW).1)
   case sShrLoan =>
-      intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
+      intros; intros; rename_i he₀ he₁ _ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
       exact .shrLoan rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw)
         (Value.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close)
@@ -102,7 +101,7 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
       exact .resBorrow rfl rfl hα hβ (ihp hr.2.1 hr'.2.1 (by lcv_close) (by lcv_close)
         (Value.WellFormed.resBorrow_iff.mp hW).2.1)
         (ihf hr'.2.2 hr.2.2 (by lcv_close) (by lcv_close) hwN) hwN
-  case sResLoan =>
+  case sSharedResLoan =>
       intros; intros; rename_i he₀ he₁ hα hβ hp hwN _ _ ihc ihf hw hw' hc hc' hW
       subst he₀; subst he₁
       have hr := Value.WellFormedL.resLoan_iff.mp hw
@@ -118,7 +117,7 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
   case sResBorrowRight =>
       intros; intros; rename_i he₀ he₁ _ _ _ _ _
       exact .resBorrowRightF he₁ (.refl he₀)
-  case sResLoanActivate =>
+  case sSharedResLoanActivate =>
       intros; intros; rename_i he₀ he₁ hd hpc hcf _ _ _ _ _
       subst he₁
       exact .resLoanLeft he₀ hpc hcf (.refl rfl) (.inl hd)
@@ -139,7 +138,7 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
         (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
         (Value.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
         (by lcv_close) (by lcv_close) (Value.WellFormed.tuple_iff.mp hW _ (List.getElem_mem hi))
-  case sBot =>
+  case sSharedBot =>
       intros; intros; rename_i he₀ he₁ hcompat hwN _ _ _ _ _
       exact .bot he₀ he₁ hcompat hwN
   case sMutLoanDeadLeft =>
@@ -147,16 +146,21 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
       subst he₀; subst he₁
       exact .mutLoanDeadLeft rfl rfl hdead (ih (Value.WellFormedL.mutLoan_iff.mp hw) hw'
         (by lcv_close) (by lcv_close) (Value.WellFormed.mutLoan_iff.mp hW).1)
-  case sShrLoanLeft =>
+  case sSharedShrLoanLeft =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
       exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw) hw'
         (by lcv_close) (by lcv_close) (Value.WellFormed.shrLoan_iff.mp hW).1)
-  case sMutLoanRight =>
+  case sSharedMutLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
       exact .mutLoanRight rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW)
+  case sMutLoanSame =>
+      intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
+      subst he₀; subst he₁
+      exact .mutLoanRight rfl rfl ((ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
+        (by lcv_close) (by lcv_close) hW).mono (Ctx.Le.kill_self _ _))
   case sShrLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
@@ -206,7 +210,7 @@ private theorem SharedSubtype.toSharedDTFSanitized {D : DeclCtx} {Δ : TyVarCtx}
         (by lcv_close) (TypeDecl.fieldTypes_wellFormed hD hd hW k hk)) hcN hwN hwN'
   case sFnPtr =>
       intros; intros
-      rename_i Γ _ _ _ _ _ γ δ _ _ _ _ _ _ _ _ _ ιs hcs hcs' hwN hγ hΓ_fb hv₀ hv₁ hlen hfr hcl'
+      rename_i Γ _ _ _ _ _ _ γ δ _ _ _ _ _ _ _ _ _ ιs hcs hcs' hwN hγ hΓ_fb hv₀ hv₁ hlen hfr hcl'
         hΓ' hδ hΓ₃ hιlen hιlive hcl hsat _ _ ihs iht hw hw' hc hc' hW
       subst hΓ_fb hΓ' hΓ₃
       obtain ⟨C₀, τs₀, τ₀, rfl, rfl, rfl, rfl⟩ := Value.mapOptLifetimes_eq_fnPtr hv₀

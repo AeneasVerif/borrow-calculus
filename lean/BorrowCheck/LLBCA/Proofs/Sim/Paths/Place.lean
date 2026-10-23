@@ -674,7 +674,7 @@ private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
     HasType D Δ Γ Α (.bot none τ_v) (.bot τ) := by
   simp only [HasType, Value.toBC]
-  exact BC.Subtype.bot rfl rfl (.bot rfl)
+  exact BC.SubtypeM.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf))) (hsub.wf_fwd hD hwf)
 
 /-- The heads a function-pointer visible type cannot have: everything but a

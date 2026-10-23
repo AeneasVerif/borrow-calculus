@@ -22,11 +22,26 @@ public import BorrowCheck.Tactics.RestrictRec
 
 namespace BorrowCheck.BC
 
-derive_restricted_rec SharedSubtype.recShared from SharedSubtype.rec keeping [1, 2]
-derive_restricted_rec Subtype.recSub from Subtype.rec keeping [3, 4, 5] fprefixing [5]
-derive_restricted_rec Forgettable.recSub from Forgettable.rec keeping [3, 4, 5] fprefixing [5]
+derive_restricted_rec SubtypeM.recAll from SubtypeM.rec keeping [1, 2, 3] fprefixing [3]
+  folding [SharedSubtype]
+derive_restricted_rec Forgettable.recAll from Forgettable.rec keeping [1, 2, 3] fprefixing [3]
+  folding [SharedSubtype]
+derive_restricted_rec SharedSubtype.recShared from SubtypeM.rec keeping [1, 2]
+  specializing SubtypeMode.shared folding [SharedSubtype, SharedSubtypeV]
+derive_restricted_rec Subtype.recSub from SubtypeM.rec keeping [1, 2, 3] fprefixing [3]
+  specializing SubtypeMode.regular folding [Subtype, SubtypeV, SharedSubtype]
+derive_restricted_rec Forgettable.recSub from Forgettable.rec keeping [1, 2, 3] fprefixing [3]
+  specializing SubtypeMode.regular folding [Subtype, SubtypeV, SharedSubtype]
 
-attribute [elab_as_elim] SharedSubtype.recShared Subtype.recSub Forgettable.recSub
+derive_split_rec SubtypeBlock.rec from SubtypeM.rec
+  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular ""] fprefixing [3]
+  folding [Subtype, SubtypeV, SharedSubtype, SharedSubtypeV]
+derive_split_rec SubtypeBlock.recF from Forgettable.rec
+  splitting SubtypeMode [SubtypeMode.shared "s", SubtypeMode.regular ""] fprefixing [3]
+  folding [Subtype, SubtypeV, SharedSubtype, SharedSubtypeV]
+
+attribute [elab_as_elim] SubtypeM.recAll Forgettable.recAll SharedSubtype.recShared
+  Subtype.recSub Forgettable.recSub
 
 end BorrowCheck.BC
 

@@ -81,495 +81,230 @@ def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     ∀ c ∈ T_d.lifetimeConstraints,
       LftLe Γ (T_d.lftArg αs' c.shorter)
         (T_d.lftArg αs' c.longer)
+/-- The mode `m ∈ {regular, shared}` of the subtyping judgement
+    (`doc/BC/06-subtyping.typ`). The shared mode compares the types seen through a
+    shared borrow and admits the additional rules Subtype-Shared-*. -/
+inductive SubtypeMode where
+  /-- `regular` -/
+  | regular
+  /-- `shared` -/
+  | shared
+  deriving DecidableEq, Repr
 
-/-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
-seen through a shared borrow). It only depends on `Compat`, not on `Subtype`: it stays
-shared inside function pointers, whose callable (hence loan-free) types are the only
-ones that can be called. Note that
-the lifetimes of shared loans are unconstrained: in exchange, we forbid creating shared
-reborrows out of shared loans hidden behind a shared borrow. It is mutually defined with
-its variance-indexed version, used by the ADT rules. -/
+attribute [typst "mregular"] SubtypeMode.regular
+attribute [typst "mshared"] SubtypeMode.shared
+
+/-! Subtyping `𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'` (`SubtypeM`), its variance-indexed version
+`subtype(𝒟, Δ, Γ, m, variance, τ, τ')` (`SubtypeMV`, used by Subtype-Adt) and
+forgettability `𝒟, Δ, Γ, Α ⊢_inside τ ≤ ⊥` (`Forgettable`, mode-free: its subtyping
+premise is regular) are mutually defined.
+
+The reference abbreviations are defined after the mutual block: regular subtyping
+`Subtype` (`𝒟, Δ, Γ, Α ⊢ τ ≤ τ'`, mode `regular`), shared subtyping `SharedSubtype`
+(`𝒟, Δ, Γ ⊢ τ ≤^& τ'`, mode `shared` at `Α = ∅`), and their variance-indexed
+versions `SubtypeV` and `SharedSubtypeV`. Inside the mutual block they cannot be
+used, so the premises written with them in the reference (`≤^&` in
+Subtype-SharedBorrow, `≤` in Forgettable-MutableBorrow) are stated with their
+definitions; the document generator renders them back through the abbreviations
+(`@[typstFold]`). -/
 mutual
 
-/-- Shared subtyping `𝒟, Δ, Γ ⊢ τ ≤ˢ τ'`. -/
-@[rules "Shared subtyping rules", "SharedSubtype", typst "jssubtype" [true, true, true, true, true]]
-inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop where
-  /-- SharedSubtype-Refl -/
-  | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value},
-      v₀ = τ →
-      SharedSubtype D Δ Γ v₀ τ
-  /-- SharedSubtype-Trans -/
-  | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ₀ τ₁ τ₂ : Value},
-      SharedSubtype D Δ Γ τ₀ τ₁ →
-      SharedSubtype D Δ Γ τ₁ τ₂ →
-      SharedSubtype D Δ Γ τ₀ τ₂
-  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v₀ v₁ : Value} {lit : Literal.Val},
-      v₀ = .lit (.val lit) →
-      v₁ = lit.toType →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableBorrow (promise: contravariant shared subtyping; current:
-      shared subtyping) -/
-  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ α β →
-      SharedSubtype D Δ Γ τ'_p τ_p →
-      Value.WellFormed D Δ τ'_p →
-      SharedSubtype D Δ Γ τ_c τ'_c →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedBorrow -/
-  | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
-      v₀ = .shrBorrow α τ →
-      v₁ = .shrBorrow β τ' →
-      LftGe Γ α β →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableLoan -/
-  | mutLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
-      v₀ = .mutLoan α τ →
-      v₁ = .mutLoan β τ' →
-      LftLe Γ α β →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedLoan (the lifetimes of the shared loans are unconstrained) -/
-  | shrLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
-      v₀ = .shrLoan α τ →
-      v₁ = .shrLoan β τ' →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedBorrow -/
-  | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
-      v₀ = .resBorrow α τ_p β τ_f →
-      v₁ = .resBorrow α' τ'_p β' τ'_f →
-      LftLe Γ α α' → LftGe Γ β β' →
-      SharedSubtype D Δ Γ τ_p τ'_p →
-      SharedSubtype D Δ Γ τ'_f τ_f →
-      Value.WellFormed D Δ τ'_f →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedBorrow-Activate -/
-  | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
-      v₀ = .resBorrow α τ_p β τ_f →
-      v₁ = .mutBorrow β τ_f τ_p →
-      LftDead Γ α →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedBorrow-Right -/
-  | resBorrowRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
-      v₀ = .mutBorrow β τ_f τ_p →
-      v₁ = .resBorrow α τ_p β τ_f →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedLoan -/
-  | resLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
-      v₀ = .resLoan α τ_p τ_c β τ_f →
-      v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
-      LftGe Γ α α' → LftLe Γ β β' →
-      Compat D τ_p τ'_p →
-      Value.WellFormed D Δ τ'_p →
-      SharedSubtype D Δ Γ τ_c τ'_c →
-      SharedSubtype D Δ Γ τ_f τ'_f →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedLoan-Activate -/
-  | resLoanActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
-      v₀ = .resLoan α τ_p τ_c β τ_f →
-      v₁ = .mutLoan β τ_f →
-      LftDead Γ α →
-      Compat D τ_p τ_c →
-      Compat D τ_c τ_f →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedLoan-Dead-Right -/
-  | resLoanDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
-      v₀ = .mutLoan β τ_f →
-      v₁ = .resLoan α τ_p τ_c β τ_f →
-      LftDead Γ α →
-      Compat D τ_p τ_c → Compat D τ_c τ_f →
-      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Box -/
-  | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ τ τ' : Value},
-      v₀ = .box τ →
-      v₁ = .box τ' →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Tuple -/
-  | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value},
-      v₀ = .tuple τs →
-      v₁ = .tuple τs' →
-      (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length),
-        SharedSubtype D Δ Γ τs[i] τs'[i]) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Bot -/
-  | bot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
-      v₀ = τ →
-      v₁ = .bot τ_p →
-      Compat D τ τ_p → Value.WellFormed D Δ τ_p →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
-      v₀ = .mutLoan α τ →
-      v₁ = τ' →
-      LftDead Γ α →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedLoan-Left (no dead premise) -/
-  | shrLoanLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
-      v₀ = .shrLoan α τ →
-      v₁ = τ' →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
-      v₀ = τ →
-      v₁ = .mutLoan α τ' →
-      SharedSubtype D Δ (Γ.kill α) τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedLoan-Right (no dead premise) -/
-  | shrLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
-      v₀ = τ →
-      v₁ = .shrLoan α τ' →
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Adt -/
-  | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
-      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
-      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
-      D.HasTypeDecl T T_d →
-      -- the argument lists keep their lengths; that they match the arity
-      -- declared for `T` is given by the well-formedness of the value
-      (hlenα : αs.length = αs'.length) →
-      (∀ i (hi : i < αs.length),
-        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length),
-        SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-        Value.Callable D Δ τs[j] ∧ Value.Callable D Δ τs'[j]) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Cons -/
-  | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String} {n : Nat}
-      {τs τs' υs υs' : List Value},
-      v₀ = .cons T n τs υs →
-      v₁ = .cons T n τs' υs' →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] υs'[k]) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Cons-Adt -/
-  | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n τs υs →
-      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
-      D.HasTypeDecl T T_d →
-      αs'.length = T_d.lifetimes.length →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), T_d.callable[j]? = some true →
-        Value.Callable D Δ τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      n < T_d.constructors.length →
-      T_d.fieldTypes n αs' τs' = τf →
-      (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] τf[k]) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-Adt-Struct -/
-  | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
-      v₁ = .cons T 0 τs' υs →
-      D.HasTypeDecl T T_d →
-      αs.length = T_d.lifetimes.length →
-      T_d.constructors.length = 1 →
-      (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
-        Value.Callable D Δ τs[j]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      -- the source is unfolded at its *own* arguments
-      T_d.fieldTypes 0 αs τs = τf →
-      (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-FnPtr: both types must be callable, and the target well
-      formed; inputs are compared contravariantly and the output
-      covariantly, with the shared subtyping judgement, after replacing `∅` and every
-      dead free lifetime of both types by one fresh `γ` (`Value.replaceDead`), with
-      `Γ'` the extension of `Γ` with `γ` below its live lifetimes
-      (`LftCtx.freshBelow`). The bound lifetimes of the target are opened with fresh
-      `β⃗` (`Γ'' = Γ' ∪ {β⃗, open(β⃗, C')}`), those of the source are instantiated with
-      lifetimes `ι⃗` live in `Γ'''`, `Γ''` extended with a fresh `δ` below its live
-      lifetimes, in which the types are compared. The premises `closed(open(β⃗, C'))` and
-      `closed(open(ι⃗, C))` are Lean-only artefacts: `Γ' ∪ {β⃗, open(β⃗, C')}` and
-      `Γ''' ⊢ open(ι⃗, C)` are only defined on constraints between optional free lifetimes
-      (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
-      (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {τ_fn τ'_fn : Value}
-      {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime},
-      Value.Callable D Δ τ_fn →
-      Value.Callable D Δ τ'_fn →
-      Value.WellFormed D Δ τ'_fn →
-      γ ∉ Γ.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
-      Γ' = Γ.freshBelow γ →
-      Value.replaceDead Γ γ τ_fn = .fnPtr n C τs τ →
-      Value.replaceDead Γ γ τ'_fn = .fnPtr n' C' τs' τ' →
-      (hlen : τs.length = τs'.length) →
-      Fresh n' βs (Γ'.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') →
-      Γ'' = Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C') →
-      δ ∉ Γ''.lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes →
-      Γ''' = Γ''.freshBelow δ →
-      ιs.length = n →
-      (∀ ι ∈ ιs, LftLive Γ''' ι) →
-      LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) →
-      Γ'''.SatisfiesList (LftVarConstraint.openFree (ιs.map some) C) →
-      (∀ k (hk : k < τs.length),
-        SharedSubtype D Δ Γ''' (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))) →
-      SharedSubtype D Δ Γ''' (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)) →
-      SharedSubtype D Δ Γ τ_fn τ'_fn
-  | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
-      v₀ = .symbolic s τ_lit →
-      v₁ = .lit τ_lit →
-      SharedSubtype D Δ Γ v₀ v₁
-  | symbolicSubtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
-      v₀ = .symbolic s τ_lit →
-      v₁ = .symbolic s τ'_lit →
-      SharedSubtype D Δ Γ (.lit τ_lit) (.lit τ'_lit) →
-      SharedSubtype D Δ Γ v₀ v₁
-  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      v₁ = .ifThenElse s τ'₀ τ'₁ →
-      SharedSubtype D Δ Γ τ₀ τ'₀ →
-      SharedSubtype D Δ Γ τ₁ τ'₁ →
-      SharedSubtype D Δ Γ v₀ v₁
-
-/-- `shared_subtype(𝒟, Δ, Γ, variance, τ, τ')`: shared subtyping indexed by a
-    variance. Invariance is shared *equivalence*.
-
-    Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
-    reference only introduces it as an abbreviation, not as a rule figure. -/
-@[rules "Variance-indexed shared subtyping", "SharedSubtypeV", typst "vssubtype" [true, true, true, true, true, true]]
-inductive SharedSubtypeV :
-    DeclCtx → TyVarCtx → LftCtx → Variance → Value → Value → Prop where
-  /-- SharedSubtypeV-Covariant -/
-  | covariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtypeV D Δ Γ .covariant τ τ'
-  /-- SharedSubtypeV-Contravariant -/
-  | contravariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      SharedSubtype D Δ Γ τ' τ →
-      SharedSubtypeV D Δ Γ .contravariant τ τ'
-  /-- SharedSubtypeV-Invariant -/
-  | invariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      SharedSubtype D Δ Γ τ τ' →
-      SharedSubtype D Δ Γ τ' τ →
-      SharedSubtypeV D Δ Γ .invariant τ τ'
-
--- Subtyping `D, Δ, Γ, Α ⊢ τ ≤ τ'` and forgettability
--- `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. They are kept in the same mutual block as shared
--- subtyping.
-
-@[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true, true]]
-inductive Subtype :
-    DeclCtx → TyVarCtx → LftCtx → LftSet → Value → Value → Prop where
+/-- Subtyping `𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'`. The mode `m` is an index: it is threaded
+    through every subtyping premise, except the shared-subtyping premise of
+    Subtype-SharedBorrow; the shared-only rules (`shared*`, figure "Additional rules
+    for shared subtyping") take the equality premise `m = shared`. The constructors live
+    in the `SubtypeM` namespace (not `Subtype`, which is the regular-mode abbreviation). -/
+@[rules "Subtyping rules", "Subtype", typst "jmsubtype" [true, true, true, true, true, true, true]]
+inductive SubtypeM :
+    DeclCtx → TyVarCtx → LftCtx → LftSet → SubtypeMode → Value → Value → Prop where
   /-- Subtype-Refl -/
-  | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
+  | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ τ : Value},
       v₀ = τ →
-      Subtype D Δ Γ Α v₀ τ
+      SubtypeM D Δ Γ Α m v₀ τ
   /-- Subtype-Trans -/
-  | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ v₂ : Value},
-      Subtype D Δ Γ Α v₀ v₁ →
-      Subtype D Δ Γ Α v₁ v₂ →
-      Subtype D Δ Γ Α v₀ v₂
-  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ v₂ : Value},
+      SubtypeM D Δ Γ Α m v₀ v₁ →
+      SubtypeM D Δ Γ Α m v₁ v₂ →
+      SubtypeM D Δ Γ Α m v₀ v₂
+  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {lit : Literal.Val},
       v₀ = .lit (.val lit) →
       v₁ = lit.toType →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →            -- β ≤ α
-      Subtype D Δ Γ ∅ τ'_p τ_p →     -- τ'_p ≤ τ_p
+      SubtypeM D Δ Γ ∅ m τ'_p τ_p →     -- τ'_p ≤ τ_p
       Value.WellFormed D Δ τ'_p →
-      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c → -- τ_c ≤ τ'_c
-      Subtype D Δ Γ Α v₀ v₁
-  /-- Subtype-SharedBorrow (uses shared subtyping for the inner type) -/
-  | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      SubtypeM D Δ Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c → -- τ_c ≤ τ'_c
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-SharedBorrow (uses shared subtyping `𝒟, Δ, Γ ⊢ τ ≤^& τ'`, i.e.
+      `SharedSubtype D Δ Γ τ τ'`, for the inner type, in both modes) -/
+  | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
-      SharedSubtype D Δ Γ τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ ∅ .shared τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-MutableLoan -/
-  | mutLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | mutLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-SharedLoan -/
-  | shrLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | shrLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
-      Subtype D Δ Γ (insert β Α) τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ (insert β Α) m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedBorrow -/
-  | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      Subtype D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
-      Subtype D Δ Γ ∅ τ'_f τ_f →
+      SubtypeM D Δ Γ (LftSet.filterLe Γ β Α) m τ_p τ'_p →
+      SubtypeM D Δ Γ ∅ m τ'_f τ_f →
       Value.WellFormed D Δ τ'_f →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedBorrow-Activate -/
-  | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedBorrow-Right -/
-  | resBorrowRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resBorrowRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedLoan -/
-  | resLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α α' β β' : Option Lifetime}
       {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
-      Subtype D Δ Γ ∅ τ'_p τ_p →
+      SubtypeM D Δ Γ ∅ m τ'_p τ_p →
       Value.WellFormed D Δ τ'_p →
-      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      Subtype D Δ Γ Α τ_f τ'_f →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ (LftSet.filterLe Γ α Α) m τ_c τ'_c →
+      SubtypeM D Δ Γ Α m τ_f τ'_f →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedLoan-Activate -/
-  | resLoanActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resLoanActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .mutLoan β τ_f →
       LftDead Γ α →
       Compat D τ_c τ_f →
       Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c) →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-ReservedLoan-Dead-Right -/
-  | resLoanDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | resLoanDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₀ = .mutLoan β τ_f →
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-SharedLoan-Subsumed: an enclosing shared loan of the *target*, of a
       longer lifetime, already accounts for this one, so it may be dropped. -/
-  | shrLoanSubsumed : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  | shrLoanSubsumed : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
       LftLe Γ α β →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Box -/
-  | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
+  | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ τ τ' : Value},
       v₀ = .box τ →
       v₁ = .box τ' →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Tuple -/
-  | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
+  | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value} {τs τs' : List Value},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        Subtype D Δ Γ Α τs[i] τs'[i]) →
-      Subtype D Δ Γ Α v₀ v₁
+        SubtypeM D Δ Γ Α m τs[i] τs'[i]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Bot -/
-  | bot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
+  | bot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ τ τ_b : Value},
       v₀ = τ →
       v₁ = .bot τ_b →
       Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
       Value.WellFormed D Δ τ_b →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | shrLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | mutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      Subtype D Δ (Γ.kill α) Α τ τ' →
+      SubtypeM D Δ (Γ.kill α) Α m τ τ' →
       Forgettable D Δ Γ Α true τ →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-MutableLoan-Same -/
-  | mutLoanSame : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | mutLoanSame : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      Subtype D Δ Γ Α τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | shrLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      Subtype D Δ Γ (insert α Α) τ τ' →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ (insert α Α) m τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Adt -/
-  | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       v₀ = .adt T (αs.map LftVar.ofOpt) τs →
@@ -582,13 +317,14 @@ inductive Subtype :
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
-        SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+        SubtypeMV D Δ Γ m (T_d.tyVarVariance j) τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
         Value.Callable D Δ τs[j] ∧ Value.Callable D Δ τs'[j]) →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Cons -/
-  | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {τs τs' υs υs' : List Value},
       v₀ = .cons T n τs υs →
@@ -597,10 +333,11 @@ inductive Subtype :
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), Subtype D Δ Γ Α υs[k] υs'[k]) →
-      Subtype D Δ Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] υs'[k]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Cons-Adt -/
-  | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
       {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n τs υs →
@@ -615,10 +352,11 @@ inductive Subtype :
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), Subtype D Δ Γ Α υs[k] τf[k]) →
-      Subtype D Δ Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] τf[k]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Adt-Struct -/
-  | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T (αs.map LftVar.ofOpt) τs →
@@ -635,10 +373,10 @@ inductive Subtype :
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), Subtype D Δ Γ Α τf[k] υs[k]) →
-      Subtype D Δ Γ Α v₀ v₁
+      (∀ k (hk : k < τf.length), SubtypeM D Δ Γ Α m τf[k] υs[k]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-FnPtr: both types must be callable, and the target well formed;
-      inputs are compared contravariantly and the output covariantly, at `Α = ∅`,
+      inputs are compared contravariantly and the output covariantly, at `Α = ∅` and mode `m`,
       after replacing `∅` and every dead free lifetime of both
       types by one fresh `γ` (`Value.replaceDead`), with `Γ'` the extension of `Γ`
       with `γ` below its live lifetimes (`LftCtx.freshBelow`). The bound lifetimes of
@@ -649,7 +387,7 @@ inductive Subtype :
       `Γ' ∪ {β⃗, open(β⃗, C')}` and `Γ''' ⊢ open(ι⃗, C)` are only defined on constraints between optional free lifetimes
       (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
       (`LftVarConstraint.openFree`). -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet}
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ'' Γ''' : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {τ_fn τ'_fn : Value} {γ δ : Lifetime} {n n' : Nat} {C C' : List LftVarConstraint}
       {τs τs' : List Value} {τ τ' : Value} {βs ιs : List Lifetime},
       Value.Callable D Δ τ_fn →
@@ -670,49 +408,97 @@ inductive Subtype :
       LftVarConstraint.Closed (LftVarConstraint.openBody (ιs.map some) C) →
       Γ'''.SatisfiesList (LftVarConstraint.openFree (ιs.map some) C) →
       (∀ k (hk : k < τs.length),
-        Subtype D Δ Γ''' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))) →
-      Subtype D Δ Γ''' ∅ (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)) →
-      Subtype D Δ Γ Α τ_fn τ'_fn
-  | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+        SubtypeM D Δ Γ''' ∅ m (τs'[k].openBody (βs.map some)) (τs[k].openBody (ιs.map some))) →
+      SubtypeM D Δ Γ''' ∅ m (τ.openBody (ιs.map some)) (τ'.openBody (βs.map some)) →
+      SubtypeM D Δ Γ Α m τ_fn τ'_fn
+  | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .lit τ_lit →
-      Subtype D Δ Γ Α v₀ v₁
-  | symbolicSubtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      SubtypeM D Δ Γ Α m v₀ v₁
+  | symbolicSubtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .symbolic s τ'_lit →
-      Subtype D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
-      Subtype D Δ Γ Α v₀ v₁
-  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      SubtypeM D Δ Γ Α m (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
       v₀ = .ifThenElse s τ₀ τ₁ →
       v₁ = .ifThenElse s τ'₀ τ'₁ →
-      Subtype D Δ Γ Α τ₀ τ'₀ →
-      Subtype D Δ Γ Α τ₁ τ'₁ →
-      Subtype D Δ Γ Α v₀ v₁
+      SubtypeM D Δ Γ Α m τ₀ τ'₀ →
+      SubtypeM D Δ Γ Α m τ₁ τ'₁ →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-SharedLoan-Left (no dead premise) -/
+  | sharedShrLoanLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      m = .shared →
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      SubtypeM D Δ Γ Α .shared τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-Bot (no forgettability premise) -/
+  | sharedBot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ τ τ_p : Value},
+      m = .shared →
+      v₀ = τ →
+      v₁ = .bot τ_p →
+      Compat D τ τ_p → Value.WellFormed D Δ τ_p →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-MutableLoan-Right (no forgettability premise) -/
+  | sharedMutLoanRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      m = .shared →
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      SubtypeM D Δ (Γ.kill α) Α .shared τ τ' →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-ReservedLoan (the promised types are only compatible) -/
+  | sharedResLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α α' β β' : Option Lifetime}
+      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      m = .shared →
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
+      LftGe Γ α α' → LftLe Γ β β' →
+      Compat D τ_p τ'_p →
+      Value.WellFormed D Δ τ'_p →
+      SubtypeM D Δ Γ (LftSet.filterLe Γ α Α) .shared τ_c τ'_c →
+      SubtypeM D Δ Γ Α .shared τ_f τ'_f →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Shared-ReservedLoan-Activate (no forgettability premise) -/
+  | sharedResLoanActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {m : SubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      m = .shared →
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      v₁ = .mutLoan β τ_f →
+      LftDead Γ α →
+      Compat D τ_p τ_c →
+      Compat D τ_c τ_f →
+      SubtypeM D Δ Γ Α m v₀ v₁
 
-/-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
-    Invariance is type *equivalence*.
+/-- `subtype(𝒟, Δ, Γ, m, variance, τ, τ')`: subtyping in mode `m` indexed by a
+    variance, at `Α = ∅`. Invariance is the equivalence `𝒟, Δ, Γ, m ⊢ τ ≡ τ'`
+    (`EquivTypeM`, spelled out: it cannot be used inside the mutual block).
 
     Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
     reference only introduces it as an abbreviation, not as a rule figure. -/
-@[rules "Variance-indexed subtyping", "SubtypeV", typst "vsubtype" [true, true, true, true, true, true]]
-inductive SubtypeV :
-    DeclCtx → TyVarCtx → LftCtx → Variance → Value → Value → Prop where
+@[rules "Variance-indexed subtyping", "SubtypeV", typst "vmsubtype" [true, true, true, true, true, true, true]]
+inductive SubtypeMV :
+    DeclCtx → TyVarCtx → LftCtx → SubtypeMode → Variance → Value → Value → Prop where
   /-- SubtypeV-Covariant -/
-  | covariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      Subtype D Δ Γ ∅ τ τ' →
-      SubtypeV D Δ Γ .covariant τ τ'
+  | covariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value},
+      SubtypeM D Δ Γ ∅ m τ τ' →
+      SubtypeMV D Δ Γ m .covariant τ τ'
   /-- SubtypeV-Contravariant -/
-  | contravariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      Subtype D Δ Γ ∅ τ' τ →
-      SubtypeV D Δ Γ .contravariant τ τ'
+  | contravariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value},
+      SubtypeM D Δ Γ ∅ m τ' τ →
+      SubtypeMV D Δ Γ m .contravariant τ τ'
   /-- SubtypeV-Invariant -/
-  | invariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value},
-      Subtype D Δ Γ ∅ τ τ' →
-      Subtype D Δ Γ ∅ τ' τ →
-      SubtypeV D Δ Γ .invariant τ τ'
+  | invariant : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode} {τ τ' : Value},
+      SubtypeM D Δ Γ ∅ m τ τ' →
+      SubtypeM D Δ Γ ∅ m τ' τ →
+      SubtypeMV D Δ Γ m .invariant τ τ'
 
 @[rules "Forgettable rules", "Forgettable", typst "jforgetbc" [true, true, true, true, true, true]]
 inductive Forgettable :
@@ -747,7 +533,7 @@ inductive Forgettable :
       {inside : Bool} {v : Value}
       {β : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow β τ_p τ_c →
-      Subtype D Δ (Γ.kill β) ∅ τ_c τ_p →
+      SubtypeM D Δ (Γ.kill β) ∅ .regular τ_c τ_p →
       Forgettable D Δ Γ ∅ true τ_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-SharedBorrow -/
@@ -851,10 +637,47 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside τ₁ →
       Forgettable D Δ Γ Α inside v
 
+
 end
 
+/-- Regular subtyping `𝒟, Δ, Γ, Α ⊢ τ ≤ τ'` ::= `𝒟, Δ, Γ, Α, regular ⊢ τ ≤ τ'`. -/
+@[typst "jsubtype" [true, true, true, true, true, true], typstFold]
+abbrev Subtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (τ τ' : Value) : Prop :=
+  SubtypeM D Δ Γ Α .regular τ τ'
+
+/-- Shared subtyping `𝒟, Δ, Γ ⊢ τ ≤^& τ'` ::= `𝒟, Δ, Γ, ∅, shared ⊢ τ ≤ τ'`. -/
+@[typst "jssubtype" [true, true, true, true, true], typstFold]
+abbrev SharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ τ' : Value) : Prop :=
+  SubtypeM D Δ Γ ∅ .shared τ τ'
+
+/-- `subtype(𝒟, Δ, Γ, variance, τ, τ')` ::= `subtype(𝒟, Δ, Γ, regular, variance, τ, τ')`. -/
+@[typst "vsubtype" [true, true, true, true, true, true], typstFold]
+abbrev SubtypeV (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Variance) (τ τ' : Value) : Prop :=
+  SubtypeMV D Δ Γ .regular v τ τ'
+
+/-- `shared_subtype(𝒟, Δ, Γ, variance, τ, τ')` ::=
+    `subtype(𝒟, Δ, Γ, shared, variance, τ, τ')`. -/
+@[typst "vssubtype" [true, true, true, true, true, true], typstFold]
+abbrev SharedSubtypeV (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Variance)
+    (τ τ' : Value) : Prop :=
+  SubtypeMV D Δ Γ .shared v τ τ'
+
+/-- Type equivalence in mode `m`: `𝒟, Δ, Γ, m ⊢ τ ≡ τ'` ::=
+    `𝒟, Δ, Γ, ∅, m ⊢ τ ≤ τ'` and `𝒟, Δ, Γ, ∅, m ⊢ τ' ≤ τ`. -/
+@[typst "jmequiv" [true, true, true, true, true, true]]
+def EquivTypeM (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : SubtypeMode) (τ τ' : Value) :
+    Prop :=
+  SubtypeM D Δ Γ ∅ m τ τ' ∧ SubtypeM D Δ Γ ∅ m τ' τ
+
+/-- Type equivalence `𝒟, Δ, Γ ⊢ τ ≡ τ'` ::= `𝒟, Δ, Γ, regular ⊢ τ ≡ τ'`. -/
+@[typst "jequiv" [true, true, true, true, true], typstFold]
 def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
-  Subtype D Δ Γ ∅ τ₁ τ₂ ∧ Subtype D Δ Γ ∅ τ₂ τ₁
+  EquivTypeM D Δ Γ .regular τ₁ τ₂
+
+/-- Shared type equivalence `𝒟, Δ, Γ ⊢ τ ≡^& τ'` ::= `𝒟, Δ, Γ, shared ⊢ τ ≡ τ'`. -/
+@[typst "jsequiv" [true, true, true, true, true], typstFold]
+def SharedEquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ τ' : Value) : Prop :=
+  EquivTypeM D Δ Γ .shared τ τ'
 
 
 
@@ -1080,70 +903,47 @@ def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
 /-! ### DocGen annotations -/
 attribute [typst "borelse" [true, true] false] Bool.or
 attribute [typst "bandalso" [true, true] false] Bool.and
-attribute [docRule "Refl"] SharedSubtype.refl
-attribute [docRule "Trans"] SharedSubtype.transRule
-attribute [docRule "Literal-Value"] SharedSubtype.literalValue
-attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
-attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow
-attribute [docRule "MutableLoan"] SharedSubtype.mutLoan
-attribute [docRule "SharedLoan"] SharedSubtype.shrLoan
-attribute [docRule "ReservedBorrow"] SharedSubtype.resBorrow
-attribute [docRule "ReservedBorrow-Activate"] SharedSubtype.resBorrowActivate
-attribute [docRule "ReservedBorrow-Right"] SharedSubtype.resBorrowRight
-attribute [docRule "ReservedLoan"] SharedSubtype.resLoan
-attribute [docRule "ReservedLoan-Activate"] SharedSubtype.resLoanActivate
-attribute [docRule "ReservedLoan-Dead-Right"] SharedSubtype.resLoanDeadRight
-attribute [docRule "Box"] SharedSubtype.box
-attribute [docRule "Tuple"] SharedSubtype.tuple
-attribute [docRule "Bot"] SharedSubtype.bot
-attribute [docRule "MutableLoan-Dead-Left"] SharedSubtype.mutLoanDeadLeft
-attribute [docRule "SharedLoan-Left"] SharedSubtype.shrLoanLeft
-attribute [docRule "MutableLoan-Right"] SharedSubtype.mutLoanRight
-attribute [docRule "SharedLoan-Right"] SharedSubtype.shrLoanRight
-attribute [docRule "Adt"] SharedSubtype.adt
-attribute [docRule "Cons"] SharedSubtype.cons
-attribute [docRule "Cons-Adt"] SharedSubtype.consAdt
-attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
-attribute [docRule "FnPtr", docKeepEqualities] SharedSubtype.fnPtr
-attribute [docRule "Symbolic-Elim"] SharedSubtype.symbolicElim
-attribute [docRule "SymbolicSubtype"] SharedSubtype.symbolicSubtype
-attribute [docRule "IfThenElse"] SharedSubtype.ifThenElse
-attribute [docRule "Covariant"] SharedSubtypeV.covariant
-attribute [docRule "Contravariant"] SharedSubtypeV.contravariant
-attribute [docRule "Invariant"] SharedSubtypeV.invariant
-attribute [docRule "Refl"] Subtype.refl
-attribute [docRule "Trans"] Subtype.transRule
-attribute [docRule "Literal-Value"] Subtype.literalValue
-attribute [docRule "MutableBorrow"] Subtype.mutBorrow
-attribute [docRule "SharedBorrow"] Subtype.shrBorrow
-attribute [docRule "MutableLoan"] Subtype.mutLoan
-attribute [docRule "SharedLoan"] Subtype.shrLoan
-attribute [docRule "ReservedBorrow"] Subtype.resBorrow
-attribute [docRule "ReservedBorrow-Activate"] Subtype.resBorrowActivate
-attribute [docRule "ReservedBorrow-Right"] Subtype.resBorrowRight
-attribute [docRule "ReservedLoan"] Subtype.resLoan
-attribute [docRule "ReservedLoan-Activate"] Subtype.resLoanActivate
-attribute [docRule "ReservedLoan-Dead-Right"] Subtype.resLoanDeadRight
-attribute [docRule "SharedLoan-Subsumed"] Subtype.shrLoanSubsumed
-attribute [docRule "Box"] Subtype.box
-attribute [docRule "Tuple"] Subtype.tuple
-attribute [docRule "Bot"] Subtype.bot
-attribute [docRule "MutableLoan-Dead-Left"] Subtype.mutLoanDeadLeft
-attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
-attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
-attribute [docRule "MutableLoan-Same"] Subtype.mutLoanSame
-attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
-attribute [docRule "Adt"] Subtype.adt
-attribute [docRule "Cons"] Subtype.cons
-attribute [docRule "Cons-Adt"] Subtype.consAdt
-attribute [docRule "Adt-Struct"] Subtype.adtStruct
-attribute [docRule "FnPtr", docKeepEqualities] Subtype.fnPtr
-attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
-attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
-attribute [docRule "IfThenElse"] Subtype.ifThenElse
-attribute [docRule "Covariant"] SubtypeV.covariant
-attribute [docRule "Contravariant"] SubtypeV.contravariant
-attribute [docRule "Invariant"] SubtypeV.invariant
+attribute [docRule "Refl"] SubtypeM.refl
+attribute [docRule "Trans"] SubtypeM.transRule
+attribute [docRule "Literal-Value"] SubtypeM.literalValue
+attribute [docRule "MutableBorrow"] SubtypeM.mutBorrow
+attribute [docRule "SharedBorrow"] SubtypeM.shrBorrow
+attribute [docRule "MutableLoan"] SubtypeM.mutLoan
+attribute [docRule "SharedLoan"] SubtypeM.shrLoan
+attribute [docRule "ReservedBorrow"] SubtypeM.resBorrow
+attribute [docRule "ReservedBorrow-Activate"] SubtypeM.resBorrowActivate
+attribute [docRule "ReservedBorrow-Right"] SubtypeM.resBorrowRight
+attribute [docRule "ReservedLoan"] SubtypeM.resLoan
+attribute [docRule "ReservedLoan-Activate"] SubtypeM.resLoanActivate
+attribute [docRule "ReservedLoan-Dead-Right"] SubtypeM.resLoanDeadRight
+attribute [docRule "SharedLoan-Subsumed"] SubtypeM.shrLoanSubsumed
+attribute [docRule "Box"] SubtypeM.box
+attribute [docRule "Tuple"] SubtypeM.tuple
+attribute [docRule "Bot"] SubtypeM.bot
+attribute [docRule "MutableLoan-Dead-Left"] SubtypeM.mutLoanDeadLeft
+attribute [docRule "SharedLoan-Dead-Left"] SubtypeM.shrLoanDeadLeft
+attribute [docRule "MutableLoan-Right"] SubtypeM.mutLoanRight
+attribute [docRule "MutableLoan-Same"] SubtypeM.mutLoanSame
+attribute [docRule "SharedLoan-Right"] SubtypeM.shrLoanRight
+attribute [docRule "Adt"] SubtypeM.adt
+attribute [docRule "Cons"] SubtypeM.cons
+attribute [docRule "Cons-Adt"] SubtypeM.consAdt
+attribute [docRule "Adt-Struct"] SubtypeM.adtStruct
+attribute [docRule "FnPtr", docKeepEqualities] SubtypeM.fnPtr
+attribute [docRule "Symbolic-Elim"] SubtypeM.symbolicElim
+attribute [docRule "SymbolicSubtype"] SubtypeM.symbolicSubtype
+attribute [docRule "IfThenElse"] SubtypeM.ifThenElse
+-- The shared-only rules must stay the last `docRule` registrations of `SubtypeM`:
+-- `docFigure` starts the figure at the first of them.
+attribute [docRule "Shared-SharedLoan-Left",
+  docFigure "Additional rules for shared subtyping"] SubtypeM.sharedShrLoanLeft
+attribute [docRule "Shared-Bot"] SubtypeM.sharedBot
+attribute [docRule "Shared-MutableLoan-Right"] SubtypeM.sharedMutLoanRight
+attribute [docRule "Shared-ReservedLoan"] SubtypeM.sharedResLoan
+attribute [docRule "Shared-ReservedLoan-Activate"] SubtypeM.sharedResLoanActivate
+attribute [docRule "Covariant"] SubtypeMV.covariant
+attribute [docRule "Contravariant"] SubtypeMV.contravariant
+attribute [docRule "Invariant"] SubtypeMV.invariant
 attribute [docRule "Box"] Forgettable.box
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple

@@ -95,7 +95,7 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
   case sIfThenElse =>
       intros; rename_i he₀ he₁ _ _ ih₀ ih₁
       exact .ifThenElse he₀ he₁ ih₀ ih₁
-  case sRefl => intros; rename_i heq; exact SharedSubtype.refl heq
+  case sRefl => intros; rename_i heq; exact SubtypeM.refl heq
   case sResLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf
       exact .resLoan he₀ he₁ hα hβ hp ihc ihf
@@ -119,51 +119,52 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
       exact .transRule ih₀ ih₁
   case sMutBorrow =>
       intros; rename_i he0 he1 hle _ _ ihp ihc
-      exact SharedSubtype.mutBorrow he0 he1 hle ihp ihc
+      exact SubtypeM.mutBorrow he0 he1 hle ihp ihc
   case sShrBorrow =>
       intros; rename_i he0 he1 hlt _ ih
-      exact SharedSubtype.shrBorrow he0 he1 hlt ih
+      exact SubtypeM.shrBorrow he0 he1 hlt ih
   case sMutLoan =>
       intros; rename_i he0 he1 hlt _ ih
-      exact SharedSubtype.mutLoan he0 he1 hlt ih
+      exact SubtypeM.mutLoan he0 he1 hlt ih
   case sShrLoan =>
       intros; rename_i he0 he1 _ ih
       exact SharedSubtype.shrLoan he0 he1 ih
   case sBox =>
       intros; rename_i he0 he1 _ ih
-      exact SharedSubtype.box he0 he1 ih
+      exact SubtypeM.box he0 he1 ih
   case sTuple =>
       intros; rename_i he0 he1 hlen _ ih
-      exact SharedSubtype.tuple he0 he1 hlen ih
+      exact SubtypeM.tuple he0 he1 hlen ih
   case sBot =>
       intros; rename_i he0 he1 hcompat
-      exact SharedSubtype.bot he0 he1 hcompat
+      exact SubtypeM.sharedBot rfl he0 he1 hcompat
   case sMutLoanDeadLeft =>
       intros; rename_i he0 he1 hdead _ ih
-      exact SharedSubtype.mutLoanDeadLeft he0 he1 hdead ih
+      exact SubtypeM.mutLoanDeadLeft he0 he1 hdead ih
   case sShrLoanLeft =>
       intros; rename_i he0 he1 _ ih
-      exact SharedSubtype.shrLoanLeft he0 he1 ih
+      exact SubtypeM.sharedShrLoanLeft rfl he0 he1 ih
   case sMutLoanRight =>
       intros; rename_i he0 he1 _ ih
-      exact SharedSubtype.mutLoanRight he0 he1 ih
+      exact SubtypeM.sharedMutLoanRight rfl he0 he1 ih
   case sShrLoanRight =>
       intros; rename_i he0 he1 _ ih
-      exact SharedSubtype.shrLoanRight he0 he1 ih
+      exact SubtypeM.shrLoanRight he0 he1 ih
   case sAdt =>
       intros
       rename_i he0 he1 hd hlenα hlft hlenτ _ ihs
-      exact SharedSubtype.adt he0 he1 hd hlenα hlft hlenτ ihs
+      exact SubtypeM.adt he0 he1 hd hlenα hlft hlenτ ihs
   case sCons =>
       intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ
-      exact SharedSubtype.cons he0 he1 hlenτ hargs hlenυ ihυ
+      exact SubtypeM.cons he0 he1 hlenτ hargs hlenυ ihυ
   case sConsAdt =>
       intros; rename_i he0 he1 hd hlenα hlenτ hargs hcs hwf' hn hfields hlenυ _ ihυ
-      exact SharedSubtype.consAdt he0 he1 hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn hfields hlenυ ihυ
+      exact SubtypeM.consAdt he0 he1 hd hlenα hlenτ hargs (fun j hj hcj => (hcs j hj hcj)) hwf' hn
+          hfields hlenυ ihυ
   case sAdtStruct =>
       intros
       rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ
-      exact SharedSubtype.adtStruct he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ ihυ
+      exact SubtypeM.adtStruct he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ ihυ
   case sCovariant => intros; rename_i _ ih; exact .covariant ih
   case sContravariant => intros; rename_i _ ih; exact .contravariant ih
   case sInvariant =>
@@ -171,7 +172,7 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
       exact .invariant ih ih'
   case sFnPtr =>
       intro Γ _ _ _ _ _ _ _ _ _ he0 he1 hlen L hsat _ _ ihargs ihret
-      exact SharedSubtype.fnPtr he0 he1 hlen L hsat ihargs ihret
+      exact SubtypeM.fnPtr he0 he1 hlen L hsat ihargs ihret
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -298,7 +299,7 @@ private theorem subtypeBlock_tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
   case fBot => intros; rename_i hv; exact .bot hv
   case fnPtr =>
       intro Γ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen L hsat _ _ ihargs ihret
-      exact Subtype.fnPtr he0 he1 hlen L hsat ihargs ihret
+      exact SubtypeM.fnPtr he0 he1 hlen L hsat ihargs ihret
   case fFnPtr => intros; exact .fnPtr (by assumption)
 
 /-- Shared subtyping is monotone in the forget constraints of `Δ`. -/

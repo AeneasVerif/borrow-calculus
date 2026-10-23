@@ -29,9 +29,11 @@ def documentSections : List (String × List Lean.Name) :=
       [ ``BC.TyVarCopy,
         ``BC.LftLe, ``BC.LftDead,
         ``BC.Value.AllValidLifetimes, ``BC.Value.AllLiveLifetimes,
-        /- `BC.SharedSubtypeV` and `BC.SubtypeV` are deliberately omitted: the
-           reference only introduces them as abbreviations. -/
-        ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype, ``BC.Forgettable,
+        /- `BC.SubtypeMV` is deliberately omitted: the reference only introduces
+           the variance-indexed comparisons as abbreviations. `BC.SubtypeM` renders
+           as two figures: the subtyping rules and, from `@[docFigure]` on, the
+           additional rules for shared subtyping. -/
+        ``BC.Compat, ``BC.SubtypeM, ``BC.Forgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,

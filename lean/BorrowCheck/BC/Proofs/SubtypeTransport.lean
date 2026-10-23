@@ -365,27 +365,27 @@ private theorem Subtype.substDeclTrans
   · refine ⟨?_, ?_, ?_, ?_⟩
     · intro hp he
       rw [he] at d
-      exact Subtype.transRule d (ht.of_le hp).out_cov.of_empty_alpha
+      exact SubtypeM.transRule d (ht.of_le hp).out_cov.of_empty_alpha
     · intro hp he
       rw [he] at d
-      exact Subtype.transRule d (ht.of_le hp).out_contra.of_empty_alpha
+      exact SubtypeM.transRule d (ht.of_le hp).out_contra.of_empty_alpha
     · intro hp he
       rw [he] at d
-      exact Subtype.transRule (ht.of_le hp).out_cov.of_empty_alpha d
+      exact SubtypeM.transRule (ht.of_le hp).out_cov.of_empty_alpha d
     · intro hp he
       rw [he] at d
-      exact Subtype.transRule (ht.of_le hp).out_contra.of_empty_alpha d
+      exact SubtypeM.transRule (ht.of_le hp).out_contra.of_empty_alpha d
   · intro hleft p₂ f₂ hf₂ hright
     have ht₂ := hdr.tr hΓ hf₂
     constructor
     · intro hp hp₂ he₀ he₁
       have hd := hleft.2.2.1 hp he₀
       rw [he₁] at hd
-      exact Subtype.transRule hd (ht₂.of_le hp₂).out_contra.of_empty_alpha
+      exact SubtypeM.transRule hd (ht₂.of_le hp₂).out_contra.of_empty_alpha
     · intro hp hp₂ he₀ he₁
       have hd := hright.1 hp₂ he₁
       rw [he₀] at hd
-      exact Subtype.transRule (ht.of_le hp).out_contra.of_empty_alpha hd
+      exact SubtypeM.transRule (ht.of_le hp).out_contra.of_empty_alpha hd
 
 private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gc gf : Value}
@@ -1051,7 +1051,7 @@ hypotheses at the type-argument premises (the `SubtypeV.ForgetComp` package).
 
 The *shared* sub-header needs no extra input: a `Subtype` is a `SharedSubtype`
 (`Subtype.toShared`), and shared subtyping is already known to be transitive. -/
-theorem SubstHdrT.ofPositional [CoreRD D] (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl}
+theorem SubstHdrT.ofPositional [CoreRD D] {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -1114,21 +1114,17 @@ theorem SubstHdrT.ofPositional [CoreRD D] (hD : D.WellFormed) {Γ : LftCtx} {T_d
   · -- the shared sub-header
     refine SubstHdr.ofPositional hndl hndt hwf hlenα hα hlenτ ?_ ?_ ?_ ?_ hcall hargs hargs'
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.transRule h
-          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)
-            (hwf.closed _ (List.getElem_mem hj))).mono hΓ)
+        SubtypeM.transRule h
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.transRule h
-          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))
-            (hwf.closed' _ (List.getElem_mem (by omega)))).mono hΓ)
+        SubtypeM.transRule h
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.transRule
-          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)
-            (hwf.closed _ (List.getElem_mem hj))).mono hΓ) h
+        SubtypeM.transRule
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec).mono hΓ) h
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.transRule
-          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))
-            (hwf.closed' _ (List.getElem_mem (by omega)))).mono hΓ) h
+        SubtypeM.transRule
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec).mono hΓ) h
   · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]

@@ -677,9 +677,8 @@ theorem SharedSubtype.fnPtr_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ :
     exact (Value.WellFormedL.mapOptLifetimes_iff hD _ _ hl₁).mpr hw₁
   have hcs₀ := hcs
   have hcs₁ := hcs'
-  exact .transRule ((hρ.subtype_fnPtr hD hw₀ hl₀ hcs₀ hws₀ h₀ ∅).1.toSharedRec hD
-      ((h₀.wellFormedL_iff hD hl₀).mp hw₀) (h₀.closed hD hl₀))
-    (.transRule hXY ((hρ.subtype_fnPtr hD hw₁ hl₁ hcs₁ hws₁ h₁ ∅).2.toSharedRec hD hwY hlY))
+  exact .transRule ((hρ.subtype_fnPtr hD hw₀ hl₀ hcs₀ hws₀ h₀ ∅).1.toSharedRec)
+    (.transRule hXY ((hρ.subtype_fnPtr hD hw₁ hl₁ hcs₁ hws₁ h₁ ∅).2.toSharedRec))
 
 end BorrowCheck.BC
 

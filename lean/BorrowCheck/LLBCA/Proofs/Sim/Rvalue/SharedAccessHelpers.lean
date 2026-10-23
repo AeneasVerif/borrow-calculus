@@ -125,11 +125,14 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
   revert hb
-  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  have hₘ : BC.SubtypeM _ _ _ ∅ .shared _ _ := h
+  clear h
+  generalize (∅ : BC.LftSet) = Α at hₘ
+  induction hₘ using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | fnPtr _ _ _ _ _ hv =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv
       exact fun hb => by simp only [sharedAccessBlockedAux] at hb
-  | resLoan hv hw ha hb hp _ hc hf ihc ihf =>
+  | sharedResLoan hv hw ha hb hp _ hc hf ihc ihf =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       cases checkCurrent with
@@ -140,7 +143,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hs => BC.LftDead.leDead hs hb
-  | resLoanActivate hv hw hd hpc hcf =>
+  | sharedResLoanActivate hv hw hd hpc hcf =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hs => hs.2
@@ -172,7 +175,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hb hd => ih (hb (BC.LftDead.leDead hd hle))
-  | shrLoan hv hw hs ih =>
+  | shrLoan hv hw _ hs ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux]
       exact ih
@@ -180,11 +183,11 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hb => ih (hb hd)
-  | shrLoanLeft hv hw hs ih =>
+  | sharedShrLoanLeft hv hw hs ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux]
       exact ih
-  | mutLoanRight hv hw hs ih =>
+  | sharedMutLoanRight hv hw hs ih =>
       subst hv; subst hw
       simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       intro hb hd
@@ -194,7 +197,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hv; subst hw
       simp only [sharedAccessBlockedAux]
       exact ih
-  | bot hv hw hc _ =>
+  | sharedBot hv hw hc _ =>
       subst hw
       exact fun _ => trivial
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
@@ -205,6 +208,39 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
   | contravariant hs ih => trivial
   | invariant hs hs' ih ih' => trivial
 
+  | shrLoanSubsumed hv hw _ _ hs ih =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux]
+      exact ih
+  | shrLoanDeadLeft hv hw _ hs ih =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux]
+      exact ih
+  | mutLoanSame hv hw hs ih =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      intro hb hd
+      exact ih hb
+  | mutLoanRight hv hw hs _ ih =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      intro hb hd
+      rw [BC.LftCtx.kill_eq_of_dead hd] at ih
+      exact ih hb
+  | bot hv hw _ hc _ =>
+      subst hw
+      exact fun _ => trivial
+  | resLoanActivate hv hw hd hpc hcf =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      exact fun hs => hs.2
+  | resLoan hv hw ha hb hp _ hc hf _ ihc ihf =>
+      subst hv; subst hw
+      simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
+      cases checkCurrent with
+      | false => exact fun hs => ⟨trivial, fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
+      | true => exact fun hs => ⟨BC.LftDead.leDead hs.1 ha,
+          fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
 private abbrev sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop :=
   sharedAccessBlockedAux Γ true
 
@@ -311,7 +347,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       subst hv
       subst hp
       exact Or.inr ⟨_, _, _, Or.inl rfl, hi, hs,
-        .transRule hshared (.shrLoanLeft rfl rfl (.refl rfl))⟩
+        .transRule hshared (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))⟩
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -467,7 +503,6 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     {allowDead : Bool} {v : Value}
     {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
-    (hwfτ : BC.Value.WellFormedL D Δ.toBC τ_f)
     (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
@@ -476,9 +511,9 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
   have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
   have hwfBC : BC.Value.WellFormedL D Δ.toBC v.toBC := hwf.toBC
   have hf : SharedSubtypeVT D Δ Γ v τ_f :=
-    SharedSubtypeVT.trans hD hwf hbase (hsub.toSharedRec hD hwfBC)
+    SharedSubtypeVT.trans hD hwf hbase (hsub.toSharedRec)
   exact SharedSubtypeVT.trans hD hwf hf
-    ((hseq.mem_subtype hmem).toSharedRec hD hwfτ)
+    ((hseq.mem_subtype hmem).toSharedRec)
 
 /-- Head inversion of `BC.SharedSubtype` at a *mutable loan source*.
 
@@ -506,7 +541,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     (∃ α p β f, σ = .resBorrow α p β f ∧ BC.LftDead Γ (BC.LftVar.toFree? β)) := by
   by_cases hd : BC.LftDead Γ β
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-      (Or.inl ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩)))))
+      (Or.inl ⟨hd, .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) h⟩)))))
   · have hb := sharedAccessBlocked_transport h (by
       simp only [sharedAccessBlocked, sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
       exact fun hdead => (hd hdead).elim)
@@ -524,7 +559,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     | shrLoan α τ =>
         refine Or.inr (Or.inl ⟨α, τ, rfl, fun r hr => ?_⟩)
         subst hr
-        exact .transRule h (.shrLoanLeft rfl rfl (.refl rfl))
+        exact .transRule h (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
     | bot τ => exact Or.inr (Or.inr (Or.inl ⟨τ, rfl⟩))
     | mutBorrow α tp tc =>
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
@@ -668,7 +703,7 @@ theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | enterSharedLoan he _ hp _ _ ih =>
       subst he hp
       obtain ⟨hP, hs⟩ := ih hv
-      exact ⟨hP, .transRule (.shrLoanLeft rfl rfl (.refl rfl)) hs⟩
+      exact ⟨hP, .transRule (.sharedShrLoanLeft rfl rfl rfl (.refl rfl)) hs⟩
   | enterReservedLoan he hl _ _ _ _ _ =>
       subst he
       exact (hl.not_dead (by simpa only [BC.LftVar.toFree?_monadLift] using hv.1)).elim

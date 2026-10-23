@@ -94,7 +94,7 @@ theorem Write.same_path_shared
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       obtain ⟨-, hwp, hwc, -⟩ := Value.WellFormed.mutBorrow_iff.mp hw
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp (ih hwc hw' hs)
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hwp (ih hwc hw' hs).of_empty_alpha
   | derefShrBorrow hv hP hout hw ih =>
       subst hv
       subst hP
@@ -112,12 +112,13 @@ theorem Write.same_path_shared
       subst hP
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
-      exact .shrLoan rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 hw' hs)
+      exact BC.SubtypeM.shrLoan_shared (ih (Value.WellFormed.shrLoan_iff.mp hw).1 hw' hs)
   | resLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       obtain ⟨-, -, hwp, hwc, -⟩ := Value.WellFormed.resLoan_iff.mp hw
-      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ih hwc hw' hs) (.refl rfl)
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hwp (ih hwc hw'
+          hs).of_empty_alpha (.refl rfl)
   | fieldTuple hv hi hP hout hw ih =>
       subst hv
       subst hP
@@ -177,7 +178,7 @@ theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
-  exact .mutBorrow rfl rfl hle hc hwp (h hwInner hwInner' hs)
+  exact .mutBorrow rfl rfl hle hc hwp (h hwInner hwInner' hs).of_empty_alpha
 
 theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
@@ -202,7 +203,7 @@ theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hi⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hi'⟩ := hw'.cons_inv
-  exact .resLoan rfl rfl ha hb hp hwp (h hi hi' hs) hf
+  exact .sharedResLoan rfl rfl rfl ha hb hp hwp (h hi hi' hs).of_empty_alpha hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -218,7 +219,7 @@ theorem WriteRelated.source_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     WriteRelated D Δ Γ (.shrLoan α source) (.loan :: Pi) current Pi' := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
-  exact .shrLoanLeft rfl rfl (h hwInner hw' hs)
+  exact .sharedShrLoanLeft rfl rfl rfl (h hwInner hw' hs)
 
 theorem WriteRelated.target_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -226,7 +227,7 @@ theorem WriteRelated.target_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     WriteRelated D Δ Γ source Pi (.mutLoan α current) (.loan :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
-  exact .mutLoanRight rfl rfl ((h hw hwInner' hs).mono (Ctx.Le.kill_self _ _))
+  exact .sharedMutLoanRight rfl rfl rfl ((h hw hwInner' hs).mono (Ctx.Le.kill_self _ _))
 
 theorem WriteRelated.target_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -234,7 +235,7 @@ theorem WriteRelated.target_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     WriteRelated D Δ Γ source Pi (.shrLoan α current) (.loan :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
-  exact .shrLoanRight rfl rfl (h hw hwInner' hs)
+  exact .shrLoanRight rfl rfl (h hw hwInner' hs).of_empty_alpha
 
 theorem WriteRelated.replace_tuple
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs ws : List Value}

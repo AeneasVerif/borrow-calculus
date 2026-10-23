@@ -147,7 +147,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst hv; subst hv'
     obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hsig, hwfτ, hwfs, hsym, hvalid, hmove,
       hforget, hcallc, hfresh, hpin, hw0, -⟩ := hwf
-    have hs' := (hs.mono hΓΓ').toSharedRec hD hwfτ.toL
+    have hs' := (hs.mono hΓΓ').toSharedRec
     exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hsig,
       hs.wf_fwd hD hwfτ, hwfs, hsym, hvalid, hmove, hforget, hcallc, hfresh,
       .transRule hpin hs', hw0, _, _, _, _, hshape⟩
@@ -159,8 +159,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨hinnerWf, ht.wf_fwd hD hwf.2.1,
       (hwf.2.2.1.subtype hD hinner hwf.1 hinnerWf).compat
         (ht.toCompatRec hD hwf.2.1.toL),
-      BC.SharedSubtype.transRule hwf.2.2.2.1
-        ((ht.mono hΓΓ').toSharedRec hD hwf.2.1.toL), hwf.2.2.2.2⟩
+      BC.SubtypeM.transRule hwf.2.2.2.1
+        ((ht.mono hΓΓ').toSharedRec), hwf.2.2.2.2⟩
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hwfP' hsubInner ih Αw hret hwf
@@ -184,7 +184,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.trans hpc (hcurrent.toCompatRec hD hwfC.toL)),
       BC.LftDead.leDead hdead (hΓΓ'.lftLe hα), hwfP', hwfC',
       BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
-      BC.SharedSubtype.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec hD hwfC.toL),
+      BC.SubtypeM.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec),
       hwfC₀⟩
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ'
@@ -192,7 +192,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v
     subst v'
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.1,
-      BC.SharedSubtype.transRule hwf.2.1 (hshared.mono hΓΓ'),
+      BC.SubtypeM.transRule hwf.2.1 (hshared.mono hΓΓ'),
       hwf.2.2.1,
       hshared.wf_fwd hD hwf.2.2.2⟩
   case deadShrBorrow =>
@@ -201,7 +201,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v'
     exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
       hshared.wf_fwd hD hwf.2.1,
-      BC.SharedSubtype.transRule hwf.2.2.1 (hshared.mono hΓΓ'), hwf.2.2.2⟩
+      BC.SubtypeM.transRule hwf.2.2.1 (hshared.mono hΓΓ'), hwf.2.2.2⟩
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead Αw hret hwf
@@ -239,7 +239,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       BC.Subtype.trans hsubV (hcurrent.mono hΓΓ'),
       hwfInner, hwfP', hwfC',
       BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
-      BC.SharedSubtype.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec hD hwfC.toL),
+      BC.SubtypeM.transRule hshr ((hcurrent.mono hΓΓ').toSharedRec),
       hwfC₀⟩
   case virtualMutLoan =>
     intro Α Λ v v' v_inner v'_inner α₀ α β τ_f

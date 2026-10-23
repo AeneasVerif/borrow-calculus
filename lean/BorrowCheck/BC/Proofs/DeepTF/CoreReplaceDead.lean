@@ -288,7 +288,7 @@ theorem Subtype.replaceDeadC {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     Subtype D Δ (Γ.freshBelow γ) Α' (a.mapOptLifetimes (Γ.substDead γ))
       (b.mapOptLifetimes (Γ.substDead γ)) :=
   (SharedDTF.toSubtypeDTFC hD
-    ((SharedSubtype.toSharedDTF hD (h.toShared hD hwa) hwa (hwb.closed _)).replaceDead hD hγ
+    ((SharedSubtype.toSharedDTF hD (h.toShared) hwa (hwb.closed _)).replaceDead hD hγ
       hca hcb hwa hwb)
     (hca.mapOpt _) (hcb.mapOpt _) (hwa.mapOpt hD _) (hwb.mapOpt hD _) Α').toSubtype
 
@@ -299,20 +299,22 @@ theorem CoreRDStmt.holds (D : DeclCtx) : CoreRDStmt D := by
   refine ⟨fun {Δ Γ q a b γ} h hγ hca hcb hwa hwb => ?_, fun {Δ Γ q a b γ} h hγ hca hcb hwa hwb => ?_⟩
   · obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
     cases h with
-    | covariant h => exact .covariant (h.replaceDeadC hD hγ hca hcb hwa hwb)
+    | covariant h => exact .covariant (SharedSubtype.replaceDeadC (h := h) hD hγ hca hcb hwa hwb)
     | contravariant h =>
-        exact .contravariant (h.replaceDeadC hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+        exact .contravariant (SharedSubtype.replaceDeadC (h := h) hD (fresh_join hγΓ hγb hγa) hcb
+            hca hwb hwa)
     | invariant h₁ h₂ =>
-        exact .invariant (h₁.replaceDeadC hD hγ hca hcb hwa hwb)
-          (h₂.replaceDeadC hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
+        exact .invariant (SharedSubtype.replaceDeadC (h := h₁) hD hγ hca hcb hwa hwb)
+          (SharedSubtype.replaceDeadC (h := h₂) hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa)
   · obtain ⟨hγΓ, hγa, hγb⟩ := fresh_split hγ
     cases h with
-    | covariant h => exact .covariant (h.replaceDeadC hD hγ hca hcb hwa hwb ∅)
+    | covariant h => exact .covariant (Subtype.replaceDeadC (h := h) hD hγ hca hcb hwa hwb ∅)
     | contravariant h =>
-        exact .contravariant (h.replaceDeadC hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa ∅)
+        exact .contravariant (Subtype.replaceDeadC (h := h) hD (fresh_join hγΓ hγb hγa) hcb hca
+            hwb hwa ∅)
     | invariant h₁ h₂ =>
-        exact .invariant (h₁.replaceDeadC hD hγ hca hcb hwa hwb ∅)
-          (h₂.replaceDeadC hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa ∅)
+        exact .invariant (Subtype.replaceDeadC (h := h₁) hD hγ hca hcb hwa hwb ∅)
+          (Subtype.replaceDeadC (h := h₂) hD (fresh_join hγΓ hγb hγa) hcb hca hwb hwa ∅)
 
 /-- Shared subtyping between `callable`, well-formed types is regular subtyping at any index:
     made deep trans-free (`SharedSubtype.toSharedDTF`), read as a deep regular derivation

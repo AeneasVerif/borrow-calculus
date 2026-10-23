@@ -52,7 +52,7 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | enterSharedLoan hv hk hp hi hs =>
       subst hv; subst hp
       exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2,
-        .shrLoanLeft rfl rfl (.refl rfl)⟩)
+        .sharedShrLoanLeft rfl rfl rfl (.refl rfl)⟩)
   | enterReservedLoan hv hl hk hp hi hs =>
       subst hv; subst hp
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift] at hr
@@ -236,7 +236,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.2.2.1.toL hwb.2.2.2.2.1 hm hty
+            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hm hty
           have hview' := SharedSubtypeVT.trans hwf.declsWf hwc hview hc
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
@@ -586,7 +586,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
       rcases hshared.mutLoan_source_inv with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |

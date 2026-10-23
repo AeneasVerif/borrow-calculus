@@ -3460,217 +3460,22 @@ private def arityForgetMotive (D : DeclCtx) (v : Value) : Prop :=
 
 /-- Proven together: the two judgements are mutually defined. -/
 private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
-    (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
-      (fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D) Γ v₀ v₁ h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁),
-      (fun _ _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D) Γ Α v₀ v₁ h) := by
-  refine ⟨@SharedSubtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
-      (fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
-      (fun _ _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
-      (fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
+    ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+      (h : SubtypeM D Δ Γ Α m v₀ v₁),
+      (fun _ _ _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D) Γ Α m v₀ v₁ h := by
+  refine @SubtypeM.recAll D Δ
+      (fun _ _ _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
+      (fun _ _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
       (fun _ _ _ v _ => arityForgetMotive D v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Subtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
-      (fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
-      (fun _ _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
-      (fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
-      (fun _ _ _ v _ => arityForgetMotive D v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
-  case sLiteralValue =>
-      intros; subst_vars
-      simp [Literal.Val.toType, Value.ArityOk]
-  case sSymbolicElim => intros; subst_vars; exact Iff.rfl
-  case sSymbolicSubtype => intros; subst_vars; exact Iff.rfl
-  case sIfThenElse =>
-      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
-      subst he₀; subst he₁
-      exact and_congr ih₀ ih₁
-  case sRefl => intro _ _ _ heq; subst heq; exact Iff.rfl
-  case sResLoan =>
-      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf
-      subst he₀; subst he₁
-      exact and_congr (Compat.arityOk_iff hD hp) (and_congr ihc ihf)
-  case sResBorrow =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ ihp ihf
-      subst he₀; subst he₁
-      exact and_congr ihp ihf.symm
-  case sResLoanActivate =>
-      intros; rename_i he₀ he₁ hd hpc hcf
-      subst he₀; subst he₁
-      constructor
-      · exact fun hw => hw.2.2
-      · intro hf
-        have hc := (Compat.arityOk_iff hD hcf).mpr hf
-        exact ⟨(Compat.arityOk_iff hD hpc).mpr hc, hc, hf⟩
-  case sResBorrowActivate =>
-      intros; rename_i he₀ he₁ _
-      subst he₀; subst he₁
-      exact and_comm
-  case sResLoanDeadRight =>
-      intros; rename_i he₀ he₁ _ hpc hcf _ _
-      subst he₀; subst he₁
-      have hp := Compat.arityOk_iff hD hpc
-      have hc := Compat.arityOk_iff hD hcf
-      exact ⟨fun hf => ⟨hp.mpr (hc.mpr hf), hc.mpr hf, hf⟩, fun hr => hr.2.2⟩
-  case sResBorrowRight =>
-      intros; rename_i he₀ he₁
-      subst he₀; subst he₁
-      exact and_comm
-  case sTransRule =>
-      intro _ _ _ _ _ _ ih₀ ih₁
-      exact ih₀.trans ih₁
-  case sMutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ih
-      subst he0; subst he1
-      simp only [Value.ArityOk]
-      exact and_congr ihp.symm ih
-  case sShrBorrow =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sMutLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sShrLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sBox =>
-      intro _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sTuple =>
-      intro _ _ _ τs τs' he0 he1 hlen _ ih
-      subst he0; subst he1
-      simp only [Value.ArityOk]
-      constructor
-      · intro hw
-        refine Values.ArityOk.of_forall (fun w hw' => ?_)
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih i (by omega)).mp (hw.get i (by omega))
-      · intro hw
-        refine Values.ArityOk.of_forall (fun w hw' => ?_)
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih i hi).mpr (hw.get i (by omega))
-  case sBot =>
-      intro _ _ _ _ _ he0 he1 hc _
-      subst he0; subst he1
-      simpa only [Value.ArityOk] using Compat.arityOk_iff hD hc
-  case sMutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sShrLoanLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sMutLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sShrLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; simpa only [Value.ArityOk] using ih
-  case sAdt =>
-      intros
-      rename_i he0 he1 hd _ _ hlenτ _ _ _ ih
-      subst he0; subst he1
-      simp only [Value.ArityOk]
-      constructor
-      · rintro ⟨T_d, hd', harity, hargs⟩
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, by omega, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih j (by omega)).mp (hargs.get j (by omega))
-      · rintro ⟨T_d, hd', harity, hargs⟩
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, by omega, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih j hj).mpr (hargs.get j (by omega))
-  case sCons =>
-      intros; rename_i he0 he1 hlenτ hargs _ hlenυ _ ihf
-      subst he0; subst he1
-      have hargsIff := Values.ArityOk.congr hlenτ
-        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
-      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
-      simp only [Value.ArityOk]
-      constructor
-      · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        exact ⟨T_d, hd, harity.trans hlenτ, hargsIff.mp hargs, hfieldsIff.mp hfields⟩
-      · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs, hfieldsIff.mpr hfields⟩
-  case sConsAdt =>
-      intros
-      rename_i he0 he1 hd _ hlenτ hargs _ _ _ hf hlenυ _ ihf
-      subst he0; subst he1; subst hf
-      have hargsIff := Values.ArityOk.congr hlenτ
-        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
-      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
-      simp only [Value.ArityOk]
-      constructor
-      · rintro ⟨T_d, hd', harity, hargs, -⟩
-        exact ⟨T_d, hd', harity.trans hlenτ, hargsIff.mp hargs⟩
-      · rintro ⟨T_d, hd', harity, hargs'⟩
-        have heq := hd.unique hd'
-        subst T_d
-        exact ⟨_, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs',
-          hfieldsIff.mpr (TypeDecl.fieldTypes_arityOk hD hd hargs')⟩
-  case sAdtStruct =>
-      intros
-      rename_i he0 he1 hd _ _ hlenτ hargs _ _ _ hf hlenυ _ ihf
-      subst he0; subst he1; subst hf
-      have hargsIff := Values.ArityOk.congr hlenτ
-        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
-      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
-      simp only [Value.ArityOk]
-      constructor
-      · rintro ⟨T_d, hd', harity, hargs⟩
-        have heq := hd.unique hd'
-        subst T_d
-        exact ⟨_, hd, harity.trans hlenτ, hargsIff.mp hargs,
-          hfieldsIff.mp (TypeDecl.fieldTypes_arityOk hD hd hargs)⟩
-      · rintro ⟨T_d, hd', harity, hargs, -⟩
-        exact ⟨T_d, hd', harity.trans hlenτ.symm, hargsIff.mpr hargs⟩
-  case sCovariant => intro _ _ _ _ ih; exact ih
-  case sContravariant => intro _ _ _ _ ih; exact ih.symm
-  case sInvariant => intro _ _ _ _ _ ih _; exact ih
-  case sFnPtr =>
-      intro Γ Γ_fb _ _ v₀ v₁ γ _ n _ C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ _
-        _ _ _ ihargs ihret
-      subst hΓ_fb
-      unfold Value.replaceDead at hv₀ hv₁
-      rw [← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₀,
-        ← Value.ArityOk.mapOptLifetimes_iff (Γ.substDead γ) v₁, hv₀, hv₁]
-      have hop := fun (l : List (Option Lifetime)) (v : Value) =>
-        Value.ArityOk.openLft_iff (D := D) l v 0
-      simp only [Value.ArityOk]
-      refine and_congr (Values.ArityOk.congr hlen fun i hi => ?_) ?_
-      · have := ihargs i hi
-        simp only [Value.openBody, hop] at this
-        exact this.symm
-      · simpa only [Value.openBody, hop] using ihret
+      ?fSymbolic ?fIfThenElse
   case literalValue =>
       intros; subst_vars
       simp [Literal.Val.toType, Value.ArityOk]
@@ -3683,7 +3488,7 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case fSymbolic => intros; subst_vars; trivial
   case fIfThenElse => intros; subst_vars; trivial
   case refl =>
-      intro _ _ _ _ he₀; subst he₀; exact Iff.rfl
+      intro _ _ _ _ _ he₀; subst he₀; exact Iff.rfl
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ ihp ihc ihf
       subst he₀; subst he₁
@@ -3717,31 +3522,31 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case fResLoan => intros; subst_vars; trivial
   case fResBorrow => intros; subst_vars; trivial
   case transRule =>
-      intro _ _ _ _ _ _ _ ih₀ ih₁
+      intro _ _ _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc
+      intro _ _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc
       subst he0; subst he1
       simp only [Value.ArityOk]
       exact and_congr ihp.symm ihc
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1
       simpa only [Value.ArityOk] using ih
   case mutLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case shrLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case shrLoanSubsumed =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case box =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case tuple =>
-      intro _ _ _ _ τs τs' he0 he1 hlen _ ih
+      intro _ _ _ _ _ τs τs' he0 he1 hlen _ ih
       subst he0; subst he1
       simp only [Value.ArityOk]
       constructor
@@ -3754,23 +3559,23 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih i hi).mpr (hw.get i (by omega))
   case bot =>
-      intro _ _ _ _ _ _ he0 he1 _ hc _ _
+      intro _ _ _ _ _ _ _ he0 he1 _ hc _ _
       subst he0; subst he1
       simpa only [Value.ArityOk] using (Compat.arityOk_iff hD hc).symm
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case mutLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih _
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih _
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case mutLoanSame =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case shrLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case adt =>
       intros
@@ -3834,9 +3639,9 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
           hfieldsIff.mp (TypeDecl.fieldTypes_arityOk hD hd hargs)⟩
       · rintro ⟨T_d, hd', harity, hargs, -⟩
         exact ⟨T_d, hd', harity.trans hlenτ.symm, hargsIff.mpr hargs⟩
-  case covariant => intro _ _ _ _ ih; exact ih
-  case contravariant => intro _ _ _ _ ih; exact ih.symm
-  case invariant => intro _ _ _ _ _ ih _; exact ih
+  case covariant => intro _ _ _ _ _ ih; exact ih
+  case contravariant => intro _ _ _ _ _ ih; exact ih.symm
+  case invariant => intro _ _ _ _ _ _ ih _; exact ih
   case fVar => intros; subst_vars; trivial
   case fBox => intros; subst_vars; trivial
   case fTuple => intros; subst_vars; trivial
@@ -3853,7 +3658,7 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case fStruct => intros; subst_vars; trivial
   case fBot => intros; subst_vars; trivial
   case fnPtr =>
-      intro Γ Γ_fb _ _ _ v₀ v₁ γ _ n _ C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ _
+      intro Γ Γ_fb _ _ _ _ v₀ v₁ γ _ n _ C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen _ _ _ _ _ _ _ _
         _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
@@ -3868,19 +3673,42 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
         exact this.symm
       · simpa only [Value.openBody, hop] using ihret
   case fFnPtr => intros; subst_vars; trivial
+  case sharedResLoan =>
+      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf
+      subst he₀; subst he₁
+      exact and_congr (Compat.arityOk_iff hD hp) (and_congr ihc ihf)
+  case sharedResLoanActivate =>
+      intros; rename_i he₀ he₁ hd hpc hcf
+      subst he₀; subst he₁
+      constructor
+      · exact fun hw => hw.2.2
+      · intro hf
+        have hc := (Compat.arityOk_iff hD hcf).mpr hf
+        exact ⟨(Compat.arityOk_iff hD hpc).mpr hc, hc, hf⟩
+  case sharedBot =>
+      intro _ _ _ _ _ _ _ _ he0 he1 hc _
+      subst he0; subst he1
+      simpa only [Value.ArityOk] using Compat.arityOk_iff hD hc
+  case sharedShrLoanLeft =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih
+      subst he0; subst he1; simpa only [Value.ArityOk] using ih
+  case sharedMutLoanRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih
+      subst he0; subst he1; simpa only [Value.ArityOk] using ih
+
 
 /-- **Shared subtyping preserves the ADT arity invariant.** -/
 private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁) :
     v₀.ArityOk D ↔ v₁.ArityOk D := by
-  exact (subtypeBlock_arityOk_iff hD).1 h
+  exact subtypeBlock_arityOk_iff hD h
 
 /-- **Subtyping preserves the ADT arity invariant.** -/
 theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ Α v₀ v₁) :
     v₀.ArityOk D ↔ v₁.ArityOk D := by
-  exact (subtypeBlock_arityOk_iff hD).2 h
+  exact subtypeBlock_arityOk_iff hD h
 
 /-- **The instantiated field types of a constructor are compatible across
     instantiations with pointwise compatible well-formed type arguments**, at
@@ -4099,203 +3927,22 @@ local macro "unfold_closed" : tactic => `(tactic|
 
 /-- Proven together: the judgements are mutually defined. -/
 private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
-    (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
-      (fun _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed) Γ v₀ v₁ h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁),
-      (fun _ _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed) Γ Α v₀ v₁ h) := by
-  refine ⟨@SharedSubtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed)
-      (fun _ _ τ τ' _ => τ.Closed ↔ τ'.Closed)
-      (fun _ _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed)
-      (fun _ _ τ τ' _ => τ.Closed ↔ τ'.Closed)
+    ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+      (h : SubtypeM D Δ Γ Α m v₀ v₁),
+      (fun _ _ _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed) Γ Α m v₀ v₁ h := by
+  refine @SubtypeM.recAll D Δ
+      (fun _ _ _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed)
+      (fun _ _ _ τ τ' _ => τ.Closed ↔ τ'.Closed)
       (fun _ _ _ v _ => closedForgetMotive v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Subtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed)
-      (fun _ _ τ τ' _ => τ.Closed ↔ τ'.Closed)
-      (fun _ _ v₀ v₁ _ => v₀.Closed ↔ v₁.Closed)
-      (fun _ _ τ τ' _ => τ.Closed ↔ τ'.Closed)
-      (fun _ _ _ v _ => closedForgetMotive v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
-  case sLiteralValue =>
-      intros; subst_vars
-      simp [Literal.Val.toType, Value.Closed, Value.ClosedIn]
-  case sSymbolicElim => intros; subst_vars; simp [Value.Closed, Value.ClosedIn]
-  case sSymbolicSubtype => intros; subst_vars; exact Iff.rfl
-  case sIfThenElse =>
-      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
-      subst he₀; subst he₁
-      unfold_closed
-      exact and_congr ih₀ ih₁
-  case sRefl => intro _ _ _ heq; subst heq; exact Iff.rfl
-  case sResLoan =>
-      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf
-      subst he₀; subst he₁
-      have hp' := Compat.closed_iff hD hp
-      unfold_closed
-      exact and_congr hp' (and_congr ihc ihf)
-  case sResBorrow =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ ihp ihf
-      subst he₀; subst he₁
-      unfold_closed
-      exact and_congr ihp ihf.symm
-  case sResLoanActivate =>
-      intros; rename_i he₀ he₁ hd hpc hcf
-      subst he₀; subst he₁
-      have hpc' := Compat.closed_iff hD hpc
-      have hcf' := Compat.closed_iff hD hcf
-      unfold_closed
-      exact ⟨fun hw => hw.2.2, fun hf => ⟨hpc'.mpr (hcf'.mpr hf), hcf'.mpr hf, hf⟩⟩
-  case sResBorrowActivate =>
-      intros; rename_i he₀ he₁ _
-      subst he₀; subst he₁
-      unfold_closed
-      exact and_comm
-  case sResLoanDeadRight =>
-      intros; rename_i he₀ he₁ _ hpc hcf _ _
-      subst he₀; subst he₁
-      have hp := Compat.closed_iff hD hpc
-      have hc := Compat.closed_iff hD hcf
-      unfold_closed
-      exact ⟨fun hf => ⟨hp.mpr (hc.mpr hf), hc.mpr hf, hf⟩, fun hr => hr.2.2⟩
-  case sResBorrowRight =>
-      intros; rename_i he₀ he₁
-      subst he₀; subst he₁
-      unfold_closed
-      exact and_comm
-  case sTransRule =>
-      intro _ _ _ _ _ _ ih₀ ih₁
-      exact ih₀.trans ih₁
-  case sMutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ih
-      subst he0; subst he1
-      unfold_closed
-      exact and_congr ihp.symm ih
-  case sShrBorrow =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sMutLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sShrLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sBox =>
-      intro _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sTuple =>
-      intro _ _ _ τs τs' he0 he1 hlen _ ih
-      subst he0; subst he1
-      unfold_closed
-      exact Values.closed_congr hlen ih
-  case sBot =>
-      intro _ _ _ _ _ he0 he1 hc _
-      subst he0; subst he1
-      have hc' := Compat.closed_iff hD hc
-      unfold_closed
-      exact hc'
-  case sMutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sShrLoanLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sMutLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sShrLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
-      subst he0; subst he1; unfold_closed; exact ih
-  case sAdt =>
-      intros
-      rename_i he0 he1 _ _ _ hlenτ _ _ _ ih
-      subst he0; subst he1
-      have hc := Values.closed_congr hlenτ ih
-      unfold_closed
-      exact and_congr (iff_of_true (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
-        (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)) hc
-  case sCons =>
-      intros; rename_i he0 he1 hlenτ hargs _ hlenυ _ ihf
-      subst he0; subst he1
-      have hargsIff := Values.closed_congr_compat hD hlenτ hargs
-      have hfieldsIff := Values.closed_congr hlenυ ihf
-      unfold_closed
-      exact and_congr hargsIff hfieldsIff
-  case sConsAdt =>
-      intros
-      rename_i he0 he1 hd _ hlenτ hargs _ _ _ hf hlenυ _ ihf
-      subst he0; subst he1; subst hf
-      have hargsIff := Values.closed_congr_compat hD hlenτ hargs
-      have hfieldsIff := Values.closed_congr hlenυ ihf
-      unfold_closed
-      exact ⟨fun h => ⟨fun _ hα => LftVar.closed_of_mem_map_ofOpt hα, hargsIff.mp h.1⟩,
-        fun h => ⟨hargsIff.mpr h.2, hfieldsIff.mpr
-          (Values.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp h.2)))⟩⟩
-  case sAdtStruct =>
-      intros
-      rename_i he0 he1 hd _ _ hlenτ hargs _ _ _ hf hlenυ _ ihf
-      subst he0; subst he1; subst hf
-      have hargsIff := Values.closed_congr_compat hD hlenτ hargs
-      have hfieldsIff := Values.closed_congr hlenυ ihf
-      unfold_closed
-      exact ⟨fun h => ⟨hargsIff.mp h.2, hfieldsIff.mp
-          (Values.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp h.2)))⟩,
-        fun h => ⟨fun _ hα => LftVar.closed_of_mem_map_ofOpt hα, hargsIff.mpr h.1⟩⟩
-  case sCovariant => intro _ _ _ _ ih; exact ih
-  case sContravariant => intro _ _ _ _ ih; exact ih.symm
-  case sInvariant => intro _ _ _ _ _ ih _; exact ih
-  case sFnPtr =>
-      intro _ Γ_fb _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC'
-        _ _ _ hιlen _ hC _ _ _ ihargs ihret
-      subst hΓ_fb
-      unfold Value.replaceDead at hv₀ hv₁
-      simp only [Value.Closed]
-      rw [← Value.closedIn_mapOptLifetimes_iff _ τ_fn, ← Value.closedIn_mapOptLifetimes_iff _ τ'_fn,
-        hv₀, hv₁]
-      have hγ := hfr.1
-      have hCn := LftVarConstraint.closedIn_of_openBody hιlen hC
-      have hCn' := LftVarConstraint.closedIn_of_openBody hγ hC'
-      have hargs : Values.ClosedIn [n] τs ↔ Values.ClosedIn [n'] τs' := by
-        rw [Values.LC_iff, Values.LC_iff]
-        constructor
-        · intro hw w hw'
-          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (Value.closedIn_iff_openBody hγ _).mpr ((ihargs i (by omega)).mpr
-            ((Value.closedIn_iff_openBody hιlen _).mp (hw _ (List.getElem_mem (by omega)))))
-        · intro hw w hw'
-          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (Value.closedIn_iff_openBody hιlen _).mpr ((ihargs i hi).mp
-            ((Value.closedIn_iff_openBody hγ _).mp (hw _ (List.getElem_mem (by omega)))))
-      have hret : τ.ClosedIn [n] ↔ τ'.ClosedIn [n'] :=
-        (Value.closedIn_iff_openBody hιlen _).trans
-          (ihret.trans (Value.closedIn_iff_openBody hγ _).symm)
-      simp only [Value.ClosedIn]
-      exact ⟨fun h => ⟨hCn', hargs.mp h.2.1, hret.mp h.2.2⟩,
-        fun h => ⟨hCn, hargs.mpr h.2.1, hret.mpr h.2.2⟩⟩
+      ?fSymbolic ?fIfThenElse
   case literalValue =>
       intros; subst_vars
       simp [Literal.Val.toType, Value.Closed, Value.ClosedIn]
@@ -4309,7 +3956,7 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
   case fSymbolic => intros; subst_vars; trivial
   case fIfThenElse => intros; subst_vars; trivial
   case refl =>
-      intro _ _ _ _ he₀; subst he₀; exact Iff.rfl
+      intro _ _ _ _ _ he₀; subst he₀; exact Iff.rfl
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ ihp ihc ihf
       subst he₀; subst he₁
@@ -4346,53 +3993,53 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
   case fResLoan => intros; subst_vars; trivial
   case fResBorrow => intros; subst_vars; trivial
   case transRule =>
-      intro _ _ _ _ _ _ _ ih₀ ih₁
+      intro _ _ _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc
+      intro _ _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc
       subst he0; subst he1
       unfold_closed
       exact and_congr ihp.symm ihc
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case mutLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case shrLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case shrLoanSubsumed =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case box =>
-      intro _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case tuple =>
-      intro _ _ _ _ τs τs' he0 he1 hlen _ ih
+      intro _ _ _ _ _ τs τs' he0 he1 hlen _ ih
       subst he0; subst he1
       unfold_closed
       exact Values.closed_congr hlen ih
   case bot =>
-      intro _ _ _ _ _ _ he0 he1 _ hc _ _
+      intro _ _ _ _ _ _ _ he0 he1 _ hc _ _
       subst he0; subst he1
       have hc' := Compat.closed_iff hD hc
       unfold_closed
       exact hc'.symm
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case mutLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih _
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih _
       subst he0; subst he1; unfold_closed; exact ih
   case mutLoanSame =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case shrLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; unfold_closed; exact ih
   case adt =>
       intros
@@ -4429,9 +4076,9 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       exact ⟨fun h => ⟨hargsIff.mp h.2, hfieldsIff.mp
           (Values.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Values.LC_iff.mp h.2)))⟩,
         fun h => ⟨fun _ hα => LftVar.closed_of_mem_map_ofOpt hα, hargsIff.mpr h.1⟩⟩
-  case covariant => intro _ _ _ _ ih; exact ih
-  case contravariant => intro _ _ _ _ ih; exact ih.symm
-  case invariant => intro _ _ _ _ _ ih _; exact ih
+  case covariant => intro _ _ _ _ _ ih; exact ih
+  case contravariant => intro _ _ _ _ _ ih; exact ih.symm
+  case invariant => intro _ _ _ _ _ _ ih _; exact ih
   case fVar => intros; subst_vars; trivial
   case fBox => intros; subst_vars; trivial
   case fTuple => intros; subst_vars; trivial
@@ -4448,7 +4095,7 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
   case fStruct => intros; subst_vars; trivial
   case fBot => intros; subst_vars; trivial
   case fnPtr =>
-      intro _ Γ_fb _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr
+      intro _ Γ_fb _ _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr
         hC' _ _ _ hιlen _ hC _ _ _ ihargs ihret
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
@@ -4476,17 +4123,49 @@ private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       exact ⟨fun h => ⟨hCn', hargs.mp h.2.1, hret.mp h.2.2⟩,
         fun h => ⟨hCn, hargs.mpr h.2.1, hret.mpr h.2.2⟩⟩
   case fFnPtr => intros; subst_vars; trivial
+  case sharedResLoan =>
+      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf
+      subst he₀; subst he₁
+      have hp' := Compat.closed_iff hD hp
+      unfold_closed
+      exact and_congr hp' (and_congr ihc ihf)
+  case sharedResLoanActivate =>
+      intros; rename_i he₀ he₁ hd hpc hcf
+      subst he₀; subst he₁
+      have hpc' := Compat.closed_iff hD hpc
+      have hcf' := Compat.closed_iff hD hcf
+      unfold_closed
+      exact ⟨fun hw => hw.2.2, fun hf => ⟨hpc'.mpr (hcf'.mpr hf), hcf'.mpr hf, hf⟩⟩
+  case sharedBot =>
+      intro _ _ _ _ _ _ _ _ he0 he1 hc _
+      subst he0; subst he1
+      have hc' := Compat.closed_iff hD hc
+      unfold_closed
+      exact hc'
+  case sharedShrLoanLeft =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih
+      subst he0; subst he1; unfold_closed; exact ih
+  case sharedMutLoanRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih
+      subst he0; subst he1; unfold_closed; exact ih
+
+
+/-- **Subtyping (in both modes) relates closed types to closed types.** -/
+theorem SubtypeM.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Value}
+    (h : SubtypeM D Δ Γ Α m τ τ') : τ.Closed ↔ τ'.Closed :=
+  subtypeBlock_closed_iff hD h
 
 /-- **Shared subtyping relates closed types to closed types.** -/
 theorem SharedSubtype.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {τ τ' : Value} (h : SharedSubtype D Δ Γ τ τ') : τ.Closed ↔ τ'.Closed :=
-  (subtypeBlock_closed_iff hD).1 h
+  subtypeBlock_closed_iff hD h
 
 /-- **Subtyping relates closed types to closed types.** -/
 theorem Subtype.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {τ τ' : Value} (h : Subtype D Δ Γ Α τ τ') :
     τ.Closed ↔ τ'.Closed :=
-  (subtypeBlock_closed_iff hD).2 h
+  subtypeBlock_closed_iff hD h
 
 /-! ### Compatibility preserves well-formedness
 
@@ -4886,350 +4565,28 @@ private def wfForgetMotive (D : DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
 
 /-- Proven together: the two judgements are mutually defined. -/
 private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
-    (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
-      (fun _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
+    ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+      (h : SubtypeM D Δ Γ Α m v₀ v₁),
+      (fun _ _ _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
       (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
-        (v₀.WellFormedL D Δ → Compat D v₀ v₁)) Γ v₀ v₁ h) ∧
-    (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁),
-      (fun _ _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
-      (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
-        (v₀.WellFormedL D Δ → Compat D v₀ v₁)) Γ Α v₀ v₁ h) := by
-  refine ⟨@SharedSubtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
+        (v₀.WellFormedL D Δ → Compat D v₀ v₁)) Γ Α m v₀ v₁ h := by
+  refine @SubtypeM.recAll D Δ
+      (fun _ _ _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
       (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
         (v₀.WellFormedL D Δ → Compat D v₀ v₁))
-      (fun _ _ τ τ' _ => τ.Closed → τ'.Closed →
-      (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
-        (τ.WellFormedL D Δ → Compat D τ τ'))
-      (fun _ _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
-      (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
-        (v₀.WellFormedL D Δ → Compat D v₀ v₁))
-      (fun _ _ τ τ' _ => τ.Closed → τ'.Closed →
+      (fun _ _ _ τ τ' _ => τ.Closed → τ'.Closed →
       (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
         (τ.WellFormedL D Δ → Compat D τ τ'))
       (fun _ _ _ v _ => wfForgetMotive D Δ v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Subtype.rec D Δ
-      (fun _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
-      (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
-        (v₀.WellFormedL D Δ → Compat D v₀ v₁))
-      (fun _ _ τ τ' _ => τ.Closed → τ'.Closed →
-      (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
-        (τ.WellFormedL D Δ → Compat D τ τ'))
-      (fun _ _ v₀ v₁ _ => v₀.Closed → v₁.Closed →
-      (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
-        (v₀.WellFormedL D Δ → Compat D v₀ v₁))
-      (fun _ _ τ τ' _ => τ.Closed → τ'.Closed →
-      (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
-        (τ.WellFormedL D Δ → Compat D τ τ'))
-      (fun _ _ _ v _ => wfForgetMotive D Δ v)
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
-  case sLiteralValue =>
-      intros; rename_i he₀ he₁ hc₀ hc₁
-      have hc : Compat D _ _ := .literalValue he₀ he₁
-      exact ⟨hc.wellFormedL_iff hD (by lcv_close), fun _ => hc⟩
-  case sSymbolicElim =>
-      intros; subst_vars
-      exact ⟨by simp, fun _ => .symbolic rfl (.refl rfl)⟩
-  case sSymbolicSubtype =>
-      intros; rename_i he₀ he₁ h ih hc₀ hc₁
-      subst he₀; subst he₁
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simp, fun _ => .symbolic rfl
-        ((ih.2 (by simp)).trans (Compat.symbolic rfl (.refl rfl)).symm)⟩
-  case sIfThenElse =>
-      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hc₀ hc₁
-      subst he₀; subst he₁
-      have ih₀ := ih₀ (by lcv_close) (by lcv_close)
-      have ih₁ := ih₁ (by lcv_close) (by lcv_close)
-      exact ifThenElse_wellFormedL_compat ih₀ ih₁
-  case sResLoan =>
-      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf hc₀ hc₁
-      subst he₀; subst he₁
-      have ihc := ihc (by lcv_close) (by lcv_close)
-      have ihf := ihf (by lcv_close) (by lcv_close)
-      exact resLoan_wellFormedL_compat ⟨Compat.wellFormedL_iff hD hp (by lcv_close), fun _ => hp⟩ ihc ihf
-  case sResBorrow =>
-      intros; rename_i he₀ he₁ _ _ _ _ _ ihp ihf hc₀ hc₁
-      subst he₀; subst he₁
-      have ihp := ihp (by lcv_close) (by lcv_close)
-      have ihf := ihf (by lcv_close) (by lcv_close)
-      exact resBorrow_wellFormedL_compat hD (by lcv_close) ihp
-        ⟨ihf.1.symm, fun hw => (ihf.2 (ihf.1.mpr hw)).symm⟩
-  case sResLoanActivate =>
-      intros; rename_i he₀ he₁ hd hpc hcf hc₀ hc₁
-      subst he₀; subst he₁
-      refine ⟨⟨?_, ?_⟩, ?_⟩
-      · intro hw
-        exact Value.WellFormedL.mutLoan_iff.mpr
-          (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2
-      · intro hw
-        have hwf := Value.WellFormedL.mutLoan_iff.mp hw
-        have hwc := (Compat.wellFormedL_iff hD hcf (by lcv_close)).mpr hwf
-        exact Value.WellFormedL.resLoan_iff.mpr
-          ⟨hpc, hpc.trans hcf, (Compat.wellFormedL_iff hD hpc (by lcv_close)).mpr hwc, hwc, hwf⟩
-      · intro hw
-        have hr := Value.WellFormedL.resLoan_iff.mp hw
-        exact .resLoan rfl hpc hcf (.trans (hr.1.symm.trans hr.2.1)
-          (.symm (.mutLoan rfl (.refl rfl))))
-  case sResBorrowActivate =>
-      intros; rename_i he₀ he₁ _ hc₀ hc₁
-      subst he₀; subst he₁
-      exact ⟨resBorrow_wellFormedL_iff, fun _ => .resBorrow rfl (.refl rfl)⟩
-  case sResLoanDeadRight =>
-      intros; rename_i he₀ he₁ _ hpc hcf _ _ hc₀ hc₁
-      subst he₀; subst he₁
-      exact ⟨Compat.wellFormedL_iff hD (.mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))) (by lcv_close),
-        fun _ => .mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))⟩
-  case sResBorrowRight =>
-      intros; rename_i he₀ he₁ hc₀ hc₁
-      subst he₀; subst he₁
-      exact ⟨resBorrow_wellFormedL_iff.symm, fun _ => .symm (.resBorrow rfl (.refl rfl))⟩
-  case sRefl =>
-      intro _ _ _ heq _ _; subst heq
-      exact ⟨Iff.rfl, fun _ => .refl rfl⟩
-  case sTransRule =>
-      intro _ _ _ _ h₀ _ ih₀ ih₁ hc₀ hc₁
-      have hcm := (SharedSubtype.closed_iff hD h₀).mp hc₀
-      have ih₀ := ih₀ hc₀ hcm
-      have ih₁ := ih₁ hcm hc₁
-      exact ⟨ih₀.1.trans ih₁.1, fun hw => (ih₀.2 hw).trans (ih₁.2 (ih₀.1.mp hw))⟩
-  case sMutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ih hc₀ hc₁
-      subst he0; subst he1
-      have ihp := ihp (by lcv_close) (by lcv_close)
-      have ih := ih (by lcv_close) (by lcv_close)
-      have hpc := fun hwp => (ihp.2 (ihp.1.mpr hwp)).symm
-      refine ⟨?_, fun hw => .mutBorrow rfl rfl
-        (hpc (Value.WellFormedL.mutBorrow_iff.mp hw).2.1)
-        (ih.2 (Value.WellFormedL.mutBorrow_iff.mp hw).2.2)⟩
-      simp only [Value.WellFormedL.mutBorrow_iff]
-      constructor
-      · intro hw
-        have hp := hpc hw.2.1
-        exact ⟨hp.symm.trans (hw.1.trans (ih.2 hw.2.2)),
-          ihp.1.mpr hw.2.1, ih.1.mp hw.2.2⟩
-      · intro hw
-        have hp := hpc (ihp.1.mp hw.2.1)
-        have hc : Compat D _ _ := ih.2 (ih.1.mpr hw.2.2)
-        exact ⟨hp.trans (hw.1.trans hc.symm),
-          ihp.1.mp hw.2.1, ih.1.mpr hw.2.2⟩
-  case sShrBorrow =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      refine ⟨by simpa only [Value.WellFormedL.shrBorrow_iff] using ih.1,
-        fun hw => .shrBorrow rfl rfl
-          (ih.2 (Value.WellFormedL.shrBorrow_iff.mp hw))⟩
-  case sMutLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      refine ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1, fun hw => ?_⟩
-      exact .mutLoan rfl ((ih.2 (Value.WellFormedL.mutLoan_iff.mp hw)).trans
-        (Compat.mutLoan rfl (.refl rfl)).symm)
-  case sShrLoan =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      refine ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1, fun hw => ?_⟩
-      exact .shrLoan rfl ((ih.2 (Value.WellFormedL.shrLoan_iff.mp hw)).trans
-        (Compat.shrLoan rfl (.refl rfl)).symm)
-  case sBox =>
-      intro _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simpa only [Value.WellFormedL.box_iff] using ih.1,
-        fun hw => .box rfl rfl (ih.2 (Value.WellFormedL.box_iff.mp hw))⟩
-  case sTuple =>
-      intro _ _ _ τs τs' he0 he1 hlen _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := fun k hk => ih k hk (by lcv_close) (by lcv_close)
-      refine ⟨?_, fun hw => .tuple rfl rfl hlen (fun i hi =>
-        (ih i hi).2 (Value.WellFormedL.tuple_iff.mp hw τs[i] (List.getElem_mem hi)))⟩
-      simp only [Value.WellFormedL.tuple_iff]
-      constructor
-      · intro hw w hw'
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih i (by omega)).1.mp (hw τs[i] (List.getElem_mem (by omega)))
-      · intro hw w hw'
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih i hi).1.mpr (hw τs'[i] (List.getElem_mem (by omega)))
-  case sBot =>
-      intro _ _ _ _ _ he0 he1 hc _ hc₀ hc₁
-      subst he0; subst he1
-      exact ⟨by simpa only [Value.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hc (by lcv_close),
-        fun _ => (Compat.bot rfl hc.symm).symm⟩
-  case sMutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
-        fun hw => .mutLoan rfl (ih.2 (Value.WellFormedL.mutLoan_iff.mp hw))⟩
-  case sShrLoanLeft =>
-      intro _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
-        fun hw => .shrLoan rfl (ih.2 (Value.WellFormedL.shrLoan_iff.mp hw))⟩
-  case sMutLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
-        fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
-  case sShrLoanRight =>
-      intro _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := ih (by lcv_close) (by lcv_close)
-      exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
-        fun hw => (Compat.shrLoan rfl (ih.2 hw).symm).symm⟩
-  case sAdt =>
-      intros
-      rename_i he0 he1 hd hlenα _ hlenτ _ _ _ ih hc₀ hc₁
-      subst he0; subst he1
-      have ih := fun k hk => ih k hk (by lcv_close) (by lcv_close)
-      refine ⟨?_, fun hw => .adt rfl rfl hlenα hlenτ (fun j hj =>
-        (ih j hj).2 ((Value.WellFormedL.adt_iff.mp hw).2 _
-          (List.getElem_mem hj)))⟩
-      simp only [Value.WellFormedL.adt_iff, List.length_map]
-      constructor
-      · rintro ⟨⟨T_d, hd', hlenα', hlenτ'⟩, hwf⟩
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨⟨_, hd, by omega, by omega⟩, fun w hw' => ?_⟩
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih j (by omega)).1.mp (hwf _ (List.getElem_mem (by omega)))
-      · rintro ⟨⟨T_d, hd', hlenα', hlenτ'⟩, hwf⟩
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨⟨_, hd, by omega, by omega⟩, fun w hw' => ?_⟩
-        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ih j hj).1.mpr (hwf _ (List.getElem_mem (by omega)))
-  case sCons =>
-      intro _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs _ hlenυ _ ihf hc₀ hc₁
-      subst he0; subst he1
-      have ihf := fun k hk => ihf k hk (by lcv_close) (by lcv_close)
-      have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
-        intro hw
-        exact Compat.cons_of_wellFormedL hw hlenτ hargs hlenυ (fun k hk =>
-          (ihf k hk).2 ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
-      have bwd : (Value.cons T n τs' υs').WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
-        intro hw
-        apply Compat.symm
-        refine Compat.cons_of_wellFormedL hw hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hlenυ.symm ?_
-        intro k hk
-        have hwk := (ihf k (by omega)).1.mpr
-          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
-        exact ((ihf k (by omega)).2 hwk).symm
-      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
-        fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
-  case sConsAdt =>
-      intro _ _ _ T T_d n αs' τs τs' υs τf
-        he0 he1 hd hlenα hlenτ hargs _ _ hn hf hlenυ _ ihf hc₀ hc₁
-      subst he0; subst he1; subst hf
-      have hτc' : ∀ v ∈ τs', v.Closed := by
-        have h := hc₁
-        simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at h
-        exact h.2
-      have ihf := fun k (hk : k < υs.length) => ihf k hk (by lcv_close)
-        (TypeDecl.fieldTypes_closed hD hd hτc' _ (List.getElem_mem (by omega)))
-      have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
-        intro hw
-        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
-          (ihf k hk).2 ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
-      have bwd : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
-        intro hw
-        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
-          (ihf k hk).2 ((ihf k hk).1.mpr
-            (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega) (by lcv_close))))
-      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
-        fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
-  case sAdtStruct =>
-      intro _ _ _ T T_d αs τs τs' υs τf
-        he0 he1 hd hlenα hone hlenτ hargs _ _ _ hf hlenυ _ ihf hc₀ hc₁
-      subst he0; subst he1; subst hf
-      have hτc : ∀ v ∈ τs, v.Closed := by
-        have h := hc₀
-        simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at h
-        exact h.2
-      have ihf := fun k (hk : k < (T_d.fieldTypes 0 αs τs).length) => ihf k hk
-        (TypeDecl.fieldTypes_closed hD hd hτc _ (List.getElem_mem hk)) (by lcv_close)
-      have hn : 0 < T_d.constructors.length := by omega
-      have fwd : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ →
-          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
-        intro hw
-        apply Compat.symm
-        exact .consAdt rfl rfl hd hlenα hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm (fun k hk =>
-            ((ihf k (by omega)).2
-              (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega) (by lcv_close))).symm)
-      have bwd : (Value.cons T 0 τs' υs).WellFormedL D Δ →
-          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
-        intro hw
-        apply Compat.symm
-        refine .consAdt rfl rfl hd hlenα hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm ?_
-        intro k hk
-        have hwk := (ihf k (by omega)).1.mpr
-          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
-        exact ((ihf k (by omega)).2 hwk).symm
-      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
-        fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
-  case sCovariant => intro _ _ _ _ ih; exact ih
-  case sContravariant =>
-      intro _ _ _ _ ih hc hc'
-      have ih := ih hc' hc
-      exact ⟨ih.1.symm, fun hw => (ih.2 (ih.1.mpr hw)).symm⟩
-  case sInvariant => intro _ _ _ _ _ ih _; exact ih
-  case sFnPtr =>
-      intro Γ Γ_fb _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ'
-        _ _ hιlen _ hC hsat _ _ ihargs ihret hc₀ hc₁
-      subst hΓ_fb
-      unfold Value.replaceDead at hv₀ hv₁
-      refine wellFormedL_compat_of_mapOptLifetimes (g := Γ.substDead γ) hD hc₀ hc₁ ?_
-      have hm₀ : (Value.fnPtr n C τs τ).Closed := hv₀ ▸ Value.LC_mapOptLifetimes _ _ hc₀
-      have hm₁ : (Value.fnPtr n' C' τs' τ').Closed := hv₁ ▸ Value.LC_mapOptLifetimes _ _ hc₁
-      rw [hv₀, hv₁]
-      have hγl : (βs.map some).length = n' := by simp [hfr.1]
-      have hιl : (ιs.map some).length = n := by simp [hιlen]
-      have hc₀' := hm₀
-      have hc₁' := hm₁
-      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc₀' hc₁'
-      have ihargs := fun k (hk : k < τs.length) => ihargs k hk
-        (Value.LC_openLft hγl _ [] (hc₁'.2.1 _ (List.getElem_mem (by omega))))
-        (Value.LC_openLft hιl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
-      have ihret := ihret (Value.LC_openLft hιl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
-      exact fnPtr_wellFormedL_compat hD hfr.1 hιlen hlen hm₀ hm₁ hC hC' ihargs ihret
+      ?fSymbolic ?fIfThenElse
   case literalValue =>
       intros; rename_i he₀ he₁ hc₀ hc₁
       have hc : Compat D _ _ := .literalValue he₀ he₁
@@ -5300,17 +4657,17 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
   case fResLoan => intros; subst_vars; trivial
   case fResBorrow => intros; subst_vars; trivial
   case refl =>
-      intro _ _ _ _ he₀ _ _; subst he₀
+      intro _ _ _ _ _ he₀ _ _; subst he₀
       exact ⟨Iff.rfl, fun _ => .refl rfl⟩
   case transRule =>
-      intro _ _ _ _ _ h₀ _ ih₀ ih₁ hc₀ hc₁
-      have hcm := (Subtype.closed_iff hD h₀).mp hc₀
+      intro _ _ _ _ _ _ h₀ _ ih₀ ih₁ hc₀ hc₁
+      have hcm := (SubtypeM.closed_iff hD h₀).mp hc₀
       have ih₀ := ih₀ hc₀ hcm
       have ih₁ := ih₁ hcm hc₁
       exact ⟨ih₀.1.trans ih₁.1,
         fun hw => (ih₀.2 hw).trans (ih₁.2 (ih₀.1.mp hw))⟩
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ ihp ihc hc₀ hc₁
       subst he0; subst he1
       have ihp := ihp (by lcv_close) (by lcv_close)
       have ihc := ihc (by lcv_close) (by lcv_close)
@@ -5328,20 +4685,20 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       · rw [Value.WellFormedL.mutBorrow_iff] at hw
         exact .mutBorrow rfl rfl (ihp.2 (ihp.1.mpr hw.2.1)).symm (ihc.2 hw.2.2)
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrBorrow_iff] using ih.1,
         fun hw => .shrBorrow rfl rfl (ih.2 (Value.WellFormedL.shrBorrow_iff.mp hw))⟩
   case mutLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1, fun hw => ?_⟩
       exact .mutLoan rfl ((ih.2 (Value.WellFormedL.mutLoan_iff.mp hw)).trans
         (Compat.mutLoan rfl (.refl rfl)).symm)
   case shrLoan =>
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       refine ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1, fun hw => ?_⟩
@@ -5351,19 +4708,19 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       /- The target is the inner type itself, so — exactly as in
          `Subtype-SharedLoan-Dead-Left` — the source's shared loan is simply
          dropped by `Compat-SharedLoan`. -/
-      intro _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
         fun hw => .shrLoan rfl (ih.2 (Value.WellFormedL.shrLoan_iff.mp hw))⟩
   case box =>
-      intro _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.box_iff] using ih.1,
         fun hw => .box rfl rfl (ih.2 (Value.WellFormedL.box_iff.mp hw))⟩
   case tuple =>
-      intro _ _ _ _ τs τs' he0 he1 hlen _ ih hc₀ hc₁
+      intro _ _ _ _ _ τs τs' he0 he1 hlen _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := fun k hk => ih k hk (by lcv_close) (by lcv_close)
       refine ⟨?_, fun hw => .tuple rfl rfl hlen (fun i hi =>
@@ -5377,43 +4734,43 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih i hi).1.mpr (hw τs'[i] (List.getElem_mem (by omega)))
   case bot =>
-      intro _ _ _ _ _ _ he0 he1 _ hc _ _ hc₀ hc₁
+      intro _ _ _ _ _ _ _ he0 he1 _ hc _ _ hc₀ hc₁
       subst he0; subst he1
       exact ⟨by simpa only [Value.WellFormedL.bot_iff]
           using (Compat.wellFormedL_iff hD hc (by lcv_close)).symm,
         fun _ => (Compat.bot rfl hc).symm⟩
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
         fun hw => .mutLoan rfl (ih.2 (Value.WellFormedL.mutLoan_iff.mp hw))⟩
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
         fun hw => .shrLoan rfl (ih.2 (Value.WellFormedL.shrLoan_iff.mp hw))⟩
   case mutLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ _ ih _ hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ he0 he1 _ _ ih _ hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
         fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
   case mutLoanSame =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
         fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
   case shrLoanRight =>
-      intro _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
+      intro _ _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := ih (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
         fun hw => (Compat.shrLoan rfl (ih.2 hw).symm).symm⟩
   case adt =>
-      intro _ _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα _ hlenτ _ _ _ ih hc₀ hc₁
+      intro _ _ _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα _ hlenτ _ _ _ ih hc₀ hc₁
       subst he0; subst he1
       have ih := fun k hk => ih k hk (by lcv_close) (by lcv_close)
       refine ⟨?_, fun hw => .adt rfl rfl hlenα hlenτ (fun j hj =>
@@ -5434,7 +4791,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).1.mpr (hwf _ (List.getElem_mem (by omega)))
   case cons =>
-      intro _ _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs _ hlenυ _ ihf hc₀ hc₁
+      intro _ _ _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs _ hlenυ _ ihf hc₀ hc₁
       subst he0; subst he1
       have ihf := fun k hk => ihf k hk (by lcv_close) (by lcv_close)
       have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
@@ -5455,7 +4812,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
   case consAdt =>
-      intro _ _ _ _ T T_d n αs' τs τs' υs τf
+      intro _ _ _ _ _ T T_d n αs' τs τs' υs τf
         he0 he1 hd hlenα hlenτ hargs _ _ hn hf hlenυ _ ihf hc₀ hc₁
       subst he0; subst he1; subst hf
       have hτc' : ∀ v ∈ τs', v.Closed := by
@@ -5478,7 +4835,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
   case adtStruct =>
-      intro _ _ _ _ T T_d αs τs τs' υs τf
+      intro _ _ _ _ _ T T_d αs τs τs' υs τf
         he0 he1 hd hlenα hone hlenτ hargs _ _ _ hf hlenυ _ ihf hc₀ hc₁
       subst he0; subst he1; subst hf
       have hτc : ∀ v ∈ τs, v.Closed := by
@@ -5508,12 +4865,12 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         exact ((ihf k (by omega)).2 hwk).symm
       exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
-  case covariant => intro _ _ _ _ ih; exact ih
+  case covariant => intro _ _ _ _ _ ih; exact ih
   case contravariant =>
-      intro _ _ _ _ ih hc hc'
+      intro _ _ _ _ _ ih hc hc'
       have ih := ih hc' hc
       exact ⟨ih.1.symm, fun hw => (ih.2 (ih.1.mpr hw)).symm⟩
-  case invariant => intro _ _ _ _ _ ih _; exact ih
+  case invariant => intro _ _ _ _ _ _ ih _; exact ih
   case fVar => intros; subst_vars; trivial
   case fBox => intros; subst_vars; trivial
   case fTuple => intros; subst_vars; trivial
@@ -5531,7 +4888,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
   case fBot => intros; subst_vars; trivial
   case fFnPtr => intros; subst_vars; trivial
   case fnPtr =>
-      intro Γ Γ_fb _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ'
+      intro Γ Γ_fb _ _ _ _ τ_fn τ'_fn γ _ n n' C C' τs τs' τ τ' βs ιs _ _ _ _ hΓ_fb hv₀ hv₁ hlen hfr hC' hΓ'
         _ _ hιlen _ hC hsat _ _ ihargs ihret hc₀ hc₁
       subst hΓ_fb
       unfold Value.replaceDead at hv₀ hv₁
@@ -5549,6 +4906,62 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         (Value.LC_openLft hιl _ [] (hc₀'.2.1 _ (List.getElem_mem hk)))
       have ihret := ihret (Value.LC_openLft hιl τ [] hc₀'.2.2) (Value.LC_openLft hγl τ' [] hc₁'.2.2)
       exact fnPtr_wellFormedL_compat hD hfr.1 hιlen hlen hm₀ hm₁ hC hC' ihargs ihret
+  case sharedResLoan =>
+      intros; rename_i he₀ he₁ _ _ hp _ _ _ ihc ihf hc₀ hc₁
+      subst he₀; subst he₁
+      have ihc := ihc (by lcv_close) (by lcv_close)
+      have ihf := ihf (by lcv_close) (by lcv_close)
+      exact resLoan_wellFormedL_compat ⟨Compat.wellFormedL_iff hD hp (by lcv_close), fun _ => hp⟩ ihc ihf
+  case sharedResLoanActivate =>
+      intros; rename_i he₀ he₁ hd hpc hcf hc₀ hc₁
+      subst he₀; subst he₁
+      refine ⟨⟨?_, ?_⟩, ?_⟩
+      · intro hw
+        exact Value.WellFormedL.mutLoan_iff.mpr
+          (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2
+      · intro hw
+        have hwf := Value.WellFormedL.mutLoan_iff.mp hw
+        have hwc := (Compat.wellFormedL_iff hD hcf (by lcv_close)).mpr hwf
+        exact Value.WellFormedL.resLoan_iff.mpr
+          ⟨hpc, hpc.trans hcf, (Compat.wellFormedL_iff hD hpc (by lcv_close)).mpr hwc, hwc, hwf⟩
+      · intro hw
+        have hr := Value.WellFormedL.resLoan_iff.mp hw
+        exact .resLoan rfl hpc hcf (.trans (hr.1.symm.trans hr.2.1)
+          (.symm (.mutLoan rfl (.refl rfl))))
+  case sharedBot =>
+      intro _ _ _ _ _ _ _ _ he0 he1 hc _ hc₀ hc₁
+      subst he0; subst he1
+      exact ⟨by simpa only [Value.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hc (by lcv_close),
+        fun _ => (Compat.bot rfl hc.symm).symm⟩
+  case sharedShrLoanLeft =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
+      subst he0; subst he1
+      have ih := ih (by lcv_close) (by lcv_close)
+      exact ⟨by simpa only [Value.WellFormedL.shrLoan_iff] using ih.1,
+        fun hw => .shrLoan rfl (ih.2 (Value.WellFormedL.shrLoan_iff.mp hw))⟩
+  case sharedMutLoanRight =>
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ ih hc₀ hc₁
+      subst he0; subst he1
+      have ih := ih (by lcv_close) (by lcv_close)
+      exact ⟨by simpa only [Value.WellFormedL.mutLoan_iff] using ih.1,
+        fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
+
+/-- **Subtyping (in both modes) preserves well-formedness, and a subtyping derivation
+between well-formed values is a compatibility** (closed world). -/
+theorem SubtypeM.wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (hc : v₀.Closed := by lcv_close) :
+    (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
+      (v₀.WellFormedL D Δ → Compat D v₀ v₁) :=
+  subtypeBlock_wellFormedL_compat hD h hc ((h.closed_iff hD).mp hc)
+
+/-- **Subtyping (in both modes) preserves well-formedness** (closed world). -/
+theorem SubtypeM.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (hc : v₀.Closed := by lcv_close) :
+    v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ :=
+  (h.wellFormedL_compat hD hc).1
+
 /-- **Shared subtyping preserves well-formedness, and a shared-subtyping
 derivation between well-formed values is a compatibility** (closed world).
 
@@ -5562,7 +4975,7 @@ theorem SharedSubtype.wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed)
     (hc : v₀.Closed := by lcv_close) :
     (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
       (v₀.WellFormedL D Δ → Compat D v₀ v₁) :=
-  (subtypeBlock_wellFormedL_compat hD).1 h hc ((h.closed_iff hD).mp hc)
+  subtypeBlock_wellFormedL_compat hD h hc ((h.closed_iff hD).mp hc)
 
 /-- **Subtyping preserves well-formedness, and a subtyping derivation between
 well-formed values is a compatibility** (closed world). -/
@@ -5571,7 +4984,7 @@ theorem Subtype.wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed)
     (h : Subtype D Δ Γ Α v₀ v₁) (hc : v₀.Closed := by lcv_close) :
     (v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ) ∧
       (v₀.WellFormedL D Δ → Compat D v₀ v₁) :=
-  (subtypeBlock_wellFormedL_compat hD).2 h hc ((h.closed_iff hD).mp hc)
+  subtypeBlock_wellFormedL_compat hD h hc ((h.closed_iff hD).mp hc)
 
 /-- **Shared subtyping preserves well-formedness** (closed world). -/
 theorem SharedSubtype.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed)
@@ -5591,6 +5004,14 @@ theorem SharedSubtypeV.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed)
   | contravariant h => exact (h.wellFormedL_iff hD ((h.closed_iff hD).mpr hc)).symm
   | invariant h _ => exact h.wellFormedL_iff hD hc
 
+/-- Subtyping implies compatibility. Only the *source* needs to be well formed
+    (and closed): subtyping preserves well-formedness. -/
+theorem SubtypeM.toCompatRec {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (h₀ : v₀.WellFormedL D Δ)
+    (hc : v₀.Closed := by lcv_close) : Compat D v₀ v₁ :=
+  (h.wellFormedL_compat hD hc).2 h₀
+
 /-- Shared subtyping implies compatibility. Only the *source* needs to be well
     formed (and closed): shared subtyping preserves well-formedness. -/
 theorem SharedSubtype.toCompatRec {D : DeclCtx} (hD : D.WellFormed)
@@ -5599,6 +5020,14 @@ theorem SharedSubtype.toCompatRec {D : DeclCtx} (hD : D.WellFormed)
     (hc : v₀.Closed := by lcv_close) :
     Compat D v₀ v₁ :=
   (h.wellFormedL_compat hD hc).2 h₀
+
+/-- `Subtype.toCompat` read from the *target*. -/
+theorem SubtypeM.toCompatRec_target {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (h₁ : v₁.WellFormedL D Δ)
+    (hc : v₁.Closed := by lcv_close) : Compat D v₀ v₁ :=
+  have hc₀ := (h.closed_iff hD).mpr hc
+  (h.wellFormedL_compat hD hc₀).2 ((h.wellFormedL_compat hD hc₀).1.mpr h₁)
 
 /-- `SharedSubtype.toCompat` read from the *target*: preservation is an
     equivalence, so either endpoint's well-formedness will do. -/
@@ -5663,6 +5092,18 @@ theorem Compat.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   · have hc := (h.closed_iff hD).mpr (hw.closed τ')
     exact Value.WellFormedLayout.iff_closed_L.mpr ⟨hc, (h.wellFormedL_iff hD hc).mpr hw.toL⟩
 
+/-- **Subtyping (in both modes) preserves well-formed layouts.** -/
+theorem SubtypeM.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) :
+    v₀.WellFormedLayout D Δ ↔ v₁.WellFormedLayout D Δ := by
+  refine ⟨fun hw => ?_, fun hw => ?_⟩
+  · have hc := hw.closed v₀
+    exact Value.WellFormedLayout.iff_closed_L.mpr
+      ⟨(h.closed_iff hD).mp hc, (h.wellFormedL_iff hD hc).mp hw.toL⟩
+  · have hc := (h.closed_iff hD).mpr (hw.closed v₁)
+    exact Value.WellFormedLayout.iff_closed_L.mpr ⟨hc, (h.wellFormedL_iff hD hc).mpr hw.toL⟩
+
 /-- **Shared subtyping preserves well-formed layouts.** -/
 theorem SharedSubtype.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁) :
@@ -5686,6 +5127,16 @@ theorem Subtype.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
   · have hc := (h.closed_iff hD).mpr (hw.closed v₁)
     exact Value.WellFormedLayout.iff_closed_L.mpr ⟨hc, (h.wellFormedL_iff hD hc).mpr hw.toL⟩
 
+/-- **Variance-indexed subtyping (in both modes) preserves well-formed layouts.** -/
+theorem SubtypeMV.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode} {p : Variance} {τ τ' : Value}
+    (h : SubtypeMV D Δ Γ m p τ τ') :
+    τ.WellFormedLayout D Δ ↔ τ'.WellFormedLayout D Δ := by
+  cases h with
+  | covariant h => exact h.wellFormedLayout_iff hD
+  | contravariant h => exact (h.wellFormedLayout_iff hD).symm
+  | invariant h _ => exact h.wellFormedLayout_iff hD
+
 /-- **Variance-indexed shared subtyping preserves well-formed layouts.** -/
 theorem SharedSubtypeV.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {τ τ' : Value}
@@ -5706,12 +5157,24 @@ theorem SubtypeV.wellFormedLayout_iff {D : DeclCtx} (hD : D.WellFormed)
   | contravariant h => exact (h.wellFormedLayout_iff hD).symm
   | invariant h _ => exact h.wellFormedLayout_iff hD
 
+/-- Subtyping from a well-formed source is a compatibility. -/
+theorem SubtypeM.toCompat {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (h₀ : v₀.WellFormed D Δ) : Compat D v₀ v₁ :=
+  h.toCompatRec hD h₀.toL (h₀.closed v₀)
+
 /-- Shared subtyping from a well-formed source is a compatibility. -/
 theorem SharedSubtype.toCompat {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
     (h : SharedSubtype D Δ Γ v₀ v₁) (h₀ : v₀.WellFormed D Δ) :
     Compat D v₀ v₁ :=
   h.toCompatRec hD h₀.toL (h₀.closed v₀)
+
+/-- Subtyping to a well-formed target is a compatibility. -/
+theorem SubtypeM.toCompat_target {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Value}
+    (h : SubtypeM D Δ Γ Α m v₀ v₁) (h₁ : v₁.WellFormed D Δ) : Compat D v₀ v₁ :=
+  h.toCompatRec_target hD h₁.toL (h₁.closed v₁)
 
 /-- Shared subtyping to a well-formed target is a compatibility. -/
 theorem SharedSubtype.toCompat_target {D : DeclCtx} (hD : D.WellFormed)

@@ -1,8 +1,7 @@
 /-
   BorrowCheck.BC.Proofs.CallableShapeSubst — `callable` (`Value.Callable`)
   is stable under the instantiation of a declaration (`Value.substDecl`), given
-  `callable` type arguments at the `Callable`-marked type variables
-  (`reports/gamma-callable.md`, § 4).
+  `callable` type arguments at the `Callable`-marked type variables.
 -/
 module
 
@@ -220,7 +219,7 @@ theorem Value.Callable.substDecl {D : DeclCtx} {Δ_d Δ : TyVarCtx}
 
 /-! ### The outermost `callable` facts of the declared field types
 
-Proof-only predicates (`reports/gamma-wp3.md`, Sessions 11 and 30): the `callable`
+Proof-only predicates: the `callable`
 facts that the well-formed constructors (`TypeDecl.WellFormedCtors`, fields well
 formed in `Δ(T_d)` = `TypeDecl.tyVarCtx`) give about a declared field type and its
 outermost subterms, and the hypothesis on the type arguments of an instantiation at

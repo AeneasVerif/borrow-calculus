@@ -196,7 +196,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     Value.SharedTransform D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) := by
   have hpin : BC.SharedSubtype D Δ.toBC Γ f f₀ :=
-    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+    hw.2.2.2.2.2.2.1.toSharedRec
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
@@ -427,7 +427,7 @@ theorem Env.activateReserved_wellFormed
     have ht := BC.Subtype.trans (BC.Subtype.of_empty_alpha hcurrent)
       (hwB.2.2.2.2.1.mem_subtype hm)
     have hv := SharedSubtypeVT.trans hD hwCurrent (hwCurrent.shared_toBC hD)
-      (ht.toSharedRec hD hwCurrent.toBC)
+      (ht.toSharedRec)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' b t f'}, BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →
       t ∈ p_b :: ts_b → BC.SharedSubtype D Δ.toBC Γ' f' f_b_0 → BC.Value.WellFormed D Δ.toBC f' →

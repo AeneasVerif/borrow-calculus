@@ -147,8 +147,9 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
   refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hvF.2.2.1 hnew hm'
       (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hvF.2.2.1 (.refl rfl) hf₀),
     .resLoan (α := some a) (α' := some a) (β := b) (β' := b) rfl rfl (.refl rfl) (.refl rfl)
-      (.refl rfl) hvF.2.2.1 hbelow (.refl rfl),
-    .resLoan (α := some a) (β := b) rfl rfl hα hβ hp hwp' htarget hf, ?_, ?_,
+      (.refl rfl) hvF.2.2.1 hbelow.of_empty_alpha (.refl rfl),
+    .sharedResLoan rfl (α := some a) (β := b) rfl rfl hα hβ hp hwp' htarget.of_empty_alpha hf, ?_,
+        ?_,
     hprep.refinement.preserves hinv, hprep.toBC_eq⟩
   · intro Ξ h
     exact (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, hl Ξ h.unfoldStep.2.2.2.1, h.unfoldStep.2.2.2.2⟩)
@@ -213,7 +214,7 @@ theorem EnvRead.prepare_pending_current_constructor
   rw [coeLft_eq_map] at hc₀
   have hbn : ¬ BC.LftDead Γ b := fun hd => (hd.leDead hβ₀).not_live hvl.2.2.1
   obtain ⟨hα, hβ, hpromise, hcurrent, hfuture⟩ :=
-    hsub.live_reserved_current (α := some a) (β := b) (β' := b') ha' hbn
+    hsub.live_reserved_current hwf.declsWf (α := some a) (β := b) (β' := b') ha' hbn
   rw [coeLft_eq_map, coeLft_eq_map] at hcurrent
   have hpc : PlaceEval Γ Ω (pre ++ [PathElem.loan]) v_c [] .immut
       (.adt T c cons αs_v τs_v vs) π := by

@@ -750,34 +750,37 @@ theorem SharedDTF.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .refl he => .refl he
   | .literalValue he₀ he₁ => .literalValue he₀ he₁
   | .mutBorrow he₀ he₁ hl hp hc hw =>
-      .mutBorrow he₀ he₁ hl hp.toShared hw hc.toShared
+      .mutBorrow he₀ he₁ hl hp.toShared hw hc.toShared.of_empty_alpha
   | .shrBorrow he₀ he₁ hl h => .shrBorrow he₀ he₁ hl h.toShared
   | .mutLoan he₀ he₁ hl h => .mutLoan he₀ he₁ hl h.toShared
-  | .shrLoan he₀ he₁ h => .shrLoan he₀ he₁ h.toShared
+  | .shrLoan he₀ he₁ h => by
+      subst he₀ he₁
+      exact SubtypeM.shrLoan_shared h.toShared
   | .resBorrow he₀ he₁ hα hβ hp hf hw =>
-      .resBorrow he₀ he₁ hα hβ hp.toShared hf.toShared hw
+      .resBorrow he₀ he₁ hα hβ hp.toShared.of_empty_alpha hf.toShared hw
   | .resLoan he₀ he₁ hα hβ hp hc hf hw =>
-      .resLoan he₀ he₁ hα hβ hp hw hc.toShared hf.toShared
+      .sharedResLoan rfl he₀ he₁ hα hβ hp hw hc.toShared.of_empty_alpha hf.toShared
   | .symbolicLeft he h => .transRule (.symbolicElim he rfl) h.toShared
   | .resBorrowLeft he hd h => .transRule (.resBorrowActivate he rfl hd) h.toShared
   | .resBorrowRightF he h => .transRule h.toShared (.resBorrowRight rfl he)
   | .resLoanLeft he hpc hcf h hw => by
       subst he
       rcases hw with hd | ⟨τ'_p, hpp, hw'⟩
-      · exact .transRule (.resLoanActivate rfl rfl hd hpc hcf) h.toShared
+      · exact .transRule (.sharedResLoanActivate rfl rfl rfl hd hpc hcf) h.toShared
       · exact .transRule
-          (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) hpp hw' (.refl rfl) (.refl rfl))
-          (.transRule (.resLoanActivate rfl rfl .empty (hpp.symm.trans hpc) hcf) h.toShared)
+          (.sharedResLoan rfl rfl rfl (.deadLe .empty) (.refl rfl) hpp hw' (.refl rfl) (.refl rfl))
+          (.transRule (.sharedResLoanActivate rfl rfl rfl .empty (hpp.symm.trans hpc) hcf)
+            h.toShared)
   | .resLoanRightF he hd hpc hcf h hwp hwc =>
       .transRule h.toShared (.resLoanDeadRight rfl he hd hpc hcf hwp hwc)
   | .box he₀ he₁ h => .box he₀ he₁ h.toShared
   | .tuple he₀ he₁ hlen h => .tuple he₀ he₁ hlen (fun i hi => (h i hi).toShared)
   | .bot he₀ he₁ hc hw =>
-      .bot he₀ he₁ hc hw
+      .sharedBot rfl he₀ he₁ hc hw
   | .mutLoanDeadLeft he₀ he₁ hd h => .mutLoanDeadLeft he₀ he₁ hd h.toShared
-  | .shrLoanLeft he₀ he₁ h => .shrLoanLeft he₀ he₁ h.toShared
-  | .mutLoanRight he₀ he₁ h => .mutLoanRight he₀ he₁ h.toShared
-  | .shrLoanRight he₀ he₁ h => .shrLoanRight he₀ he₁ h.toShared
+  | .shrLoanLeft he₀ he₁ h => .sharedShrLoanLeft rfl he₀ he₁ h.toShared
+  | .mutLoanRight he₀ he₁ h => .sharedMutLoanRight rfl he₀ he₁ h.toShared
+  | .shrLoanRight he₀ he₁ h => .shrLoanRight he₀ he₁ h.toShared.of_empty_alpha
   | .adt he₀ he₁ hd hlenα hα hlenτ hsh hcall hw' _ =>
       .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => (hsh j hj).toSharedV) hw' hcall
   | .cons he₀ he₁ hlenτ hc hlenυ h hw' =>

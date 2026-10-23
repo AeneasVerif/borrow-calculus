@@ -2418,8 +2418,7 @@ theorem endDead_endDead_of {A B : LftCtx} {τ : BC.Value}
 
 open Classical in
 /-- **The (*) conditions survive any context weakening** `Γ ≤ Γ'`, the type arguments
-    being ended in `Γ'` (`doc/Proofs/llbca.typ`, § Function pointers;
-    reports/gamma-clause-design.md § 5). The `γ`-clause at a target `γ` is obtained
+    being ended in `Γ'` (`doc/Proofs/llbca.typ`, § Function pointers). The `γ`-clause at a target `γ` is obtained
     from the source clause at a lifetime `γ₀` fresh for everything, the opened
     lifetimes `β⃗` being re-chosen fresh for `Γ'` and `γ`: with `E = Γ ∪ {β⃗, C₀}` and
     `E' = Γ' ∪ {β⃗, C₀}`, the source instance is mapped along

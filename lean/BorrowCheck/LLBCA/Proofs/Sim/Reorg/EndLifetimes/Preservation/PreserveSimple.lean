@@ -571,7 +571,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC
             (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).toBC := by
         simpa only [Value.toBC] using
-          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+          BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) hwOld.2.2.1 (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadMutBorrow hread hmem hwrite)
@@ -623,7 +623,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.deadShrBorrow none τ₀ τ).toBC
             (Value.deadShrBorrow α τ₀ τ).toBC := by
         simpa only [Value.toBC] using
-          BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
+          BC.SubtypeM.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadShrBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
@@ -660,7 +660,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.shrBorrow ℓ α₀ τ₀ none τ).toBC
             (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC := by
         simpa only [Value.toBC] using
-          BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
+          BC.SubtypeM.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       have hnewFrozen :
           (Value.shrBorrow ℓ α₀ τ₀ α τ).Frozen
               (Γ.killSet Alpha) →
@@ -729,7 +729,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             exact .refl rfl
         | true =>
             simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
-              BC.Subtype.shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+              BC.SubtypeM.shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
       have hnewFrozen :
           (Value.shrLoan vis ℓ α inner).Frozen (Γ.killSet Alpha) →
             (Value.shrLoan vis ℓ none inner).Frozen
@@ -785,7 +785,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p current).toBC
             (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC := by
         simpa only [Value.toBC] using
-          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+          BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) hwOld.2.2.2.2 (.refl rfl)
       have hnewFrozen :
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Frozen
@@ -841,7 +841,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current).toBC
             (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).toBC := by
         simpa only [Value.toBC] using
-          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+          BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) hwOld.2.2.2.2.1 (.refl rfl)
       have hnewFrozen :
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).Frozen
@@ -888,7 +888,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.fakeMutLoan none inner).toBC
             (Value.fakeMutLoan α inner).toBC := by
         simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
-          BC.Subtype.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+          BC.SubtypeM.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
       have hnewFrozen :
           (Value.fakeMutLoan α inner).Frozen (Γ.killSet Alpha) →
             (Value.fakeMutLoan none inner).Frozen
@@ -943,7 +943,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             exact .refl rfl
         | true =>
             simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
-              BC.Subtype.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+              BC.SubtypeM.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
       have hnewFrozen :
           (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).Frozen
               (Γ.killSet Alpha) →

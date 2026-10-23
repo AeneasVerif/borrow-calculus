@@ -787,25 +787,24 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         exact .transRule (h₀ hcsu hcsv) (h₁ hcsv hcsw))
   dsimp only [SubtypeBlock.Cases] at key
   refine key
-      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
+      ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
+      ?sMutLoanSame ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
+      ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
+      ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
+      ?fIfThenElse
   case sRefl =>
-    intro Γ v w he hw hw' hc hc'
+    intro Γ _ v w he hw hw' hc hc'
     subst he
     exact .refl rfl
   case sLiteralValue =>
-    intro Γ v w lit he₀ he₁ hw hw' hc hc'
+    intro Γ _ v w lit he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
     cases lit with
     | bool b =>
@@ -818,76 +817,76 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
   case sMutBorrow =>
-    intro Γ v w α β p p' c c' he₀ he₁ hl _ hwT _ ihp ih hw hw' hc hc'
+    intro Γ _ v w α β p p' c c' he₀ he₁ hl _ hwT _ ihp ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
     exact .mutBorrow rfl rfl hl (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1) (namespace_wellFormedWF hD hρ hwT)
-      (ih hw.2.2 hw'.2.2 hc.2.2 hc'.2.2)
+      (ih hw.2.2 hw'.2.2 hc.2.2 hc'.2.2).of_empty_alpha
   case sShrBorrow =>
-    intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    intro Γ _ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
     exact .shrBorrow rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case sMutLoan =>
-    intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    intro Γ _ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
     exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
   case sShrLoan =>
-    intro Γ v w α β τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    intro Γ _ v w α β τ τ' he₀ he₁ _ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
-    exact .shrLoan rfl rfl (ih hw hw' hc.2 hc'.2)
+    exact SubtypeM.shrLoan_shared (ih hw hw' hc.2 hc'.2)
   case sResBorrow =>
-    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ _ _ hwT ih ihf hw hw' hc hc'
+    intro Γ _ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ _ _ hwT ih ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
-    exact .resBorrow rfl rfl hl₀ hl₁ (ih hw.2.1 hw'.2.1 hc.2.1 hc'.2.1)
+    exact .resBorrow rfl rfl hl₀ hl₁ (ih hw.2.1 hw'.2.1 hc.2.1 hc'.2.1).of_empty_alpha
       (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2) (namespace_wellFormedWF hD hρ hwT)
   case sResBorrowActivate =>
-    intro Γ v w α β p f he₀ he₁ hd hw hw' hc hc'
+    intro Γ _ v w α β p f he₀ he₁ hd hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
     exact .resBorrowActivate rfl rfl hd
   case sResBorrowRight =>
-    intro Γ v w α β p f he₀ he₁ hw hw' hc hc'
+    intro Γ _ v w α β p f he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
     exact .resBorrowRight rfl rfl
-  case sResLoan =>
-    intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hwT hc₀ hf ihc ihf hw hw' hc hc'
+  case sSharedResLoan =>
+    intro Γ _ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hwT hc₀ hf ihc ihf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
-    exact .resLoan rfl rfl hl₀ hl₁
+    exact .sharedResLoan rfl rfl rfl hl₀ hl₁
       (namespace_compat hρ hw.2.2.1 hw'.2.2.1 (Value.ClosedIn.toLCv hc.2.1)
         (Value.ClosedIn.toLCv hc'.2.1) hp) (namespace_wellFormedWF hD hρ hwT)
-      (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
+      (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1).of_empty_alpha
       (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
-  case sResLoanActivate =>
-    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+  case sSharedResLoanActivate =>
+    intro Γ _ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .resLoanActivate rfl rfl hd
+    exact .sharedResLoanActivate rfl rfl rfl hd
       (namespace_compat hρ hw.2.2.1 hw.2.2.2.1 (Value.ClosedIn.toLCv hc.2.1)
         (Value.ClosedIn.toLCv hc.2.2.1) hpc)
       (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 (Value.ClosedIn.toLCv hc.2.2.1)
         (Value.ClosedIn.toLCv hc.2.2.2.2) hcf)
   case sResLoanDeadRight =>
-    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hwT₀ hwT₁ hw hw' hc hc'
+    intro Γ _ v w α β p c f he₀ he₁ hd hpc hcf hwT₀ hwT₁ hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
@@ -898,14 +897,14 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 (Value.ClosedIn.toLCv hc'.2.2.1)
         (Value.ClosedIn.toLCv hc'.2.2.2.2) hcf) (namespace_wellFormedWF hD hρ hwT₀) (namespace_wellFormedWF hD hρ hwT₁)
   case sBox =>
-    intro Γ v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    intro Γ _ v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
     simp only [Value.expandFn]
     exact .box rfl rfl (ih hw hw' hc hc')
   case sTuple =>
-    intro Γ v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
+    intro Γ _ v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
@@ -916,41 +915,48 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     simpa only [List.getElem_map] using
       ih i hi (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))
         (hc _ (List.getElem_mem hi)) (hc' _ (List.getElem_mem (by omega)))
-  case sBot =>
-    intro Γ v w τ τ_p he₀ he₁ hcp hwT hw hw' hc hc'
+  case sSharedBot =>
+    intro Γ _ v w τ τ_p he₀ he₁ hcp hwT hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
-    exact .bot rfl rfl ((hρ hw (Value.ClosedIn.toLCv hc)).symm.trans hcp) hwT
+    exact .sharedBot rfl rfl rfl ((hρ hw (Value.ClosedIn.toLCv hc)).symm.trans hcp) hwT
   case sMutLoanDeadLeft =>
-    intro Γ v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
+    intro Γ _ v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
     exact .mutLoanDeadLeft rfl rfl hd (ih hw hw' hc.2 hc')
-  case sShrLoanLeft =>
-    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+  case sSharedShrLoanLeft =>
+    intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw
     simp only [Value.ClosedIn] at hc
     simp only [Value.expandFn]
-    exact .shrLoanLeft rfl rfl (ih hw hw' hc.2 hc')
-  case sMutLoanRight =>
-    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    exact .sharedShrLoanLeft rfl rfl rfl (ih hw hw' hc.2 hc')
+  case sSharedMutLoanRight =>
+    intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .sharedMutLoanRight rfl rfl rfl (ih hw hw' hc hc'.2)
+  case sMutLoanSame =>
+    intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .mutLoanSame rfl rfl (ih hw hw' hc hc'.2)
   case sShrLoanRight =>
-    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    intro Γ _ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw'
     simp only [Value.ClosedIn] at hc'
     simp only [Value.expandFn]
-    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
+    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2).of_empty_alpha
   case sAdt =>
-    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht hwc hcall ih hw hw' hc hc'
+    intro Γ _ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht hwc hcall ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
@@ -971,7 +977,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       ih i hi (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case sCons =>
-    intro Γ v w T n ts us vs ws he₀ he₁ hlent ht hwT hlenv hv ih hw hw' hc hc'
+    intro Γ _ v w T n ts us vs ws he₀ he₁ hlent ht hwT hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
@@ -983,7 +989,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case sConsAdt =>
-    intro Γ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hcs hwfs hn hf hlenv hv ih
+    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hcs hwfs hn hf hlenv hv ih
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
@@ -1017,10 +1023,10 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (hlcv _ (List.getElem_mem hi)) hfield.closed
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw'
         (Value.WellFormedCS.adt_of_get hd hcs (fun j hj => (hwfs j hj).toCS)) hn i hk Γ ∅).1
-      have hshared := hbridge.toSharedRec hD (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
-      simpa only [List.getElem_map] using SharedSubtype.transRule hren hshared
+      have hshared := hbridge.toSharedRec
+      simpa only [List.getElem_map] using SubtypeM.transRule hren hshared
   case sAdtStruct =>
-    intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hcs hwT hwT' hf hlenv hv ih
+    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hcs hwT hwT' hf hlenv hv ih
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
@@ -1059,20 +1065,20 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (Value.WellFormedCS.adt_of_get hd hcs (fun j hj => (hwT j hj).toCS)) hn i hk Γ ∅).2
       have hfield' := (hbridge.wellFormedL_iff hD).mpr
         (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
-      have hshared := hbridge.toSharedRec hD hfield'
-      simpa only [List.getElem_map] using SharedSubtype.transRule hshared hren
+      have hshared := hbridge.toSharedRec
+      simpa only [List.getElem_map] using SubtypeM.transRule hshared hren
   case sSymbolicElim =>
-    intro Γ v w s l he₀ he₁ hw hw' hc hc'
+    intro Γ _ v w s l he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
     exact .symbolicElim rfl rfl
   case sSymbolicSubtype =>
-    intro Γ v w s l l' he₀ he₁ ht ih hw hw' hc hc'
+    intro Γ _ v w s l l' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
     simp only [Value.expandFn]
-    exact .symbolicSubtype rfl rfl ht
+    exact .symbolicSubtype rfl rfl (ht.shared_change_alpha ∅)
   case sIfThenElse =>
-    intro Γ v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
+    intro Γ _ v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn] at hc hc'
@@ -1095,7 +1101,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
   case sFnPtr =>
-    intro Γ Γ_fb Γ' Γ₃ v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
+    intro Γ Γ_fb Γ' Γ₃ _ v w γ δ n n' C C' τs τs' τ τ' βs ιs hcs hcs' hwT hγ hΓ_fb hv₀ hv₁ hlen hfr
       hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hs h ihs ih
       hw hw' hc hc'
     subst hΓ_fb
@@ -1373,7 +1379,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (TypeDecl.fieldTypes_wellFormedCSL hD hd hw' hcsw hc' i hk)
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw'
         (Value.WellFormedCS.adt_of_get hd hcs (fun j hj => (hwfs j hj).toCS)) hn i hk Γ Α).1
-      simpa only [List.getElem_map] using Subtype.transRule hren hbridge
+      simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
       he₀ he₁ hd hlenα hone hlent ht hcs hwT hwT' hf hlenv hv ih hw hw' hc hc' hcsv hcsw
@@ -1413,7 +1419,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (TypeDecl.fieldTypes_wellFormedCSL hD hd hw hcsv hc i hk) (by cs_close)
       have hbridge := (namespace_field_subtypes hD hρ hd hc hw
         (Value.WellFormedCS.adt_of_get hd hcs (fun j hj => (hwT j hj).toCS)) hn i hk Γ Α).2
-      simpa only [List.getElem_map] using Subtype.transRule hbridge hren
+      simpa only [List.getElem_map] using SubtypeM.transRule hbridge hren
   case symbolicElim =>
     intro Γ Α v w s l he₀ he₁ hw hw' hc hc' hcsv hcsw
     subst he₀; subst he₁

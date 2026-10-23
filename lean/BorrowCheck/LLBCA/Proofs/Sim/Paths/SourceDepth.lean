@@ -100,7 +100,7 @@ theorem SharedSubtype.coherent_reserved_current
       ∀ c', SharedSubtype D Δ Γ current c' →
         SharedSubtype D Δ Γ source (.resLoan (some a) p c' b f) := by
   classical
-  rcases hs.live_reserved_source ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | ⟨α, child, rfl⟩ |
+  rcases hs.live_reserved_source hD ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | ⟨α, child, rfl⟩ |
       ⟨α, child, rfl⟩
   · have hh := Value.WellFormed.resLoan_iff.mp hw
     have hl' := hl.unfoldStep
@@ -109,12 +109,12 @@ theorem SharedSubtype.coherent_reserved_current
     · have forward : SharedSubtype D Δ Γ (.resLoan α p₀ c₀ none f₀) f₀ :=
         .transRule (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
             hwpc.1 (.refl rfl) (.refl rfl))
-          (.transRule (.resLoanActivate (β := none) rfl rfl .empty hh.1
+          (.transRule (.sharedResLoanActivate rfl (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
             (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
       have hsf : SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c b f) := by
         rcases α with _ | α
-        · exact .transRule (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+        · exact .transRule (.transRule (.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1) hwpc.1 hwpc.2)) hs
         · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed) (by simp)
@@ -124,13 +124,14 @@ theorem SharedSubtype.coherent_reserved_current
         fun c' hc => .transRule forward (rebuild c' hc)⟩
     · have hwp : p.WellFormed D Δ := (Value.WellFormed.resLoan_iff.mp (hs.wf_fwd hD hw)).2.2.1
       obtain ⟨hα, hβ, hp, hc, hf⟩ :=
-        hs.live_reserved_current ha (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl'.2.1))
+        hs.live_reserved_current hD ha (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl'.2.1))
       rcases α with _ | α
       · exact ((LftDead.empty.leDead hα).not_live ha).elim
       · exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
           hl'.2.2.2.1, hco.resLoan_current hl hh.2.2.1, hc,
-          fun c' hc' => .resLoan rfl rfl hα hβ hp hwp hc' hf⟩
-  · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .mutLoanRight rfl rfl (.refl rfl)
+          fun c' hc' => .sharedResLoan rfl rfl rfl hα hβ hp hwp hc'.of_empty_alpha hf⟩
+  · have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .sharedMutLoanRight rfl rfl rfl
+      (.refl rfl)
     have hd : LftDead Γ α := by
       by_contra hn
       have blocked : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan α child) :=
@@ -149,12 +150,13 @@ theorem SharedSubtype.coherent_reserved_current
         fun c' hc => .mutLoanDeadLeft rfl rfl hd (rebuild c' hc)⟩
     · exact (hd.not_live (LftLiveOptV_free.mp hl.unfoldStep.1)).elim
   · have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .shrLoanLeft rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .sharedShrLoanLeft rfl rfl rfl
+        (.refl rfl)
     obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
       coherent_reserved_current hD (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2
         (hco.mono he) ha (.transRule hi hs)
     exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
-      fun c' hc => .shrLoanLeft rfl rfl (rebuild c' hc)⟩
+      fun c' hc => .sharedShrLoanLeft rfl rfl rfl (rebuild c' hc)⟩
 termination_by sizeOf source
 
 /-- The target's lifetimes are valid: a bound lifetime at the root of its
@@ -181,7 +183,8 @@ theorem SharedSubtype.sourceDepth
         rcases b with b | k
         · exact ⟨b, rfl⟩
         · exact (LftLiveOptV_bound hlroot.unfoldStep.2.1).elim
-      have hview := SharedSubtype.transRule hs (hp.toShared (hs.wf_fwd hD hw))
+      have hview : BC.SharedSubtype _ _ _ _ _ := SubtypeM.transRule hs (hp.toShared (hs.wf_fwd hD
+          hw))
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         hview.coherent_reserved_current (b := some b) hD hw hls hco
           (LftLiveOptV_free.mp hlroot.unfoldStep.1)

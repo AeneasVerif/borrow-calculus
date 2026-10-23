@@ -214,7 +214,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
           hwN1 (.transRule ?_ hs)
         refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl) hwN1
-        exact BC.SharedSubtype.mono hΓ (hviews.get hi' hi)
+        exact (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
@@ -222,7 +222,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hv ht hb hm hf hwN1 hc =>
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
-      have hp := (hbase.toSharedRec hD hw.2.2.2.2.2.2.1.toL).mono hΓ
+      have hp := (hbase.toSharedRec).mono hΓ
       rcases List.mem_cons.mp hm with he | hm
       · subst he
         exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf hwN1 (.transRule hp hc)
