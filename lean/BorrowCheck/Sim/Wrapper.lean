@@ -36,7 +36,7 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       ⟨[(wrapperVar, .lit .u32)]⟩}, ?_, ?_⟩
   · refine BC.EvalStmt.call (f_d := f_d) (Ωs := fun _ => wrapperBCEnv)
       (υs := fun _ => .lit .u32) (τ_dest := .bot (.lit .u32)) (π_dest := ⟨0, []⟩)
-      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_ ?_
+      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_
       rfl ?_ ?_ (by rw [hout, hsub]) ?_ ?_ ?_ ?_ rfl
     · intro α hα
       cases hα
@@ -44,8 +44,6 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       cases hτ
     · intro τ hτ
       cases hτ
-    · intro j τ_j hj
-      simp at hj
     · intro j τ_j hj
       simp at hj
     · intro j τ_j hj
