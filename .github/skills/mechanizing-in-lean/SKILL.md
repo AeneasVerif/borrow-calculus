@@ -244,6 +244,25 @@ definition or block may keep the undecorated form `#ov($tau$)`. When writing or
 reviewing reference changes, check every `#ov(...)` against the indexed
 occurrences in the same rule, definition or block.
 
+## Minimal prose in the reference
+
+Always keep prose edits to the reference to a minimum. This applies to every
+Typst reference file (`doc/BC/`, `doc/Proofs/`, `doc/PL.typ`), to every kind of
+edit (rule changes, notation changes, fixes, cleanups), and to sub-agents and
+reviewers.
+
+- Change the formal content (rules, judgements, definitions, invariants,
+  notation) and only the prose that the change makes wrong or stale.
+- New prose for a change is at most one short sentence of motivation per rule
+  or definition. Do not add rationale paragraphs, design history, proof
+  sketches, alternatives considered, or new examples unless the user explicitly
+  asks for them.
+- Put rationale, investigations, counterexamples and design discussions in
+  reports (`reports/`), not in the reference.
+- Do not rephrase, expand or restructure existing prose that the change does
+  not invalidate.
+- Reviewers of reference changes must flag any prose that exceeds these limits.
+
 ## Reference-first rule changes
 
 **Always start with the reference. This is the first step, every time, without
@@ -270,7 +289,8 @@ When changing a judgement, inference rule, invariant, grammar production, or
 other formal definition:
 
 1. Select the canonical source using the policy under "Explain formal rules
-   using the reference," and update that source first.
+   using the reference," and update that source first, following "Minimal
+   prose in the reference".
 2. Check that the reference renders correctly from the repository root:
    - run `make main` to regenerate and retain `doc/BC.pdf`,
      `doc/BC-rules.pdf`, `doc/LLBC.pdf`, and `doc/LLBCA.pdf`;
