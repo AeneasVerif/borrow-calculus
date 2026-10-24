@@ -624,80 +624,12 @@ and input $v : #tu32$ simply evaluates the call of $f$ on $v$ in an empty state.
 *Theorem (borrow-checked programs do not go wrong).*
 Given a declaration context $cal(D)$ that is well-formed and borrow-checks
 and an entry point $f$ of type $#kw("fn") (#tu32) -> #tu32$,
-calling $f$ on an input $v : #tu32$ either diverges, aborts, or computes a result:
+calling $f$ on an input $v : #tu32$ always has an outcome, and either diverges,
+or aborts, or computes a result:
 $
-  & (forall n. thin #progeval($n$, $f$, $v : #tu32$, $#ooutoffuel$)) or \
-  & (exists n, o_p. thin
-      (forall n' >= n. thin #progeval($n'$, $f$, $v : #tu32$, $o_p$)) and
-      (o_p = #oabort or exists v'. thin o_p = (v' : #tu32))).
+  & (forall n. thin exists o_p. thin #progeval($n$, $f$, $v : #tu32$, $o_p$)) and \
+  & ((forall n, o_p. thin #progeval($n$, $f$, $v : #tu32$, $o_p$) ==> o_p = #ooutoffuel) or \
+  & #h(1em) (exists n, o_p. thin (o_p = #oabort or exists v'. thin o_p = (v' : #tu32)) and \
+  & #h(2em) forall n' >= n, o'_p. thin #progeval($n'$, $f$, $v : #tu32$, $o'_p$) ==> o'_p = o_p)).
 $
 This theorem is proved in Lean in `lean/BorrowCheck/Sim.lean`.
-
-= Determinism up to block identifier substitution
-
-== Closed states and block identifier substitutions
-
-A state $S = (H, Omega)$ is #kw("closed") if every block identifier is in the heap
-domain; that is: every block identifier that is used by a pointer anywhere in the
-heap refers to a block that was allocated at some point (of course, this block may
-no longer be allocated).
-
-More formally, we note $#kw("ids") (v)$ the set of block identifiers occurring in $v$:
-$
-  #kw("ids") (v_"lit") &:= nothing \
-  #kw("ids") (#vbot($tau$)) &:= nothing \
-  #kw("ids") (#vfnptr($f$, $#ov($tau$)$)) &:= nothing \
-  #kw("ids") (#pvptr($(id_"block", Pi)$, $tau$)) &:= {id_"block"} \
-  #kw("ids") ((#ov($v_i$))) &:= union.big_i #kw("ids") (v_i) \
-  #kw("ids") (#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$))
-    &:= union.big_i #kw("ids") (v_i).
-$
-A state $S = (H, Omega)$ is #kw("closed") if for every binding
-$(x |-> id_"block") in Omega$, we have $id_"block" in #dom($H$)$, and
-for every entry $H[id_"block"] = v$ we have
-$#kw("ids") (v) subset.eq #dom($H$)$.
-
-If $sigma$ is an injective function from block identifier to block
-identifier, we define the substitution of block identifiers in values, environments,
-heaps, states, and outcomes the obvious way:
-$
-  sigma(id_"block", Pi) &:= (sigma(id_"block"), Pi) \
-  sigma(#vbot($tau$)) &:= #vbot($tau$) \
-  sigma(#pvptr($pi$, $tau$)) &:= #pvptr($sigma(pi)$, $tau$) \
-  sigma(#vfnptr($f$, $#ov($tau$)$)) &:= #vfnptr($f$, $#ov($tau$)$) \
-  sigma(H) &:= {sigma(id_"block") |-> sigma(#kw("block"))
-    bar (id_"block" |-> #kw("block")) in H} \
-  sigma(x |-> id_"block") &:= x |-> sigma(id_"block") \
-  sigma((H, Omega)) &:= (sigma(H), sigma(Omega)) \
-  sigma((r, S)) &:= (r, sigma(S)) \
-  sigma(#oabort) &:= #oabort \
-  sigma(#ooutoffuel) &:= #ooutoffuel.
-$
-
-== Determinism theorem
-
-We prove that PL is deterministic modulo block identifier substitutions.
-
-*PL is deterministic:*
-Fix a declaration context $cal(D)$,
-a _closed_ initial state $S$, and fuel $n$.
-
-For any statement $s$, we have:
-$
-  & #stmt($S$, $n$, $s$, $o$) ==> \
-  & #stmt($S$, $n$, $s$, $o'$) ==> \
-  & exists sigma. thin #kw("injective") (sigma) and \
-  & sigma(S) = S and \
-  & o' = sigma(o).
-$
-#block(width: 100%, breakable: false)[
-
-Likewise, for any block $b$, we have:
-$
-  & #stmt($S$, $n$, $b$, $o$) ==> \
-  & #stmt($S$, $n$, $b$, $o'$) ==> \
-  & exists sigma. thin #kw("injective") (sigma) and \
-  & sigma(S) = S and \
-  & o' = sigma(o).
-$
-]

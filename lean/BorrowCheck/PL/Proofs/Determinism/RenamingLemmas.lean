@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.PL.Renaming
+public import BorrowCheck.PL.Proofs.Renaming
 
 @[expose] public section
 

@@ -7,6 +7,9 @@ public import Mathlib.GroupTheory.Perm.Basic
 
 namespace BorrowCheck.PL
 
+/-! Block renamings and closed states, used by the determinism and simulation
+proofs. -/
+
 abbrev BlockRenaming := Equiv.Perm BlockId
 
 abbrev BlockSubst := BlockId ↪ BlockId

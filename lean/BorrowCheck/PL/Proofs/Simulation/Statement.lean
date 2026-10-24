@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.PL.Proofs.Simulation.Relation
-public import BorrowCheck.PL.Renaming
+public import BorrowCheck.PL.Proofs.Renaming
 public import BorrowCheck.LLBC.EvalStatement
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.Place
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.Reorg

@@ -6,7 +6,7 @@ public import BorrowCheck.PL.Proofs.Simulation.Proofs.MutEnd
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.KEnd
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.CMEnd
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.LoanFresh
-public import BorrowCheck.PL.Renaming
+public import BorrowCheck.PL.Proofs.Renaming
 
 @[expose] public section
 

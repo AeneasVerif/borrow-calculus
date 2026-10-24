@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.PL.Proofs.Simulation.Proofs.FramePush
-public import BorrowCheck.PL.Renaming
+public import BorrowCheck.PL.Proofs.Renaming
 public import BorrowCheck.LLBC.EvalStatement
 
 @[expose] public section

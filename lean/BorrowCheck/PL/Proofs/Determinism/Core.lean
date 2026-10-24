@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.PL.Renaming
+public import BorrowCheck.PL.Proofs.Renaming
 public import BorrowCheck.PL.Proofs.Determinism.Comparison
 public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.Declarations
