@@ -3189,7 +3189,7 @@ $
     #pnolft($Gamma$, $v$).
 $
 
-We lift the BC lifetime-ending judgement from `doc/BC/11-reorganization.typ` to
+We lift the BC lifetime-ending judgement from `doc/BC/12-reorganization.typ` to
 #llbca values; we overload the notation
 $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
 

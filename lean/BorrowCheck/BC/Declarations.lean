@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Declarations — Type declarations and the declaration context
 
-  See `doc/BC/14-adt.typ` (§ Type declarations) and `doc/BC/15-functions.typ`
+  See `doc/BC/15-adt.typ` (§ Type declarations) and `doc/BC/16-functions.typ`
   (§ Function declarations) for the canonical definitions; the grammar of the
   declaration context is in `doc/BC/01-grammar.typ`.
 -/
@@ -70,7 +70,7 @@ structure Field where
   deriving Inhabited
 
 /-- The reference writes `T_d.C_n.fields[k]` both for the `k`-th field and for
-    its type (`doc/BC/14-adt.typ`): a field coerces to its type. -/
+    its type (`doc/BC/15-adt.typ`): a field coerces to its type. -/
 instance : Coe Field Value := ⟨Field.type⟩
 
 /-- A constructor `C^?(x⃗^? : τ⃗)` of a type declaration: its optional name and
@@ -83,7 +83,7 @@ structure Constructor where
   deriving Inhabited
 
 /-- The declared types of the fields of a constructor, in order
-    (`T_d.C_n.fields`, read as types, `doc/BC/14-adt.typ`). -/
+    (`T_d.C_n.fields`, read as types, `doc/BC/15-adt.typ`). -/
 @[typst "ctortypes" [true] false, grind =]
 def Constructor.types (C : Constructor) : List Value :=
   C.fields.map Field.type
@@ -118,7 +118,7 @@ structure TypeDecl where
       forgettability outside an indirection when true. -/
   forget : List Bool
   /-- Mandatory callability clause: one boolean per type parameter, selecting it
-      (`a : Call`) when true (`doc/BC/14-adt.typ`). The reference's
+      (`a : Call`) when true (`doc/BC/15-adt.typ`). The reference's
       `T_d.call[j]` is encoded as `T_d.call[j]? = some true`, as for
       `forget`; Consistency makes the lookup total. -/
   call : List Bool
@@ -136,7 +136,7 @@ def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
 
 /-! ### Function declarations
 
-See `doc/BC/15-functions.typ`. -/
+See `doc/BC/16-functions.typ`. -/
 
 /-- The reserved name of the output variable of a function. It is never one of
     the input or local variables of a well-formed declaration. -/
@@ -237,7 +237,7 @@ instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
     constructors and clauses off a type that does not exist. Every rule that
     reads a type declaration therefore carries a lookup premise, which is also
     what makes a separate declaredness premise unnecessary.
-    The lookup returns the first type declaration named `T`. See `doc/BC/14-adt.typ`. -/
+    The lookup returns the first type declaration named `T`. See `doc/BC/15-adt.typ`. -/
 @[typst "dlookupeq" [true, true, true] false]
 def DeclCtx.HasTypeDecl (D : DeclCtx) (T : String) (T_d : TypeDecl) : Prop :=
   D.types.find? (·.name = T) = some T_d
@@ -373,7 +373,7 @@ def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
 /-- The lifetime arguments `∅⃗` instantiating every lifetime parameter of `T_d`
     with `∅`: the instantiation used to compare the fields of a constructor
     application with its declaration (`σ = {T_d.lifetimes_i ↦ ∅, …}` in
-    `well_formed`, `doc/BC/12-well-formed.typ`). -/
+    `well_formed`, `doc/BC/13-well-formed.typ`). -/
 @[typst "dlftemptyargs" [true] false]
 def TypeDecl.emptyLftArgs (T_d : TypeDecl) : List (Option Lifetime) :=
   List.replicate T_d.lifetimes.length none
@@ -407,7 +407,7 @@ noncomputable def TypeDecl.instLftCtx (T_d : TypeDecl)
 
 /-! ### Looking function declarations up, and instantiating their binders
 
-See `doc/BC/15-functions.typ`. -/
+See `doc/BC/16-functions.typ`. -/
 
 /-- `𝒟[f] = f_d`: `f` is declared in `𝒟` with the declaration `f_d`.
 
@@ -439,7 +439,7 @@ def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
 
 /-- `C`: the declared lifetime constraints of `f_d`, instantiated with the
     lifetime arguments `αs`, in declaration order
-    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). -/
+    (`doc/BC/11-rvalue.typ`, Definition (instantiated signature)). -/
 def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option Lifetime)) :
     List LftOptConstraint :=
   f_d.lifetimeConstraints.map (fun c₀ =>
@@ -448,7 +448,7 @@ def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option Lifetime)) :
 /-- `sig_𝒟(f, γ⃗, α?⃗, τ⃗)` for `𝒟[f] = f_d`: the type of a pointer to `f`
     instantiated with the (free) lifetime arguments `αs` and the type arguments
     `τs`, the lifetimes `γs` being bound by the pointer type
-    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)):
+    (`doc/BC/11-rvalue.typ`, Definition (instantiated signature)):
     `for<n> fn(close(γ⃗, σ(τ⃗_k))) → close(γ⃗, σ(f_d.output)) where close(γ⃗, C)`,
     where `n = |γ⃗|`, `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}` and
     `C = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`. The arguments
@@ -491,7 +491,7 @@ def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
 /-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
     type variables, with the `Move` constraints of its move clause, the `Copy`
     constraints of its copy clause and the `Forget` constraints of its forget
-    clause (`doc/BC/15-functions.typ`). -/
+    clause (`doc/BC/16-functions.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
   { names := { a | a ∈ f_d.typeVars }

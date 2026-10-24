@@ -430,7 +430,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
 /-- **`Eval-Assign` simulates.**
 
     BC statement evaluation produces a *set* of outcomes
-    (`doc/BC/13-statements.typ`), and an assignment always succeeds with the
+    (`doc/BC/14-statements.typ`), and an assignment always succeeds with the
     singleton `{((), Γ, Ω₂)}`; the LLBC^α rule produces the single outcome
     `((), Γ, Ω')`, so the obligation is to land on that one BC outcome —
     unless the rvalue is a division or remainder that aborts in LLBC^α

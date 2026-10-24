@@ -368,7 +368,7 @@ theorem Value.AllLiveLifetimes.allValid {Γ : LftCtx} :
     guard of `endable` asks for a dead (or empty) lifetime, which `live`
     excludes. Well-formedness supplies the declaration lookup of the ADT case.
     This is why `Rv-FnPtr` and `Eval-Call` need no endability premise on their
-    type arguments (`doc/BC/10-rvalue.typ`, `doc/BC/13-statements.typ`). -/
+    type arguments (`doc/BC/11-rvalue.typ`, `doc/BC/14-statements.typ`). -/
 theorem Value.AllLiveLifetimes.endableRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ (τ : Value), τ.WellFormedL D Δ → τ.AllLiveLifetimes Γ → τ.Endable D Δ Γ := by
   intro τ hw h

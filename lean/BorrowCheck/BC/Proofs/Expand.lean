@@ -1,6 +1,6 @@
 /-
   Facts about BC conditional simplification `Value.expandFn`/`Env.expandFn`
-  (doc/BC/13-statements.typ, Eval-Switch-Symbolic).
+  (doc/BC/14-statements.typ, Eval-Switch-Symbolic).
 -/
 module
 

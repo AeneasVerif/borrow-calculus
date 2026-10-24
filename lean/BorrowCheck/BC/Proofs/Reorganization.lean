@@ -21,7 +21,7 @@ declared* field types
 which come from `𝒟` and are unrelated to the size of either compared value, and
 that transporting those premises along `End-Adt`/`StrongEnd-Adt` (which rewrite
 the lifetime arguments through `endLftArgs`) needs the soundness of the declared
-variances (`WfVariance`, doc/BC/14-adt.typ). See the header of
+variances (`WfVariance`, doc/BC/15-adt.typ). See the header of
 `BC/Proofs/Subtyping.lean`.
 
 `Value.EndLifetimes.refl_of_noLifetime` avoids both: `noLifetimeFor` lists an

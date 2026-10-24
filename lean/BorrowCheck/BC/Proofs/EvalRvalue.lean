@@ -29,7 +29,7 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
   | ifThenElse _ _ _ => exact h.elim
 
 /-- `Copy` only ever applies to a copyable type: `Copy-*` and `Copyable-*` match
-    the same value forms, rule for rule (`doc/BC/09-operand.typ`). -/
+    the same value forms, rule for rule (`doc/BC/10-operand.typ`). -/
 theorem Copy.implies_copyable (D : DeclCtx) (Δ : TyVarCtx)
     (v v' : Value) (h : Copy D Δ v v') :
     Copyable D Δ v := by

@@ -1,8 +1,8 @@
 /-
   BorrowCheck.BC.Copyable — copyable types and the copy judgement on BC types
 
-  See `doc/BC/09-operand.typ` (§ Copyable types, `Op-Copy`) and
-  `doc/BC/14-adt.typ` (the copy clause of a type declaration) for the canonical
+  See `doc/BC/10-operand.typ` (§ Copyable types, `Op-Copy`) and
+  `doc/BC/15-adt.typ` (the copy clause of a type declaration) for the canonical
   definitions.
 
   This lives in its own module rather than beside `Op-Copy` in

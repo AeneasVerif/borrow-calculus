@@ -3,7 +3,7 @@
   `Eval-Match-Adt`'s checked environment refinement.
 
   See `doc/Proofs/llbca.typ` (§ Environment refinement) and
-  `doc/BC/13-statements.typ` (`Eval-Match-Adt`) for the BC rule they mirror.
+  `doc/BC/14-statements.typ` (`Eval-Match-Adt`) for the BC rule they mirror.
 
   `Eval-Match-Adt` is the only rule of either system that writes through a place
   taken at capability `immut`, and the two systems reach that place differently:

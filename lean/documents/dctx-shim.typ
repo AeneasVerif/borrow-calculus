@@ -66,7 +66,7 @@
 #let pdisjoint(a, b) = $#box[#raw("disjoint")$(#a, #b)$]$
 
 // `BC.Value.InFnVars 𝒟 τ a`: the membership `a ∈ fn_vars(𝒟, τ)`. The reference
-// defines `fn_vars` by equations (doc/BC/14-adt.typ) and has no membership helper.
+// defines `fn_vars` by equations (doc/BC/15-adt.typ) and has no membership helper.
 #let jinfnvars(dctx, t, a) = $#a in #helpers.pfnvars(dctx, t)$
 
 // Integer literals `n : τ_int`. Lean keeps the integer type and the bit vector

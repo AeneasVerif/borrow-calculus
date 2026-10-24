@@ -17,7 +17,7 @@ projections `P` under capability `k` yields type `τ'` and path projections `Π`
 
 Note: `enterSharedLoan` does not consume a place projection (the loan is transparent); it only
 records a `loan` path element. The
-`08-place.typ` rule figures do not carry a `P ≠ []` premise, so we omit it here as well. -/
+`09-place.typ` rule figures do not carry a `P ≠ []` premise, so we omit it here as well. -/
 @[rules "Place evaluation rules", "PlaceProj", typst "jplacetyg" [true, false, true, true, true, true]]
 inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → PathElems → Prop where
   /-- PlaceProj-Base -/

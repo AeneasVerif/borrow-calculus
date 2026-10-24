@@ -5,7 +5,7 @@ public import BorrowCheck.BC.Env
 /-!
 # Symbolic value expansion as a function
 
-The reference defines `expand(s, b, τ)` (`doc/BC/13-statements.typ`, symbolic
+The reference defines `expand(s, b, τ)` (`doc/BC/14-statements.typ`, symbolic
 value expansion) as a function; the definition layer mechanizes it as a relation
 (`Value.Expand`, which opens the binder of a function pointer with fresh
 lifetimes). Expansion does not touch lifetimes, so the relation is contained in

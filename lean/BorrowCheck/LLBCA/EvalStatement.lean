@@ -3,7 +3,7 @@
 
   See `doc/Proofs/llbca.typ` (§ Statement evaluation) for the canonical rules.
 
-  Two differences from BC (`doc/BC/13-statements.typ`):
+  Two differences from BC (`doc/BC/14-statements.typ`):
 
   * evaluation is indexed by a **fuel** `n`, because a function may diverge — by
     looping or by recursing — so the outcomes of BC are extended with
