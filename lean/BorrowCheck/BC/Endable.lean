@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Endable — the endability predicate on BC types
 
-  See `doc/BC/11-reorganization.typ` for the canonical definition.
+  See `doc/BC/12-reorganization.typ` for the canonical definition.
 
   This lives in its own module, rather than in `Reorganization.lean`, so that
   it can be imported without the reorganization judgements.
@@ -32,7 +32,7 @@ noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
     Decidable (AdtLftPending Γ αs) := Classical.propDecidable _
 
 /-- `endable(𝒟, Δ, Γ, τ)`: recursive endability of a BC type in the supplied
-    target context (`doc/BC/11-reorganization.typ`, *Definition (endable)*).
+    target context (`doc/BC/12-reorganization.typ`, *Definition (endable)*).
     To end a seed set `Alpha`, callers supply `Γ.killSet Alpha`.
     Mutable-borrow current types are always traversed; their give-back
     obligations are checked when the borrow is dead. An ADT with a dead direct

@@ -1,6 +1,6 @@
 /-
   The expansion relation `Value.Expand` is the graph of the structural function
-  `Value.expandFn` (doc/BC/13-statements.typ, symbolic value expansion).
+  `Value.expandFn` (doc/BC/14-statements.typ, symbolic value expansion).
 -/
 module
 

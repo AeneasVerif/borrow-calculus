@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.DeclWellFormed — Well-formedness of type declarations
 
-  See `doc/BC/14-adt.typ` for the canonical definitions.
+  See `doc/BC/15-adt.typ` for the canonical definitions.
 -/
 module
 
@@ -40,7 +40,7 @@ def Value.typeVars : Value → Finset String
 /-- `type_vars(τ)`: the type variables that occur in a type, *ignoring layout
     annotations*: the type of a `⊥` and the type arguments of a constructor
     application. Unlike `Value.typeVars`, which collects every occurrence.
-    See `doc/BC/14-adt.typ` (§ Well-formed callability conditions). -/
+    See `doc/BC/15-adt.typ` (§ Well-formed callability conditions). -/
 @[typst "ptyvars" [true] false]
 def Value.tyvars : Value → Finset String
   | .lit _ => ∅
@@ -203,7 +203,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
 /-- `lft_variance(T_d, α?, q)`: the lifetime `α?`, appearing at polarity `q`,
     is empty, is not a lifetime parameter of `T_d` (it was introduced by opening
     the binder of a function pointer), or is a lifetime parameter of `T_d` whose
-    declared variance accommodates `q` (`doc/BC/14-adt.typ`). -/
+    declared variance accommodates `q` (`doc/BC/15-adt.typ`). -/
 @[typst "pwfvarlft" [true, true, true] false]
 def WfVarLft (T_d : TypeDecl) : Option Lifetime → Variance → Prop
   | none, _ => True
@@ -345,7 +345,7 @@ def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-- `Δ(T_d)`: the type-variable context of a declaration — its bound type
     variables, with the `Move` constraints of its move clause and the `Forget`
-    constraints of its forget clause (`doc/BC/14-adt.typ`). -/
+    constraints of its forget clause (`doc/BC/15-adt.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }
@@ -389,7 +389,7 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
     `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
-    ADT argument at a `Callable` parameter (`doc/BC/14-adt.typ`, § Well-formed
+    ADT argument at a `Callable` parameter (`doc/BC/15-adt.typ`, § Well-formed
     callability conditions).
 
     The reference defines `fn_vars` by equations; it is mechanized as an inductive
@@ -518,7 +518,7 @@ def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
 /-- *Well-formed callability conditions*: every type variable of a declared field
     compared in the `fnptr` mode is marked `Callable`:
     `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.callable[j]}`.
-    See `doc/BC/14-adt.typ`. -/
+    See `doc/BC/15-adt.typ`. -/
 def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
     Value.fnVars D T_d.constructors[n].fields[k] ⊆
@@ -566,7 +566,7 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-! ### Well-formed function declarations
 
-See `doc/BC/15-functions.typ` (§ Well-formed function declarations). -/
+See `doc/BC/16-functions.typ` (§ Well-formed function declarations). -/
 
 /-- A function declaration is *well formed* when its binders are pairwise
     distinct, its variables are pairwise distinct and distinct from `outVar`,

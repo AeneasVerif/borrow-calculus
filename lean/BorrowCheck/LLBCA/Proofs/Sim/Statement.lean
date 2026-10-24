@@ -1,6 +1,6 @@
 /-
   Forward simulation of LLBCα statements and blocks against BC.
-  See doc/Proofs/llbca.typ, Statement evaluation, and doc/BC/13-statements.typ.
+  See doc/Proofs/llbca.typ, Statement evaluation, and doc/BC/14-statements.typ.
 
   The reviewed StmtSim/BlockSim interfaces quantify an arbitrary injective
   input namespace, interpreting both state and syntax. State outcomes carry

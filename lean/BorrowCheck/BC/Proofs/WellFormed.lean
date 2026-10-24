@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Proofs.WellFormed — Lemmas about well-formedness of BC values
 
-  See `doc/BC/12-well-formed.typ` for the canonical definition; the predicate
+  See `doc/BC/13-well-formed.typ` for the canonical definition; the predicate
   itself lives in `BorrowCheck.BC.WellFormed`.
 -/
 module
@@ -20,7 +20,7 @@ namespace BorrowCheck.BC
 /-! ### Inversion lemmas
 
 `Value.WellFormed` is an inductive judgement with one constructor per equation
-of `well_formed` (`doc/BC/12-well-formed.typ`), whose lifetime metavariables are
+of `well_formed` (`doc/BC/13-well-formed.typ`), whose lifetime metavariables are
 optional free lifetimes. These lemmas expose it as equations on the stored
 lifetimes: a stored lifetime is free exactly when it is not bound
 (`LftVar.ClosedIn []`), which is recorded by a last conjunct. A function pointer

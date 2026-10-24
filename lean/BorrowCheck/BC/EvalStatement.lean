@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.EvalStatement — Statement and block evaluation judgements
 
-  See `doc/BC/13-statements.typ` for the canonical rules, including `Eval-Assign`.
+  See `doc/BC/14-statements.typ` for the canonical rules, including `Eval-Assign`.
 -/
 module
 
@@ -277,7 +277,7 @@ end
 
 /-! ### Borrow-checking a function
 
-See `doc/BC/15-functions.typ` (§ Borrow-checking a function). -/
+See `doc/BC/16-functions.typ` (§ Borrow-checking a function). -/
 
 /-- `𝒟 ⊢ f_d ✓`: the well-formed function declaration `f_d` *borrow-checks*
     under `𝒟`. Its well-formedness supplies the signature context's validity.

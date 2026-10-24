@@ -118,7 +118,7 @@ def Literal.Val.HasType (lit : Literal.Val) (τ : Value) : Prop :=
 
 /-- `is_literal_type(τ)`: `τ` is one of the literal types.
 
-    `Eval-Switch` (`doc/BC/13-statements.typ`) needs it: its coverage premise
+    `Eval-Switch` (`doc/BC/14-statements.typ`) needs it: its coverage premise
     quantifies over the literal *values* of `τ_lit`, and is therefore vacuous
     when `τ_lit` has none — which would let BC switch on, say, a box with an
     unconstrained outcome set, and LLBC^α could not follow. -/
@@ -162,7 +162,7 @@ def Value.lifetimes : Value → Finset Lifetime
 
     `Value.lifetimes` deliberately ignores a bottom's annotation, which is only
     layout information. Two conditions have to see it: declaration consistency
-    (`doc/BC/14-adt.typ`), which must constrain every occurrence, and the
+    (`doc/BC/15-adt.typ`), which must constrain every occurrence, and the
     freshness of the substitution of `Eval-Call-Body-Return`
     (`doc/Proofs/llbca.typ`, § Statement evaluation) — the callee frame is built
     out of bottoms carrying σ-instantiated annotations, and those annotations
@@ -424,7 +424,7 @@ def LftVarConstraint.Closed (C : List LftVarConstraint) : Prop :=
   LftVarConstraint.ClosedIn [] C
 
 /-- `τ' = expand(s, b, τ)`: simplify the conditional types on `s`; symbolic
-    literals and layouts are unchanged (`doc/BC/13-statements.typ`, symbolic value
+    literals and layouts are unchanged (`doc/BC/14-statements.typ`, symbolic value
     expansion). The reference defines `expand` as a function; it is mechanized as
     a relation, with one constructor per clause (the conditional clause is split
     in three), so that its lifetime metavariables range over *free* lifetimes

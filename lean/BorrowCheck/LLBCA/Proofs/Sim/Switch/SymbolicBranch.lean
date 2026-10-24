@@ -1,7 +1,7 @@
 /-
   Shared obligations of the symbolic SWITCH simulations (main statement case and
   source/call case). See doc/Proofs/llbca.typ, Eval-Switch-Symbolic, and
-  doc/BC/13-statements.typ, Eval-Switch-Symbolic.
+  doc/BC/14-statements.typ, Eval-Switch-Symbolic.
 
   Both languages evaluate the selected branch `c` on `expand(s, c, Ω)`. The
   simulation composes guard agreement (`Env.WellFormed.guardsAgree_of_tag`):

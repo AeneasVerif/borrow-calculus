@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Moveable — the moveability predicate on BC types
 
-  See `doc/BC/09-operand.typ` (`Op-Move`) and `doc/BC/14-adt.typ` (the move
+  See `doc/BC/10-operand.typ` (`Op-Move`) and `doc/BC/15-adt.typ` (the move
   clause of a type declaration) for the canonical definitions.
 
   This lives in its own module rather than beside `Op-Move` in `EvalRvalue.lean`
@@ -16,7 +16,7 @@ public import BorrowCheck.BC.Declarations
 
 namespace BorrowCheck.BC
 
-/-- `moveable(𝒟, Δ, τ)` (`doc/BC/09-operand.typ`, *Definition (moveable)*).
+/-- `moveable(𝒟, Δ, τ)` (`doc/BC/10-operand.typ`, *Definition (moveable)*).
 
     The reference defines `moveable` by equations; it is mechanized as an
     inductive predicate with one constructor per equation, so that its lifetime

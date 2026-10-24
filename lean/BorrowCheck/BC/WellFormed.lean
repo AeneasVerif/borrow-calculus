@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.WellFormed — Well-formedness of BC values
 
-  See `doc/BC/12-well-formed.typ` for the canonical definition.
+  See `doc/BC/13-well-formed.typ` for the canonical definition.
 -/
 module
 
@@ -20,7 +20,7 @@ namespace BorrowCheck.BC
     constructor have the proper number of arguments, and every constructor
     application has fields compatible with the
     types declared by the type declaration. The binder of a function pointer is
-    opened with arbitrary lifetimes. See `doc/BC/12-well-formed.typ`.
+    opened with arbitrary lifetimes. See `doc/BC/13-well-formed.typ`.
 
     The reference defines `well_formed` by equations; it is mechanized as an
     inductive judgement with one constructor per equation. Its lifetime

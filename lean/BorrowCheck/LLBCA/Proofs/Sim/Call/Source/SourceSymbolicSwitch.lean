@@ -1,7 +1,7 @@
 /-
   Source/caller glue for the symbolic SWITCH simulation (source variant of
   `statement_sim`, case `switchSymbolic`). See doc/Proofs/llbca.typ,
-  Eval-Switch-Symbolic, and doc/BC/13-statements.typ, Eval-Switch-Symbolic.
+  Eval-Switch-Symbolic, and doc/BC/14-statements.typ, Eval-Switch-Symbolic.
 -/
 module
 
