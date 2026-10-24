@@ -260,17 +260,33 @@ theorem EvalRv.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Blo
         rw [← Block.value.inj hu]
         exact hvop
       · simpa using hne.symm
-  | boolNeg hrv hop hv hS' =>
+  | boolNot hrv hop hv hS' =>
       subst hS' hv
-      exact ⟨S, .boolNeg hrv (EvalOp.erase_aux hop S rfl hd hf).1 rfl rfl, rfl, hd,
+      exact ⟨S, .boolNot hrv (EvalOp.erase_aux hop S rfl hd hf).1 rfl rfl, rfl, hd,
         rfl, by simp⟩
-  | u32Add hrv hop₀ hop₁ hv hS' =>
+  | binOpArith hrv hop₀ hop₁ hab hv hS' =>
       subst hS' hv
-      exact ⟨S, .u32Add hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+      exact ⟨S, .binOpArith hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 hab rfl rfl, rfl, hd, rfl, by simp⟩
+  | binOpCmp hrv hop₀ hop₁ hv hS' =>
+      subst hS' hv
+      exact ⟨S, .binOpCmp hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
+  | binOpBoolCmp hrv hop₀ hop₁ hv hS' =>
+      subst hS' hv
+      exact ⟨S, .binOpBoolCmp hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
         (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
   | fnPtr hrv hdecl hκs hτs hv hS' =>
       subst hS' hv
       exact ⟨S, .fnPtr hrv hdecl hκs hτs rfl rfl, rfl, hd, rfl, by simp⟩
+
+theorem EvalRvAbort.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Block}
+    {x : String} {rv : BC.Rvalue} (hd : Detached b₀ S) (hf : EnvElem.frame ∈ S.env)
+    (h : EvalRvAbort D (S.attach b₀ blk₀ x) rv) : EvalRvAbort D S rv := by
+  cases h with
+  | binOpAbort hrv hop₀ hop₁ hab =>
+      exact .binOpAbort hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 hab
 
 theorem StateWrite.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId}
     {blk₀ : Block} {x : String} {π : Path} {w : Value} {B₂ : State}
@@ -542,6 +558,10 @@ theorem EvalStmt.erase_aux {D : BC.DeclCtx} {B : State} {b₀ : BlockId}
       obtain ⟨S₂, hwrite', hB₂, hd₂, henv₂⟩ := StateWrite.erase hd₁ hπ hv hwrite
       exact ⟨.state .unit S₂, .assign hs hrv' hplace' hcompat hwrite' rfl, S₂, rfl, hB₂,
         hd₂, henv₂ ▸ hf₁⟩
+  | assignAbort hs hrv ho =>
+      intro S hB hd hf
+      subst hB ho
+      exact ⟨.abort, .assignAbort hs (EvalRvAbort.erase hd hf hrv) rfl, rfl⟩
   | free hs hplace hlookup hnotin hS' ho =>
       rename_i id_block _ _ _
       intro S hB hd hf
@@ -704,6 +724,7 @@ theorem EvalBlock.erase_aux {D : BC.DeclCtx} {B : State} {b₀ : BlockId}
   | «break» => trivial
   | «continue» => trivial
   | assign => trivial
+  | assignAbort => trivial
   | free => trivial
   | nop => trivial
   | switchBranch => trivial

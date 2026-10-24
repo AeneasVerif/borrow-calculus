@@ -62,7 +62,7 @@ theorem Outcome.Sim.lift
   | abort =>
       simp only [Outcome.lift, Option.some.injEq] at hlift
       subst o'
-      exact ⟨.abort, h, rfl⟩
+      trivial
   | state r Γ Ω =>
       obtain ⟨hinv, σ, hσ, hmem⟩ := h
       cases r with

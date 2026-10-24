@@ -73,14 +73,15 @@ def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 The obligation an LLBC^α *outcome* discharges against the BC outcome set, and
 the two forward-simulation statements built on it. See `doc/Proofs/llbca.typ`
-(§ Statement evaluation) for the rules.
+(§ Statement evaluation) for the rules, and § Simulation of BC for the
+statements (`Outcome.Sim` is the reference's `out_sim`).
 
 Running out of fuel discharges nothing: the LLBC^α run simply stopped, and the
 fuel-monotonicity theorem (`Sim/Core/Fuel.lean`) is what lets a caller re-run it with
-more. Aborting must be one of the ways BC allows the statement to abort. Giving
-control back must land on a BC outcome with the *same* result and lifetime
-context, at the environment interpreted by one injective result namespace,
-and must re-establish the invariant.
+more. Aborting discharges nothing either: BC does not track aborts, so an
+LLBC^α abort is always accepted. Giving control back must land on a BC outcome
+with the *same* result and lifetime context, at the environment interpreted by
+one injective result namespace, and must re-establish the invariant.
 
 Counted borrow-dependency acyclicity is part of the simulation invariant at
 both endpoints, including intermediate states in mutual statement/block
@@ -90,7 +91,7 @@ recursion. -/
 def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
     Outcome → Prop
   | .outOfFuel => True
-  | .abort => BC.Outcome.abort ∈ Out
+  | .abort => True
   | .state r Γ' Ω' =>
       Env.SimInvariant D Δ Γ' [] Ω' ∧
       ∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧

@@ -682,10 +682,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     | bool b =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
-    | u32 n =>
-      simp only [Literal.Val.toType, Value.expandFn]
-      exact .literalValue rfl rfl
-    | i32 n =>
+    | int τ_int n =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
   case sMutBorrow =>
@@ -1004,10 +1001,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     | bool b =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
-    | u32 n =>
-      simp only [Literal.Val.toType, Value.expandFn]
-      exact .literalValue rfl rfl
-    | i32 n =>
+    | int τ_int n =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
   case mutBorrow =>
@@ -1478,10 +1472,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     | bool b =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
-    | u32 n =>
-      simp only [Literal.Val.toType, Value.expandFn]
-      exact .literalValue rfl rfl
-    | i32 n =>
+    | int τ_int n =>
       simp only [Literal.Val.toType, Value.expandFn]
       exact .literalValue rfl rfl
   case fnMutBorrow =>

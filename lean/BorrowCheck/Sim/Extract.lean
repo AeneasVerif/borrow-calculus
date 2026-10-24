@@ -30,8 +30,8 @@ theorem detached_empty : PL.Detached wrapperBlock ⟨∅, []⟩ := by
 theorem CallInit.toProgramInit {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     {x_input : String} {v_u32 : UInt32} {S_e : PL.State} {b : BC.Block}
     (hf : D.HasFunDecl f f_d) (hlft : f_d.lifetimes = []) (hty : f_d.typeVars = [])
-    (hin : f_d.inputs = [(x_input, .lit .u32)]) (hout : f_d.output = .lit .u32)
-    (h : PL.CallInit D wrapperState f [] [] [.lit (.u32 v_u32)] S_e b) :
+    (hin : f_d.inputs = [(x_input, .lit (.int .u32))]) (hout : f_d.output = .lit (.int .u32))
+    (h : PL.CallInit D wrapperState f [] [] [.lit (.int .u32 v_u32.toBitVec)] S_e b) :
     ∃ S'_e, PL.ProgramInit D f v_u32 S'_e b ∧
       S_e = S'_e.attach wrapperBlock wrapperBlockValue wrapperVar ∧
       PL.Detached wrapperBlock S'_e ∧ PL.EnvElem.frame ∈ S'_e.env := by
@@ -41,7 +41,7 @@ theorem CallInit.toProgramInit {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     obtain rfl := hf.unique hf'
     subst hinputs hlocals hσ hb hvars
     rw [hlft, hty, BC.Subst.ofParams_nil] at halloc ⊢
-    have hv0 : vs = [.lit (.u32 v_u32)] := by
+    have hv0 : vs = [.lit (.int .u32 v_u32.toBitVec)] := by
       rw [hin] at hvs
       match vs, hvs with
       | [w], _ =>
@@ -60,8 +60,8 @@ theorem CallInit.toProgramInit {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     simp only [BC.Value.subst_id, hin, hout, List.zip_cons_cons, List.zip_nil_right, List.map_cons,
       List.map_nil, List.cons_append, List.nil_append] at halloc
     rw [wrapperState_eq] at halloc
-    have hv : ∀ p ∈ ((BC.outVar, PL.Value.bot (.lit .u32)) ::
-        (x_input, PL.Value.lit (.u32 v_u32)) ::
+    have hv : ∀ p ∈ ((BC.outVar, PL.Value.bot (.lit (.int .u32))) ::
+        (x_input, PL.Value.lit (.int .u32 v_u32.toBitVec)) ::
           f_d.locals.map (fun p => (p.1, PL.Value.bot p.2))).reverse,
         wrapperBlock ∉ p.2.ids := by
       intro p hp
@@ -82,8 +82,8 @@ theorem wrapper_return_value {D : BC.DeclCtx} {S'_e S'₁ S₂ S₃ : PL.State}
     (hpop : PL.PopFrame (S'₁.attach wrapperBlock wrapperBlockValue wrapperVar) S₂)
     (hplace : PL.Place D S₂ ⟨wrapperVar, []⟩ v_dest π)
     (hwrite : PL.StateWrite D S₂ π v_out S₃)
-    (hread : PL.StateRead S₃ ⟨wrapperBlock, []⟩ (.lit (.u32 k))) :
-    v_out = .lit (.u32 k) := by
+    (hread : PL.StateRead S₃ ⟨wrapperBlock, []⟩ (.lit (.int .u32 k.toBitVec))) :
+    v_out = .lit (.int .u32 k.toBitVec) := by
   obtain ⟨bs, hbs, he⟩ := henv_e
   have henv₂ : S₂.env = [.binding wrapperVar wrapperBlock] :=
     PL.Sim.PopFrame.env hpop bs [.binding wrapperVar wrapperBlock]
@@ -127,11 +127,11 @@ theorem wrapper_return_value {D : BC.DeclCtx} {S'_e S'₁ S₂ S₃ : PL.State}
 theorem program_of_wrapper {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     {x_input : String} {v_u32 : UInt32} {n : Nat} {o_l : PL.Outcome}
     (hf : D.HasFunDecl f f_d) (hlft : f_d.lifetimes = []) (hty : f_d.typeVars = [])
-    (hin : f_d.inputs = [(x_input, .lit .u32)]) (hout : f_d.output = .lit .u32)
+    (hin : f_d.inputs = [(x_input, .lit (.int .u32))]) (hout : f_d.output = .lit (.int .u32))
     (he : PL.EvalStmt D wrapperState (n + 1) (wrapperStmt f v_u32) o_l)
     (ho : o_l = .abort ∨ o_l = .outOfFuel ∨
-      ∃ S₃ k, o_l = .state .unit S₃ ∧
-        PL.StateRead S₃ ⟨wrapperBlock, []⟩ (.lit (.u32 k))) :
+      ∃ (S₃ : PL.State) (k : UInt32), o_l = .state .unit S₃ ∧
+        PL.StateRead S₃ ⟨wrapperBlock, []⟩ (.lit (.int .u32 k.toBitVec))) :
     ∃ o_p, PL.EvalProgram D n f v_u32 o_p := by
   cases he with
   | abort hs => cases hs
@@ -139,6 +139,7 @@ theorem program_of_wrapper {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   | «break» hs => cases hs
   | «continue» hs => cases hs
   | assign hs => cases hs
+  | assignAbort hs => cases hs
   | free hs => cases hs
   | nop hs => cases hs
   | switchBranch hs => cases hs

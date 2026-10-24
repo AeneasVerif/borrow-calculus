@@ -1262,14 +1262,24 @@
       $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double P)$)$, $#tshrb($beta$, $tau_(c)$)$, $Omega$)$,
     ) $,
     $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"$, $#tlit($#tbool$)$, $Omega'$)$,
       $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#runop($#uneg$, $"op"$)$, $#tlit($#tbool$)$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"_(1)$, $#tlit($#tu32$)$, $Omega_(1)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $"op"_(2)$, $#tlit($#tu32$)$, $Omega'$)$),
-      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($#badd$, $"op"_(1)$, $"op"_(2)$)$, $#tlit($#tu32$)$, $Omega'$)$,
+      name: [Rv-BinOp-Arith],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"_(1)$, $#tlit($#tlit($tau_("int")$)$)$, $Omega_(1)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $"op"_(2)$, $#tlit($#tlit($tau_("int")$)$)$, $Omega_(2)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("arith")$, $"op"_(1)$, $"op"_(2)$)$, $#tlit($#tlit($tau_("int")$)$)$, $Omega_(2)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"_(1)$, $#tlit($#tlit($tau_("int")$)$)$, $Omega_(1)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $"op"_(2)$, $#tlit($#tlit($tau_("int")$)$)$, $Omega_(2)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("cmp")$, $"op"_(1)$, $"op"_(2)$)$, $#tlit($#tbool$)$, $Omega_(2)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"_(1)$, $#tlit($#tbool$)$, $Omega_(1)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $"op"_(2)$, $#tlit($#tbool$)$, $Omega_(2)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("cmp")$, $"op"_(1)$, $"op"_(2)$)$, $#tlit($#tbool$)$, $Omega_(2)$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],
@@ -1303,7 +1313,7 @@
     $ #nrule(
       name: [Eval-Abort],
       $$,
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eabort$, $#fsetsingleton($#oabort$)$)$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eabort$, $emptyset$)$,
     ) $,
     $ #nrule(
       name: [Eval-Nop],
@@ -1365,13 +1375,13 @@
       name: [Eval-Call],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jalllive($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_(j)$) quad Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
   & quad arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $tau_(k)$)$)$, $#jplaceg($Gamma$, $Omega s \(#kw("len")\("ops"\)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$)$, $#jcompat($D$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $tau_("dest")$) quad #jenvwrite($Omega s \(#kw("len")\("ops"\)\)$, $π_("dest")$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $Omega'$)$),
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-CallPtr],
       grid(columns: 1, align: center, row-gutter: 0.5em, $Omega s \(0\) = Omega quad #jevalop($D$, $Delta$, $Gamma$, $Omega s \(0\)$, $"op"$, $#tfnptr($n$, $C$, $tau s$, $tau_("out")$)$, $Omega s \(1\)$) quad #kw("len")\(alpha s\) = n$, $forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad #kw("len")\(tau s'\) = #kw("len")\(tau s\)$, $forall k, forall tau_(k), tau s_(k) = tau_(k) arrow.r.double tau s'_(k) = #topen($alpha s$, $tau_(k)$) quad #pclosed($#topen($alpha s$, $C$)$) quad #lftsatisfies($Gamma$, $#topen($alpha s$, $C$)$)$, $forall tau'_(k) in tau s', #jalllive($Gamma$, $tau'_(k)$) quad #jalllive($Gamma$, $#topen($alpha s$, $tau_("out")$)$) quad #kw("len")\("ops"\) = #kw("len")\(tau s\)$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \((k + 1)\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 2)\)$)$, $forall k < #kw("len")\("ops"\), forall tau'_(k), tau s'_(k) = tau'_(k) arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $tau'_(k)$)$, $#jplaceg($Gamma$, $Omega s \((#kw("len")\("ops"\) + 1)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($D$, $#topen($alpha s$, $tau_("out")$)$, $tau_("dest")$)$, $#jenvwrite($Omega s \((#kw("len")\("ops"\) + 1)\)$, $π_("dest")$, $#topen($alpha s$, $tau_("out")$)$, $Omega'$)$),
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecallptr($p$, $"op"$, $alpha s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecallptr($p$, $"op"$, $alpha s$, $"ops"$)$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -3276,14 +3286,29 @@
       $#llbcEval($D$, $Omega$, $#rshrbrw($(p plus.double P)$)$, $#vsb($ell'$, $tau$)$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#llbcEval($D$, $Omega$, $"op"$, $#avlit($#lvbool($b$)$)$, $Omega'$)$,
-      $#llbcEval($D$, $Omega$, $#runop($#uneg$, $"op"$)$, $#avlit($#lvbool($(not b)$)$)$, $Omega'$)$,
+      $#llbcEval($D$, $Omega$, $#runop($#uneg$, $"op"$)$, $#avlit($#lvboolneg($b$)$)$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"_(0)$, $#avlit($#lvu32($n$)$)$, $Omega_(1)$)$, $#llbcEval($D$, $Omega_(1)$, $"op"_(1)$, $#avlit($#lvu32($m$)$)$, $Omega'$)$),
-      $#llbcEval($D$, $Omega$, $#rbinop($#badd$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvu32($(n + m)$)$)$, $Omega'$)$,
+      name: [Rv-BinOp-Arith],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$, $Omega_(1)$)$, $#llbcEval($D$, $Omega_(1)$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$, $Omega_(2)$)$, $not (#lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$))$),
+      $#llbcEval($D$, $Omega$, $#rbinop($⊙_("arith")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvarith($⊙_("arith")$, $tau_("int")$, $n$, $m$)$)$, $Omega_(2)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Abort],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$, $Omega_(1)$)$, $#llbcEval($D$, $Omega_(1)$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$, $Omega_(2)$)$, $#lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$)$),
+      $#llbcEvalAbort($D$, $Omega$, $#rbinop($⊙_("arith")$, $"op"_(0)$, $"op"_(1)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$, $Omega_(1)$)$, $#llbcEval($D$, $Omega_(1)$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$, $Omega_(2)$)$),
+      $#llbcEval($D$, $Omega$, $#rbinop($⊙_("cmp")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvcmp($⊙_("cmp")$, $tau_("int")$, $n$, $m$)$)$, $Omega_(2)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"_(0)$, $#avlit($#lvbool($b$)$)$, $Omega_(1)$)$, $#llbcEval($D$, $Omega_(1)$, $"op"_(1)$, $#avlit($#lvbool($b'$)$)$, $Omega_(2)$)$),
+      $#llbcEval($D$, $Omega$, $#rbinop($⊙_("cmp")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvcmpbool($⊙_("cmp")$, $b$, $b'$)$)$, $Omega_(2)$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],
@@ -3423,6 +3448,11 @@
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$) quad #jplace($Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π$)$, $#poverwritable($#econsanon($v_("rv")$, $Omega_(1)$)$, $v_("dest")$)$, $#llbcValuesCompatible($D$, $v_("rv")$, $v_("dest")$)$, $#jenvwrite($Omega_(1)$, $π$, $v_("rv")$, $Omega_(2)$)$),
       $#llbcEvalStmt($D$, $Omega$, $n$, $#eassign($p$, $"rv"$)$, $#llbcState($#runit$, $#epushanon($Omega_(2)$, $v_("dest")$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Assign-Abort],
+      $#llbcEvalAbort($D$, $Omega$, $"rv"$)$,
+      $#llbcEvalStmt($D$, $Omega$, $n$, $#eassign($p$, $"rv"$)$, $#oabort$)$,
     ) $,
     $ #nrule(
       name: [Eval-Free],
@@ -5516,15 +5546,33 @@
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o$, $#avlit($q$, $(#llfalse, #lvbool($b$))$)$, $Omega'$) quad #tobc($(#avlit($q$, $(#llfalse, #lvbool($b$))$))$) = #tlit($#tbool$)$,
-      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#runop($#uneg$, $o$)$, $#avlit($#pnone$, $(#llfalse, #lvbool($(not b)$))$)$, $Omega'$)$,
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#runop($#uneg$, $o$)$, $#avlit($#pnone$, $(#llfalse, #lvboolneg($b$))$)$, $Omega'$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Rv-U32Add],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o_(1)$, $#avlit($q_(0)$, $(#llfalse, #lvu32($n$))$)$, $Omega_(1)$) quad #tobc($(#avlit($q_(0)$, $(#llfalse, #lvu32($n$))$))$) = #tlit($#tu32$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $o_(2)$, $#avlit($q_(1)$, $(#llfalse, #lvu32($m$))$)$, $Omega'$) quad #tobc($(#avlit($q_(1)$, $(#llfalse, #lvu32($m$))$))$) = #tlit($#tu32$)$),
-      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($#badd$, $o_(1)$, $o_(2)$)$, $#avlit($#pnone$, $(#llfalse, #lvu32($(n + m)$))$)$, $Omega'$)$,
+      name: [Rv-BinOp-Arith],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o_(1)$, $#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$)$, $Omega_(1)$) quad #tobc($(#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$))$) = #tlit($#tlit($tau_("int")$)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $o_(2)$, $#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$)$, $Omega_(2)$)$, $#tobc($(#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$))$) = #tlit($#tlit($tau_("int")$)$) quad not (#lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$))$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("arith")$, $o_(1)$, $o_(2)$)$, $#avlit($#pnone$, $(#llfalse, #lvarith($⊙_("arith")$, $tau_("int")$, $n$, $m$))$)$, $Omega_(2)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-BinOp-Abort],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o_(1)$, $#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$)$, $Omega_(1)$) quad #tobc($(#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$))$) = #tlit($#tlit($tau_("int")$)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $o_(2)$, $#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$)$, $Omega_(2)$)$, $#tobc($(#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$))$) = #tlit($#tlit($tau_("int")$)$) quad #lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$)$),
+      $#jevalabort($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("arith")$, $o_(1)$, $o_(2)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o_(1)$, $#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$)$, $Omega_(1)$) quad #tobc($(#avlit($q_(0)$, $(#llfalse, #lvint($tau_("int")$, $n$))$))$) = #tlit($#tlit($tau_("int")$)$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $o_(2)$, $#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$)$, $Omega_(2)$)$, $#tobc($(#avlit($q_(1)$, $(#llfalse, #lvint($tau_("int")$, $m$))$))$) = #tlit($#tlit($tau_("int")$)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("cmp")$, $o_(1)$, $o_(2)$)$, $#avlit($#pnone$, $(#llfalse, #lvcmp($⊙_("cmp")$, $tau_("int")$, $n$, $m$))$)$, $Omega_(2)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $o_(1)$, $#avlit($q_(0)$, $(#llfalse, #lvbool($b$))$)$, $Omega_(1)$) quad #tobc($(#avlit($q_(0)$, $(#llfalse, #lvbool($b$))$))$) = #tlit($#tbool$)$, $#jevalop($D$, $Delta$, $Gamma$, $Omega_(1)$, $o_(2)$, $#avlit($q_(1)$, $(#llfalse, #lvbool($b'$))$)$, $Omega_(2)$) quad #tobc($(#avlit($q_(1)$, $(#llfalse, #lvbool($b'$))$))$) = #tlit($#tbool$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rbinop($⊙_("cmp")$, $o_(1)$, $o_(2)$)$, $#avlit($#pnone$, $(#llfalse, #lvcmpbool($⊙_("cmp")$, $b$, $b'$))$)$, $Omega_(2)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5586,6 +5634,11 @@
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$)$, $#jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $v_("dest")$)$, $#poverwritable($#econsanon($v_("rv")$, $Omega_(1)$)$, $v_("dest")$)$, $#jcompat($D$, $v_("rv")$, $v_("dest")$) quad #jenvwrite($Omega_(1)$, $π_("dest")$, $v_("rv")$, $Omega_(2)$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eassign($p$, $"rv"$)$, $#ostate($#runit$, $Gamma$, $#epushanon($Omega_(2)$, $v_("dest")$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Assign-Abort],
+      $#jevalabort($D$, $Delta$, $Gamma$, $Omega$, $"rv"$)$,
+      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eassign($p$, $"rv"$)$, $#oabort$)$,
     ) $,
     $ #nrule(
       name: [Eval-Free],
@@ -6492,14 +6545,29 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#plEvalOp($D$, $S$, $"op"$, $#avlit($#lvbool($b$)$)$)$,
-      $#plEvalRv($D$, $S$, $#runop($#uneg$, $"op"$)$, $#avlit($#lvbool($(not b)$)$)$, $S$)$,
+      $#plEvalRv($D$, $S$, $#runop($#uneg$, $"op"$)$, $#avlit($#lvboolneg($b$)$)$, $S$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvu32($n$)$)$)$, $#plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvu32($m$)$)$)$),
-      $#plEvalRv($D$, $S$, $#rbinop($#badd$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvu32($(n + m)$)$)$, $S$)$,
+      name: [Rv-BinOp-Arith],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$)$, $#plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$)$, $not (#lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$))$),
+      $#plEvalRv($D$, $S$, $#rbinop($⊙_("arith")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvarith($⊙_("arith")$, $tau_("int")$, $n$, $m$)$)$, $S$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Abort],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$)$, $#plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$) quad #lvarithabort($⊙_("arith")$, $tau_("int")$, $n$, $m$)$),
+      $#plEvalRvAbort($D$, $S$, $#rbinop($⊙_("arith")$, $"op"_(0)$, $"op"_(1)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvint($tau_("int")$, $n$)$)$)$, $#plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvint($tau_("int")$, $m$)$)$)$),
+      $#plEvalRv($D$, $S$, $#rbinop($⊙_("cmp")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvcmp($⊙_("cmp")$, $tau_("int")$, $n$, $m$)$)$, $S$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvbool($b$)$)$) quad #plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvbool($b'$)$)$)$,
+      $#plEvalRv($D$, $S$, $#rbinop($⊙_("cmp")$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvcmpbool($⊙_("cmp")$, $b$, $b'$)$)$, $S$)$,
     ) $,
     $ #nrule(
       name: [Rv-FnPtr],
@@ -6543,6 +6611,11 @@
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalRv($D$, $S$, $"rv"$, $v_("rv")$, $S_(1)$) quad #plPlace($D$, $S_(1)$, $p$, $v_("dest")$, $π$)$, $#llbcValuesCompatible($D$, $v_("rv")$, $v_("dest")$)$, $#plWrite($D$, $S_(1)$, $π$, $v_("rv")$, $S_(2)$)$),
       $#plEvalStmt($D$, $S$, $n$, $#eassign($p$, $"rv"$)$, $#llbcState($#runit$, $S_(2)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Assign-Abort],
+      $#plEvalRvAbort($D$, $S$, $"rv"$)$,
+      $#plEvalStmt($D$, $S$, $n$, $#eassign($p$, $"rv"$)$, $#oabort$)$,
     ) $,
   )
   #v(1.4em)
@@ -6727,8 +6800,8 @@
 [
   #align(center, $ #nrule(
       name: [Program-Init],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."lifetimes" = #nil quad f_(d)."typeVars" = #nil quad f_(d)."inputs" = [(x_("input"), #tlit($#tu32$))] quad f_(d)."output" = #tlit($#tu32$)$, $f_(d)."locals" = "locals" quad "vars" = (#xout, #vbot($#tlit($#tu32$)$)) :: ((x_("input"), #avlit($#lvu32($v_("u32")$)$)) :: #kw("map")\((p |-> (p."fst", #vbot($p."snd"$))), "locals"\))$, $#plAllocFrame($#plState($emptyset$, $#nil$)$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = f_(d)."body"$),
-      $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."lifetimes" = #nil quad f_(d)."typeVars" = #nil quad f_(d)."inputs" = [(x_("input"), #tlit($#tlit($#tu32$)$))] quad f_(d)."output" = #tlit($#tlit($#tu32$)$)$, $f_(d)."locals" = "locals" quad "vars" = (#xout, #vbot($#tlit($#tlit($#tu32$)$)$)) :: ((x_("input"), #avlit($#lvint($#tu32$, $v$)$)) :: #kw("map")\((p |-> (p."fst", #vbot($p."snd"$))), "locals"\))$, $#plAllocFrame($#plState($emptyset$, $#nil$)$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = f_(d)."body"$),
+      $#plProgramInit($D$, $f$, $v$, $S_(e)$, $b$)$,
     ) $)
 ],
   caption: [PL program initialization],
@@ -6744,13 +6817,13 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Program-Return],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n$, $b$, $#llbcState($#rreturn$, $S_(1)$)$)$, $#plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $#avlit($#lvu32($v'_("u32")$)$)$)$),
-      $#plEvalProgram($D$, $n$, $f$, $v_("u32")$, $#plProgramValue($v'_("u32")$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n$, $b$, $#llbcState($#rreturn$, $S_(1)$)$)$, $#plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $#avlit($#lvint($#tu32$, $v'$)$)$)$),
+      $#plEvalProgram($D$, $n$, $f$, $v$, $#plProgramValue($v'$)$)$,
     ) $,
     $ #nrule(
       name: [Eval-Program-Stop],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v_("u32")$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n$, $b$, $o$)$, $o = #oabort or o = #ooutoffuel$),
-      $#plEvalProgram($D$, $n$, $f$, $v_("u32")$, $#plProgramOutcome($o$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plProgramInit($D$, $f$, $v$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n$, $b$, $o$)$, $o = #oabort or o = #ooutoffuel$),
+      $#plEvalProgram($D$, $n$, $f$, $v$, $#plProgramOutcome($o$)$)$,
     ) $,
   )
 ],

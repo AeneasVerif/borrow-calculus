@@ -452,24 +452,52 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
-  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
+  /-- Rv-BoolNot (computes the negated boolean value via `bool_neg`) -/
+  | boolNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
       {q : Option (SymbolId × Bool)},
       rv = .unOp .neg o →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
-      v = .lit none ⟨false, .bool (!b)⟩ →
+      v = .lit none ⟨false, BC.Literal.boolNeg b⟩ →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-U32Add (computes the sum via `u32_add`; `UInt32` addition wraps, as in Rust) -/
-  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m}
+  /-- Rv-BinOp-Arith (computes the result via `arith`, defined on non-transparent
+      literals; `arith_abort` on non-transparent literals is `arith_abort` on the
+      underlying literals) -/
+  | binOpArith : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
       {q₀ q₁ : Option (SymbolId × Bool)},
-      rv = .binOp .add o₁ o₂ →
-      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .u32 n⟩) Ω₁ →
-      (Value.lit q₀ ⟨false, .u32 n⟩).toBC = .lit .u32 →
-      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .u32 m⟩) Ω' →
-      (Value.lit q₁ ⟨false, .u32 m⟩).toBC = .lit .u32 →
-      v = .lit none ⟨false, .u32 (n + m)⟩ →
-      EvalRv D Δ Γ Ω rv v Ω'
+      rv = .binOp (.arith «⊙_arith») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ_int m⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
+      ¬ BC.Literal.arithAbort «⊙_arith» τ_int n m →
+      v = .lit none ⟨false, BC.Literal.arith «⊙_arith» τ_int n m⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-BinOp-Cmp (computes the result via `cmp`, defined on non-transparent
+      literals) -/
+  | binOpCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_cmp» : BC.CmpOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.cmp «⊙_cmp») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ_int m⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
+      v = .lit none ⟨false, BC.Literal.cmp «⊙_cmp» τ_int n m⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-BinOp-BoolCmp (computes the result via `cmp`, defined on non-transparent
+      literals) -/
+  | binOpBoolCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_cmp» : BC.CmpOp} {b b' : Bool}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.cmp «⊙_cmp») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .bool b⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .bool b⟩).toBC = .lit .bool →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .bool b'⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .bool b'⟩).toBC = .lit .bool →
+      v = .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» b b'⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
   /-- Rv-New -/
   | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
       rv = .new o →
@@ -508,6 +536,23 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv v Ω'
+
+/-- `𝒟, Δ, Γ, Ω ⊢ rv ⇓ abort`: the second conclusion form of rvalue evaluation,
+    which gives back `abort`. -/
+@[rules_ext EvalRv "Rv" 8, typst "jevalabort" [true, true, true, true, true]]
+inductive EvalRvAbort : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Prop where
+  /-- Rv-BinOp-Abort (`arith_abort` is defined on non-transparent literals, through
+      `arith_abort` on the underlying literals) -/
+  | binOpAbort : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv o₁ o₂ Ω₁ Ω₂}
+      {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.arith «⊙_arith») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ_int m⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
+      BC.Literal.arithAbort «⊙_arith» τ_int n m →
+      EvalRvAbort D Δ Γ Ω rv
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Moveable.lit
@@ -557,10 +602,13 @@ attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
 attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
-attribute [docRule "BoolNeg"] EvalRv.boolNeg
-attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "BoolNot"] EvalRv.boolNot
+attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
+attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
+attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
+attribute [docRule "BinOp-Abort"] EvalRvAbort.binOpAbort
 
 end BorrowCheck.LLBCA
 

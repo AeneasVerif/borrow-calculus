@@ -75,9 +75,24 @@ instance : Repr Operand where
 instance : ToString Operand where
   toString := Operand.fmt
 
-def BinOp.fmt : BinOp → String
+def ArithOp.fmt : ArithOp → String
   | .add => "+"
   | .sub => "-"
+  | .mul => "*"
+  | .div => "/"
+  | .rem => "%"
+
+def CmpOp.fmt : CmpOp → String
+  | .lt => "<"
+  | .le => "≤"
+  | .gt => ">"
+  | .ge => "≥"
+  | .eq => "=="
+  | .ne => "!="
+
+def BinOp.fmt : BinOp → String
+  | .arith «⊙_arith» => «⊙_arith».fmt
+  | .cmp «⊙_cmp» => «⊙_cmp».fmt
 
 instance : Repr BinOp where
   reprPrec op _ := op.fmt
@@ -114,17 +129,6 @@ instance : ToString Rvalue where
 
 private def identTerm (s : String) : Term :=
   ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩
-
-private def u32LitTerm (n : UInt32) : Term :=
-  ⟨Syntax.node .none `BorrowCheck.BC.bcLitValU32 #[Syntax.mkNumLit (toString n), .atom .none "u32"]⟩
-
-private def i32LitTerm (n : Int32) : Term :=
-  let s := toString n
-  if s.startsWith "-" then
-    ⟨Syntax.node .none `BorrowCheck.BC.bcLitValI32Neg
-      #[.atom .none "-", Syntax.mkNumLit (s.drop 1 |>.toString), .atom .none "i32"]⟩
-  else
-    ⟨Syntax.node .none `BorrowCheck.BC.bcLitValI32Pos #[Syntax.mkNumLit s, .atom .none "i32"]⟩
 
 private def parseTerm (s : String) : DelabM Term := do
   let env ← getEnv
@@ -299,12 +303,21 @@ def delabRvalueBinOp : Delab := do
   let opExpr ← withNaryArg 0 getExpr
   let o₁ ← delabArg 1
   let o₂ ← delabArg 2
-  if opExpr.isConstOf ``BorrowCheck.BC.BinOp.add then
-    `($o₁ + $o₂)
-  else if opExpr.isConstOf ``BorrowCheck.BC.BinOp.sub then
-    `($o₁ - $o₂)
-  else
-    failure
+  guard (opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.arith 1 ||
+    opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.cmp 1)
+  let .const op _ := opExpr.appArg! | failure
+  if op == ``BorrowCheck.BC.ArithOp.add then `($o₁ + $o₂)
+  else if op == ``BorrowCheck.BC.ArithOp.sub then `($o₁ - $o₂)
+  else if op == ``BorrowCheck.BC.ArithOp.mul then `($o₁ * $o₂)
+  else if op == ``BorrowCheck.BC.ArithOp.div then `($o₁ / $o₂)
+  else if op == ``BorrowCheck.BC.ArithOp.rem then `($o₁ % $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.lt then `($o₁ < $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.le then `($o₁ ≤ $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.gt then `($o₁ > $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.ge then `($o₁ ≥ $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.eq then `($o₁ == $o₂)
+  else if op == ``BorrowCheck.BC.CmpOp.ne then `($o₁ != $o₂)
+  else failure
 
 @[app_delab BorrowCheck.BC.Rvalue.unOp]
 def delabRvalueUnOp : Delab := do
@@ -389,7 +402,7 @@ info: copy x*
 /--
 info: 42u32
 -/
-#guard_msgs in #eval Operand.lit (.u32 42)
+#guard_msgs in #eval Operand.lit (.int .u32 42)
 
 /--
 info: true : Literal.Val
@@ -399,22 +412,22 @@ info: true : Literal.Val
 /--
 info: 42u32 : Literal.Val
 -/
-#guard_msgs in #check (Literal.Val.u32 42 : Literal.Val)
+#guard_msgs in #check (Literal.Val.int .u32 42 : Literal.Val)
 
 /--
 info: 7i32 : Literal.Val
 -/
-#guard_msgs in #check (Literal.Val.i32 7 : Literal.Val)
+#guard_msgs in #check (Literal.Val.int .i32 7 : Literal.Val)
 
 /--
 info: (move x, 0u32)
 -/
-#guard_msgs in #eval Operand.tuple [.move (Place.mk "x" []), .lit (.u32 0)]
+#guard_msgs in #eval Operand.tuple [.move (Place.mk "x" []), .lit (.int .u32 0)]
 
 /--
 info: 42u32 : Operand
 -/
-#guard_msgs in #check (Operand.lit (.u32 42) : Operand)
+#guard_msgs in #check (Operand.lit (.int .u32 42) : Operand)
 
 /--
 info: &mut x
@@ -439,7 +452,20 @@ info: &x : Rvalue
 /--
 info: 1u32 + 2u32 : Rvalue
 -/
-#guard_msgs in #check (Rvalue.binOp .add (.lit (.u32 1)) (.lit (.u32 2)) : Rvalue)
+#guard_msgs in
+#check (Rvalue.binOp (.arith .add) (.lit (.int .u32 1)) (.lit (.int .u32 2)) : Rvalue)
+
+/--
+info: 1u32 ≤ 2u32 : Rvalue
+-/
+#guard_msgs in
+#check (Rvalue.binOp (.cmp .le) (.lit (.int .u32 1)) (.lit (.int .u32 2)) : Rvalue)
+
+/--
+info: true != false : Rvalue
+-/
+#guard_msgs in
+#check (Rvalue.binOp (.cmp .ne) (.lit (.bool true)) (.lit (.bool false)) : Rvalue)
 
 /--
 info: !true : Rvalue

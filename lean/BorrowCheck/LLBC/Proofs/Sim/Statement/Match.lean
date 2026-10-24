@@ -17,6 +17,7 @@ theorem EvalStmt.return_inv {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outcome}
   | «break» hs ho => cases hs
   | «continue» hs ho => cases hs
   | assign hs hv hp hm hc hw he ho => cases hs
+  | assignAbort hs hrv ho => cases hs
   | free hs hp hm hc hw he ho => cases hs
   | switchBranch hs he hb hbody => cases hs
   | switchFallback hs he hb hbody => cases hs
@@ -55,6 +56,7 @@ theorem EvalStmt.match_return_reorg {D : BC.DeclCtx} {Ω : Env} {n c : Nat}
   | «break» hs ho => cases hs
   | «continue» hs ho => cases hs
   | assign hs hv hp hm hc hw he ho => cases hs
+  | assignAbort hs hrv ho => cases hs
   | free hs hp hm hc hw he ho => cases hs
   | switchBranch hs he hb hbody => cases hs
   | switchFallback hs he hb hbody => cases hs

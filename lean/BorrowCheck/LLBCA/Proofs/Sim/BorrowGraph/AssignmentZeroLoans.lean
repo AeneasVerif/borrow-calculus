@@ -278,8 +278,10 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv
   | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv
-  | boolNeg hrv hop hview hv
-  | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
+  | boolNot hrv hop hview hv
+  | binOpArith hrv hop₁ hview₁ hop₂ hview₂ hab hv
+  | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv
+  | binOpBoolCmp hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
   | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 

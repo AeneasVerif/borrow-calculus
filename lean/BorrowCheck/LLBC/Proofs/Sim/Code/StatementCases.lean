@@ -140,6 +140,16 @@ theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
     .assign rfl hrv_l hp_l hover_l hcompat hw_l rfl rfl,
     .state rfl rfl (hEnv₂.pushAnon hDest), hs₁.store hp hc hw⟩
 
+theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
+    (he : s = .assign p rv) (hrv : EvalRvAbort D Δ Γ Ω rv) (ho : o = .abort) :
+    StatementCodeSimulation D Δ Γ Ω n s o := by
+  subst s; subst o
+  intro sl hcode hs Ω_l hEnv
+  rw [BC.Statement.subst] at hcode
+  obtain ⟨rv_l, rfl, hrvCode⟩ := Program.statement_erasure_inv hcode
+  exact ⟨.abort, .assignAbort rfl (hrv.code_toLLBC hrvCode hs hEnv) rfl, .abort rfl rfl,
+    trivial⟩
+
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
     (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)

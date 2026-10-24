@@ -36,7 +36,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | abort hs₂ ho₂ =>
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | «return» hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂
+      | «return» hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -50,7 +50,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | «return» hs₂ ho₂ =>
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂
+      | abort hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -67,7 +67,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hm
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «return» hs₂ | «continue» hs₂ | assign hs₂
+      | abort hs₂ | «return» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -84,7 +84,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hm
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «return» hs₂ | «break» hs₂ | assign hs₂ | free hs₂
+      | abort hs₂ | «return» hs₂ | «break» hs₂ | assign hs₂ | assignAbort hs₂ | free hs₂
       | nop hs₂ | switchBranch hs₂ | switchFallback hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -108,6 +108,30 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← hSEq, hπ, ← hvEq] at hw
           have hS₂ := StateWrite.deterministic hw hwrite₂
           rw [ho, ho₂, Outcome.rename_state, hS₂]
+      | assignAbort hs₂ hrv₂ ho₂ =>
+          rw [hs] at hs₂
+          injection hs₂ with hp hrvEq
+          subst hrvEq
+          exact (EvalRv.not_abort hrv hrv₂).elim
+      | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
+      | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
+      | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
+      | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
+      | callPtrBodyStop hs₂ =>
+          rw [hs] at hs₂
+          exact absurd hs₂ (by simp)
+  | assignAbort hs hrv ho =>
+      intro _ o' h'
+      cases h' with
+      | assignAbort hs₂ hrv₂ ho₂ =>
+          refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
+          rw [Outcome.rename_one, ho, ho₂]
+      | assign hs₂ hrv₂ =>
+          rw [hs] at hs₂
+          injection hs₂ with hp hrvEq
+          subst hrvEq
+          exact (EvalRv.not_abort hrv₂ hrv).elim
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
@@ -130,7 +154,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂, hS', hS'₂]
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | assign hs₂ | assignAbort hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -144,7 +168,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -178,7 +202,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hlv
           exact absurd (BC.PartialMap.mem_of_getElem? hbr) hnotin₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -205,7 +229,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hother
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -228,7 +252,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -248,7 +272,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -283,7 +307,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hS₀] at hlift
           exact absurd hlift (by simp [Outcome.lift])
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -325,7 +349,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -344,7 +368,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -419,7 +443,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           · rw [hstop₂] at hEq₂
             exact absurd hEq₂ (by simp)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -479,7 +503,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -498,7 +522,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>
@@ -581,7 +605,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           · rw [hstop₂] at hEq₂
             exact absurd hEq₂ (by simp)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>
@@ -649,7 +673,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>
@@ -727,7 +751,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | abort hs₂ ho₂ =>
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | «return» hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂
+      | «return» hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -741,7 +765,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | «return» hs₂ ho₂ =>
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂
+      | abort hs₂ | «break» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -758,7 +782,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hm
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «return» hs₂ | «continue» hs₂ | assign hs₂
+      | abort hs₂ | «return» hs₂ | «continue» hs₂ | assign hs₂ | assignAbort hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
@@ -775,7 +799,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hm
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
-      | abort hs₂ | «return» hs₂ | «break» hs₂ | assign hs₂ | free hs₂
+      | abort hs₂ | «return» hs₂ | «break» hs₂ | assign hs₂ | assignAbort hs₂ | free hs₂
       | nop hs₂ | switchBranch hs₂ | switchFallback hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -799,6 +823,30 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← hSEq, hπ, ← hvEq] at hw
           have hS₂ := StateWrite.deterministic hw hwrite₂
           rw [ho, ho₂, Outcome.rename_state, hS₂]
+      | assignAbort hs₂ hrv₂ ho₂ =>
+          rw [hs] at hs₂
+          injection hs₂ with hp hrvEq
+          subst hrvEq
+          exact (EvalRv.not_abort hrv hrv₂).elim
+      | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
+      | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
+      | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
+      | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
+      | callPtrBodyStop hs₂ =>
+          rw [hs] at hs₂
+          exact absurd hs₂ (by simp)
+  | assignAbort hs hrv ho =>
+      intro _ o' h'
+      cases h' with
+      | assignAbort hs₂ hrv₂ ho₂ =>
+          refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
+          rw [Outcome.rename_one, ho, ho₂]
+      | assign hs₂ hrv₂ =>
+          rw [hs] at hs₂
+          injection hs₂ with hp hrvEq
+          subst hrvEq
+          exact (EvalRv.not_abort hrv₂ hrv).elim
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
       | free hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
@@ -821,7 +869,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂, hS', hS'₂]
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | assign hs₂ | assignAbort hs₂ | nop hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -835,7 +883,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           refine ⟨1, BlockRenaming.one_fixes _, ?_⟩
           rw [Outcome.rename_one, ho, ho₂]
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | switchBranch hs₂ | switchFallback hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | switchBranch hs₂ | switchFallback hs₂
       | «match» hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -869,7 +917,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hlv
           exact absurd (BC.PartialMap.mem_of_getElem? hbr) hnotin₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -896,7 +944,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           subst hother
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -919,7 +967,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | loopOutOfFuel hs₂ | loopExit hs₂
       | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
@@ -939,7 +987,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -974,7 +1022,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hS₀] at hlift
           exact absurd hlift (by simp [Outcome.lift])
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -1016,7 +1064,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | callOutOfFuel hs₂
       | callBodyReturn hs₂ | callBodyStop hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -1035,7 +1083,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -1110,7 +1158,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           · rw [hstop₂] at hEq₂
             exact absurd hEq₂ (by simp)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -1170,7 +1218,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callPtrOutOfFuel hs₂ | callPtrBodyReturn hs₂
       | callPtrBodyStop hs₂ =>
@@ -1189,7 +1237,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [hn] at hn₂
           exact absurd hn₂ (by omega)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>
@@ -1272,7 +1320,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           · rw [hstop₂] at hEq₂
             exact absurd hEq₂ (by simp)
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>
@@ -1340,7 +1388,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [← Outcome.rename_rename]
           exact Outcome.eq_rename_of_rename_inv hEq₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
-      | assign hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
+      | assign hs₂ | assignAbort hs₂ | free hs₂ | nop hs₂ | switchBranch hs₂
       | switchFallback hs₂ | «match» hs₂ | loopOutOfFuel hs₂
       | loopExit hs₂ | loopContinue hs₂ | callOutOfFuel hs₂ | callBodyReturn hs₂
       | callBodyStop hs₂ =>

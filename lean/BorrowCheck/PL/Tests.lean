@@ -27,12 +27,12 @@ private def S : State := ⟨H, [.binding "x" bid₀, .frame]⟩
 #guard (Value.adt "Missing" 0 [] []).layout BC.DeclCtx.empty |>.isNone
 #guard (Value.tuple [.lit (.bool true), .adt "Missing" 0 [] []]).layout
   BC.DeclCtx.empty |>.isNone
-#guard match (Value.tuple [.lit (.bool true), .bot (.lit .u32)]).layout
+#guard match (Value.tuple [.lit (.bool true), .bot (.lit (.int .u32))]).layout
     BC.DeclCtx.empty with
-  | some (.tuple [.lit .bool, .lit .u32]) => true
+  | some (.tuple [.lit .bool, .lit (.int .u32)]) => true
   | _ => false
-#guard match (Value.ptr ⟨bid₀, []⟩ (.box (.lit .u32))).layout BC.DeclCtx.empty with
-  | some (.box (.lit .u32)) => true
+#guard match (Value.ptr ⟨bid₀, []⟩ (.box (.lit (.int .u32)))).layout BC.DeclCtx.empty with
+  | some (.box (.lit (.int .u32))) => true
   | _ => false
 
 private def D : BC.DeclCtx :=
@@ -42,8 +42,8 @@ private def D : BC.DeclCtx :=
         lifetimes := [⟨⟨"a"⟩, .invariant⟩, ⟨⟨"b"⟩, .covariant⟩] }
       else none }
 
-#guard match (Value.adt "T" 0 [.lit .u32] []).layout D with
-  | some (.adt "T" [none, none] [.lit .u32]) => true
+#guard match (Value.adt "T" 0 [.lit (.int .u32)] []).layout D with
+  | some (.adt "T" [none, none] [.lit (.int .u32)]) => true
   | _ => false
 #guard (Outcome.state .unit S).lift.isNone
 #guard (Outcome.state (.continue 0) S).lift.isNone
@@ -61,12 +61,12 @@ private def D : BC.DeclCtx :=
   | _ => false
 
 private def σ : BC.Subst :=
-  BC.Subst.ofParams [⟨"a"⟩] ["a"] [⟨"b"⟩] [.lit .u32]
+  BC.Subst.ofParams [⟨"a"⟩] ["a"] [⟨"b"⟩] [.lit (.int .u32)]
 
 #guard σ.lft ⟨"a"⟩ = ⟨"b"⟩
 #guard σ.lft ⟨"c"⟩ = ⟨"c"⟩
 #guard match (BC.Value.mutBorrow (some (.free ⟨"a"⟩)) (.var "a") (.var "b")).subst σ with
-  | .mutBorrow (some (.free ⟨"b"⟩)) (.lit .u32) (.var "b") => true
+  | .mutBorrow (some (.free ⟨"b"⟩)) (.lit (.int .u32)) (.var "b") => true
   | _ => false
 
 example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)

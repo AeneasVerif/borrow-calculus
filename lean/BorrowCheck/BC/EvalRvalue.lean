@@ -360,19 +360,36 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       τ = .shrBorrow (some β) τ_c →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv τ Ω'
-  /-- Rv-BoolNeg -/
-  | boolNeg : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
+  /-- Rv-BoolNot -/
+  | boolNot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
       rv = .unOp .neg op →
       EvalOp D Δ Γ Ω op (.lit .bool) Ω' →
       τ = .lit .bool →
       EvalRv D Δ Γ Ω rv τ Ω'
-  /-- Rv-U32Add -/
-  | u32Add : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op₁ op₂ Ω₁},
-      rv = .binOp .add op₁ op₂ →
-      EvalOp D Δ Γ Ω op₁ (.lit .u32) Ω₁ →
-      EvalOp D Δ Γ Ω₁ op₂ (.lit .u32) Ω' →
-      τ = .lit .u32 →
-      EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-BinOp-Arith -/
+  | binOpArith : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_arith» : ArithOp} {τ_int : IntTy},
+      rv = .binOp (.arith «⊙_arith») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit (.int τ_int)) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit (.int τ_int)) Ω₂ →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-BinOp-Cmp -/
+  | binOpCmp : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_cmp» : CmpOp} {τ_int : IntTy},
+      rv = .binOp (.cmp «⊙_cmp») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit (.int τ_int)) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit (.int τ_int)) Ω₂ →
+      τ = .lit .bool →
+      EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-BinOp-BoolCmp -/
+  | binOpBoolCmp : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_cmp» : CmpOp},
+      rv = .binOp (.cmp «⊙_cmp») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit .bool) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit .bool) Ω₂ →
+      τ = .lit .bool →
+      EvalRv D Δ Γ Ω rv τ Ω₂
   /-- Rv-New. The reference names the operand's type plain `τ`; that name is taken by the
       result-type index, so the boxed content type is named `τ_inner`. -/
   | new : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op τ_inner},
@@ -457,8 +474,10 @@ attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
-attribute [docRule "BoolNeg"] EvalRv.boolNeg
-attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "BoolNot"] EvalRv.boolNot
+attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
+attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
+attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
 

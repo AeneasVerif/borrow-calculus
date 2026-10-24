@@ -68,3 +68,35 @@
 // `BC.Value.InFnVars 𝒟 τ a`: the membership `a ∈ fn_vars(𝒟, τ)`. The reference
 // defines `fn_vars` by equations (doc/BC/14-adt.typ) and has no membership helper.
 #let jinfnvars(dctx, t, a) = $#a in #helpers.pfnvars(dctx, t)$
+
+// Integer literals `n : τ_int`. Lean keeps the integer type and the bit vector
+// as separate arguments of `BC.Literal.Val.int`, `BC.Literal.arith`,
+// `BC.Literal.arithAbort`, `BC.Literal.cmp` and `BC.Literal.toInt`; the
+// reference writes the literal.
+#let lvint(t, n) = $#n : #t$
+#let lvarith(o, t, n, m) = helpers.varith(o, lvint(t, n), lvint(t, m))
+#let lvarithabort(o, t, n, m) = helpers.varithabort(o, lvint(t, n), lvint(t, m))
+#let lvcmp(o, t, n, m) = helpers.vcmp(o, lvint(t, n), lvint(t, m))
+// `to_int` (`BC.Literal.toInt`, `BC.Literal.toIntBool`) is how the
+// mechanization makes the reference's informal description of `arith` and
+// `cmp` precise; the reference has no formal `to_int` of its own.
+#let toint(v) = $#box[#raw("to_int")$(#v)$]$
+#let lvtoint(t, n) = toint(lvint(t, n))
+
+// Boolean literals `b : bool`. Lean's `BC.Literal.Val.bool` carries a Lean
+// `Bool`; the reference writes the constants `true`, `false` as they are and a
+// boolean literal variable `b` as `b : bool`.
+#let lvbool(b) = if b == $#helpers.lltrue$ or b == $#helpers.llfalse$ { b } else { $#b : #helpers.tbool$ }
+#let lvboolneg(b) = helpers.vboolneg(lvbool(b))
+#let lvcmpbool(o, b, b2) = helpers.vcmp(o, lvbool(b), lvbool(b2))
+#let lvtointbool(b) = toint(lvbool(b))
+
+// `PL.EvalRvAbort`: `𝒟, S ⊢ rv ⇓ abort`. The reference writes it with
+// `evalabort`, a macro local to doc/PL.typ.
+#let plEvalRvAbort(d, s, rv) = $#d, #s tack.r #rv arrow.b.double #helpers.oabort$
+
+// PL program judgements: the Lean program input and returned value are `UInt32`s;
+// the reference writes them as typed literals `v : u32`.
+#let plProgramInit(d, f, v, se, b) = helpers.plProgramInit(d, f, $(#v : #helpers.tu32)$, se, b)
+#let plEvalProgram(d, n, f, v, out) = helpers.plEvalProgram(d, n, f, $#v : #helpers.tu32$, out)
+#let plProgramValue(v) = $#v : #helpers.tu32$

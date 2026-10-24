@@ -280,98 +280,98 @@ info: true : Value
 /--
 info: 42u32
 -/
-#guard_msgs in #eval Value.lit (.u32 42)
+#guard_msgs in #eval Value.lit (.int .u32 42)
 
 /--
 info: 42u32 : Value
 -/
-#guard_msgs in #check (Value.lit (.u32 42) : Value)
+#guard_msgs in #check (Value.lit (.int .u32 42) : Value)
 
 /--
 info: -7i32 : Value
 -/
-#guard_msgs in #check (Value.lit (.i32 (-7)) : Value)
+#guard_msgs in #check (Value.lit (.int .i32 (-7)) : Value)
 
 /--
 info: (true, 0u32)
 -/
-#guard_msgs in #eval Value.tuple [.lit (.bool true), .lit (.u32 0)]
+#guard_msgs in #eval Value.tuple [.lit (.bool true), .lit (.int .u32 0)]
 
 /--
 info: Value.tuple [true, 0u32] : Value
 -/
-#guard_msgs in #check (Value.tuple [.lit (.bool true), .lit (.u32 0)] : Value)
+#guard_msgs in #check (Value.tuple [.lit (.bool true), .lit (.int .u32 0)] : Value)
 
 /--
 info: ML ℓ₀ (u32)
 -/
-#guard_msgs in #eval Value.mutLoan l0 (.lit .u32)
+#guard_msgs in #eval Value.mutLoan l0 (.lit (.int .u32))
 
 /--
 info: ML ℓ₀ («u32») : Value
 -/
-#guard_msgs in #check (Value.mutLoan (LoanId.mk 0) (.lit .u32) : Value)
+#guard_msgs in #check (Value.mutLoan (LoanId.mk 0) (.lit (.int .u32)) : Value)
 
 /--
 info: MB ℓ₀ 0u32
 -/
-#guard_msgs in #eval Value.mutBorrow l0 (.lit (.u32 0))
+#guard_msgs in #eval Value.mutBorrow l0 (.lit (.int .u32 0))
 
 /--
 info: MB ℓ₀ (Box id_box₀ 0u32) : Value
 -/
-#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box ⟨0⟩ (.lit (.u32 0))) : Value)
+#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box ⟨0⟩ (.lit (.int .u32 0))) : Value)
 
 /--
 info: Box id_box₀ 0u32
 -/
-#guard_msgs in #eval Value.box ⟨0⟩ (.lit (.u32 0))
+#guard_msgs in #eval Value.box ⟨0⟩ (.lit (.int .u32 0))
 
 /--
 info: Box id_box₀ (MB ℓ₀ 0u32) : Value
 -/
-#guard_msgs in #check (Value.box ⟨0⟩ (Value.mutBorrow (LoanId.mk 0) (.lit (.u32 0))) : Value)
+#guard_msgs in #check (Value.box ⟨0⟩ (Value.mutBorrow (LoanId.mk 0) (.lit (.int .u32 0))) : Value)
 
 /--
 info: ⊥(u32)
 -/
-#guard_msgs in #eval Value.bot (.lit .u32)
+#guard_msgs in #eval Value.bot (.lit (.int .u32))
 
 /--
 info: ⊥(«u32») : Value
 -/
-#guard_msgs in #check (Value.bot (.lit .u32) : Value)
+#guard_msgs in #check (Value.bot (.lit (.int .u32)) : Value)
 
 /--
 info: MB ℓ₀ (ML ℓ₁ (u32))
 -/
-#guard_msgs in #eval Value.mutBorrow l0 (.mutLoan l1 (.lit .u32))
+#guard_msgs in #eval Value.mutBorrow l0 (.mutLoan l1 (.lit (.int .u32)))
 
 /--
 info: SL ℓ₀ 7u32
 -/
-#guard_msgs in #eval Value.shrLoan l0 (.lit (.u32 7))
+#guard_msgs in #eval Value.shrLoan l0 (.lit (.int .u32 7))
 
 /--
 info: SB ℓ₀ (u32)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 (.lit .u32)
+#guard_msgs in #eval Value.shrBorrow l0 (.lit (.int .u32))
 
 /--
 info: CML ℓ₀ (u32)
 -/
-#guard_msgs in #eval Value.cyclicMutLoan l0 (.lit .u32)
+#guard_msgs in #eval Value.cyclicMutLoan l0 (.lit (.int .u32))
 
 /--
 info: CMB ℓ₀ (&∅ mut (u32 | u32)) 7u32
 -/
 #guard_msgs in #eval Value.cyclicMutBorrow l0
-  (.mutBorrow none (.lit .u32) (.lit .u32)) (.lit (.u32 7))
+  (.mutBorrow none (.lit (.int .u32)) (.lit (.int .u32))) (.lit (.int .u32 7))
 
 /--
 info: Adt T 0 (u32) (7u32)
 -/
-#guard_msgs in #eval Value.adt "T" 0 [.lit .u32] [.lit (.u32 7)]
+#guard_msgs in #eval Value.adt "T" 0 [.lit (.int .u32)] [.lit (.int .u32 7)]
 
 /--
 info: Adt Empty 0 () ()
@@ -379,8 +379,8 @@ info: Adt Empty 0 () ()
 #guard_msgs in #eval Value.adt "Empty" 0 [] []
 
 private def testEnv : Env := ⟨[
-  .binding (.named "x") (.lit (.u32 0)),
-  .binding (.named "p") (.mutBorrow l0 (.lit (.u32 0))),
+  .binding (.named "x") (.lit (.int .u32 0)),
+  .binding (.named "p") (.mutBorrow l0 (.lit (.int .u32 0))),
   .frame,
   .binding (.named "outer") (.bot (.lit .bool))
 ]⟩

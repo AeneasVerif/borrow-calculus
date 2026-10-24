@@ -56,6 +56,10 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       intros
       rename_i hs hrv hplace hcompat hwrite ho _ _ _
       exact .assign hs hrv hplace hcompat hwrite ho
+  case assignAbort =>
+      intros
+      rename_i hs hrv ho _ _ _
+      exact .assignAbort hs hrv ho
   case free =>
       intros
       rename_i hs hplace hlookup hnotin hS' ho _ _ _
@@ -168,6 +172,7 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {S : State} {n : Nat}
   case «break» => intros; trivial
   case «continue» => intros; trivial
   case assign => intros; trivial
+  case assignAbort => intros; trivial
   case free => intros; trivial
   case nop => intros; trivial
   case switchBranch => intros; trivial
@@ -216,9 +221,9 @@ theorem EvalBlock.fuel_mono {D : BC.DeclCtx} {S : State} {n m : Nat}
 /-- **Fuel monotonicity for programs**: a program that reached a definite
     outcome at fuel `n` reaches the same outcome at any larger fuel. -/
 theorem EvalProgram.fuel_mono {D : BC.DeclCtx} {n m : Nat}
-    {f : String} {v_u32 : UInt32} {o_p : ProgramOutcome}
-    (hle : n ≤ m) (hne : o_p ≠ .outOfFuel) (h : EvalProgram D n f v_u32 o_p) :
-    EvalProgram D m f v_u32 o_p := by
+    {f : String} {v : UInt32} {o_p : ProgramOutcome}
+    (hle : n ≤ m) (hne : o_p ≠ .outOfFuel) (h : EvalProgram D n f v o_p) :
+    EvalProgram D m f v o_p := by
   cases h with
   | «return» hinit hbody hout ho =>
       exact .return hinit (EvalBlock.fuel_mono hle (by simp) hbody) hout ho

@@ -85,13 +85,12 @@ def delabLifetime : Delab := do
 def delabLiteralBool : Delab := do
   pure <| identTerm "bool"
 
-@[app_delab BorrowCheck.BC.Literal.Ty.u32]
-def delabLiteralU32 : Delab := do
-  pure <| identTerm "u32"
-
-@[app_delab BorrowCheck.BC.Literal.Ty.i32]
-def delabLiteralI32 : Delab := do
-  pure <| identTerm "i32"
+/-- `Literal.Ty.int τ_int` is displayed as the integer type itself (`u32`, …). -/
+@[app_delab BorrowCheck.BC.Literal.Ty.int]
+def delabLiteralInt : Delab := do
+  let .const n _ := (← withNaryArg 0 getExpr) | failure
+  guard (n.getPrefix == ``BorrowCheck.BC.IntTy)
+  pure <| identTerm n.getString!
 
 @[app_delab BorrowCheck.BC.Literal.Ty.val]
 def delabLiteralValue : Delab := do
@@ -216,15 +215,30 @@ instance : ToString Binder where
 
 -- ── Literal.Ty formatting ──────────────────────────────────────────────────────
 
+def IntTy.fmt : IntTy → String
+  | .u8 => "u8"
+  | .u16 => "u16"
+  | .u32 => "u32"
+  | .u64 => "u64"
+  | .u128 => "u128"
+  | .i8 => "i8"
+  | .i16 => "i16"
+  | .i32 => "i32"
+  | .i64 => "i64"
+  | .i128 => "i128"
+
+instance : ToString IntTy where
+  toString := IntTy.fmt
+
+/-- Integer literals are displayed Rust-style, e.g. `42u32` or `-7i32`. -/
 def Literal.Val.fmt : Literal.Val → String
   | .bool b => if b then "true" else "false"
-  | .u32 n => s!"{n}u32"
-  | .i32 n => s!"{n}i32"
+  | .int τ_int n =>
+      if τ_int.signed then s!"{n.toInt}{τ_int}" else s!"{n.toNat}{τ_int}"
 
 def Literal.Ty.fmt : Literal.Ty → String
   | .bool => "bool"
-  | .u32 => "u32"
-  | .i32 => "i32"
+  | .int τ_int => τ_int.fmt
   | .val lit => lit.fmt
 
 instance : Repr Literal.Ty where
@@ -249,15 +263,15 @@ def delabLitValBool : Delab := do
   else
     failure
 
-@[app_delab BorrowCheck.BC.Literal.Val.u32]
-def delabLitValU32 : Delab := do
-  let some n ← Lean.Meta.getUInt32Value? (← withNaryArg 0 getExpr) | failure
-  parseTerm s!"{n}u32"
-
-@[app_delab BorrowCheck.BC.Literal.Val.i32]
-def delabLitValI32 : Delab := do
-  let some n := (← withNaryArg 0 getExpr).int? | failure
-  parseTerm s!"{n}i32"
+/-- Closed integer literals are displayed through `Literal.Val.fmt`, when the
+    current syntax accepts the result (e.g. `42u32`). -/
+@[app_delab BorrowCheck.BC.Literal.Val.int]
+unsafe def delabLitValInt : Delab := do
+  let e ← getExpr
+  guard (!e.hasFVar && !e.hasMVar)
+  let lit ← try Lean.Meta.evalExpr Literal.Val (.const ``BorrowCheck.BC.Literal.Val []) e
+    catch _ => failure
+  parseTerm lit.fmt
 
 -- ── Value formatting ────────────────────────────────────────────────────────
 
@@ -349,117 +363,117 @@ info: bool : Literal.Ty
 /--
 info: u32 : Literal.Ty
 -/
-#guard_msgs in #check (Literal.Ty.u32 : Literal.Ty)
+#guard_msgs in #check (Literal.Ty.int .u32 : Literal.Ty)
 
 /--
 info: i32 : Literal.Ty
 -/
-#guard_msgs in #check (Literal.Ty.i32 : Literal.Ty)
+#guard_msgs in #check (Literal.Ty.int .i32 : Literal.Ty)
 
 /--
 info: u32
 -/
-#guard_msgs in #eval Value.lit .u32
+#guard_msgs in #eval Value.lit (.int .u32)
 
 /--
 info: u32 : Value
 -/
-#guard_msgs in #check (Value.lit .u32 : Value)
+#guard_msgs in #check (Value.lit (.int .u32) : Value)
 
 /--
 info: (u32, bool)
 -/
-#guard_msgs in #eval Value.tuple [.lit .u32, .lit .bool]
+#guard_msgs in #eval Value.tuple [.lit (.int .u32), .lit .bool]
 
 /--
 info: Value.tuple [u32, bool] : Value
 -/
-#guard_msgs in #check (Value.tuple [.lit .u32, .lit .bool] : Value)
+#guard_msgs in #check (Value.tuple [.lit (.int .u32), .lit .bool] : Value)
 
 /--
 info: &'α mut (u32 | u32)
 -/
-#guard_msgs in #eval Value.mutBorrow α (.lit .u32) (.lit .u32)
+#guard_msgs in #eval Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))
 
 /--
 info: &α mut (u32 | u32) : Value
 -/
-#guard_msgs in #check (Value.mutBorrow α (.lit .u32) (.lit .u32) : Value)
+#guard_msgs in #check (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)) : Value)
 
 /--
 info: &'α u32
 -/
-#guard_msgs in #eval Value.shrBorrow α (.lit .u32)
+#guard_msgs in #eval Value.shrBorrow α (.lit (.int .u32))
 
 /--
 info: &α u32 : Value
 -/
-#guard_msgs in #check (Value.shrBorrow α (.lit .u32) : Value)
+#guard_msgs in #check (Value.shrBorrow α (.lit (.int .u32)) : Value)
 
 /--
 info: ⌊'α mut u32⌋
 -/
-#guard_msgs in #eval Value.mutLoan α (.lit .u32)
+#guard_msgs in #eval Value.mutLoan α (.lit (.int .u32))
 
 /--
 info: ⌊α mut u32⌋ : Value
 -/
-#guard_msgs in #check (Value.mutLoan α (.lit .u32) : Value)
+#guard_msgs in #check (Value.mutLoan α (.lit (.int .u32)) : Value)
 
 /--
 info: ⌊'α u32⌋
 -/
-#guard_msgs in #eval Value.shrLoan α (.lit .u32)
+#guard_msgs in #eval Value.shrLoan α (.lit (.int .u32))
 
 /--
 info: ⌊α u32⌋ : Value
 -/
-#guard_msgs in #check (Value.shrLoan α (.lit .u32) : Value)
+#guard_msgs in #check (Value.shrLoan α (.lit (.int .u32)) : Value)
 
 /--
 info: Box u32
 -/
-#guard_msgs in #eval Value.box (.lit .u32)
+#guard_msgs in #eval Value.box (.lit (.int .u32))
 
 /--
 info: Box (&α mut (u32 | u32)) : Value
 -/
-#guard_msgs in #check (Value.box (Value.mutBorrow α (.lit .u32) (.lit .u32)) : Value)
+#guard_msgs in #check (Value.box (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32))) : Value)
 
 /--
 info: ⊥(u32)
 -/
-#guard_msgs in #eval Value.bot (.lit .u32)
+#guard_msgs in #eval Value.bot (.lit (.int .u32))
 
 /--
 info: ⊥(u32) : Value
 -/
-#guard_msgs in #check (Value.bot (.lit .u32) : Value)
+#guard_msgs in #check (Value.bot (.lit (.int .u32)) : Value)
 
 /--
 info: &'α mut (u32 | ⌊'β mut u32⌋)
 -/
-#guard_msgs in #eval Value.mutBorrow α (.lit .u32) (Value.mutLoan β (.lit .u32))
+#guard_msgs in #eval Value.mutBorrow α (.lit (.int .u32)) (Value.mutLoan β (.lit (.int .u32)))
 
 /--
 info: &'α ⌊'β u32⌋
 -/
-#guard_msgs in #eval Value.shrBorrow α (Value.shrLoan β (.lit .u32))
+#guard_msgs in #eval Value.shrBorrow α (Value.shrLoan β (.lit (.int .u32)))
 
 /--
 info: &α ⌊β u32⌋ : Value
 -/
-#guard_msgs in #check (Value.shrBorrow α (Value.shrLoan β (.lit .u32)) : Value)
+#guard_msgs in #check (Value.shrBorrow α (Value.shrLoan β (.lit (.int .u32))) : Value)
 
 /--
 info: ⌊α (&β mut (u32 | u32))⌋ : Value
 -/
-#guard_msgs in #check (Value.shrLoan α (Value.mutBorrow β (.lit .u32) (.lit .u32)) : Value)
+#guard_msgs in #check (Value.shrLoan α (Value.mutBorrow β (.lit (.int .u32)) (.lit (.int .u32))) : Value)
 
 /--
 info: Box (&'α mut (u32 | u32))
 -/
-#guard_msgs in #eval Value.box (Value.mutBorrow α (.lit .u32) (.lit .u32))
+#guard_msgs in #eval Value.box (Value.mutBorrow α (.lit (.int .u32)) (.lit (.int .u32)))
 
 /--
 info: x : Binder
@@ -472,8 +486,8 @@ info: _ : Binder
 #guard_msgs in #check (Binder.anon : Binder)
 
 private def testEnv0 : Env := ⟨[
-  ("x", .lit .u32),
-  ("p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  ("x", .lit (.int .u32)),
+  ("p", .mutBorrow α (.lit (.int .u32)) (.mutLoan β (.lit (.int .u32)))),
   ("q", .lit .bool)
 ]⟩
 
@@ -495,8 +509,8 @@ info: private def BorrowCheck.BC.testEnv0 : Env :=
 #guard_msgs in #print testEnv0
 
 private def testEnv1 (α β : Lifetime) : Env := ⟨[
-  ("x", .lit .u32),
-  ("p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  ("x", .lit (.int .u32)),
+  ("p", .mutBorrow α (.lit (.int .u32)) (.mutLoan β (.lit (.int .u32)))),
   ("q", .lit .bool)
 ]⟩
 

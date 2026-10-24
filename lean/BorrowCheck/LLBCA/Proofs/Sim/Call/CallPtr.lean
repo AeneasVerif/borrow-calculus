@@ -300,7 +300,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       (∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) ∧
       BC.EvalStmt D Δ.toBC (Γ.freshBelow γ) (Ω₁.toBCWithSymbols ν)
         (statementWithSymbols ν (.call p f lγ τs_i ops))
-        {.abort, .state .unit (Γ.freshBelow γ) Ω''_bc} ∧
+        {.state .unit (Γ.freshBelow γ) Ω''_bc} ∧
       (∀ f_d, D.HasFunDecl f f_d → ∀ σ : BC.Subst,
         (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α)) →
         ∀ c ∈ f_d.lifetimeConstraints,
@@ -981,15 +981,11 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               refine ⟨out, hrule, ?_, ?_, ?_⟩
               · cases out with
                 | outOfFuel => trivial
-                | abort =>
-                    rw [hOut]
-                    exact Set.mem_insert _ _
+                | abort => trivial
                 | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
               · cases out with
                 | outOfFuel => trivial
-                | abort =>
-                    rw [hOut]
-                    exact Set.mem_insert _ _
+                | abort => trivial
                 | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
               · cases out with
                 | outOfFuel => trivial
@@ -1094,7 +1090,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   hpost rfl
               have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbols η) ∈ Out := by
                 rw [hOut, himgfin]
-                exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
+                exact Set.mem_singleton _
               refine ⟨.state .unit Γ Ω_fin, hrule, ⟨hifin, η, η.injective, hmemOut⟩,
                 ⟨η, η.injective, fun s hs => (hηagree s hs).trans (hagree' s hs), hmemOut⟩,
                 ⟨?_, hvarsfin⟩⟩
@@ -1103,7 +1099,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
           | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
           | loopExit hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs
-          | switchSymbolic hs => cases hs
+          | switchSymbolic hs | assignAbort hs => cases hs
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he | free he
   | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
       cases he

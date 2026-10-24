@@ -199,12 +199,26 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       · rw [hS', State.rename_mk, Heap.rename_update, Block.rename_value]
         rfl
       · rw [Value.rename_ptr]
-  | boolNeg hrv hop hv hS' =>
-      refine EvalRv.boolNeg hrv ?_ (by rw [hv, Value.rename_lit]) (by rw [hS'])
+  | boolNot hrv hop hv hS' =>
+      refine EvalRv.boolNot hrv ?_ (by rw [hv, Value.rename_lit]) (by rw [hS'])
       have := EvalOp.rename σ hop
       rwa [Value.rename_lit] at this
-  | u32Add hrv hop₀ hop₁ hv hS' =>
-      refine EvalRv.u32Add hrv ?_ ?_ (by rw [hv, Value.rename_lit])
+  | binOpArith hrv hop₀ hop₁ hab hv hS' =>
+      refine EvalRv.binOpArith hrv ?_ ?_ hab (by rw [hv, Value.rename_lit])
+        (by rw [hS'])
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
+  | binOpCmp hrv hop₀ hop₁ hv hS' =>
+      refine EvalRv.binOpCmp hrv ?_ ?_ (by rw [hv, Value.rename_lit])
+        (by rw [hS'])
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
+  | binOpBoolCmp hrv hop₀ hop₁ hv hS' =>
+      refine EvalRv.binOpBoolCmp hrv ?_ ?_ (by rw [hv, Value.rename_lit])
         (by rw [hS'])
       · have := EvalOp.rename σ hop₀
         rwa [Value.rename_lit] at this
@@ -212,6 +226,16 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
         rwa [Value.rename_lit] at this
   | fnPtr hrv hdecl hαs hτs hv hS' =>
       exact EvalRv.fnPtr hrv hdecl hαs hτs (by rw [hv, Value.rename_fnPtr]) (by rw [hS'])
+
+theorem EvalRvAbort.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
+    {rv : BC.Rvalue} (h : EvalRvAbort D S rv) : EvalRvAbort D (S.rename σ) rv := by
+  cases h with
+  | binOpAbort hrv hop₀ hop₁ hab =>
+      refine EvalRvAbort.binOpAbort hrv ?_ ?_ hab
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
 
 /-! ## Frames -/
 
@@ -300,6 +324,8 @@ theorem EvalStmt.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       exact EvalStmt.assign hs (EvalRv.rename σ hrv) (Place.rename σ hplace)
         (ValuesCompatible.rename hcompat) (StateWrite.rename σ hwrite)
         (by rw [ho]; rfl)
+  | assignAbort hs hrv ho =>
+      exact EvalStmt.assignAbort hs (EvalRvAbort.rename σ hrv) (by rw [ho]; rfl)
   | @free S S' n s o p id_block τ π v hs hplace hlookup hnotin hS' ho =>
       subst hS'
       have hp := Place.rename σ hplace
@@ -386,6 +412,8 @@ theorem EvalBlock.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       exact EvalStmt.assign hs (EvalRv.rename σ hrv) (Place.rename σ hplace)
         (ValuesCompatible.rename hcompat) (StateWrite.rename σ hwrite)
         (by rw [ho]; rfl)
+  | assignAbort hs hrv ho =>
+      exact EvalStmt.assignAbort hs (EvalRvAbort.rename σ hrv) (by rw [ho]; rfl)
   | @free S S' n s o p id_block τ π v hs hplace hlookup hnotin hS' ho =>
       subst hS'
       have hp := Place.rename σ hplace

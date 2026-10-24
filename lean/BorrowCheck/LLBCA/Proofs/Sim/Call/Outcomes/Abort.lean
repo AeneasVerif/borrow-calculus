@@ -12,16 +12,14 @@ namespace BorrowCheck.LLBCA.Call
 theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
     (hwf : f_d.WellFormed D) (hbody : f_d.body = .abort :: b) :
     f_d.BorrowChecks D hwf := by
-  refine ⟨{.abort}, ?_, fun _ ho => Or.inl ho⟩
+  refine ⟨∅, ?_, fun _ ho => ho.elim⟩
   rw [hbody]
   refine .seq (cont := fun o => {o}) rfl Relation.ReflTransGen.refl
     (.abort rfl rfl) ?_ ?_ ?_
-  · intro o ho Γ_o Ω_o heq
-    have ho' : o = .abort := ho
-    rw [ho'] at heq
-    cases heq
-  · intro o ho hnot
-    rfl
+  · intro o ho
+    exact ho.elim
+  · intro o ho
+    exact ho.elim
   · ext o
     simp
 

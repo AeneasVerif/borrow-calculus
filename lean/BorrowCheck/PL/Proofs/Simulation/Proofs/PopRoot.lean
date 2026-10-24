@@ -6,9 +6,10 @@ public import BorrowCheck.PL.Proofs.Simulation.Proofs.VState
 
 namespace BorrowCheck.PL.Sim
 
-/-! # Dropping a literal pending root (`Rv-BoolNeg`, `Rv-U32Add`)
+/-! # Dropping a literal pending root (`Rv-BoolNot`, `Rv-BinOp-Arith`, `Rv-BinOp-Cmp`,
+`Rv-BinOp-BoolCmp`)
 
-The operands of the arithmetic rvalues evaluate to literals; the literal pending
+The operands of the scalar rvalues evaluate to literals; the literal pending
 root is dropped and the virtual state returns to the actual one. -/
 
 variable {D : BC.DeclCtx} {Ω : LLBC.Env}

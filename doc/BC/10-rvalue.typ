@@ -3,7 +3,6 @@
 
 The evaluation of rvalues uses the same judgement as operands: $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $tau$, $Omega'$)$.
 Note that operands are also rvalues: there is therefore no rule to state here.
-We only show an excerpt of the rules for unary and binary operations.
 
 *Definition (instantiated signature):* given a function $f$ with
 $#dlookup($cal(D)$, $f$) = f_d$ and $#dfield($f_d$, "inputs") = #ov($(x_k, tau_k)$)$,
@@ -109,21 +108,33 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         $#efnptr($f$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
     ) $),
     $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $!o p$, $sans("bool")$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Omega_1$) quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $sans("u32")$, $Omega_2$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Omega_2$)$,
+      name: [Rv-BinOp-Arith],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $tau_"int"$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $tau_"int"$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"arith" o p_2$, $tau_"int"$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $tau_"int"$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $tau_"int"$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"cmp" o p_2$, $sans("bool")$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $sans("bool")$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $sans("bool")$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"cmp" o p_2$, $sans("bool")$, $Omega_2$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$)$,
     ) $,
-    $... #text("(remaining unops, binops, etc.)")$
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>

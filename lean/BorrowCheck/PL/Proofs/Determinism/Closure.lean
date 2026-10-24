@@ -285,11 +285,19 @@ theorem EvalRv.closed {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue} {v : Value}
       · exact Heap.dom_subset_dom_update _ _ _
       · rw [Value.ids_ptr, Finset.singleton_subset_iff]
         exact Heap.mem_dom_update.mpr (Or.inl rfl)
-  | boolNeg hrv hop hv hS' =>
+  | boolNot hrv hop hv hS' =>
       subst hS'
       subst hv
       exact ⟨hS, Finset.Subset.refl _, by simp⟩
-  | u32Add hrv hop₀ hop₁ hv hS' =>
+  | binOpArith hrv hop₀ hop₁ hab hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | binOpCmp hrv hop₀ hop₁ hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | binOpBoolCmp hrv hop₀ hop₁ hv hS' =>
       subst hS'
       subst hv
       exact ⟨hS, Finset.Subset.refl _, by simp⟩
@@ -459,6 +467,9 @@ theorem EvalStmt.closed {D : BC.DeclCtx} {S : State} {n : Nat}
       obtain ⟨hclosed₁, hdom₁, hids⟩ := EvalRv.closed hclosed hrv
       obtain ⟨hclosed₂, hdom₂⟩ := StateWrite.closed hclosed₁ hids hwrite
       exact ⟨hclosed₂, by rw [hdom₂]; exact hdom₁⟩
+  | assignAbort hs hrv ho =>
+      subst ho
+      exact ClosedStep.of_notState (fun r S' => by simp)
   | free hs hplace hlookup hnotin hS' ho =>
       intro hclosed r S'' hEq
       rw [ho] at hEq
@@ -554,6 +565,9 @@ theorem EvalBlock.closed {D : BC.DeclCtx} {S : State} {n : Nat}
       obtain ⟨hclosed₁, hdom₁, hids⟩ := EvalRv.closed hclosed hrv
       obtain ⟨hclosed₂, hdom₂⟩ := StateWrite.closed hclosed₁ hids hwrite
       exact ⟨hclosed₂, by rw [hdom₂]; exact hdom₁⟩
+  | assignAbort hs hrv ho =>
+      subst ho
+      exact ClosedStep.of_notState (fun r S' => by simp)
   | free hs hplace hlookup hnotin hS' ho =>
       intro hclosed r S'' hEq
       rw [ho] at hEq

@@ -267,10 +267,7 @@ private theorem Literal.toBC_sizeOf_le (lv : Literal) :
       | false =>
           cases lit with
           | bool b => simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
-          | u32 n =>
-              simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
-              omega
-          | i32 n =>
+          | int τ_int n =>
               simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
               omega
       | true =>

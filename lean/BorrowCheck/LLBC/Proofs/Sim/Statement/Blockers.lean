@@ -47,10 +47,18 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | boolNeg hrv hop hscalar hv =>
+  | boolNot hrv hop hscalar hv =>
       subst hv
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
-  | u32Add hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+  | binOpArith hrv hop₁ hscalar₁ hop₂ hscalar₂ hab hv =>
+      subst hv
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | binOpCmp hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | binOpBoolCmp hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
       have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1

@@ -853,8 +853,7 @@ attribute [typst "avbot" [true, true] false] Value.bot
 attribute [typst "avfnptr" [true, true, true, true] false] Value.fnPtr
 attribute [typst "avite" [true, true, true, true, true] false] Value.ifThenElse
 attribute [typst "lvbool" [false] false] BorrowCheck.BC.Literal.Val.bool
-attribute [typst "lvu32" [false] false] BorrowCheck.BC.Literal.Val.u32
-attribute [typst "lvi32" [false] false] BorrowCheck.BC.Literal.Val.i32
+attribute [typst "lvint" [true, false] false] BorrowCheck.BC.Literal.Val.int
 
 end BorrowCheck.LLBCA
 

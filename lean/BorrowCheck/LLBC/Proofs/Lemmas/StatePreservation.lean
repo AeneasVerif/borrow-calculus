@@ -568,7 +568,7 @@ theorem EvalStmt.free_borrowWeight {D : BC.DeclCtx} {Ω Ω' : Env} {n : Nat}
       subst he
       rw [Env.borrowWeight_pushAnon]
       exact ⟨rfl, by omega⟩
-  | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs
+  | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | assignAbort hs
   | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs
   | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs
   | callBodyStop hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs =>

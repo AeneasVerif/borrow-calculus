@@ -375,12 +375,24 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       apply hbase.write hw hread
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hbase.read hread
-  | boolNeg hrv hop hview hv =>
+  | boolNot hrv hop hview hv =>
       subst hv
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop.borrowBound hbase)).2⟩
-  | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv =>
+  | binOpArith hrv hop₁ hview₁ hop₂ hview₂ hab hv =>
+      subst hv
+      obtain ⟨hvalue₁, henv₁⟩ := Env.borrowBound_consAnon_iff.mp (hop₁.borrowBound hbase)
+      refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
+      apply Env.borrowBound_consAnon_iff.mpr
+      exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
+  | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv =>
+      subst hv
+      obtain ⟨hvalue₁, henv₁⟩ := Env.borrowBound_consAnon_iff.mp (hop₁.borrowBound hbase)
+      refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
+      apply Env.borrowBound_consAnon_iff.mpr
+      exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
+  | binOpBoolCmp hrv hop₁ hview₁ hop₂ hview₂ hv =>
       subst hv
       obtain ⟨hvalue₁, henv₁⟩ := Env.borrowBound_consAnon_iff.mp (hop₁.borrowBound hbase)
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha

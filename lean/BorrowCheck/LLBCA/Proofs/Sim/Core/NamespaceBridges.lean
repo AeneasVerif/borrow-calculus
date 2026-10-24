@@ -20,7 +20,7 @@ theorem Outcome.SimWithSymbols.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     out.SimWithSymbols D Δ Out' := by
   cases out with
   | outOfFuel => trivial
-  | abort => exact hOut h
+  | abort => trivial
   | state r Γ' Ω' =>
       obtain ⟨hinv, σ', hinj, hmem⟩ := h
       exact ⟨hinv, σ', hinj, hOut hmem⟩

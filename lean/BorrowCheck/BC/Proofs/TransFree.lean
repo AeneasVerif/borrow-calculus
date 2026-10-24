@@ -4948,8 +4948,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           rename_i lit
           cases lit with
           | bool b => simp [Literal.Val.toType, Literal.Val.ty] at he
-          | u32 v => simp [Literal.Val.toType, Literal.Val.ty] at he
-          | i32 v => simp [Literal.Val.toType, Literal.Val.ty] at he
+          | int τ_int v => simp [Literal.Val.toType, Literal.Val.ty] at he
       | symbolicElim he₀ he =>
           cases he
           exact .symbolicLeft he₀ (.literalValue rfl he₁)

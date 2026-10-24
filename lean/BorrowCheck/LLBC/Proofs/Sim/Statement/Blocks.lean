@@ -45,7 +45,7 @@ theorem EvalStmt.return_outcome {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outco
     (h : EvalStmt D Ω n .return o) : o = .state .return Ω := by
   cases h with
   | «return» hs ho => exact ho
-  | abort hs | nop hs | «break» hs | «continue» hs | assign hs | free hs
+  | abort hs | nop hs | «break» hs | «continue» hs | assign hs | assignAbort hs | free hs
   | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs
   | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs
   | callBodyStop hs | callPtrOutOfFuel hs | callPtrBodyReturn hs

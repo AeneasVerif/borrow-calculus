@@ -11,8 +11,8 @@ public import BorrowCheck.BC.Substitution
 namespace BorrowCheck.LLBC
 
 inductive Outcome where
-  | abort : Outcome
   | outOfFuel : Outcome
+  | abort : Outcome
   | state : BC.Result → Env → Outcome
   deriving Inhabited
 
@@ -94,6 +94,12 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EnvWrite Ω₁ π v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
       o = .state .unit Ω' →
+      EvalStmt D Ω n s o
+  | assignAbort : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {rv : BC.Rvalue},
+      s = .assign p rv →
+      EvalRvAbort D Ω rv →
+      o = .abort →
       EvalStmt D Ω n s o
   | free : ∀ {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {v : Value} {id_box : BoxId} {π : Path} {τ_bot : BC.Value},
@@ -244,6 +250,7 @@ attribute [docRule "Return"] EvalStmt.return
 attribute [docRule "Break"] EvalStmt.break
 attribute [docRule "Continue"] EvalStmt.continue
 attribute [docRule "Assign"] EvalStmt.assign
+attribute [docRule "Assign-Abort"] EvalStmt.assignAbort
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback

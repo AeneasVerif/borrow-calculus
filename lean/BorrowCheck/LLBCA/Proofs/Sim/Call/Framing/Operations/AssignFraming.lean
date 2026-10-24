@@ -46,47 +46,48 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ [] Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
-      ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀))
+          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv)
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.assign p rv)) Out) :
-    ∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
+    (∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+      EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   let P := fun E : Env => FrameTransport Ω.outFrames E.outFrames ∧
     ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω_i.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i → P Ω_i →
-      ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
-        P (Env.consAnon v Ω') := by
+        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hP
-    obtain ⟨Ω', v, he, hi', hb, ht, hout, hv⟩ :=
-      hchooseRv hbc hsymrv hi hP.2
-    exact ⟨Ω', v, he, hi', hb, ht, hP.1.trans hout, hv⟩
+    rcases hchooseRv hbc hsymrv hi hP.2 with ⟨Ω', v, he, hi', hb, ht, hout, hv⟩ | habort
+    · exact Or.inl ⟨Ω', v, he, hi', hb, ht, hP.1.trans hout, hv⟩
+    · exact Or.inr habort
   have hfinish : ∀ {Ω_i Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω_i → P (Env.consAnon v Ω_i) →
       Place Γ Ω_i p .mut old π → EnvWrite Ω_i π v Ω' → P (Ω'.pushAnon old) := by
     intro Ω_i Ω' p v old π hi hP hp hw
     obtain ⟨hout, hv⟩ := assign_write_framed hi hP.2 hp hw
     exact ⟨hP.1.trans (.of_outFrames_eq hout), hv⟩
-  obtain ⟨Ω', he, hi, hm, hout, hv⟩ :=
-    assign_sim_realization_of_namespace hinj hchoose hfinish rfl hsym
+  rcases assign_sim_realization_of_namespace hinj hchoose hfinish rfl hsym
       hinv.core.wellFormedAndLive.declsWf
-      hinv Out hbc ⟨FrameTransport.refl _, hvars⟩
-  exact ⟨Ω', he, hi, hm, hout, hv⟩
+      hinv Out hbc ⟨FrameTransport.refl _, hvars⟩ with ⟨Ω', he, hi, hm, hout, hv⟩ | habort
+  · exact Or.inl ⟨Ω', he, hi, hm, hout, hv⟩
+  · exact Or.inr habort
 
 /-- Extend the input namespace only on finite required support, then realize
 all rvalue metadata using a permutation. The runtime remains unchanged. -/
@@ -103,14 +104,15 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.assign p rv)) Out) :
-    ∃ (η : Equiv.Perm SymbolId) (Ω' : Env),
+    (∃ (η : Equiv.Perm SymbolId) (Ω' : Env),
       (∀ s ∈ S, η s = ν s) ∧
       EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols η) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+      EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj (Ω.symbols ∪ S)
   have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
     Ω.toBCWithSymbols_congr_of_symbols (fun s hs => hη s (Finset.mem_union_left _ hs))
@@ -123,17 +125,19 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ [] Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
-      ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hv
     rw [rvalueWithSymbols_eq_self] at hbc
     exact rvalue_sim_framed_of_permutation η hf hcs hty hbc hsymrv hi hv
-  obtain ⟨Ω', he, hi, hm, hout, hv⟩ :=
-    assign_sim_framed_of_namespace η.injective hchoose hsym hinv hvars hbcη
-  exact ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hv⟩
+  rcases assign_sim_framed_of_namespace η.injective hchoose hsym hinv hvars hbcη with
+    ⟨Ω', he, hi, hm, hout, hv⟩ | habort
+  · exact Or.inl
+      ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hv⟩
+  · exact Or.inr habort
 
 theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
@@ -146,21 +150,22 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC (.assign p rv) Out) :
-    ∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
+    (∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+      EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω_i.toBCWithSymbols id) (rvalueWithSymbols id rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
-      ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' he hsymrv hi hv
     simp only [Env.toBCWithSymbols_id, rvalueWithSymbols_eq_self] at he
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
@@ -169,8 +174,9 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (statementWithSymbols id (.assign p rv)) Out := by
     simpa only [Env.toBCWithSymbols_id, statementWithSymbols,
       rvalueWithSymbols_eq_self] using hbc
-  obtain ⟨Ω', he, hi, hm, hout, hv⟩ :=
-    assign_sim_framed_of_namespace Function.injective_id hchoose hsym hinv hvars hbc₀
-  exact ⟨Ω', he, hi, hout, hv⟩
+  rcases assign_sim_framed_of_namespace Function.injective_id hchoose hsym hinv hvars hbc₀
+    with ⟨Ω', he, hi, hm, hout, hv⟩ | habort
+  · exact Or.inl ⟨Ω', he, hi, hout, hv⟩
+  · exact Or.inr habort
 
 end BorrowCheck.LLBCA.Call

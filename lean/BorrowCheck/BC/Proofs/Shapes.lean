@@ -147,8 +147,8 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       rename_i lit
       cases lit with
       | bool b => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
-      | u32 n => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
-      | i32 n => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
+      | int τ_int n =>
+          simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
   | tuple he0 he1 hlen _ ih =>
       subst he0
       subst he1

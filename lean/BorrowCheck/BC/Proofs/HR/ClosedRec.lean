@@ -280,14 +280,10 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
       exact m_sLiteralValue (Α := Α) (lit := .bool b) rfl rfl hws hws' hls hls'
-    | u32 n =>
+    | int τ_int n =>
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_sLiteralValue (Α := Α) (lit := .u32 n) rfl rfl hws hws' hls hls'
-    | i32 n =>
-      obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
-      simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_sLiteralValue (Α := Α) (lit := .i32 n) rfl rfl hws hws' hls hls'
+      exact m_sLiteralValue (Α := Α) (lit := .int τ_int n) rfl rfl hws hws' hls hls'
   case sMutBorrow =>
     intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc ihp ihc hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -582,14 +578,10 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
       exact m_literalValue (lit := .bool b) rfl rfl hws hws' hls hls'
-    | u32 n =>
+    | int τ_int n =>
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_literalValue (lit := .u32 n) rfl rfl hws hws' hls hls'
-    | i32 n =>
-      obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
-      simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_literalValue (lit := .i32 n) rfl rfl hws hws' hls hls'
+      exact m_literalValue (lit := .int τ_int n) rfl rfl hws hws' hls hls'
   case mutBorrow =>
     intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc ihp ihc hw hw' hcl₀ hcl₁
     subst he₀; subst he₁
@@ -916,14 +908,10 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
       exact m_fnLiteralValue (lit := .bool b) rfl rfl hws hws' hls hls'
-    | u32 n =>
+    | int τ_int n =>
       obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
       simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_fnLiteralValue (lit := .u32 n) rfl rfl hws hws' hls hls'
-    | i32 n =>
-      obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
-      simp only [Value.sanitize, Literal.Val.toType] at hws hws' hls hls' ⊢
-      exact m_fnLiteralValue (lit := .i32 n) rfl rfl hws hws' hls hls'
+      exact m_fnLiteralValue (lit := .int τ_int n) rfl rfl hws hws' hls hls'
   case fnMutBorrow =>
     intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc ihp ihc hw hw' hcl₀ hcl₁
     subst he₀; subst he₁

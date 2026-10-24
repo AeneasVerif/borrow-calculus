@@ -33,7 +33,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst ht
       rename_i actual
       cases actual with
-      | bool | u32 | i32 => cases hw
+      | bool | int => cases hw
   | mutBorrow hs ht hl hc hi ih
   | shrBorrow hs ht hl hi ih
   | resBorrow hs ht ha hb hp hc ih

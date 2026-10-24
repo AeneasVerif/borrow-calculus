@@ -15,13 +15,10 @@ $
     & #rcontinue($n$) && "continue the " n "-th enclosing loop" \
 $
 
-An *outcome* is either #oabort --- the program stopped, so there is no state left
-to speak of --- or a result paired with the lifetime context and the environment
+An *outcome* is a result paired with the lifetime context and the environment
 that were reached:
 $
-  o ::=& &"               "& "outcome" \
-    & #oabort && "the program aborted" \
-    & #ostate($r$, $Gamma$, $Omega$) && "control given back with " r \
+  o ::=& #ostate($r$, $Gamma$, $Omega$) &"               "& "outcome" \
 $
 
 We use $#kw("Out")$ to refer to a set of outcomes, and the two judgements
@@ -50,7 +47,7 @@ We give the rules for statement evaluation below.
       name: [Eval-Abort],
       $$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$, $#eabort$,
-        ${#oabort}$)$,
+        $emptyset$)$,
     ) $,
     $ #nrule(
       name: [Eval-Nop],
@@ -197,7 +194,7 @@ We give the rules for statement evaluation below.
         quad #jwrite($Omega_m$, $pi_"dest"$, $tau_"out"$, $Omega'$)$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
         $#ecall($p$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
-        ${#oabort, #ostate($#runit$, $Gamma$, $Omega'$)}$)$,
+        ${#ostate($#runit$, $Gamma$, $Omega'$)}$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -224,7 +221,7 @@ We give the rules for statement evaluation below.
         quad #jwrite($Omega_m$, $pi_"dest"$, $tau'_"out"$, $Omega'$)$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#ecallptr($p$, $o p_f$, $#ov($alpha_i$)$, $#ov($o p_k$)$)$,
-        ${#oabort, #ostate($#runit$, $Gamma$, $Omega'$)}$)$,
+        ${#ostate($#runit$, $Gamma$, $Omega'$)}$)$,
     ) $),
   ),
   caption: [Statement evaluation rules],
@@ -239,6 +236,8 @@ to force borrow-checking all branches, as rustc does: we can always fold a const
 with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
 (a previous version of this rule allow subptyping the type at $p$).]
 
+_Eval-Abort_ gives back no outcome.
+
 #link(<fig-statement-eval>)[_Eval-Assign_] proceeds in three steps:
 + Evaluate the rvalue $r v$, producing a type $tau_"rv"$ and an updated environment $Omega_1$.
 + Access the destination place $p$ for writing, obtaining its current type $tau_"dest"$ and environment path $pi_"dest"$. The type $tau_"dest"$ must be forgettable (a subtype of $bot$) and compatible with the rvalue type.
@@ -247,7 +246,6 @@ with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
 Calling a function requires satisfying the moveability, forgettability and lifetime constraints
 declared by the function declaration.
 Every supplied type argument must also be well formed.
-A call has two outcomes: the callee either aborts, or returns an output of the expected type.
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it
@@ -260,7 +258,6 @@ evaluating to #runit is not permitted.
 When transmitting #kw("break") or #kw("continue") to outer loops we decrease the counter $n$:
 
 $
-  #olift($#oabort$) &::= #oabort \
   #olift($#ostate($#rreturn$, $Gamma$, $Omega$)$)
     &::= #ostate($#rreturn$, $Gamma$, $Omega$) \
   #olift($#ostate($#rbreak($0$)$, $Gamma$, $Omega$)$)

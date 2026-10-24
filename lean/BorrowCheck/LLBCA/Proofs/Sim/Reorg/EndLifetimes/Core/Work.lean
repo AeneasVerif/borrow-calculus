@@ -95,8 +95,7 @@ private theorem literal_toBC_size_le (lv : Literal) : sizeOf lv.toBC ≤ sizeOf 
       | false =>
           cases lit with
           | bool b => simp [Literal.toBC, BC.Literal.Val.ty]
-          | u32 n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
-          | i32 n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
+          | int τ_int n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
 
 private theorem ToBC.sizeOf_le_transportWork
     {v : Value} {τ : BC.Value} (h : v.toBC = τ) :

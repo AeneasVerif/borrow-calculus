@@ -895,7 +895,7 @@ inductive Forgettable :
         (.mutLoan β (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
-      so this matches BC's `Forgettable-MutableBorrow-Endable` at the empty
+      so this matches BC's `Forgettable-MutableBorrow` at the empty
       lifetime. The obligation uses the stored current type `τ_c`, not a new
       conversion of the retained value. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}

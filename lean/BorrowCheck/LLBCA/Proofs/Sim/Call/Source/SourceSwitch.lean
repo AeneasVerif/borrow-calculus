@@ -204,7 +204,7 @@ theorem source_symbolicPlace
       cases lit with
       | bool c =>
           exact ⟨ι s, q, transparent, c, π_out, hback, hraw, .base hfind hlook hplace'⟩
-      | u32 n | i32 n =>
+      | int τ_int n =>
           simp [BC.Literal.Val.HasType, BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
 
 /-- A shared view `symbolic s ty` of a place is realized by a physical literal
@@ -341,7 +341,7 @@ theorem source_symbolicPlace_tagged
       cases lit with
       | bool c =>
           exact ⟨ι s, vis, transparent, c, π_out, hback, hraw, .base hfind hlook hplace'⟩
-      | u32 n | i32 n =>
+      | int τ_int n =>
           simp [BC.Literal.Val.HasType, BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
 
 theorem source_symbolicPlace_layout

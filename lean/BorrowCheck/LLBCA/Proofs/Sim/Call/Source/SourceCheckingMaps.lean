@@ -306,18 +306,10 @@ theorem SourceResult.recheck
         (imported.image ν₀) ∅ Out o} out := by
     cases out with
     | outOfFuel => trivial
-    | abort =>
-        obtain ⟨o_s, hm, hr, hw⟩ := hn
-        cases o_s with
-        | abort =>
-            refine ⟨.abort, hm, trivial, ?_⟩
-            intro r Ξ Ω he
-            cases he
-        | state r Ξ Ω => cases hr
+    | abort => trivial
     | state r Ξ E' =>
         obtain ⟨μ, hμ, ha, o_s, hm, hr, hw⟩ := hn
         cases o_s with
-        | abort => cases hr
         | state r_s Ξ_s Ω_s =>
             obtain ⟨hr, hΞ, hΩ⟩ := hr
             subst r_s
@@ -364,7 +356,7 @@ theorem SourceResult.recheck
   refine ⟨ρ', hρ', ?_, hresult, hf⟩
   cases out with
     | outOfFuel => trivial
-    | abort => exact hresult
+    | abort => trivial
     | state r Ξ E' =>
         obtain ⟨μ, hm, ha, ho⟩ := hresult
         exact ⟨hi.1, μ, hm, ho⟩
@@ -393,19 +385,8 @@ theorem SourceResult.of_checkingFamily
     obtain ⟨q, hq, hactual, hqgood⟩ := ho
     obtain ⟨p, hp, hsource, hpgood, hqw⟩ := hC q hq
     cases p with
-    | abort =>
-        cases q with
-        | state => cases hsource
-        | abort =>
-            cases o with
-            | state => cases hactual
-            | abort =>
-                refine ⟨.abort, hp, trivial, ?_⟩
-                intro r Ξ Ω he
-                cases he
     | state r Ξ Ω =>
         cases q with
-        | abort => cases hsource
         | state rq Ξq Ωq =>
             obtain ⟨hr, hΞ, hΩ⟩ := hsource
             subst rq
@@ -418,7 +399,6 @@ theorem SourceResult.of_checkingFamily
               (env_wellFormed_substSymbols ρ (env_wellFormed_substSymbols ρ₀ hw))
             rw [BC.Env.substSymbols_comp] at hrel
             cases o with
-            | abort => cases hactual
             | state ra Ξa Ωa =>
                 obtain ⟨hra, hΞa, hΩa⟩ := hactual
                 refine ⟨.state r Ξ Ω, hp, ⟨hra, hΞa, hΩa.trans hrel⟩, ?_⟩
@@ -436,7 +416,7 @@ theorem SourceResult.of_checkingFamily
   refine ⟨ρ ∘ ρ₀, hcomp, outcome_sim_mono hi hfamily, ?_, hf⟩
   cases out with
   | outOfFuel => trivial
-  | abort => exact hfamily _ hn
+  | abort => trivial
   | state r Ξ E' =>
       obtain ⟨μ, hm, ha, ho⟩ := hn
       exact ⟨μ, hm, ha, hfamily _ ho⟩
@@ -462,7 +442,6 @@ theorem SourceResult.sequence_exit
       intro Ξ Ω he
       subst p
       cases o with
-      | abort => cases hr
       | state r Ξa Ωa =>
           obtain ⟨hr, hΞ, hΩ⟩ := hr
           subst r
@@ -473,7 +452,7 @@ theorem SourceResult.sequence_exit
   refine ⟨ρ, hρ, ?_, ?_, hf⟩
   · cases out with
     | outOfFuel => trivial
-    | abort => exact hmap .abort (by intros; intro he; cases he) hi
+    | abort => trivial
     | state r Ξ E' =>
         obtain ⟨hinv, μ, hm, ho⟩ := hi
         refine ⟨hinv, μ, hm, hmap _ ?_ ho⟩
@@ -482,7 +461,7 @@ theorem SourceResult.sequence_exit
         exact hn ⟨Ξ, E', rfl⟩
   · cases out with
     | outOfFuel => trivial
-    | abort => exact hmap .abort (by intros; intro he; cases he) hns
+    | abort => trivial
     | state r Ξ E' =>
         obtain ⟨μ, hm, ha, ho⟩ := hns
         refine ⟨μ, hm, ha, hmap _ ?_ ho⟩

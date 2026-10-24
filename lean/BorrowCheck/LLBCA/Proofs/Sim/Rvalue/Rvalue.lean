@@ -181,7 +181,7 @@ private theorem simInvariant_cons_opaque_lit {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType,
         BC.Value.lit.injEq] at ht
       cases lv with
-      | bool | u32 | i32 => simp [BC.Literal.Val.ty] at ht
+      | bool | int => simp [BC.Literal.Val.ty] at ht
   | move ho | copy ho | tuple ho | cons ho => cases ho
 
 private theorem literal_bool_of_type {lv : Literal}
@@ -194,19 +194,41 @@ private theorem literal_bool_of_type {lv : Literal}
       | false =>
           cases raw with
           | bool b => exact ⟨b, rfl⟩
-          | u32 | i32 => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
+          | int => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
 
-private theorem literal_u32_of_type {lv : Literal}
-    (h : lv.toType = BC.Value.lit .u32) :
-    ∃ n, lv = ⟨false, .u32 n⟩ := by
+private theorem literal_int_of_type {lv : Literal} {τ_int : BC.IntTy}
+    (h : lv.toType = BC.Value.lit (.int τ_int)) :
+    ∃ n, lv = ⟨false, .int τ_int n⟩ := by
   cases lv with
   | mk transparent raw =>
       cases transparent with
       | true => simp [Literal.toType, Literal.toBC] at h
       | false =>
           cases raw with
-          | u32 n => exact ⟨n, rfl⟩
-          | bool | i32 => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
+          | int τ_int' n =>
+              simp only [Literal.toType, Literal.toBC, BC.Literal.Val.ty, BC.Value.lit.injEq,
+                BC.Literal.Ty.int.injEq] at h
+              subst h
+              exact ⟨n, rfl⟩
+          | bool => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
+
+/-- The result of an arithmetic operation is an opaque literal of the
+    operands' integer type. -/
+theorem Value.toBCWithSymbols_lit_arith {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy}
+    {n m : BitVec τ_int.width} (ν : SymbolId → SymbolId) :
+    (Value.lit none ⟨false, BC.Literal.arith «⊙_arith» τ_int n m⟩).toBCWithSymbols ν =
+      .lit (.int τ_int) := by
+  cases «⊙_arith» with
+  | add => simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.arith, BC.Value.substSymbols]
+  | sub => simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.arith, BC.Value.substSymbols]
+  | mul => simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.arith, BC.Value.substSymbols]
+  | div => simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.arith, BC.Value.substSymbols]
+  | rem => simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.arith, BC.Value.substSymbols]
 
 theorem rvOp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
@@ -215,7 +237,7 @@ theorem rvOp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   obtain ⟨Ω', v, he, hinv, hΩ, hto⟩ := h
   exact ⟨Ω', v, EvalRv.op rfl he, hinv, hΩ, hto⟩
 
-theorem rvBoolNeg_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
+theorem rvBoolNot_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {Ω_r' : BC.Env}
     {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -230,36 +252,38 @@ theorem rvBoolNeg_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o :
     hinv'.head_lit_inv hraw
   subst hv
   obtain ⟨b, rfl⟩ := literal_bool_of_type hty
-  exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he hraw rfl,
+  exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, EvalRv.boolNot rfl he hraw rfl,
     simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv'), hΩ,
     by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Literal.Val.ty, BC.Value.substSymbols]⟩
 
-theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
+theorem rvBoolNot_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o (.lit .bool) Ω_r') :
     RvSim D Δ Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
   simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
-    rvBoolNeg_sim_of_namespace Function.injective_id hinv
+    rvBoolNot_sim_of_namespace Function.injective_id hinv
       (by simpa only [Env.toBCWithSymbols_id] using ho)
 
-theorem rvU32Add_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
+theorem rvBinOpArith_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_arith» : BC.ArithOp}
+    {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
     {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o₁ (.lit .u32) Ω_r₁)
-    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
-    ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp .add o₁ o₂) v Ω' ∧
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit (.int τ_int)) Ω_r') :
+    (∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.arith «⊙_arith») o₁ o₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
-      v.toBCWithSymbols ν = .lit .u32 := by
+      v.toBCWithSymbols ν = .lit (.int τ_int)) ∨
+      EvalRvAbort D Δ Γ Ω (.binOp (.arith «⊙_arith») o₁ o₂) := by
   obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
     operand_sim_of_namespace hinj ho₁ hinv
   have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj hto₁
   obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
     hinv₁.head_lit_inv hraw₁
   subst hv₁
-  obtain ⟨n, rfl⟩ := literal_u32_of_type hty₁
+  obtain ⟨n, rfl⟩ := literal_int_of_type hty₁
   have hinv₁' := simInvariant_tail_lit hinv₁
   rw [← hΩ₁] at ho₂
   obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
@@ -268,21 +292,108 @@ theorem rvU32Add_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
     hinv₂.head_lit_inv hraw₂
   subst hv₂
-  obtain ⟨m, rfl⟩ := literal_u32_of_type hty₂
-  exact ⟨Ω₂, .lit none ⟨false, .u32 (n + m)⟩,
-    EvalRv.u32Add rfl he₁ hraw₁ he₂ hraw₂ rfl,
+  obtain ⟨m, rfl⟩ := literal_int_of_type hty₂
+  by_cases hab : BC.Literal.arithAbort «⊙_arith» τ_int n m
+  · exact Or.inr (EvalRvAbort.binOpAbort rfl he₁ hraw₁ he₂ hraw₂ hab)
+  · refine Or.inl ⟨Ω₂, .lit none ⟨false, BC.Literal.arith «⊙_arith» τ_int n m⟩,
+      EvalRv.binOpArith rfl he₁ hraw₁ he₂ hraw₂ hab rfl,
+      simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂, ?_⟩
+    exact Value.toBCWithSymbols_lit_arith ν
+
+theorem rvBinOpArith_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_arith» : BC.ArithOp}
+    {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit (.int τ_int)) Ω_r') :
+    RvSim D Δ Γ Ω (.binOp (.arith «⊙_arith») o₁ o₂) (.lit (.int τ_int)) Ω_r' ∨
+      EvalRvAbort D Δ Γ Ω (.binOp (.arith «⊙_arith») o₁ o₂) := by
+  simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+    rvBinOpArith_sim_of_namespace Function.injective_id hinv
+      (by simpa only [Env.toBCWithSymbols_id] using ho₁) ho₂
+
+theorem rvBinOpCmp_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp}
+    {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit (.int τ_int)) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.cmp «⊙_cmp») o₁ o₂) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      v.toBCWithSymbols ν = .lit .bool := by
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
+    operand_sim_of_namespace hinj ho₁ hinv
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj hto₁
+  obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
+    hinv₁.head_lit_inv hraw₁
+  subst hv₁
+  obtain ⟨n, rfl⟩ := literal_int_of_type hty₁
+  have hinv₁' := simInvariant_tail_lit hinv₁
+  rw [← hΩ₁] at ho₂
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
+    operand_sim_of_namespace hinj ho₂ hinv₁'
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj hto₂
+  obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
+    hinv₂.head_lit_inv hraw₂
+  subst hv₂
+  obtain ⟨m, rfl⟩ := literal_int_of_type hty₂
+  exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmp «⊙_cmp» τ_int n m⟩,
+    EvalRv.binOpCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,
     simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
     by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
-      BC.Literal.Val.ty, BC.Value.substSymbols]⟩
+      BC.Literal.Val.ty, BC.Literal.cmp, BC.Value.substSymbols]⟩
 
-theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
+theorem rvBinOpCmp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp}
+    {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit .u32) Ω_r₁)
-    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
-    RvSim D Δ Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
+    (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit (.int τ_int)) Ω_r') :
+    RvSim D Δ Γ Ω (.binOp (.cmp «⊙_cmp») o₁ o₂) (.lit .bool) Ω_r' := by
   simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
-    rvU32Add_sim_of_namespace Function.injective_id hinv
+    rvBinOpCmp_sim_of_namespace Function.injective_id hinv
+      (by simpa only [Env.toBCWithSymbols_id] using ho₁) ho₂
+
+theorem rvBinOpBoolCmp_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp} {Ω_r₁ Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o₁ (.lit .bool) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .bool) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.cmp «⊙_cmp») o₁ o₂) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      v.toBCWithSymbols ν = .lit .bool := by
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
+    operand_sim_of_namespace hinj ho₁ hinv
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj hto₁
+  obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
+    hinv₁.head_lit_inv hraw₁
+  subst hv₁
+  obtain ⟨n, rfl⟩ := literal_bool_of_type hty₁
+  have hinv₁' := simInvariant_tail_lit hinv₁
+  rw [← hΩ₁] at ho₂
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
+    operand_sim_of_namespace hinj ho₂ hinv₁'
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj hto₂
+  obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
+    hinv₂.head_lit_inv hraw₂
+  subst hv₂
+  obtain ⟨m, rfl⟩ := literal_bool_of_type hty₂
+  exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» n m⟩,
+    EvalRv.binOpBoolCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,
+    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
+    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.cmpBool, BC.Value.substSymbols]⟩
+
+theorem rvBinOpBoolCmp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp} {Ω_r₁ Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit .bool) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .bool) Ω_r') :
+    RvSim D Δ Γ Ω (.binOp (.cmp «⊙_cmp») o₁ o₂) (.lit .bool) Ω_r' := by
+  simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+    rvBinOpBoolCmp_sim_of_namespace Function.injective_id hinv
       (by simpa only [Env.toBCWithSymbols_id] using ho₁) ho₂
 
 theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
@@ -1426,38 +1537,56 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (η : Equiv.Perm SymbolId)
     (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) rv τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsym : RvalueFnArgsSymbolFree rv) :
-    ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ := by
+    (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ) ∨
+      EvalRvAbort D Δ Γ Ω rv := by
   cases hbc with
   | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+      refine Or.inl ?_
       subst hrv; subst hτ
       exact rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
   | op hrv ho =>
+      refine Or.inl ?_
       subst hrv
       obtain ⟨Ω', v, he, hi, hb, ht⟩ := operand_sim_of_namespace η.injective ho hinv
       exact ⟨Ω', v, .op rfl he, hi, hb, ht⟩
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
+      refine Or.inl ?_
       subst hrv; subst hτ
       exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+      refine Or.inl ?_
       subst hrv; subst hτ
       exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
-  | boolNeg hrv ho hτ =>
+  | boolNot hrv ho hτ =>
+      refine Or.inl ?_
       subst hrv; subst hτ
-      exact rvBoolNeg_sim_of_namespace η.injective hinv ho
-  | u32Add hrv ho₁ ho₂ hτ =>
+      exact rvBoolNot_sim_of_namespace η.injective hinv ho
+  | binOpArith hrv ho₁ ho₂ hτ =>
       subst hrv; subst hτ
-      exact rvU32Add_sim_of_namespace η.injective hinv ho₁ ho₂
+      exact rvBinOpArith_sim_of_namespace η.injective hinv ho₁ ho₂
+  | binOpCmp hrv ho₁ ho₂ hτ =>
+      refine Or.inl ?_
+      subst hrv; subst hτ
+      exact rvBinOpCmp_sim_of_namespace η.injective hinv ho₁ ho₂
+  | binOpBoolCmp hrv ho₁ ho₂ hτ =>
+      refine Or.inl ?_
+      subst hrv; subst hτ
+      exact rvBinOpBoolCmp_sim_of_namespace η.injective hinv ho₁ ho₂
   | new hrv ho hτ =>
+      refine Or.inl ?_
       subst hrv; subst hτ
       exact rvNew_sim_of_namespace η.injective hinv ho
   | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget _ hτ hΩ =>
+      refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
       have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
       exact rvFnPtr_sim_of_namespace η hinv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw
@@ -1471,47 +1600,66 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hD : D.WellFormed) (hsym : RvalueFnArgsSymbolFree rv) :
-    RvSim D Δ Γ Ω rv τ Ω_r' := by
+    RvSim D Δ Γ Ω rv τ Ω_r' ∨ EvalRvAbort D Δ Γ Ω rv := by
   cases hbc with
   | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       exact rvResBorrow_sim hinv hacc hα hβ hab hpc hpf halp half hwr
   | op hrv ho =>
+      refine Or.inl ?_
       subst hrv
       exact rvOp_sim (operand_sim ho hinv)
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       exact rvMutBorrow_sim hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       exact rvShrBorrowFresh_sim hinv hacc hβ hαβ
         hss hal_c hwr hD
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
       exact rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ
       exact rvShrBorrowLoan_sim hinv hacc hβ hαβ hproj hss hal_c
-  | boolNeg hrv ho hτ =>
+  | boolNot hrv ho hτ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
-      exact rvBoolNeg_sim hinv ho
-  | u32Add hrv ho₁ ho₂ hτ =>
+      exact rvBoolNot_sim hinv ho
+  | binOpArith hrv ho₁ ho₂ hτ =>
       subst hrv
       subst hτ
-      exact rvU32Add_sim hinv ho₁ ho₂
+      exact rvBinOpArith_sim hinv ho₁ ho₂
+  | binOpCmp hrv ho₁ ho₂ hτ =>
+      refine Or.inl ?_
+      subst hrv
+      subst hτ
+      exact rvBinOpCmp_sim hinv ho₁ ho₂
+  | binOpBoolCmp hrv ho₁ ho₂ hτ =>
+      refine Or.inl ?_
+      subst hrv
+      subst hτ
+      exact rvBinOpBoolCmp_sim hinv ho₁ ho₂
   | new hrv ho hτ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       exact rvNew_sim hinv ho
   | fnPtr hrv hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget _ hτ hΩ =>
+      refine Or.inl ?_
       subst hrv
       subst hτ
       subst hΩ

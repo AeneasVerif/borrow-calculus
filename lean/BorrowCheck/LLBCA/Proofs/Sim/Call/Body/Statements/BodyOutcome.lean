@@ -9,13 +9,11 @@ public import BorrowCheck.BC.Proofs.PartialMap
 namespace BorrowCheck.LLBCA.Call
 
 def substOutcome (Γ : BC.LftCtx) (σ : BC.Subst) : BC.Outcome → BC.Outcome
-  | .abort => .abort
   | .state r Ξ Ω => .state r (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
 
 theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
     (o.lift).map (substOutcome Γ σ) = (substOutcome Γ σ o).lift := by
   cases o with
-  | abort => rfl
   | state r Ξ Ω =>
       cases r with
       | unit => rfl
@@ -28,7 +26,6 @@ theorem substOutcome_state {Γ Ξ' : BC.LftCtx} {σ : BC.Subst}
     (h : substOutcome Γ σ o = .state r Ξ' Ω') :
     ∃ Ξ Ω, o = .state r Ξ Ω ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧ Ω' = substEnv σ Ω := by
   cases o with
-  | abort => cases h
   | state r₀ Ξ Ω =>
       simp only [substOutcome, BC.Outcome.state.injEq] at h
       exact ⟨Ξ, Ω, congrArg (fun r => BC.Outcome.state r Ξ Ω) h.1, h.2.1.symm, h.2.2.symm⟩

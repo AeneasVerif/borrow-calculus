@@ -76,6 +76,10 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       rename_i hs hrv hplace hforget hover hcompat hwrite hΩ' ho _ _ _
       exact .assign hs hrv hplace hforget hover hcompat hwrite hΩ' ho
+  case assignAbort =>
+      intros
+      rename_i hs hrv ho _ _ _
+      exact .assignAbort hs hrv ho
   case free =>
       intros
       rename_i hs hplace hforget hcompat hover hwrite hΩ' ho _ _ _
@@ -209,6 +213,7 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case «break» => intros; trivial
   case «continue» => intros; trivial
   case assign => intros; trivial
+  case assignAbort => intros; trivial
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial

@@ -358,11 +358,11 @@ theorem callee_sourceTransport
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.call p g βs υs ops) Out →
-      ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
+      ∃ Ω', Out = {.state .unit Ξ Ω'} ∧
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
           (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
             (ops.map (BC.Operand.subst σ)))
-          {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+          {.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
         ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω p g βs υs ops Out hs hwΩ he
     apply evalCall_subst hD (hm Ξ hs)
@@ -381,11 +381,11 @@ theorem callee_sourceTransport
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p o βs ops) Out →
-      ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
+      ∃ Ω', Out = {.state .unit Ξ Ω'} ∧
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
           (.callPtr p (o.subst σ) (βs.map σ.applyLft)
             (ops.map (BC.Operand.subst σ)))
-          {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+          {.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
         ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω p o βs ops Out hs hwΩ he
     apply evalCallPtr_subst hD (hm Ξ hs)
@@ -512,26 +512,26 @@ theorem callee_sourceTransport
         {E E' p f αs τs ops}
         (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.call p f αs τs ops)
-          {.abort, .state .unit Ξ₀ E'}) :
+          {.state .unit Ξ₀ E'}) :
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
           (.call p f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
             (ops.map (BC.Operand.subst σ)))
-          {.abort, .state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
+          {.state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
       obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcall Ξ₀ E p f αs τs ops _ hs₀ hwE hE
-      have heq : E' = E'' := abort_state_pair_env_eq hOutE
+      have heq : E' = E'' := state_singleton_env_eq hOutE
       subst E''
       exact htarget
     have hrawCallPtr (Ξ₀ : BC.LftCtx) (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
         {E E' p o βs ops}
         (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.callPtr p o βs ops)
-          {.abort, .state .unit Ξ₀ E'}) :
+          {.state .unit Ξ₀ E'}) :
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
           (.callPtr p (o.subst σ) (βs.map σ.applyLft)
             (ops.map (BC.Operand.subst σ)))
-          {.abort, .state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
+          {.state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
       obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcallPtr Ξ₀ E p o βs ops _ hs₀ hwE hE
-      have heq : E' = E'' := abort_state_pair_env_eq hOutE
+      have heq : E' = E'' := state_singleton_env_eq hOutE
       subst E''
       exact htarget
     have hreorgMapped (Ξ₀ Ξ₁ : BC.LftCtx) (E E' : BC.Env)
@@ -578,7 +578,6 @@ theorem callee_sourceTransport
       obtain ⟨o_s, hm, hrel, hsource, hwactual⟩ := hCr o ho
       refine ⟨o_s, hm, ?_⟩
       cases o_s with
-      | abort => exact hrel
       | state r Ξ' E =>
           simpa only [mappedCheckingOutcome, outcomeWithSymbols, id_eq] using hrel
     · simpa only [hfixS] using htarget
@@ -586,7 +585,6 @@ theorem callee_sourceTransport
       obtain ⟨o_s, hm, hrel, hsource, hwactual⟩ := hCa o ho
       refine ⟨o_s, hm, ?_, ?_⟩
       · cases o_s with
-        | abort => exact hrel
         | state r Ξ' E => exact hrel
       · intro r Ξ' E heq
         obtain ⟨hs', hwE⟩ := hsource r Ξ' E heq

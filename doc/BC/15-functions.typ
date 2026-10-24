@@ -127,7 +127,7 @@ Formally, we evaluate the body of the function using the following contexts:
 - the type-variable context is $#dtyvarctx($f_d$)$, the type-variable context of
   $f_d$ defined above;
 - the lifetime context is
-  $Gamma(f_d) ::= {#kw("live") = #dfield($f_d$, "lifetimes"), thin
+  $#dlftctx($f_d$) ::= {#kw("live") = #dfield($f_d$, "lifetimes"), thin
     #kw("frozen") = #dfield($f_d$, "lifetimes"), thin
     #kw("constraints") = #dfield($f_d$, "lifetimeConstraints")}$.
   All the signature lifetimes are frozen: they must outlive the function body
@@ -140,26 +140,25 @@ $
     #ov($x_#kw("arg") |-> tau_#kw("arg")$),
     #xout |-> bot(#dfield($f_d$, "output"))
 $
-  The variables are pushed in declaration order, so the environment lists them in
-  reverse: the last declared local is the first binding.
+  The variables are pushed in the order in which they are declared, so the environment
+  lists them in reverse: the last declared local is the first binding.
 
 $#jborrowchecks($cal(D)$, $f_d$)$ then holds when
 there exists an outcome set $#kw("Out")$ such that
 $
-  #jevalblock($cal(D)$, $#dtyvarctx($f_d$)$, $Gamma(f_d)$, $Omega(f_d)$,
+  #jevalblock($cal(D)$, $#dtyvarctx($f_d$)$, $#dlftctx($f_d$)$, $Omega(f_d)$,
     $#dfield($f_d$, "body")$, $#kw("Out")$)
 $
-and every outcome of $#kw("Out")$ is either an aborts or a return with the proper state:
+and every outcome of $#kw("Out")$ is a return with the proper state:
 $
   forall o in #kw("Out"), quad
-  & o = #oabort or \
-  & (exists Gamma' Omega', o = #ostate($#rreturn$, $Gamma'$, $Omega'$) and \
+  & exists Gamma' Omega', o = #ostate($#rreturn$, $Gamma'$, $Omega'$) and \
   & quad (forall (x, tau) in #dfield($f_d$, "inputs") #pconcat
       #dfield($f_d$, "locals"), thin exists tau', Omega'[x] = bot(tau')) and \
   & quad (exists tau_"out", Omega'[#xout] = tau_"out" and
       #jsubtype($cal(D)$, $#dtyvarctx($f_d$)$, $Gamma'$, $emptyset$,
         $tau_"out"$, $#dfield($f_d$, "output")$)) and \
-  & quad #jlftctxle($Gamma'$, $Gamma_(f_d)$))
+  & quad #jlftctxle($Gamma'$, $#dlftctx($f_d$)$)
 $
 
 The three conditions on a returning outcome are, in order: every input and every

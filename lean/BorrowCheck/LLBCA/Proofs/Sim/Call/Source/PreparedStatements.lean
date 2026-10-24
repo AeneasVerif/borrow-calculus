@@ -911,16 +911,9 @@ theorem substFunDecl_substSymbols_layout
   exact BC.Value.substDecl_substSymbols_layoutEquivalent ρ hok hw'.toL (hw'.closed _) hs
 
 
-theorem abort_state_pair_env_eq {r : BC.Result} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
-    (h : ({BC.Outcome.abort, .state r Γ Ω} : Set BC.Outcome) =
-      {.abort, .state r Γ Ω'}) : Ω = Ω' := by
-  have hm : BC.Outcome.state r Γ Ω ∈
-      ({BC.Outcome.abort, .state r Γ Ω'} : Set BC.Outcome) := by
-    rw [← h]
-    exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
-  rcases Set.mem_insert_iff.mp hm with he | he
-  · cases he
-  · exact (BC.Outcome.state.inj (Set.mem_singleton_iff.mp he)).2.2
+theorem state_singleton_env_eq {r : BC.Result} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
+    (h : ({.state r Γ Ω} : Set BC.Outcome) = {.state r Γ Ω'}) : Ω = Ω' :=
+  (BC.Outcome.state.inj (Set.singleton_injective h)).2.2
 
 
 end BorrowCheck.LLBCA.Call

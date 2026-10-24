@@ -13,18 +13,59 @@ end
 
 namespace BorrowCheck.BC
 
-/-- A concrete literal value. -/
+/-- Integer types `τ_int`. -/
+inductive IntTy where
+  | u8 : IntTy
+  | u16 : IntTy
+  | u32 : IntTy
+  | u64 : IntTy
+  | u128 : IntTy
+  | i8 : IntTy
+  | i16 : IntTy
+  | i32 : IntTy
+  | i64 : IntTy
+  | i128 : IntTy
+  deriving DecidableEq, Inhabited
+
+/-- `width(τ_int)`: the bit width of an integer type. -/
+@[typst "pwidth" [true] false]
+def IntTy.width : IntTy → Nat
+  | .u8 => 8
+  | .i8 => 8
+  | .u16 => 16
+  | .i16 => 16
+  | .u32 => 32
+  | .i32 => 32
+  | .u64 => 64
+  | .i64 => 64
+  | .u128 => 128
+  | .i128 => 128
+
+/-- `signed(τ_int)`: whether an integer type is signed. -/
+@[typst "psigned" [true] false]
+def IntTy.signed : IntTy → Bool
+  | .u8 => false
+  | .u16 => false
+  | .u32 => false
+  | .u64 => false
+  | .u128 => false
+  | .i8 => true
+  | .i16 => true
+  | .i32 => true
+  | .i64 => true
+  | .i128 => true
+
+/-- A concrete literal value: a boolean, or an integer literal `n : τ_int` with
+    `n ∈ BitVec(width(τ_int))`. -/
 inductive Literal.Val where
   | bool : Bool → Literal.Val
-  | u32 : UInt32 → Literal.Val
-  | i32 : Int32 → Literal.Val
+  | int : (τ_int : IntTy) → BitVec τ_int.width → Literal.Val
   deriving DecidableEq, Inhabited
 
 /-- Scalar literal types and singleton literal types. -/
 inductive Literal.Ty where
   | bool : Literal.Ty
-  | u32 : Literal.Ty
-  | i32 : Literal.Ty
+  | int : IntTy → Literal.Ty
   | val : Literal.Val → Literal.Ty
   deriving DecidableEq, Inhabited
 
@@ -37,8 +78,7 @@ structure SymbolId where
 @[typst "vtype" [true] false]
 def Literal.Val.ty : Literal.Val → Literal.Ty
   | .bool _ => .bool
-  | .u32 _ => .u32
-  | .i32 _ => .i32
+  | .int τ_int _ => .int τ_int
 
 /-- BC values/types -/
 inductive Value where
@@ -84,7 +124,9 @@ def Literal.Val.HasType (lit : Literal.Val) (τ : Value) : Prop :=
     unconstrained outcome set, and LLBC^α could not follow. -/
 @[typst "pislit" [true] false]
 def Value.IsLitType : Value → Prop
-  | .lit _ => True
+  | .lit .bool => True
+  | .lit (.int _) => True
+  | .lit (.val _) => True
   | _ => False
 
 /-- Lifetimes occurring in a BC type, ignoring bottom and constructor layout annotations. -/
@@ -578,8 +620,17 @@ attribute [typst "tfnptr" [true, true, true, false]] Value.fnPtr
 attribute [typst "tsymb" [true, true] false] Value.symbolic
 attribute [typst "tite" [true, true, true] false] Value.ifThenElse
 attribute [typst "tbool"] Literal.Ty.bool
-attribute [typst "tu32"] Literal.Ty.u32
-attribute [typst "ti32"] Literal.Ty.i32
+attribute [typst "tlit" [true] false] Literal.Ty.int
+attribute [typst "tu8"] IntTy.u8
+attribute [typst "tu16"] IntTy.u16
+attribute [typst "tu32"] IntTy.u32
+attribute [typst "tu64"] IntTy.u64
+attribute [typst "tu128"] IntTy.u128
+attribute [typst "ti8"] IntTy.i8
+attribute [typst "ti16"] IntTy.i16
+attribute [typst "ti32"] IntTy.i32
+attribute [typst "ti64"] IntTy.i64
+attribute [typst "ti128"] IntTy.i128
 attribute [typst "tlit" [true] false] Literal.Ty.val
 
 end BorrowCheck.BC

@@ -22,22 +22,22 @@ def wrapperVar : String := "x"
 def wrapperBlock : PL.BlockId := ⟨0⟩
 
 /-- The initial content of `wrapperBlock`. -/
-def wrapperBlockValue : PL.Block := .value (.bot (.lit .u32))
+def wrapperBlockValue : PL.Block := .value (.bot (.lit (.int .u32)))
 
 /-- `x := f(v_u32)`. -/
 def wrapperStmt (f : String) (v_u32 : UInt32) : BC.Statement :=
-  .call ⟨wrapperVar, []⟩ f [] [] [.lit (.u32 v_u32)]
+  .call ⟨wrapperVar, []⟩ f [] [] [.lit (.int .u32 v_u32.toBitVec)]
 
 /-- The BC wrapper environment `x ↦ ⊥(u32)`. -/
-def wrapperBCEnv : BC.Env := ⟨[(wrapperVar, .bot (.lit .u32))]⟩
+def wrapperBCEnv : BC.Env := ⟨[(wrapperVar, .bot (.lit (.int .u32)))]⟩
 
 /-- The LLBCα wrapper environment `x ↦ ⊥(u32)`. -/
 def wrapperLLBCAEnv : LLBCA.Env :=
-  ⟨[.binding (.named wrapperVar) (.bot none (.lit .u32))]⟩
+  ⟨[.binding (.named wrapperVar) (.bot none (.lit (.int .u32)))]⟩
 
 /-- The LLBC wrapper environment `x ↦ ⊥(u32)`. -/
 def wrapperLLBCEnv : LLBC.Env :=
-  ⟨[.binding (.named wrapperVar) (.bot (.lit .u32))]⟩
+  ⟨[.binding (.named wrapperVar) (.bot (.lit (.int .u32)))]⟩
 
 /-- The PL wrapper state `({b₀ ↦ ⊥(u32)}, [x ↦ b₀])`. -/
 def wrapperState : PL.State :=

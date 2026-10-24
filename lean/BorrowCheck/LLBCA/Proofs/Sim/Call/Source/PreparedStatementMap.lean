@@ -67,21 +67,6 @@ theorem renamedCheckingBodyMap
       intro o ho
       obtain rfl := Set.mem_singleton_iff.mp ho
       exact .state (hOut ▸ Set.mem_singleton _) hrel hsig hwE hwE_a
-    have pair (E E_a : BC.Env)
-        (hOut : Out = {.abort, .state .unit Ξ E})
-        (heval : BC.EvalStmt D f_d.tyVarCtx Ξ Ω_a (statementWithSymbols ρ s)
-          {.abort, .state .unit Ξ E_a})
-        (hrel : BC.Env.LayoutEquivalent D E_a (Φ E))
-        (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-        (hwE_a : ∀ p ∈ E_a.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
-        ∃ C, BC.EvalStmt D f_d.tyVarCtx (id Ξ) Ω_a (statementWithSymbols ρ s) C ∧
-          ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id Φ Out o := by
-      refine ⟨_, heval, ?_⟩
-      intro o ho
-      rcases Set.mem_insert_iff.mp ho with rfl | ho
-      · exact .abort (hOut ▸ Set.mem_insert _ _)
-      · obtain rfl := Set.mem_singleton_iff.mp ho
-        exact .state (hOut ▸ Set.mem_insert_of_mem _ (Set.mem_singleton _)) hrel hsig hwE hwE_a
     cases he with
     | assign hs =>
         subst s
@@ -101,20 +86,19 @@ theorem renamedCheckingBodyMap
         obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
           evalCall_renameSymbols_layout ρ hD hsource
             ((BC.Values.foldl_symbols_eq_empty _ ∅).mp hsymS.1).2 hw Ω_a hwa hr
-        exact pair E E_a hOut he hrel hwE hwE_a
+        exact single .unit E E_a hOut he hrel hwE hwE_a
     | callPtr hs =>
         subst s
         obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
           evalCallPtr_renameSymbols_layout ρ hD hsource hw Ω_a hwa hr
-        exact pair E E_a hOut he hrel hwE hwE_a
+        exact single .unit E E_a hOut he hrel hwE hwE_a
     | abort hs hOut =>
         subst s; subst Out
-        refine ⟨{.abort}, ?_, ?_⟩
+        refine ⟨∅, ?_, ?_⟩
         · simp only [statementWithSymbols]
           exact .abort rfl rfl
         · intro o ho
-          obtain rfl := Set.mem_singleton_iff.mp ho
-          exact .abort (Set.mem_singleton _)
+          exact ho.elim
     | nop hs hOut =>
         subst s
         apply single .unit Ω Ω_a hOut ?_ hr hw hwa
@@ -347,20 +331,20 @@ theorem instantiatedCheckingBodyMap
       ∀ {E E' : BC.Env} {p : BC.Place} {f : String}
         {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand},
       (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-      BC.EvalStmt D f_d.tyVarCtx Ξ E (.call p f αs τs ops) {.abort, .state .unit Ξ E'} →
+      BC.EvalStmt D f_d.tyVarCtx Ξ E (.call p f αs τs ops) {.state .unit Ξ E'} →
       BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
         (.call p f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
-        {.abort, .state .unit (κ Ξ) (substEnv σ E')})
+        {.state .unit (κ Ξ) (substEnv σ E')})
     (hcallPtr : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ {E E' : BC.Env} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
         {ops : List BC.Operand},
       (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-      BC.EvalStmt D f_d.tyVarCtx Ξ E (.callPtr p op αs ops) {.abort, .state .unit Ξ E'} →
+      BC.EvalStmt D f_d.tyVarCtx Ξ E (.callPtr p op αs ops) {.state .unit Ξ E'} →
       BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
         (.callPtr p (op.subst σ) (αs.map σ.applyLft)
           (ops.map (BC.Operand.subst σ)))
-        {.abort, .state .unit (κ Ξ) (substEnv σ E')})
+        {.state .unit (κ Ξ) (substEnv σ E')})
     (hforget : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ v : BC.Value, ∀ inside, v.WellFormedV D f_d.tyVarCtx →
       BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside v →
@@ -467,21 +451,14 @@ theorem instantiatedCheckingBodyMap
         obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
           evalCall_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcall Ξ hsig)
             hsource ((BC.Values.foldl_symbols_eq_empty _ ∅).mp hsymS.1).2 hσsym hw Ω_a hwa hr
-        refine ⟨_, he, ?_⟩
-        intro o ho
-        rcases Set.mem_insert_iff.mp ho with rfl | ho
-        · exact .abort (hOut ▸ Set.mem_insert _ _)
-        · obtain rfl := Set.mem_singleton_iff.mp ho
-          exact .state (hOut ▸ Set.mem_insert_of_mem _ (Set.mem_singleton _))
-            hrel hsig hwE hwE_a
+        exact single .unit E E_a hOut he hrel hwE hwE_a
     | abort hs hOut =>
         subst s; subst Out
-        refine ⟨{.abort}, ?_, ?_⟩
+        refine ⟨∅, ?_, ?_⟩
         · simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
           exact .abort rfl rfl
         · intro o ho
-          obtain rfl := Set.mem_singleton_iff.mp ho
-          exact .abort (Set.mem_singleton _)
+          exact ho.elim
     | nop hs hOut =>
         subst s
         apply single .unit Ω Ω_a hOut ?_ hr hw hwa
@@ -507,13 +484,7 @@ theorem instantiatedCheckingBodyMap
         obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
           evalCallPtr_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcallPtr Ξ hsig)
             hsource hw Ω_a hwa hr
-        refine ⟨_, he, ?_⟩
-        intro o ho
-        rcases Set.mem_insert_iff.mp ho with rfl | ho
-        · exact .abort (hOut ▸ Set.mem_insert _ _)
-        · obtain rfl := Set.mem_singleton_iff.mp ho
-          exact .state (hOut ▸ Set.mem_insert_of_mem _ (Set.mem_singleton _))
-            hrel hsig hwE hwE_a
+        exact single .unit E E_a hOut he hrel hwE hwE_a
     | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
         subst s
         cases hatomic

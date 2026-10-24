@@ -19,7 +19,7 @@ def wrapperIdSubst : IdSubst where
 /-- Every read in the LLBC wrapper environment is the root read of `⊥(u32)`. -/
 theorem wrapperLLBCEnv_read {ρ : LLBC.Path} {v : LLBC.Value}
     (h : LLBC.EnvRead wrapperLLBCEnv ρ v) :
-    ρ = ⟨0, []⟩ ∧ v = .bot (.lit .u32) := by
+    ρ = ⟨0, []⟩ ∧ v = .bot (.lit (.int .u32)) := by
   cases h with
   | base hlook hr =>
       obtain ⟨pos, projs⟩ := ρ
@@ -54,7 +54,7 @@ theorem wrapperLLBCEnv_envInv {D : BC.DeclCtx} : EnvInv D wrapperLLBCEnv where
     simp only [wrapperLLBCEnv, LLBC.Env.bindings, List.filterMap_cons, List.filterMap_nil,
       List.mem_singleton, Prod.mk.injEq] at hm
     obtain ⟨-, rfl⟩ := hm
-    refine .intro ⟨.lit .u32, by simp [LLBC.Value.layout]⟩ ?_ trivial
+    refine .intro ⟨.lit (.int .u32), by simp [LLBC.Value.layout]⟩ ?_ trivial
     intro w hw
     cases hw
   loanUnique := by
@@ -167,13 +167,13 @@ theorem wrapper_envRel {D : BC.DeclCtx} (n : Nat) :
   cases n with
   | zero => exact .envZero rfl
   | succ n =>
-      have hread : PL.HeapRead wrapperState.heap ⟨wrapperBlock, []⟩ (.bot (.lit .u32)) :=
+      have hread : PL.HeapRead wrapperState.heap ⟨wrapperBlock, []⟩ (.bot (.lit (.int .u32))) :=
         .base rfl (by simp [wrapperState, wrapperBlockValue, PL.Heap.lookup, PL.Heap.update])
           (.empty rfl rfl)
-      have hcompat : (PL.Value.bot (.lit .u32)).Compatible D (.lit .u32) :=
-        ⟨.lit .u32, by simp [PL.Value.HasLayout, PL.Value.layout], .refl rfl⟩
-      have hlayout : LayoutCompat D (.bot (.lit .u32)) (.bot (.lit .u32)) :=
-        ⟨.lit .u32, .lit .u32, by simp [PL.Value.layout], by simp [LLBC.Value.layout],
+      have hcompat : (PL.Value.bot (.lit (.int .u32))).Compatible D (.lit (.int .u32)) :=
+        ⟨.lit (.int .u32), by simp [PL.Value.HasLayout, PL.Value.layout], .refl rfl⟩
+      have hlayout : LayoutCompat D (.bot (.lit (.int .u32))) (.bot (.lit (.int .u32))) :=
+        ⟨.lit (.int .u32), .lit (.int .u32), by simp [PL.Value.layout], by simp [LLBC.Value.layout],
           .refl rfl⟩
       exact .binder (Ω_r := LLBC.Env.empty) rfl rfl rfl hread
         (.bottom rfl rfl hcompat hlayout) (.empty rfl rfl rfl)

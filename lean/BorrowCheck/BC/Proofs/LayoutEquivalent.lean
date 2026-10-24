@@ -329,31 +329,22 @@ theorem Value.LayoutEquivalent.set {D : DeclCtx} {vs ws : List Value}
 
 /-- Control results and lifetime contexts stay exact. -/
 def Outcome.LayoutEquivalent (D : DeclCtx) : Outcome → Outcome → Prop
-  | .abort, .abort => True
   | .state r Γ Ω, .state r' Γ' Ω' =>
       r = r' ∧ Γ = Γ' ∧ Env.LayoutEquivalent D Ω Ω'
-  | _, _ => False
 
 theorem Outcome.LayoutEquivalent.refl {D : DeclCtx} (o : Outcome) :
     LayoutEquivalent D o o := by
   cases o with
-  | abort => trivial
   | state r Γ Ω => exact ⟨rfl, rfl, .refl Ω⟩
 
 theorem Outcome.LayoutEquivalent.trans {D : DeclCtx} {o p q : Outcome}
     (h : LayoutEquivalent D o p) (h' : LayoutEquivalent D p q) :
     LayoutEquivalent D o q := by
   cases o with
-  | abort =>
-      cases p with
-      | abort => exact h'
-      | state r Γ Ω => cases h
   | state r Γ Ω =>
       cases p with
-      | abort => cases h
       | state r' Γ' Ω' =>
           cases q with
-          | abort => cases h'
           | state r'' Γ'' Ω'' =>
               exact ⟨h.1.trans h'.1, h.2.1.trans h'.2.1, h.2.2.trans h'.2.2⟩
 

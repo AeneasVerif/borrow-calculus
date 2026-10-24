@@ -37,9 +37,31 @@ inductive Operand where
   | cons : String → Nat → List Lifetime → List Value → List Operand → Operand
   deriving Inhabited
 
+/-- Arithmetic operators `⊙_arith`. -/
+inductive ArithOp where
+  | add : ArithOp
+  | sub : ArithOp
+  | mul : ArithOp
+  | div : ArithOp
+  | rem : ArithOp
+  deriving DecidableEq, Inhabited
+
+/-- Comparison operators `⊙_cmp`. -/
+inductive CmpOp where
+  | lt : CmpOp
+  | le : CmpOp
+  | gt : CmpOp
+  | ge : CmpOp
+  | eq : CmpOp
+  | ne : CmpOp
+  deriving DecidableEq, Inhabited
+
+/-- Binary operators `⊙ ::= ⊙_arith | ⊙_cmp`. The sub-grammars of the reference
+    are mirrored by nested inductives, so that a rule for `⊙_arith` or `⊙_cmp`
+    quantifies over exactly the operators of that group. -/
 inductive BinOp where
-  | add : BinOp
-  | sub : BinOp
+  | arith : ArithOp → BinOp
+  | cmp : CmpOp → BinOp
   deriving DecidableEq, Inhabited
 
 inductive UnOp where
@@ -61,6 +83,106 @@ inductive Rvalue where
   | fnPtr : String → Nat → List LftVar → List Value → Rvalue
   deriving Inhabited
 
+/-! ### Operations on literals (`doc/PL.typ`, § Rvalues) -/
+
+/-- The arithmetic operator `⊙_arith`: the mathematical operation on integers;
+    `/` truncates toward zero, and `%` is the remainder of `/`, which has the
+    sign of the dividend.
+
+    The reference leaves `/` and `%` undefined for a zero divisor; Lean's total
+    `Int.tdiv` and `Int.tmod` give `a / 0 = 0` and `a % 0 = a`. This is
+    harmless: Rv-BinOp-Arith requires `¬ arith_abort`, which excludes a zero
+    divisor, so these values are never used. -/
+def ArithOp.denote : ArithOp → Int → Int → Int
+  | .add, a, b => a + b
+  | .sub, a, b => a - b
+  | .mul, a, b => a * b
+  | .div, a, b => a.tdiv b
+  | .rem, a, b => a.tmod b
+
+/-- The comparison operator `⊙_cmp`: the mathematical comparison on integers,
+    yielding `true` or `false`. -/
+def CmpOp.denote : CmpOp → Int → Int → Bool
+  | .lt, a, b => decide (a < b)
+  | .le, a, b => decide (a ≤ b)
+  | .gt, a, b => decide (a > b)
+  | .ge, a, b => decide (a ≥ b)
+  | .eq, a, b => decide (a = b)
+  | .ne, a, b => decide (a ≠ b)
+
+/-- `to_int(n : τ_int)`: the integer denoted by an integer literal, reading
+    signed integers in two's complement. The reference describes `arith` and
+    `cmp` informally; `to_int`, `arith` and `cmp` are the mechanization's
+    precise rendering of that description. -/
+@[typst "lvtoint" [true, false] false]
+def Literal.toInt (τ_int : IntTy) (n : BitVec τ_int.width) : Int :=
+  if τ_int.signed ∧ n.toNat ≥ 2 ^ (τ_int.width - 1) then (n.toNat : Int) - 2 ^ τ_int.width
+  else (n.toNat : Int)
+
+/-- `to_int(false) := 0`, `to_int(true) := 1`: the boolean counterpart of
+    `Literal.toInt`, through which `Literal.cmpBool` renders the reference's
+    informal `false < true`. -/
+@[typst "lvtointbool" [true] false]
+def Literal.toIntBool : Bool → Int
+  | false => 0
+  | true => 1
+
+/-- `arith(⊙_arith, n : τ_int, m : τ_int)`:
+    `((n ⊙_arith m) mod 2^width(τ_int)) : τ_int` if `⊙_arith ∈ {+, -, *}`, and
+    `((to_int(n : τ_int) ⊙_arith to_int(m : τ_int)) mod 2^width(τ_int)) : τ_int`
+    if `⊙_arith ∈ {/, %}`: the bit vectors are read as natural numbers, the
+    operation is the mathematical one (on integers, see `ArithOp.denote`), and
+    `mod` takes values in `[0, 2^width(τ_int))`. The reference describes `arith`
+    informally (wrapping `+`, `-`, `*`; division truncating toward zero;
+    remainder with the sign of the dividend); this is the mechanization's
+    precise rendering of that description. -/
+@[typst "lvarith" [true, true, false, false] false]
+def Literal.arith («⊙_arith» : ArithOp) (τ_int : IntTy) (n m : BitVec τ_int.width) :
+    Literal.Val :=
+  match «⊙_arith» with
+  | .add | .sub | .mul =>
+    .int τ_int (BitVec.ofNat τ_int.width
+      ((«⊙_arith».denote (n.toNat : Int) (m.toNat : Int) % 2 ^ τ_int.width).toNat))
+  | .div | .rem =>
+    .int τ_int (BitVec.ofNat τ_int.width
+      ((«⊙_arith».denote (Literal.toInt τ_int n) (Literal.toInt τ_int m)
+        % 2 ^ τ_int.width).toNat))
+
+/-- `arith_abort(⊙_arith, n : τ_int, m : τ_int)`: division by zero or signed
+    overflow,
+    `⊙_arith ∈ {/, %} ∧ (m = 0 ∨
+      (signed(τ_int) ∧ n = 2^(width(τ_int) - 1) ∧ m = 2^(width(τ_int)) - 1))`,
+    where the bit vectors `n`, `m` are read as natural numbers. -/
+@[typst "lvarithabort" [true, true, false, false] false]
+def Literal.arithAbort («⊙_arith» : ArithOp) (τ_int : IntTy) (n m : BitVec τ_int.width) :
+    Prop :=
+  «⊙_arith» ∈ [ArithOp.div, ArithOp.rem] ∧
+    (m.toNat = 0 ∨
+      (τ_int.signed ∧ n.toNat = 2 ^ (τ_int.width - 1) ∧ m.toNat = 2 ^ τ_int.width - 1))
+
+/-- `cmp(⊙_cmp, n : τ_int, m : τ_int)`: integer comparison, through `to_int`.
+    The reference describes `cmp` informally (signed integers compared in two's
+    complement); this is the mechanization's precise rendering of that
+    description. -/
+@[typst "lvcmp" [true, true, false, false] false]
+def Literal.cmp («⊙_cmp» : CmpOp) (τ_int : IntTy) (n m : BitVec τ_int.width) :
+    Literal.Val :=
+  .bool («⊙_cmp».denote (Literal.toInt τ_int n) (Literal.toInt τ_int m))
+
+/-- `bool_neg(b : bool)`, the boolean negation of `Rv-BoolNot`. -/
+@[typst "lvboolneg" [true] false]
+def Literal.boolNeg (b : Bool) : Literal.Val :=
+  .bool (!b)
+
+/-- `cmp(⊙_cmp, b : bool, b' : bool)`: boolean comparison, through `to_int`,
+    so that `false < true`. The reference describes `cmp` informally on integer
+    and boolean literals; Lean splits it into `Literal.cmp` and
+    `Literal.cmpBool`, the mechanization's precise rendering of that
+    description. -/
+@[typst "lvcmpbool" [true, true, true] false]
+def Literal.cmpBool («⊙_cmp» : CmpOp) (b b' : Bool) : Literal.Val :=
+  .bool («⊙_cmp».denote (Literal.toIntBool b) (Literal.toIntBool b'))
+
 /-! ### DocGen annotations -/
 attribute [typst "pderef"] Proj.deref
 attribute [typst "pfield" [true] false] Proj.field
@@ -77,8 +199,17 @@ attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "runop" [true, true] false] Rvalue.unOp
 attribute [typst "rnew" [true] false] Rvalue.new
 attribute [typst "efnptr" [true, true, true, true] false] Rvalue.fnPtr
-attribute [typst "badd"] BinOp.add
-attribute [typst "bsub"] BinOp.sub
+attribute [typst "badd"] ArithOp.add
+attribute [typst "bsub"] ArithOp.sub
+attribute [typst "bmul"] ArithOp.mul
+attribute [typst "bdiv"] ArithOp.div
+attribute [typst "brem"] ArithOp.rem
+attribute [typst "blt"] CmpOp.lt
+attribute [typst "ble"] CmpOp.le
+attribute [typst "bgt"] CmpOp.gt
+attribute [typst "bge"] CmpOp.ge
+attribute [typst "beq"] CmpOp.eq
+attribute [typst "bne"] CmpOp.ne
 attribute [typst "uneg"] UnOp.neg
 
 end BorrowCheck.BC

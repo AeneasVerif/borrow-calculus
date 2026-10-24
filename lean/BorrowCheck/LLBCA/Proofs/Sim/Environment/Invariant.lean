@@ -448,7 +448,9 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
-    environment together with its held intermediate values. -/
+    environment together with its held intermediate values. With no held
+    values, this is the reference's `sim_inv` (`doc/Proofs/llbca.typ`,
+    § Simulation of BC), which the reference names without stating. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/

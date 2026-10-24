@@ -323,7 +323,7 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       have hwhole := hs.relocate hp
         (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
-  | abort he | nop he | «return» he | «break» he | «continue» he | assign he
+  | abort he | nop he | «return» he | «break» he | «continue» he | assign he | assignAbort he
   | switchBranch he | switchFallback he | switchSymbolic he | «match» he
   | loopOutOfFuel he | loopContinue he | loopExit he | callOutOfFuel he
   | callBodyReturn he | callBodyStop he | callPtrOutOfFuel he | callPtrBodyReturn he

@@ -118,9 +118,9 @@ theorem assign_sim_realization_of_namespace
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
-        P (Env.consAnon v Ω'))
+        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv)
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
@@ -128,10 +128,14 @@ theorem assign_sim_realization_of_namespace
     Env.SimInvariant D Δ Γ [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν s) Out → P Ω →
-      ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
+      (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
         Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
-        BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧ P Ω' := by
+        BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧ P Ω') ∨
+        EvalStmt D Δ Γ Ω n s .abort := by
   intro hinv Out hbc hP
+  by_cases habort : EvalRvAbort D Δ Γ Ω rv₀
+  · exact Or.inr (.assignAbort hs habort rfl)
+  refine Or.inl ?_
   have hs_bc : statementWithSymbols ν s = .assign p₀ (rvalueWithSymbols ν rv₀) := by
     simp only [hs, statementWithSymbols]
   cases hbc with
@@ -164,7 +168,7 @@ theorem assign_sim_realization_of_namespace
       subst rv
       subst hOut
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv, hP₁⟩ :=
-        hchoose hrv hsym hinv hP
+        (hchoose hrv hsym hinv hP).resolve_right habort
       rw [← hΩ₁] at hacc hwr
       obtain ⟨τ_dest₀, Ω_r₀, hacc, hdrop, hcompat, hwr, hback⟩ :=
         assign_destination_of_namespace hinj hinv₁ hto_rv hacc hdrop hcompat hwr
@@ -392,41 +396,45 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω'))
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω')) ∨
+        EvalRvAbort D Δ Γ Ω rv)
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
     Env.SimInvariant D Δ Γ [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out → P Ω →
-      ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
-        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω' := by
+      (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
+        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω') ∨
+        EvalStmt D Δ Γ Ω n s .abort := by
   intro hinv Out hbc hP
   have hchoose₀ : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols id) (rvalueWithSymbols id rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
-        P (Env.consAnon v Ω') := by
+        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv := by
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id,
       rvalueWithSymbols_eq_self] using @hchoose
   have hbc₀ : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols id)
       (statementWithSymbols id s) Out := by
     simpa only [hs, Env.toBCWithSymbols_id, statementWithSymbols,
       rvalueWithSymbols_eq_self] using hbc
-  obtain ⟨Ω', he, hi, hm, hP'⟩ :=
-    assign_sim_realization_of_namespace Function.injective_id hchoose₀ hfinish
-      hs hsym hD hinv Out hbc₀ hP
-  exact ⟨Ω', he, hi, hP'⟩
+  rcases assign_sim_realization_of_namespace Function.injective_id hchoose₀ hfinish
+      hs hsym hD hinv Out hbc₀ hP with ⟨Ω', he, hi, hm, hP'⟩ | habort
+  · exact Or.inl ⟨Ω', he, hi, hP'⟩
+  · exact Or.inr habort
 
 /-- **`Eval-Assign` simulates.**
 
     BC statement evaluation produces a *set* of outcomes
     (`doc/BC/13-statements.typ`), and an assignment always succeeds with the
     singleton `{((), Γ, Ω₂)}`; the LLBC^α rule produces the single outcome
-    `((), Γ, Ω')`, so the obligation is to land on that one BC outcome.
+    `((), Γ, Ω')`, so the obligation is to land on that one BC outcome —
+    unless the rvalue is a division or remainder that aborts in LLBC^α
+    (Eval-Assign-Abort), an outcome every BC outcome set accepts.
 
     The hypothesis `hs` pins `s` down to an assignment, and the remaining BC
     statement rules are discharged by contradiction. The fuel index `n` is
@@ -446,16 +454,19 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) (rvalueWithSymbols η rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω → True →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧ True := by
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+        Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧ True) ∨
+        EvalRvAbort D Δ Γ Ω rv := by
     intro Ω rv τ Ω_r' hb hsymrv hi hp
     rw [rvalueWithSymbols_eq_self] at hb
-    obtain ⟨Ω', v, he, hi', hb', ht⟩ := rvalue_sim_of_permutation η hb hi hsymrv
-    exact ⟨Ω', v, he, hi', hb', ht, trivial⟩
-  obtain ⟨Ω', he, hi, hm, hp⟩ := assign_sim_realization_of_namespace
+    rcases rvalue_sim_of_permutation η hb hi hsymrv with ⟨Ω', v, he, hi', hb', ht⟩ | habort
+    · exact Or.inl ⟨Ω', v, he, hi', hb', ht, trivial⟩
+    · exact Or.inr habort
+  rcases assign_sim_realization_of_namespace
     (P := fun _ => True) η.injective hchoose (fun _ _ _ _ => trivial)
-    hs hsym hD hinv Out hbcη trivial
-  exact ⟨_, he, hi⟩
+    hs hsym hD hinv Out hbcη trivial with ⟨Ω', he, hi, hm, hp⟩ | habort
+  · exact ⟨_, he, hi⟩
+  · exact ⟨.abort, habort, trivial⟩
 
 end BorrowCheck.LLBCA
 

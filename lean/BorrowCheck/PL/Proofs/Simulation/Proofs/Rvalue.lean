@@ -153,14 +153,14 @@ theorem EvalRv.simV (hD : D.WellFormed)
       obtain ⟨φ, hφ, hvi⟩ := VInv.shrBorrowStep hinv.2.1 hn hrd hreach hloc hvp
         ⟨τ_p, τ_r, hτp, hτr, hcp⟩ hτp hfresh hc hw
       exact ⟨_, S, φ, .shrBorrow rfl (hpl.append hpe') hτp rfl rfl rfl, rfl, hφ, hvi⟩
-  | boolNeg hrv hop hv =>
+  | boolNot hrv hop hv =>
       subst hrv hv
       obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
       have hvl := hvi.rootLit
       subst hvl
       obtain ⟨φ', hφ', hvi'⟩ := (VInv.init (tmp := tmp) hvi.popLit).pushLit (.bool _)
-      exact ⟨_, S, φ', .boolNeg rfl hev rfl rfl, rfl, hφ', hvi'⟩
-  | u32Add hrv hop₀ hop₁ hv =>
+      exact ⟨_, S, φ', .boolNot rfl hev rfl rfl, rfl, hφ', hvi'⟩
+  | binOpArith hrv hop₀ hop₁ hab hv =>
       subst hrv hv
       have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
       have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
@@ -171,8 +171,37 @@ theorem EvalRv.simV (hD : D.WellFormed)
         EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
       have hvl₁ := hvi₁.rootLit
       subst hvl₁
-      obtain ⟨φ', hφ', hvi'⟩ := (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (.u32 _)
-      exact ⟨_, S, φ', .u32Add rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.arith _ _ _ _)
+      exact ⟨_, S, φ', .binOpArith rfl hev₀ hev₁ hab rfl rfl, rfl, hφ', hvi'⟩
+  | binOpCmp hrv hop₀ hop₁ hv =>
+      subst hrv hv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.cmp _ _ _ _)
+      exact ⟨_, S, φ', .binOpCmp rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+  | binOpBoolCmp hrv hop₀ hop₁ hv =>
+      subst hrv hv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.cmpBool _ _ _)
+      exact ⟨_, S, φ', .binOpBoolCmp rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
   | new hrv hop hfresh hv =>
       subst hrv hv
       obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
@@ -185,6 +214,28 @@ theorem EvalRv.simV (hD : D.WellFormed)
       subst hrv hv hΩ
       obtain ⟨φ, hφ, hvi⟩ := (VInv.init (tmp := tmp) hinv).pushFnPtr hf hlτ
       exact ⟨_, S, φ, .fnPtr rfl hf hlα hlτ rfl rfl, rfl, hφ, hvi⟩
+
+/-- An aborting LLBC rvalue evaluation is simulated by an aborting PL one: the
+    operands evaluate to the same literals. -/
+theorem EvalRvAbort.simV (hD : D.WellFormed)
+    {S : State} {tmp : String} {Ω : LLBC.Env} {rv : BC.Rvalue}
+    (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
+      ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
+    (hrv : LLBC.EvalRvAbort D Ω rv) (hx : tmp ∉ rvVars rv) :
+    PL.EvalRvAbort D S rv := by
+  cases hrv with
+  | binOpAbort hrv hop₀ hop₁ hab =>
+      subst hrv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      exact .binOpAbort rfl hev₀ hev₁ hab
 
 end BorrowCheck.PL.Sim
 

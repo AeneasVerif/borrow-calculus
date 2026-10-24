@@ -338,8 +338,10 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
   | shrBorrowLoan he hc hp hl hg hpe hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
-  | boolNeg he hop ht hv => exact scope_op hop
-  | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | boolNot he hop ht hv => exact scope_op hop
+  | binOpArith he h₁ ht₁ h₂ ht₂ hab hv => exact (scope_op h₂).trans (scope_op h₁)
+  | binOpCmp he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | binOpBoolCmp he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
   | fnPtr =>
     rename_i hΩ
@@ -416,6 +418,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       cases hout
       rw [he, scope_pushAnon]
       exact (scope_write hw).trans (scope_rv hrv)
+  | assignAbort hs hrv ho => simp [ho] at hout
   | free hs hp hf hc hover hw he ho =>
       rw [ho] at hout
       cases hout

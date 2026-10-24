@@ -39,8 +39,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
       exact Or.inr rfl
     · cases lit with
       | bool b => cases he
-      | u32 n => cases he
-      | i32 n => cases he
+      | int τ_int n => cases he
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight
   | box | tuple | bot | sharedBot
   | adt | cons | consAdt | adtStruct =>

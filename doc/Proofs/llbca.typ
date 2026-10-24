@@ -42,7 +42,7 @@ $
 
 $
   v_"lit" ::= (#kw("transparent"), l i t) \
-  l i t ::= #lltrue | #llfalse | n_(sans("u32")) | n_(sans("i32")) | ...
+  l i t ::= #lltrue | #llfalse | n : tau_"int"
 $
 
 where $ell$ is a unique loan identifier, $alpha_0, alpha$ are lifetimes, and
@@ -2116,8 +2116,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
-        $emptyset$, $v_c$, $tau_p$)
+      $cal(D), #tobc($Delta$), Gamma."kill"(alpha^?), emptyset tack.r #tobc($v_c$) <= tau_p
         quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#kw("true")$, $v_c$)$,
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $Alpha$, $#kw("inside")$,
@@ -2718,6 +2717,7 @@ phase.
 
 Operands are also rvalues. Because the reference uses one and the same
 judgement for both, there is no rule to state here.
+Rvalue evaluation may also give back #oabort.
 
 #[
   #show figure: set block(breakable: true)
@@ -2828,27 +2828,56 @@ judgement for both, there is no rule to state here.
         $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_"fn"$)$, $Omega$)$,
     ) $),
     $ #nrule(
-      name: [Rv-BoolNeg],
+      name: [Rv-BoolNot],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
         quad #tobc($v$) = sans("bool")$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $!o p$, $#vboolneg($v$)$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
+      name: [Rv-BinOp-Arith],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
-        quad #tobc($v_1$) = sans("u32")$,
+        quad #tobc($v_1$) = tau_"int"$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
-        quad #tobc($v_2$) = sans("u32")$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 + o p_2$,
-        $#vu32add($v_1$, $v_2$)$, $Omega_2$)$,
+        quad #tobc($v_2$) = tau_"int"$,
+      $not #varithabort($dot.o_"arith"$, $v_1$, $v_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"arith" o p_2$,
+        $#varith($dot.o_"arith"$, $v_1$, $v_2$)$, $Omega_2$)$,
     ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Abort],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = tau_"int"$,
+      $#varithabort($dot.o_"arith"$, $v_1$, $v_2$)$,
+      $#jevalabort($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"arith" o p_2$)$,
+    ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"cmp" o p_2$,
+        $#vcmp($dot.o_"cmp"$, $v_1$, $v_2$)$, $Omega_2$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = sans("bool")$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = sans("bool")$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"cmp" o p_2$,
+        $#vcmp($dot.o_"cmp"$, $v_1$, $v_2$)$, $Omega_2$)$,
+    ) $),
     $ #nrule(
       name: [Rv-New],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#enew($o p$)$,
         $#avbox($v$)$, $Omega'$)$,
     ) $,
-    $... #text("(remaining unops, binops, etc.)")$
   ),
   caption: [#llbca rvalue evaluation rules],
 )
@@ -2858,11 +2887,20 @@ We define operations over literals in a straightforward manner:
 $
   & #vboolneg($#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)
     ::= #avliteral($#llfalse$, $(#vboolneg($l i t$))$) \
-  & #vu32add(
+  & #varith($dot.o_"arith"$,
       $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
       $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
-  & quad ::= #avliteral($#llfalse$, $(#vu32add($l i t_0$, $l i t_1$))$).
+  & quad ::= #avliteral($#llfalse$, $(#varith($dot.o_"arith"$, $l i t_0$, $l i t_1$))$) \
+  & #varithabort($dot.o_"arith"$,
+      $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
+      $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
+  & quad ::= #varithabort($dot.o_"arith"$, $l i t_0$, $l i t_1$) \
+  & #vcmp($dot.o_"cmp"$,
+      $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
+      $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
+  & quad ::= #avliteral($#llfalse$, $(#vcmp($dot.o_"cmp"$, $l i t_0$, $l i t_1$))$),
 $
+where #raw("arith"), #raw("arith_abort") and #raw("cmp") on literals are defined as in PL.
 
 = Reorganizations <sec-llbca-reorganizations>
 
@@ -4442,10 +4480,15 @@ indexed by a fuel $n$, and produce a single outcome:
 
 $
   o ::=& &"               "& "outcome" \
-    & #oabort && "the program aborted" \
     & #ooutoffuel && "the fuel index was exhausted" \
+    & #oabort && "the program aborted" \
     & #ostate($r$, $Gamma$, $Omega$) && "control given back with " r \
 $
+
+Design invariant: every rule producing #oabort has a deterministic trigger (an
+#eabort statement, an aborted callee, or a division by zero or signed overflow
+in _Rv-BinOp-Abort_), since the simulation of BC
+(@sec-llbca-bc-sim) places no constraint on #oabort.
 
 $
   #oisunit($o$) &::= exists Gamma Omega, thin o = #ostate($#runit$, $Gamma$, $Omega$) \
@@ -4565,6 +4608,13 @@ practice: we end $gamma$).
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#eassign($p$, $r v$)$, $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Assign-Abort],
+      $#jevalabort($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#eassign($p$, $r v$)$, $#oabort$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -4834,8 +4884,7 @@ practice: we end $gamma$).
       $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$,
         $#tsymb($s$, $#tbool$)$, $pi_"BC"$)$,
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avliteral($#kw("transparent")$, $c$, symbol: $(s', #kw("vis"))^?$)$, $pi$)
-        quad c in {#lltrue, #llfalse}$,
+        $#avliteral($#kw("transparent")$, $c : #tbool$, symbol: $(s', #kw("vis"))^?$)$, $pi$)$,
       $Omega_c = #pexpand($s$, $c$, $Omega$)
         quad #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega_c$, $n$, $b_c$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
@@ -4876,3 +4925,49 @@ practice: we end $gamma$).
   ),
   caption: [#llbca block evaluation rules],
 ) <fig-llbca-block-eval>
+
+== Simulation of BC <sec-llbca-bc-sim>
+
+We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
+invariant, not stated in this document,
+$nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
+identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
+for the set of symbolic identifiers occurring in it. An #llbca outcome simulates a BC outcome set $#kw("Out")$ when:
+$
+  #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #oabort) &::= #kw("true") \
+  #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ooutoffuel) &::= #kw("true") \
+  #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ostate($r$, $Gamma'$, $Omega'$)) &::=
+    #kw("sim_inv") (cal(D), Delta, Gamma', Omega') and \
+  & quad exists sigma'. thin #kw("injective") thin sigma' and
+    #ostate($r$, $Gamma'$, $#tobc($Omega'$, sigma: $sigma'$)$) in #kw("Out")
+$
+
+*Theorem (statement simulation).*
+Given a well-formed declaration context $cal(D)$ such that $#jdeclsborrowcheck($cal(D)$)$:
+$
+  forall Delta, Gamma, n, Omega, s. thin
+  #symbof($s$) = emptyset arrow.r.double
+  forall nu. thin #kw("injective") thin nu arrow.r.double
+  #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
+  forall #kw("Out"). thin
+  #jevalstmt($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+    $nu(s)$, $#kw("Out")$) arrow.r.double \
+  exists o. thin
+    #jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $s$, $o$) and
+    #kw("out_sim")_(cal(D), Delta)(#kw("Out"), o).
+$
+
+*Theorem (block simulation).*
+Given a well-formed declaration context $cal(D)$ such that $#jdeclsborrowcheck($cal(D)$)$:
+$
+  forall Delta, Gamma, n, Omega, b. thin
+  #symbof($b$) = emptyset arrow.r.double
+  forall nu. thin #kw("injective") thin nu arrow.r.double
+  #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
+  forall #kw("Out"). thin
+  #jevalblock($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+    $nu(b)$, $#kw("Out")$) arrow.r.double \
+  exists o. thin
+    #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $b$, $o$) and
+    #kw("out_sim")_(cal(D), Delta)(#kw("Out"), o).
+$

@@ -20,7 +20,7 @@ theorem read_botNone {τ : BC.Value} {P : PathElems} {r : Value}
 
 /-- The only binding of the LLBCα wrapper environment. -/
 theorem wrapperLLBCAEnv_lookup {i : Nat} {v : Value}
-    (h : wrapperLLBCAEnv.lookup i = some v) : i = 0 ∧ v = .bot none (.lit .u32) := by
+    (h : wrapperLLBCAEnv.lookup i = some v) : i = 0 ∧ v = .bot none (.lit (.int .u32)) := by
   cases i with
   | zero =>
       simp [wrapperLLBCAEnv, Env.lookup, Env.bindings] at h
@@ -30,7 +30,7 @@ theorem wrapperLLBCAEnv_lookup {i : Nat} {v : Value}
 
 /-- Every read in the LLBCα wrapper environment yields `⊥(u32)`. -/
 theorem wrapperLLBCAEnv_read {π : Path} {v : Value}
-    (h : EnvRead wrapperLLBCAEnv π v) : v = .bot none (.lit .u32) := by
+    (h : EnvRead wrapperLLBCAEnv π v) : v = .bot none (.lit (.int .u32)) := by
   cases h with
   | base hlook hr =>
       obtain ⟨-, rfl⟩ := wrapperLLBCAEnv_lookup hlook

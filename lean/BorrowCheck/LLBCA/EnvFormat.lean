@@ -342,63 +342,65 @@ info: Literal none (false, true) : Value
 /--
 info: Literal none (false, 42u32)
 -/
-#guard_msgs in #eval Value.lit none ⟨false, .u32 42⟩
+#guard_msgs in #eval Value.lit none ⟨false, .int .u32 42⟩
 
 /--
 info: (Literal none (false, true), Literal none (false, 0u32))
 -/
-#guard_msgs in #eval Value.tuple [.lit none ⟨false, .bool true⟩, .lit none ⟨false, .u32 0⟩]
+#guard_msgs in #eval Value.tuple [.lit none ⟨false, .bool true⟩, .lit none ⟨false, .int .u32 0⟩]
 
 /--
 info: ML true ℓ₀ 'α 'α u32 []
 -/
-#guard_msgs in #eval Value.mutLoan true l0 α α (.lit .u32) []
+#guard_msgs in #eval Value.mutLoan true l0 α α (.lit (.int .u32)) []
 
 /--
 info: MB ℓ₀ 'α (some 'α) u32 (u32 | Literal none (false, 0u32))
 -/
-#guard_msgs in #eval Value.mutBorrow l0 α (some α) (.lit .u32) (.lit .u32) (.lit none ⟨false, .u32 0⟩)
+#guard_msgs in
+#eval Value.mutBorrow l0 α (some α) (.lit (.int .u32)) (.lit (.int .u32))
+  (.lit none ⟨false, .int .u32 0⟩)
 
 /--
 info: SL true ℓ₀ (some 'α) (Literal none (false, 0u32))
 -/
-#guard_msgs in #eval Value.shrLoan true l0 (some α) (.lit none ⟨false, .u32 0⟩)
+#guard_msgs in #eval Value.shrLoan true l0 (some α) (.lit none ⟨false, .int .u32 0⟩)
 
 /--
 info: SB ℓ₀ 'α u32 (some 'α) u32
 -/
 #guard_msgs in
-#eval Value.shrBorrow l0 α (.lit .u32) (some α) (.lit .u32)
+#eval Value.shrBorrow l0 α (.lit (.int .u32)) (some α) (.lit (.int .u32))
 
 /--
 info: Box (Literal none (false, 0u32))
 -/
-#guard_msgs in #eval Value.box (.lit none ⟨false, .u32 0⟩)
+#guard_msgs in #eval Value.box (.lit none ⟨false, .int .u32 0⟩)
 
 /--
 info: ⊥(∅, u32)
 -/
-#guard_msgs in #eval Value.bot none (.lit .u32)
+#guard_msgs in #eval Value.bot none (.lit (.int .u32))
 
 /--
 info: MB ℓ₀ 'α (some 'α) u32 (u32 | ML true ℓ₁ 'β 'β u32 [])
 -/
 #guard_msgs in
-#eval Value.mutBorrow l0 α (some α) (.lit .u32) (.lit .u32)
-  (Value.mutLoan true l1 β β (.lit .u32) [])
+#eval Value.mutBorrow l0 α (some α) (.lit (.int .u32)) (.lit (.int .u32))
+  (Value.mutLoan true l1 β β (.lit (.int .u32)) [])
 
 /--
 info: SL true ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) u32 (u32 | Literal none (false, 0u32)))
 -/
 #guard_msgs in
 #eval Value.shrLoan true l0 (some α)
-  (Value.mutBorrow l1 β (some β) (.lit .u32) (.lit .u32) (.lit none ⟨false, .u32 0⟩))
+  (Value.mutBorrow l1 β (some β) (.lit (.int .u32)) (.lit (.int .u32)) (.lit none ⟨false, .int .u32 0⟩))
 
 private def testEnv : Env := ⟨[
-  .binding (.named "x") (Value.lit none ⟨false, .u32 0⟩),
+  .binding (.named "x") (Value.lit none ⟨false, .int .u32 0⟩),
   .binding (.named "p")
-    (Value.mutBorrow l0 α (some α) (.lit .u32) (.lit .u32)
-      (Value.mutLoan true l1 β β (.lit .u32) [])),
+    (Value.mutBorrow l0 α (some α) (.lit (.int .u32)) (.lit (.int .u32))
+      (Value.mutLoan true l1 β β (.lit (.int .u32)) [])),
   .frame,
   .binding .anon (Value.bot none (.lit .bool))
 ]⟩
@@ -419,6 +421,6 @@ info: Literal (some (s0, true)) (true, false)
 /--
 info: if s0:false (Literal none (false, 0u32), u32, u32)
 -/
-#guard_msgs in #eval Value.ifThenElse ⟨0⟩ false (.lit none ⟨false, .u32 0⟩) (.lit .u32) (.lit .u32)
+#guard_msgs in #eval Value.ifThenElse ⟨0⟩ false (.lit none ⟨false, .int .u32 0⟩) (.lit (.int .u32)) (.lit (.int .u32))
 
 end BorrowCheck.LLBCA

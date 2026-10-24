@@ -376,7 +376,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let a ← ppArg args[args.size - 2]!
       let b ← ppArg args[args.size - 1]!
       return s!"{a} plus.double {b}"
-    -- Arithmetic `a + b`  (e.g. the u32 addition in the rvalue rules)
+    -- Arithmetic `a + b`
     if fn == ``HAdd.hAdd then
       let a ← ppArg args[args.size - 2]!
       let b ← ppArg args[args.size - 1]!
@@ -407,6 +407,14 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- handled by `mappedArgs`.
     if fn == ``Option.some then
       return (← ppTypst args[1]!)
+    -- The operator groups `⊙_arith` and `⊙_cmp` are sub-grammars of the binary
+    -- operators `⊙` in the reference: their injections are implicit.
+    if fn == `BorrowCheck.BC.BinOp.arith || fn == `BorrowCheck.BC.BinOp.cmp then
+      return (← ppTypst args[0]!)
+    -- The PL entry point keeps its `u32` values as `UInt32`s; their injection
+    -- into the bit vectors of integer literals is implicit in the reference.
+    if fn == ``UInt32.toBitVec then
+      return (← ppTypst args[args.size - 1]!)
     -- Free lifetimes are injected into lifetime variables (free or bound) by
     -- coercions that the reference leaves implicit.
     if fn == `BorrowCheck.BC.LftVar.free || fn == `BorrowCheck.BC.LftVar.ofOpt ||

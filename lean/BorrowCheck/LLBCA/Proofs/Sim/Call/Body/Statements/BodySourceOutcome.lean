@@ -12,7 +12,6 @@ namespace BorrowCheck.LLBCA.Call
     instantiation for the already-renamed checking environment. -/
 def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
     (σ : BC.Subst) : BC.Outcome → BC.Outcome
-  | .abort => .abort
   | .state r Ξ Ω =>
       .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbols ν σ Ω)
 
@@ -44,13 +43,6 @@ theorem SourceOutcome.mono {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
   obtain ⟨o₀, hm, he, hw⟩ := h
   exact ⟨o₀, hs hm, he, hw⟩
 
-theorem SourceOutcome.abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
-    {σ : BC.Subst} {Out : Set BC.Outcome} (h : BC.Outcome.abort ∈ Out) :
-    SourceOutcome D f_d Γ σ Out .abort := by
-  refine ⟨.abort, h, rfl, ?_⟩
-  intro r Ξ Ω he
-  cases he
-
 theorem SourceOutcome.state {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ : BC.LftCtx}
     {σ : BC.Subst} {Out : Set BC.Outcome} {r : BC.Result} {Ω : BC.Env}
     (h : BC.Outcome.state r Ξ Ω ∈ Out)
@@ -78,10 +70,6 @@ theorem SourceOutcome.lift {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
     SourceOutcome D f_d Γ σ {q | ∃ p ∈ Out, p.lift = some q} o' := by
   obtain ⟨o₀, hm, rfl, hw⟩ := h
   cases o₀ with
-  | abort =>
-      simp only [substOutcome, BC.Outcome.lift, Option.some.injEq] at hl
-      subst o'
-      exact .abort ⟨.abort, hm, rfl⟩
   | state r Ξ Ω =>
       obtain ⟨hsig, henv⟩ := hw r Ξ Ω rfl
       cases r with

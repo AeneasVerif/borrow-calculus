@@ -43,6 +43,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hrv hp hf hover hc hw he ho
     exact CodeStatementCases.assign_case hs hrv hp hover hc hw he ho
+  case assignAbort =>
+    intros
+    rename_i hs hrv ho
+    exact CodeStatementCases.assignAbort_case hs hrv ho
   case free =>
     intros
     rename_i hs hp hf hc hover hw he ho
@@ -252,6 +256,7 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case «break» => intros; trivial
   case «continue» => intros; trivial
   case assign => intros; trivial
+  case assignAbort => intros; trivial
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial

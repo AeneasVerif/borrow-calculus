@@ -40,7 +40,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       clear hcode
       subst rv_l
       simpa only [BC.Rvalue.subst] using hold.context_toLLBC hs hEnv
-  | boolNeg hrv hop hscalar hv =>
+  | boolNot hrv hop hscalar hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode
       obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
@@ -48,8 +48,8 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
       rw [ToLLBC.cases_iff] at hval
       subst w
-      exact ⟨.lit _, Ω'_l, .boolNeg rfl hop_l rfl, .lit rfl rfl, hrel⟩
-  | u32Add hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      exact ⟨.lit _, Ω'_l, .boolNot rfl hop_l rfl, .lit rfl rfl, hrel⟩
+  | binOpArith hrv hop₀ hscalar₀ hop₁ hscalar₁ hab hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode
       obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
@@ -62,7 +62,35 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
       rw [ToLLBC.cases_iff] at hval₁
       subst w₁
-      exact ⟨.lit _, Ω₂_l, .u32Add rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+      exact ⟨.lit _, Ω₂_l, .binOpArith rfl hop₀_l hop₁_l hab rfl, .lit rfl rfl, hrel₂⟩
+  | binOpCmp hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact ⟨.lit _, Ω₂_l, .binOpCmp rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+  | binOpBoolCmp hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact ⟨.lit _, Ω₂_l, .binOpBoolCmp rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
   | new hrv hop hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode
@@ -71,6 +99,28 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
       obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
       exact ⟨.box id_box w, Ω'_l, .new rfl hop_l hfresh rfl, .box rfl hval rfl, hrel⟩
+
+theorem EvalRvAbort.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue}
+    (h : EvalRvAbort D Δ Γ Ω rv)
+    (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)
+    (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
+    LLBC.EvalRvAbort D Ω_l rv_l := by
+  cases h with
+  | binOpAbort hrv hop₀ hscalar₀ hop₁ hscalar₁ hab =>
+      subst hrv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact .binOpAbort rfl hop₀_l hop₁_l hab
 
 end BorrowCheck.LLBCA
 

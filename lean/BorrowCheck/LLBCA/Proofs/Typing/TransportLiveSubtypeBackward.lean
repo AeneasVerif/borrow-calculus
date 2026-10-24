@@ -551,7 +551,7 @@ private theorem Literal.singleton_inv {lv : Literal} {lit : BC.Literal.Val}
       cases transparent with
       | false =>
           cases actual with
-          | bool | u32 | i32 => simp [Literal.toBC, BC.Literal.Val.ty] at h
+          | bool | int => simp [Literal.toBC, BC.Literal.Val.ty] at h
       | true =>
           simp only [Literal.toBC, BC.Literal.Ty.val.injEq] at h
           subst actual

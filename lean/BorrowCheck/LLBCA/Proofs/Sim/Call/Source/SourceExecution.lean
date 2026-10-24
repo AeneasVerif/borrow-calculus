@@ -88,15 +88,7 @@ private theorem source_statement_step
       cases hbc with
       | abort he hOut =>
           subst Out
-          have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀
-              (prepareCheckingMap (imported.image ν₀)
-                (Ω_s.symbols ∪ protectedSymbols.image ν₀))
-              (imported.image ν₀) (protectedSymbols.image ν₀) {BC.Outcome.abort}
-              BC.Outcome.abort := by
-            refine ⟨.abort, Set.mem_singleton _, trivial, ?_⟩
-            intro r Ξ' Ω' he
-            cases he
-          exact ⟨.abort, .abort rfl rfl, _, hρ, ho, ho, trivial⟩
+          exact ⟨.abort, .abort rfl rfl, _, hρ, trivial, trivial, trivial⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
@@ -153,10 +145,12 @@ private theorem source_statement_step
       have hrvsym : RvalueFnArgsSymbolFree (rv.subst σ) :=
         rvalueFnArgsSymbolFree_subst ht.argsSymbolFree
           (RvalueFnArgsSymbolFree.of_symbols (Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)))
-      obtain ⟨η, E', hη, he, hi, hm, hout, hv'⟩ :=
-        assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
+      rcases assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
           hf hcs hty hrvsym hinv hv
-          (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget)
+          (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget) with
+        ⟨η, E', hη, he, hi, hm, hout, hv'⟩ | habort
+      swap
+      · exact ⟨.abort, habort, _, hρ, trivial, trivial, trivial⟩
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
         refine ⟨η, η.injective, ?_, hm⟩
@@ -556,7 +550,6 @@ private theorem source_statement_step
                       obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe⟩ :=
                         hresult₀
                       cases o with
-                      | abort => cases hrel
                       | state rs Ξs Ωs =>
                           obtain ⟨hr', hΞ, hΩ⟩ := hrel
                           subst rs
@@ -638,7 +631,7 @@ private theorem source_statement_step
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
-        | abort => exact hn
+        | abort => trivial
         | state r Ξ' E' =>
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
@@ -674,7 +667,7 @@ private theorem source_statement_step
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
-        | abort => exact hn
+        | abort => trivial
         | state r Ξ' E' =>
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
@@ -755,7 +748,6 @@ private theorem source_block_step
           · obtain ⟨Ξo, Eo, rfl⟩ := hunit
             obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe⟩ := hresult₀
             cases o with
-            | abort => cases hrel
             | state r Ξs Ωs =>
                 obtain ⟨hr', hΞ, hΩ⟩ := hrel
                 subst r

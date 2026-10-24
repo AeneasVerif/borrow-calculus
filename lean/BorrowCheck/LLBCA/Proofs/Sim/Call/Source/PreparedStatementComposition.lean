@@ -11,7 +11,6 @@ namespace BorrowCheck.LLBCA.Call
 
 def mappedCheckingOutcome (κ : BC.LftCtx → BC.LftCtx) (Φ : BC.Env → BC.Env) :
     BC.Outcome → BC.Outcome
-  | .abort => .abort
   | .state r Ξ Ω => .state r (κ Ξ) (Φ Ω)
 
 def MappedSourceOutcome (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
@@ -32,17 +31,6 @@ theorem MappedSourceOutcome.mono
     MappedSourceOutcome D Δ f_d κ Φ Out' o := by
   obtain ⟨o_s, hm, hr, hw, hwa⟩ := h
   exact ⟨o_s, hs hm, hr, hw, hwa⟩
-
-theorem MappedSourceOutcome.abort
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {κ : BC.LftCtx → BC.LftCtx} {Φ : BC.Env → BC.Env}
-    {Out : Set BC.Outcome} (hm : BC.Outcome.abort ∈ Out) :
-    MappedSourceOutcome D Δ f_d κ Φ Out .abort := by
-  refine ⟨.abort, hm, trivial, ?_, ?_⟩
-  · intro r Ξ Ω he
-    cases he
-  · intro r Ξ Ω he
-    cases he
 
 theorem MappedSourceOutcome.state
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
@@ -74,7 +62,6 @@ theorem MappedSourceOutcome.preimage
       (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) := by
   obtain ⟨o_s, hm, hr, hw, hwa⟩ := h
   cases o_s with
-  | abort => cases hr
   | state r_s Ξ Ω =>
       obtain ⟨hr, hΞ, hΩ⟩ := hr
       cases hr
@@ -128,7 +115,6 @@ theorem blockSeq_mapped
           intro Ξ Ω hs
           subst o_s
           cases o with
-          | abort => cases hr
           | state r Ξ_a Ω_a =>
               obtain ⟨hr, hΞ, hΩ⟩ := hr
               cases hr
@@ -163,14 +149,6 @@ theorem MappedSourceOutcome.lift
     (h : MappedSourceOutcome D Δ f_d κ Φ Out o) (hl : o.lift = some o') :
     MappedSourceOutcome D Δ f_d κ Φ {q | ∃ p ∈ Out, p.lift = some q} o' := by
   cases o with
-  | abort =>
-      obtain ⟨o_s, hm, hr, hw, hwa⟩ := h
-      cases o_s with
-      | abort =>
-          simp only [BC.Outcome.lift, Option.some.injEq] at hl
-          subst o'
-          exact .abort ⟨.abort, hm, rfl⟩
-      | state r Ξ Ω => cases hr
   | state r Ξ_a Ω_a =>
       obtain ⟨Ξ, Ω, hm, hΞ, hΩ, hsig, hw, hwa⟩ := h.preimage
       subst Ξ_a

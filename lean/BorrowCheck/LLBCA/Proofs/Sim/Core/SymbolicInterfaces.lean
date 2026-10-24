@@ -106,7 +106,6 @@ def fallbackSymbols : Option BC.Block → Finset SymbolId
 end
 
 def outcomeWithSymbols (ρ : SymbolId → SymbolId) : BC.Outcome → BC.Outcome
-  | .abort => .abort
   | .state r Γ Ω => .state r Γ (Ω.substSymbols ρ)
 
 /-- Raw caller identities, including hidden saved payloads and semantic type images. -/
@@ -142,7 +141,7 @@ def prepareCheckingMap (forbidden fixed : Finset SymbolId) (s : SymbolId) : Symb
 def Outcome.NamespaceResult (ν₀ : SymbolId → SymbolId) (support : Finset SymbolId)
     (Out : Set BC.Outcome) : Outcome → Prop
   | .outOfFuel => True
-  | .abort => BC.Outcome.abort ∈ Out
+  | .abort => True
   | .state r Γ Ω =>
       ∃ ν : SymbolId → SymbolId, Function.Injective ν ∧ NamespaceAgrees support ν₀ ν ∧
         BC.Outcome.state r Γ (Ω.toBCWithSymbols ν) ∈ Out

@@ -23,12 +23,25 @@ $
 $
 where:
 $
-  tau_"lit" ::= #tbool | #tu32 | #ti32 | ... | l i t \
-  l i t ::= #ktrue | #kfalse | n_(sans("u32")) | n_(sans("i32")) | ... \
+  tau_"lit" ::= #tbool | tau_"int" | l i t \
+  tau_"int" ::= #tu8 | #tu16 | #tu32 | #tu64 | #tu128 | #ti8 | #ti16 | #ti32 | #ti64 | #ti128 \
+  l i t ::= #ktrue | #kfalse | n : tau_"int" quad (n in #bitvec($#pwidth($tau_"int"$)$)) \
   alpha, beta ::= "free lifetimes" | #lbound($d$, $i$) "bound lifetime variables" \
   alpha^?, beta^? ::= alpha | emptyset "optional lifetime variables" \
   C ::= {#ov($alpha^? <= beta^?$)} "lifetime constraints (for function pointers)" \
   s "symbolic identifier (distinct from program variables, used for drop flags)"
+$
+
+$
+  & #pwidth($#tu8$) = #pwidth($#ti8$) = 8 \
+  & #pwidth($#tu16$) = #pwidth($#ti16$) = 16 \
+  & #pwidth($#tu32$) = #pwidth($#ti32$) = 32 \
+  & #pwidth($#tu64$) = #pwidth($#ti64$) = 64 \
+  & #pwidth($#tu128$) = #pwidth($#ti128$) = 128 \
+  & #psigned($#tu8$) = #psigned($#tu16$) = #psigned($#tu32$) = #psigned($#tu64$)
+    = #psigned($#tu128$) = bot \
+  & #psigned($#ti8$) = #psigned($#ti16$) = #psigned($#ti32$) = #psigned($#ti64$)
+    = #psigned($#ti128$) = top
 $
 
 #info[
@@ -66,10 +79,8 @@ and function pointers (we described function pointer below).
 We write $#pislit($tau$)$ when $tau$ is one of the literal types:
 $
   #pislit($#tbool$) &::= top \
-  #pislit($#tu32$) &::= top \
-  #pislit($#ti32$) &::= top \
+  #pislit($tau_"int"$) &::= top \
   #pislit($l i t$) &::= top \
-  &... \
   #pislit($tau$) &::= bot quad "otherwise."
 $
 The types specific to our system:
@@ -145,9 +156,15 @@ $
     & o p && "operand" \
     & #embrw($p$) | #ebrw($p$) && "mutable, immutable (shared) borrow" \
     & #tpbrw($p$) && "reserved (two-phase) borrow" \
-    & !o p | o p + o p | o p - o p | ... && "operators" \
+    & !o p | o p dot.o o p && "operators" \
     & #enew($o p$) && "new" \
     & #efnptr($f$, $n$, $#ov($alpha$)$, $#ov($tau$)$) && "function pointer creation" \
+$
+where:
+$
+  dot.o &::= dot.o_"arith" | dot.o_"cmp" & quad "binary operators" \
+  dot.o_"arith" &::= #badd | #bsub | #bmul | #bdiv | #brem \
+  dot.o_"cmp" &::= med #blt | #ble | #bgt | #bge | #beq | #bne
 $
 
 *Statements:*

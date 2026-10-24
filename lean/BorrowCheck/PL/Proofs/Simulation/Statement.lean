@@ -174,6 +174,12 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       subst hs hΩ' ho
       obtain ⟨S', heval', hinv'⟩ := Assign.sim hinv.1 hinv.2 hrv hplace hover hcompat hwrite
       exact ⟨.state .unit S', heval', S', rfl, hinv.1, hinv'⟩
+  | assignAbort hs hrv ho =>
+      intro S hinv
+      subst hs ho
+      obtain ⟨tmp, htmp⟩ := fresh_string (rvVars _)
+      exact ⟨.abort, PL.EvalStmt.assignAbort rfl (EvalRvAbort.simV hinv.1 hinv.2 hrv htmp) rfl,
+        rfl⟩
   | free hs hplace hover hcompat hwrite hΩ' ho =>
       intro S hinv
       subst hs hΩ' ho

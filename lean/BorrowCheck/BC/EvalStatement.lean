@@ -30,19 +30,13 @@ inductive Result where
   | «continue» : Nat → Result
   deriving DecidableEq, Inhabited
 
-/-- An *outcome* of evaluating a statement: either `abort` — the program stopped,
-    so there is no state left to speak of — or a result paired with the lifetime
-    context and the environment that were reached.
-
-    The reference presents an outcome as a pair `(r, (Γ, Ω)?)` whose state is
-    present exactly when the result is not `abort`; here that pairing is
-    structural, so no side condition is needed to enforce it. -/
+/-- An *outcome* of evaluating a statement: a result paired with the lifetime
+    context and the environment that were reached. -/
 inductive Outcome where
-  /-- `abort` -/
-  | abort : Outcome
   /-- `(r, Γ, Ω)` -/
   | state : Result → LftCtx → Env → Outcome
-  deriving Inhabited
+
+instance : Inhabited Outcome := ⟨.state .unit LftCtx.empty default⟩
 
 /-- `lift o`: the outcome `o` seen from one loop level further out.
 
@@ -50,7 +44,6 @@ inductive Outcome where
     on `continue 0`, which loops back instead of leaving the loop. -/
 @[typst "olift" [true] false]
 def Outcome.lift : Outcome → Option Outcome
-  | .abort => some .abort
   | .state .unit _ _ => none
   | .state .«return» Γ Ω => some (.state .«return» Γ Ω)
   | .state (.break 0) Γ Ω => some (.state .unit Γ Ω)
@@ -89,7 +82,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-Abort -/
   | abort : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome},
       s = .abort →
-      Out = {.abort} →
+      Out = ∅ →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Nop -/
   | nop : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome},
@@ -200,7 +193,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_out τ_dest →
       EnvWrite (Ωs m) π_dest τ_out Ω' →
-      Out = {.abort, .state .unit Γ Ω'} →
+      Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
       arguments. The call instantiates the lifetimes bound by the pointer type
@@ -237,7 +230,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ'_out τ_dest →
       EnvWrite (Ωs (m + 1)) π_dest τ'_out Ω' →
-      Out = {.abort, .state .unit Γ Ω'} →
+      Out = {.state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
@@ -290,7 +283,7 @@ See `doc/BC/15-functions.typ` (§ Borrow-checking a function). -/
     under `𝒟`. Its well-formedness supplies the signature context's validity.
 
     Its body is evaluated in the contexts induced by its signature, and every
-    outcome must either abort or return properly: every input and every local has
+    outcome must be a proper return: every input and every local has
     been given back, the output variable holds a value of the declared output
     type, and the final lifetime context is included back in the signature
     context. -/
@@ -301,7 +294,6 @@ def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl)
     EvalBlock D f_d.tyVarCtx (f_d.lftCtx hwf.validLftCtx)
       f_d.env f_d.body Out ∧
     ∀ o ∈ Out,
-      o = .abort ∨
       ∃ Γ' Ω',
         o = .state .«return» Γ' Ω' ∧
         (∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
@@ -339,7 +331,6 @@ attribute [typst "runit"] Result.unit
 attribute [typst "rreturn"] Result.return
 attribute [typst "rbreak" [true] false] Result.break
 attribute [typst "rcontinue" [true] false] Result.continue
-attribute [typst "oabort"] Outcome.abort
 attribute [typst "ostate" [true, true, true] false] Outcome.state
 
 end BorrowCheck.BC

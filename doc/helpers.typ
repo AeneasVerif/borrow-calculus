@@ -84,6 +84,22 @@
 /// int32 literal type
 #let ti32 = kw("i32")
 
+/// Remaining integer types
+#let tu8 = kw("u8")
+#let tu16 = kw("u16")
+#let tu64 = kw("u64")
+#let tu128 = kw("u128")
+#let ti8 = kw("i8")
+#let ti16 = kw("i16")
+#let ti64 = kw("i64")
+#let ti128 = kw("i128")
+
+/// width(τ_int), signed(τ_int): bit width and signedness of an integer type
+#let pwidth(t) = $#kw("width") (#t)$
+#let psigned(t) = $#kw("signed") (#t)$
+/// BitVec(w): bit vectors of width w
+#let bitvec(w) = $#kw("BitVec") (#w)$
+
 /// Symbolic literal and conditional type; sans-serif distinguishes type syntax.
 #let tsymb(s, t) = $#s : #t$
 #let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
@@ -550,6 +566,9 @@
 /// Evaluate operand/rvalue: Δ, Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(dctx, delta, gamma, omega, e, ty, omega2) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
+/// Aborting rvalue evaluation: Δ, Γ, Ω ⊢ rv ⇓ abort
+#let jevalabort(dctx, delta, gamma, omega, e) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #oabort$
+
 /// BC forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside τ ≤ ⊥.
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
@@ -873,7 +892,11 @@
 
 #let vboolneg(v) = $#box[#raw("bool_neg")$(#v)$]$
 
-#let vu32add(v1, v2) = $#box[#raw("u32_add")$(#v1, #v2)$]$
+/// Wrapping arithmetic and comparison on literals: arith(⊙, l, l'), cmp(⊙, l, l')
+#let varith(o, v1, v2) = $#box[#raw("arith")$(#o, #v1, #v2)$]$
+#let vcmp(o, v1, v2) = $#box[#raw("cmp")$(#o, #v1, #v2)$]$
+/// Division by zero or signed overflow: arith_abort(⊙, l, l')
+#let varithabort(o, v1, v2) = $#box[#raw("arith_abort")$(#o, #v1, #v2)$]$
 
 #let kshared = $\&$
 
@@ -900,7 +923,7 @@
 
 #let rbinop(o, a, b) = $#a thin #o thin #b$
 
-#let runop(o, a) = $#o thin #a$
+#let runop(o, a) = $#o #a$
 
 #let rnew(o) = $#kw("new") thin #o$
 
@@ -908,7 +931,25 @@
 
 #let bsub = $-$
 
-#let uneg = $not$
+#let bmul = $*$
+
+#let bdiv = $\/$
+
+#let brem = $\%$
+
+#let blt = $<$
+
+#let ble = $<=$
+
+#let bgt = $>$
+
+#let bge = $>=$
+
+#let beq = $==$
+
+#let bne = $!=$
+
+#let uneg = $!$
 
 #let sassign(p, rv) = $#p := #rv$
 
@@ -1022,7 +1063,7 @@
 #let xout = kw("@out")
 
 /// Γ_(f_d): the lifetime context a function body is checked under
-#let dlftctx(fd) = $Gamma_(#fd)$
+#let dlftctx(fd) = $Gamma(#fd)$
 
 /// Ω_(f_d): the environment a function body starts from
 #let denv(fd) = $Omega_(#fd)$
@@ -1129,6 +1170,7 @@
 #let llbcSubtype(ls, v, w) = $#ls tack.r #v <= #w$
 #let llbcReorg(d, o, o2) = $#d tack.r #o arrow.r.triple #o2$
 #let llbcEval(d, o, e, v, o2) = $#d, #o tack.r #e arrow.b.double #v, #o2$
+#let llbcEvalAbort(d, o, e) = $#d, #o tack.r #e arrow.b.double #oabort$
 #let llbcEvalOps(d, o, ops, vs, o2) = $#d, #o tack.r #ops arrow.b.double_"ops" #vs, #o2$
 #let llbcState(r, o) = $(#r, #o)$
 #let llbcEvalStmt(d, o, n, s, out) = $#d, #o tack.r_(#n) #s arrow.b.double #out$

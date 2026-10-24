@@ -21,8 +21,10 @@ theorem EvalRv.env_eq {S S' : State} {rv : BC.Rvalue} {v : Value}
   | shrBorrow _ _ _ _ _ hS => rw [hS]
   | resBorrow _ _ _ _ _ hS => rw [hS]
   | new _ _ _ _ _ _ hS => rw [hS]
-  | boolNeg _ _ _ hS => rw [hS]
-  | u32Add _ _ _ _ hS => rw [hS]
+  | boolNot _ _ _ hS => rw [hS]
+  | binOpArith _ _ _ _ _ hS => rw [hS]
+  | binOpCmp _ _ _ _ hS => rw [hS]
+  | binOpBoolCmp _ _ _ _ hS => rw [hS]
   | fnPtr _ _ _ _ _ hS => rw [hS]
 
 theorem AllocFrame.env {S S' : State} {vars : List (String × Value)}
@@ -118,6 +120,10 @@ theorem EvalStmt.env_eq {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       subst ho
       cases h
       rw [hw.2, EvalRv.env_eq hrv]
+  | assignAbort _ _ ho =>
+      intro r S' h
+      subst ho
+      cases h
   | free _ _ _ _ hS' ho =>
       intro r S' h
       subst ho

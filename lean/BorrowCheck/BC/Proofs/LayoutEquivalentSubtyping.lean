@@ -165,12 +165,9 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
       | bool b =>
           simp only [Value.openLft, Literal.Val.toType]
           exact .literalValue (lit := .bool b) rfl rfl
-      | u32 m =>
+      | int τ_int m =>
           simp only [Value.openLft, Literal.Val.toType]
-          exact .literalValue (lit := .u32 m) rfl rfl
-      | i32 m =>
-          simp only [Value.openLft, Literal.Val.toType]
-          exact .literalValue (lit := .i32 m) rfl rfl
+          exact .literalValue (lit := .int τ_int m) rfl rfl
   | mutBorrow he₀ he₁ _ _ ihp ihc =>
       subst he₀; subst he₁
       intro k βs

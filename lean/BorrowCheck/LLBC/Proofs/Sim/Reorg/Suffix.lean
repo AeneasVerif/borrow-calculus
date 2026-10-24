@@ -80,6 +80,11 @@ theorem EvalBlock.reorg_suffix {D : BC.DeclCtx} {Ω : Env} {n : Nat}
     subst ho
     cases he
     exact (hn rfl).elim
+  case assignAbort =>
+    intros
+    rename_i hs hrv ho r Ω' Ω'' he hn hr
+    subst ho
+    cases he
   case free =>
     intros
     rename_i ho r Ω' Ω'' he hn hr

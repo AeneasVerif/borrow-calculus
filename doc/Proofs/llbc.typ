@@ -13,6 +13,7 @@
 #let jvsub = llbcSubtype
 #let jvreorg(o, o2) = llbcReorg($cal(D)$, o, o2)
 #let jveval(o, e, v, o2) = llbcEval($cal(D)$, o, e, v, o2)
+#let jvevalabort(o, e) = llbcEvalAbort($cal(D)$, o, e)
 #let jvops(o, ops, vs, o2) = llbcEvalOps($cal(D)$, o, ops, vs, o2)
 #let jvstmt(o, n, s, out) = llbcEvalStmt($cal(D)$, o, n, s, out)
 #let jvblock = jvstmt
@@ -30,7 +31,7 @@ $v_(l i t)$ denotes the concrete value of the literal $l i t$;
 $v_"lit"$ ranges over these values, with corresponding BC type $tau_"lit"$.
 
 $
-  v_"lit" ::= #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ...
+  v_"lit" ::= #kw("true") | #kw("false") | n : tau_"int"
 $
 
 $
@@ -884,7 +885,7 @@ results in anonymous bindings.
   caption: [LLBC operand evaluation rules],
 )
 
-Operands are also rvalues.
+Operands are also rvalues. Rvalue evaluation may also give back #oabort.
 
 #figure(
   grid(
@@ -944,16 +945,38 @@ Operands are also rvalues.
         $#vfnptr($f$, $#ov($tau$)$)$, $Omega$)$,
     ) $,
     $ #nrule(
-      name: [Rv-BoolNeg],
-      $#jveval($Omega$, $o p$, $v_"bool"$, $Omega'$)$,
-      $#jveval($Omega$, $!o p$, $#vboolneg($v_"bool"$)$, $Omega'$)$,
+      name: [Rv-BoolNot],
+      $#jveval($Omega$, $o p$, $b : #tbool$, $Omega'$)$,
+      $#jveval($Omega$, $!o p$, $#vboolneg($b : #tbool$)$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-U32Add],
-      $#jveval($Omega$, $o p_0$, $v_"u32"$, $Omega_1$)
-        quad #jveval($Omega_1$, $o p_1$, $v'_"u32"$, $Omega_2$)$,
-      $#jveval($Omega$, $o p_0 + o p_1$,
-        $#vu32add($v_"u32"$, $v'_"u32"$)$, $Omega_2$)$,
+      name: [Rv-BinOp-Arith],
+      $#jveval($Omega$, $o p_0$, $n : tau_"int"$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $m : tau_"int"$, $Omega_2$)$,
+      $not #varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"arith" o p_1$,
+        $#varith($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Abort],
+      $#jveval($Omega$, $o p_0$, $n : tau_"int"$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $m : tau_"int"$, $Omega_2$)$,
+      $#varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$,
+      $#jvevalabort($Omega$, $o p_0 dot.o_"arith" o p_1$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Cmp],
+      $#jveval($Omega$, $o p_0$, $n : tau_"int"$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $m : tau_"int"$, $Omega_2$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"cmp" o p_1$,
+        $#vcmp($dot.o_"cmp"$, $n : tau_"int"$, $m : tau_"int"$)$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolCmp],
+      $#jveval($Omega$, $o p_0$, $b : #tbool$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $b' : #tbool$, $Omega_2$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"cmp" o p_1$,
+        $#vcmp($dot.o_"cmp"$, $b : #tbool$, $b' : #tbool$)$, $Omega_2$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],
@@ -965,7 +988,8 @@ Operands are also rvalues.
   caption: [LLBC rvalue evaluation rules],
 )
 
-Here $v_"bool"$ and $v_"u32"$ are boolean and u32 literals.
+Here $b : #tbool$, $b' : #tbool$ are boolean literals, $n : tau_"int"$, $m : tau_"int"$
+are integer literals, and #raw("arith"), #raw("arith_abort") and #raw("cmp") are defined as in PL.
 
 = Reorganization
 
@@ -1088,7 +1112,7 @@ these shared borrows simply become unusable.
 
 $
   r ::= #runit | #rreturn | #rbreak($m$) | #rcontinue($m$) \
-  o ::= #oabort | #ooutoffuel | #vstate($r$, $Omega$)
+  o ::= #ooutoffuel | #oabort | #vstate($r$, $Omega$)
 $
 
 Conversion of #llbca outcomes forgets the lifetime context:
@@ -1172,6 +1196,12 @@ $
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
       $#jvstmt($Omega$, $n$, $#eassign($p$, $r v$)$,
         $#vstate($#runit$, $Omega'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Assign-Abort],
+      $#jvevalabort($Omega$, $r v$)$,
+      $#jvstmt($Omega$, $n$, $#eassign($p$, $r v$)$, $#oabort$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

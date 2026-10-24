@@ -30,6 +30,7 @@
   cal(D), #s tack.r #pi, #v [#ps] => #w, #pi2$
 #let evalop(s, e, v) = $cal(D), #s tack.r #e arrow.b.double #v$
 #let eval(s, e, v, s2) = $cal(D), #s tack.r #e arrow.b.double #v, #s2$
+#let evalabort(s, e) = $cal(D), #s tack.r #e arrow.b.double #oabort$
 #let stmt(s, n, term, out) = $cal(D), #s tack.r_#n #term arrow.b.double #out$
 #let allocframe(s, bs, s2) = $
   #kw("alloc_frame") \(#s, #bs\) = #s2$
@@ -45,10 +46,7 @@
 = Values and states
 
 PL operates on the same AST and declaration context $cal(D)$ as BC, but defines a
-different semantics that models borrows as pointers and ignores lifetimes. As in BC (see the ⚠ convention of the BC grammar), the notations $alpha$, $beta$
-(resp. $alpha^?$, $beta^?$), with or without decorations, designate free lifetimes
-(resp. optional free lifetimes), except in the syntax for function pointer creation;
-bound lifetimes only appear inside the BC types.
+different semantics that models borrows as pointers and ignores lifetimes.
 We reuse BC types for layout information - we directly reuse the BC types as they
 are used for type declarations, function signatures, and type annotations (in
 function calls for instance).
@@ -56,17 +54,17 @@ As we do not model type sizes (in bytes), we track
 the type of values when evaluating place projections; in particular, we require
 dereferenced values to have the layout expected by the pointer (see `PlaceProj-Deref`).
 This is important
-because otherwise the field projections (that is the offsets) might dynamically depend
+because otherwise the field projections (i.e., the offsets) might dynamically depend
 on runtime values: we have to make sure these projections operate over statically
 known types, so that we should in principle be able to compile them down to fixed
 byte offsets after the program is monomorphized.
-Moreover, not modelling type sizes implies that we do not reason about the fact that ADTs
-must have a statically known size: this has to be enforced separately.
+Moreover, not modelling type sizes implies that we do not reason about the fact that ADT
+values must have a statically known size: this has to be enforced separately.
 
 *Values, environments, and states:*
 $
   v ::=& &"          "& "value" \
-    & #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ... && "literal values" \
+    & #kw("true") | #kw("false") | n : tau_"int" && "literal values" \
     & (#ov($v$)) && "tuple" \
     & #pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT value" \
     & #vbot($tau$) && "bottom (with layout)" \
@@ -279,7 +277,8 @@ duplicate the value as is, even if the value contains $bot$.
   caption: [Operand evaluation rules],
 )
 
-Rvalues may allocate blocks, so their judgement update the state.
+Rvalues are allowed to abort (binops like division are rvalues).
+They may allocate blocks, so their judgement updates the state.
 
 #figure(
   grid(columns: 2, row-gutter: 1.2em,
@@ -310,25 +309,54 @@ Rvalues may allocate blocks, so their judgement update the state.
       $tau = #tbox($#layout($v$)$)$,
       $S' = #setheap($S$, $#heap($S$) [id_"block" := v]$)$,
       $#eval($S$, $#enew($o p$)$, $#pvptr($pi$, $tau$)$, $S'$)$) $,
-    $ #nrule(name: [Rv-BoolNeg],
-      $#evalop($S$, $o p$, $v_"bool"$)$,
-      $#eval($S$, $!o p$, $#vboolneg($v_"bool"$)$, $S$)$) $,
-    $ #nrule(name: [Rv-U32Add],
-      $#evalop($S$, $o p_0$, $v_"u32"$)
-        quad #evalop($S$, $o p_1$, $v'_"u32"$)$,
-      $#eval($S$, $o p_0 + o p_1$,
-        $#vu32add($v_"u32"$, $v'_"u32"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BoolNot],
+      $#evalop($S$, $o p$, $b : #tbool$)$,
+      $#eval($S$, $!o p$, $#vboolneg($b : #tbool$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BinOp-Arith],
+      $#evalop($S$, $o p_0$, $n : tau_"int"$)
+        quad #evalop($S$, $o p_1$, $m : tau_"int"$)$,
+      $not #varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$,
+      $#eval($S$, $o p_0 dot.o_"arith" o p_1$,
+        $#varith($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BinOp-Abort],
+      $#evalop($S$, $o p_0$, $n : tau_"int"$)
+        quad #evalop($S$, $o p_1$, $m : tau_"int"$)$,
+      $#varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$)$,
+      $#evalabort($S$, $o p_0 dot.o_"arith" o p_1$)$) $,
+    $ #nrule(name: [Rv-BinOp-Cmp],
+      $#evalop($S$, $o p_0$, $n : tau_"int"$)
+        quad #evalop($S$, $o p_1$, $m : tau_"int"$)$,
+      $#eval($S$, $o p_0 dot.o_"cmp" o p_1$,
+        $#vcmp($dot.o_"cmp"$, $n : tau_"int"$, $m : tau_"int"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BinOp-BoolCmp],
+      $#evalop($S$, $o p_0$, $b : #tbool$)
+        quad #evalop($S$, $o p_1$, $b' : #tbool$)$,
+      $#eval($S$, $o p_0 dot.o_"cmp" o p_1$,
+        $#vcmp($dot.o_"cmp"$, $b : #tbool$, $b' : #tbool$)$, $S$)$) $,
   ),
   caption: [Rvalue evaluation rules],
 )
+
+The operations #raw("arith") and #raw("cmp") are defined the obvious way: addition,
+subtraction and multiplication wrap (modulo $2^(#pwidth($tau_"int"$))$), division truncates
+toward zero, the remainder has the sign of the dividend, comparisons read signed integers in
+two's complement, and $#kw("false") < #kw("true")$. Division and remainder abort when the
+divisor is 0, or when a signed division overflows ($-2^(#pwidth($tau_"int"$) - 1) slash -1$):
+$
+  & #varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$) := \
+  & quad dot.o_"arith" in {#bdiv, #brem} and
+      (m = 0 or (#psigned($tau_"int"$) and n = 2^(#pwidth($tau_"int"$) - 1)
+        and m = 2^(#pwidth($tau_"int"$)) - 1))
+$
+where the bit vectors $n$, $m$ are read as natural numbers.
 
 = Statements and blocks
 
 *Outcomes:*
 $
   o ::=& &"          "& "evaluation outcome" \
-    & #oabort && "aborted execution" \
     & #ooutoffuel && "exhausted fuel" \
+    & #oabort && "aborted execution" \
     & (r, S) && "result and new state"
 $
 $
@@ -360,6 +388,9 @@ the fuel is exhausted.
       $#compat($#layout($v_"rv"$)$, $#layout($v_"dest"$)$)$,
       $#swrite($S_1$, $pi$, $v_"rv"$, $S_2$)$,
       $#stmt($S$, $n$, $#eassign($p$, $r v$)$, $(#runit, S_2)$)$) $,
+    $ #nrule(name: [Eval-Assign-Abort],
+      $#evalabort($S$, $r v$)$,
+      $#stmt($S$, $n$, $#eassign($p$, $r v$)$, $#oabort$)$) $,
     $ #nrule(name: [Eval-Free],
       $#place($S$, $p$, $#pvptr($(id_"block", #pempty)$, $tau$)$, $pi$)$,
       $#heap($S$) [id_"block"] = v$,
@@ -367,10 +398,9 @@ the fuel is exhausted.
       $S' = #setheap($S$, $#heap($S$) [id_"block" := #kw("freed")]$)$,
       $#stmt($S$, $n$, $#efree($p$)$,
         $(#runit, S')$)$) $,
-    grid.cell(colspan: 2,
     $ #nrule(name: [Eval-Nop],
       $$,
-      $#stmt($S$, $n$, $#enop$, $(#runit, S)$)$) $),
+      $#stmt($S$, $n$, $#enop$, $(#runit, S)$)$) $,
   ),
   caption: [Statement evaluation (without switches, matches, loops, and function calls)],
 )
@@ -557,12 +587,12 @@ $
   o_p ::=& &"          "& "program outcome" \
     & #ooutoffuel && "exhausted fuel" \
     & #oabort && "aborted execution" \
-    & v_"u32" && "returned value"
+    & v : #tu32 && "returned value"
 $
 
 Given a function $f$ of type $#kw("fn") (#tu32) -> #tu32$, we can use $f$ as
 a program entry point: evaluating a program with entry point $f$
-and input $v_"u32"$ simply evaluates the call of $f$ on $v_"u32"$ in an empty state.
+and input $v : #tu32$ simply evaluates the call of $f$ on $v$ in an empty state.
 
 #figure(
   grid(columns: 1, row-gutter: 1.2em,
@@ -572,21 +602,21 @@ and input $v_"u32"$ simply evaluates the call of $f$ on $v_"u32"$ in an empty st
       $#dfield($f_d$, "inputs") = [x_"input" : #tu32]
         quad #dfield($f_d$, "output") = #tu32$,
       $#dfield($f_d$, "locals") = #ov($x^l_"local" : tau^l_"local"$)$,
-      $#kw("vars") = #xout |-> #vbot($#tu32$), x_"input" |-> v_"u32",
+      $#kw("vars") = #xout |-> #vbot($#tu32$), x_"input" |-> v : #tu32,
         #ov($x^l_"local" |-> #vbot($tau^l_"local"$)$)$,
       $#allocframe($(nothing, [])$, $#kw("vars").#kw("reverse")$, $S_e$)
         quad b = #dfield($f_d$, "body")$,
-      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$) $,
+      $#proginit($f$, $(v : #tu32)$, $S_e$, $b$)$) $,
     $ #nrule(name: [Eval-Program-Return],
-      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$,
+      $#proginit($f$, $(v : #tu32)$, $S_e$, $b$)$,
       $#stmt($S_e$, $n$, $b$, $(#rreturn, S_1)$)$,
-      $#evalop($S_1$, $#emove($#xout$)$, $v'_"u32"$)$,
-      $#progeval($n$, $f$, $v_"u32"$, $v'_"u32"$)$) $,
+      $#evalop($S_1$, $#emove($#xout$)$, $v' : #tu32$)$,
+      $#progeval($n$, $f$, $v : #tu32$, $v' : #tu32$)$) $,
     $ #nrule(name: [Eval-Program-Stop],
-      $#proginit($f$, $v_"u32"$, $S_e$, $b$)$,
+      $#proginit($f$, $(v : #tu32)$, $S_e$, $b$)$,
       $#stmt($S_e$, $n$, $b$, $o$)
         quad o in {#oabort, #ooutoffuel}$,
-      $#progeval($n$, $f$, $v_"u32"$, $o$)$) $,
+      $#progeval($n$, $f$, $v : #tu32$, $o$)$) $,
   ),
   caption: [Program evaluation],
 )
@@ -594,12 +624,12 @@ and input $v_"u32"$ simply evaluates the call of $f$ on $v_"u32"$ in an empty st
 *Theorem (borrow-checked programs do not go wrong).*
 Given a declaration context $cal(D)$ that is well-formed and borrow-checks
 and an entry point $f$ of type $#kw("fn") (#tu32) -> #tu32$,
-calling $f$ on an input $v_"u32"$ either diverges, aborts, or computes a result:
+calling $f$ on an input $v : #tu32$ either diverges, aborts, or computes a result:
 $
-  & (forall n. thin #progeval($n$, $f$, $v_"u32"$, $#ooutoffuel$)) or \
+  & (forall n. thin #progeval($n$, $f$, $v : #tu32$, $#ooutoffuel$)) or \
   & (exists n, o_p. thin
-      (forall n' >= n. thin #progeval($n'$, $f$, $v_"u32"$, $o_p$)) and
-      (o_p = #oabort or exists v'_"u32". thin o_p = v'_"u32")).
+      (forall n' >= n. thin #progeval($n'$, $f$, $v : #tu32$, $o_p$)) and
+      (o_p = #oabort or exists v'. thin o_p = (v' : #tu32))).
 $
 This theorem is proved in Lean in `lean/BorrowCheck/Sim.lean`.
 

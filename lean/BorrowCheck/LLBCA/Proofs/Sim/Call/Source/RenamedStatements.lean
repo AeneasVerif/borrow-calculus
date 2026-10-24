@@ -374,10 +374,18 @@ theorem evalRv_wellFormed
       have hwl := (BC.Value.WellFormedV.shrLoan_iff.mp (envAccess_wellFormed hw ha)).1
       have hwa := read_wellFormed (access_read hproj) hwl
       exact ⟨BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨(hss.wf_fwd hD hwa.toWF).toV, trivial⟩, hw⟩
-  | boolNeg hrv hop hτ =>
+  | boolNot hrv hop hτ =>
       subst hrv; subst hτ
       exact evalOp_wellFormed hD hop hw
-  | u32Add hrv hop₁ hop₂ hτ =>
+  | binOpArith hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      exact evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+  | binOpCmp hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      have hlit : (BC.Value.lit .bool).WellFormedV D Δ := by
+        simp [BC.Value.WellFormedV, BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨hlit, (evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2).2⟩
+  | binOpBoolCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       exact evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
   | new hrv hop hτ =>
@@ -514,15 +522,15 @@ theorem evalRv_renameSymbols_layout
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
       exact ⟨_, Ω_a, .shrBorrowLoan rfl ha' hb hge hproj' hss'
         ((allValidLifetimes_substSymbols ρ _ _).mpr hl) rfl rfl, .refl rfl, hr⟩
-  | boolNeg hrv hop hτ =>
+  | boolNot hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
         evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
       simp only [BC.Value.substSymbols] at hv
       obtain rfl := hv.eq_of_lit_right
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
-      exact ⟨_, Ω_a', .boolNeg rfl he' rfl, .refl rfl, hΩ⟩
-  | u32Add hrv hop₁ hop₂ hτ =>
+      exact ⟨_, Ω_a', .boolNot rfl he' rfl, .refl rfl, hΩ⟩
+  | binOpArith hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
         evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
@@ -533,7 +541,31 @@ theorem evalRv_renameSymbols_layout
       obtain rfl := hv.eq_of_lit_right
       obtain rfl := hwrel.eq_of_lit_right
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
-      exact ⟨_, Ω₂, .u32Add rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+      exact ⟨_, Ω₂, .binOpArith rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+  | binOpCmp hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+      obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+          Ω₁ hwΩ₁ hΩ₁
+      simp only [BC.Value.substSymbols] at hv hwrel
+      obtain rfl := hv.eq_of_lit_right
+      obtain rfl := hwrel.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω₂, .binOpCmp rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+  | binOpBoolCmp hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+      obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+          Ω₁ hwΩ₁ hΩ₁
+      simp only [BC.Value.substSymbols] at hv hwrel
+      obtain rfl := hv.eq_of_lit_right
+      obtain rfl := hwrel.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω₂, .binOpBoolCmp rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | new hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
@@ -653,9 +685,9 @@ theorem evalCall_renameSymbols_layout
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
     ∃ Ω' Ω_a',
-      Out = {.abort, .state .unit Γ Ω'} ∧
+      Out = {.state .unit Γ Ω'} ∧
       BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.call p f αs τs ops))
-        {.abort, .state .unit Γ Ω_a'} ∧
+        {.state .unit Γ Ω_a'} ∧
       BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by
@@ -777,9 +809,9 @@ theorem evalCallPtr_renameSymbols_layout
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (Ω.substSymbols ρ)) :
     ∃ Ω' Ω_a',
-      Out = {.abort, .state .unit Γ Ω'} ∧
+      Out = {.state .unit Γ Ω'} ∧
       BC.EvalStmt D Δ Γ Ω_a (statementWithSymbols ρ (.callPtr p op αs ops))
-        {.abort, .state .unit Γ Ω_a'} ∧
+        {.state .unit Γ Ω_a'} ∧
       BC.Env.LayoutEquivalent D Ω_a' (Ω'.substSymbols ρ) ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) := by

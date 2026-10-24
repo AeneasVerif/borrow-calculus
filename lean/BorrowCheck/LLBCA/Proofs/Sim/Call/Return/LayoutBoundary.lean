@@ -19,7 +19,6 @@ theorem SourceOutcomeWithSymbols.preimage
       PreparedSourceNamespace F K (Ω.substSymbols ρ) := by
   obtain ⟨o, ho, he, hw⟩ := h
   cases o with
-  | abort => cases he
   | state r' Ξ Ω =>
       obtain ⟨hr, hΞ, hΩ⟩ := he
       subst r'

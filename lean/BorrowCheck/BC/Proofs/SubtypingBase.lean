@@ -297,8 +297,7 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst v₁
       cases lit with
       | bool b => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
-      | u32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
-      | i32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+      | int τ_int n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
   case symbolicElim =>
       intros
       subst_vars
@@ -543,8 +542,7 @@ private theorem Literal.Ty.compat_shape {D : DeclCtx} (ty : Literal.Ty) :
     Compat D (.lit ty) (.lit ty.shape) := by
   cases ty with
   | bool => exact .refl rfl
-  | u32 => exact .refl rfl
-  | i32 => exact .refl rfl
+  | int τ_int => exact .refl rfl
   | val lit => exact .literalValue rfl rfl
 
 /-- Values with the same shape are compatible, provided both are well formed.

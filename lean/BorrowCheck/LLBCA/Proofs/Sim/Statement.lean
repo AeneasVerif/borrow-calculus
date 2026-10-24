@@ -204,7 +204,7 @@ private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     Outcome.Sim D Δ Out' out := by
   cases out with
   | outOfFuel => trivial
-  | abort => exact hsub h
+  | abort => trivial
   | state r Γ' Ω' =>
       obtain ⟨hinv, ν, hinj, hmem⟩ := h
       exact ⟨hinv, ν, hinj, hsub hmem⟩
@@ -233,7 +233,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       cases hbc with
       | abort he hOut =>
           subst Out
-          exact ⟨.abort, .abort rfl rfl, Set.mem_singleton _⟩
+          exact ⟨.abort, .abort rfl rfl, trivial⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
@@ -555,10 +555,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           | outOfFuel =>
               exact ⟨.outOfFuel, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), trivial⟩
           | abort =>
-              refine ⟨.abort, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), ?_⟩
-              refine ⟨.abort, hresult, ?_⟩
-              rw [hexit _ hresult (by intros; simp)]
-              exact Set.mem_singleton _
+              exact ⟨.abort, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), trivial⟩
           | state r Γ₂ Ω₂ =>
               obtain ⟨hi₂, μ, hμ, hmem⟩ := hresult
               cases r with

@@ -173,19 +173,34 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       EnvWrite Ω π (.shrLoan ℓ' v_c) Ω' →
       v = .shrBorrow ℓ' τ →
       EvalRv D Ω rv v Ω'
-  | boolNeg : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
+  | boolNot : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
       {v : Value} {b : Bool},
       rv = .unOp .neg op →
       EvalOp D Ω op (.lit (.bool b)) Ω' →
-      v = .lit (.bool (!b)) →
+      v = .lit (BC.Literal.boolNeg b) →
       EvalRv D Ω rv v Ω'
-  | u32Add : ∀ {Ω Ω₁ Ω' : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
-      {v : Value} {n m : UInt32},
-      rv = .binOp .add op₀ op₁ →
-      EvalOp D Ω op₀ (.lit (.u32 n)) Ω₁ →
-      EvalOp D Ω₁ op₁ (.lit (.u32 m)) Ω' →
-      v = .lit (.u32 (n + m)) →
-      EvalRv D Ω rv v Ω'
+  | binOpArith : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width},
+      rv = .binOp (.arith «⊙_arith») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.int τ_int n)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.int τ_int m)) Ω₂ →
+      ¬ BC.Literal.arithAbort «⊙_arith» τ_int n m →
+      v = .lit (BC.Literal.arith «⊙_arith» τ_int n m) →
+      EvalRv D Ω rv v Ω₂
+  | binOpCmp : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_cmp» : BC.CmpOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width},
+      rv = .binOp (.cmp «⊙_cmp») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.int τ_int n)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.int τ_int m)) Ω₂ →
+      v = .lit (BC.Literal.cmp «⊙_cmp» τ_int n m) →
+      EvalRv D Ω rv v Ω₂
+  | binOpBoolCmp : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_cmp» : BC.CmpOp} {b b' : Bool},
+      rv = .binOp (.cmp «⊙_cmp») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.bool b)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.bool b')) Ω₂ →
+      v = .lit (BC.Literal.cmpBool «⊙_cmp» b b') →
+      EvalRv D Ω rv v Ω₂
   | new : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand} {v v_c : Value}
       {id_box : BoxId},
       rv = .new op → EvalOp D Ω op v_c Ω' →
@@ -200,6 +215,18 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       v = .fnPtr f τs →
       Ω' = Ω →
       EvalRv D Ω rv v Ω'
+
+/-- `𝒟, Ω ⊢ rv ⇓ abort`: the second conclusion form of rvalue evaluation, which
+    gives back `abort`. -/
+@[rules_ext EvalRv "Rv" 8, typst "llbcEvalAbort" [true, true, true] false]
+inductive EvalRvAbort (D : BC.DeclCtx) : Env → BC.Rvalue → Prop where
+  | binOpAbort : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width},
+      rv = .binOp (.arith «⊙_arith») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.int τ_int n)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.int τ_int m)) Ω₂ →
+      BC.Literal.arithAbort «⊙_arith» τ_int n m →
+      EvalRvAbort D Ω rv
 
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
@@ -231,10 +258,13 @@ attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
-attribute [docRule "BoolNeg"] EvalRv.boolNeg
-attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "BoolNot"] EvalRv.boolNot
+attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
+attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
+attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
+attribute [docRule "BinOp-Abort"] EvalRvAbort.binOpAbort
 
 end BorrowCheck.LLBC
 

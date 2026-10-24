@@ -51,16 +51,17 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
       $#pcopyable($Delta$, $tau_0$) quad #pcopyable($Delta$, $tau_1$)$,
       $#pcopyable($Delta$, $#tite($s$, $tau_0$, $tau_1$)$)$,
     ) $),
+    grid.cell(colspan: 4,
     $ #nrule(
       name: [Copyable-FnPtr],
       $$,
       $#pcopyable($Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
-    ) $,
+    ) $),
   ),
   caption: [Copyable types],
 )
 
-where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), #kw("true"), ...).
+where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true"), ...).
 
 #figure(
   grid(

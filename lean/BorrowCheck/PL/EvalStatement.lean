@@ -8,8 +8,8 @@ public import BorrowCheck.BC.EvalStatement
 namespace BorrowCheck.PL
 
 inductive Outcome where
-  | abort : Outcome
   | outOfFuel : Outcome
+  | abort : Outcome
   | state : BC.Result → State → Outcome
   deriving Inhabited
 
@@ -49,6 +49,11 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       ValuesCompatible D v_rv v_dest →
       StateWrite D S₁ π v_rv S₂ →
       o = .state .unit S₂ → EvalStmt D S n s o
+  | assignAbort : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {rv : BC.Rvalue},
+      s = .assign p rv →
+      EvalRvAbort D S rv →
+      o = .abort → EvalStmt D S n s o
   | free : ∀ {S S' : State} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {id_block : BlockId} {τ : BC.Value} {π : Path} {v : Value},
       s = .free p →
@@ -170,6 +175,7 @@ attribute [docRule "Return"] EvalStmt.return
 attribute [docRule "Break"] EvalStmt.break
 attribute [docRule "Continue"] EvalStmt.continue
 attribute [docRule "Assign"] EvalStmt.assign
+attribute [docRule "Assign-Abort"] EvalStmt.assignAbort
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Nop"] EvalStmt.nop
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch

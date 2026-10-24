@@ -1057,8 +1057,8 @@ set_option maxHeartbeats 2000000 in
 
 `Subtype-Bot`, `Subtype-MutableBorrow-Dead-Right`,
 `Subtype-SharedBorrow-Dead-Right` and `Subtype-MutableLoan-Right` each carry a
-`Forgettable` premise on their *source*, and `Forgettable-MutableBorrow` and
-`-MutableBorrow-Endable` carry a subtyping premise between the borrow's current
+`Forgettable` premise on their *source*, and `Forgettable-MutableBorrow`
+carries a subtyping premise between the borrow's current
 and promise types. `Subtype-Trans` discharges the latter directly, so this
 statement is not mutually recursive with transitivity.
 

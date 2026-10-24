@@ -38,10 +38,10 @@ The results `r` are BC's (`BC.Result`): `()`, `return`, `break n` and
     index was exhausted, or control was given back with a result, a lifetime
     context and an environment. -/
 inductive Outcome where
-  /-- `abort` -/
-  | abort : Outcome
   /-- `out_of_fuel` -/
   | outOfFuel : Outcome
+  /-- `abort` -/
+  | abort : Outcome
   /-- `(r, Γ, Ω)` -/
   | state : BC.Result → LftCtx → Env → Outcome
   deriving Inhabited
@@ -178,6 +178,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
       o = .state .unit Γ Ω' →
+      EvalStmt D Δ Γ Ω n s o
+  /-- Eval-Assign-Abort: the rvalue evaluation aborts. -/
+  | assignAbort : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+      {p rv},
+      s = .assign p rv →
+      EvalRvAbort D Δ Γ Ω rv →
+      o = .abort →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Free: the box disappears, but the value it held is kept, in a fresh
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
@@ -531,6 +538,7 @@ attribute [docRule "Return"] EvalStmt.return
 attribute [docRule "Break"] EvalStmt.break
 attribute [docRule "Continue"] EvalStmt.continue
 attribute [docRule "Assign"] EvalStmt.assign
+attribute [docRule "Assign-Abort"] EvalStmt.assignAbort
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback

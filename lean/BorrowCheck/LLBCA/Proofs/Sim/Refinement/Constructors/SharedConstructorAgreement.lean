@@ -62,7 +62,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     intro Γ _ v w lit hv hw hD hsrc n hn
     subst_vars
     cases lit with
-    | bool | u32 | i32 => simp [BC.Literal.Val.toType, constructorTag] at hn
+    | bool | int => simp [BC.Literal.Val.toType, constructorTag] at hn
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple | sharedBot | symbolicElim | symbolicSubtype | bot =>
     intros
     subst_vars

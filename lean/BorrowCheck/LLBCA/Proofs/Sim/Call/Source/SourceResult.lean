@@ -38,7 +38,7 @@ theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     Outcome.Sim D Δ Out' out := by
   cases out with
   | outOfFuel => trivial
-  | abort => exact hs h
+  | abort => trivial
   | state r Ξ Ω =>
       obtain ⟨hi, ν, hν, hm⟩ := h
       exact ⟨hi, ν, hν, hs hm⟩
@@ -50,7 +50,7 @@ private theorem namespace_result_mono
     Outcome.NamespaceResult ν₀ support Out' out := by
   cases out with
   | outOfFuel => trivial
-  | abort => exact hs h
+  | abort => trivial
   | state r Ξ Ω =>
       obtain ⟨ν, hν, ha, hm⟩ := h
       exact ⟨ν, hν, ha, hs hm⟩
@@ -130,17 +130,8 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
       {q | ∃ p ∈ Out, p.lift = some q} o' := by
   obtain ⟨p, hp, hr, hw⟩ := h
   cases p with
-  | abort =>
-      cases o with
-      | abort =>
-          cases hl
-          refine ⟨.abort, ⟨.abort, hp, rfl⟩, trivial, ?_⟩
-          intro r Ξ Ω he
-          cases he
-      | state r Ξ E => cases hr
   | state r Ξ Ω =>
       cases o with
-      | abort => cases hr
       | state r_a Ξ_a E =>
         obtain ⟨hr, hΞ, hE⟩ := hr
         subst r_a
@@ -181,7 +172,7 @@ private theorem namespace_result_lift
     Outcome.NamespaceResult ν₀ support {q | ∃ p ∈ Out, p.lift = some q} out' := by
   cases out with
   | outOfFuel => cases hl; trivial
-  | abort => cases hl; exact ⟨.abort, h, rfl⟩
+  | abort => cases hl; trivial
   | state r Ξ Ω =>
       obtain ⟨ν, hν, ha, hm⟩ := h
       cases r with
