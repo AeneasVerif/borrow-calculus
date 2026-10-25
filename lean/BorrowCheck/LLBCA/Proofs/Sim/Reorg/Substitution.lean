@@ -2455,7 +2455,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
     have hγ₀X := hγs₀.not_mem (List.mem_singleton_self γ₀)
     simp only [Finset.mem_union, not_or, BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨hγ₀Γ, hγ₀C⟩, hγ₀τ⟩ := hγ₀X
-    obtain ⟨βs₀', τ'₀, hfr₀', hinst₀, hw', hmv, hfg₀⟩ :=
+    obtain ⟨βs₀', τ'₀, hfr₀', hinst₀, hw', hmv, hcp, hfg₀⟩ :=
       hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀Γ) j τ₀ hτ₀
     -- re-choose the opened lifetimes away from the layout lifetimes of the type argument
     obtain ⟨βs₀, hfr₀, hinst, hfg⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC) (Γ := Γ)
@@ -2524,7 +2524,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
       hagreeγ' a (fun he => hγ₀E (he ▸ ha))
         (fun he => hnotE γ hγT' hγγs (he ▸ Finset.mem_image_of_mem σ' ha))
     refine ⟨γs₃, τ'₀.substLifetimes σγ, ?_, ?_, BC.Value.WellFormed.renameLifetimes σγ hw', ?_,
-      ?_⟩
+      ?_, ?_⟩
     · -- freshness
       refine hγs₃.mono fun x hx => ?_
       rcases Finset.mem_union.mp hx with hx | hx
@@ -2572,6 +2572,9 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
     · intro hm
       rw [BC.Value.substLifetimes_eq_mapOpt]
       exact BC.Value.isMoveable.mapOpt rfl τ'₀ (hmv hm)
+    · intro hc
+      rw [BC.Value.substLifetimes_eq_mapOpt]
+      exact BC.Copyable.mapOpt (hcp hc) (fun _ _ => ⟨_, rfl⟩)
     · intro hc
       have hF₁ := BC.Forgettable.substLifetimes (Δ := Δ) σγ' (hcompat := hcγ') (hfg hc)
       rw [hcγ'.tight_eq, himg', ← hc''.tight_eq, hctx₃, Finset.image_empty, hτσ] at hF₁
@@ -2706,7 +2709,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | fnPtr f τs τ_fn τ_fn_0 =>
             exact Value.WellFormed.fnPtr_substLifetimes hD σ hcompat h hval
         | var name inner =>
-            obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := h
+            obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget, hcopy⟩ := h
             have hfrozenSub :=
               Value.Frozen.substLifetimes hfixes hfrozen
             simp only [Value.substLifetimes]
@@ -2732,7 +2735,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               hfrozenSub.mono (fun _ hα =>
                 hcompat.mem_frozen hfixes hfrozenLive hα)
             refine ⟨τ, hlookup, hwfInner', htype', hfrozen', hwfτ,
-              fun hconstraint => ?_⟩
+              fun hconstraint => ?_, hcopy⟩
             have hf :=
               Forgettable.substLifetimes σ (hforget hconstraint)
             simpa only [Finset.image_empty] using hf

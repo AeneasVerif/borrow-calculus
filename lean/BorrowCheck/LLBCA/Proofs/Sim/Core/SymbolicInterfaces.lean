@@ -24,6 +24,7 @@ def rvalueWithSymbols (ν : SymbolId → SymbolId) : BC.Rvalue → BC.Rvalue
   | .resBorrow p => .resBorrow p
   | .binOp op a b => .binOp op (operandWithSymbols ν a) (operandWithSymbols ν b)
   | .unOp op a => .unOp op (operandWithSymbols ν a)
+  | .cast a τ => .cast (operandWithSymbols ν a) τ
   | .new a => .new (operandWithSymbols ν a)
   -- The type arguments of a function pointer are source syntax: their symbols are
   -- interface symbols (`rvalueSymbols`), which the namespace maps fix.
@@ -71,7 +72,7 @@ def operandSymbols : BC.Operand → Finset SymbolId
   | .cons _ _ _ _ ops => ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
 
 def rvalueSymbols : BC.Rvalue → Finset SymbolId
-  | .op op | .unOp _ op | .new op => operandSymbols op
+  | .op op | .unOp _ op | .new op | .cast op _ => operandSymbols op
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
   | .binOp _ a b => operandSymbols a ∪ operandSymbols b
   | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
@@ -207,6 +208,7 @@ def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | .binOp op a b =>
       .binOp op (instantiateOperandWithSymbols ν σ a) (instantiateOperandWithSymbols ν σ b)
   | .unOp op a => .unOp op (instantiateOperandWithSymbols ν σ a)
+  | .cast a τ => .cast (instantiateOperandWithSymbols ν σ a) τ
   | .new a => .new (instantiateOperandWithSymbols ν σ a)
   | .fnPtr f n κs τs =>
       .fnPtr f n (κs.map (BC.LftVar.rename σ.applyLft)) (τs.map (BC.Value.subst σ))

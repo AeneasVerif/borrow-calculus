@@ -287,6 +287,42 @@ theorem source_env_layout_instantiate
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
           (fun p hp => hw' p (List.mem_cons_of_mem _ hp)))
 
+theorem EnvPendingLayout.substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : BC.Env} (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
+    (h : EnvPendingLayout D Δ Γ Ω Ω') (ρ : SymbolId → SymbolId) :
+    EnvPendingLayout D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+  obtain ⟨Ω_m, hs, hv, hwm, hl⟩ := h
+  refine ⟨Ω_m.substSymbols ρ, envSubtype_renameSymbols ρ hD hw hs, fun hvρ => ?_,
+    env_wellFormed_substSymbols ρ hwm, env_layout_substSymbols hl ρ⟩
+  refine env_allValid_substSymbols ρ (hv ?_)
+  intro q hq
+  obtain ⟨x, v⟩ := q
+  have hm : (x, v.substSymbols ρ) ∈ (Ω.substSymbols ρ).bindings :=
+    List.mem_map.mpr ⟨(x, v), hq, rfl⟩
+  exact (allValidLifetimes_substSymbols ρ Γ v).mp (hvρ _ hm)
+
+/-- The environment component of `OutcomeLayout` under a symbol renaming. -/
+theorem layoutOrPending_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {r : BC.Result} {Ω Ω' : BC.Env} (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
+    (h : BC.Env.LayoutEquivalent D Ω Ω' ∨ (r = .unit ∧ EnvPendingLayout D Δ Γ Ω Ω'))
+    (ρ : SymbolId → SymbolId) :
+    BC.Env.LayoutEquivalent D (Ω.substSymbols ρ) (Ω'.substSymbols ρ) ∨
+      (r = .unit ∧ EnvPendingLayout D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ)) := by
+  rcases h with h | ⟨hu, h⟩
+  · exact .inl (env_layout_substSymbols h ρ)
+  · exact .inr ⟨hu, h.substSymbols hD hw ρ⟩
+
+/-- The environment component of `OutcomeLayout` followed by a layout equivalence. -/
+theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {r : BC.Result} {Ω Ω' Ω'' : BC.Env}
+    (h : BC.Env.LayoutEquivalent D Ω Ω' ∨ (r = .unit ∧ EnvPendingLayout D Δ Γ Ω Ω'))
+    (h' : BC.Env.LayoutEquivalent D Ω' Ω'') :
+    BC.Env.LayoutEquivalent D Ω Ω'' ∨ (r = .unit ∧ EnvPendingLayout D Δ Γ Ω Ω'') := by
+  rcases h with h | ⟨hu, h⟩
+  · exact .inl (h.trans h')
+  · exact .inr ⟨hu, h.trans h'⟩
+
 /-- Fix an independently selected recursive checking map at the result
     boundary, without changing runtime data or its invariant. -/
 theorem SourceResult.recheck
@@ -302,12 +338,13 @@ theorem SourceResult.recheck
   unfold SourceResult
   simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
   have hresult : Outcome.NamespaceResult ν₀ imported
-      {o | SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ'
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ'
         (imported.image ν₀) ∅ Out o} out := by
     cases out with
     | outOfFuel => trivial
     | abort => trivial
     | state r Ξ E' =>
+        have hinv : Env.SimInvariant D Δ Ξ [] E' := hi.1
         obtain ⟨μ, hμ, ha, o_s, hm, hr, hw⟩ := hn
         cases o_s with
         | state r_s Ξ_s Ω_s =>
@@ -332,7 +369,8 @@ theorem SourceResult.recheck
                   exact (mem_foldl_union (fun a => (σ.applyTy a).symbols)
                     f_d.typeVars ∅ t).mpr (Or.inr ⟨a, ha, ht⟩)
                 _ = _ := BC.Value.substSymbols_id _
-            have hΩ' := env_layout_substSymbols hΩ η
+            have hΩ' := layoutOrPending_substSymbols hinv.core.wellFormedAndLive.declsWf
+              (actual_source_wellFormed hinv μ) hΩ η
             rw [instantiate_source_env_checking_map σ ν₀ ν₀ ρ ρ' η
               himages Ω_s hws hmap] at hΩ'
             have hp' : PreparedSourceNamespace (imported.image ν₀) ∅
@@ -377,9 +415,9 @@ theorem SourceResult.of_checkingFamily
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
     intro s hs
     exact (Finset.notMem_empty s hs).elim
-  have hfamily : ∀ o, SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+  have hfamily : ∀ o, SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) ∅ C o →
-      SourceOutcomeWithSymbols D f_d Γ σ ν₀ (ρ ∘ ρ₀)
+      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ (ρ ∘ ρ₀)
         (imported.image ν₀) ∅ Out o := by
     intro o ho
     obtain ⟨q, hq, hactual, hqgood⟩ := ho
@@ -401,7 +439,7 @@ theorem SourceResult.of_checkingFamily
             cases o with
             | state ra Ξa Ωa =>
                 obtain ⟨hra, hΞa, hΩa⟩ := hactual
-                refine ⟨.state r Ξ Ω, hp, ⟨hra, hΞa, hΩa.trans hrel⟩, ?_⟩
+                refine ⟨.state r Ξ Ω, hp, ⟨hra, hΞa, layoutOrPending_trans hΩa hrel⟩, ?_⟩
                 intro r' Ξ' Ω' he
                 cases he
                 refine ⟨hsig, hw, ?_⟩
@@ -433,9 +471,9 @@ theorem SourceResult.sequence_exit
       {q | ∃ p ∈ Out, q ∈ cont p} out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
-      (ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+      (ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) Out o) :
-      SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+      SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) {q | ∃ p ∈ Out, q ∈ cont p} o := by
     obtain ⟨p, hp, hr, hw⟩ := ho
     have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by

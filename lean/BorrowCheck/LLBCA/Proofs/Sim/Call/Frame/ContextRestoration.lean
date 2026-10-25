@@ -74,10 +74,10 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | lit q l => trivial
   | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono_equiv hΓ hΓ' h
   | var name v =>
-      obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
+      obtain ⟨τ, ht, hw, htype, hf, hwt, hforget, hcopy⟩ := h
       have hw' := value_wf_restore hD hΓ hΓ' (fun hr => hvars (.var rfl rfl hr)) hw
       exact ⟨τ, ht, hw', htype.mono hΓ, hvars (.base rfl rfl), hwt,
-        fun hi => (hforget hi).mono hΓ⟩
+        fun hi => (hforget hi).mono hΓ, hcopy⟩
   | tuple vs =>
       apply values_wf_of_get
       intro i hi

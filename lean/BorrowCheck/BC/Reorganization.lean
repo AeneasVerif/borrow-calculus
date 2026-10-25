@@ -345,7 +345,7 @@ inductive Value.EndLifetimes (D : DeclCtx) :
     arguments are conservatively treated as if they were used by a borrow). Loan
     lifetimes are ignored, and so are the activation lifetime `α?` of a
     reserved borrow (ending it activates the borrow) and the lifetimes of a
-    reserved loan. A function pointer, and an ADT argument at a `Callable`
+    reserved loan. A function pointer, and an ADT argument at a `Call`
     parameter, count as soon as one of their lifetimes is dead
     (`Γ ⊢ live(τ)` does not hold) (`doc/BC/17-strong-reorg.typ`).
 
@@ -376,14 +376,14 @@ inductive Value.HasDeadBorrow (D : DeclCtx) : LftCtx → Value → Prop where
       (hj : j < τs.length) →
       HasDeadBorrow D Γ τs[j] →
       HasDeadBorrow D Γ v
-  /-- The third disjunct of the ADT equation: an argument at a `Callable`
+  /-- The third disjunct of the ADT equation: an argument at a `Call`
       parameter has a lifetime that is not live. -/
-  | adtCallable : ∀ {Γ : LftCtx} {v : Value} {T : String} {T_d : TypeDecl}
+  | adtCall : ∀ {Γ : LftCtx} {v : Value} {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      T_d.callable[j]? = some true →
+      T_d.call[j]? = some true →
       ¬ Value.AllLiveLifetimes Γ τs[j] →
       HasDeadBorrow D Γ v
   | cons : ∀ {Γ : LftCtx} {v : Value} {T : String} {n : Nat} {τs υs : List Value}
@@ -1061,7 +1061,7 @@ attribute [docRule "FnPtr"] Value.noLifetimeFor.fnPtr
 attribute [docRule "Tuple"] Value.HasDeadBorrow.tuple
 attribute [docRule "Adt-Lifetime"] Value.HasDeadBorrow.adtLifetime
 attribute [docRule "Adt-Arg"] Value.HasDeadBorrow.adtArg
-attribute [docRule "Adt-Callable"] Value.HasDeadBorrow.adtCallable
+attribute [docRule "Adt-Call"] Value.HasDeadBorrow.adtCall
 attribute [docRule "Cons"] Value.HasDeadBorrow.cons
 attribute [docRule "Box"] Value.HasDeadBorrow.box
 attribute [docRule "MutBorrow-Dead"] Value.HasDeadBorrow.mutBorrowDead

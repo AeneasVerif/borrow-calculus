@@ -33,7 +33,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:
            record here that the concrete value satisfies them. -/
-        (TyVarForget Δ name → Forgettable D Δ Γ ∅ false v)
+        (TyVarForget Δ name → Forgettable D Δ Γ ∅ false v) ∧
+        (TyVarCopy Δ name → BC.Copyable D Δ.toBC τ)
   | .tuple vs => Values.WellFormed D Δ Γ Α vs allowDead
   | .mutLoan vis _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -276,8 +277,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
           /- (*) for every fresh lifetime `γ` and every type argument `τ_j`, there are
              fresh lifetimes `β⃗'` such that `τ'_j = replace_dead(Γ', γ, τ_j)`, with
-             `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, is well formed, satisfies the move clause of
-             `f_d` and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`:
+             `Γ' = Γ ∪ {β⃗', open(β⃗', C₀)}`, is well formed, satisfies the move and copy
+             clauses of `f_d` and, if `f_d` has the forget clause for `j`, is forgettable in `Γ'_γ`:
              `γ` is added below every live lifetime of `Γ'`, after the extension -/
           (∀ γ, Γ.fresh γ → ∀ j τ_j, τs'[j]? = some τ_j →
             ∃ (βs' : List BC.Lifetime) (τ'_j : BC.Value),
@@ -287,6 +288,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
               BC.Value.WellFormed D Δ.toBC τ'_j ∧
               (f_d.moveClause j = true → τ'_j.isMoveable D Δ.toBC) ∧
+              (f_d.copyClause j = true → BC.Copyable D Δ.toBC τ'_j) ∧
               (f_d.forgetClause j = true →
                 BC.Forgettable D Δ.toBC
                   ((Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)).freshBelow γ)

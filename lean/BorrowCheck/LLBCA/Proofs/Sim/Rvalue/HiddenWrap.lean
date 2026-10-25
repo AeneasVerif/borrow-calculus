@@ -451,9 +451,9 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp with _ hp
           subst hp
           subst hout
-          obtain ⟨τ, hτ, hwfc, hty, hfz, hτwf, hfg⟩ := hwfRoot
+          obtain ⟨τ, hτ, hwfc, hty, hfz, hτwf, hfg, hcp⟩ := hwfRoot
           refine ⟨τ, hτ, ih hw hwfc (by simpa only [Value.alphaAt] using hjust), ?_, ?_,
-            hτwf, fun h => hinner.forgettable hw (hfg h)⟩
+            hτwf, fun h => hinner.forgettable hw (hfg h), hcp⟩
           · change BC.Subtype _ _ _ _ _ _
             rw [hiddenWrap_toBC hinner hw]
             exact hty

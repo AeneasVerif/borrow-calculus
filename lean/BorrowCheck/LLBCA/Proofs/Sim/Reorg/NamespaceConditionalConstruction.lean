@@ -205,7 +205,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hs
       subst heq
       exact (sharedView_not_copyable hwf hclosed hacyc hread hm hi
-        (.symbolic rfl) (.symbolic rfl)).elim
+        (.symbolic rfl) (.symbolic rfl) (.symbolic rfl)).elim
   | resBorrow hs ha hb hm hc hi =>
       subst hs
       subst heq
@@ -213,7 +213,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hall.1
       exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hi).copy
-        (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
+        (D' := D) (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
   | resLoan hs ha hb hc hi hm hj ih =>
       subst hs
       subst heq
@@ -221,7 +221,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hall.2.2.1
       exact ((SharedReservedRoot.resLoan hnotDead hj).copy
-        (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
+        (D' := D) (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
   | cyclicResLoan hs hb hm hi =>
       subst hs
       subst heq

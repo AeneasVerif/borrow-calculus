@@ -452,7 +452,7 @@ convention that `&'a mut T` is syntactic sugar for `&'a mut (T|T)`):
 ```
 
 The proof used to rely on the (non-local) relation between a borrow and its loan.
-Essentially, endability would give us information about the outermost dead borrow, 
+Essentially, endability would give us information about the outermost dead borrow,
 but not the inner ones. This is fine, because we could gather information about the
 inner borrows by looking at the corresponding loan (in the proof of simulation betwee #llbca and BC,
 where we know the concrete link between a borrow and its loan).

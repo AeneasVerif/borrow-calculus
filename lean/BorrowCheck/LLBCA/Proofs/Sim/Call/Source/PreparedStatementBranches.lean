@@ -337,7 +337,7 @@ theorem TypeDecl.fieldTypes_layout_args
     Value.LayoutEquivalent D (T_d.fieldTypes n αs ts)[k]
       ((T_d.fieldTypes n αs us)[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  have hk' : k < (T_d.ctor n).fields.length := by
+  have hk' : k < (T_d.ctor n).types.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   have hw := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using

@@ -8,6 +8,23 @@ public import BorrowCheck.BC.Proofs.LayoutEquivalent
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- `Ω` is layout equivalent to `Ω'` up to a pending subtyping: some well-formed `Ω_m`,
+    layout equivalent to `Ω'`, is a supertype of `Ω` in `Γ`, valid when `Ω` is. An
+    instantiated assignment whose copied value lost shared loans leaves its environment
+    in this relation; the reorganization preceding the next statement (`Eval-Block-Seq`,
+    `Eval-Block-Empty`) restores layout equivalence with `Reorg-Subtype`. -/
+def EnvPendingLayout (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
+    (Ω Ω' : BC.Env) : Prop :=
+  ∃ Ω_m, BC.EnvSubtype D Δ Γ Ω Ω_m ∧
+    (BC.Env.AllValidLifetimes Γ Ω → BC.Env.AllValidLifetimes Γ Ω_m) ∧
+    (∀ p ∈ Ω_m.bindings, p.2.WellFormedV D Δ) ∧ BC.Env.LayoutEquivalent D Ω_m Ω'
+
+theorem EnvPendingLayout.trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' Ω'' : BC.Env} (h : EnvPendingLayout D Δ Γ Ω Ω')
+    (h' : BC.Env.LayoutEquivalent D Ω' Ω'') : EnvPendingLayout D Δ Γ Ω Ω'' := by
+  obtain ⟨Ω_m, hs, hv, hw, hl⟩ := h
+  exact ⟨Ω_m, hs, hv, hw, hl.trans h'⟩
+
 /-- Preserve the existing control/context translation, using layout-aware
     instantiation for the already-renamed checking environment. -/
 def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
@@ -15,14 +32,57 @@ def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
   | .state r Ξ Ω =>
       .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbols ν σ Ω)
 
+/-- Outcomes related by layout equivalence, or, for a unit outcome, by a pending
+    subtyping (`EnvPendingLayout`). -/
+def OutcomeLayout (D : BC.DeclCtx) (Δ : BC.TyVarCtx) : BC.Outcome → BC.Outcome → Prop
+  | .state r Γ Ω, .state r' Γ' Ω' =>
+      r = r' ∧ Γ = Γ' ∧
+        (BC.Env.LayoutEquivalent D Ω Ω' ∨ (r = .unit ∧ EnvPendingLayout D Δ Γ Ω Ω'))
+
+theorem OutcomeLayout.of_layout {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {o o' : BC.Outcome}
+    (h : BC.Outcome.LayoutEquivalent D o o') : OutcomeLayout D Δ o o' := by
+  cases o with
+  | state r Γ Ω =>
+      cases o' with
+      | state r' Γ' Ω' => exact ⟨h.1, h.2.1, .inl h.2.2⟩
+
+theorem OutcomeLayout.trans_layout {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {o p q : BC.Outcome}
+    (h : OutcomeLayout D Δ o p) (h' : BC.Outcome.LayoutEquivalent D p q) :
+    OutcomeLayout D Δ o q := by
+  cases o with
+  | state r Γ Ω =>
+      cases p with
+      | state r' Γ' Ω' =>
+          cases q with
+          | state r'' Γ'' Ω'' =>
+              obtain ⟨hr, hΓ, hΩ⟩ := h
+              obtain ⟨hr', hΓ', hΩ'⟩ := h'
+              refine ⟨hr.trans hr', hΓ.trans hΓ', ?_⟩
+              rcases hΩ with hΩ | ⟨hu, hp⟩
+              · exact .inl (hΩ.trans hΩ')
+              · exact .inr ⟨hu, hp.trans hΩ'⟩
+
+/-- A non-unit outcome is never pending. -/
+theorem OutcomeLayout.layout_of_ne_unit {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {r : BC.Result} {Γ : BC.LftCtx} {Ω : BC.Env} {o' : BC.Outcome}
+    (h : OutcomeLayout D Δ (.state r Γ Ω) o') (hr : r ≠ .unit) :
+    BC.Outcome.LayoutEquivalent D (.state r Γ Ω) o' := by
+  cases o' with
+  | state r' Γ' Ω' =>
+      obtain ⟨hr', hΓ, hΩ⟩ := h
+      rcases hΩ with hΩ | ⟨hu, -⟩
+      · exact ⟨hr', hΓ, hΩ⟩
+      · exact (hr hu).elim
+
 /-- Actual checking outcomes are layout-related to the renamed, instantiated
-    source family. Control/context and the family's checking map stay exact. -/
-def SourceOutcomeWithSymbols (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
-    (σ : BC.Subst) (ν ρ : SymbolId → SymbolId)
+    source family, up to a pending subtyping for unit outcomes (`OutcomeLayout`).
+    Control/context and the family's checking map stay exact. -/
+def SourceOutcomeWithSymbols (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
+    (Γ : BC.LftCtx) (σ : BC.Subst) (ν ρ : SymbolId → SymbolId)
     (forbidden protectedSymbols : Finset SymbolId)
     (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
   ∃ o₀ ∈ Out,
-    BC.Outcome.LayoutEquivalent D o (instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀)) ∧
+    OutcomeLayout D Δ o (instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀)) ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧

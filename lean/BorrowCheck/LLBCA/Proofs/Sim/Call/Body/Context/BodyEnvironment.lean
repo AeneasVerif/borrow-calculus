@@ -17,7 +17,7 @@ theorem declaredEnv_eq_substEnv (f_d : BC.FunDecl) (σ : BC.Subst) :
 theorem funDecl_env_wellFormed {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (hwf : f_d.WellFormed D) :
     ∀ p ∈ f_d.env.bindings, p.2.WellFormed D f_d.tyVarCtx := by
-  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, hall, _⟩
+  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, _, hall, _⟩
   intro p hp
   simp only [BC.FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse,
     List.mem_singleton] at hp

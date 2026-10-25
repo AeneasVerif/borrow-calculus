@@ -76,7 +76,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | var hv htyvar =>
             rename_i v_inner name
             subst hv
-            obtain ⟨τ, hlook, hwi, hty, hfreeze, hτ, hforget⟩ := hwf
+            obtain ⟨τ, hlook, hwi, hty, hfreeze, hτ, hforget, -⟩ := hwf
             have hread : Read (.var name v_inner) _ v_inner :=
               .var rfl rfl (.base rfl rfl)
             have hinner := ih (by simp only [Value.var.sizeOf_spec] at hsize; omega)

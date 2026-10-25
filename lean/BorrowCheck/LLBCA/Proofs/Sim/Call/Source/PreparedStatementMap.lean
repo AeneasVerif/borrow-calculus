@@ -176,32 +176,6 @@ theorem renamedCheckingBodyMap
       BC.Env.substSymbols_expand ρ hρ symbol b Ω]
     exact hr.expandFn (ρ symbol) b
 
-theorem envSubtype_instantiateRenamed
-    {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
-    {Ω Ω' : BC.Env} (ν ρ : SymbolId → SymbolId) (σ : BC.Subst)
-    (η : Equiv.Perm SymbolId)
-    (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (hD : D.WellFormed)
-    (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
-    (hraw : ∀ E E', (∀ p ∈ E.bindings, p.2.WellFormedV D Δ_s) →
-      BC.EnvSubtype D Δ_s Ξ E E' → BC.EnvSubtype D Δ Γ (substEnv σ E) (substEnv σ E'))
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s)
-    (he : BC.EnvSubtype D Δ_s Ξ Ω Ω') :
-    BC.EnvSubtype D Δ Γ (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-      (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) := by
-  let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  have hwθ := env_wellFormed_substSymbols θ hw
-  have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := envSubtype_wellFormed hD he hw
-  have heθ := envSubtype_renameSymbols θ hD hw he
-  have heσ := hraw _ _ hwθ heθ
-  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hσ hwθ) heσ
-  have hconj (E : BC.Env) :
-      (substEnv σ (E.substSymbols θ)).substSymbols η =
-        instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
-    rw [← BC.Env.substSymbols_comp]
-    exact instantiateEnvWithSymbols_conjugate ν σ η hη (E.substSymbols ρ)
-  simpa only [hconj] using heη
-
 theorem fieldTypes_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {n : Nat}
@@ -309,13 +283,18 @@ theorem unfold_cons_instantiateRenamed_layout
     simpa only [List.getElem_map] using
       (fieldTypes_instantiateRenamed_layout ν ρ σ η hη hD hσ hd hn hw k hk').symm
 
-theorem instantiatedCheckingBodyMap
+/-- **The instantiated evaluation of an atomic callee statement.** The source evaluation
+    of an atomic statement is replayed, instantiated, in any environment layout
+    equivalent to the instantiated one. The outcomes are related to the instantiated
+    source outcomes by `OutcomeLayout`: an assignment may leave a pending subtyping, as
+    the instantiated copy of a value of a copy-selected type variable may have lost
+    shared loans. -/
+theorem instantiated_atomic_statement
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (κ : BC.LftCtx → BC.LftCtx) (ν ρ : SymbolId → SymbolId)
     (σ : BC.Subst) (η : Equiv.Perm SymbolId)
-    (hD : D.WellFormed) (hρ : Function.Injective ρ)
+    (hD : D.WellFormed)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (hσsym : ∀ a, (σ.applyTy a).symbols = ∅)
     (hσ : ∀ v : BC.Value, v.WellFormed D f_d.tyVarCtx → (v.subst σ).WellFormed D Δ)
     (hm : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -326,7 +305,8 @@ theorem instantiatedCheckingBodyMap
       ∀ {E E' : BC.Env} {rv : BC.Rvalue} {τ : BC.Value},
       (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalRv D f_d.tyVarCtx Ξ E rv τ E' →
-      BC.EvalRv D Δ (κ Ξ) (substEnv σ E) (rv.subst σ) (τ.subst σ) (substEnv σ E'))
+      ∃ τ_a, BC.EvalRv D Δ (κ Ξ) (substEnv σ E) (rv.subst σ) τ_a (substEnv σ E') ∧
+        CopyApprox D Δ (κ Ξ) τ_a (τ.subst σ))
     (hcall : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ {E E' : BC.Env} {p : BC.Place} {f : String}
         {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand},
@@ -349,257 +329,107 @@ theorem instantiatedCheckingBodyMap
       ∀ v : BC.Value, ∀ inside, v.WellFormedV D f_d.tyVarCtx →
       BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside v →
       BC.Forgettable D Δ (κ Ξ) ∅ inside (v.subst σ))
-    (hreorg : ∀ (Ξ Ξ' : BC.LftCtx) (Ω Ω' : BC.Env),
-      (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-      BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω' →
-      BC.Reorg D Δ (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-        (κ Ξ') (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)))
-    (hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
-      (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-      BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
-      BC.EnvSubtype D Δ (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-        (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)))
-    (hle : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      Ξ.Le Ξ' → (κ Ξ).Le (κ Ξ'))
-    (hvalid : ∀ Ξ Ω, BC.Env.AllValidLifetimes Ξ Ω →
-      BC.Env.AllValidLifetimes (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) :
-    CheckingBodyMap D Δ f_d κ
-      (fun Ω => instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-      (fun s => instantiateStatementWithSymbols ν σ (statementWithSymbols ρ s))
-      (fun b => instantiateBlockWithSymbols ν σ (blockWithSymbols ρ b)) := by
+    {Ξ : BC.LftCtx} {Ω Ω_a : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome}
+    (hatomic : compoundSourceStatement s = false)
+    (hsymS : statementSymbols s = ∅)
+    (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
+    (hr : BC.Env.LayoutEquivalent D Ω_a
+      (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) :
+    ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a
+        (instantiateStatementWithSymbols ν σ (statementWithSymbols ρ s)) C ∧
+      ∀ o ∈ C, ∃ o_s ∈ Out,
+        OutcomeLayout D Δ o (mappedCheckingOutcome κ
+          (fun Ω => instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) o_s) ∧
+        ∀ r Ξ' E, o_s = .state r Ξ' E →
+          (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
+          (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
   let Φ := fun Ω : BC.Env => instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)
   let S := fun s => instantiateStatementWithSymbols ν σ (statementWithSymbols ρ s)
-  let B := fun b => instantiateBlockWithSymbols ν σ (blockWithSymbols ρ b)
-  change CheckingBodyMap D Δ f_d κ Φ S B
-  have hΦwf (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
-      ∀ p ∈ (Φ Ω).bindings, p.2.WellFormedV D Δ := by
-    intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ ((hw r hr).substSymbols ρ)
-  have hLit (bs : BC.PartialMap BC.Literal.Val BC.Block) :
-      instantiateLiteralBranchesWithSymbols ν σ (literalBranchesWithSymbols ρ bs) =
-        bs.map B := by
-    cases bs
-    rfl
-  have hCtor (bs : BC.PartialMap Nat BC.Block) :
-      instantiateConstructorBranchesWithSymbols ν σ (constructorBranchesWithSymbols ρ bs) =
-        bs.map B := by
-    cases bs
-    rfl
-  refine {
-    block_nil := by simp only [B, blockWithSymbols, instantiateBlockWithSymbols]
-    block_cons := by
-      intros
-      simp only [B, S, blockWithSymbols, instantiateBlockWithSymbols]
-    switch_eq := ?_
-    match_eq := ?_
-    loop_eq := by
-      intros
-      simp only [S, B, statementWithSymbols, instantiateStatementWithSymbols]
-    wellFormed := hΦwf
-    atomic := ?_
-    reorg := ?_
-    subtype := ?_
-    context := hle
-    valid := hvalid
-    literal := ?_
-    constructor := ?_
-    folded := ?_
-    symbolic := ?_ }
-  · intro p bs fallback
-    simp only [S, statementWithSymbols, instantiateStatementWithSymbols, hLit]
-    cases fallback with
-    | none => rfl
-    | some b => rfl
-  · intro p bs
-    simp only [S, statementWithSymbols, instantiateStatementWithSymbols, hCtor]
-  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hwa hr
-    have hsource := he
-    have single (r : BC.Result) (E E_a : BC.Env)
-        (hOut : Out = {.state r Ξ E})
-        (heval : BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) {.state r (κ Ξ) E_a})
-        (hrel : BC.Env.LayoutEquivalent D E_a (Φ E))
-        (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-        (hwE_a : ∀ p ∈ E_a.bindings, p.2.WellFormedV D Δ) :
-        ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
-          ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
-      refine ⟨_, heval, ?_⟩
-      intro o ho
-      obtain rfl := Set.mem_singleton_iff.mp ho
-      exact .state (hOut ▸ Set.mem_singleton _) hrel hsig hwE hwE_a
-    cases he with
-    | assign hs =>
-        subst s
-        obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
-          evalAssign_instantiateRenamed_layout ν ρ σ η hη hD (hm Ξ hsig)
-            (hlive Ξ hsig) hσ (hrv Ξ hsig) (hforget Ξ hsig) hsource
-            (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymS))
-            hσsym hw Ω_a hwa hr
-        exact single .unit E E_a hOut he hrel hwE hwE_a
-    | free hs =>
-        subst s
-        obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
-          evalFree_instantiateRenamed_layout ν ρ σ η hη hD (hm Ξ hsig)
-            (hlive Ξ hsig) hσ (hforget Ξ hsig) hsource hw Ω_a hwa hr
-        exact single .unit E E_a hOut he hrel hwE hwE_a
-    | call hs =>
-        subst s
-        simp only [statementSymbols, Finset.union_eq_empty] at hsymS
-        obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
-          evalCall_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcall Ξ hsig)
-            hsource ((BC.Values.foldl_symbols_eq_empty _ ∅).mp hsymS.1).2 hσsym hw Ω_a hwa hr
-        exact single .unit E E_a hOut he hrel hwE hwE_a
-    | abort hs hOut =>
-        subst s; subst Out
-        refine ⟨∅, ?_, ?_⟩
-        · simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
-          exact .abort rfl rfl
-        · intro o ho
-          exact ho.elim
-    | nop hs hOut =>
-        subst s
-        apply single .unit Ω Ω_a hOut ?_ hr hw hwa
-        simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
-        exact .nop rfl rfl
-    | «return» hs hOut =>
-        subst s
-        apply single .return Ω Ω_a hOut ?_ hr hw hwa
-        simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
-        exact .return rfl rfl
-    | «break» hs hOut =>
-        subst s
-        apply single _ Ω Ω_a hOut ?_ hr hw hwa
-        simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
-        exact .break rfl rfl
-    | «continue» hs hOut =>
-        subst s
-        apply single _ Ω Ω_a hOut ?_ hr hw hwa
-        simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
-        exact .continue rfl rfl
-    | callPtr hs =>
-        subst s
-        obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
-          evalCallPtr_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcallPtr Ξ hsig)
-            hsource hw Ω_a hwa hr
-        exact single .unit E E_a hOut he hrel hwE hwE_a
-    | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
-        subst s
-        cases hatomic
-  · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hwa hr
-    have hcanonical := hreorg Ξ Ξ' Ω Ω' hsig hw he
-    obtain ⟨E, he_a, hr_a, hw_a⟩ := hcanonical.layoutEquivalent hD (hΦwf Ω hw) hwa hr
-    obtain ⟨hrenamed, hfrozen, hw'⟩ :=
-      reorg_renameSymbols (ρ := id) (fun _ _ h => h) hD hw he
-    refine ⟨E, he_a, hr_a, hw_a, ?_, hw'⟩
-    intro α ha
-    rw [hfrozen]
-    exact hsig α ha
-  · intro Ξ Ω Ω' Ω_a he hv' hsig hw hwa hr
-    exact hr.subtype_leftV hD hwa (hΦwf Ω hw)
-      (hsub Ξ Ω Ω' hsig hw he hv')
-  · intro Ξ Ω Ω_a p π τ ha hlit hsig hw hwa hr
-    cases τ with
-    | lit l =>
-        have ha_i := envAccess_instantiateWithSymbols ν σ η hη
-          (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
-        simp only [substCapa, BC.Value.substSymbols, instantiateValueWithSymbols] at ha_i
-        obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
-        obtain rfl := hv.eq_of_lit_right
-        exact ha_a
-    | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-    | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr => cases hlit
-  · intro Ξ Ω Ω_a p π T n ts vs ha hsig hw hwa hr
-    have ha_i := envAccess_instantiateWithSymbols ν σ η hη
-      (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
-    simp only [substCapa, BC.Value.substSymbols, instantiateValueWithSymbols] at ha_i
-    obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
-    obtain ⟨us, ws, rfl⟩ := hv.cons_head
-    exact ⟨us, ws, ha_a⟩
-  · intro Ξ Ω Ω_a p π T αs ts T_d branches Ωs ha hd hbounds hwrites hsig hw hwa hr
-    have ha_i := envAccess_instantiateWithSymbols ν σ η hη
-      (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
-    simp only [substCapa, BC.Value.substSymbols, instantiateValueWithSymbols] at ha_i
-    have ha_i' : BC.EnvAccess (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) p .immut
-        (.adt T ((αs.map (Option.map σ.applyLft)).map BC.LftVar.ofOpt)
-          (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))) π := by
-      simpa only [List.map_map, Function.comp_def, BC.LftVar.map_rename_ofOpt] using ha_i
-    let V := fun n => instantiateValueWithSymbols ν σ
-      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts)).substSymbols ρ)
-    have hbridge (n : Nat) (hn : n < T_d.constructors.length) :
-        BC.Value.LayoutEquivalent D
-          (.cons T n (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))
-            (T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
-              (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))))
-          (V n) :=
-      unfold_cons_instantiateRenamed_layout ν ρ σ η hη hD hσ hd hn
-        (envAccess_wellFormed hw ha)
-    have hwrite_i (k : Nat) (b : BC.Block) (hget : branches[k]? = some b) :
-        BC.EnvWrite (Φ Ω) π (V k) (Φ (Ωs k)) :=
-      envWrite_instantiateWithSymbols ν σ η hη ((hwrites k b hget).substSymbols ρ)
-    obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front Φ V hD hd ha ha_i' hbounds
-      hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
-    exact ⟨_, us, Es, ha_a, hEs⟩
-  · intro Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
-    have ha_i := envAccess_instantiateWithSymbols ν σ η hη
-      (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
-    simp only [substCapa, BC.Value.substSymbols, instantiateValueWithSymbols] at ha_i
-    obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
-    obtain rfl := hv.eq_of_symbolic_right
-    refine ⟨ρ symbol, ha_a, fun b => ⟨?_,
-      BC.Env.expand_wellFormed hD _ _ hwa,
-      BC.Env.expand_wellFormed hD _ _ hw⟩⟩
-    simpa only [Φ, instantiateRenamedEnv_expand ν ρ σ hρ havoid] using
-      hr.expandFn (ρ symbol) b
-
-theorem callee_reorg_instantiateRenamed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
-    {saved : Env} {Ω Ω' : BC.Env}
-    (ν ρ : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
-    (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (hρ : Function.Injective ρ)
-    (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
-    (hD : D.WellFormed)
-    (hσ : ∀ v : BC.Value, v.WellFormed D f_d.tyVarCtx → (v.subst σ).WellFormed D Δ)
-    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ Γ ∅ false τ)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
-    BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft)
-      (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-      (liftContext Γ Ξ' σ.applyLft)
-      (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) := by
-  let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  have hθ : Function.Injective θ := η.symm.injective.comp hρ
-  have havoidθ : ∀ s a, θ s ∉ (σ.applyTy a).symbols := by
-    intro s a hs
-    have hmem : ρ s ∈ ((σ.applyTy a).substSymbols η).symbols := by
-      rw [BC.Value.symbols_substSymbols]
-      exact Finset.mem_image.mpr ⟨θ s, hs, η.apply_symm_apply (ρ s)⟩
-    rw [hη a] at hmem
-    exact havoid s a hmem
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
-    hw hl heargs hf hθ havoidθ hwΩ he
-  have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
-  have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
-  have hconj (E : BC.Env) :
-      (substEnv σ (E.substSymbols θ)).substSymbols η =
-        instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
-    rw [← BC.Env.substSymbols_comp]
-    exact instantiateEnvWithSymbols_conjugate ν σ η hη (E.substSymbols ρ)
-  simpa only [hconj] using hinst
-
+  change ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
+    ∀ o ∈ C, ∃ o_s ∈ Out, OutcomeLayout D Δ o (mappedCheckingOutcome κ Φ o_s) ∧
+      ∀ r Ξ' E, o_s = .state r Ξ' E →
+        (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
+        (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+  have hsource := he
+  have single (r : BC.Result) (E E_a : BC.Env)
+      (hOut : Out = {.state r Ξ E})
+      (heval : BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) {.state r (κ Ξ) E_a})
+      (hrel : BC.Env.LayoutEquivalent D E_a (Φ E) ∨
+        (r = .unit ∧ EnvPendingLayout D Δ (κ Ξ) E_a (Φ E)))
+      (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
+      ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
+        ∀ o ∈ C, ∃ o_s ∈ Out, OutcomeLayout D Δ o (mappedCheckingOutcome κ Φ o_s) ∧
+          ∀ r Ξ' E, o_s = .state r Ξ' E →
+            (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
+            (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
+    refine ⟨_, heval, ?_⟩
+    intro o ho
+    obtain rfl := Set.mem_singleton_iff.mp ho
+    refine ⟨.state r Ξ E, hOut ▸ Set.mem_singleton _, ⟨rfl, rfl, hrel⟩, ?_⟩
+    intro r' Ξ' E' heq
+    cases heq
+    exact ⟨hsig, hwE⟩
+  cases he with
+  | assign hs =>
+      subst s
+      obtain ⟨E, E_a, hOut, he, hrel, hwE, -⟩ :=
+        evalAssign_instantiateRenamed_layout ν ρ σ η hη hD (hm Ξ hsig)
+          (hlive Ξ hsig) hσ (hrv Ξ hsig) (hforget Ξ hsig) hsource
+          (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymS))
+          hσsym hw Ω_a hwa hr
+      exact single .unit E E_a hOut he (.inr ⟨rfl, hrel⟩) hwE
+  | free hs =>
+      subst s
+      obtain ⟨E, E_a, hOut, he, hrel, hwE, -⟩ :=
+        evalFree_instantiateRenamed_layout ν ρ σ η hη hD (hm Ξ hsig)
+          (hlive Ξ hsig) hσ (hforget Ξ hsig) hsource hw Ω_a hwa hr
+      exact single .unit E E_a hOut he (.inl hrel) hwE
+  | call hs =>
+      subst s
+      simp only [statementSymbols, Finset.union_eq_empty] at hsymS
+      obtain ⟨E, E_a, hOut, he, hrel, hwE, -⟩ :=
+        evalCall_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcall Ξ hsig)
+          hsource ((BC.Values.foldl_symbols_eq_empty _ ∅).mp hsymS.1).2 hσsym hw Ω_a hwa hr
+      exact single .unit E E_a hOut he (.inl hrel) hwE
+  | abort hs hOut =>
+      subst s; subst Out
+      refine ⟨∅, ?_, ?_⟩
+      · simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
+        exact .abort rfl rfl
+      · intro o ho
+        exact ho.elim
+  | nop hs hOut =>
+      subst s
+      apply single .unit Ω Ω_a hOut ?_ (.inl hr) hw
+      simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
+      exact .nop rfl rfl
+  | «return» hs hOut =>
+      subst s
+      apply single .return Ω Ω_a hOut ?_ (.inl hr) hw
+      simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
+      exact .return rfl rfl
+  | «break» hs hOut =>
+      subst s
+      apply single _ Ω Ω_a hOut ?_ (.inl hr) hw
+      simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
+      exact .break rfl rfl
+  | «continue» hs hOut =>
+      subst s
+      apply single _ Ω Ω_a hOut ?_ (.inl hr) hw
+      simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
+      exact .continue rfl rfl
+  | callPtr hs =>
+      subst s
+      obtain ⟨E, E_a, hOut, he, hrel, hwE, -⟩ :=
+        evalCallPtr_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcallPtr Ξ hsig)
+          hsource hw Ω_a hwa hr
+      exact single .unit E E_a hOut he (.inl hrel) hwE
+  | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
+      subst s
+      cases hatomic
 
 mutual
 theorem checking_statement_fixed (ρ : SymbolId → SymbolId) (s : BC.Statement)

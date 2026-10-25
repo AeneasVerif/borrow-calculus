@@ -147,7 +147,7 @@ theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π)
-    (hcopy : BC.Copy Δ.toBC τ τ') :
+    (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) out (Env.consAnonList held Ω) ∧
       Env.SimInvariant D Δ Γ (out :: held) Ω ∧

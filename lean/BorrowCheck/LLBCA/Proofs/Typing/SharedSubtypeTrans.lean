@@ -2163,7 +2163,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 refine ihv (Values.WellFormed.get hwf.2.1 k hk)
                   (hfields k hk hkS)
                   (BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hdB)
-                    (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) (hD.wfCallable hdB) hok
+                    (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) (hD.wfCall hdB) hok
                     hlenα hlft hlenτ hargs hwfsV hwfsB k hkS) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]

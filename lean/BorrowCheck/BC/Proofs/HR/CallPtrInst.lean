@@ -252,7 +252,7 @@ theorem FunDecl.substDecl_mapOpt {D : DeclCtx} {f_d : FunDecl} (hwf : f_d.WellFo
     (g : Option Lifetime → Option Lifetime) :
     (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).mapOptLifetimes g =
       τ.substDecl f_d.binders ((κs.map g).map LftVar.ofOpt) (τs.map (Value.mapOptLifetimes g)) := by
-  obtain ⟨-, -, -, -, hsig, -, -, -, -, -, hne, -⟩ := hwf
+  obtain ⟨-, -, -, -, hsig, -, -, -, -, -, -, hne, -⟩ := hwf
   have hS : τ.allLifetimes ⊆ f_d.binders.boundLifetimes := by
     intro x hx
     have := (hsig τ hτ).1 hx
@@ -395,7 +395,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         (τ_out.openBody (αs.map some)) := by
   set Γ₀ := Γ.freshBelow γ with hΓ₀
   set RD := Γ₀.substDead γ with hRD
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   -- `replace_dead(Γ_0, γ, ·)`
   have hRDΓ : Γ.substDead γ = RD := (LftCtx.substDead_freshBelow_eq hγ).symm
   have hRDlive : ∀ a y, RD a = some y → y ∈ Γ₀.live := by
@@ -611,7 +611,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         Value.substFunDecl f_d lγ (τs_v.map (Value.replaceDead Γ₀ γ)) τ := by
     intro τ hτ
     have hτc : τ.Closed := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, hwfτ, -⟩ := hwf
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, hwfτ, -⟩ := hwf
       refine (hwfτ τ ?_).closed
       simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ ⊢
       tauto

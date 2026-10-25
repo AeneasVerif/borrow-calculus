@@ -158,7 +158,7 @@ theorem observe_rvalue (δ σ ρ : BC.Subst) (rv : BC.Rvalue)
     eraseRv ((rv.subst σ).subst δ) =
       eraseRv (rv.subst ρ) := by
   cases rv with
-  | op op | unOp u op | new op =>
+  | op op | unOp u op | new op | cast op τ_int =>
       simp only [BC.Rvalue.typeVars] at ht
       simp only [BC.Rvalue.subst, eraseRv]
       congr 1
@@ -340,7 +340,7 @@ theorem call_body_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2.1
+    hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmem : a ∈ f_d.typeVars := List.mem_toFinset.mp (hscope ha)
   rw [finite_type_eq (δ := Δ.layoutSubst) hlenτ hty a hmem]
 

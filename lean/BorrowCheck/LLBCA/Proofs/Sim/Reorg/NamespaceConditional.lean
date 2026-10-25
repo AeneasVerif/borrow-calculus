@@ -114,7 +114,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       symbolicConditionalAgreement := fun hr hr' => (conditionBit hr') ▸ symbolRaw hr
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
       allLive := ?_ }
-    · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
+    · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty]
     · intro p hp
       simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
         List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false] at hp

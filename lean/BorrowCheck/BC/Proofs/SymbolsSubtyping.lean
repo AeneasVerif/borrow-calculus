@@ -439,12 +439,13 @@ theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
     exact List.getElem_mem hn
-  have hk' : k < (T_d.ctor n).fields.length := by
+  have hk' : k < (T_d.ctor n).types.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-  obtain ⟨hconsistent, hctors, hvariance, hmove, hcallable, hforget⟩ := hok.decls.1 T T_d hd
-  have hw := hctors _ hctor k hk'
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hcallableLen, hs⟩ :=
-    hconsistent
+  obtain ⟨hconsistent, hctors, hvariance, hmove, hcopy, hcall, hforget⟩ :=
+    hok.decls.typeDecl hd
+  have hw := hctors.types hctor k hk'
+  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hcopyLen, hforgetLen,
+    hcallLen, hs⟩ := hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using
     Value.substDecl_substSymbols_layoutEquivalent ρ hok hw.toLayoutBound.toL hw.closed hs'

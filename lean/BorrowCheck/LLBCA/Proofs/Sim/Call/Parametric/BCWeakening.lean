@@ -391,68 +391,68 @@ theorem Value.WellFormed.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (h : τ.WellFormed D Δ) : τ.WellFormed D Δ' :=
   ⟨h.1, Value.WellFormedL.tyVarMono hn h.2⟩
 
-/-- Callability is monotone in the callable constraints of `Δ`. -/
-theorem Value.CallableAt.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+/-- Callability is monotone in the call constraints of `Δ`. -/
+theorem Value.CallAt.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     {live : Option LftVar → List Nat → Prop}
-    (hc : ∀ a, TyVarCallable Δ a → TyVarCallable Δ' a) :
-    ∀ (τ : Value) {A : List Nat}, τ.CallableAt D Δ live A → τ.CallableAt D Δ' live A := by
+    (hc : ∀ a, TyVarCall Δ a → TyVarCall Δ' a) :
+    ∀ (τ : Value) {A : List Nat}, τ.CallAt D Δ live A → τ.CallAt D Δ' live A := by
   intro τ
   induction τ using Value.induct with
-  | lit => intro _ _; simp only [Value.CallableAt]
+  | lit => intro _ _; simp only [Value.CallAt]
   | var a =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact hc a h
   | tuple τs ih =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact fun τ hτ => ih τ hτ (h τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow α τ ih =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact ⟨h.1, ih h.2⟩
   | box τ ih =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact ih h
   | adt T αs τs ih =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
       exact ⟨T_d, hT, hC, hα, fun τ hτ' => ih τ hτ' (hτ τ hτ')⟩
   | cons T n τs υs ihτ ihυ =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact fun υ hυ => ihυ υ hυ (h υ hυ)
   | fnPtr n C τs τ ihs ih =>
       intro _ h
-      simp only [Value.CallableAt] at h ⊢
+      simp only [Value.CallAt] at h ⊢
       exact ⟨fun τ' hτ' => ihs τ' hτ' (h.1 τ' hτ'), ih h.2⟩
   | mutLoan =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | shrLoan =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | resLoan =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | resBorrow =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | bot =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | symbolic =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
   | ifThenElse =>
       intro _ h
-      simp only [Value.CallableAt] at h
+      simp only [Value.CallAt] at h
 
 /-- Moveability is monotone in the move constraints of `Δ`. -/
 theorem Value.isMoveable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}

@@ -23,6 +23,9 @@ scoped syntax:lead (name := bcMutBorrowRvalue) "&mut" ppSpace term : term
 scoped syntax:lead (name := bcResBorrowRvalue) "&res" ppSpace term : term
 scoped syntax:lead (name := bcShrBorrowRvalue) "&" term : term
 scoped syntax:lead (name := bcBoxNew) "Box::new" "(" term ")" : term
+/-- `op as τ_int`. The keyword is a non-reserved symbol, so that `as` remains
+    usable as an identifier where this scope is open. -/
+scoped syntax:50 (name := bcCast) term:51 &" as " term:51 : term
 
 def PathElem.fmt : PathElem → String
   | .deref => "*"
@@ -90,9 +93,20 @@ def CmpOp.fmt : CmpOp → String
   | .eq => "=="
   | .ne => "!="
 
+def BitOp.fmt : BitOp → String
+  | .and => "&"
+  | .or => "|"
+  | .xor => "^"
+
+def ShiftOp.fmt : ShiftOp → String
+  | .shl => "<<"
+  | .shr => ">>"
+
 def BinOp.fmt : BinOp → String
   | .arith «⊙_arith» => «⊙_arith».fmt
   | .cmp «⊙_cmp» => «⊙_cmp».fmt
+  | .bit «⊙_bit» => «⊙_bit».fmt
+  | .shift «⊙_shift» => «⊙_shift».fmt
 
 instance : Repr BinOp where
   reprPrec op _ := op.fmt
@@ -101,7 +115,8 @@ instance : ToString BinOp where
   toString := BinOp.fmt
 
 def UnOp.fmt : UnOp → String
-  | .neg => "!"
+  | .not => "!"
+  | .neg => "-"
 
 instance : Repr UnOp where
   reprPrec op _ := op.fmt
@@ -116,6 +131,7 @@ def Rvalue.fmt : Rvalue → String
   | .resBorrow p => s!"&res {p.fmt}"
   | .binOp bop o₁ o₂ => s!"{o₁.fmt} {bop.fmt} {o₂.fmt}"
   | .unOp uop o => s!"{uop.fmt}{o.fmt}"
+  | .cast o τ_int => s!"{o.fmt} as {τ_int}"
   | .new o => s!"Box::new({o.fmt})"
   | .fnPtr f n ℓs τs =>
       let args := (ℓs.map toString) ++ (τs.map Value.fmt)
@@ -304,7 +320,9 @@ def delabRvalueBinOp : Delab := do
   let o₁ ← delabArg 1
   let o₂ ← delabArg 2
   guard (opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.arith 1 ||
-    opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.cmp 1)
+    opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.cmp 1 ||
+    opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.bit 1 ||
+    opExpr.isAppOfArity ``BorrowCheck.BC.BinOp.shift 1)
   let .const op _ := opExpr.appArg! | failure
   if op == ``BorrowCheck.BC.ArithOp.add then `($o₁ + $o₂)
   else if op == ``BorrowCheck.BC.ArithOp.sub then `($o₁ - $o₂)
@@ -317,16 +335,32 @@ def delabRvalueBinOp : Delab := do
   else if op == ``BorrowCheck.BC.CmpOp.ge then `($o₁ ≥ $o₂)
   else if op == ``BorrowCheck.BC.CmpOp.eq then `($o₁ == $o₂)
   else if op == ``BorrowCheck.BC.CmpOp.ne then `($o₁ != $o₂)
+  /- Lean's bitwise and shift notations: the single-character Rust operators of
+     `BitOp.fmt` / `ShiftOp.fmt` would clash with existing term syntax (`&`
+     borrows, `|` in set-builder and `fun` alternatives, `^` powers). -/
+  else if op == ``BorrowCheck.BC.BitOp.and then `($o₁ &&& $o₂)
+  else if op == ``BorrowCheck.BC.BitOp.or then `($o₁ ||| $o₂)
+  else if op == ``BorrowCheck.BC.BitOp.xor then `($o₁ ^^^ $o₂)
+  else if op == ``BorrowCheck.BC.ShiftOp.shl then `($o₁ <<< $o₂)
+  else if op == ``BorrowCheck.BC.ShiftOp.shr then `($o₁ >>> $o₂)
   else failure
 
 @[app_delab BorrowCheck.BC.Rvalue.unOp]
 def delabRvalueUnOp : Delab := do
   let opExpr ← withNaryArg 0 getExpr
   let o ← delabArg 1
-  if opExpr.isConstOf ``BorrowCheck.BC.UnOp.neg then
+  if opExpr.isConstOf ``BorrowCheck.BC.UnOp.not then
     `(!$o)
+  else if opExpr.isConstOf ``BorrowCheck.BC.UnOp.neg then
+    `(-$o)
   else
     failure
+
+@[app_delab BorrowCheck.BC.Rvalue.cast]
+def delabRvalueCast : Delab := do
+  let o ← delabArg 0
+  let τ_int ← delabArg 1
+  pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcCast #[o.raw, .atom .none "as", τ_int.raw]⟩
 
 @[app_delab BorrowCheck.BC.Rvalue.new]
 def delabRvalueNew : Delab := do
@@ -470,7 +504,29 @@ info: true != false : Rvalue
 /--
 info: !true : Rvalue
 -/
-#guard_msgs in #check (Rvalue.unOp .neg (.lit (.bool true)) : Rvalue)
+#guard_msgs in #check (Rvalue.unOp .not (.lit (.bool true)) : Rvalue)
+
+/--
+info: -move x : Rvalue
+-/
+#guard_msgs in #check (Rvalue.unOp .neg (.move (Place.mk "x" [])) : Rvalue)
+
+/--
+info: 1u32 &&& 2u32 : Rvalue
+-/
+#guard_msgs in
+#check (Rvalue.binOp (.bit .and) (.lit (.int .u32 1)) (.lit (.int .u32 2)) : Rvalue)
+
+/--
+info: 1u32 <<< 2u32 : Rvalue
+-/
+#guard_msgs in
+#check (Rvalue.binOp (.shift .shl) (.lit (.int .u32 1)) (.lit (.int .u32 2)) : Rvalue)
+
+/--
+info: true as IntTy.u8 : Rvalue
+-/
+#guard_msgs in #check (Rvalue.cast (.lit (.bool true)) .u8 : Rvalue)
 
 /--
 info: Box::new(move x)

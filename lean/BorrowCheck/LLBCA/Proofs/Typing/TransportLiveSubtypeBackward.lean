@@ -3936,7 +3936,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           simpa only [BC.TypeDecl.fieldTypes,
                             List.length_map] using hk)) :=
                     fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent hd)
-                      (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) (hD.wfCallable hd) hokf
+                      (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) (hD.wfCall hd) hokf
                       hlenα hlft hlenτ (fun j hj => by
                         unfold BC.TypeDecl.adtMode
                         split

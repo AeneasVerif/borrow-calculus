@@ -9,6 +9,7 @@ public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
+public import BorrowCheck.BC.Copyable
 
 @[expose] public section
 
@@ -69,7 +70,7 @@ def Operand.typeVars : Operand → Finset String
         ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
 
 def Rvalue.typeVars : Rvalue → Finset String
-  | .op o | .unOp _ o | .new o => o.typeVars
+  | .op o | .unOp _ o | .cast o _ | .new o => o.typeVars
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
   | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
   | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
@@ -79,7 +80,8 @@ def Rvalue.typeVars : Rvalue → Finset String
     that are not layout annotations. -/
 def Rvalue.symbols : Rvalue → Finset SymbolId
   | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
-  | .op _ | .mutBorrow _ | .shrBorrow _ | .resBorrow _ | .binOp .. | .unOp .. | .new _ => ∅
+  | .op _ | .mutBorrow _ | .shrBorrow _ | .resBorrow _ | .binOp .. | .unOp .. | .cast ..
+  | .new _ => ∅
 
 mutual
 /-- Type variables in all type arguments and nested blocks of a statement. -/
@@ -181,11 +183,11 @@ def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
     pairwise distinct, and the clauses have the right length. -/
 def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- every lifetime and type variable of a field is bound
-  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
       τ.allLifetimes ⊆ T_d.boundLifetimes ∧
       τ.typeVars ⊆ T_d.boundTypeVars) ∧
   -- no empty lifetime appears in a constructor field
-  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.noEmptyLifetime) ∧
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.noEmptyLifetime) ∧
   -- the declared lifetime constraints only relate bound lifetimes
   (∀ c ∈ T_d.lifetimeConstraints,
       c.shorter ∈ T_d.boundLifetimes ∧ c.longer ∈ T_d.boundLifetimes) ∧
@@ -194,9 +196,10 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
+  (∀ C, T_d.copy = some C → C.length = T_d.typeVars.length) ∧
   T_d.forget.length = T_d.typeVars.length ∧
-  T_d.callable.length = T_d.typeVars.length ∧
-  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.symbols = ∅)
+  T_d.call.length = T_d.typeVars.length ∧
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
 
@@ -338,24 +341,42 @@ inductive WfVariance : DeclCtx → Variance → TypeDecl → Value → Prop wher
 /-- A declaration has *well-formed variance conditions* when every declared field
     type of every constructor is checked at positive polarity. -/
 def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
+  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types,
     WfVariance D .covariant T_d τ
 
 /-! ### The type-variable context induced by the clauses -/
 
 /-- `Δ(T_d)`: the type-variable context of a declaration — its bound type
-    variables, with the `Move` constraints of its move clause and the `Forget`
-    constraints of its forget clause (`doc/BC/14-adt.typ`). -/
+    variables, with the `Forget` constraints of its (mandatory) forget clause
+    (`doc/BC/14-adt.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }
     constraints :=
       { c |
-        (∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
-            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩) ∨
-        (∃ i, ∃ _ : i < T_d.typeVars.length,
+        ∃ i, ∃ _ : i < T_d.typeVars.length,
             T_d.forget[i]? = some true ∧
-            c = ⟨(T_d.typeVars[i]).name, .forget⟩) } }
+            c = ⟨(T_d.typeVars[i]).name, .forget⟩ } }
+
+/-- `Δ(T_d) ∪ {T_d.move}`: `Δ(T_d)` extended with the `Move` constraints of the
+    move clause, if any. -/
+@[typst "dtyvarctxmove" [true] false]
+def TypeDecl.tyVarCtxMove (T_d : TypeDecl) : TyVarCtx :=
+  { names := T_d.tyVarCtx.names
+    constraints := T_d.tyVarCtx.constraints ∪
+      { c |
+        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
+            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩ } }
+
+/-- `Δ(T_d) ∪ {T_d.copy}`: `Δ(T_d)` extended with the `Copy` constraints of the
+    copy clause, if any. -/
+@[typst "dtyvarctxcopy" [true] false]
+def TypeDecl.tyVarCtxCopy (T_d : TypeDecl) : TyVarCtx :=
+  { names := T_d.tyVarCtx.names
+    constraints := T_d.tyVarCtx.constraints ∪
+      { c |
+        ∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.copy = some C ∧
+            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .copy⟩ } }
 
 /-- The lifetime context of a consistent declaration: its bound lifetimes,
     live, together with its declared lifetime constraints. -/
@@ -370,26 +391,22 @@ noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent
 /-! ### Well-formed moveability and forgettability conditions -/
 
 /-- If the declaration has a move clause, all its declared field types must be
-    moveable under the clause, and every type parameter the clause selects must
-    be declared covariant or invariant.
-
-    The variance condition is the moveability counterpart of the one in
-    `TypeDecl.WfForgettable`, and is there for the same reason: it is what lets
-    moveability travel backwards along `Subtype-Adt`. At a contravariant
-    selected parameter the clause premise would have to travel the *wrong* way,
-    since `Subtype-Adt` compares a contravariant argument the other way round. -/
+    moveable under the clause. -/
 def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  (∀ C, T_d.move = some C →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      τ.isMoveable D T_d.tyVarCtx) ∧
-  (∀ C, T_d.move = some C →
-    ∀ j (hj : j < T_d.typeVars.length),
-      C[j]? = some true →
-      (T_d.typeVars[j]).variance ≠ .contravariant)
+  ∀ C, T_d.move = some C →
+    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
+      τ.isMoveable D T_d.tyVarCtxMove
+
+/-- *Well-formed copyability conditions*: if the declaration has a copy clause,
+    all its declared field types must be copyable under the clause. -/
+def TypeDecl.WfCopyable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C, T_d.copy = some C →
+    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
+      Copyable D T_d.tyVarCtxCopy τ
 
 /-- `a ∈ fn_vars(𝒟, τ)`: the type variable `a` occurs in `τ` at a position that
     `τ` compares in the `fnptr` mode — inside a function-pointer type, or inside an
-    ADT argument at a `Callable` parameter (`doc/BC/14-adt.typ`, § Well-formed
+    ADT argument at a `Call` parameter (`doc/BC/14-adt.typ`, § Well-formed
     callability conditions).
 
     The reference defines `fn_vars` by equations; it is mechanized as an inductive
@@ -461,20 +478,20 @@ inductive Value.InFnVars (D : DeclCtx) : Value → String → Prop where
       v = .ifThenElse s τ₀ τ₁ →
       InFnVars D τ₁ a →
       InFnVars D v a
-  | adtCallable : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
+  | adtCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      T_d.callable[j]? = some true →
+      T_d.call[j]? = some true →
       a ∈ τs[j].tyvars →
       InFnVars D v a
-  | adtNotCallable : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
+  | adtNotCall : ∀ {v : Value} {a : String} {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value} {j : Nat},
       v = .adt T (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl T T_d →
       (hj : j < τs.length) →
-      ¬ T_d.callable[j]? = some true →
+      ¬ T_d.call[j]? = some true →
       InFnVars D τs[j] a →
       InFnVars D v a
   | cons : ∀ {v : Value} {a : String} {T : String} {n : Nat} {τs υs : List Value}
@@ -504,8 +521,8 @@ attribute [docRule "ReservedLoan-Current"] Value.InFnVars.resLoanCurrent
 attribute [docRule "ReservedLoan-Future"] Value.InFnVars.resLoanFuture
 attribute [docRule "IfThenElse-Left"] Value.InFnVars.ifThenElseLeft
 attribute [docRule "IfThenElse-Right"] Value.InFnVars.ifThenElseRight
-attribute [docRule "Adt-Callable"] Value.InFnVars.adtCallable
-attribute [docRule "Adt-NotCallable"] Value.InFnVars.adtNotCallable
+attribute [docRule "Adt-Call"] Value.InFnVars.adtCall
+attribute [docRule "Adt-NotCall"] Value.InFnVars.adtNotCall
 attribute [docRule "Cons"] Value.InFnVars.cons
 attribute [docRule "FnPtr"] Value.InFnVars.fnPtr
 
@@ -516,14 +533,14 @@ def Value.fnVars (D : DeclCtx) (τ : Value) : Set String :=
   { a | Value.InFnVars D τ a }
 
 /-- *Well-formed callability conditions*: every type variable of a declared field
-    compared in the `fnptr` mode is marked `Callable`:
-    `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.callable[j]}`.
+    compared in the `fnptr` mode is marked `Call`:
+    `∀ n k. fn_vars(𝒟, T_d.C_n.fields[k]) ⊆ {T_d.typeVars[j] | T_d.call[j]}`.
     See `doc/BC/14-adt.typ`. -/
-def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ n (hn : n < T_d.constructors.length) k (hk : k < T_d.constructors[n].fields.length),
     Value.fnVars D T_d.constructors[n].fields[k] ⊆
       { a | ∃ j, ∃ hj : j < T_d.typeVars.length,
-          (T_d.typeVars[j]).name = a ∧ T_d.callable[j]? = some true }
+          (T_d.typeVars[j]).name = a ∧ T_d.call[j]? = some true }
 
 /-- All declared field types must be forgettable outside an indirection
     under the mandatory forget constraints, and every type
@@ -535,7 +552,7 @@ def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     travel the *wrong* way along `Subtype-Adt`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  (∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
+  (∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
       Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
         ∅ false τ) ∧
   (∀ j (hj : j < T_d.typeVars.length),
@@ -549,7 +566,7 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     `Δ(T_d)`. -/
 def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
-    C.fields[i].WellFormed D T_d.tyVarCtx
+    Value.WellFormed D T_d.tyVarCtx C.fields[i]
 
 /-! ### Well-formed type declaration -/
 
@@ -561,7 +578,8 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WellFormedCtors D ∧
   T_d.WfVarianceCond D ∧
   T_d.WfMoveable D ∧
-  T_d.WfCallable D ∧
+  T_d.WfCopyable D ∧
+  T_d.WfCall D ∧
   T_d.WfForgettable D hconsistent
 
 /-! ### Well-formed function declarations
@@ -596,6 +614,7 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
   -- the clauses have one entry per bound type variable
   f_d.move.length = f_d.typeVars.length ∧
+  f_d.copy.length = f_d.typeVars.length ∧
   f_d.forget.length = f_d.typeVars.length ∧
   -- the declared lifetime constraints only relate bound lifetimes. The clauses
   -- themselves need no boundedness condition: they are positional, so they name
@@ -624,14 +643,17 @@ theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
       c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by
   intro c hc
   simp only [FunDecl.WellFormed] at hwf
-  rcases hwf with ⟨_, _, _, _, _, _, _, _, hbound, _⟩
+  rcases hwf with ⟨_, _, _, _, _, _, _, _, _, hbound, _⟩
   simpa using hbound c hc
 
 /-- Every type declaration *and* every function declaration of a declaration
-    context is well formed. -/
+    context is well formed, its type declarations have pairwise distinct names,
+    and its function declarations have pairwise distinct names. -/
 def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
-  (∀ T T_d, D.HasTypeDecl T T_d → T_d.WellFormed D) ∧
-  (∀ f f_d, D.HasFunDecl f f_d → f_d.WellFormed D)
+  (∀ T_d ∈ D.types, T_d.WellFormed D) ∧
+  (∀ f_d ∈ D.funs, f_d.WellFormed D) ∧
+  (D.types.map TypeDecl.name).Nodup ∧
+  (D.funs.map FunDecl.name).Nodup
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] WfVariance.lit

@@ -974,9 +974,9 @@ private theorem Value.substDecl_substDecl_aux {U_d T_d : TypeDecl} (τ : Value) 
     index, declared field types mentioning only its own binders. -/
 private theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     τ.typeVars ⊆ U_d.boundTypeVars := by
-  refine ((hD.1 U U_d hd).1.1 (U_d.ctor n) ?_ τ hτ).2
+  refine ((hD.typeDecl hd).1.1 (U_d.ctor n) ?_ τ hτ).2
   simp only [TypeDecl.ctor] at hτ ⊢
   cases hn : U_d.constructors[n]? with
   | none => rw [hn] at hτ; simp at hτ

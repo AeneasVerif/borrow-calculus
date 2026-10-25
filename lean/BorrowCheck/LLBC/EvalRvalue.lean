@@ -24,6 +24,12 @@ inductive Copy (D : BC.DeclCtx) : Value → Value → Prop where
       v = .shrLoan ℓ v₀ → Copy D v₀ w → Copy D v w
   | fnPtr : ∀ {v w : Value} {f : String} {τs : List BC.Value},
       v = .fnPtr f τs → w = .fnPtr f τs → Copy D v w
+  | adt : ∀ {v w : Value} {T : String} {n : Nat} {τs : List BC.Value}
+      {vs ws : List Value},
+      v = .adt T n τs vs → w = .adt T n τs ws →
+      (hlen : vs.length = ws.length) →
+      (∀ i (hi : i < vs.length), Copy D vs[i] ws[i]) →
+      Copy D v w
 
 @[rules "LLBC moveability rules", "Moveable",
   typst "llbcMoveable" [true, true] false]
@@ -175,7 +181,7 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       EvalRv D Ω rv v Ω'
   | boolNot : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
       {v : Value} {b : Bool},
-      rv = .unOp .neg op →
+      rv = .unOp .not op →
       EvalOp D Ω op (.lit (.bool b)) Ω' →
       v = .lit (BC.Literal.boolNeg b) →
       EvalRv D Ω rv v Ω'
@@ -201,6 +207,53 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       EvalOp D Ω₁ op₁ (.lit (.bool b')) Ω₂ →
       v = .lit (BC.Literal.cmpBool «⊙_cmp» b b') →
       EvalRv D Ω rv v Ω₂
+  | intNot : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
+      {v : Value} {τ_int : BC.IntTy} {n : BitVec τ_int.width},
+      rv = .unOp .not op →
+      EvalOp D Ω op (.lit (.int τ_int n)) Ω' →
+      v = .lit (BC.Literal.intNot τ_int n) →
+      EvalRv D Ω rv v Ω'
+  | intNeg : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
+      {v : Value} {τ_int : BC.IntTy} {n : BitVec τ_int.width},
+      rv = .unOp .neg op →
+      EvalOp D Ω op (.lit (.int τ_int n)) Ω' →
+      τ_int.signed →
+      v = .lit (BC.Literal.neg τ_int n) →
+      EvalRv D Ω rv v Ω'
+  | binOpBit : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_bit» : BC.BitOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width},
+      rv = .binOp (.bit «⊙_bit») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.int τ_int n)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.int τ_int m)) Ω₂ →
+      v = .lit (BC.Literal.bit «⊙_bit» τ_int n m) →
+      EvalRv D Ω rv v Ω₂
+  | binOpBoolBit : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_bit» : BC.BitOp} {b b' : Bool},
+      rv = .binOp (.bit «⊙_bit») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.bool b)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.bool b')) Ω₂ →
+      v = .lit (BC.Literal.bitBool «⊙_bit» b b') →
+      EvalRv D Ω rv v Ω₂
+  | binOpShift : ∀ {Ω Ω₁ Ω₂ : Env} {rv : BC.Rvalue} {op₀ op₁ : BC.Operand}
+      {v : Value} {«⊙_shift» : BC.ShiftOp} {τ_int τ'_int : BC.IntTy}
+      {n : BitVec τ_int.width} {m : BitVec τ'_int.width},
+      rv = .binOp (.shift «⊙_shift») op₀ op₁ →
+      EvalOp D Ω op₀ (.lit (.int τ_int n)) Ω₁ →
+      EvalOp D Ω₁ op₁ (.lit (.int τ'_int m)) Ω₂ →
+      v = .lit (BC.Literal.shift «⊙_shift» τ_int n τ'_int m) →
+      EvalRv D Ω rv v Ω₂
+  | intCast : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
+      {v : Value} {τ_int τ'_int : BC.IntTy} {n : BitVec τ'_int.width},
+      rv = .cast op τ_int →
+      EvalOp D Ω op (.lit (.int τ'_int n)) Ω' →
+      v = .lit (BC.Literal.cast τ_int τ'_int n) →
+      EvalRv D Ω rv v Ω'
+  | boolCast : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
+      {v : Value} {τ_int : BC.IntTy} {b : Bool},
+      rv = .cast op τ_int →
+      EvalOp D Ω op (.lit (.bool b)) Ω' →
+      v = .lit (BC.Literal.castBool τ_int b) →
+      EvalRv D Ω rv v Ω'
   | new : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand} {v v_c : Value}
       {id_box : BoxId},
       rv = .new op → EvalOp D Ω op v_c Ω' →
@@ -233,6 +286,7 @@ attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "FnPtr"] Copy.fnPtr
+attribute [docRule "Adt"] Copy.adt
 attribute [docRule "Literal"] Moveable.lit
 attribute [docRule "Tuple"] Moveable.tuple
 attribute [docRule "Adt"] Moveable.adt
@@ -262,6 +316,13 @@ attribute [docRule "BoolNot"] EvalRv.boolNot
 attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
 attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
 attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
+attribute [docRule "IntNot"] EvalRv.intNot
+attribute [docRule "IntNeg"] EvalRv.intNeg
+attribute [docRule "BinOp-Bit"] EvalRv.binOpBit
+attribute [docRule "BinOp-BoolBit"] EvalRv.binOpBoolBit
+attribute [docRule "BinOp-Shift"] EvalRv.binOpShift
+attribute [docRule "IntCast"] EvalRv.intCast
+attribute [docRule "BoolCast"] EvalRv.boolCast
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
 attribute [docRule "BinOp-Abort"] EvalRvAbort.binOpAbort

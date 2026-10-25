@@ -31,7 +31,7 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
   /-- Copy constraints agree with their concretizations. -/
   copy : ∀ {name : String},
     TyVarCopy Δ name →
-    ∃ τ, Δ.types name = some τ ∧ BC.Copyable BC.TyVarCtx.empty τ
+    ∃ τ, Δ.types name = some τ ∧ BC.Copyable D BC.TyVarCtx.empty τ
   /-- Move constraints agree with their concretizations. -/
   move : ∀ {name : String},
     TyVarMove Δ name →

@@ -62,11 +62,35 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst hv
       have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | intNot hrv hop hscalar hv =>
+      subst hv
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
+  | intNeg hrv hop hscalar hsigned hv =>
+      subst hv
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
+  | binOpBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | binOpBoolBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | binOpShift hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
+  | intCast hrv hop hscalar hv =>
+      subst hv
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
+  | boolCast hrv hop hscalar hv =>
+      subst hv
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
   | new hrv hop hv =>
       subst hv
       exact (ExecutionState.box (hop.weak_preserves hs).1).1
   | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
-      hwτ _ _ _ hv hΩ =>
+      hwτ _ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
           (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by

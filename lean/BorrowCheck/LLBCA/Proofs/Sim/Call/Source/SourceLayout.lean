@@ -439,7 +439,7 @@ theorem source_unfold_symbols_subset
     (BC.Value.cons T c ts (T_d.fieldTypes c αs ts)).symbols ⊆
       (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).symbols := by
   intro s hs
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hcallableLen, hsym⟩ :=
+  obtain ⟨-, -, -, -, -, -, -, -, -, hsym⟩ :=
     hD.consistent hd
   have hctor : T_d.ctor c ∈ T_d.constructors := by
     simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hc, Option.getD_some]
@@ -447,7 +447,7 @@ theorem source_unfold_symbols_subset
   simp only [BC.Value.symbols] at hs ⊢
   obtain ⟨υ, hυ, hsυ⟩ := ((mem_foldl_union BC.Value.symbols _ ∅ s).mp hs).resolve_left
     (Finset.notMem_empty s)
-  change υ ∈ (T_d.ctor c).fields.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) ts) at hυ
+  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) ts) at hυ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hυ
   exact symbols_substDecl_subset f _ ts (hsym _ hctor f hf) s hsυ
 

@@ -58,11 +58,11 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget⟩ := hsrc
+      obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget, hcopy⟩ := hsrc
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
-        fun hi => hrel.forgettable (hforget hi)⟩
+        fun hi => hrel.forgettable (hforget hi), hcopy⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsrc rfl

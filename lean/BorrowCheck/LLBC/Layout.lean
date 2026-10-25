@@ -57,10 +57,10 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
       let τ ← v.layout D
       return .box τ
   | .adt T _ τs _ => do
-      let T_d ← D.types T
+      let T_d ← D.types.find? (·.name = T)
       return .adt T (List.replicate T_d.lifetimes.length erasedLifetime) τs
   | .fnPtr f τs => do
-      let f_d ← D.funs f
+      let f_d ← D.funs.find? (·.name = f)
       return f_d.sig (FunDecl.erasedArgs f_d) (FunDecl.erasedLayoutArgs f_d) τs
 
 @[typst "llbcHasLayout" [true, true, true] false]

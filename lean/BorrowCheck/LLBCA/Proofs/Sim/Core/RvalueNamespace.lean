@@ -37,6 +37,7 @@ theorem rvalueWithSymbols_eq_self (ν : SymbolId → SymbolId) (rv : BC.Rvalue) 
   | resBorrow p => rfl
   | binOp op a b => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | unOp op a => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
+  | cast a τ => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | new a => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | fnPtr f n κs τs => rfl
 
@@ -80,6 +81,9 @@ theorem instantiateRvalueWithSymbols_eq_subst (ν : SymbolId → SymbolId)
   | unOp op a =>
       simp only [instantiateRvalueWithSymbols, BC.Rvalue.subst,
         instantiateOperandWithSymbols_eq_subst]
+  | cast a τ =>
+      simp only [instantiateRvalueWithSymbols, BC.Rvalue.subst,
+        instantiateOperandWithSymbols_eq_subst]
   | new a =>
       simp only [instantiateRvalueWithSymbols, BC.Rvalue.subst,
         instantiateOperandWithSymbols_eq_subst]
@@ -98,7 +102,7 @@ theorem RvalueFnArgsSymbolFree.of_symbols {rv : BC.Rvalue} (h : rvalueSymbols rv
   | fnPtr f n κs τs =>
       simp only [rvalueSymbols] at h
       exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp h).2
-  | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | new => trivial
+  | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | cast | new => trivial
 
 /-- A symbol renaming of a recursively well-formed type that is closed outside its layout
     annotations is compatible with it, in the form required by the `hρ` premise of

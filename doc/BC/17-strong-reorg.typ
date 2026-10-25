@@ -14,7 +14,7 @@ we conservatively treat their lifetime arguments as if they were used by a
 borrow). We ignore lifetimes used in loans (we can eliminate loans), and thus
 the activation lifetime $alpha^?$ of a reserved borrow (ending it activates the borrow)
 and the lifetimes of a reserved loan. A function pointer, and an ADT argument at a
-#kw("Callable") parameter, count as soon as one of their lifetimes is dead
+#kw("Call") parameter, count as soon as one of their lifetimes is dead
 ($#jalllive($Gamma$, $tau$)$ does not hold, @sec-all-live).
 #[
   #show math.equation: set block(breakable: true)
@@ -26,7 +26,7 @@ $
 & quad quad (exists i. thin Gamma tack.r #ldead($alpha^?_i$))
   or (exists j. thin #phasdeadborrow($cal(D)$, $Gamma$, $tau_j$)) \
 & quad quad or (exists T_d thin j. thin #dlookup($cal(D)$, $Tau$) = T_d
-  and #dat($T_d$, "callable", $j$) and not #jalllive($Gamma$, $tau_j$)) \
+  and #dat($T_d$, "call", $j$) and not #jalllive($Gamma$, $tau_j$)) \
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) ::=
   exists k. thin #phasdeadborrow($cal(D)$, $Gamma$, $upsilon_k$) \
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tbox($tau$)$) ::= #phasdeadborrow($cal(D)$, $Gamma$, $tau$) \

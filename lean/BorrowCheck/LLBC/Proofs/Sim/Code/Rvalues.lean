@@ -23,7 +23,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, Ω'_l, hop_l, hv, hrel, hevol⟩ :=
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
       exact ⟨w, Ω'_l, .op rfl hop_l, hv, hrel⟩
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       rw [BC.Rvalue.subst] at hcode
       obtain ⟨βs, ts', rfl, hlen, hts⟩ := Program.rvalue_erasure_inv hcode
@@ -91,6 +91,84 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at hval₁
       subst w₁
       exact ⟨.lit _, Ω₂_l, .binOpBoolCmp rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+  | intNot hrv hop hscalar hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w, Ω'_l, hop_l, hval, hrel, hevol⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
+      rw [ToLLBC.cases_iff] at hval
+      subst w
+      exact ⟨.lit _, Ω'_l, .intNot rfl hop_l rfl, .lit rfl rfl, hrel⟩
+  | intNeg hrv hop hscalar hsigned hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w, Ω'_l, hop_l, hval, hrel, hevol⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
+      rw [ToLLBC.cases_iff] at hval
+      subst w
+      exact ⟨.lit _, Ω'_l, .intNeg rfl hop_l hsigned rfl, .lit rfl rfl, hrel⟩
+  | binOpBit hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact ⟨.lit _, Ω₂_l, .binOpBit rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+  | binOpBoolBit hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact ⟨.lit _, Ω₂_l, .binOpBoolBit rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+  | binOpShift hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w₀, Ω₁_l, hop₀_l, hval₀, hrel₁, hevol₀⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₀ op₀_l hcode₀ hs hEnv
+      rw [ToLLBC.cases_iff] at hval₀
+      subst w₀
+      have hs₁ := WeakOperands.tail_lit (hop₀.weak_preserves hs).1
+      obtain ⟨w₁, Ω₂_l, hop₁_l, hval₁, hrel₂, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop₁ op₁_l hcode₁ hs₁ hrel₁
+      rw [ToLLBC.cases_iff] at hval₁
+      subst w₁
+      exact ⟨.lit _, Ω₂_l, .binOpShift rfl hop₀_l hop₁_l rfl, .lit rfl rfl, hrel₂⟩
+  | intCast hrv hop hscalar hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w, Ω'_l, hop_l, hval, hrel, hevol⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
+      rw [ToLLBC.cases_iff] at hval
+      subst w
+      exact ⟨.lit _, Ω'_l, .intCast rfl hop_l rfl, .lit rfl rfl, hrel⟩
+  | boolCast hrv hop hscalar hv =>
+      subst hrv; subst hv
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
+      obtain ⟨w, Ω'_l, hop_l, hval, hrel, hevol⟩ :=
+        OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
+      rw [ToLLBC.cases_iff] at hval
+      subst w
+      exact ⟨.lit _, Ω'_l, .boolCast rfl hop_l rfl, .lit rfl rfl, hrel⟩
   | new hrv hop hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode

@@ -354,7 +354,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       cases h' with
       | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
-      | fnPtr hrv' =>
+      | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | operand hrv' hop' hS₁' =>
           rw [hrv] at hrv'
@@ -368,7 +370,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       cases h' with
       | operand hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
-      | fnPtr hrv' =>
+      | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | mutBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -386,7 +390,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       cases h' with
       | operand hrv' | mutBorrow hrv' | shrBorrow hrv' | new hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
-      | fnPtr hrv' =>
+      | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | resBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -404,7 +410,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | new hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
-      | fnPtr hrv' =>
+      | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | shrBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -422,7 +430,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
       | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
-      | fnPtr hrv' =>
+      | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | @new S₁₁ rv' op' v'' v_op' id_block' π' τ' τ_op' hrv' hop' hfresh' hπ'
           hlayout' hτ' hS₁' hv' =>
@@ -459,8 +469,17 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | boolNot hrv hop hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv' =>
+      | new hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv'
+      | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | intNot hrv' hop' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          cases hlit
       | boolNot hrv' hop' hv' hS₁' =>
           rw [hrv] at hrv'
           injection hrv' with _ hop₂
@@ -475,7 +494,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | binOpArith hrv hop₀ hop₁ hab hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNot hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv' =>
+      | new hrv' | boolNot hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | binOpArith hrv' hop₀' hop₁' hab' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -500,7 +521,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | binOpCmp hrv hop₀ hop₁ hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNot hrv' | binOpArith hrv' | fnPtr hrv' =>
+      | new hrv' | boolNot hrv' | binOpArith hrv' | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | binOpBoolCmp hrv' hop₀' hop₁' =>
           rw [hrv] at hrv'
@@ -532,7 +555,9 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | binOpBoolCmp hrv hop₀ hop₁ hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNot hrv' | binOpArith hrv' | fnPtr hrv' =>
+      | new hrv' | boolNot hrv' | binOpArith hrv' | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | binOpCmp hrv' hop₀' hop₁' =>
           rw [hrv] at hrv'
@@ -559,10 +584,204 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
           refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
           · rw [Value.rename_one, hv, hv']
           · rw [State.rename_one, hS₁, hS₁']
+  | intNot hrv hop hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNeg hrv'
+      | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv' | intCast hrv'
+      | boolCast hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | boolNot hrv' hop' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          cases hlit
+      | intNot hrv' hop' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          injection hlit with hτ hn
+          subst hτ
+          have hn' := eq_of_heq hn
+          subst hn'
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | intNeg hrv hop hsigned hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv' | intCast hrv'
+      | boolCast hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | intNeg hrv' hop' hsigned' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          injection hlit with hτ hn
+          subst hτ
+          have hn' := eq_of_heq hn
+          subst hn'
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | binOpBit hrv hop₀ hop₁ hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | intNeg hrv' | binOpShift hrv' | intCast hrv' | boolCast hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | binOpBoolBit hrv' hop₀' hop₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hopa
+          subst hopa
+          have ha := EvalOp.deterministic hop₀ _ hop₀'
+          injection ha with hlita
+          cases hlita
+      | binOpBit hrv' hop₀' hop₁' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hbop hopa hopb
+          injection hbop with hbop
+          subst hbop
+          subst hopa
+          subst hopb
+          have ha := EvalOp.deterministic hop₀ _ hop₀'
+          have hb := EvalOp.deterministic hop₁ _ hop₁'
+          injection ha with hlita
+          injection hlita with hτa hna
+          subst hτa
+          have hna' := eq_of_heq hna
+          subst hna'
+          injection hb with hlitb
+          injection hlitb with _ hnb
+          subst hnb
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | binOpBoolBit hrv hop₀ hop₁ hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | intNeg hrv' | binOpShift hrv' | intCast hrv' | boolCast hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | binOpBit hrv' hop₀' hop₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with _ hopa
+          subst hopa
+          have ha := EvalOp.deterministic hop₀ _ hop₀'
+          injection ha with hlita
+          cases hlita
+      | binOpBoolBit hrv' hop₀' hop₁' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hbop hopa hopb
+          injection hbop with hbop
+          subst hbop
+          subst hopa
+          subst hopb
+          have ha := EvalOp.deterministic hop₀ _ hop₀'
+          have hb := EvalOp.deterministic hop₁ _ hop₁'
+          injection ha with hlita
+          injection hlita with hna
+          subst hna
+          injection hb with hlitb
+          injection hlitb with hnb
+          subst hnb
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | binOpShift hrv hop₀ hop₁ hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | intCast hrv' | boolCast hrv'
+      | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | binOpShift hrv' hop₀' hop₁' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hbop hopa hopb
+          injection hbop with hbop
+          subst hbop
+          subst hopa
+          subst hopb
+          have ha := EvalOp.deterministic hop₀ _ hop₀'
+          have hb := EvalOp.deterministic hop₁ _ hop₁'
+          injection ha with hlita
+          injection hlita with hτa hna
+          subst hτa
+          have hna' := eq_of_heq hna
+          subst hna'
+          injection hb with hlitb
+          injection hlitb with hτb hnb
+          subst hτb
+          have hnb' := eq_of_heq hnb
+          subst hnb'
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | intCast hrv hop hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | boolCast hrv' hop' =>
+          rw [hrv] at hrv'
+          injection hrv' with hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          cases hlit
+      | intCast hrv' hop' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hop₂ hτ₂
+          subst hop₂
+          subst hτ₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          injection hlit with hτ hn
+          subst hτ
+          have hn' := eq_of_heq hn
+          subst hn'
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | boolCast hrv hop hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
+      | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | intNot hrv'
+      | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv' | fnPtr hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | intCast hrv' hop' =>
+          rw [hrv] at hrv'
+          injection hrv' with hop₂
+          subst hop₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          cases hlit
+      | boolCast hrv' hop' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hop₂ hτ₂
+          subst hop₂
+          subst hτ₂
+          have hb := EvalOp.deterministic hop _ hop'
+          injection hb with hlit
+          injection hlit with hb'
+          subst hb'
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
   | fnPtr hrv hdecl hαs hτs hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv' =>
+      | new hrv' | boolNot hrv' | binOpArith hrv' | binOpCmp hrv' | binOpBoolCmp hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | fnPtr hrv' hdecl' hαs' hτs' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -580,7 +799,9 @@ theorem EvalRv.not_abort {D : BC.DeclCtx} {S S₁ : State} {rv : BC.Rvalue} {v :
   | binOpAbort hrv hop₀ hop₁ hab =>
       cases h with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNot hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv' =>
+      | new hrv' | boolNot hrv' | binOpCmp hrv' | binOpBoolCmp hrv' | fnPtr hrv'
+      | intNot hrv' | intNeg hrv' | binOpBit hrv' | binOpBoolBit hrv' | binOpShift hrv'
+      | intCast hrv' | boolCast hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | binOpArith hrv' hop₀' hop₁' hab' =>
           rw [hrv] at hrv'

@@ -1209,7 +1209,7 @@ private theorem namespaceRegression_invariant :
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
       allLive := ?_ }
-    · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
+    · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty]
     · intro π vis ℓ a₀ a f fs hr
       simpa [Value.loans] using noLoans hr
     · intro π ℓ a₀ a p₀ p c hr

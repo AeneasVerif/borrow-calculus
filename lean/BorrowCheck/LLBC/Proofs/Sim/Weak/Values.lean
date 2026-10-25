@@ -21,6 +21,40 @@ theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨μ, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
   exact ⟨μ, hl, hc.trans (Call.compat_layout hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
 
+/-- The BC view of a weakly well-formed ADT value is compatible with the
+    folded type at its type arguments and empty lifetime arguments. -/
+private theorem adt_view_compat_header {D : BC.DeclCtx} {T : String} {T_d : BC.TypeDecl}
+    {n : Nat} {c : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {vs : List Value}
+    (hd : D.HasTypeDecl T T_d) (hshape : c = true ↔ αs? = none)
+    (hα : ∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length)
+    (hn : n < T_d.constructors.length)
+    (hf : ∀ τf, T_d.fieldTypes n
+        (αs?.getD (List.replicate T_d.lifetimes.length none)) τs = τf →
+      vs.length = τf.length ∧
+        ∀ k (hk : k < vs.length) (hk' : k < τf.length), CompatType D vs[k] τf[k]) :
+    BC.Compat D (Value.adt T n c αs? τs vs).toBC
+      (.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs) := by
+  cases c with
+  | false =>
+      cases αs? with
+      | none => exact absurd (hshape.mpr rfl) (by simp)
+      | some αs =>
+          simp only [Value.toBC]
+          rw [coe_list_ofOpt]
+          exact .adt rfl rfl (by rw [hα αs rfl, List.length_replicate]) rfl
+            (fun j hj => .refl rfl)
+  | true =>
+      obtain rfl := hshape.mp rfl
+      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      simp only [Option.getD_none] at hlenf hfields
+      simp only [Value.toBC]
+      exact .consAdt rfl rfl hd List.length_replicate rfl (fun j hj => .refl rfl) hn rfl
+        (by simpa only [List.length_map] using hlenf)
+        (fun k hk => by
+          have hk₀ : k < vs.length := by simpa only [List.length_map] using hk
+          simpa only [List.getElem_map] using compat_view (hfields k hk₀ (by omega)))
+
 theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
@@ -108,6 +142,91 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         have hi' : i < vs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using
           (ih i hi' (hw.get (List.getElem?_eq_getElem hi'))).2
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc hd hshape' hlenτ
+      hcompat hfold ih =>
+      subst hv; subst hv'
+      obtain ⟨⟨Td, hdTd, hshape, hα, ht, hn, hf⟩, hvs, hargs⟩ := hw
+      obtain rfl := hd.unique hdTd
+      have hih : ∀ k (hk : k < vs.length),
+          (vs'[k]'(hlen ▸ hk)).WeakWellFormed D Δ ∧
+            BC.Compat D vs[k].toBC (vs'[k]'(hlen ▸ hk)).toBC :=
+        fun k hk => ih k hk (hvs.get (List.getElem?_eq_getElem hk))
+      have hα' : ∀ αs, αs'? = some αs → αs.length = T_d.lifetimes.length := by
+        intro αs hαs
+        have hc' : cons' = false := by
+          cases cons' with
+          | false => rfl
+          | true => simp [hshape'.mp rfl] at hαs
+        obtain ⟨αs₀, hαs₀, hlenα₀, -⟩ := hfold hc'
+        rw [hαs] at hαs₀
+        cases hαs₀
+        exact hlenα₀
+      have hτsWf' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ := by
+        intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact (hcompat j (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
+      have hgetD : ∀ {αs? : Option (List (Option Lifetime))},
+          (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) →
+          (αs?.getD (List.replicate T_d.lifetimes.length none)).length =
+            T_d.lifetimes.length := by
+        intro αs? h
+        cases αs? with
+        | none => simp
+        | some αs => exact h αs rfl
+      have hadtWf : ∀ {αs? : Option (List (Option Lifetime))} {τs₀ : List BC.Value},
+          (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) →
+          τs₀.length = T_d.typeVars.length →
+          (∀ τ ∈ τs₀, BC.Value.WellFormed D Δ.toBC τ) →
+          (BC.Value.adt T ((αs?.getD (List.replicate T_d.lifetimes.length none)).map
+            BC.LftVar.ofOpt) τs₀).WellFormed D Δ.toBC := by
+        intro αs? τs₀ h hlen₀ hwf₀
+        refine BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨T_d, hd, by rw [List.length_map, hgetD h], hlen₀.symm⟩, hwf₀, ?_⟩
+        intro α hα₀
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα₀
+        cases a with
+        | none => trivial
+        | some a => trivial
+      have hshapes : τs.map BC.Value.shape = τs'.map BC.Value.shape := by
+        apply List.ext_getElem (by simp [hlenτ])
+        intro j hj hj'
+        simp only [List.getElem_map]
+        exact (hcompat j (by simpa using hj)).toShape
+      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      have hfields' : ∀ k (hk : k < vs'.length) (hk' : k < (T_d.fieldTypes n
+          (αs'?.getD (List.replicate T_d.lifetimes.length none)) τs').length),
+          CompatType D vs'[k] (T_d.fieldTypes n
+            (αs'?.getD (List.replicate T_d.lifetimes.length none)) τs')[k] := by
+        intro k hk hk'
+        have hk₀ : k < vs.length := by omega
+        have hkf : k < (T_d.fieldTypes n
+            (αs?.getD (List.replicate T_d.lifetimes.length none)) τs).length := by
+          simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+          exact hk'
+        exact (hih k hk₀).2.symm.trans ((compat_view (hfields k hk₀ hkf)).trans
+          (BC.TypeDecl.fieldTypes_compat hD hd (hadtWf hα ht hargs)
+            (hadtWf hα' (hlenτ ▸ ht) hτsWf') hshapes k hkf hk'))
+      have hfieldsLen : vs'.length = (T_d.fieldTypes n
+          (αs'?.getD (List.replicate T_d.lifetimes.length none)) τs').length := by
+        rw [← hlen, hlenf]
+        simp only [BC.TypeDecl.fieldTypes, List.length_map]
+      have hwf' : (Value.adt T n cons' αs'? τs' vs').WeakWellFormed D Δ := by
+        refine ⟨⟨T_d, hd, hshape', hα', hlenτ ▸ ht, hn, ?_⟩, ?_, hτsWf'⟩
+        · intro αs₀ τf hτf
+          subst hτf
+          exact ⟨hfieldsLen, hfields'⟩
+        · apply Values.WeakWellFormed.of_mem
+          intro u hu
+          obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+          exact (hih i (by omega)).1
+      refine ⟨hwf', ?_⟩
+      have hsrc := adt_view_compat_header (vs := vs) hd hshape hα hn (fun τf hτf => by
+        subst hτf
+        exact ⟨hlenf, hfields⟩)
+      have htgt := adt_view_compat_header (vs := vs') hd hshape' hα' hn (fun τf hτf => by
+        subst hτf
+        exact ⟨hfieldsLen, hfields'⟩)
+      exact hsrc.trans ((BC.Compat.adt rfl rfl rfl hlenτ hcompat).trans htgt.symm)
   | @shrLoan v v' inner vis ℓ α hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw

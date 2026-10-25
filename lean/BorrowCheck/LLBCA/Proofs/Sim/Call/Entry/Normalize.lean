@@ -228,7 +228,7 @@ private theorem operandWithSymbols_id (op : BC.Operand) :
 private theorem rvalueWithSymbols_id (rv : BC.Rvalue) :
     rvalueWithSymbols id rv = rv := by
   cases rv with
-  | op op | new op | unOp op a | binOp op a b =>
+  | op op | new op | unOp op a | binOp op a b | cast a τ =>
       simp only [rvalueWithSymbols, operandWithSymbols_id]
   | mutBorrow | shrBorrow | resBorrow | fnPtr => rfl
 

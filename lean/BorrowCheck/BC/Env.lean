@@ -20,14 +20,18 @@ inductive IntTy where
   | u32 : IntTy
   | u64 : IntTy
   | u128 : IntTy
+  | usize : IntTy
   | i8 : IntTy
   | i16 : IntTy
   | i32 : IntTy
   | i64 : IntTy
   | i128 : IntTy
+  | isize : IntTy
   deriving DecidableEq, Inhabited
 
-/-- `width(τ_int)`: the bit width of an integer type. -/
+/-- `width(τ_int)`: the bit width of an integer type. The width `w` of
+    `usize` and `isize` is the word size of the target platform, here the one
+    of the platform Lean runs on (`System.Platform.numBits`, 32 or 64). -/
 @[typst "pwidth" [true] false]
 def IntTy.width : IntTy → Nat
   | .u8 => 8
@@ -40,6 +44,8 @@ def IntTy.width : IntTy → Nat
   | .i64 => 64
   | .u128 => 128
   | .i128 => 128
+  | .usize => System.Platform.numBits
+  | .isize => System.Platform.numBits
 
 /-- `signed(τ_int)`: whether an integer type is signed. -/
 @[typst "psigned" [true] false]
@@ -49,11 +55,13 @@ def IntTy.signed : IntTy → Bool
   | .u32 => false
   | .u64 => false
   | .u128 => false
+  | .usize => false
   | .i8 => true
   | .i16 => true
   | .i32 => true
   | .i64 => true
   | .i128 => true
+  | .isize => true
 
 /-- A concrete literal value: a boolean, or an integer literal `n : τ_int` with
     `n ∈ BitVec(width(τ_int))`. -/
@@ -631,6 +639,8 @@ attribute [typst "ti16"] IntTy.i16
 attribute [typst "ti32"] IntTy.i32
 attribute [typst "ti64"] IntTy.i64
 attribute [typst "ti128"] IntTy.i128
+attribute [typst "tusize"] IntTy.usize
+attribute [typst "tisize"] IntTy.isize
 attribute [typst "tlit" [true] false] Literal.Ty.val
 
 end BorrowCheck.BC

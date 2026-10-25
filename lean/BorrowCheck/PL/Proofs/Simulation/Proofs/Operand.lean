@@ -36,7 +36,7 @@ end
 
 /-- The variables of the places of an rvalue. -/
 def rvVars : BC.Rvalue → List String
-  | .op o | .unOp _ o | .new o => opVars o
+  | .op o | .unOp _ o | .cast o _ | .new o => opVars o
   | .mutBorrow p | .shrBorrow p | .resBorrow p => [p.var]
   | .binOp _ o₀ o₁ => opVars o₀ ++ opVars o₁
   | .fnPtr .. => []
@@ -144,6 +144,10 @@ theorem Copy.layRel {v w : LLBC.Value} (h : LLBC.Copy D v w) : LayRel D v w := b
       subst hv
       intro τ hτ
       exact ih τ (by simpa [LLBC.Value.layout] using hτ)
+  | adt hv hw =>
+      subst hv hw
+      intro τ hτ
+      exact ⟨τ, by simpa [LLBC.Value.layout] using hτ, .refl rfl⟩
 
 theorem Copy.plain {v w : LLBC.Value} (h : LLBC.Copy D v w) : Plain w := by
   induction h with
@@ -156,6 +160,11 @@ theorem Copy.plain {v w : LLBC.Value} (h : LLBC.Copy D v w) : Plain w := by
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
       exact ih i (hlen ▸ hi)
   | shrLoan _ _ ih => exact ih
+  | adt _ hw hlen _ ih =>
+      subst hw
+      refine .adt rfl fun u hu => ?_
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact ih i (hlen ▸ hi)
 
 theorem Copy.layoutWf {v w : LLBC.Value} (h : LLBC.Copy D v w) (hwf : LayoutWf D v) :
     LayoutWf D w := by
@@ -183,6 +192,18 @@ theorem Copy.layoutWf {v w : LLBC.Value} (h : LLBC.Copy D v w) (hwf : LayoutWf D
       subst hv
       cases hwf with
       | intro _ hch _ => exact ih (hch _ (List.mem_singleton_self _))
+  | @adt v' w' T n τs vs ws hv hw hlen hall ih =>
+      subst hv hw
+      cases hwf with
+      | intro hl hch hloc =>
+          obtain ⟨τ, hτ⟩ := hl
+          obtain ⟨τ', hτ', _⟩ := Copy.layRel (.adt rfl rfl hlen hall) τ hτ
+          refine .intro ⟨τ', hτ'⟩ (fun u hu => ?_) ?_
+          · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+            exact ih i (hlen ▸ hi) (hch _ (List.getElem_mem _))
+          · obtain ⟨T_d, hT, hτl, hn, αs, hαs, hvl, hcomp⟩ := hloc
+            refine ⟨T_d, hT, hτl, hn, αs, hαs, hlen.symm.trans hvl, fun i hi hi' => ?_⟩
+            exact LayRel.compatible (Copy.layRel (hall i (by omega))) (hcomp i (by omega) hi')
 
 /-- Every shared borrow of a copy comes from a shared borrow of the source, along
     fields and shared-loan contents. -/
@@ -233,6 +254,24 @@ theorem Copy.sb_bwd {v w : LLBC.Value} (h : LLBC.Copy D v w) :
           · exact hX' e he
       | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
       | cyclicResLoan hv | fieldAdt hv => cases hv
+  | adt hv hw hlen _ ih =>
+      subst hv hw
+      intro X ℓ τ' hr
+      cases hr with
+      | base _ he => cases he
+      | fieldAdt hv' hi hX hr' =>
+          cases hv'
+          subst hX
+          obtain ⟨hil, hget⟩ := List.getElem?_eq_some_iff.mp hi
+          subst hget
+          obtain ⟨X', τ, hr₀, hc, hX'⟩ := ih _ (hlen ▸ hil) hr'
+          refine ⟨.field _ :: X', τ, .fieldAdt rfl (List.getElem?_eq_getElem (hlen ▸ hil)) rfl hr₀,
+            hc, fun e he => ?_⟩
+          rcases List.mem_cons.mp he with rfl | he
+          · simp
+          · exact hX' e he
+      | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
+      | cyclicResLoan hv | fieldTuple hv => cases hv
   | shrLoan hv _ ih =>
       subst hv
       intro X ℓ τ' hr
@@ -284,6 +323,15 @@ theorem Copy.rel {v w : LLBC.Value} (h : LLBC.Copy D v w) :
       subst hv
       intro n π π' v_l hrel
       exact ih hrel.shrLoan_inv.2
+  | adt hv hw hlen hall ih =>
+      subst hv hw
+      intro n π π' v_l hrel
+      obtain ⟨vs_l, hvl, hlen', hrels⟩ := hrel.adt_inv
+      have hlc := hrel.localOK.1
+      subst hvl
+      refine .adt (n := 0) rfl rfl rfl (hlen'.trans hlen) (fun i hi => ?_)
+        (hlc.layRel (Copy.layRel (.adt rfl rfl hlen hall)))
+      exact ih i (hlen' ▸ hi) (hrels i hi)
 
 end Copy
 
@@ -458,15 +506,15 @@ theorem EvalOp.simV (hD : D.WellFormed)
         | eval _ _ _ hvalues _ => exact hvalues
       obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi'⟩ := ih hvi hx
       have hroot := hvi'.pendRoots (hl.trans hvs.symm) (hφl.trans hvs.symm) hnd
-      have hfl : vs.length = (T_d.ctor n).fields.length := by
+      have hfl : vs.length = (T_d.ctor n).types.length := by
         simpa [BC.TypeDecl.fieldTypes] using hlen
       have hmem : T_d.ctor n ∈ T_d.constructors := by
         simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
         exact List.getElem_mem hn
-      obtain ⟨hcons, -⟩ := hD.1 T T_d hdecl
+      obtain ⟨hcons, -⟩ := hD.typeDecl hdecl
       have hsupp := hcons.1 _ hmem
       have hcomp' : ∀ k (hk : k < vs_l.length),
-          vs_l[k].Compatible D ((T_d.ctor n).fields[k].subst (TypeDecl.operandSubst T_d αs τs)) := by
+          vs_l[k].Compatible D ((T_d.ctor n).types[k].subst (TypeDecl.operandSubst T_d αs τs)) := by
         intro k hk
         have hk' : k < vs.length := by omega
         obtain ⟨τ_l, τ_r, hτl, hτr, hc₁⟩ := (hroot k hk').1
@@ -474,13 +522,13 @@ theorem EvalOp.simV (hD : D.WellFormed)
         have hτv' : vs[k].layout D = some τ_v := hτv
         rw [hτr] at hτv'
         cases hτv'
-        have hkf : k < (T_d.ctor n).fields.length := by omega
+        have hkf : k < (T_d.ctor n).types.length := by omega
         have hsub := operandSubst_eq_substDecl (τs := τs) hαs.symm hτs.symm
           (hsupp _ (List.getElem_mem hkf)).1 (hsupp _ (List.getElem_mem hkf)).2
         refine ⟨τ_l, hτl, ?_⟩
         rw [hsub]
         have hft : (T_d.fieldTypes n (αs.map some) τs)[k]'(by omega) =
-            (T_d.ctor n).fields[k].substDecl T_d (αs.map some) τs := by
+            (T_d.ctor n).types[k].substDecl T_d (αs.map some) τs := by
           simp [BC.TypeDecl.fieldTypes, Function.comp_def, BC.LftVar.ofOpt, map_some_flatMap_free]
         rw [← hft]
         exact .trans hc₁ hc₂
@@ -489,6 +537,7 @@ theorem EvalOp.simV (hD : D.WellFormed)
         ⟨T_d, hdecl, hτs.symm, hn, αs.map some, by simp [hαs],
           by simpa [← List.map_eq_flatMap, Function.comp_def] using hlen,
           fun i hi _ => by simpa [← List.map_eq_flatMap, Function.comp_def] using hcomp i hi⟩
+      have htypes := BC.Constructor.length_types (T_d.ctor n)
       exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hαs.symm hτs.symm hl.symm (by omega)
         (fun i hi => hev i hi (by omega)) rfl hcomp' rfl, hφ, hvi''⟩
   | @eval Ω₀ Ω₀' ops vs Ωs henvs h0 hlast hvalues hall ih =>

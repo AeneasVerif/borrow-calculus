@@ -319,7 +319,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       rename_i v_inner name
       subst hv
       simp only [moveShape]
-      obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc⟩ := hw
+      obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc, -⟩ := hw
       exact forgotten_shape hD hwv hal (hfc hc)
   | lit hv => subst hv; simp only [moveShape]
   | fnPtr hv => subst hv; simp only [moveShape]
@@ -412,7 +412,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | lit tag lv => simp only [wrapperSafe]
   | var a v =>
       simp only [wrapperSafe]
-      obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc⟩ := hw
+      obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc, -⟩ := hw
       exact safe_of_wf hD hwv hal
   | tuple vs =>
       simp only [wrapperSafe]
@@ -1849,7 +1849,7 @@ def Copied : Value → Prop
   | .ifThenElse _ _ v _ _ => Copied v
   | .lit .. | .shrBorrow .. | .fnPtr .. => True
   | .var _ v => Copied v
-  | .tuple vs => ∀ v ∈ vs, Copied v
+  | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, Copied v
   | _ => False
 termination_by v => sizeOf v
 
@@ -1867,6 +1867,12 @@ theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | var hv hv' hc h ih => subst hv'; simpa only [Copied] using ih
   | shrBorrow hv hv' hs hl => subst hv'; simp [Copied]
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
+      subst hv'
+      simp only [Copied]
+      intro u hm
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+      exact ih i (by omega)
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
       subst hv'
       simp only [Copied]
       intro u hm
@@ -1902,7 +1908,10 @@ theorem Copied.read {v u : Value} {P : PathElems} (h : Copied v) (hr : Read v P 
       subst hv
       simp only [Copied] at h
       exact ih (h _ (List.mem_of_getElem? hg))
-  | fieldAdt hv hg hp hr ih => subst hv; simp [Copied] at h
+  | fieldAdt hv hg hp hr ih =>
+      subst hv
+      simp only [Copied] at h
+      exact ih (h _ (List.mem_of_getElem? hg))
 
 theorem Copied.loanId {v : Value} (h : Copied v) : v.loanId = none := by
   cases v with
@@ -1973,7 +1982,11 @@ theorem Copied.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Valu
   | shrBorrow ℓ α₀ τ₀ α τ => simp [MoveShape, moveShape]
   | deadShrBorrow α τ₀ τ => simp [Copied] at h
   | box v => simp [Copied] at h
-  | adt T tag cons αs τs vs => simp [Copied] at h
+  | adt T tag cons αs τs vs =>
+      simp only [Copied] at h
+      simp only [MoveShape, moveShape]
+      intro u hu
+      exact Copied.shape (h u hu)
   | bot ov τ => simp [Copied] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
       simp [Copied] at h
@@ -2005,7 +2018,10 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
   | shrBorrow ℓ α₀ τ₀ α τ => trivial
   | deadShrBorrow α τ₀ τ => trivial
   | box v => simp [Copied] at h
-  | adt T tag cons αs τs vs => simp [Copied] at h
+  | adt T tag cons αs τs vs =>
+      simp only [Copied] at h
+      intro u hm
+      exact Copied.mutable (h u hm)
   | bot ov τ => simp [Copied] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
       simp [Copied] at h
@@ -2100,6 +2116,30 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih i hiv hu
               exact ⟨.field i :: R, β₀, σ₀, β, σ,
                 .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl hb⟩
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv; subst hv'
+      cases Q with
+      | nil =>
+          have he := hr.det (.base rfl rfl)
+          cases he
+      | cons e Q =>
+          obtain ⟨u, hg, hu⟩ := Read.cons_iff.mp hr
+          cases e with
+          | deref => simp [Value.childAt] at hg
+          | loan => simp [Value.childAt] at hg
+          | bot => simp [Value.childAt] at hg
+          | var => simp [Value.childAt] at hg
+          | cycle => simp [Value.childAt] at hg
+          | ifThenElse => simp [Value.childAt] at hg
+          | field i =>
+              simp only [Value.childAt] at hg
+              obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
+              subst u
+              have hiv : i < vs.length := by omega
+              obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih i hiv hu
+              exact ⟨.field i :: R, β₀, σ₀, β, σ,
+                .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hb⟩
   | shrLoan hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv

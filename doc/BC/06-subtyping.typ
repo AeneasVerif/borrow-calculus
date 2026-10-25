@@ -45,7 +45,7 @@ or the $j$-th type argument of an ADT (@sec-type-declarations):
 $
   #pshare($m$) &::= #kw("if") thin m = #mfnptr thin #kw("then") thin #mfnptr
     thin #kw("else") thin #mshared \
-  #padtmode($T_d$, $j$, $m$) &::= #kw("if") thin #dat($T_d$, "callable", $j$)
+  #padtmode($T_d$, $j$, $m$) &::= #kw("if") thin #dat($T_d$, "call", $j$)
     thin #kw("then") thin #mfnptr thin #kw("else") thin m
 $
 
@@ -481,7 +481,7 @@ g(move f) // use after free
 ```
 
 As ADTs use type variables in an opaque manner, an ADT may declare some of its
-type parameters as `Callable` if they may be used inside function pointers:
+type parameters as `Call` (callable) if they may be used inside function pointers:
 if a type parameter is declared as callable, we subtype it with the the #mfnptr subtyping
 mode when subtyping the ADT.
 ]

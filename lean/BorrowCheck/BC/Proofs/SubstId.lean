@@ -99,6 +99,7 @@ theorem Rvalue.subst_id (rv : Rvalue) : rv.subst ⟨id, Value.var⟩ = rv := by
   | op op => simp only [Rvalue.subst, Operand.subst_id]
   | new op => simp only [Rvalue.subst, Operand.subst_id]
   | unOp u op => simp only [Rvalue.subst, Operand.subst_id]
+  | cast op τ_int => simp only [Rvalue.subst, Operand.subst_id]
   | binOp b op₀ op₁ => simp only [Rvalue.subst, Operand.subst_id]
   | mutBorrow p => rfl
   | shrBorrow p => rfl

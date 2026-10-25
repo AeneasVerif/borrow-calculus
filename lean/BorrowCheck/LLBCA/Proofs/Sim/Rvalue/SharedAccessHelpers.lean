@@ -267,7 +267,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
     (hnotDead : ¬ BC.LftDead Γ α)
     (hsub : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) σ)
     (hal : BC.Value.AllValidLifetimes Γ σ)
-    (hcp : BC.Copy Δ.toBC σ σ') : False := by
+    (hcp : BC.Copy D Δ.toBC σ σ') : False := by
   have hb := sharedAccessBlocked_transport hsub (by
     simp only [sharedAccessBlocked, sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
     exact fun hd => (hnotDead hd).elim)
@@ -298,6 +298,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
       subst hs
       exact fun _ hb => hb
   | fnPtr hs ht =>
+      subst hs
+      exact fun _ hb => hb
+  | adt hs ht _ _ _ _ | cons hs ht _ _ _ =>
       subst hs
       exact fun _ hb => hb
 

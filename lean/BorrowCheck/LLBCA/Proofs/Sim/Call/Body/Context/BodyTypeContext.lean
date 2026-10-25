@@ -12,9 +12,11 @@ private theorem forget_clause_index {f_d : BC.FunDecl} {a : String}
     ∃ i, ∃ hi : i < f_d.typeVars.length,
       f_d.typeVars[i] = a ∧ f_d.forget[i]? = some true := by
   simp only [BC.TyVarForget, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
-  · have hc := congrArg BC.TyVarConstraint.capability he
-    cases hc
+  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hc, he⟩ | ⟨i, hi, hf, he⟩
+  · have hcap := congrArg BC.TyVarConstraint.capability he
+    cases hcap
+  · have hcap := congrArg BC.TyVarConstraint.capability he
+    cases hcap
   · injection he with hn hc
     exact ⟨i, hi, hn.symm, hf⟩
 

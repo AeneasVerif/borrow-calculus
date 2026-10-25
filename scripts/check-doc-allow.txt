@@ -101,8 +101,8 @@ Endable-SharedLoan
 Endable-Symbolic
 Endable-Tuple
 Endable-Var
-FnVars-Adt-Callable
-FnVars-Adt-NotCallable
+FnVars-Adt-Call
+FnVars-Adt-NotCall
 FnVars-Box
 FnVars-Cons
 FnVars-FnPtr
@@ -120,7 +120,7 @@ FnVars-SharedBorrow
 FnVars-SharedLoan
 FnVars-Tuple
 HasDeadBorrow-Adt-Arg
-HasDeadBorrow-Adt-Callable
+HasDeadBorrow-Adt-Call
 HasDeadBorrow-Adt-Lifetime
 HasDeadBorrow-Box
 HasDeadBorrow-Cons

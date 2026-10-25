@@ -45,8 +45,8 @@ theorem move (h : TyVarCtx.FreshExt Δ Δ') :
     ∀ a, BC.TyVarMove Δ.toBC a → BC.TyVarMove Δ'.toBC a :=
   fun _ ha => h.constraints ha
 
-theorem callable (h : TyVarCtx.FreshExt Δ Δ') :
-    ∀ a, BC.TyVarCallable Δ.toBC a → BC.TyVarCallable Δ'.toBC a :=
+theorem call (h : TyVarCtx.FreshExt Δ Δ') :
+    ∀ a, BC.TyVarCall Δ.toBC a → BC.TyVarCall Δ'.toBC a :=
   fun _ ha => h.constraints ha
 
 theorem contains (h : TyVarCtx.FreshExt Δ Δ') {a : String} (ha : Δ.Contains a) :
@@ -282,11 +282,11 @@ private theorem fnPtr_wf_ext {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   obtain ⟨f_d, hf, hlen, ⟨n, C, τs_fn, τ', he, κs, hκ, hsig, hcall, hsat⟩, hwfn, hwfτ,
     hsym, hval, hmove, hforget, hcallτ, hinst, hpin, hwf0, hshape⟩ := hwf
   refine ⟨f_d, hf, hlen, ⟨n, C, τs_fn, τ', he, κs, hκ, hsig.tyVarMono hΔ.forget,
-    BC.Value.CallableAt.tyVarMono hΔ.callable _ hcall, hsat⟩, wfRec_ext hΔ hwfn,
+    BC.Value.CallAt.tyVarMono hΔ.call _ hcall, hsat⟩, wfRec_ext hΔ hwfn,
     fun τ hτ => BC.Value.WellFormed.tyVarMono hΔ.names (hwfτ τ hτ), hsym, hval,
     fun j τ_j hj hc => BC.Value.isMoveable.tyVarMono hΔ.move (hmove j τ_j hj hc),
     fun j τ_j hj hc => (hforget j τ_j hj hc).tyVarMono hΔ.forget,
-    fun j τ_j hj hc => BC.Value.CallableAt.tyVarMono hΔ.callable _ (hcallτ j τ_j hj hc),
+    fun j τ_j hj hc => BC.Value.CallAt.tyVarMono hΔ.call _ (hcallτ j τ_j hj hc),
     fun γ hγ j τ_j hj => ?_, hpin.tyVarMono hΔ.forget, wfRec_ext hΔ hwf0, hshape⟩
   obtain ⟨τ'_j, hinst', hwf', hm', hf'⟩ := hinst γ hγ j τ_j hj
   exact ⟨τ'_j, hinst', BC.Value.WellFormed.tyVarMono hΔ.names hwf',
@@ -412,7 +412,7 @@ theorem TyVarCtx.WellFormed.freshExt {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       τ.hasNoVariable ∧ τ.symbols = ∅ ∧ τ.WellFormed D BC.TyVarCtx.empty ∧
         τ.AllFrozen Γ)
     (hcopy : ∀ {a : String}, TyVarCopy Δ' a → ¬ Δ.Contains a →
-      ∃ τ, Δ'.types a = some τ ∧ BC.Copyable BC.TyVarCtx.empty τ)
+      ∃ τ, Δ'.types a = some τ ∧ BC.Copyable D BC.TyVarCtx.empty τ)
     (hmove : ∀ {a : String}, TyVarMove Δ' a → ¬ Δ.Contains a →
       ∃ τ, Δ'.types a = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty)
     (hforget : ∀ {a : String}, TyVarForget Δ' a → ¬ Δ.Contains a →

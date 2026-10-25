@@ -57,18 +57,21 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
   obtain ⟨_, T_dm, C, hdm, hmove, hsel⟩ := Value.isMoveable_adt.mp hmv
   rw [hdm.unique hd] at hmove
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
-  have hwfT := hD.1 T T_d hd
+  have hwfT := hD.typeDecl hd
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hdecl : f.isMoveable D T_d.tyVarCtx :=
-    hwfT.2.2.2.1.1 C hmove _ hctor f hf
+  have hdecl : f.isMoveable D T_d.tyVarCtxMove :=
+    hwfT.2.2.2.1 C hmove _ hctor f hf
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
-  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hjmove
-  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩
+  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union,
+    Set.mem_ofPred_eq] at hjmove
+  rcases hjmove with ⟨_, _, _, heq⟩ | ⟨i, hi, C', hmove', hC', heq⟩
+  · injection heq with _ hc
+    simp at hc
   · injection heq with hname _
     rw [hmove] at hmove'
     injection hmove' with hCC
@@ -76,8 +79,6 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
     subst hij
     exact hsel i hj' hC'
-  · injection heq with _ hc
-    simp at hc
 
 /-- Inverting `Forgettable-Cons`: every field of a forgettable constructor
     application is forgettable. -/

@@ -37,10 +37,8 @@ private def S : State := ⟨H, [.binding "x" bid₀, .frame]⟩
 
 private def D : BC.DeclCtx :=
   { BC.DeclCtx.empty with
-    types := fun T =>
-      if T = "T" then some { BC.TypeDecl.default with
-        lifetimes := [⟨⟨"a"⟩, .invariant⟩, ⟨⟨"b"⟩, .covariant⟩] }
-      else none }
+    types := [{ BC.TypeDecl.default with
+      name := "T", lifetimes := [⟨⟨"a"⟩, .invariant⟩, ⟨⟨"b"⟩, .covariant⟩] }] }
 
 #guard match (Value.adt "T" 0 [.lit (.int .u32)] []).layout D with
   | some (.adt "T" [none, none] [.lit (.int .u32)]) => true

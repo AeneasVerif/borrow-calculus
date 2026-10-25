@@ -48,7 +48,7 @@ theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String
       T_d.fieldTypes n (αs.map g) (τs.map (Value.mapOptLifetimes g)) := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left fun τ hτ => ?_
-  have hctor : T_d.ctor n ∈ T_d.constructors ∨ (T_d.ctor n).fields = [] := by
+  have hctor : T_d.ctor n ∈ T_d.constructors ∨ (T_d.ctor n).types = [] := by
     simp only [TypeDecl.ctor]
     cases hn : T_d.constructors[n]? with
     | none => exact .inr rfl
@@ -57,7 +57,7 @@ theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String
     rcases hctor with h | h
     · exact h
     · rw [h] at hτ; simp at hτ
-  have hcons := (hD.1 T T_d hd).1
+  have hcons := (hD.typeDecl hd).1
   refine Value.substDecl_mapOpt g τ (hcons.2.1 _ hmem τ hτ) (hcons.1 _ hmem τ hτ).1
     (fun x hx => ?_) (fun a => ?_)
   · rw [TypeDecl.lftArg_map_of_bound (LftVar.mapFree g) (by simpa using hlen) hx]

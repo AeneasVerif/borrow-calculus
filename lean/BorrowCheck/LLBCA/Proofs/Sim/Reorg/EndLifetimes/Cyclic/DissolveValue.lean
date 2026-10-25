@@ -1304,7 +1304,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               HasType.ofSubtypeBack_alpha hinner.2 htype,
               Value.Frozen.dissolveAt (hdata.mono_mode (fun _ => rfl))
                 hinnerWf huniqueInner.toUnique hfrozen,
-              hwfτ.1, ?_⟩,
+              hwfτ.1, ?_, hwfτ.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
           intro hconstraint
           exact ihfGen (sizeOf inner)
@@ -1312,7 +1312,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             (fun _ => rfl) hinnerWf huniqueInner
             (Value.DissolveSide.of_absent
               (Value.Frozen.dissolveAbsent hfrozen))
-            rfl (hwfτ.2 hconstraint) hval
+            rfl (hwfτ.2.1 hconstraint) hval
       | tuple vs =>
           have hresults : ∀ i (hi : i < vs.length),
               (Value.dissolveAt ℓ₀ v_f vs[i]).WellFormed D Δ Γ Α mode ∧

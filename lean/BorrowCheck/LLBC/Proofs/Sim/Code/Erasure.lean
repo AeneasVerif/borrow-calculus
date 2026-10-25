@@ -36,6 +36,7 @@ def eraseRv : BC.Rvalue → BC.Rvalue
   | .binOp b op₀ op₁ => .binOp b (eraseOp op₀) (eraseOp op₁)
   | .unOp u op₀ => .unOp u (eraseOp op₀)
   | .new op₀ => .new (eraseOp op₀)
+  | .cast op₀ τ_int => .cast (eraseOp op₀) τ_int
   | .fnPtr f n αs τs =>
       .fnPtr f n (αs.map fun _ => .free erasedLft) (τs.map BC.Value.eraseLifetimes)
 
@@ -211,6 +212,7 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
         eraseOp op₀ = eraseOp op'₀ ∧
         eraseOp op₁ = eraseOp op'₁
     | .new op => ∃ op', rv' = .new op' ∧ eraseOp op = eraseOp op'
+    | .cast op τ_int => ∃ op', rv' = .cast op' τ_int ∧ eraseOp op = eraseOp op'
     | .fnPtr f n αs ts => ∃ βs ts', rv' = .fnPtr f n βs ts' ∧ αs.length = βs.length ∧
         ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes := by
   cases rv with
@@ -219,58 +221,63 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
       | op op' =>
           simp only [eraseRv, BC.Rvalue.op.injEq] at h
           exact ⟨op', rfl, h⟩
-      | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [eraseRv] at h
+      | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new | cast | fnPtr => simp [eraseRv] at h
   | mutBorrow p =>
       cases rv' with
       | mutBorrow q =>
           simp only [eraseRv, BC.Rvalue.mutBorrow.injEq] at h
           subst q
           rfl
-      | op | resBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [eraseRv] at h
+      | op | resBorrow | shrBorrow | unOp | binOp | new | cast | fnPtr => simp [eraseRv] at h
   | resBorrow p =>
       cases rv' with
       | resBorrow q =>
           simp only [eraseRv, BC.Rvalue.resBorrow.injEq] at h
           subst q
           rfl
-      | op | mutBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [eraseRv] at h
+      | op | mutBorrow | shrBorrow | unOp | binOp | new | cast | fnPtr => simp [eraseRv] at h
   | shrBorrow p =>
       cases rv' with
       | shrBorrow q =>
           simp only [eraseRv, BC.Rvalue.shrBorrow.injEq] at h
           subst q
           rfl
-      | op | mutBorrow | resBorrow | unOp | binOp | new | fnPtr => simp [eraseRv] at h
+      | op | mutBorrow | resBorrow | unOp | binOp | new | cast | fnPtr => simp [eraseRv] at h
   | unOp f op =>
       cases rv' with
       | unOp g op' =>
-          cases f with
-          | neg =>
-              cases g with
-              | neg =>
-                  simp only [eraseRv, BC.Rvalue.unOp.injEq, true_and] at h
-                  exact ⟨op', rfl, h⟩
-      | op | mutBorrow | resBorrow | shrBorrow | binOp | new | fnPtr => simp [eraseRv] at h
+          simp only [eraseRv, BC.Rvalue.unOp.injEq] at h
+          obtain ⟨rfl, hop⟩ := h
+          exact ⟨op', rfl, hop⟩
+      | op | mutBorrow | resBorrow | shrBorrow | binOp | new | cast | fnPtr => simp [eraseRv] at h
   | binOp f op₀ op₁ =>
       cases rv' with
       | binOp g op'₀ op'₁ =>
           simp only [eraseRv, BC.Rvalue.binOp.injEq] at h
           obtain ⟨rfl, h₀, h₁⟩ := h
           exact ⟨op'₀, op'₁, rfl, h₀, h₁⟩
-      | op | mutBorrow | resBorrow | shrBorrow | unOp | new | fnPtr => simp [eraseRv] at h
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | new | cast | fnPtr => simp [eraseRv] at h
   | new op =>
       cases rv' with
       | new op' =>
           simp only [eraseRv, BC.Rvalue.new.injEq] at h
           exact ⟨op', rfl, h⟩
-      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | fnPtr => simp [eraseRv] at h
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | cast | fnPtr => simp [eraseRv] at h
+  | cast op τ_int =>
+      cases rv' with
+      | cast op' τ'_int =>
+          simp only [eraseRv, BC.Rvalue.cast.injEq] at h
+          obtain ⟨hop, rfl⟩ := h
+          exact ⟨op', rfl, hop⟩
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new | fnPtr =>
+          simp [eraseRv] at h
   | fnPtr f n αs ts =>
       cases rv' with
       | fnPtr g m βs ts' =>
           simp only [eraseRv, BC.Rvalue.fnPtr.injEq] at h
           obtain ⟨rfl, rfl, hα, ht⟩ := h
           exact ⟨βs, ts', rfl, by simpa only [List.length_map] using congrArg List.length hα, ht⟩
-      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new => simp [eraseRv] at h
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new | cast => simp [eraseRv] at h
 
 theorem statement_erasure_inv {s s' : BC.Statement}
     (h : eraseStmt s = eraseStmt s') :

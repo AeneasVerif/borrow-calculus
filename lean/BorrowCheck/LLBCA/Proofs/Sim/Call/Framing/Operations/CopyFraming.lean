@@ -78,6 +78,11 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | var hs ht hc h ih => exact .var hs ht hc ih
   | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
   | tuple hs ht hl h ih => exact .tuple hs ht hl ih
+  | adt hs ht hl h hd hshape hlenτ hcompat hfold ih =>
+      refine .adt hs ht hl ih hd hshape hlenτ hcompat fun hc => ?_
+      obtain ⟨αs', hαs', hlenα, hn, hvalid, hfields⟩ := hfold hc
+      exact ⟨αs', hαs', hlenα, hn, BC.Value.AllValidLifetimes.monoLive hlive hvalid,
+        fun τf hτf k hk hk' => HasType.mono hΓ (hfields τf hτf k hk hk')⟩
   | shrLoan hs h ih => exact .shrLoan hs ih
   | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
   | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih
@@ -103,7 +108,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : EnvRead Ω ρ v)
     (hrel : SharedSubtypeVT D Δ Γ v τ)
     (hal : BC.Value.AllValidLifetimes Γ τ)
-    (hcopy : BC.Copy Δ.toBC τ τ') :
+    (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       Copy D Δ Γ v out ∧ out.toBC = τ' ∧
       Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) ∧
@@ -149,7 +154,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
-    (hcopy : BC.Copy Δ.toBC τ τ') :
+    (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) out (Env.consAnonList held Ω) ∧
       Env.SimInvariant D Δ Γ (out :: held) Ω ∧
@@ -180,7 +185,7 @@ theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess (liftContext Γ₀ Ξ σ) Ω.toBC p .immut τ π)
-    (hcopy : BC.Copy Δ.toBC τ τ') :
+    (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
       EvalOp D Δ (liftContext Γ₀ Ξ σ) (Env.consAnonList held Ω)
         (.copy p) out (Env.consAnonList held Ω) ∧

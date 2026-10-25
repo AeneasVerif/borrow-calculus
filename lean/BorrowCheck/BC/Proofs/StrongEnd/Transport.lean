@@ -2960,7 +2960,7 @@ private theorem Value.AllLiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : Lft
   | adtArg he hj _ ih =>
       subst he
       exact ih ((Value.AllLiveLifetimes_adt.mp hall).2 _ (List.getElem_mem hj))
-  | adtCallable he _ hj _ hnl =>
+  | adtCall he _ hj _ hnl =>
       subst he
       exact hnl ((Value.AllLiveLifetimes_adt.mp hall).2 _ (List.getElem_mem hj))
   | cons he hk _ ih =>
@@ -3606,15 +3606,15 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         fun j hj => hargsWf _ (List.getElem_mem hj)
       have hn : ∀ (p : EndPol) j (hj : j < τs.length), NegClean D Γ p τs[j] :=
         fun _ j hj => .of_clean (fun h => hclean (.adtArg rfl hj h))
-      -- A `Callable` argument is compared at `fnptr`: it is all live (no dead borrow), so
+      -- A `Call` argument is compared at `fnptr`: it is all live (no dead borrow), so
       -- its strong ending is a regular ending, layout equivalent to `τe[j]`.
-      have hcallable : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+      have hcall : ∀ j (hj : j < τs.length), T_d.call[j]? = some true →
           SubtypeM D Δ Γ ∅ .fnptr (τe[j]'(by omega)) (ss[j]'(by omega)) ∧
             SubtypeM D Δ Γ ∅ .fnptr (ss[j]'(by omega)) (τe[j]'(by omega)) := by
         intro j hj hcj
         have hwj := (hargWf j hj).1
         have hall : τs[j].AllLiveLifetimes Γ := Classical.byContradiction fun hnl =>
-          hclean (.adtCallable rfl hd hj hcj hnl)
+          hclean (.adtCall rfl hd hj hcj hnl)
         have hend₂ := (hstrongs j hj).toEnd hall
         have hle := (hends j hj).layoutEquivalentAux hD _ le_rfl hwj.toL hwj.closed hend₂
         have hwe := (hends j hj).wf_fwd hD hwj
@@ -3625,9 +3625,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        by_cases hcj : T_d.callable[j]? = some true
+        by_cases hcj : T_d.call[j]? = some true
         · rw [TypeDecl.adtMode, if_pos hcj]
-          obtain ⟨h₁, h₂⟩ := hcallable j hj₀ hcj
+          obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₁ h₂
         rw [TypeDecl.adtMode, if_neg hcj]
         generalize T_d.tyVarVariance j = p
@@ -3649,9 +3649,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        by_cases hcj : T_d.callable[j]? = some true
+        by_cases hcj : T_d.call[j]? = some true
         · rw [TypeDecl.adtMode, if_pos hcj]
-          obtain ⟨h₁, h₂⟩ := hcallable j hj₀ hcj
+          obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₂ h₁
         rw [TypeDecl.adtMode, if_neg hcj]
         generalize T_d.tyVarVariance j = p

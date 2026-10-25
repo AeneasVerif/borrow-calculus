@@ -537,7 +537,8 @@ theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : Strin
     | cons hv hτs hD hτ hn hυ hcomp hυs =>
         injection hv with hT hn' hτs' hυs'
         subst hT hn' hτs' hυs'
-        exact ⟨hτs, ⟨_, hD, hτ, hn, by simpa [TypeDecl.fieldTypes] using hυ, hcomp⟩, hυs⟩
+        exact ⟨hτs, ⟨_, hD, hτ, hn,
+          by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ, hcomp⟩, hυs⟩
     | lit hv => cases hv
     | var hv => cases hv
     | tuple hv => cases hv
@@ -554,7 +555,8 @@ theorem Value.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : Strin
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
-    exact Value.WellFormedLayout.cons rfl hτs hD hτ hn (by simpa [TypeDecl.fieldTypes] using hυ)
+    exact Value.WellFormedLayout.cons rfl hτs hD hτ hn
+      (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
 
@@ -1036,7 +1038,8 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
     | cons hv hτs hD hτ hn hυ hcomp hυs =>
         injection hv with hT hn' hτs' hυs'
         subst hT hn' hτs' hυs'
-        exact ⟨hτs, ⟨_, hD, hτ, hn, by simpa [TypeDecl.fieldTypes] using hυ, hcomp⟩, hυs⟩
+        exact ⟨hτs, ⟨_, hD, hτ, hn,
+          by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ, hcomp⟩, hυs⟩
     | lit hv => cases hv
     | var hv => cases hv
     | tuple hv => cases hv
@@ -1053,7 +1056,8 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
-    exact Value.WellFormed.cons rfl hτs hD hτ hn (by simpa [TypeDecl.fieldTypes] using hυ)
+    exact Value.WellFormed.cons rfl hτs hD hτ hn
+      (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
 /-! ### Well-formed types are well-formed layouts, hence closed -/

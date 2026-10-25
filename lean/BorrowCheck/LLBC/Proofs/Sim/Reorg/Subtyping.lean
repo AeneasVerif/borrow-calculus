@@ -1372,7 +1372,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro T' tag' cons'' as ts'' vs'' he
       cases he
       refine ⟨Td, hd, ?_⟩
-      have hlookup : D.types T = some Td := hd
+      have hlookup : D.types.find? (·.name = T) = some Td := hd
       simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha'
     have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
       intro u hu

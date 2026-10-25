@@ -11,11 +11,11 @@
   `TypeDecl.fieldTypes_subtype` lives in `BC.Proofs.ToShared`, because it needs
   the shared bridge.
 
-  Subtype-Adt compares the arguments at `Callable` parameters in the `fnptr` mode
+  Subtype-Adt compares the arguments at `Call` parameters in the `fnptr` mode
   (`TypeDecl.adtMode`), so the hypotheses on the type arguments (`VarSubHyp`,
   `VarSharedHyp`) are taken in those modes, and the instantiated type must only compare
-  `Callable`-marked type variables in the `fnptr` mode (`TypeDecl.WfCallable` at the fields,
-  `TypeDecl.callableVars`).
+  `Call`-marked type variables in the `fnptr` mode (`TypeDecl.WfCall` at the fields,
+  `TypeDecl.callVars`).
 -/
 module
 
@@ -268,13 +268,13 @@ comes first because it does not depend on the regular one, whereas
 The lifetime arguments are optional *free* lifetimes, as the lifetime
 metavariables of the rules (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 
-/-- The `Callable`-marked type variables of a declaration (proof-only). -/
-def TypeDecl.callableVars (T_d : TypeDecl) : Set String :=
+/-- The `Call`-marked type variables of a declaration (proof-only). -/
+def TypeDecl.callVars (T_d : TypeDecl) : Set String :=
   { a | ∃ j, ∃ hj : j < T_d.typeVars.length, (T_d.typeVars[j]).name = a ∧
-      T_d.callable[j]? = some true }
+      T_d.call[j]? = some true }
 
 /-- The binder-indexed hypothesis on the type arguments of the type variables in `X`, in
-    the modes of Subtype-Adt at mode `m` (`fnptr` at the `Callable` type variables). -/
+    the modes of Subtype-Adt at mode `m` (`fnptr` at the `Call` type variables). -/
 def VarHyp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) (m : SubtypeMode)
     (τs τs' : List Value) (X : Finset String) : Prop :=
   ∀ j (hj : j < T_d.typeVars.length), (T_d.typeVars[j]).name ∈ X →
@@ -415,7 +415,7 @@ theorem SubtypeMode.le_share : (m : SubtypeMode) → m.Le m.share
 theorem TypeDecl.adtMode_le (T_d : TypeDecl) (j : Nat) (m : SubtypeMode) :
     (T_d.adtMode j m).Le m := by
   unfold TypeDecl.adtMode
-  by_cases hc : T_d.callable[j]? = some true
+  by_cases hc : T_d.call[j]? = some true
   · rw [if_pos hc]
     trivial
   · rw [if_neg hc]
@@ -427,10 +427,10 @@ theorem SubtypeMV.of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : 
     (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') : SubtypeMV D Δ Γ m p τ τ' :=
   h.mode_mono (T_d.adtMode_le j m)
 
-/-- A Subtype-Adt argument premise at a `Callable` parameter is in the `fnptr` mode. -/
+/-- A Subtype-Adt argument premise at a `Call` parameter is in the `fnptr` mode. -/
 theorem SubtypeMV.fnptr_of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {j : Nat} {m : SubtypeMode} {p : Variance} {τ τ' : Value}
-    (hc : T_d.callable[j]? = some true) (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') :
+    (hc : T_d.call[j]? = some true) (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') :
     SubtypeMV D Δ Γ .fnptr p τ τ' := by
   unfold TypeDecl.adtMode at h
   rwa [if_pos hc] at h
@@ -473,11 +473,11 @@ theorem Value.InFnVars.mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
       subst hv; simp only [Value.tyvars, Finset.mem_union]; exact .inl ih
   | ifThenElseRight hv _ ih =>
       subst hv; simp only [Value.tyvars, Finset.mem_union]; exact .inr ih
-  | adtCallable hv _ hj _ ha =>
+  | adtCall hv _ hj _ ha =>
       subst hv
       simp only [Value.tyvars, foldl_union_mem]
       exact .inr ⟨_, List.getElem_mem hj, ha⟩
-  | adtNotCallable hv _ hj _ _ ih =>
+  | adtNotCall hv _ hj _ _ ih =>
       subst hv
       simp only [Value.tyvars, foldl_union_mem]
       exact .inr ⟨_, List.getElem_mem hj, ih⟩
@@ -487,12 +487,12 @@ theorem Value.InFnVars.mem_tyvars {D : DeclCtx} {τ : Value} {a : String}
       exact .inr ⟨_, List.getElem_mem hk, ih⟩
   | fnPtr hv ha => subst hv; exact ha
 
-/-- A `Callable`-marked name of a declaration with distinct type-variable names marks the
+/-- A `Call`-marked name of a declaration with distinct type-variable names marks the
     type variable of that name. -/
-theorem TypeDecl.callable_of_mem_callableVars {T_d : TypeDecl}
+theorem TypeDecl.call_of_mem_callVars {T_d : TypeDecl}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) {j : Nat}
-    (hj : j < T_d.typeVars.length) (h : (T_d.typeVars[j]).name ∈ T_d.callableVars) :
-    T_d.callable[j]? = some true := by
+    (hj : j < T_d.typeVars.length) (h : (T_d.typeVars[j]).name ∈ T_d.callVars) :
+    T_d.call[j]? = some true := by
   obtain ⟨j', hj', hname, hc⟩ := h
   have hjj : j' = j := by
     have hl : j' < (T_d.typeVars.map TyVarBinder.name).length := by simpa using hj'
@@ -708,21 +708,21 @@ theorem VarHyp.share {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl
   intro j hj hm
   have h₀ := h j hj hm
   unfold TypeDecl.adtMode at h₀ ⊢
-  by_cases hc : T_d.callable[j]? = some true
+  by_cases hc : T_d.call[j]? = some true
   · rw [if_pos hc] at h₀ ⊢
     exact h₀
   · rw [if_neg hc] at h₀ ⊢
     exact h₀.mode_mono (SubtypeMode.le_share m)
 
-/-- The hypotheses at `Callable`-marked type variables are in the `fnptr` mode. -/
+/-- The hypotheses at `Call`-marked type variables are in the `fnptr` mode. -/
 theorem VarHyp.fnptrOf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     {m : SubtypeMode} {τs τs' : List Value} {X : Finset String}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) (h : VarHyp D Δ Γ T_d m τs τs' X)
-    (hX : ∀ a ∈ X, a ∈ T_d.callableVars) : VarHyp D Δ Γ T_d .fnptr τs τs' X := by
+    (hX : ∀ a ∈ X, a ∈ T_d.callVars) : VarHyp D Δ Γ T_d .fnptr τs τs' X := by
   intro j hj hm
   rw [TypeDecl.adtMode_fnptr]
   exact SubtypeMV.fnptr_of_adtMode
-    (TypeDecl.callable_of_mem_callableVars hnd hj (hX _ hm)) (h j hj hm)
+    (TypeDecl.call_of_mem_callVars hnd hj (hX _ hm)) (h j hj hm)
 
 /-! ### The induction -/
 
@@ -730,7 +730,7 @@ theorem VarHyp.fnptrOf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDe
     (proof-only). -/
 def SubstDeclAll (D : DeclCtx) (Δ : TyVarCtx) (τ : Value) : Prop :=
   ∀ {Γ : LftCtx} {T_d : TypeDecl} {p : Variance}, WfVariance D p T_d τ →
-    Value.fnVars D τ ⊆ T_d.callableVars → ∀ m : SubtypeMode, SubstDeclStmtM D Δ Γ T_d m p τ
+    Value.fnVars D τ ⊆ T_d.callVars → ∀ m : SubtypeMode, SubstDeclStmtM D Δ Γ T_d m p τ
 
 /-- The comparisons of the opened components of a declared function pointer in the `fnptr`
     mode, in a context `Γ` extended by an opening `γ⃗` fresh for the arguments. -/
@@ -739,7 +739,7 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
     {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     (hN : (Value.fnPtr n C fs f₀).nodes < N + 1) {Γ : LftCtx} {T_d : TypeDecl}
     {p : Variance} (hwv : WfVariance D p T_d (.fnPtr n C fs f₀))
-    (hfv : Value.fnVars D (.fnPtr n C fs f₀) ⊆ T_d.callableVars)
+    (hfv : Value.fnVars D (.fnPtr n C fs f₀) ⊆ T_d.callVars)
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hs : τs.map Value.shape = τs'.map Value.shape)
     (hα : ∀ l (hl : l < T_d.lifetimes.length),
@@ -874,7 +874,7 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
     have hxe' : (x.openBody (γs.map some)).noEmptyLifetime :=
       Value.noEmptyLifetime_openLft γs x 0 hxe
     have hfvx : Value.fnVars D (x.openBody (γs.map some)) ⊆
-        (T_d.extendLfts γs).callableVars := by
+        (T_d.extendLfts γs).callVars := by
       intro a ha'
       have hax : a ∈ x.tyvars := by
         have := Value.InFnVars.mem_tyvars ha'
@@ -898,7 +898,7 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
 
 /-- The function-pointer case of `WfVariance.substDeclM_nodes`. At a fresh `γ` the hypotheses
     on the arguments are transported along `replace_dead(Γ, γ, ·)` (the type variables of
-    the pointer are `Callable`-marked, so their hypotheses are in the `fnptr` mode, which is
+    the pointer are `Call`-marked, so their hypotheses are in the `fnptr` mode, which is
     R-stable: `SubtypeMV.fnptr_replaceDead`), and the old-shape premises are obtained at the
     replaced arguments in `Γ.freshBelow γ`, in `T_d` extended by the other free lifetimes `η⃗`
     of the pointer (`WfVariance.substDeclM_fnPtrAt`); `SubtypeM.fnPtr_substDecl`
@@ -908,7 +908,7 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
     {n : Nat} {C : List LftVarConstraint} {fs : List Value} {f₀ : Value}
     (hN : (Value.fnPtr n C fs f₀).nodes < N + 1) {Γ : LftCtx} {T_d : TypeDecl}
     {p : Variance} (hwv : WfVariance D p T_d (.fnPtr n C fs f₀))
-    (hfv : Value.fnVars D (.fnPtr n C fs f₀) ⊆ T_d.callableVars) (m : SubtypeMode) :
+    (hfv : Value.fnVars D (.fnPtr n C fs f₀) ⊆ T_d.callVars) (m : SubtypeMode) :
     SubstDeclStmtM D Δ Γ T_d m p (.fnPtr n C fs f₀) := by
   intro αs αs' τs τs' hs hα hτ hok hw ha hne
   -- the free lifetimes of the pointer outside the binders of `T_d`
@@ -964,7 +964,7 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
     intro γ hγ j hj hm
     have hj' : j < T_d.typeVars.length := hj
     have h₀ := SubtypeMV.fnptr_of_adtMode
-      (TypeDecl.callable_of_mem_callableVars hok.nodup hj' (hfv (Value.InFnVars.fnPtr rfl hm)))
+      (TypeDecl.call_of_mem_callVars hok.nodup hj' (hfv (Value.InFnVars.fnPtr rfl hm)))
       (hτ j hj' hm)
     rw [TypeDecl.adtMode_fnptr]
     show SubtypeMV D Δ (Γ.freshBelow γ) .fnptr (T_d.typeVars[j]).variance
@@ -1225,19 +1225,19 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         simp only [List.getElem_map]
         have hsub := Value.tyvars_adt_sub (T := U) (αs := as.map LftVar.ofOpt)
           (List.getElem_mem hj')
-        by_cases hcj : U_d.callable[j]? = some true
-        · have hfvj : Value.fnVars D ts[j] ⊆ T_d.callableVars := fun a ha' =>
-            hfv (Value.InFnVars.adtCallable rfl hd hj' hcj (Value.InFnVars.mem_tyvars ha'))
+        by_cases hcj : U_d.call[j]? = some true
+        · have hfvj : Value.fnVars D ts[j] ⊆ T_d.callVars := fun a ha' =>
+            hfv (Value.InFnVars.adtCall rfl hd hj' hcj (Value.InFnVars.mem_tyvars ha'))
           have hτj : VarHyp D Δ Γ T_d (U_d.adtMode j m) τs τs' ts[j].tyvars := by
             unfold TypeDecl.adtMode
             rw [if_pos hcj]
             exact VarHyp.fnptrOf hok.nodup (hτ.mono hsub)
-              (fun a ha' => hfv (Value.InFnVars.adtCallable rfl hd hj' hcj ha'))
+              (fun a ha' => hfv (Value.InFnVars.adtCall rfl hd hj' hcj ha'))
           exact IH ts[j] (by have := Values.nodes_getElem_le ts j hj'; omega) (hts j hj')
             hfvj (U_d.adtMode j m) hs hα hτj hok (hwfArgs ts[j] (List.getElem_mem hj'))
             (hArityArgs.get j hj') (hne.2 _ (List.getElem_mem hj'))
-        · have hfvj : Value.fnVars D ts[j] ⊆ T_d.callableVars := fun a ha' =>
-            hfv (Value.InFnVars.adtNotCallable rfl hd hj' hcj ha')
+        · have hfvj : Value.fnVars D ts[j] ⊆ T_d.callVars := fun a ha' =>
+            hfv (Value.InFnVars.adtNotCall rfl hd hj' hcj ha')
           have hτj : VarHyp D Δ Γ T_d (U_d.adtMode j m) τs τs' ts[j].tyvars := by
             unfold TypeDecl.adtMode
             rw [if_neg hcj]
@@ -1272,17 +1272,17 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
       exact WfVariance.substDeclM_fnPtr IH hN (.fnPtr rfl hfr₀ hfs hf₀ hcl₀ hC₀) hfv m
 
 /-- **Variance soundness**, in every mode, for a type whose variables compared in the
-    `fnptr` mode are `Callable`-marked (`TypeDecl.WfCallable` at the fields). -/
+    `fnptr` mode are `Call`-marked (`TypeDecl.WfCall` at the fields). -/
 theorem WfVariance.substDeclM {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {p : Variance} {τ : Value}
-    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callableVars)
+    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callVars)
     (m : SubtypeMode) : SubstDeclStmtM D Δ Γ T_d m p τ :=
   WfVariance.substDeclM_nodes _ τ (Nat.lt_succ_self _) h hfv m
 
 /-- **Variance soundness**, the shared and the regular half. -/
 theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {p : Variance} {τ : Value}
-    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callableVars) :
+    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callVars) :
     SubstDeclSharedStmt D Δ Γ T_d p τ ∧ SubstDeclStmt D Δ Γ T_d p τ :=
   ⟨fun hs hα hsh hok hw ha hne => h.substDeclM hfv .shared hs hα hsh hok hw ha hne,
     fun hs hα hsub _ hok hw ha hne => h.substDeclM hfv .regular hs hα hsub hok hw ha hne⟩
@@ -1290,14 +1290,14 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- Variance soundness for shared subtyping. -/
 theorem WfVariance.substDeclShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {p : Variance} {τ : Value}
-    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callableVars) :
+    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callVars) :
     SubstDeclSharedStmt D Δ Γ T_d p τ :=
   (h.substDeclBoth hfv).1
 
 /-- Variance soundness for subtyping. -/
 theorem WfVariance.substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {p : Variance} {τ : Value}
-    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callableVars) :
+    (h : WfVariance D p T_d τ) (hfv : Value.fnVars D τ ⊆ T_d.callVars) :
     ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       τs.map Value.shape = τs'.map Value.shape →
       (∀ l (hl : l < T_d.lifetimes.length),
@@ -1333,25 +1333,26 @@ theorem SubstWfOkC.of_positional {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
   ⟨hok, hwf, hwf', hnd⟩
 
 /-- The well-formed callability conditions of a declared type. -/
-theorem DeclCtx.WellFormed.wfCallable {D : DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) : T_d.WfCallable D :=
-  (hD.1 T T_d hd).2.2.2.2.1
+theorem DeclCtx.WellFormed.wfCall {D : DeclCtx} (hD : D.WellFormed) {T : String}
+    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) : T_d.WfCall D :=
+  (hD.typeDecl hd).2.2.2.2.2.1
 
 /-- The well-formed callability conditions, at a field: the type variables compared in the
-    `fnptr` mode are `Callable`-marked. -/
-theorem TypeDecl.WfCallable.field {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCallable D)
+    `fnptr` mode are `Call`-marked. -/
+theorem TypeDecl.WfCall.field {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCall D)
     {Ctor : Constructor} (hC : Ctor ∈ T_d.constructors) {τ_k : Value}
-    (hk : τ_k ∈ Ctor.fields) : Value.fnVars D τ_k ⊆ T_d.callableVars := by
+    (hk : τ_k ∈ Ctor.types) : Value.fnVars D τ_k ⊆ T_d.callVars := by
   obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.mp hC
   obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp hk
-  exact h n hn k hk'
+  rw [Constructor.getElem_types]
+  exact h n hn k _
 
 /-- The well-formed callability conditions of a declared type, at one of its fields. -/
 theorem DeclCtx.WellFormed.fieldFnVars {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {Ctor : Constructor}
-    (hC : Ctor ∈ T_d.constructors) {τ_k : Value} (hk : τ_k ∈ Ctor.fields) :
-    Value.fnVars D τ_k ⊆ T_d.callableVars :=
-  (hD.wfCallable hd).field hC hk
+    (hC : Ctor ∈ T_d.constructors) {τ_k : Value} (hk : τ_k ∈ Ctor.types) :
+    Value.fnVars D τ_k ⊆ T_d.callVars :=
+  (hD.wfCall hd).field hC hk
 
 /-- A component occurring outermost is smaller. -/
 theorem Value.size_lt_of_mem_outermostChildren {g c : Value} (hc : c ∈ g.outermostChildren) :
@@ -1589,7 +1590,7 @@ theorem TypeDecl.tyArg_bridgeSharedAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
-    (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCallable D)
+    (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCall D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
@@ -1607,17 +1608,17 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨[]⟩ := by
+    have hempty : T_d.ctor n = ⟨none, []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
     rw [hempty] at hk
     simp at hk
-  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
+  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
     hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
-  have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.tyVarCtx :=
-    hctors _ (TypeDecl.ctor_mem hn) k hk
-  have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).fields[k]'hk).tyvars :=
+  have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
+    hctors.types (TypeDecl.ctor_mem hn) k hk
+  have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).types[k]'hk).tyvars :=
     fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ hτ j hj
   exact (hwf.substDeclShared (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
     hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) hsh
@@ -1630,12 +1631,12 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 theorem DeclCtx.WellFormed.consistent {D : DeclCtx} (h : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) :
     T_d.Consistent :=
-  (h.1 T T_d hd).1
+  (h.typeDecl hd).1
 
 theorem DeclCtx.WellFormed.wfVarianceCond {D : DeclCtx} (h : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) :
     T_d.WfVarianceCond D :=
-  (h.1 T T_d hd).2.2.1
+  (h.typeDecl hd).2.2.1
 
 
 end BorrowCheck.BC

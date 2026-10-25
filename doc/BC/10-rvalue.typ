@@ -101,7 +101,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         quad forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
-        quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
+        quad forall j, thin #dat($f_d$, "copy", $j$) arrow.r.double
+        #pcopyable($cal(D)$, $Delta$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
       $forall j, thin #symbof($tau_j$) = emptyset$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
@@ -129,6 +131,44 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $sans("bool")$, $Omega_1$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $sans("bool")$, $Omega_2$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"cmp" o p_2$, $sans("bool")$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntNot],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $tau_"int"$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $!o p$, $tau_"int"$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntNeg],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $tau_"int"$, $Omega'$) quad #psigned($tau_"int"$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $-o p$, $tau_"int"$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Bit],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $tau_"int"$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $tau_"int"$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"bit" o p_2$, $tau_"int"$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolBit],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $sans("bool")$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $sans("bool")$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"bit" o p_2$, $sans("bool")$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Shift],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $tau_"int"$, $Omega_1$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $tau'_"int"$, $Omega_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"shift" o p_2$, $tau_"int"$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntCast],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $tau'_"int"$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecast($o p$, $tau_"int"$)$, $tau_"int"$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BoolCast],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecast($o p$, $tau_"int"$)$, $tau_"int"$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],

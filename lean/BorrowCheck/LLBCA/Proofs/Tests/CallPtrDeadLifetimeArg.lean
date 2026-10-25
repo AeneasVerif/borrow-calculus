@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Callable
+public import BorrowCheck.BC.Call
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.HR.Open
@@ -222,7 +222,7 @@ def e9.decl : BC.FunDecl where
   move := []
   forget := []
   lifetimeConstraints := []
-  callable := []
+  call := []
 
 /-- **E9: `Eval-CallPtr-Body-Return` / `Eval-CallPtr-Body-Stop` cannot fire.**
     Their premises for the lifetime parameter (`σ('a)` live in `Γ₀`) and for the

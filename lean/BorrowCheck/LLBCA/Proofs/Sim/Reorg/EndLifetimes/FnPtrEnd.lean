@@ -632,7 +632,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     simp only [Finset.mem_union, Finset.mem_singleton, not_or,
       BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨⟨hγ₀K, hγ₀C⟩, hγ₀τ⟩, hγ₀γ⟩ := hγ₀X
-    obtain ⟨βs₀, τ'_j₀, hfr₀, hinst₀, hw'₀, hmove₀, hforget₀⟩ :=
+    obtain ⟨βs₀, τ'_j₀, hfr₀, hinst₀, hw'₀, hmove₀, hcopy₀, hforget₀⟩ :=
       hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀K) j τ_j hj
     obtain ⟨βs₁, hfr₁, hinst₁, hF₁⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC) (Γ := K)
       (γ := γ₀) (X := (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∪ τ'_j₀.allLifetimes)
@@ -661,7 +661,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     have hρa : ∀ a, a ≠ γ → a ≠ γ₀ → (Equiv.swap γ γ₀) a = a :=
       fun a h₁ h₂ => Equiv.swap_apply_of_ne_of_ne h₁ h₂
     refine ⟨βs₁, τ'_j₀.substLifetimes (Equiv.swap γ γ₀), ⟨hfr₁.1, hfr₁.2.1, ?_⟩, ?_, ?_, ?_,
-      ?_⟩
+      ?_, ?_⟩
     · ext x
       simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false, not_and]
       intro hx hm
@@ -701,6 +701,9 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     · intro hm
       rw [BC.Value.substLifetimes_eq_mapOpt]
       exact BC.Value.isMoveable.mapOpt rfl _ (hmove₀ hm)
+    · intro hc
+      rw [BC.Value.substLifetimes_eq_mapOpt]
+      exact BC.Copyable.mapOpt (hcopy₀ hc) (fun α _ => ⟨_, rfl⟩)
     · intro hc
       have hρ := BC.Forgettable.substLifetimesR (Equiv.swap γ γ₀) (hF₁ hc)
       have hfixE : ∀ a ∈ (K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)

@@ -508,7 +508,7 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
   subst h
   simp only [TypeDecl.fieldTypes]
   refine ⟨by simp, fun k hk => ?_⟩
-  have hk' : k < (T_d.ctor n).fields.length := by simpa using hk
+  have hk' : k < (T_d.ctor n).types.length := by simpa using hk
   have hmemC : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hk' ⊢
     cases hn : T_d.constructors[n]? with
@@ -516,7 +516,7 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     | some C => simpa using List.mem_of_getElem? hn
   simp only [List.getElem_map]
   exact Value.substDecl_endLifetimes hok hann hlen hends _
-    (hctors _ hmemC k hk').toLayoutBound (hctors _ hmemC k hk')
+    (hctors.types hmemC k hk').toLayoutBound (hctors.types hmemC k hk')
 
 end BorrowCheck.BC
 

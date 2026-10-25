@@ -388,11 +388,25 @@ theorem evalRv_wellFormed
   | binOpBoolCmp hrv hop₁ hop₂ hτ =>
       subst hrv; subst hτ
       exact evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+  | intNot hrv hop hτ | intNeg hrv hop _ hτ =>
+      subst hrv; subst hτ
+      exact evalOp_wellFormed hD hop hw
+  | binOpBit hrv hop₁ hop₂ hτ | binOpBoolBit hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      exact evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+  | binOpShift hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      exact ⟨(evalOp_wellFormed hD hop₁ hw).1,
+        (evalOp_wellFormed hD hop₂ (evalOp_wellFormed hD hop₁ hw).2).2⟩
+  | intCast hrv hop hτ | boolCast hrv hop hτ =>
+      subst hrv; subst hτ
+      refine ⟨?_, (evalOp_wellFormed hD hop hw).2⟩
+      simp [BC.Value.WellFormedV, BC.Value.Closed, BC.Value.ClosedIn]
   | new hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨hwτ, hwΩ⟩ := evalOp_wellFormed hD hop hw
       exact ⟨BC.Value.WellFormedV.box_iff.mpr hwτ, hwΩ⟩
-  | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hforget hsym hτ hΩ =>
+  | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hcopy hforget hsym hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       rw [hsig, hf.fnSig_eq]
       exact ⟨(BC.FunDecl.sig_wellFormed hD hf _ _ hlτ hτw).toV, hw⟩
@@ -566,20 +580,88 @@ theorem evalRv_renameSymbols_layout
       obtain rfl := hwrel.eq_of_lit_right
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
       exact ⟨_, Ω₂, .binOpBoolCmp rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+  | intNot hrv hop hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Value.substSymbols] at hv
+      obtain rfl := hv.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω_a', .intNot rfl he' rfl, .refl rfl, hΩ⟩
+  | intNeg hrv hop hsigned hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Value.substSymbols] at hv
+      obtain rfl := hv.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω_a', .intNeg rfl he' hsigned rfl, .refl rfl, hΩ⟩
+  | intCast hrv hop hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Value.substSymbols] at hv
+      obtain rfl := hv.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω_a', .intCast rfl he' rfl, .refl rfl, hΩ⟩
+  | boolCast hrv hop hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
+      simp only [BC.Value.substSymbols] at hv
+      obtain rfl := hv.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω_a', .boolCast rfl he' rfl, .refl rfl, hΩ⟩
+  | binOpBit hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+      obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+          Ω₁ hwΩ₁ hΩ₁
+      simp only [BC.Value.substSymbols] at hv hwrel
+      obtain rfl := hv.eq_of_lit_right
+      obtain rfl := hwrel.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω₂, .binOpBit rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+  | binOpBoolBit hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+      obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+          Ω₁ hwΩ₁ hΩ₁
+      simp only [BC.Value.substSymbols] at hv hwrel
+      obtain rfl := hv.eq_of_lit_right
+      obtain rfl := hwrel.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω₂, .binOpBoolBit rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
+  | binOpShift hrv hop₁ hop₂ hτ =>
+      subst hrv; subst hτ
+      obtain ⟨v, Ω₁, he₁', hv, hΩ₁, -, hwΩ₁⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₁ hw Ω_a hwa hr
+      obtain ⟨w, Ω₂, he₂', hwrel, hΩ₂, -, -⟩ :=
+        evalOp_renameSymbols_layout ρ hD hop₂ (evalOp_wellFormed hD hop₁ hw).2
+          Ω₁ hwΩ₁ hΩ₁
+      simp only [BC.Value.substSymbols] at hv hwrel
+      obtain rfl := hv.eq_of_lit_right
+      obtain rfl := hwrel.eq_of_lit_right
+      simp only [rvalueWithSymbols, BC.Value.substSymbols]
+      exact ⟨_, Ω₂, .binOpShift rfl he₁' he₂' rfl, .refl rfl, hΩ₂⟩
   | new hrv hop hτ =>
       subst hrv; subst hτ
       obtain ⟨v, Ω_a', he', hv, hΩ, -, -⟩ :=
         evalOp_renameSymbols_layout ρ hD hop hw Ω_a hwa hr
       simp only [rvalueWithSymbols, BC.Value.substSymbols]
       exact ⟨_, Ω_a', .new rfl he' rfl, .box rfl rfl hv, hΩ⟩
-  | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hforget hτsyms hτ hΩ =>
+  | fnPtr hrv hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hcopy hforget hτsyms hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
       simp only [rvalueWithSymbols]
-      refine ⟨_, Ω_a, .fnPtr rfl hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hforget
-        hτsyms rfl rfl, ?_, hr⟩
+      refine ⟨_, Ω_a, .fnPtr rfl hf hlα hlτ hfresh hsig hshape hαs hΓ' hτl hτw hmove hcopy
+        hforget hτsyms rfl rfl, ?_, hr⟩
       rw [hsig, hf.fnSig_eq, BC.Value.substSymbols_eq_self_of_symbols _
-        (BC.FunDecl.sig_symbols_empty (hD.2 _ _ hf) hτsym)]
+        (BC.FunDecl.sig_symbols_empty (hD.funDecl hf) hτsym)]
       exact .refl rfl
 
 /-- `Eval-Assign` under a symbol renaming, along a layout equivalence. -/
@@ -696,7 +778,7 @@ theorem evalCall_renameSymbols_layout
     exact List.map_congr_left fun τ hτ => BC.Value.substSymbols_eq_self_of_symbols _ (hτsym τ hτ)
   cases he with
   | call he hd hα hty hmops hinputs hαlive hargsLive hargsWF
-      hconstraints hmv hfg hzero hops hargs hout ha hdrop hc hwrite hOut =>
+      hconstraints hmv hcp hfg hzero hops hargs hout ha hdrop hc hwrite hOut =>
       cases he
       rename_i f_d m τ_out τ_dest π_dest Ω' Ωs υs
       have hstates : ∀ k, k ≤ m → ∀ q ∈ (Ωs k).bindings, q.2.WellFormedV D Δ := by
@@ -714,7 +796,8 @@ theorem evalCall_renameSymbols_layout
           (hops k hk ops[k] (List.getElem?_eq_getElem (by omega)))
           (hstates k (by omega))).1
       have hwdest := envAccess_wellFormed (hstates m (by omega)) ha
-      obtain ⟨-, -, -, -, -, -, -, -, -, hdecltypes, -, -, -, hdeclsymbols, -⟩ := hD.2 _ _ hd
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, hdecltypes, -, -, -, hdeclsymbols, -⟩ :=
+        hD.funDecl hd
       have hwoutput := hdecltypes _ (List.mem_append_right _ (List.mem_singleton_self _))
       have hwout : τ_out.WellFormed D Δ := by
         rw [hout]
@@ -764,7 +847,7 @@ theorem evalCall_renameSymbols_layout
       simp only [statementWithSymbols, hmap]
       refine .call (Ωs := E) (υs := values) rfl hd hα hty
         (by simpa only [List.length_map] using hmops) hinputs hαlive hargsLive hargsWF
-        hconstraints hmv hfg ?_ ?_ ?_ hout ha_a hdrop_a hc_a hwrite_a rfl
+        hconstraints hmv hcp hfg ?_ ?_ ?_ hout ha_a hdrop_a hc_a hwrite_a rfl
       · simpa [E] using hEs
       · intro k hk op hget
         rw [List.getElem?_map, List.getElem?_eq_getElem (by omega)] at hget

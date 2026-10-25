@@ -22,7 +22,7 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
         (wrapperStmt f v_u32) Out ∧
       ∀ o ∈ Out, ∃ Ω', o = .state .unit BC.LftCtx.empty Ω' ∧
         Ω'.lookupVar wrapperVar = some (.lit (.int .u32)) := by
-  have hwf : f_d.WellFormed D := hD.2 f f_d hf
+  have hwf : f_d.WellFormed D := hD.funDecl hf
   have hcons : ∀ c ∈ f_d.lifetimeConstraints,
       BC.LftLe BC.LftCtx.empty (f_d.lftSubst [] c.shorter) (f_d.lftSubst [] c.longer) := by
     intro c hc
@@ -36,7 +36,7 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       ⟨[(wrapperVar, .lit (.int .u32))]⟩}, ?_, ?_⟩
   · refine BC.EvalStmt.call (f_d := f_d) (Ωs := fun _ => wrapperBCEnv)
       (υs := fun _ => .lit (.int .u32)) (τ_dest := .bot (.lit (.int .u32))) (π_dest := ⟨0, []⟩)
-      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_
+      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_ ?_
       rfl ?_ ?_ (by rw [hout, hsub]) ?_ ?_ ?_ ?_ rfl
     · intro α hα
       cases hα
@@ -44,6 +44,8 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       cases hτ
     · intro τ hτ
       cases hτ
+    · intro j τ_j hj
+      simp at hj
     · intro j τ_j hj
       simp at hj
     · intro j τ_j hj

@@ -301,14 +301,14 @@ private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} 
     (hτ : Values.ClosedIn [] τs) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].ClosedIn [] := by
   intro k hk
-  have hk' : k < (T_d.ctor n).fields.length := by
+  have hk' : k < (T_d.ctor n).types.length := by
     simpa [TypeDecl.fieldTypes] using hk
   have hmem : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hk' ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hk'; simp at hk'
     | some C => simpa using List.mem_of_getElem? hn
-  have hfield := (hD.1 T T_d hd).2.1 (T_d.ctor n) hmem k hk'
+  have hfield := (hD.typeDecl hd).2.1.types hmem k hk'
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   exact Value.LC_substDecl _ [] (αs.map LftVar.ofOpt) τs hfield.closed
     (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) hτ
@@ -1004,7 +1004,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
           obtain ⟨y, hy, hf⟩ := ih k hk F G hc
           exact ⟨y, fun _ => ⟨hy, hf⟩⟩)
       have hlf : (T_d.fieldTypes 0 αs τs).length = (T_d.ctor 0).fields.length := by
-        simp [TypeDecl.fieldTypes]
+        simp [TypeDecl.fieldTypes, Constructor.length_types]
       exact ⟨.cons T 0 τs ys,
         .unfold hd hone hlenα.symm hys.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl hd hlenτ (by omega) (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
@@ -1320,7 +1320,7 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
               obtain rfl := hd.unique hd₀
               have hυ : U_d.typeVars.length ≤ υs₀.length := by omega
               have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-                  (U_d.fieldTypes 0 βs υs).length = (U_d.ctor 0).fields.length := by
+                  (U_d.fieldTypes 0 βs υs).length = (U_d.ctor 0).types.length := by
                 simp [TypeDecl.fieldTypes]
               obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list
                 (n := (U_d.fieldTypes 0 βs₀ υs₀).length)
@@ -1540,7 +1540,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
         | ifThenElse he => cases he
       obtain ⟨T_d₁, hd₁, _, hlenτd⟩ := hwa.1
       obtain rfl := hd.unique hd₁
-      refine .cons rfl hd hlenτd (by omega) (by rw [← hlen]; simp [TypeDecl.fieldTypes])
+      refine .cons rfl hd hlenτd (by omega)
+        (by rw [← hlen]; simp [TypeDecl.fieldTypes, Constructor.length_types])
         fun k hk => ?_
       exact ih k (by omega) (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega))
         (by lcv_close) (hfields k (by omega))
@@ -1638,7 +1639,7 @@ set_option maxHeartbeats 1000000 in
     `Subtype-MutLoan-Right` forgettable (`SnapErasure.forgettable`). The recursive
     well-formedness and the closedness of both endpoints give their full
     well-formedness, which the erasures of the source and the rebuilt rules ask. The
-    `fnptr`-mode derivations (premises of Subtype-FnPtr and of `Callable` ADT arguments)
+    `fnptr`-mode derivations (premises of Subtype-FnPtr and of `Call` ADT arguments)
     are handled like the regular ones. -/
 private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {A : LftSet} {x y : Value} (h : Subtype D Δ Γ A x y)
@@ -1974,15 +1975,15 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               (hc'.2 _ (List.getElem_mem _)) hnc Γ₂ hΓ F G b' hE)
         have hn : 0 < T_d.constructors.length := by omega
         have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).fields.length := by
+            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).types.length := by
           simp [TypeDecl.fieldTypes]
-        obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).fields.length)
-          (P := fun k x => ∀ hk : k < (T_d.ctor 0).fields.length,
+        obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).types.length)
+          (P := fun k x => ∀ hk : k < (T_d.ctor 0).types.length,
             SnapErasure D Γ₂ F
-              (((T_d.ctor 0).fields[k]).substDecl T_d (αs.map LftVar.ofOpt) τs) x ∧
+              (((T_d.ctor 0).types[k]).substDecl T_d (αs.map LftVar.ofOpt) τs) x ∧
             Subtype D Δ Γ₂ G x (υs[k]'(by rw [← hlen, hlf]; exact hk)))
           (fun k hk => by
-            have hv : WfDeclTy D .covariant T_d ((T_d.ctor 0).fields[k]) :=
+            have hv : WfDeclTy D .covariant T_d ((T_d.ctor 0).types[k]) :=
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
                 hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),
@@ -2305,15 +2306,15 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               (hc'.2 _ (List.getElem_mem _)) hnc Γ₂ hΓ F G b' hE)
         have hn : 0 < T_d.constructors.length := by omega
         have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).fields.length := by
+            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).types.length := by
           simp [TypeDecl.fieldTypes]
-        obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).fields.length)
-          (P := fun k x => ∀ hk : k < (T_d.ctor 0).fields.length,
+        obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).types.length)
+          (P := fun k x => ∀ hk : k < (T_d.ctor 0).types.length,
             SnapErasure D Γ₂ F
-              (((T_d.ctor 0).fields[k]).substDecl T_d (αs.map LftVar.ofOpt) τs) x ∧
+              (((T_d.ctor 0).types[k]).substDecl T_d (αs.map LftVar.ofOpt) τs) x ∧
             Subtype D Δ Γ₂ G x (υs[k]'(by rw [← hlen, hlf]; exact hk)))
           (fun k hk => by
-            have hv : WfDeclTy D .covariant T_d ((T_d.ctor 0).fields[k]) :=
+            have hv : WfDeclTy D .covariant T_d ((T_d.ctor 0).types[k]) :=
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
                 hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),

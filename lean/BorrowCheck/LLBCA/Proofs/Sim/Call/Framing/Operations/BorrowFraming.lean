@@ -61,6 +61,13 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | binOpArith he => cases he
   | binOpCmp he => cases he
   | binOpBoolCmp he => cases he
+  | intNot he => cases he
+  | intNeg he => cases he
+  | binOpBit he => cases he
+  | binOpBoolBit he => cases he
+  | binOpShift he => cases he
+  | intCast he => cases he
+  | boolCast he => cases he
   | new he => cases he
   | fnPtr he => cases he
 
@@ -84,7 +91,9 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (write_var_frozen_no_var hvars hwrite hn
           (read_payloads_var_frozen hvars hr (by simp [varPayloads])))
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | new he | fnPtr he => cases he
+  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | intNot he | intNeg he
+  | binOpBit he | binOpBoolBit he | binOpShift he | intCast he | boolCast he
+  | new he | fnPtr he => cases he
 
 theorem envRead_enterSharedLoan {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {v : Value} (h : EnvRead Ω π (.shrLoan vis ℓ α v)) :
@@ -240,6 +249,13 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | binOpArith he => cases he
   | binOpCmp he => cases he
   | binOpBoolCmp he => cases he
+  | intNot he => cases he
+  | intNeg he => cases he
+  | binOpBit he => cases he
+  | binOpBoolBit he => cases he
+  | binOpShift he => cases he
+  | intCast he => cases he
+  | boolCast he => cases he
   | new he => cases he
   | fnPtr he => cases he
 

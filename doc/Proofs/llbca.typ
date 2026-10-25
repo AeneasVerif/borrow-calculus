@@ -143,6 +143,20 @@ $tau_0 ssubtype tau$ (DSB). A retained nonempty
 lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
 
+*Type variables:*
+A type-variable value is well formed when:
+$
+& #plocalwf($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvar($a$, $v$)$, $b$) ::=
+  exists tau. thin Delta[a] = tau
+  and #plocalwf($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $#lltrue$)
+  and #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) \
+& quad and #pvaluefrozen($Gamma$, $v$)
+  and #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau$)
+  and (#jtyforget($Delta$, $a$) arrow.r.double
+    #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)) \
+& quad and (#jtycopy($Delta$, $a$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau$))
+$
+
 *Function pointers:*
 A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
 function $f$, its type arguments, its visible type $tau_"fn"$ (the BC type,
@@ -182,7 +196,10 @@ and
 $tau'_j = #preplacedead($Gamma'$, $gamma$, $tau_j$)$,
 where
 $Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$,
-$tau'_j$ is well formed, and $tau'_j$ satisfies the move and forget clauses of $f$ for $j$, as
+$tau'_j$ is well formed, and $tau'_j$ satisfies the move, copy and forget clauses of $f$ for $j$
+($#dat($f_d$, "copy", $j$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau'_j$)$, and
+likewise for the move clause; the copy clause is only maintained for $tau'_j$, as ending a
+lifetime of $tau_j$ makes it $emptyset$, which is not copyable), as
 BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget clause being
 checked under $Gamma'_gamma$, which adds $gamma$ to $Gamma'$ below every live lifetime of
 $Gamma'$. The dead lifetimes of the type argument in $Gamma'$ (in particular $emptyset$) are
@@ -2340,6 +2357,9 @@ visible type of the copied function pointer to any function pointer type above
 its pinned initial visible type by shared subtyping (the copy keeps the pinned type):
 BC may copy a function pointer through a shared borrow, in which case the copy has
 the type given by the shared view, which is anchored on the pinned type.
+Likewise, `Copy-Adt` may give the copy of an ADT any well-formed header justified
+by the copied fields, as BC may copy an ADT through a shared view whose
+annotations differ from the value's.
 
 The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
 
@@ -2387,6 +2407,28 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
       $forall i. quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v_i$, $v'_i$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-Adt],
+      $forall k. quad #jacopy($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad (#kw("cons")' arrow.l.r.double #ov($alpha'^?_i$)^? = #pnone)$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $not #kw("cons")' arrow.r.double
+       (exists #ov($alpha'^?_i$). thin #ov($alpha'^?_i$)^? = #psome($#ov($alpha'^?_i$)$)
+       and #ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
+       and n < #dfield($T_d$, "constructors").#kw("length") and \
+       quad #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$) and
+       #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+         #dat($T_d$, "typeVars", $j$) |-> tau'_j} thin #kw("in") \
+       quad forall k. quad
+         #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $upsilon'_k$,
+           tsubst($sigma$, dconsfield($T_d$, $n$, $k$))))$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?_i$)^?$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
+    ) $),
     $ #nrule(
       name: [Copy-SharedLoan],
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
@@ -2821,7 +2863,9 @@ Rvalue evaluation may also give back #oabort.
         quad forall j, thin #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
-        quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
+        quad forall j, thin #dat($f_d$, "copy", $j$) arrow.r.double
+        #pcopyable($cal(D)$, $Delta$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
       $forall j, thin #symbof($tau_j$) = emptyset$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $n$, $#ov($kappa_i$)$, $#ov($tau_j$)$)$,
@@ -2873,6 +2917,64 @@ Rvalue evaluation may also give back #oabort.
         $#vcmp($dot.o_"cmp"$, $v_1$, $v_2$)$, $Omega_2$)$,
     ) $),
     $ #nrule(
+      name: [Rv-IntNot],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
+        quad #tobc($v$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $!o p$, $#vintnot($v$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntNeg],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
+        quad #tobc($v$) = tau_"int" quad #psigned($tau_"int"$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $-o p$, $#vneg($v$)$, $Omega'$)$,
+    ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BinOp-Bit],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"bit" o p_2$,
+        $#vbit($dot.o_"bit"$, $v_1$, $v_2$)$, $Omega_2$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BinOp-BoolBit],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = sans("bool")$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = sans("bool")$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"bit" o p_2$,
+        $#vbit($dot.o_"bit"$, $v_1$, $v_2$)$, $Omega_2$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BinOp-Shift],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1$, $v_1$, $Omega_1$)
+        quad #tobc($v_1$) = tau_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $o p_2$, $v_2$, $Omega_2$)
+        quad #tobc($v_2$) = tau'_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_1 dot.o_"shift" o p_2$,
+        $#vshift($dot.o_"shift"$, $v_1$, $v_2$)$, $Omega_2$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-IntCast],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
+        quad #tobc($v$) = tau'_"int"$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecast($o p$, $tau_"int"$)$,
+        $#vcast($tau_"int"$, $v$)$, $Omega'$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-BoolCast],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
+        quad #tobc($v$) = sans("bool")$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecast($o p$, $tau_"int"$)$,
+        $#vcast($tau_"int"$, $v$)$, $Omega'$)$,
+    ) $),
+    $ #nrule(
       name: [Rv-New],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#enew($o p$)$,
@@ -2898,9 +3000,24 @@ $
   & #vcmp($dot.o_"cmp"$,
       $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
       $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
-  & quad ::= #avliteral($#llfalse$, $(#vcmp($dot.o_"cmp"$, $l i t_0$, $l i t_1$))$),
+  & quad ::= #avliteral($#llfalse$, $(#vcmp($dot.o_"cmp"$, $l i t_0$, $l i t_1$))$) \
+  & #vbit($dot.o_"bit"$,
+      $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
+      $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
+  & quad ::= #avliteral($#llfalse$, $(#vbit($dot.o_"bit"$, $l i t_0$, $l i t_1$))$) \
+  & #vshift($dot.o_"shift"$,
+      $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
+      $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
+  & quad ::= #avliteral($#llfalse$, $(#vshift($dot.o_"shift"$, $l i t_0$, $l i t_1$))$) \
+  & #vintnot($#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)
+    ::= #avliteral($#llfalse$, $(#vintnot($l i t$))$) \
+  & #vneg($#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)
+    ::= #avliteral($#llfalse$, $(#vneg($l i t$))$) \
+  & #vcast($tau_"int"$, $#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)
+    ::= #avliteral($#llfalse$, $(#vcast($tau_"int"$, $l i t$))$),
 $
-where #raw("arith"), #raw("arith_abort") and #raw("cmp") on literals are defined as in PL.
+where #raw("arith"), #raw("arith_abort"), #raw("cmp"), #raw("bit"), #raw("shift"),
+#raw("not"), #raw("neg") and #raw("cast") on literals are defined as in PL.
 
 = Reorganizations <sec-llbca-reorganizations>
 

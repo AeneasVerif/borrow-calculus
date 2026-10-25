@@ -19,11 +19,11 @@ writes and place evaluations between the two presentations.
 talks only about paths, so it is reused verbatim.
 -/
 
-private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+private theorem envRead_cons_to_stack {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r) :
-    (σt = ⟨0, []⟩ ∧ r = Value.adt T n true αs τargs vs) ∨
+    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = Value.adt T n c αs τargs vs) ∨
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   obtain ⟨pos, projs⟩ := σt
@@ -73,12 +73,12 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+private theorem envRead_stack_to_cons {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧
-      EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r := by
+      EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r := by
   obtain ⟨pos, projs⟩ := σs
   by_cases hpos : pos < vs.length
   · have hreadRev :
@@ -116,7 +116,8 @@ private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : Option (List
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {c : Bool}
+    {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}
@@ -124,7 +125,7 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
     (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
       σs w P k w' σs') :
     ∃ σt', TupleStackCorr vs.length σt' σs' ∧
-      PlaceEval Γ (Env.consAnon (Value.adt T n true αs τargs vs) Ω)
+      PlaceEval Γ (Env.consAnon (Value.adt T n c αs τargs vs) Ω)
         σt w P k w' σt' := by
   induction h generalizing σt with
   | base hP hv =>
@@ -184,88 +185,58 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
         ih (hcorr.append (.field vs₀))
       exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
 
-theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+theorem envRead_cons_to_stack' {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r)
-    (hr : r ≠ Value.adt T n true αs τargs vs) :
+    (h : EnvRead (Env.consAnon (Value.adt T n c αs τargs vs) Ω) σt r)
+    (hr : r ≠ Value.adt T n c αs τargs vs) :
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   rcases envRead_cons_to_stack h with hwhole | hstack
   · exact absurd hwhole.2 hr
   · exact hstack
 
-/-- The `Op-Cons` counterpart of `wf_tuple_of_stack`: folding the operand stack
-    into a constructor application preserves well-formedness.
+/-- The values of an operand stack are well formed at `∅`. -/
+theorem Values.WellFormed.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList vs.reverse Ω)) :
+    Values.WellFormed D Δ Γ ∅ vs :=
+  Values.WellFormed.of_get (fun i hi => by
+    apply hwf.bindingsWf
+      ((.anon : Binder), vs[i])
+    rw [consAnonList_bindings]
+    apply List.mem_append_left
+    simp only [List.mem_map]
+    refine ⟨vs[i], ?_, rfl⟩
+    rw [List.mem_reverse]
+    exact List.getElem_mem hi)
 
-    Unlike the tuple case, the constructor carries type arguments, so the
-    declaration's arities, field layout and structural annotation WF are
-    supplied. Unfolded constructor liveness inspects only actual fields. -/
-theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
-    {τargs : List BC.Value} {τf : List BC.Value}
-    {vs : List Value} {Ω : Env}
+/-- The values of an operand stack have valid lifetimes. -/
+theorem Values.AllValidLifetimes.of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList vs.reverse Ω)) :
+    Values.AllValidLifetimes Γ vs :=
+  Values.AllValidLifetimes.of_get (fun i hi => by
+    apply hwf.allLive
+      ((.anon : Binder), vs[i])
+    rw [consAnonList_bindings]
+    apply List.mem_append_left
+    simp only [List.mem_map]
+    refine ⟨vs[i], ?_, rfl⟩
+    rw [List.mem_reverse]
+    exact List.getElem_mem hi)
+
+/-- Folding the operand stack into an ADT value (folded or a constructor
+    application) preserves well-formedness, once the folded value itself is well
+    formed and has valid lifetimes. -/
+theorem wf_adtValue_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {n : Nat} {c : Bool} {αs : Option (List (Option Lifetime))}
+    {τargs : List BC.Value} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
-    (hd : D.HasTypeDecl T T_d)
-    (hn : n < T_d.constructors.length)
-    (hlenα : T_d.lifetimes.length = αs.length)
-    (hlenτ : T_d.typeVars.length = τargs.length)
-    (hfieldTypes : T_d.fieldTypes n αs τargs = τf)
-    (hlenf : vs.length = τf.length)
-    (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-      CompatType D vs[k] τf[k])
-    (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hvalueWf : (Value.adt T n c αs τargs vs).WellFormed D Δ Γ ∅)
+    (hvalueLive : (Value.adt T n c αs τargs vs).AllValidLifetimes Γ) :
     Env.WellFormedAndLive D Δ Γ
-      (Env.consAnon
-        (.adt T n true none τargs vs) Ω) := by
-  have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
-    Values.WellFormed.of_get (fun i hi => by
-      apply hwf.bindingsWf
-        ((.anon : Binder), vs[i])
-      rw [consAnonList_bindings]
-      apply List.mem_append_left
-      simp only [List.mem_map]
-      refine ⟨vs[i], ?_, rfl⟩
-      rw [List.mem_reverse]
-      exact List.getElem_mem hi)
-  have hvsLive : Values.AllValidLifetimes Γ vs :=
-    Values.AllValidLifetimes.of_get (fun i hi => by
-      apply hwf.allLive
-        ((.anon : Binder), vs[i])
-      rw [consAnonList_bindings]
-      apply List.mem_append_left
-      simp only [List.mem_map]
-      refine ⟨vs[i], ?_, rfl⟩
-      rw [List.mem_reverse]
-      exact List.getElem_mem hi)
-  have hvalueWf :
-      (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
-    have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
-      fun τ hτ => (hτargsWf τ hτ).toL
-    have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=
-      BC.Value.WellFormedL.adt_iff.mpr
-        ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
-    rw [← hfieldTypes] at hlenf hcompat
-    simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf,
-      hτargsWf⟩
-    intro fields he
-    subst fields
-    simp only [Option.getD_none]
-    refine ⟨hlenf.trans (by simp [BC.TypeDecl.fieldTypes]), ?_, by simp⟩
-    intro k hk hk'
-    have hlenk : k < (T_d.fieldTypes n αs τargs).length := by
-      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
-      exact hk'
-    exact (hcompat k hk hlenk).trans
-      (BC.TypeDecl.fieldTypes_compatRec hwf.declsWf hd hadtWf
-        (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsRec⟩)
-        rfl (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ))
-        (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ)) k hlenk hk')
-  have hvalueLive :
-      (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
-  have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by
+      (Env.consAnon (.adt T n c αs τargs vs) Ω) := by
+  have hpairs : (Env.consAnon (Value.adt T n c αs τargs vs) Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
@@ -371,6 +342,57 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     · apply hwf.allLive q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
+
+/-- The `Op-Cons` counterpart of `wf_tuple_of_stack`: folding the operand stack
+    into a constructor application preserves well-formedness.
+
+    Unlike the tuple case, the constructor carries type arguments, so the
+    declaration's arities, field layout and structural annotation WF are
+    supplied. Unfolded constructor liveness inspects only actual fields. -/
+theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {τf : List BC.Value}
+    {vs : List Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ
+      (Env.consAnonList vs.reverse Ω))
+    (hd : D.HasTypeDecl T T_d)
+    (hn : n < T_d.constructors.length)
+    (hlenα : T_d.lifetimes.length = αs.length)
+    (hlenτ : T_d.typeVars.length = τargs.length)
+    (hfieldTypes : T_d.fieldTypes n αs τargs = τf)
+    (hlenf : vs.length = τf.length)
+    (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+      CompatType D vs[k] τf[k])
+    (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
+    Env.WellFormedAndLive D Δ Γ
+      (Env.consAnon
+        (.adt T n true none τargs vs) Ω) := by
+  have hvsWf : Values.WellFormed D Δ Γ ∅ vs := Values.WellFormed.of_stack hwf
+  have hvalueWf :
+      (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
+    have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
+      fun τ hτ => (hτargsWf τ hτ).toL
+    have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=
+      BC.Value.WellFormedL.adt_iff.mpr
+        ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
+    rw [← hfieldTypes] at hlenf hcompat
+    simp only [Value.WellFormed]
+    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf,
+      hτargsWf⟩
+    intro fields he
+    subst fields
+    simp only [Option.getD_none]
+    refine ⟨hlenf.trans (by simp [BC.TypeDecl.fieldTypes]), ?_, by simp⟩
+    intro k hk hk'
+    have hlenk : k < (T_d.fieldTypes n αs τargs).length := by
+      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    exact (hcompat k hk hlenk).trans
+      (BC.TypeDecl.fieldTypes_compatRec hwf.declsWf hd hadtWf
+        (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsRec⟩)
+        rfl (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ))
+        (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ)) k hlenk hk')
+  exact wf_adtValue_of_stack hwf hvalueWf (Values.AllValidLifetimes.of_stack hwf)
 
 end BorrowCheck.LLBCA
 

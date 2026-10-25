@@ -267,7 +267,7 @@ definition manipulating de Bruijn indices (replace every #lbound($k$, $i$)
 occurring under exactly $k$ binders in $tau$ by $beta^?_i$).
 The $#tclose($#ov($beta_i$)$, $tau$)$ does the reverse by replacing the free
 variables $#ov($beta_i$)$ in $tau$ with bound variables.
-We refer the reader to the mechanization for the precise definitions.
+We refer the reader to the mechanization for the precise definitions. // nit-ok: mechanization-in-reference
 
 *Lifetimes of a type:* $#plfts($tau$)$ is the set of _free_ lifetimes occuring in $tau$,
 including the lifetimes appearing in the lifetime constraints of function pointers; we define

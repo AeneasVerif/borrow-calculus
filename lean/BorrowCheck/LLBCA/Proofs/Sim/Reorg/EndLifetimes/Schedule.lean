@@ -1300,7 +1300,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         (BC.TypeDecl.fieldTypes_wellFormedL hD hdg hwfS k hk)
         (BC.TypeDecl.fieldTypes_subtype (Α := ∅)
           (hD.consistent hdg) (hD.wfVarianceCond hdg)
-          (hD.wellFormedCtors hdg) (hD.wfCallable hdg) hok hlenα hlft hlenτ hargsM
+          (hD.wellFormedCtors hdg) (hD.wfCall hdg) hok hlenα hlft hlenτ hargsM
           hargsF.1 hargsF.2 k hk)
         (hcs hcT T_dg hdg n k hk')
   case cons =>

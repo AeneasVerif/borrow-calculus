@@ -342,6 +342,13 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | binOpArith he h₁ ht₁ h₂ ht₂ hab hv => exact (scope_op h₂).trans (scope_op h₁)
   | binOpCmp he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | binOpBoolCmp he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | intNot he hop ht hv => exact scope_op hop
+  | intNeg he hop ht hs hv => exact scope_op hop
+  | binOpBit he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | binOpBoolBit he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | binOpShift he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | intCast he hop ht hv => exact scope_op hop
+  | boolCast he hop ht hv => exact scope_op hop
   | new he hop hv => exact scope_op hop
   | fnPtr =>
     rename_i hΩ

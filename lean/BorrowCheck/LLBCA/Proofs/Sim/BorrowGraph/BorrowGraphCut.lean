@@ -398,7 +398,23 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
-  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | intNot hrv hop hview hv
+  | intNeg hrv hop hview _ hv
+  | intCast hrv hop hview hv
+  | boolCast hrv hop hview hv =>
+      subst hv
+      refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
+      apply Env.borrowBound_consAnon_iff.mpr
+      exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop.borrowBound hbase)).2⟩
+  | binOpBit hrv hop₁ hview₁ hop₂ hview₂ hv
+  | binOpBoolBit hrv hop₁ hview₁ hop₂ hview₂ hv
+  | binOpShift hrv hop₁ hview₁ hop₂ hview₂ hv =>
+      subst hv
+      obtain ⟨hvalue₁, henv₁⟩ := Env.borrowBound_consAnon_iff.mp (hop₁.borrowBound hbase)
+      refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
+      apply Env.borrowBound_consAnon_iff.mpr
+      exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
+  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv
       subst hΩ
       refine @Env.BorrowBound.acyclic_of_origin _ _ ?_ @ha

@@ -59,7 +59,7 @@ private theorem fieldTypes_compat_layout {D : BC.DeclCtx} (hD : D.WellFormed)
   obtain ⟨⟨T_d₁, hd₁, -, hlenτ'⟩, hargs', -⟩ := BC.Value.WellFormedLayout.adt_iff.mp hadt'
   obtain rfl := hd.unique hd₀
   obtain rfl := hd.unique hd₁
-  have hk₀ : k < (T_d.ctor n).fields.length := by
+  have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [BC.TypeDecl.fieldTypes] using hk
   have hfield := hD.ctor_wellFormedLayout hd n (List.getElem_mem hk₀)
   simp only [BC.TypeDecl.fieldTypes, List.getElem_map]

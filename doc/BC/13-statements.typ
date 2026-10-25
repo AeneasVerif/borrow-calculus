@@ -176,6 +176,8 @@ We give the rules for statement evaluation below.
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "copy", $j$) arrow.r.double
+        #pcopyable($cal(D)$, $Delta$, $tau_j$)$,
       $forall j, thin
         #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,

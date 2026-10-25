@@ -276,6 +276,34 @@ theorem EvalRv.erase {D : BC.DeclCtx} {S : State} {b₀ : BlockId} {blk₀ : Blo
       subst hS' hv
       exact ⟨S, .binOpBoolCmp hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
         (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
+  | intNot hrv hop hv hS' =>
+      subst hS' hv
+      exact ⟨S, .intNot hrv (EvalOp.erase_aux hop S rfl hd hf).1 rfl rfl, rfl, hd,
+        rfl, by simp⟩
+  | intNeg hrv hop hsigned hv hS' =>
+      subst hS' hv
+      exact ⟨S, .intNeg hrv (EvalOp.erase_aux hop S rfl hd hf).1 hsigned rfl rfl, rfl,
+        hd, rfl, by simp⟩
+  | binOpBit hrv hop₀ hop₁ hv hS' =>
+      subst hS' hv
+      exact ⟨S, .binOpBit hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
+  | binOpBoolBit hrv hop₀ hop₁ hv hS' =>
+      subst hS' hv
+      exact ⟨S, .binOpBoolBit hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
+  | binOpShift hrv hop₀ hop₁ hv hS' =>
+      subst hS' hv
+      exact ⟨S, .binOpShift hrv (EvalOp.erase_aux hop₀ S rfl hd hf).1
+        (EvalOp.erase_aux hop₁ S rfl hd hf).1 rfl rfl, rfl, hd, rfl, by simp⟩
+  | intCast hrv hop hv hS' =>
+      subst hS' hv
+      exact ⟨S, .intCast hrv (EvalOp.erase_aux hop S rfl hd hf).1 rfl rfl, rfl, hd,
+        rfl, by simp⟩
+  | boolCast hrv hop hv hS' =>
+      subst hS' hv
+      exact ⟨S, .boolCast hrv (EvalOp.erase_aux hop S rfl hd hf).1 rfl rfl, rfl, hd,
+        rfl, by simp⟩
   | fnPtr hrv hdecl hκs hτs hv hS' =>
       subst hS' hv
       exact ⟨S, .fnPtr hrv hdecl hκs hτs rfl rfl, rfl, hd, rfl, by simp⟩

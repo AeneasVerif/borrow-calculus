@@ -1374,7 +1374,8 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hγα : γ ≠ α := fun he => hγ.1 (he ▸ Finset.mem_insert_self _ _)
     have hγ₀ : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr (fun h' => hγ.1 (hlive γ h'))
     have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
-    obtain ⟨βs, τ'_j, hfr, hinst, hw, hmove, hforget⟩ := hγcl n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
+    obtain ⟨βs, τ'_j, hfr, hinst, hw, hmove, hcopy, hforget⟩ :=
+      hγcl n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
     obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
       (τs := τs_fn) (τ := τ')
     rw [← heq] at hCv
@@ -1456,7 +1457,11 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       fun hm => by
         have hmv := hmove hm
         rw [hinst] at hmv
-        exact isMoveable_replaceDead_transfer hmv, hF₃⟩
+        exact isMoveable_replaceDead_transfer hmv,
+      fun hc => by
+        have hcp := hcopy hc
+        rw [hinst] at hcp
+        exact copyable_replaceDead_transfer hcp, hF₃⟩
 
 private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
@@ -1575,7 +1580,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               hwfτ.1,
               fun hconstraint =>
                 Forgettable.addLive hD hfresh BC.LftSet.empty_ne hal hwfInner
-                  (hwfτ.2 hconstraint)⟩
+                  (hwfτ.2.1 hconstraint), hwfτ.2.2⟩
             exact BC.Subtype.addLive hD hΑ
               (Value.WellFormed.toBC hwfInner)
               (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh

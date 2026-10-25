@@ -91,6 +91,23 @@
 #let lvcmpbool(o, b, b2) = helpers.vcmp(o, lvbool(b), lvbool(b2))
 #let lvtointbool(b) = toint(lvbool(b))
 
+// Bitwise operations, integer not/negation, shifts and casts on literals
+// (`BC.Literal.bit`, `bitBool`, `intNot`, `neg`, `shift`, `cast`, `castBool`):
+// as for `arith` and `cmp`, Lean keeps the integer type and the bit vector of an
+// integer literal apart, and splits the boolean cases off.
+#let lvbit(o, t, n, m) = helpers.vbit(o, lvint(t, n), lvint(t, m))
+#let lvbitbool(o, b, b2) = helpers.vbit(o, lvbool(b), lvbool(b2))
+#let lvintnot(t, n) = helpers.vintnot(lvint(t, n))
+#let lvneg(t, n) = helpers.vneg(lvint(t, n))
+#let lvshift(o, t, n, t2, m) = helpers.vshift(o, lvint(t, n), lvint(t2, m))
+#let lvcast(t, t2, n) = helpers.vcast(t, lvint(t2, n))
+#let lvcastbool(t, b) = helpers.vcast(t, lvbool(b))
+// Integer negation `-op`, written inline in the reference.
+#let uminus = $-$
+// `BC.Constructor.types`: the types of the fields of a constructor, which the
+// reference reads as `T_d.C_n.fields[k]` (`dconsfield`).
+#let ctortypes(c) = $#c.#helpers.kw("fields")$
+
 // `PL.EvalRvAbort`: `𝒟, S ⊢ rv ⇓ abort`. The reference writes it with
 // `evalabort`, a macro local to doc/PL.typ.
 #let plEvalRvAbort(d, s, rv) = $#d, #s tack.r #rv arrow.b.double #helpers.oabort$

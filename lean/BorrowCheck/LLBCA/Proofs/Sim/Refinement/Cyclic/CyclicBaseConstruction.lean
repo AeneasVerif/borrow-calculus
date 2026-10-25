@@ -507,7 +507,7 @@ theorem Write.rebase_cyclicBase_wellFormed
   | var hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget⟩ := hsource
+      obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget, hcopy⟩ := hsource
       have hb := hw.rebase_cyclicBase_image hr hs (hchild.weak hD)
       have htyped' := BC.Subtype.trans (hb Α) htyped
       have hnewf : Value.Frozen Γ (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) →
@@ -516,7 +516,7 @@ theorem Write.rebase_cyclicBase_wellFormed
         exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hvar (by simp),
           h.2.2.2.2.2⟩
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hchild rfl
-      refine ⟨τ, hτ, hc', htyped', hfrozen.write hr hw hnewf, hτwf, ?_⟩
+      refine ⟨τ, hτ, hc', htyped', hfrozen.write hr hw hnewf, hτwf, ?_, hcopy⟩
       intro hforgettable
       exact hw.rebase_cyclicBase_forgettable hD hr hs hchild hc' (hforget hforgettable)
   | derefMutBorrow hv hp hout hw ih =>

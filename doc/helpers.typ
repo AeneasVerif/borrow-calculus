@@ -93,6 +93,8 @@
 #let ti16 = kw("i16")
 #let ti64 = kw("i64")
 #let ti128 = kw("i128")
+#let tusize = kw("usize")
+#let tisize = kw("isize")
 
 /// width(τ_int), signed(τ_int): bit width and signedness of an integer type
 #let pwidth(t) = $#kw("width") (#t)$
@@ -104,7 +106,7 @@
 #let tsymb(s, t) = $#s : #t$
 #let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
 #let pexpand(s, b, t) = $#kw("expand") (#s, #b, #t)$
-// `t2 = expand(s, b, t)`, the (relational) symbolic value expansion of the mechanization.
+// `t2 = expand(s, b, t)`, the (relational) symbolic value expansion.
 #let jexpand(s, b, t, t2) = $#t2 = #pexpand(s, b, t)$
 // The lifetime arguments instantiating every lifetime parameter of a type declaration with ∅.
 #let dlftemptyargs(td) = $#ov($emptyset$)$
@@ -331,6 +333,10 @@
 
 /// Δ(T_d): the type-variable context bound by a declaration
 #let dtyvarctx(decl) = $Delta(#decl)$
+/// Δ(T_d) ∪ {T_d.κ}: Δ(T_d) extended with the constraints selected by the clause T_d.κ
+#let dtyvarctxwith(decl, field) = $Delta(#decl) union {#dfield(decl, field)}$
+#let dtyvarctxmove(decl) = dtyvarctxwith(decl, "move")
+#let dtyvarctxcopy(decl) = dtyvarctxwith(decl, "copy")
 
 /// wf_variance(𝒟, polarity, T_d, τ)
 #let pwfvariance(dctx, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #polar, #decl, #t)$]$
@@ -442,6 +448,8 @@
 
 /// New allocation: new op
 #let enew(op) = $#kw("new") #op$
+/// Cast: op as τ_int
+#let ecast(op, t) = $#op thin #kw("as") thin #t$
 
 /// Function pointer creation: for⟨n⟩ f⟨ℓ⃗, τ⃗⟩ (the comma is omitted when τ⃗ is empty)
 #let efnptr(f, n, l, t) = {
@@ -482,8 +490,8 @@
 #let mcopy = kw("copy")
 
 // ── Predicates ──────────────────────────────────────────────────────────────
-/// Copyable predicate: copyable(Δ, τ)
-#let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
+/// Copyable predicate: copyable(𝒟, Δ, τ)
+#let pcopyable(dctx, delta, t) = $#box[#raw("copyable")$(#dctx, #delta, #t)$]$
 
 /// fn_vars(𝒟, τ): the type variables of τ compared in fnptr mode
 #let pfnvars(dctx, t) = $#box[#raw("fn_vars")$(#dctx, #t)$]$
@@ -584,8 +592,12 @@
 /// Compatibility judgement: 𝒟 ⊢ τ₀ ∼ τ₁
 #let jcompat(dctx, t0, t1) = $#dctx tack.r #t0 ~ #t1$
 
-/// Copy judgement: Δ ⊢ copy(τ) = τ'
-#let jcopy(delta, t, t2) = $#delta tack.r #kw("copy") (#t) = #t2$
+/// Copy judgement: 𝒟, Δ ⊢ copy(τ) = τ'
+#let jcopy(..args) = {
+  let a = args.pos()
+  let ctx = a.slice(0, a.len() - 2).join($, $)
+  $#ctx tack.r #kw("copy") (#a.at(-2)) = #a.at(-1)$
+}
 
 // ── Auxiliary predicates (reorganization) ───────────────────────────────────
 
@@ -626,7 +638,7 @@
 #let pstrongendable(dctx, delta, gamma, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #ty)$]$
 
 /// has_dead_borrow(𝒟, Γ, τ): τ may use a lifetime dead in Γ through a borrow or an
-/// ADT lifetime argument, or a dead lifetime in a function pointer or in a Callable ADT argument
+/// ADT lifetime argument, or a dead lifetime in a function pointer or in a Call ADT argument
 #let phasdeadborrow(dctx, gamma, ty) = $#box[#raw("has_dead_borrow")$(#dctx, #gamma, #ty)$]$
 
 /// strong_endable(𝒟, Δ, Γ, Ω): pointwise strong endability
@@ -897,6 +909,12 @@
 #let vcmp(o, v1, v2) = $#box[#raw("cmp")$(#o, #v1, #v2)$]$
 /// Division by zero or signed overflow: arith_abort(⊙, l, l')
 #let varithabort(o, v1, v2) = $#box[#raw("arith_abort")$(#o, #v1, #v2)$]$
+/// Bitwise operations, integer not/negation, shifts and casts on literals
+#let vbit(o, v1, v2) = $#box[#raw("bit")$(#o, #v1, #v2)$]$
+#let vintnot(v) = $#box[#raw("not")$(#v)$]$
+#let vneg(v) = $#box[#raw("neg")$(#v)$]$
+#let vshift(o, v1, v2) = $#box[#raw("shift")$(#o, #v1, #v2)$]$
+#let vcast(t, v) = $#box[#raw("cast")$(#t, #v)$]$
 
 #let kshared = $\&$
 
@@ -948,6 +966,17 @@
 #let beq = $==$
 
 #let bne = $!=$
+
+/// Bitwise and shift operators
+#let band = kw("&")
+
+#let bor = kw("|")
+
+#let bxor = kw("^")
+
+#let bshl = kw("<<")
+
+#let bshr = kw(">>")
 
 #let uneg = $!$
 
@@ -1104,6 +1133,9 @@
 
 /// f_d.move[j]
 #let dmoveclause(fd, j) = dat(fd, "move", j)
+
+/// f_d.copy[j]
+#let dcopyclause(fd, j) = dat(fd, "copy", j)
 
 /// f_d.forget[j]
 #let dforgetclause(fd, j) = dat(fd, "forget", j)

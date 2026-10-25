@@ -40,7 +40,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
       LLBC.CallInit D Ω_l f αs_l τs_l ops_l b_l Ω_e_l ∧
       LLBC.EvalBlock D Ω_e_l n b_l o_b_l ∧ OutcomeToLLBC D Δ o_b o_b_l ∧
       o_b.ExecutionState D Δ := by
-  have hwf := hs.declsWf.2 f f_d hd
+  have hwf := hs.declsWf.funDecl hd
   subst Γ₁
   obtain ⟨ws, Ω_m_l, hop_l, hvals, hEnv_m, hheld⟩ :=
     argument_code_transfer hm hz hops hopsCode hs hEnv

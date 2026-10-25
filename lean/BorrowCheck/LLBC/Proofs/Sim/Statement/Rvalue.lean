@@ -52,7 +52,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
@@ -224,6 +224,80 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨.lit (BC.Literal.cmpBool «⊙_cmp» n m), Ω'_l,
         .binOpBoolCmp (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
         .lit rfl rfl, hfinal⟩
+  | intNot hrv hop hguard hv =>
+      rename_i o τ_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.intNot τ_int n), Ω'_l, .intNot (by simp [BC.Rvalue.subst]) hop_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | intNeg hrv hop hguard hsigned hv =>
+      rename_i o τ_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.neg τ_int n), Ω'_l, .intNeg (by simp [BC.Rvalue.subst]) hop_l hsigned rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpBit hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i o₁ o₂ Ω₁ «⊙_bit» τ_int n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁⟩ := EvalOp.toLLBC hinv hEnv hop₁
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hinv).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.bit «⊙_bit» τ_int n m), Ω'_l,
+        .binOpBit (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpBoolBit hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i o₁ o₂ Ω₁ «⊙_bit» n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁⟩ := EvalOp.toLLBC hinv hEnv hop₁
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hinv).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.bitBool «⊙_bit» n m), Ω'_l,
+        .binOpBoolBit (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpShift hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i o₁ o₂ Ω₁ «⊙_shift» τ_int τ'_int n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁⟩ := EvalOp.toLLBC hinv hEnv hop₁
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hinv).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.shift «⊙_shift» τ_int n τ'_int m), Ω'_l,
+        .binOpShift (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | intCast hrv hop hguard hv =>
+      rename_i o τ_int τ'_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.cast τ_int τ'_int n), Ω'_l, .intCast (by simp [BC.Rvalue.subst]) hop_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | boolCast hrv hop hguard hv =>
+      rename_i o τ_int b q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.castBool τ_int b), Ω'_l, .boolCast (by simp [BC.Rvalue.subst]) hop_l rfl,
+        .lit rfl rfl, hfinal⟩
   | new hrv hop hv =>
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
@@ -238,7 +312,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hrv; subst hv; subst hΩ
       refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
@@ -398,6 +472,87 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst w₂
       exact ⟨.lit (BC.Literal.cmpBool «⊙_cmp» n m), Ω'_l,
         .binOpBoolCmp (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | intNot hrv hop hguard hv =>
+      rename_i op τ_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.intNot τ_int n), Ω'_l, .intNot (by simp [BC.Rvalue.subst]) hop_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | intNeg hrv hop hguard hsigned hv =>
+      rename_i op τ_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.neg τ_int n), Ω'_l, .intNeg (by simp [BC.Rvalue.subst]) hop_l hsigned rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpBit hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i op₁ op₂ Ω₁ «⊙_bit» τ_int n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₁ hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hctx).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol₂⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.bit «⊙_bit» τ_int n m), Ω'_l,
+        .binOpBit (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpBoolBit hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i op₁ op₂ Ω₁ «⊙_bit» n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₁ hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hctx).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol₂⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.bitBool «⊙_bit» n m), Ω'_l,
+        .binOpBoolBit (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | binOpShift hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i op₁ op₂ Ω₁ «⊙_shift» τ_int τ'_int n m q₁ q₂
+      subst hrv; subst hv
+      obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁, hevol₁⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₁ hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel₁
+      subst w₁
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hctx).1
+      obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol₂⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
+      rw [ToLLBC.cases_iff] at hrel₂
+      subst w₂
+      exact ⟨.lit (BC.Literal.shift «⊙_shift» τ_int n τ'_int m), Ω'_l,
+        .binOpShift (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | intCast hrv hop hguard hv =>
+      rename_i op τ_int τ'_int n q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.cast τ_int τ'_int n), Ω'_l, .intCast (by simp [BC.Rvalue.subst]) hop_l rfl,
+        .lit rfl rfl, hfinal⟩
+  | boolCast hrv hop hguard hv =>
+      rename_i op τ_int b q
+      subst hrv; subst hv
+      obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
+      rw [ToLLBC.cases_iff] at hrel
+      subst w
+      exact ⟨.lit (BC.Literal.castBool τ_int b), Ω'_l, .boolCast (by simp [BC.Rvalue.subst]) hop_l rfl,
         .lit rfl rfl, hfinal⟩
   | new hrv hop hv =>
       subst hrv; subst hv

@@ -292,10 +292,10 @@ theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hg; simp at hg
     | some Ctor => simpa using List.mem_of_getElem? hn
   refine Value.noEmptyLifetime_substDecl (by simpa using hlen) (fun b hb => ?_) hυ
-    ((hD.1 U U_d hd).1.2.1 _ hctor g hg) ?_
+    ((hD.typeDecl hd).1.2.1 _ hctor g hg) ?_
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
     simpa using hβ a ha
-  · exact fun a ha => ((hD.1 U U_d hd).1.1 _ hctor g hg).1 ha
+  · exact fun a ha => ((hD.typeDecl hd).1.1 _ hctor g hg).1 ha
 
 /-- Shifting the bound lifetimes does not change the type variables. -/
 theorem Value.tyvars_shiftLft_eq (c : Nat) : ∀ v : Value, (v.shiftLft c).tyvars = v.tyvars := by
@@ -474,7 +474,7 @@ theorem Value.InFnVars.not_var {b a : String} : ¬ Value.InFnVars D (.var b) a :
   | tuple hv | box hv | shrBorrow hv | mutLoan hv | shrLoan hv | mutBorrowPromised hv
   | mutBorrowCurrent hv | resBorrowPromised hv | resBorrowFuture hv | resLoanPromised hv
   | resLoanCurrent hv | resLoanFuture hv | ifThenElseLeft hv | ifThenElseRight hv
-  | adtCallable hv | adtNotCallable hv | cons hv | fnPtr hv => cases hv
+  | adtCall hv | adtNotCall hv | cons hv | fnPtr hv => cases hv
 
 /-- The argument of a type variable of a declaration is at the index of the variable. -/
 theorem TypeDecl.tyArg_some_getElem {T_d : TypeDecl} {τs : List Value} {b : String}
@@ -486,30 +486,30 @@ theorem TypeDecl.tyArg_some_getElem {T_d : TypeDecl} {τs : List Value} {b : Str
     exact ⟨j, hj, he⟩
   · cases h
 
-/-- A `Callable`-marked type variable of a declaration is instantiated by the argument at
+/-- A `Call`-marked type variable of a declaration is instantiated by the argument at
     its index. -/
-theorem TypeDecl.tyArg_callable {T_d : TypeDecl}
+theorem TypeDecl.tyArg_call {T_d : TypeDecl}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) {τs : List Value}
-    (hlen : τs.length = T_d.typeVars.length) {b : String} (hb : b ∈ T_d.callableVars) :
-    ∃ j, ∃ hj : j < τs.length, T_d.tyArg τs b = some τs[j] ∧ T_d.callable[j]? = some true := by
+    (hlen : τs.length = T_d.typeVars.length) {b : String} (hb : b ∈ T_d.callVars) :
+    ∃ j, ∃ hj : j < τs.length, T_d.tyArg τs b = some τs[j] ∧ T_d.call[j]? = some true := by
   obtain ⟨j, hj, hname, hc⟩ := hb
   subst hname
   refine ⟨j, by omega, ?_, hc⟩
   rw [TypeDecl.tyArg_getElem hnd hj, List.getElem?_eq_getElem]
 
 /-- The ADT instance compares in the `fnptr` mode a type variable of the argument of a
-    `Callable`-marked variable. -/
-theorem Value.InFnVars.adt_of_callable {U : String} {U_d : TypeDecl}
+    `Call`-marked variable. -/
+theorem Value.InFnVars.adt_of_call {U : String} {U_d : TypeDecl}
     (hd : D.HasTypeDecl U U_d) (hnd : (U_d.typeVars.map TyVarBinder.name).Nodup)
     {βs : List (Option Lifetime)} {υs : List Value} (hlen : υs.length = U_d.typeVars.length)
-    {a b : String} (hb : b ∈ U_d.callableVars)
+    {a b : String} (hb : b ∈ U_d.callVars)
     (h : (∃ τ, U_d.tyArg υs b = some τ ∧ a ∈ τ.tyvars) ∨ (U_d.tyArg υs b = none ∧ a = b)) :
     Value.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a := by
-  obtain ⟨j, hj, harg, hc⟩ := TypeDecl.tyArg_callable hnd hlen hb
+  obtain ⟨j, hj, harg, hc⟩ := TypeDecl.tyArg_call hnd hlen hb
   rcases h with ⟨τ, hτ, ha⟩ | ⟨hτ, -⟩
   · rw [harg] at hτ
     cases hτ
-    exact .adtCallable rfl hd hj hc ha
+    exact .adtCall rfl hd hj hc ha
   · rw [harg] at hτ
     cases hτ
 
@@ -527,20 +527,20 @@ private theorem exists_ofOpt_of_substLftVar {T_d : TypeDecl} {αs : List (Option
 
 /-- The type variables compared in the `fnptr` mode by an instantiated field of an ADT
     `U<β⃗, υ⃗>` are compared in the `fnptr` mode by the ADT itself, when the field only
-    compares `Callable`-marked type variables of `U` in that mode. -/
+    compares `Call`-marked type variables of `U` in that mode. -/
 theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
     (hd : D.HasTypeDecl U U_d) (hnd : (U_d.typeVars.map TyVarBinder.name).Nodup)
     {βs : List (Option Lifetime)} {υs : List Value} (hlen : υs.length = U_d.typeVars.length)
-    {g : Value} (hg : ∀ b, Value.InFnVars D g b → b ∈ U_d.callableVars) {a : String}
+    {g : Value} (hg : ∀ b, Value.InFnVars D g b → b ∈ U_d.callVars) {a : String}
     (ha : Value.InFnVars D (g.substDecl U_d (βs.map LftVar.ofOpt) υs) a) :
     Value.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a := by
   have hcl : ∀ {g : Value} {b a : String}, Value.InFnVars D g b →
       ((∃ τ, U_d.tyArg υs b = some τ ∧ a ∈ τ.tyvars) ∨ (U_d.tyArg υs b = none ∧ a = b)) →
-      (∀ b, Value.InFnVars D g b → b ∈ U_d.callableVars) →
+      (∀ b, Value.InFnVars D g b → b ∈ U_d.callVars) →
       Value.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a :=
-    fun hb h hg => Value.InFnVars.adt_of_callable hd hnd hlen (hg _ hb) h
+    fun hb h hg => Value.InFnVars.adt_of_call hd hnd hlen (hg _ hb) h
   revert hg a
-  refine Value.induct (motive := fun g => (∀ b, Value.InFnVars D g b → b ∈ U_d.callableVars) →
+  refine Value.induct (motive := fun g => (∀ b, Value.InFnVars D g b → b ∈ U_d.callVars) →
       ∀ {a : String}, Value.InFnVars D (g.substDecl U_d (βs.map LftVar.ofOpt) υs) a →
       Value.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a)
     ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -560,9 +560,9 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
     | some υ =>
         rw [h] at ha
         obtain ⟨j, hj, rfl⟩ := TypeDecl.tyArg_some_getElem h
-        by_cases hc : U_d.callable[j]? = some true
-        · exact .adtCallable rfl hd hj hc ha.mem_tyvars
-        · exact .adtNotCallable rfl hd hj hc ha
+        by_cases hc : U_d.call[j]? = some true
+        · exact .adtCall rfl hd hj hc ha.mem_tyvars
+        · exact .adtNotCall rfl hd hj hc ha
   case tuple =>
     intro ws ih hg a ha
     simp only [Value.substDecl] at ha
@@ -687,7 +687,7 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
     intro V γs ws ih hg a ha
     simp only [Value.substDecl] at ha
     cases ha with
-    | adtCallable hv hV hj hc hmem =>
+    | adtCall hv hV hj hc hmem =>
         injection hv with hV' hγ hws
         subst hV' hws
         obtain ⟨γs', rfl⟩ : ∃ γs' : List (Option Lifetime), γs = γs'.map LftVar.ofOpt := by
@@ -701,8 +701,8 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
         simp only [List.length_map] at hj'
         simp only [List.getElem_map] at hmem
         obtain ⟨b, hb, h⟩ := Value.mem_tyvars_substDecl _ _ _ hmem
-        exact hcl (.adtCallable rfl hV hj' hc hb) h hg
-    | adtNotCallable hv hV hj hc h =>
+        exact hcl (.adtCall rfl hV hj' hc hb) h hg
+    | adtNotCall hv hV hj hc h =>
         injection hv with hV' hγ hws
         subst hV' hws
         obtain ⟨γs', rfl⟩ : ∃ γs' : List (Option Lifetime), γs = γs'.map LftVar.ofOpt := by
@@ -715,7 +715,7 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
         have hj' := hj
         simp only [List.length_map] at hj'
         simp only [List.getElem_map] at h
-        exact ih _ (List.getElem_mem hj') (fun b hb => hg b (.adtNotCallable rfl hV hj' hc hb)) h
+        exact ih _ (List.getElem_mem hj') (fun b hb => hg b (.adtNotCall rfl hV hj' hc hb)) h
     | _ => contradiction
   case cons =>
     intro V n τs ws _ ih hg a ha
@@ -781,9 +781,9 @@ structure WfDeclTy (D : DeclCtx) (p : Variance) (T_d : TypeDecl)
   noEmpty : f.noEmptyLifetime
   /-- every lifetime of the type is a binder of `T_d` (`TypeDecl.Consistent`) -/
   lftScoped : ∀ a ∈ f.allLifetimes, a ∈ T_d.boundLifetimes
-  /-- the type variables compared in the `fnptr` mode are `Callable`-marked
-      (`TypeDecl.WfCallable`) -/
-  fnv : ∀ a, Value.InFnVars D f a → a ∈ T_d.callableVars
+  /-- the type variables compared in the `fnptr` mode are `Call`-marked
+      (`TypeDecl.WfCall`) -/
+  fnv : ∀ a, Value.InFnVars D f a → a ∈ T_d.callVars
 
 /-- A binder of `T_d`, as a lifetime, is bound by `T_d`. -/
 theorem TypeDecl.freeLifetimes_binder {T_d : TypeDecl} {j : Nat} (hj : j < T_d.lifetimes.length) :
@@ -837,8 +837,8 @@ structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
       SharedSubtype D Δ Γ' (tyD T_d τs j hj) w →
       SharedSubtype D Δ Γ' (tyD T_d τs' j hj) w
-  /- the arguments at `Callable` type variables, compared in the `fnptr` mode -/
-  fn : ∀ j (hj : j < T_d.typeVars.length), T_d.callable[j]? = some true →
+  /- the arguments at `Call` type variables, compared in the `fnptr` mode -/
+  fn : ∀ j (hj : j < T_d.typeVars.length), T_d.call[j]? = some true →
     ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
       SubtypeMV D Δ Γ' .fnptr (T_d.typeVars[j]).variance (tyD T_d τs j hj) (tyD T_d τs' j hj)
 
@@ -914,7 +914,7 @@ theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj _ => by
       unfold TypeDecl.adtMode
-      by_cases hc : T_d.callable[j]? = some true
+      by_cases hc : T_d.call[j]? = some true
       · rw [if_pos hc]
         exact hdr.fn j hj hc hΓ
       · rw [if_neg hc]
@@ -1212,13 +1212,13 @@ theorem WfDeclTy.adt_inv {p} {T_d : TypeDecl} {U : String}
   rw [← hcs] at hv
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := hv.adt_inv hd
   simp only [List.length_map] at hlα hcl
-  have hfj : ∀ j (hj : j < gs.length) a, Value.InFnVars D gs[j] a → a ∈ T_d.callableVars := by
+  have hfj : ∀ j (hj : j < gs.length) a, Value.InFnVars D gs[j] a → a ∈ T_d.callVars := by
     intro j hj a ha
     apply h.fnv a
     rw [← hcs]
-    by_cases hc : U_d.callable[j]? = some true
-    · exact .adtCallable rfl hd hj hc ha.mem_tyvars
-    · exact .adtNotCallable rfl hd hj hc ha
+    by_cases hc : U_d.call[j]? = some true
+    · exact .adtCall rfl hd hj hc ha.mem_tyvars
+    · exact .adtNotCall rfl hd hj hc ha
   refine ⟨hlα, fun i hi => ?_, hlτ, fun j hj =>
     ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), hne.2 gs[j] (List.getElem_mem hj),
       h.scoped_sub (fun x hx => by
@@ -1652,9 +1652,9 @@ private theorem WfVariance.substDecl_comp {T_d U_d : TypeDecl} {p : Variance}
 /-- The declared field types of any constructor index are well-varianced. -/
 theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     WfVariance D .covariant U_d τ := by
-  refine (hD.1 U U_d hd).2.2.1 (U_d.ctor n) ?_ τ hτ
+  refine (hD.typeDecl hd).2.2.1 (U_d.ctor n) ?_ τ hτ
   simp only [TypeDecl.ctor] at hτ ⊢
   cases hn : U_d.constructors[n]? with
   | none => rw [hn] at hτ; simp at hτ
@@ -1664,12 +1664,12 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) :
     (U_d.lifetimes.map LftBinder.name).Nodup ∧
       (U_d.typeVars.map TyVarBinder.name).Nodup :=
-  ⟨(hD.1 U U_d hd).1.2.2.2.1, (hD.1 U U_d hd).1.2.2.2.2.1⟩
+  ⟨(hD.typeDecl hd).1.2.2.2.1, (hD.typeDecl hd).1.2.2.2.2.1⟩
 
 /-- The declared field types of any constructor index contain no empty lifetime. -/
 theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) : τ.noEmptyLifetime := by
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) : τ.noEmptyLifetime := by
   have hC : U_d.ctor n ∈ U_d.constructors := by
     simp only [TypeDecl.ctor] at hτ ⊢
     cases hn : U_d.constructors[n]? with
@@ -1684,8 +1684,8 @@ theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
     constructor index. -/
 theorem DeclCtx.WellFormed.ctor_fnVars (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
-    Value.fnVars D τ ⊆ U_d.callableVars :=
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
+    Value.fnVars D τ ⊆ U_d.callVars :=
   hD.fieldFnVars hd (by
     simp only [TypeDecl.ctor] at hτ ⊢
     cases hn : U_d.constructors[n]? with
@@ -1705,7 +1705,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
   obtain ⟨hlα, hcl, hlτ, hυ⟩ := WfVariance.adt_inv hd hadt.variance
   have hwadt := Value.WellFormed.adt_iff.mp hadt.wf
   have hυc : ∀ v ∈ υs, v.Closed := fun v hv => (hwadt.2.1 v hv).closed
-  have hk' : k < (U_d.ctor n).fields.length := by simpa [TypeDecl.fieldTypes] using hk
+  have hk' : k < (U_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes] using hk
   have hg := hD.ctor_wfVariance hd n (List.getElem_mem hk')
   have hne := hadt.noEmpty
   simp only [Value.noEmptyLifetime] at hne
@@ -1723,7 +1723,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
     have hsub : ∀ x ∈ (Value.adt U (βs.map LftVar.ofOpt) υs).allLifetimes,
         x ∈ T_d.boundLifetimes := hadt.lftScoped
     refine Value.not_mem_allLifetimes_substDecl (T_d := U_d) (αs := βs.map LftVar.ofOpt)
-      (τs := υs) (b := a) ((U_d.ctor n).fields[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes] using ha)
+      (τs := υs) (b := a) ((U_d.ctor n).types[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes] using ha)
     · intro α hα hmem
       exact hnot (hsub a (by
         simp only [Value.allLifetimes, Finset.mem_union]
@@ -1743,7 +1743,7 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {T_d : TypeDecl}
 /-- The lifetimes of the declared field types are binders of the declaration. -/
 theorem DeclCtx.WellFormed.ctor_lftScoped (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     ∀ a ∈ τ.allLifetimes, a ∈ U_d.boundLifetimes :=
   fun _ ha => ((hD.consistent hd).1 _ (by
     simp only [TypeDecl.ctor] at hτ ⊢
@@ -1755,7 +1755,7 @@ theorem DeclCtx.WellFormed.ctor_lftScoped (hD : D.WellFormed)
     declaration, at covariant polarity. -/
 theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     WfDeclTy D .covariant U_d τ :=
   ⟨hD.ctor_wfVariance hd n hτ, hD.ctor_wellFormed hd n hτ,
     hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hτ, hD.ctor_fnVars hd n hτ⟩
@@ -1820,7 +1820,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
         SharedSubtype D Δ Γ' τs[j] w → SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w)
-    (hfn : ∀ j (hj : j < τs.length), T_d.callable[j]? = some true →
+    (hfn : ∀ j (hj : j < τs.length), T_d.call[j]? = some true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SubstHdr D Δ Γ T_d αs αs' τs τs' := by

@@ -28,11 +28,11 @@ theorem FunDecl.sig_wellFormedLayout {D : DeclCtx} (hD : D.WellFormed) {f : Stri
     {τs : List Value} (hlτ : τs.length = f_d.typeVars.length)
     (hwτ : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) :
     (f_d.sig βs κs τs).WellFormedLayout D Δ := by
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   have hinst : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       (τ.substDecl f_d.binders (κs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -193,7 +193,7 @@ theorem FunDecl.sig_symbols_empty {D : DeclCtx} {f_d : FunDecl}
     (hwf : f_d.WellFormed D) {βs : List Lifetime} {αs : List (Option Lifetime)}
     {τs : List Value} (hτs : ∀ τ ∈ τs, τ.symbols = ∅) :
     (f_d.sig βs αs τs).symbols = ∅ := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hdecl, -⟩ := hwf
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hdecl, -⟩ := hwf
   simp only [FunDecl.sig, Value.symbols, Finset.union_eq_empty,
     Values.foldl_symbols_eq_empty, List.mem_map]
   refine ⟨⟨trivial, ?_⟩, ?_⟩
@@ -244,10 +244,10 @@ theorem FunDecl.sig_allValid {D : DeclCtx} (hD : D.WellFormed) {f : String}
     {τs : List Value} (hκ : ∀ κ ∈ κs, LftLiveOpt (Γ.addLives βs) κ)
     (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) (hτc : ∀ τ ∈ τs, τ.Closed) :
     (f_d.sig βs κs τs).AllValidLifetimes Γ := by
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   have hdeclc : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.Closed := by
     intro τ hτ
-    exact (hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    exact (hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -299,14 +299,14 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
       Value.EndLifetimes D (Γ.addLives βs) τs[j] (τs'[j]'(by omega))) :
     Value.EndLifetimes D Γ (f_d.sig βs κs τs)
       (f_d.sig βs (endLftArgs (Γ.addLives βs) κs) τs') := by
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   -- the annotations of the signature are well formed in `Δ_(f_d)`
   have hann : AnnOk D f_d.binders f_d.tyVarCtx Δ τs' := by
     refine ⟨le_of_eq hok.len', hwf', fun a ha => Or.inl ?_⟩
     simpa [FunDecl.tyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders] using ha
   have hdeclW : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.WellFormed D f_d.tyVarCtx := by
     intro τ hτ
-    exact hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    exact hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -314,7 +314,7 @@ theorem FunDecl.sig_endLifetimes {D : DeclCtx} (hD : D.WellFormed) {f : String}
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩

@@ -736,6 +736,12 @@ Freshness is checked against $Lambda$ and the source value.
       $$,
       $#jvcopy($#vfnptr($f$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$)$,
     ) $,
+    $ #nrule(
+      name: [Copy-Adt],
+      $forall i. quad #jvcopy($v_i$, $v'_i$)$,
+      $#jvcopy($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v'_i$)$)$)$,
+    ) $,
   ),
   caption: [LLBC copy rules],
 )
@@ -979,6 +985,49 @@ Operands are also rvalues. Rvalue evaluation may also give back #oabort.
         $#vcmp($dot.o_"cmp"$, $b : #tbool$, $b' : #tbool$)$, $Omega_2$)$,
     ) $,
     $ #nrule(
+      name: [Rv-IntNot],
+      $#jveval($Omega$, $o p$, $n : tau_"int"$, $Omega'$)$,
+      $#jveval($Omega$, $!o p$, $#vintnot($n : tau_"int"$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntNeg],
+      $#jveval($Omega$, $o p$, $n : tau_"int"$, $Omega'$) quad #psigned($tau_"int"$)$,
+      $#jveval($Omega$, $-o p$, $#vneg($n : tau_"int"$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Bit],
+      $#jveval($Omega$, $o p_0$, $n : tau_"int"$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $m : tau_"int"$, $Omega_2$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"bit" o p_1$,
+        $#vbit($dot.o_"bit"$, $n : tau_"int"$, $m : tau_"int"$)$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-BoolBit],
+      $#jveval($Omega$, $o p_0$, $b : #tbool$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $b' : #tbool$, $Omega_2$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"bit" o p_1$,
+        $#vbit($dot.o_"bit"$, $b : #tbool$, $b' : #tbool$)$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BinOp-Shift],
+      $#jveval($Omega$, $o p_0$, $n : tau_"int"$, $Omega_1$)
+        quad #jveval($Omega_1$, $o p_1$, $m : tau'_"int"$, $Omega_2$)$,
+      $#jveval($Omega$, $o p_0 dot.o_"shift" o p_1$,
+        $#vshift($dot.o_"shift"$, $n : tau_"int"$, $m : tau'_"int"$)$, $Omega_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-IntCast],
+      $#jveval($Omega$, $o p$, $n : tau'_"int"$, $Omega'$)$,
+      $#jveval($Omega$, $#ecast($o p$, $tau_"int"$)$,
+        $#vcast($tau_"int"$, $n : tau'_"int"$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BoolCast],
+      $#jveval($Omega$, $o p$, $b : #tbool$, $Omega'$)$,
+      $#jveval($Omega$, $#ecast($o p$, $tau_"int"$)$,
+        $#vcast($tau_"int"$, $b : #tbool$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
       name: [Rv-New],
       $#jveval($Omega$, $o p$, $v$, $Omega'$)$,
       $id_"box" in.not #boxesOf($Omega'$) union #boxesOf($v$)$,
@@ -989,7 +1038,8 @@ Operands are also rvalues. Rvalue evaluation may also give back #oabort.
 )
 
 Here $b : #tbool$, $b' : #tbool$ are boolean literals, $n : tau_"int"$, $m : tau_"int"$
-are integer literals, and #raw("arith"), #raw("arith_abort") and #raw("cmp") are defined as in PL.
+are integer literals, and #raw("arith"), #raw("arith_abort"), #raw("cmp"), #raw("bit"),
+#raw("not"), #raw("neg"), #raw("shift") and #raw("cast") are defined as in PL.
 
 = Reorganization
 

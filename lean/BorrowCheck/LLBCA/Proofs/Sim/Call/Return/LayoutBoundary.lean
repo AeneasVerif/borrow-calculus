@@ -7,11 +7,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- The source outcome of an actual outcome whose source outcomes are not unit outcomes;
+    it is not pending, hence layout equivalent. -/
 theorem SourceOutcomeWithSymbols.preimage
-    {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
     {σ : BC.Subst} {ν ρ : SymbolId → SymbolId} {F K : Finset SymbolId}
     {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
-    (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out (.state r Ξ' Ω')) :
+    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out (.state r Ξ' Ω'))
+    (hr : ∀ Ξ Ω, BC.Outcome.state r Ξ Ω ∈ Out → r ≠ .unit) :
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧
       BC.Env.LayoutEquivalent D Ω' (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
@@ -20,9 +23,10 @@ theorem SourceOutcomeWithSymbols.preimage
   obtain ⟨o, ho, he, hw⟩ := h
   cases o with
   | state r' Ξ Ω =>
-      obtain ⟨hr, hΞ, hΩ⟩ := he
+      obtain ⟨hr', hΞ, hΩ⟩ := he
       subst r'
-      exact ⟨Ξ, Ω, ho, hΞ, hΩ, hw r Ξ Ω rfl⟩
+      exact ⟨Ξ, Ω, ho, hΞ, hΩ.resolve_right fun hp => hr Ξ Ω ho hp.1,
+        hw r Ξ Ω rfl⟩
 
 theorem layout_lookupVar {D : BC.DeclCtx} {Ω Ω' : BC.Env}
     (h : BC.Env.LayoutEquivalent D Ω Ω') {x : String} {τ' : BC.Value}

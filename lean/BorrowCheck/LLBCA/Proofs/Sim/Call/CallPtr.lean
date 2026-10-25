@@ -135,6 +135,7 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | literalValue _ hv' => subst hv'; simp
   | shrBorrow _ hv' => subst hv'; simp
   | tuple _ hv' => subst hv'; simp
+  | adt _ hv' _ _ _ => subst hv'; simp
   | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
   | ifThenElseSkip _ _ ih => exact ih
@@ -318,7 +319,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   obtain ⟨f_d, hdecl, hlenτ, n₀, C₀, τs_fn, τ₀', hτ0, ⟨βs, κs, hβfr, hκlen, hpin0, -⟩,
     hwτfn, hwτs, hsym, hvτs, hmove, -, hstar, hpin1, hwτ0, -⟩ := hwfv
   simp only [Bool.false_eq_true, ↓reduceIte] at hvτs hstar
-  have hwf := hD.2 f f_d hdecl
+  have hwf := hD.funDecl hdecl
   -- validity of the BC environments, in `Γ`
   have hvalid0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=
     hstart ▸ Env.SimInvariant.image_allValid hi ν
@@ -402,7 +403,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     refine .call (f_d := f_d) (m := m) (τ_out := τ_outγ) (τ_dest := τ_dest)
       (π_dest := π_dest) (Ω' := Ω''_bc) (Ωs := fun k => Ωs (k + 1)) (υs := υs)
       rfl hdecl hlγlen (by simp only [hτs_i, List.length_map]; exact hlenτ) hmops
-      (hmτs.trans hinlen.symm) hlγlive ?_ ?_ hcons ?_ ?_ hstart₁.symm
+      (hmτs.trans hinlen.symm) hlγlive ?_ ?_ hcons ?_ ?_ ?_ hstart₁.symm
       (fun k hk op_k hget =>
         (BC.EvalOp.freshBelow (γ := γ) (hops k hk op_k hget) (hvalid k (by omega))).1)
       ?_ rfl (BC.EnvAccess.freshBelow (Or.inl rfl) hacc (hvalid m le_rfl))
@@ -426,9 +427,17 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       obtain ⟨γ'', hγ''⟩ := BC.Lifetime.exists_fresh (Γ.freshBelow γ).lifetimes
       have hfr'' : (Γ.freshBelow γ).fresh γ'' := BC.LftCtx.fresh_iff.mpr (fun hl =>
         hγ'' (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)))
-      obtain ⟨βs', τ'_j, -, hτ'eq, -, hmv, -⟩ := hstar γ'' hfr'' j τ₀ h₀
+      obtain ⟨βs', τ'_j, -, hτ'eq, -, hmv, -, -⟩ := hstar γ'' hfr'' j τ₀ h₀
       subst hτ'eq
       exact isMoveable_replaceDead_transfer (hmv hmc)
+    · intro j τ_j hget hcc
+      obtain ⟨τ₀, h₀, rfl⟩ := hτs_iget j τ_j hget
+      obtain ⟨γ'', hγ''⟩ := BC.Lifetime.exists_fresh (Γ.freshBelow γ).lifetimes
+      have hfr'' : (Γ.freshBelow γ).fresh γ'' := BC.LftCtx.fresh_iff.mpr (fun hl =>
+        hγ'' (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)))
+      obtain ⟨βs', τ'_j, -, hτ'eq, -, -, hcp, -⟩ := hstar γ'' hfr'' j τ₀ h₀
+      subst hτ'eq
+      exact copyable_replaceDead_transfer (hcp hcc)
     · intro j τ_j hget hfc
       obtain ⟨τ₀, h₀, rfl⟩ := hτs_iget j τ_j hget
       obtain ⟨γ'', hγ''⟩ := BC.Lifetime.exists_fresh
@@ -436,7 +445,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       simp only [Finset.mem_union, not_or] at hγ''
       have hfr'' : (Γ.freshBelow γ).fresh γ'' := BC.LftCtx.fresh_iff.mpr (fun hl =>
         hγ''.1 (by simp only [BC.LftCtx.lifetimes, Finset.mem_union]; exact Or.inl (Or.inl hl)))
-      obtain ⟨βs', τ'_j, hβ', hτ'eq, -, -, hforg⟩ := hstar γ'' hfr'' j τ₀ h₀
+      obtain ⟨βs', τ'_j, hβ', hτ'eq, -, -, -, hforg⟩ := hstar γ'' hfr'' j τ₀ h₀
       subst hτ'eq
       obtain ⟨γ₂, hγ₂⟩ := BC.Lifetime.exists_fresh
         ((Γ.freshBelow γ).lifetimes ∪ (BC.Value.fnPtr n₀ C₀ τs_fn τ₀').allLifetimes ∪

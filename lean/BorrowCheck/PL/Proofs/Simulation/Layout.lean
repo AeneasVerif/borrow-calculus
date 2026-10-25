@@ -29,7 +29,7 @@ def children : LLBC.Value → List LLBC.Value
     types at some lifetime arguments of the declared arity. -/
 def localLayout (D : BC.DeclCtx) : LLBC.Value → Prop
   | .adt T c τs vs =>
-      ∃ T_d, D.types T = some T_d ∧
+      ∃ T_d, D.types.find? (·.name = T) = some T_d ∧
         τs.length = T_d.typeVars.length ∧ c < T_d.constructors.length ∧
         ∃ αs : List (Option BC.Lifetime), αs.length = T_d.lifetimes.length ∧
           let υs := T_d.fieldTypes c αs τs

@@ -184,7 +184,7 @@ private theorem operandWithSymbols_identity (op : BC.Operand) :
 private theorem rvalueWithSymbols_identity (rv : BC.Rvalue) :
     rvalueWithSymbols id rv = rv := by
   cases rv with
-  | op op | new op | unOp op a | binOp op a b | fnPtr op =>
+  | op op | new op | unOp op a | cast a τ | binOp op a b | fnPtr op =>
       simp only [rvalueWithSymbols, operandWithSymbols_identity]
   | mutBorrow | shrBorrow | resBorrow => rfl
 
@@ -386,7 +386,7 @@ theorem call_frozen_induction_step
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
       cases hbc with
       | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hconstraints
-          hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
+          hmove hcopy hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
           injection he with hp hf' hα ht' hop
           subst hp
           subst hf'
@@ -400,7 +400,7 @@ theorem call_frozen_induction_step
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
             arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
               hty hstart hsteps hi hv
-          have hwf := hD.2 f f_d hdecl
+          have hwf := hD.funDecl hdecl
           have hlenτraw : τs.length = f_d.typeVars.length := by
             simpa only [List.length_map] using hlenτ
           have hwargsRaw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC := by
@@ -423,12 +423,12 @@ theorem call_frozen_induction_step
             intro k hk x τ hget
             have hmem : (x, τ) ∈ f_d.inputs := List.mem_of_getElem? hget
             have hwτ : τ.WellFormed D f_d.tyVarCtx := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
+              obtain ⟨_, _, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
               apply hwdecl
               exact List.mem_append_left _ (List.mem_map.mpr
                 ⟨(x, τ), List.mem_append_left _ hmem, rfl⟩)
             have hsτ : τ.symbols = ∅ := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
               exact hsymbols _ (List.mem_append_left _
                 (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
             apply input_hasType_subst hwf hσlft hσty hget
@@ -450,6 +450,12 @@ theorem call_frozen_induction_step
             intro j τ hget hclause
             apply (BC.Value.isMoveable_substSymbols τ ν).mp
             exact hmove j _ (by rw [List.getElem?_map, hget]; rfl) hclause
+          have hcopyRaw : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true →
+              BC.Copyable D Δ.toBC τ := by
+            intro j τ hget hclause
+            have h := hcopy j _ (by rw [List.getElem?_map, hget]; rfl) hclause
+            rwa [BC.Value.substSymbols_eq_self_of_symbols _
+              (hτsym τ (List.mem_of_getElem? hget))] at h
           have hforgetRaw : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
               BC.Forgettable D Δ.toBC Γ ∅ false τ := by
             intro j τ hget hclause
@@ -488,7 +494,8 @@ theorem call_frozen_induction_step
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfresh hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hforgetRaw hΓ₀
+            hfresh hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hcopyRaw hforgetRaw
+            hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -550,13 +557,16 @@ theorem call_frozen_induction_step
               have hi_b := hsim_b.1
               obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
               obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
-                SourceOutcomeWithSymbols.preimage hsource_b
+                SourceOutcomeWithSymbols.preimage hsource_b fun Ξ Ω hm hu => by
+                  obtain ⟨_, _, he, -⟩ := hbodyOut _ hm
+                  subst hu
+                  cases he
               obtain ⟨Ξ, Ω', he, hbottoms, houtput, hle⟩ := hbodyOut _ hmem_b
               cases he
               obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
               have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
               have houtputSymbols : f_d.output.symbols = ∅ := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
                 exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
               have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
                 calc
@@ -564,7 +574,7 @@ theorem call_frozen_induction_step
                     BC.Value.substSymbols_congr _ (by simp [houtputSymbols])
                   _ = f_d.output := BC.Value.substSymbols_id _
               have hwout_s : f_d.output.WellFormed D f_d.tyVarCtx := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
+                obtain ⟨_, _, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
                 exact hwty _ (List.mem_append_right _ (List.mem_singleton_self _))
               have hsub_ρ := hsub_s.substSymbols_of_compatRec hD
                 (fun hw hl => hw.compat_substSymbols hl ρ) hwτ_s.toL hwτ_s.1
@@ -646,7 +656,7 @@ theorem call_frozen_induction_step
                     (fun τ hτ => (hwargsRaw τ hτ).closed)
                     (List.mem_append_right _ (List.mem_singleton_self _)))
               have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
+                obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
                 exact callee_moveable_subst hσty hmoveRaw hmove_s
               have hvalid_desired := (hrawLayout.allValidLifetimes Γ_b).mp hvalid_out
               have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out

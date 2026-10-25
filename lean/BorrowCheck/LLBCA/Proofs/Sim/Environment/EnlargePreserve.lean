@@ -623,10 +623,10 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨u, rfl, hu⟩ := Value.eq_var_of_eraseCyclicSets he
         have hcs : sizeOf c < n := by simp only [Value.var.sizeOf_spec] at hsize; omega
-        obtain ⟨τ, hτ, hwfc, hty, hfr, hbc, hforget⟩ := hwf
+        obtain ⟨τ, hτ, hwfc, hty, hfr, hbc, hforget, hcopy⟩ := hwf
         exact ⟨τ, hτ, ih hcs hwfc hu.symm (hh.child (e := .var) rfl rfl (fun _ => rfl)),
           hty.of_eraseCyclicSets hu.symm, hfr.of_eraseCyclicSets hu.symm, hbc,
-          fun hf => (hforget hf).of_eraseCyclicSets hu.symm⟩
+          fun hf => (hforget hf).of_eraseCyclicSets hu.symm, hcopy⟩
     | tuple vs =>
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨us, rfl, hus⟩ := Value.eq_tuple_of_eraseCyclicSets he

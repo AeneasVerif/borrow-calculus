@@ -390,7 +390,7 @@ private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl} :
     invariant. -/
 theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     τ.ArityOk D := by
   have hmemC : U_d.ctor n ∈ U_d.constructors := by
     simp only [TypeDecl.ctor] at hτ ⊢
@@ -398,14 +398,15 @@ theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hτ; simp at hτ
     | some C => simpa using List.mem_of_getElem? hn
   obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hτ
-  exact Value.WellFormed.arityOk ((hD.1 U U_d hd).2.1 (U_d.ctor n) hmemC k hk)
+  rw [Constructor.getElem_types]
+  exact Value.WellFormed.arityOk ((hD.typeDecl hd).2.1 (U_d.ctor n) hmemC k _)
 
 /-- Every declared field type of every constructor is well formed at the
-    declaration's own binders, with the `Callable` constraints of its
+    declaration's own binders, with the `Call` constraints of its
     callability clause (`Δ(T_d)`). -/
 theorem DeclCtx.WellFormed.ctor_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     τ.WellFormed D U_d.tyVarCtx := by
   have hmemC : U_d.ctor n ∈ U_d.constructors := by
     simp only [TypeDecl.ctor] at hτ ⊢
@@ -413,12 +414,13 @@ theorem DeclCtx.WellFormed.ctor_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hτ; simp at hτ
     | some C => simpa using List.mem_of_getElem? hn
   obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hτ
-  exact (hD.1 U U_d hd).2.1 (U_d.ctor n) hmemC k hk
+  rw [Constructor.getElem_types]
+  exact (hD.typeDecl hd).2.1 (U_d.ctor n) hmemC k _
 
 theorem DeclCtx.WellFormed.wellFormedCtors {D : DeclCtx} (h : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) :
     T_d.WellFormedCtors D :=
-  (h.1 T T_d hd).2.1
+  (h.typeDecl hd).2.1
 
 /-- The instantiated field types of a constructor satisfy the arity
     invariant. -/
@@ -1405,9 +1407,9 @@ theorem Value.substTy_substDecl {U_d T_d : TypeDecl} {τs : List Value}
 
 private theorem DeclCtx.WellFormed.ctor_typeVars' {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     τ.typeVars ⊆ U_d.boundTypeVars := by
-  refine ((hD.1 U U_d hd).1.1 (U_d.ctor n) ?_ τ hτ).2
+  refine ((hD.typeDecl hd).1.1 (U_d.ctor n) ?_ τ hτ).2
   simp only [TypeDecl.ctor] at hτ ⊢
   cases hn : U_d.constructors[n]? with
   | none => rw [hn] at hτ; simp at hτ
@@ -1807,7 +1809,7 @@ theorem Value.WellFormedLayout.toBound {D : DeclCtx} {T_d : TypeDecl} {τ : Valu
     the bare binders of the declaration. -/
 theorem DeclCtx.WellFormed.ctor_wellFormedLayout {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ (U_d.ctor n).types) :
     τ.WellFormedLayout D U_d.boundTyVarCtx :=
   Value.WellFormedLayout.names_mono (Δ := U_d.tyVarCtx) (Δ' := U_d.boundTyVarCtx)
     (fun _ h => h) τ (hD.ctor_wellFormed hd n hτ).toLayout
@@ -2265,10 +2267,10 @@ theorem Value.eraseFree_substDecl {T_d : TypeDecl} {τs : List Value}
 private theorem TypeDecl.fieldTypes_getElem' {T_d : TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List Value} {k : Nat}
     (hk : k < (T_d.fieldTypes n αs τs).length) :
-    ∃ hk' : k < (T_d.ctor n).fields.length,
+    ∃ hk' : k < (T_d.ctor n).types.length,
       (T_d.fieldTypes n αs τs)[k] =
-        (T_d.ctor n).fields[k].substDecl T_d (αs.map LftVar.ofOpt) τs := by
-  have hk' : k < (T_d.ctor n).fields.length := by simpa [TypeDecl.fieldTypes] using hk
+        (T_d.ctor n).types[k].substDecl T_d (αs.map LftVar.ofOpt) τs := by
+  have hk' : k < (T_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes] using hk
   exact ⟨hk', by simp [TypeDecl.fieldTypes]⟩
 
 /-- **Well-formed layouts only depend on the lifetime erasure**, among values with
@@ -2460,7 +2462,7 @@ theorem Value.WellFormedLayout.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {�
             obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
             exact LftVar.LC_ofOpt [] a
           refine Value.WellFormedLayout.cons_iff.mpr ⟨hτs', ⟨T_d, hd, by omega, hn, ?_, ?_⟩, hυs'⟩
-          · simpa [TypeDecl.fieldTypes] using (show (T_d.ctor n').fields.length = υs'.length by
+          · simpa [TypeDecl.fieldTypes] using (show (T_d.ctor n').types.length = υs'.length by
               simp only [TypeDecl.fieldTypes, List.length_map] at hlenF; omega)
           · intro k hk hk'
             obtain ⟨hkf, hF'⟩ := TypeDecl.fieldTypes_getElem' hk
@@ -2470,10 +2472,10 @@ theorem Value.WellFormedLayout.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {�
             have hP := Value.WellFormedLayout.substTy hD (T_d := T_d) hlenτ hτs _
               (hD.ctor_wellFormedLayout hd n' (List.getElem_mem hkf))
             have heF : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs)[k]).eraseFree =
-                ((T_d.ctor n').fields[k].substTy T_d τs).eraseFree := by
+                ((T_d.ctor n').types[k].substTy T_d τs).eraseFree := by
               rw [hF]; exact Value.eraseFree_substDecl hcl _ _ hempty
             have heF' : ((T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs')[k]).eraseFree =
-                ((T_d.ctor n').fields[k].substTy T_d τs).eraseFree := by
+                ((T_d.ctor n').types[k].substTy T_d τs).eraseFree := by
               rw [hF', Value.eraseFree_substDecl hcl' _ _ hempty, Value.eraseFree_substTy,
                 Value.eraseFree_substTy, hτ']
             exact (hP.compat_of_eraseFree heF').symm.trans ((hP.compat_of_eraseFree heF).trans
@@ -2900,7 +2902,7 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
   have heq₁ := hd.unique hd₁
   subst T_d₀
   subst T_d₁
-  have hk₀ : k < (T_d.ctor n).fields.length := by
+  have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [TypeDecl.fieldTypes] using hk
   have hmemC : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hk₀ ⊢
@@ -2915,7 +2917,7 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       fun v hv => (hargs' v hv).closed⟩ hfield
 
 private theorem TypeDecl.ctor_mem_of_lt {T_d : TypeDecl} {n k : Nat}
-    (hk : k < (T_d.ctor n).fields.length) : T_d.ctor n ∈ T_d.constructors := by
+    (hk : k < (T_d.ctor n).types.length) : T_d.ctor n ∈ T_d.constructors := by
   simp only [TypeDecl.ctor] at hk ⊢
   cases hn : T_d.constructors[n]? with
   | none => rw [hn] at hk; simp at hk
@@ -2951,7 +2953,7 @@ theorem TypeDecl.fieldTypes_compatRec {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
     (hk' : k < (T_d.fieldTypes n αs' τs').length) :
     Compat D (T_d.fieldTypes n αs τs)[k]
       (T_d.fieldTypes n αs' τs')[k] := by
-  have hk₀ : k < (T_d.ctor n).fields.length := by
+  have hk₀ : k < (T_d.ctor n).types.length := by
     simpa [TypeDecl.fieldTypes] using hk
   have hcf := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs) hc _ (List.getElem_mem hk)
   have hcf' := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs') hc' _ (List.getElem_mem hk')
@@ -3649,14 +3651,14 @@ theorem Compat.closed_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
         have hτs : ∀ i (hi : i < τs.length), τs[i].ClosedIn [] := fun i hi =>
           (ihτ i hi).mpr (hτs' i (by omega))
         refine ⟨hτs, fun k hk => (ihυ k hk).mpr ?_⟩
-        have hk' : k < (T_d.ctor n).fields.length := by
+        have hk' : k < (T_d.ctor n).types.length := by
           have hkf : k < τf.length := by omega
           subst hf
           simpa [TypeDecl.fieldTypes] using hkf
         subst hf
         simp only [TypeDecl.fieldTypes, List.getElem_map]
         exact Value.LC_substDecl _ [] _ _
-          ((hD.wellFormedCtors hd) _ (TypeDecl.ctor_mem' hn) k hk').closed
+          ((hD.wellFormedCtors hd).types (TypeDecl.ctor_mem' hn) k hk').closed
           (fun α hα => by
             obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
             exact LftVar.LC_ofOpt [] a)

@@ -84,7 +84,7 @@ def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (`doc/BC/06-subtyping.typ`). The shared mode compares the types seen through a
     shared borrow and admits the additional rules Subtype-Shared-*. The `fnptr`
     mode compares the types inside function pointers and the ADT arguments at
-    `Callable` parameters: it forbids the rules that read deadness or
+    `Call` parameters: it forbids the rules that read deadness or
     forgettability. -/
 inductive SubtypeMode where
   /-- `regular` -/
@@ -108,7 +108,7 @@ def SubtypeMode.share (m : SubtypeMode) : SubtypeMode :=
     (`doc/BC/06-subtyping.typ`). -/
 @[typst "padtmode" [true, true, true] false]
 def TypeDecl.adtMode (T_d : TypeDecl) (j : Nat) (m : SubtypeMode) : SubtypeMode :=
-  if T_d.callable[j]? = some true then .fnptr else m
+  if T_d.call[j]? = some true then .fnptr else m
 
 /-! Subtyping `𝒟, Δ, Γ, Α, m ⊢ τ ≤ τ'` (`SubtypeM`), its variance-indexed version
 `subtype(𝒟, Δ, Γ, m, variance, τ, τ')` (`SubtypeMV`, used by Subtype-Adt) and

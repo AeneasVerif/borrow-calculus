@@ -392,13 +392,13 @@ theorem BCValueAllFrozenDeep.fieldTypes
     ∀ υ ∈ T_d.fieldTypes c αs τs, BCValueAllFrozenDeep Γ υ := by
   simp only [BCValueAllFrozenDeep] at hf
   intro υ hυ
-  change υ ∈ (T_d.ctor c).fields.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
+  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
   obtain ⟨ρ, hρ, rfl⟩ := List.mem_map.mp hυ
   have hbound := ((hD.consistent hT).1 _ (BC.TypeDecl.ctor_mem hc) _ hρ).1
   have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
   have hcl : ρ.Closed := by
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hρ
-    exact ((hD.wellFormedCtors hT) _ (BC.TypeDecl.ctor_mem hc) i hi).closed
+    exact ((hD.wellFormedCtors hT).types (BC.TypeDecl.ctor_mem hc) i hi).closed
   exact BCValueAllFrozenDeep.substDecl hnone hcl
     (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hα))) hf.2
 
@@ -419,13 +419,13 @@ theorem BCValueAllFrozenDeep.constructor
   have heq := hT.unique hT'
   subst T_d'
   intro υ hυ
-  change υ ∈ (T_d.ctor c).fields.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
+  change υ ∈ (T_d.ctor c).types.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) at hυ
   obtain ⟨ρ, hρ, rfl⟩ := List.mem_map.mp hυ
   have hbound := ((hD.consistent hT).1 _ (BC.TypeDecl.ctor_mem hc) _ hρ).1
   have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
   have hcl : ρ.Closed := by
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hρ
-    exact ((hD.wellFormedCtors hT) _ (BC.TypeDecl.ctor_mem hc) i hi).closed
+    exact ((hD.wellFormedCtors hT).types (BC.TypeDecl.ctor_mem hc) i hi).closed
   exact BCValueAllFrozenDeep.substDecl hnone hcl
     (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hα))) hf.2
 

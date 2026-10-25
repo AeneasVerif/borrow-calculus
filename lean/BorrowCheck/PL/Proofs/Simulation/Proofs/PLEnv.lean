@@ -25,6 +25,13 @@ theorem EvalRv.env_eq {S S' : State} {rv : BC.Rvalue} {v : Value}
   | binOpArith _ _ _ _ _ hS => rw [hS]
   | binOpCmp _ _ _ _ hS => rw [hS]
   | binOpBoolCmp _ _ _ _ hS => rw [hS]
+  | intNot _ _ _ hS => rw [hS]
+  | intNeg _ _ _ _ hS => rw [hS]
+  | binOpBit _ _ _ _ hS => rw [hS]
+  | binOpBoolBit _ _ _ _ hS => rw [hS]
+  | binOpShift _ _ _ _ hS => rw [hS]
+  | intCast _ _ _ hS => rw [hS]
+  | boolCast _ _ _ hS => rw [hS]
   | fnPtr _ _ _ _ _ hS => rw [hS]
 
 theorem AllocFrame.env {S S' : State} {vars : List (String × Value)}

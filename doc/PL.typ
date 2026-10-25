@@ -333,14 +333,41 @@ They may allocate blocks, so their judgement updates the state.
         quad #evalop($S$, $o p_1$, $b' : #tbool$)$,
       $#eval($S$, $o p_0 dot.o_"cmp" o p_1$,
         $#vcmp($dot.o_"cmp"$, $b : #tbool$, $b' : #tbool$)$, $S$)$) $,
+    $ #nrule(name: [Rv-IntNot],
+      $#evalop($S$, $o p$, $n : tau_"int"$)$,
+      $#eval($S$, $!o p$, $#vintnot($n : tau_"int"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-IntNeg],
+      $#evalop($S$, $o p$, $n : tau_"int"$) quad #psigned($tau_"int"$)$,
+      $#eval($S$, $-o p$, $#vneg($n : tau_"int"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BinOp-Bit],
+      $#evalop($S$, $o p_0$, $n : tau_"int"$)
+        quad #evalop($S$, $o p_1$, $m : tau_"int"$)$,
+      $#eval($S$, $o p_0 dot.o_"bit" o p_1$,
+        $#vbit($dot.o_"bit"$, $n : tau_"int"$, $m : tau_"int"$)$, $S$)$) $,
+    grid.cell(x: 0, colspan: 2, $ #nrule(name: [Rv-BinOp-BoolBit],
+      $#evalop($S$, $o p_0$, $b : #tbool$)
+        quad #evalop($S$, $o p_1$, $b' : #tbool$)$,
+      $#eval($S$, $o p_0 dot.o_"bit" o p_1$,
+        $#vbit($dot.o_"bit"$, $b : #tbool$, $b' : #tbool$)$, $S$)$) $),
+    grid.cell(x: 0, colspan: 2, $ #nrule(name: [Rv-BinOp-Shift],
+      $#evalop($S$, $o p_0$, $n : tau_"int"$)
+        quad #evalop($S$, $o p_1$, $m : tau'_"int"$)$,
+      $#eval($S$, $o p_0 dot.o_"shift" o p_1$,
+        $#vshift($dot.o_"shift"$, $n : tau_"int"$, $m : tau'_"int"$)$, $S$)$) $),
+    $ #nrule(name: [Rv-IntCast],
+      $#evalop($S$, $o p$, $n : tau'_"int"$)$,
+      $#eval($S$, $#ecast($o p$, $tau_"int"$)$, $#vcast($tau_"int"$, $n : tau'_"int"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-BoolCast],
+      $#evalop($S$, $o p$, $b : #tbool$)$,
+      $#eval($S$, $#ecast($o p$, $tau_"int"$)$, $#vcast($tau_"int"$, $b : #tbool$)$, $S$)$) $,
   ),
   caption: [Rvalue evaluation rules],
 )
 
-The operations #raw("arith") and #raw("cmp") are defined the obvious way: addition,
-subtraction and multiplication wrap (modulo $2^(#pwidth($tau_"int"$))$), division truncates
-toward zero, the remainder has the sign of the dividend, comparisons read signed integers in
-two's complement, and $#kw("false") < #kw("true")$. Division and remainder abort when the
+The operations #raw("arith"), #raw("cmp") and #raw("bit") are defined the obvious way: addition,
+subtraction and multiplication wrap, division truncates
+toward zero, the remainder has the sign of the dividend,
+$#kw("false") < #kw("true")$, etc. Division and remainder abort when the
 divisor is 0, or when a signed division overflows ($-2^(#pwidth($tau_"int"$) - 1) slash -1$):
 $
   & #varithabort($dot.o_"arith"$, $n : tau_"int"$, $m : tau_"int"$) := \
@@ -348,7 +375,13 @@ $
       (m = 0 or (#psigned($tau_"int"$) and n = 2^(#pwidth($tau_"int"$) - 1)
         and m = 2^(#pwidth($tau_"int"$)) - 1))
 $
-where the bit vectors $n$, $m$ are read as natural numbers.
+where the bit vectors $n$, $m$ are read as natural numbers. The other operations never
+abort: we leverage the fact that in Rust, outside a few operations like division,
+the MIR uses explicit assertions (that trigger panics) to check, for instance, that addition
+doesn't overflow.
+As a result, in our semantics: negation wraps, a shift by $m$ shifts by $m mod #pwidth($tau_"int"$)$ ($>>$ is
+arithmetic on signed integers), and a cast keeps the integer modulo
+$2^(#pwidth($tau_"int"$))$, with $#kw("false") |-> 0$ and $#kw("true") |-> 1$.
 
 = Statements and blocks
 

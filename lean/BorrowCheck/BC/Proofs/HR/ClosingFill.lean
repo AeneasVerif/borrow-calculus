@@ -589,14 +589,14 @@ theorem Value.sanitizeW_substDecl (T_d : TypeDecl) (f : Value) :
 /-- The fields of a well-formed declaration are locally closed. -/
 private theorem TypeDecl.ctor_fields_LC' {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat)
-    {f : Value} (hf : f ∈ (T_d.ctor n).fields) : f.ClosedIn [] := by
+    {f : Value} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
-  exact ((hD.1 T T_d hd).2.1 _ hctor i hi).closed
+  exact ((hD.typeDecl hd).2.1.types hctor i hi).closed
 
 /-- The field types of a declared constructor commute with sanitizing. -/
 theorem TypeDecl.sanitizeW_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}

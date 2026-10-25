@@ -24,7 +24,7 @@ $
 where:
 $
   tau_"lit" ::= #tbool | tau_"int" | l i t \
-  tau_"int" ::= #tu8 | #tu16 | #tu32 | #tu64 | #tu128 | #ti8 | #ti16 | #ti32 | #ti64 | #ti128 \
+  tau_"int" ::= #tu8 | #tu16 | #tu32 | #tu64 | #tu128 | #tusize | #ti8 | #ti16 | #ti32 | #ti64 | #ti128 | #tisize \
   l i t ::= #ktrue | #kfalse | n : tau_"int" quad (n in #bitvec($#pwidth($tau_"int"$)$)) \
   alpha, beta ::= "free lifetimes" | #lbound($d$, $i$) "bound lifetime variables" \
   alpha^?, beta^? ::= alpha | emptyset "optional lifetime variables" \
@@ -38,11 +38,13 @@ $
   & #pwidth($#tu32$) = #pwidth($#ti32$) = 32 \
   & #pwidth($#tu64$) = #pwidth($#ti64$) = 64 \
   & #pwidth($#tu128$) = #pwidth($#ti128$) = 128 \
+  & #pwidth($#tusize$) = #pwidth($#tisize$) = w \
   & #psigned($#tu8$) = #psigned($#tu16$) = #psigned($#tu32$) = #psigned($#tu64$)
-    = #psigned($#tu128$) = bot \
+    = #psigned($#tu128$) = #psigned($#tusize$) = bot \
   & #psigned($#ti8$) = #psigned($#ti16$) = #psigned($#ti32$) = #psigned($#ti64$)
-    = #psigned($#ti128$) = top
+    = #psigned($#ti128$) = #psigned($#tisize$) = top
 $
+where $w in {32, 64}$ is the word size of the target platform.
 
 #info[
 ⚠ *Convention:* function pointers can locally bind lifetimes, meaning we need
@@ -156,15 +158,18 @@ $
     & o p && "operand" \
     & #embrw($p$) | #ebrw($p$) && "mutable, immutable (shared) borrow" \
     & #tpbrw($p$) && "reserved (two-phase) borrow" \
-    & !o p | o p dot.o o p && "operators" \
+    & !o p | -o p | o p dot.o o p && "operators" \
+    & #ecast($o p$, $tau_"int"$) && "cast" \
     & #enew($o p$) && "new" \
     & #efnptr($f$, $n$, $#ov($alpha$)$, $#ov($tau$)$) && "function pointer creation" \
 $
 where:
 $
-  dot.o &::= dot.o_"arith" | dot.o_"cmp" & quad "binary operators" \
+  dot.o &::= dot.o_"arith" | dot.o_"cmp" | dot.o_"bit" | dot.o_"shift" & quad "binary operators" \
   dot.o_"arith" &::= #badd | #bsub | #bmul | #bdiv | #brem \
-  dot.o_"cmp" &::= med #blt | #ble | #bgt | #bge | #beq | #bne
+  dot.o_"cmp" &::= med #blt | #ble | #bgt | #bge | #beq | #bne \
+  dot.o_"bit" &::= med #band | #bor | #bxor \
+  dot.o_"shift" &::= med #bshl | #bshr
 $
 
 *Statements:*
@@ -208,7 +213,7 @@ $
       thin #kw("where") thin ...
     && "function declaration" \
     & #kw("type") Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r
-      = C_0 (#ov($tau$)) | ... | C_m (#ov($tau$)) thin #kw("where") thin ...
+      = C^?_0 (#ov($x^? : tau$)) | ... | C^?_m (#ov($x^? : tau$)) thin #kw("where") thin ...
     && "type declaration" \
 $
 
@@ -218,10 +223,12 @@ to @sec-type-declarations and @sec-function-declarations, respectively.
 
 *Declaration Context:*
 $
-  cal(D) ::=& &"               "& "declaration context" \
-    & [] && "empty" \
-    & cal(d) :: cal(D) && "declaration" \
+  cal(D) ::=& (#ov($T_d$), #ov($f_d$)) &"               "& "declaration context" \
 $
+
+A declaration context contains a list of type declarations and a list of
+function declarations; $#dlookup($cal(D)$, $Tau$)$ (resp. $#dlookup($cal(D)$, $f$)$)
+lookups type declaration $Tau$ (resp. function declaration $f$).
 
 The declaration context is threaded explicitly through every judgement that needs
 to look declarations up.

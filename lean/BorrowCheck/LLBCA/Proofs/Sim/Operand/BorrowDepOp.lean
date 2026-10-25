@@ -128,6 +128,21 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
+  | adt hv hout hlen hcomponents _ _ _ _ _ ih =>
+      subst hv
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
+      | fieldAdt hvalue hlookup hP hinner =>
+          injection hvalue with _ _ _ _ _ hυs
+          subst hυs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          rw [← hget] at hinner
+          exact ih _ (by omega) hinner
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | _ => simp only [reduceCtorEq] at *
   | shrLoan hv _ ih => exact ih
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih

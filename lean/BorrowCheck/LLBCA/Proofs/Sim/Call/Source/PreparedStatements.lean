@@ -543,10 +543,12 @@ theorem evalOp_wellFormed
     · intro α hd
       rw [map_applyLft_id]
       exact hd
-  exact (evalOp_subst hD hm (fun α ha => ha)
+  obtain ⟨-, -, -, hwτ, hwΩ⟩ := evalOp_subst hD hm (fun α ha => ha)
     (fun v hv => by simpa only [value_subst_identity] using hv)
     (fun v hv => by simpa only [value_subst_identity] using hv)
-    (fun v w hc => by simpa only [value_subst_identity] using hc) he hw).2
+    (fun v w hc => ⟨w.subst ⟨id, BC.Value.var⟩, by simpa only [value_subst_identity] using hc,
+      .refl rfl⟩) he hw
+  exact ⟨hwτ, hwΩ⟩
 
 theorem evalOp_renameSymbols_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -773,7 +775,7 @@ theorem operandWithSymbols_eq_self (ρ : SymbolId → SymbolId) (op : BC.Operand
 theorem rvalueWithSymbols_eq_self (ρ : SymbolId → SymbolId) (rv : BC.Rvalue) :
     rvalueWithSymbols ρ rv = rv := by
   cases rv with
-  | op op | unOp u op | new op | fnPtr =>
+  | op op | unOp u op | cast op τ | new op | fnPtr =>
       simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | binOp o a b => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | mutBorrow p | shrBorrow p | resBorrow p => rfl
@@ -807,7 +809,7 @@ theorem instantiateRvalueWithSymbols_eq_subst
     (ν : SymbolId → SymbolId) (σ : BC.Subst) (rv : BC.Rvalue) :
     instantiateRvalueWithSymbols ν σ rv = rv.subst σ := by
   cases rv with
-  | op op | unOp u op | new op =>
+  | op op | unOp u op | cast op τ | new op =>
       simp only [instantiateRvalueWithSymbols, BC.Rvalue.subst,
         instantiateOperandWithSymbols_eq_subst]
   | fnPtr => rfl
@@ -850,7 +852,7 @@ theorem rvalueFnArgsSymbolFree_subst {σ : BC.Subst}
       intro τ hτ
       obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
       exact value_subst_symbols_empty hσ (h τ₀ h₀)
-  | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | new => trivial
+  | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | cast | new => trivial
 
 theorem compat_instantiateRenamed
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {v w : BC.Value}

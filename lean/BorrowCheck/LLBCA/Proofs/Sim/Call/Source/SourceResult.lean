@@ -25,10 +25,10 @@ def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
   ∃ ρ : SymbolId → SymbolId,
     PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ ∧
     Outcome.Sim D Δ
-      {o | SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
-      {o | SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+      {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
     OutcomeFrame Γ₀ Ω out
 
@@ -55,11 +55,11 @@ private theorem namespace_result_mono
       obtain ⟨ν, hν, ha, hm⟩ := h
       exact ⟨ν, hν, ha, hs hm⟩
 
-private theorem source_outcome_mono {D : BC.DeclCtx} {f_d : BC.FunDecl}
+private theorem source_outcome_mono {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
     {F K : Finset SymbolId} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
-    (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out o) (hs : Out ⊆ Out') :
-    SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out' o := by
+    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out o) (hs : Out ⊆ Out') :
+    SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out' o := by
   obtain ⟨p, hp, he, hw⟩ := h
   exact ⟨p, hs hp, he, hw⟩
 
@@ -68,7 +68,7 @@ theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftC
     {ν₀ ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (h : Outcome.Sim D Δ Out' out)
-    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
     (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
     (hf : OutcomeFrame Γ₀ Ω out) :
@@ -121,12 +121,12 @@ theorem OutcomeFrame.lift {Γ₀ : BC.LftCtx} {Ω : Env} {out out' : Outcome}
           | zero => cases hl
           | succ n => cases hl; exact h
 
-private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
+private theorem source_outcome_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
     {F K : Finset SymbolId} {Out : Set BC.Outcome} {o o' : BC.Outcome}
-    (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out o)
+    (h : SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K Out o)
     (hl : o.lift = some o') :
-    SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K
+    SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K
       {q | ∃ p ∈ Out, p.lift = some q} o' := by
   obtain ⟨p, hp, hr, hw⟩ := h
   cases p with
@@ -137,11 +137,13 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
         subst r_a
         subst Ξ_a
         have hstate (r' : BC.Result)
-            (hr : (BC.Outcome.state r Ξ Ω).lift = some (.state r' Ξ Ω)) :
-            SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K
+            (hr : (BC.Outcome.state r Ξ Ω).lift = some (.state r' Ξ Ω))
+            (hE' : BC.Env.LayoutEquivalent D E
+              (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) :
+            SourceOutcomeWithSymbols D Δ f_d Γ σ ν ρ F K
               {q | ∃ p ∈ Out, p.lift = some q}
               (.state r' (liftContext Γ Ξ σ.applyLft) E) := by
-          refine ⟨.state r' Ξ Ω, ⟨.state r Ξ Ω, hp, hr⟩, ⟨rfl, rfl, hE⟩, ?_⟩
+          refine ⟨.state r' Ξ Ω, ⟨.state r Ξ Ω, hp, hr⟩, ⟨rfl, rfl, .inl hE'⟩, ?_⟩
           intro r'' Ξ' Ω' he
           cases he
           exact hw r Ξ Ω rfl
@@ -149,21 +151,21 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
         | unit => cases hl
         | «return» =>
             cases hl
-            exact hstate .return rfl
+            exact hstate .return rfl (hE.resolve_right fun h => nomatch h.1)
         | «break» n =>
             cases n with
             | zero =>
                 cases hl
-                exact hstate .unit rfl
+                exact hstate .unit rfl (hE.resolve_right fun h => nomatch h.1)
             | succ n =>
                 cases hl
-                exact hstate (.break n) rfl
+                exact hstate (.break n) rfl (hE.resolve_right fun h => nomatch h.1)
         | «continue» n =>
             cases n with
             | zero => cases hl
             | succ n =>
                 cases hl
-                exact hstate (.continue n) rfl
+                exact hstate (.continue n) rfl (hE.resolve_right fun h => nomatch h.1)
 
 private theorem namespace_result_lift
     {ν₀ : SymbolId → SymbolId} {support : Finset SymbolId}
@@ -230,11 +232,11 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out
       (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
-  have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+  have ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
       (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by
     refine ⟨.state r Ξ Ω_s, hm, ?_, ?_⟩
-    · exact ⟨rfl, rfl, hb⟩
+    · exact ⟨rfl, rfl, .inl hb⟩
     · intro r' Ξ' Ω' hstate
       cases hstate
       exact ⟨hs, hw, hp⟩

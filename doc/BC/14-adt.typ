@@ -2,8 +2,9 @@
 = Type declarations <sec-type-declarations>
 
 A type declaration binds a list of lifetimes and a list of type variables, each
-annotated with a _variance_, and consists in a list of constructors, where
-every constructor has a list of fields.
+annotated with a _variance_, and consists in a list of constructors (with
+optional names, hence notation $C^?$), where
+every constructor has a list of fields (that also have optional names: $x^?$).
 A #kw("where") block gathers the constraints that the lifetime and type
 variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
@@ -15,7 +16,8 @@ constructor.
 $
   #kw("type") thin Tau chevron.l #ov($alpha^#kw("variance")$),
     #ov($a^#kw("variance")$) chevron.r
-    &= C_0 (#ov($tau$)) | C_1 (#ov($tau$)) | ... | C_m (#ov($tau$)) \
+    &= C^?_0 (#ov($x^?_k : tau_k$)) | C^?_1 (#ov($x^?_k : tau_k$)) | ...
+      | C^?_m (#ov($x^?_k : tau_k$)) \
   & #grid(
     columns: (auto, auto),
     column-gutter: 1em,
@@ -23,10 +25,13 @@ $
     align: left,
     kw("where"), $#ov($#kw("lifetime_constraint")$),$,
     [], $#ov($#kw("forget_clause")$)$,
-    [], $#ov($#kw("callable_clause")$)$,
+    [], $#ov($#kw("call_clause")$)$,
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Move") thin #kw("if") thin
         #ov($#kw("move_clause")$) )^?$),
+    grid.cell(colspan: 2,
+      $( #kw("has") thin #kw("Copy") thin #kw("if") thin
+        #ov($#kw("copy_clause")$) )^?$),
   )
 $
 
@@ -45,9 +50,10 @@ $
   #kw("variance") ::=& #vcovar | #vcontra | #vinv
     && "covariance, contravariance, invariance" \
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
+  #kw("copy_clause") ::=& a : #kw("Copy") | a : emptyset && "copy clause" \
   #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
-  #kw("callable_clause") ::=& a : #kw("Callable") | a : emptyset
+  #kw("call_clause") ::=& a : #kw("Call") | a : emptyset
     && "callability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
 $
@@ -58,8 +64,9 @@ $a : #kw("Forget")$ requires $a$ to be
 forgettable with $#kw("inside") = #kw("false")$; these are exactly the
 clauses of the type-variable context (@sec-type-variables).
 
-The moveability clause is optional; its absence means that the type is not
-moveable. The forgettability clause is a mandatory list of constraints on the
+The moveability and copy clause are optional; their absence means that the type is not
+moveable, resp. copyable.
+The forgettability clause is mandatory, and consists in a list of constraints on the
 type parameters. Under those constraints, all declared fields must be
 forgettable with $#kw("inside") = #kw("false")$.
 The clauses list conditions about the input types: which ones must be moveable for
@@ -82,11 +89,18 @@ We sometimes use $Tau$ to refer to a _type_, and sometimes to a _type
 declaration_. We write $#dlookup($cal(D)$, $Tau$) = T_d$ to state that
 looking up $Tau$ in $cal(D)$ gives type declaration $T_d$.
 Given a type declaration $T_d$ we write:
+- $#dfield($T_d$, "name")$: the name of $T_d$.
 - $#dfield($T_d$, "constructors")$: the constructors of $T_d$;
   $#dat($T_d$, "constructors", $n$)$ is its $n$-th constructor, for which we use
   the shorthand $#dcons($T_d$, $n$)$. Given a constructor $#dcons($T_d$, $n$)$ we
-  write $#dfield($#dcons($T_d$, $n$)$, "fields")$ for its list of fields (a list of
-  types) and $#dconsfield($T_d$, $n$, $k$)$ for its $k$-th field.
+  write $#dfield($#dcons($T_d$, $n$)$, "name")$ for its optional name,
+  $#dfield($#dcons($T_d$, $n$)$, "fields")$ for its list of fields (a list of
+  pairs $(x^?_k : tau_k)$ of an optional field name and a type) and
+  $#dconsfield($T_d$, $n$, $k$)$ its $k$-th field (or its type, when
+  clear from the context).
+  Constructor and field names are used for presentation only (and pretty-printing
+  in the Lean mechanization): in the rules and // nit-ok: mechanization-in-reference
+  definitions, constructors and fields are referred to by index.
 - $#dfield($T_d$, "lifetimes")$: the lifetimes bound in $T_d$, and
   $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
 - $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
@@ -94,17 +108,22 @@ Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
   $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
   index $i$ must be moveable.
-- $#dfield($T_d$, "callable")$: the (mandatory) callability clause of $T_d$;
-  $#dat($T_d$, "callable", $i$)$ is the boolean stating whether the type variable
-  of index $i$ is marked #kw("Callable").
+- $#dfield($T_d$, "copy")$: the optional copy clause of $T_d$;
+  $#dat($T_d$, "copy", $i$)$ is the boolean stating whether the type variable of
+  index $i$ must be copyable for the ADT to be copyable.
+- $#dfield($T_d$, "call")$: the (mandatory) callability clause of $T_d$;
+  $#dat($T_d$, "call", $i$)$ is the boolean stating whether the type variable
+  of index $i$ is marked #kw("Call").
 - $#dfield($T_d$, "forget")$: the (mandatory) forget clause of $T_d$;
   $#dat($T_d$, "forget", $i$)$ is the boolean stating whether the type variable
   of index $i$ must satisfy #kw("Forget").
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
 
 We write $#dtyvarctx($T_d$)$ for the type-variable context of $T_d$: it binds
-the type variables of $T_d$, carrying the #kw("Move") constraints of its move
-clause (if any) and the #kw("Forget") constraints of its forget clause.
+the type variables of $T_d$, carrying the #kw("Forget") constraints of its forget
+clause. We write $#dtyvarctxwith($T_d$, "move")$ (resp.
+$#dtyvarctxwith($T_d$, "copy")$) for $#dtyvarctx($T_d$)$ extended with the
+relevant moveability (resp. copyability) constraints (if the clause is present).
 
 We also write, for a declaration $T_d$ instantiated at the arguments
 $#ov($alpha^?_i$)$ and $#ov($tau_j$)$,
@@ -144,8 +163,8 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;
-- the forgettability and callability clauses, and the moveability
-  clause when present, have a length equal to the number of type parameters
+- the forgettability and callability clauses, and the moveability and copy
+  clauses when present, have a length equal to the number of type parameters
   (recall that we model these clauses as lists).
 
 == Well-formed constructors
@@ -321,30 +340,21 @@ If the type declaration $T_d$ has a move clause $C$, then we require that for ev
 constructor $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that
 constructor:
 $
-#pmoveable($cal(D)$, $#dtyvarctx($T_d$)$, $tau_k$)
+#pmoveable($cal(D)$, $#dtyvarctxwith($T_d$, "move")$, $tau_k$)
 $
 (all the fields of all the constructors are moveable, assuming that the variables
 declared as requiring moveability are moveable).
 
-We additionally require that every type parameter selected by the move clause
-be declared covariant or invariant --- never contravariant:
-$
-forall j. quad C[j] = #kw("true") arrow.r.double
-  #dtyvariance($T_d$, $j$) != vcontra
-$
+== Well-formed copyability conditions
 
-#info[
-This condition plays, for moveability, exactly the role that the analogous
-condition on the forget clause plays for forgettability (see the next section):
-it is what lets moveability travel *backwards* along subtyping through
-`Subtype-Adt`. At a contravariant selected parameter the clause premise
-$#pmoveable($cal(D)$, $Delta$, $tau_j$)$ would have to travel the wrong way,
-since `Subtype-Adt` compares a contravariant argument as $tau'_j <= tau_j$.
-
-As for the forget clause, this is not a real restriction: a definition is
-contravariant in a type parameter when that parameter is used in a promised
-type, and we should never need a promised type to be moveable.
-]
+If the type declaration $T_d$ has a copy clause $C$, then we require that for every
+constructor $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that
+constructor:
+$
+#pcopyable($cal(D)$, $#dtyvarctxwith($T_d$, "copy")$, $tau_k$)
+$
+(all the fields of all the constructors are copyable, assuming that the variables
+declared as requiring copyability are copyable).
 
 == Well-formed forgettability conditions
 
@@ -407,7 +417,7 @@ $
 & #pfnvars($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$)
   = #pfnvars($cal(D)$, $tau_0$) union #pfnvars($cal(D)$, $tau_1$) \
 & #pfnvars($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) =
-  union.big_j (#kw("if") thin #dat($T_d$, "callable", $j$) thin #kw("then") thin #ptyvars($tau_j$)
+  union.big_j (#kw("if") thin #dat($T_d$, "call", $j$) thin #kw("then") thin #ptyvars($tau_j$)
   thin #kw("else") thin #pfnvars($cal(D)$, $tau_j$))
   quad #text[where] #dlookup($cal(D)$, $Tau$) = T_d \
 & #pfnvars($cal(D)$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
@@ -416,10 +426,10 @@ $
   = #ptyvars($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
 $
 ]
-We require that every such type variable be marked #kw("Callable"):
+We require that every such type variable be marked #kw("Call"):
 $
 forall n thin k. quad #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$) subset.eq
-  {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "callable", $j$)}
+  {#dat($T_d$, "typeVars", $j$) | #dat($T_d$, "call", $j$)}
 $
 
 == Well-formed type declaration
@@ -427,7 +437,7 @@ $
 Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
 consistency, well-formed constructors, well-formed variance conditions, well-formed
-moveability conditions, well-formed forgettability conditions and well-formed callability conditions.
+moveability conditions, well-formed copyability conditions, well-formed forgettability conditions and well-formed callability conditions.
 
 #info[
 The rules above (and some of the ADT rules of the previous sections) are a

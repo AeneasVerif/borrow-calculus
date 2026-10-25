@@ -202,6 +202,80 @@ theorem EvalRv.simV (hD : D.WellFormed)
       obtain ⟨φ', hφ', hvi'⟩ :=
         (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.cmpBool _ _ _)
       exact ⟨_, S, φ', .binOpBoolCmp rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+  | intNot hrv hop hv =>
+      subst hrv hv
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      have hvl := hvi.rootLit
+      subst hvl
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi.popLit).pushLit (BC.Literal.intNot _ _)
+      exact ⟨_, S, φ', .intNot rfl hev rfl rfl, rfl, hφ', hvi'⟩
+  | intNeg hrv hop hsigned hv =>
+      subst hrv hv
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      have hvl := hvi.rootLit
+      subst hvl
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi.popLit).pushLit (BC.Literal.neg _ _)
+      exact ⟨_, S, φ', .intNeg rfl hev hsigned rfl rfl, rfl, hφ', hvi'⟩
+  | binOpBit hrv hop₀ hop₁ hv =>
+      subst hrv hv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.bit _ _ _ _)
+      exact ⟨_, S, φ', .binOpBit rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+  | binOpBoolBit hrv hop₀ hop₁ hv =>
+      subst hrv hv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.bitBool _ _ _)
+      exact ⟨_, S, φ', .binOpBoolBit rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+  | binOpShift hrv hop₀ hop₁ hv =>
+      subst hrv hv
+      have hx₀ : tmp ∉ opVars _ := fun h => hx (List.mem_append_left _ h)
+      have hx₁ : tmp ∉ opVars _ := fun h => hx (List.mem_append_right _ h)
+      obtain ⟨v_l₀, φ₀, hev₀, _, hvi₀⟩ := EvalOp.simV hD hop₀ (m := 0) (VInv.init hinv) hx₀
+      have hvl₀ := hvi₀.rootLit
+      subst hvl₀
+      obtain ⟨v_l₁, φ₁, hev₁, _, hvi₁⟩ :=
+        EvalOp.simV hD hop₁ (m := 0) (VInv.init (tmp := tmp) hvi₀.popLit) hx₁
+      have hvl₁ := hvi₁.rootLit
+      subst hvl₁
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi₁.popLit).pushLit (BC.Literal.shift _ _ _ _ _)
+      exact ⟨_, S, φ', .binOpShift rfl hev₀ hev₁ rfl rfl, rfl, hφ', hvi'⟩
+  | intCast hrv hop hv =>
+      subst hrv hv
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      have hvl := hvi.rootLit
+      subst hvl
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi.popLit).pushLit (BC.Literal.cast _ _ _)
+      exact ⟨_, S, φ', .intCast rfl hev rfl rfl, rfl, hφ', hvi'⟩
+  | boolCast hrv hop hv =>
+      subst hrv hv
+      obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx
+      have hvl := hvi.rootLit
+      subst hvl
+      obtain ⟨φ', hφ', hvi'⟩ :=
+        (VInv.init (tmp := tmp) hvi.popLit).pushLit (BC.Literal.castBool _ _)
+      exact ⟨_, S, φ', .boolCast rfl hev rfl rfl, rfl, hφ', hvi'⟩
   | new hrv hop hfresh hv =>
       subst hrv hv
       obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init hinv) hx

@@ -45,7 +45,7 @@ theorem sig_subst_ty {D : BC.DeclCtx} (hD : D.WellFormed) {f : String} {f_d : BC
     (hlτ : τs.length = f_d.typeVars.length) :
     (f_d.sig γs αs τs).subst ⟨id, ty⟩ =
       f_d.sig γs αs (τs.map (BC.Value.subst ⟨id, ty⟩)) := by
-  have hwdecl := (hD.2 f f_d hf).2.2.2.2.2.2.2.2.2.1
+  have hwdecl := (hD.funDecl hf).2.2.2.2.2.2.2.2.2.2.1
   have hsh : (⟨id, ty⟩ : BC.Subst).shift = ⟨id, ty⟩ := BC.Subst.shift_eq_of_LC hcl
   have hlen : f_d.binders.typeVars.length ≤ τs.length := by
     simp only [BC.FunDecl.binders, List.length_map, hlτ, Nat.le_refl]

@@ -80,10 +80,10 @@ theorem Value.HasDeadBorrow.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ : Val
     subst heq
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
     exact .adtArg rfl (by simpa using hj) (by simpa only [List.getElem_map] using ih)
-  | adtCallable heq hdecl hj hc hnl =>
+  | adtCall heq hdecl hj hc hnl =>
     subst heq
     simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
-    refine .adtCallable rfl hdecl (by simpa using hj) hc ?_
+    refine .adtCall rfl hdecl (by simpa using hj) hc ?_
     simpa only [List.getElem_map, Value.AllLiveLifetimes.substLifetimes_iff] using hnl
   | cons heq hk _ ih =>
     subst heq

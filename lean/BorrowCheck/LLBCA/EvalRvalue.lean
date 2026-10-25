@@ -206,6 +206,31 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       (∀ i (hi : i < vs.length),
         Copy D Δ Γ vs[i] vs'[i]) →
       Copy D Δ Γ v v'
+  /-- Copy-Adt: the copy may get any well-formed header justified by the
+      copied fields (BC may copy an ADT through a shared view whose
+      annotations differ from the value's). -/
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
+      {αs? αs'? : Option (List (Option Lifetime))}
+      {τs τs' : List BC.Value} {υs υs' : List Value},
+      v = .adt T n cons αs? τs υs →
+      v' = .adt T n cons' αs'? τs' υs' →
+      (hlen : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length),
+        Copy D Δ Γ υs[k] υs'[k]) →
+      D.HasTypeDecl T T_d →
+      (cons' = true ↔ αs'? = none) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (cons' = false →
+        ∃ αs', αs'? = some αs' ∧
+        αs'.length = T_d.lifetimes.length ∧
+        n < T_d.constructors.length ∧
+        BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
+        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
+          ∀ k (hk : k < υs'.length) (hk' : k < τf.length),
+            HasType D Δ Γ ∅ υs'[k] τf[k]) →
+      Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
@@ -455,7 +480,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-BoolNot (computes the negated boolean value via `bool_neg`) -/
   | boolNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
       {q : Option (SymbolId × Bool)},
-      rv = .unOp .neg o →
+      rv = .unOp .not o →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
       v = .lit none ⟨false, BC.Literal.boolNeg b⟩ →
@@ -498,6 +523,80 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       (Value.lit q₁ ⟨false, .bool b'⟩).toBC = .lit .bool →
       v = .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» b b'⟩ →
       EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-IntNot (computes the result via `not`, defined on non-transparent
+      literals) -/
+  | intNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
+      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolId × Bool)},
+      rv = .unOp .not o →
+      EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ_int n⟩) Ω' →
+      (Value.lit q ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      v = .lit none ⟨false, BC.Literal.intNot τ_int n⟩ →
+      EvalRv D Δ Γ Ω rv v Ω'
+  /-- Rv-IntNeg (computes the result via `neg`, defined on non-transparent
+      literals) -/
+  | intNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
+      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolId × Bool)},
+      rv = .unOp .neg o →
+      EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ_int n⟩) Ω' →
+      (Value.lit q ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      τ_int.signed →
+      v = .lit none ⟨false, BC.Literal.neg τ_int n⟩ →
+      EvalRv D Δ Γ Ω rv v Ω'
+  /-- Rv-BinOp-Bit (computes the result via `bit`, defined on non-transparent
+      literals) -/
+  | binOpBit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_bit» : BC.BitOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.bit «⊙_bit») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ_int m⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
+      v = .lit none ⟨false, BC.Literal.bit «⊙_bit» τ_int n m⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-BinOp-BoolBit (computes the result via `bit`, defined on
+      non-transparent literals) -/
+  | binOpBoolBit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_bit» : BC.BitOp} {b b' : Bool}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.bit «⊙_bit») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .bool b⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .bool b⟩).toBC = .lit .bool →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .bool b'⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .bool b'⟩).toBC = .lit .bool →
+      v = .lit none ⟨false, BC.Literal.bitBool «⊙_bit» b b'⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-BinOp-Shift (computes the result via `shift`, defined on
+      non-transparent literals) -/
+  | binOpShift : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
+      {«⊙_shift» : BC.ShiftOp} {τ_int τ'_int : BC.IntTy}
+      {n : BitVec τ_int.width} {m : BitVec τ'_int.width}
+      {q₀ q₁ : Option (SymbolId × Bool)},
+      rv = .binOp (.shift «⊙_shift») o₁ o₂ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ'_int m⟩) Ω₂ →
+      (Value.lit q₁ ⟨false, .int τ'_int m⟩).toBC = .lit (.int τ'_int) →
+      v = .lit none ⟨false, BC.Literal.shift «⊙_shift» τ_int n τ'_int m⟩ →
+      EvalRv D Δ Γ Ω rv v Ω₂
+  /-- Rv-IntCast (computes the result via `cast`, defined on non-transparent
+      literals) -/
+  | intCast : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
+      {τ_int τ'_int : BC.IntTy} {n : BitVec τ'_int.width} {q : Option (SymbolId × Bool)},
+      rv = .cast o τ_int →
+      EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ'_int n⟩) Ω' →
+      (Value.lit q ⟨false, .int τ'_int n⟩).toBC = .lit (.int τ'_int) →
+      v = .lit none ⟨false, BC.Literal.cast τ_int τ'_int n⟩ →
+      EvalRv D Δ Γ Ω rv v Ω'
+  /-- Rv-BoolCast (computes the result via `cast`, defined on non-transparent
+      literals) -/
+  | boolCast : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
+      {τ_int : BC.IntTy} {b : Bool} {q : Option (SymbolId × Bool)},
+      rv = .cast o τ_int →
+      EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
+      (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
+      v = .lit none ⟨false, BC.Literal.castBool τ_int b⟩ →
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-New -/
   | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
       rv = .new o →
@@ -530,6 +629,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ.toBC) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
+        BC.Copyable D Δ.toBC τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         BC.Forgettable D Δ.toBC Γ' ∅ false τ_j) →
       (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
@@ -580,6 +681,7 @@ attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Literal-Value"] Copy.literalValue
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
+attribute [docRule "Adt"] Copy.adt
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
@@ -606,6 +708,13 @@ attribute [docRule "BoolNot"] EvalRv.boolNot
 attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
 attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
 attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
+attribute [docRule "IntNot"] EvalRv.intNot
+attribute [docRule "IntNeg"] EvalRv.intNeg
+attribute [docRule "BinOp-Bit"] EvalRv.binOpBit
+attribute [docRule "BinOp-BoolBit"] EvalRv.binOpBoolBit
+attribute [docRule "BinOp-Shift"] EvalRv.binOpShift
+attribute [docRule "IntCast"] EvalRv.intCast
+attribute [docRule "BoolCast"] EvalRv.boolCast
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
 attribute [docRule "BinOp-Abort"] EvalRvAbort.binOpAbort

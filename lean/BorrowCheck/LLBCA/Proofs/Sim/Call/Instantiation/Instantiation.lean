@@ -151,7 +151,7 @@ theorem declared_types_subst_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedLayout D Δ) :
     ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormedLayout D Δ := by
-  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hc, hall, hne, hmov⟩
+  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hcp, hf, hc, hall, hne, hmov⟩
   intro τ hτ
   apply subst_wellFormedLayout hD ht hlenτ hσty hargsWF (hall τ hτ).toLayout
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ

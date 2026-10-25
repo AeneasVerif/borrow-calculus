@@ -519,7 +519,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, ⟨βs, κs, hfr, hκ, hsub, hsigv⟩, hwτ,
             hwfs, hsym', hvalid, hmove, hforget, hfresh, hpin, hw₀, hshape⟩ := hw
           have hsigsym : (f_d.sig βs κs τs).symbols = ∅ :=
-            BC.FunDecl.sig_symbols_empty (hD.2 _ _ hf) hsym'
+            BC.FunDecl.sig_symbols_empty (hD.funDecl hf) hsym'
           have hsigwf : (f_d.sig βs κs τs).WellFormedLayout D Δ.toBC :=
             BC.FunDecl.sig_wellFormedLayout hD hf βs κs hlτ (fun τ hτ => (hwfs τ hτ).toLayout)
           have hsigc : (f_d.sig βs κs τs).Closed := hsigwf.closed _
@@ -538,10 +538,10 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             hmove, fun j τ_j hj hc => ?_, fun γ hγ j τ_j hj => ?_, hpin', hτ hw₀, ?_⟩
           · obtain ⟨βs', hfr', hF⟩ := hforget j τ_j hj hc
             exact ⟨βs', hfr'.mono hX, hF⟩
-          · obtain ⟨βs', τ'_j, hfr', hinst, hw', hm, hfg⟩ := hfresh γ hγ j τ_j hj
+          · obtain ⟨βs', τ'_j, hfr', hinst, hw', hm, hcp, hfg⟩ := hfresh γ hγ j τ_j hj
             exact ⟨βs', τ'_j, hfr'.mono (Finset.union_subset_union (Finset.union_subset_union
               (Finset.Subset.refl _) (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx))
-              (Finset.Subset.refl _)), hinst, hw', hm, hfg⟩
+              (Finset.Subset.refl _)), hinst, hw', hm, hcp, hfg⟩
           · obtain ⟨n', C', τs'', τ''', rfl⟩ := hshape
             exact ⟨n', C', τs''.map (BC.Value.expandFn s c), τ'''.expandFn s c,
               by simp only [BC.Value.expandFn]⟩
@@ -550,7 +550,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           exact hw
       | var name w =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨τ, hty, hww, hht, hfz, hτw, hforget⟩ := hw
+          obtain ⟨τ, hty, hww, hht, hfz, hτw, hforget, hcopy⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .var) rfl
           have hweak := hww.weak hD
           have hfix : τ.expandFn s c = τ :=
@@ -558,7 +558,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
           refine ⟨τ, hty, ih (by simp at hsz; omega) hww hv hgw, ?_,
-            Value.Frozen.expandFn s c w hfz, hτw, ?_⟩
+            Value.Frozen.expandFn s c w hfz, hτw, ?_, hcopy⟩
           · simpa only [hfix] using HasType.expandFn hD s c hweak hgw hht
           · intro hforg
             exact (hforget hforg).expandFn hD s c hweak hv hgw

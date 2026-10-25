@@ -439,8 +439,8 @@ theorem EnvAccess.substSymbols {Γ : LftCtx} {Ω : Env} {p : Place} {k : Capa}
       exact .base (by simpa only [Env.findVarPos_substSymbols] using hf)
         (by simp only [Env.lookup_substSymbols, hl, Option.map_some]) (ha.substSymbols σ) hp
 
-theorem Copyable.substSymbols {Δ : TyVarCtx} {v : Value}
-    (h : Copyable Δ v) (σ : SymbolId → SymbolId) : Copyable Δ (v.substSymbols σ) := by
+theorem Copyable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : Copyable D Δ v) (σ : SymbolId → SymbolId) : Copyable D Δ (v.substSymbols σ) := by
   induction h with
   | lit hv => subst hv; simp only [Value.substSymbols]; exact .lit rfl
   | var hv hc => subst hv; simp only [Value.substSymbols]; exact .var rfl hc
@@ -458,10 +458,22 @@ theorem Copyable.substSymbols {Δ : TyVarCtx} {v : Value}
       simp only [Value.substSymbols]
       exact .ifThenElse rfl ih₀ ih₁
   | fnPtr hv => subst hv; simp only [Value.substSymbols]; exact .fnPtr rfl
+  | adt hv hT hC hτs hargs ih =>
+      subst hv
+      simp only [Value.substSymbols]
+      refine .adt rfl hT hC (by simpa only [List.length_map] using hτs) ?_
+      intro j hj hCj
+      simpa only [List.getElem_map] using ih j (by simpa only [List.length_map] using hj) hCj
+  | cons hv hυs ih =>
+      subst hv
+      simp only [Value.substSymbols]
+      refine .cons rfl ?_
+      intro k hk
+      simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
 
-theorem Copy.substSymbols {Δ : TyVarCtx} {v w : Value}
-    (h : Copy Δ v w) (σ : SymbolId → SymbolId) :
-    Copy Δ (v.substSymbols σ) (w.substSymbols σ) := by
+theorem Copy.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+    (h : Copy D Δ v w) (σ : SymbolId → SymbolId) :
+    Copy D Δ (v.substSymbols σ) (w.substSymbols σ) := by
   induction h with
   | lit hv hw => subst hv; subst hw; simp only [Value.substSymbols]; exact .lit rfl rfl
   | var hv hw hc => subst hv; subst hw; simp only [Value.substSymbols]; exact .var rfl rfl hc
@@ -486,6 +498,19 @@ theorem Copy.substSymbols {Δ : TyVarCtx} {v w : Value}
       subst hv; subst hw
       simp only [Value.substSymbols]
       exact .fnPtr rfl rfl
+  | adt hv hw hT hC hτs hargs =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      refine .adt rfl rfl hT hC (by simpa only [List.length_map] using hτs) ?_
+      intro j hj hCj
+      simpa only [List.getElem_map] using
+        (hargs j (by simpa only [List.length_map] using hj) hCj).substSymbols σ
+  | cons hv hw hlen hυs ih =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      refine .cons rfl rfl (by simpa only [List.length_map] using hlen) ?_
+      intro k hk
+      simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
 
 theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
     (hinj : Function.Injective σ) (s : SymbolId) (b : Bool) (v : Value) :

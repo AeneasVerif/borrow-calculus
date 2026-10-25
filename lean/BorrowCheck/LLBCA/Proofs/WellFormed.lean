@@ -680,6 +680,7 @@ def FnPtrStar (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (f_d : BC.FunDecl)
           (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) γ τ_j ∧
         BC.Value.WellFormed D Δ.toBC τ'_j ∧
         (f_d.moveClause j = true → τ'_j.isMoveable D Δ.toBC) ∧
+        (f_d.copyClause j = true → BC.Copyable D Δ.toBC τ'_j) ∧
         (f_d.forgetClause j = true →
           BC.Forgettable D Δ.toBC
             ((Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)).freshBelow γ)
@@ -2164,7 +2165,8 @@ theorem FnPtrStar.mono_equiv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   intro n C₀ τs_fn τ' heq γ hγ j τ_j hj
   have hγ₀ : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr
     (fun h => BC.LftCtx.fresh_iff.mp hγ (hlive γ h))
-  obtain ⟨βs, τ'_j, hfr, hinst, hw, hmove, hforget⟩ := hfresh n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
+  obtain ⟨βs, τ'_j, hfr, hinst, hw, hmove, hcopy, hforget⟩ :=
+    hfresh n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
   have hβ : ∀ {A : LftCtx}, A.lifetimes = Γ.lifetimes → ∀ β ∈ βs, β ∉ A.live := by
     intro A hA β hβ hl
     refine hfr.not_mem hβ (Finset.mem_union_left _ (Finset.mem_union_left _
@@ -2174,7 +2176,7 @@ theorem FnPtrStar.mono_equiv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   have hext := hΓΓ'.extend (hβ rfl) (BC.LftVarConstraint.openFree (βs.map some) C₀)
   have hext' := hΓ'Γ.extend (hβ hlfts) (BC.LftVarConstraint.openFree (βs.map some) C₀)
   have hend := replaceDead_congr (γ := γ) (fun a => ⟨hext'.lftDead, hext.lftDead⟩) τ_j
-  exact ⟨βs, τ'_j, by rwa [hlfts], hinst.trans hend.symm, hw, hmove,
+  exact ⟨βs, τ'_j, by rwa [hlfts], hinst.trans hend.symm, hw, hmove, hcopy,
     fun hc => (hforget hc).mono (BC.Ctx.Le.freshBelow hext (liveOf hext') γ)⟩
 
 /-- The signature condition survives a change between two contexts deriving the
@@ -2486,7 +2488,7 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
   simp only [Finset.mem_union, Finset.mem_singleton, not_or,
     BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
   obtain ⟨⟨hγ₀Γ, hγ₀Γ'⟩, hγ₀γ⟩ := hγ₀X
-  obtain ⟨βs₀, v, hfr₀, hinst₀, hw, hmove, hforget₀⟩ :=
+  obtain ⟨βs₀, v, hfr₀, hinst₀, hw, hmove, hcopy, hforget₀⟩ :=
     hfresh n C₀ τs_fn τ' heq γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀Γ) j u hu
   obtain ⟨βs, hfr, hinst, hforget⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC) (Γ := Γ)
     (γ := γ₀) (X := τ_fn_0.allLifetimes ∪ v.allLifetimes) (Γ'.lifetimes ∪ {γ})
@@ -2579,9 +2581,19 @@ theorem FnPtrStar.mono {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
     · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
       rw [hσγ₀]
       exact hbelow l hl
+  -- every lifetime of the source instance is `γ₀` or live in `E`
+  have hφv : ∀ α ∈ v.allLifetimes, ∃ β, φ (some α) = some β := by
+    intro α hα
+    rw [hinst] at hα
+    rcases BC.allLifetimes_replaceDead hα with rfl | ⟨-, hnd⟩
+    · exact ⟨σ α, hφ α hγ₀F⟩
+    · refine ⟨σ α, hφ α (hEF α ?_)⟩
+      by_contra hn
+      exact hnd (BC.LftDead.some_iff.mpr hn)
   refine ⟨βs, v.mapOptLifetimes φ, ⟨hfr.1, hfr.2.1, ?_⟩, hinst',
     BC.Value.wellFormed_mapOptLifetimes hD _ hw,
     fun hm => BC.Value.isMoveable.mapOpt rfl _ (hmove hm),
+    fun hc' => BC.Copyable.mapOpt (hcopy hc') hφv,
     fun hc' => forgettable_mapKeep hD σ hc hw (hforget hc')⟩
   -- freshness: the opened lifetimes do not occur in the source instance, and `σ` only
   -- produces `γ` or lifetimes of `Γ'`
@@ -2875,11 +2887,11 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hwf.2.2.2.1.mono hΓΓ', hwf.2.2.2.2⟩
         | var name v =>
             obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ,
-              hforget⟩ := hwf
+              hforget, hcopy⟩ := hwf
             exact ⟨τ, hlookup,
               ih (fun h => absurd h (by simp)) hwfInner (by simp_all; omega),
               htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
-              fun hconstraint => (hforget hconstraint).mono hΓΓ'⟩
+              fun hconstraint => (hforget hconstraint).mono hΓΓ', hcopy⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
@@ -4544,6 +4556,187 @@ theorem isMoveable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [BC.Value.mapOptLifetimes, BC.Value.isMoveable_ifThenElse] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 
+/-- A lifetime that a map sends to a free lifetime is sent to a free lifetime by any
+    map that never produces `∅`. -/
+theorem mapFree_free_of_nonEmpty {g₁ g₂ : Option BC.Lifetime → Option BC.Lifetime}
+    (hg₂ : ∀ a, g₂ a ≠ none) {α : Option BC.LftVar} {β : BC.Lifetime}
+    (h : BC.LftVar.mapFree g₁ α = some (.free β)) :
+    ∃ β', BC.LftVar.mapFree g₂ α = some (.free β') := by
+  rcases α with _ | (x | b)
+  · cases hg : g₂ none with
+    | none => exact (hg₂ none hg).elim
+    | some y => exact ⟨y, by simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, hg]⟩
+  · cases hg : g₂ (some x) with
+    | none => exact (hg₂ (some x) hg).elim
+    | some y => exact ⟨y, by simp [BC.LftVar.mapFree, BC.LftVar.ofOpt, hg]⟩
+  · simp [BC.LftVar.mapFree] at h
+
+/-- Copyability depends on the lifetimes of a type only through their being
+    nonempty: it transfers between two maps of the lifetimes, the second of which
+    never produces `∅`. -/
+theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {g₁ g₂ : Option BC.Lifetime → Option BC.Lifetime} (hg₂ : ∀ a, g₂ a ≠ none) :
+    ∀ τ : BC.Value, BC.Copyable D Δ (τ.mapOptLifetimes g₁) →
+      BC.Copyable D Δ (τ.mapOptLifetimes g₂) := by
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit =>
+      intro _
+      simp only [BC.Value.mapOptLifetimes]
+      exact .lit rfl
+  | var =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | var hv hc => exact .var hv hc
+      | lit hv | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | tuple τs ih =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | tuple hv hc =>
+          injection hv with hτs
+          refine .tuple rfl (fun i hi => ?_)
+          have hi' : i < τs.length := by simpa using hi
+          simp only [List.getElem_map]
+          have := hc i (by simpa [← hτs] using hi')
+          simp only [← hτs, List.getElem_map] at this
+          exact ih _ (List.getElem_mem hi') this
+      | lit hv | var hv _ | shrBorrow hv | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | shrBorrow α σ _ =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | @shrBorrow _ β _ hv =>
+          injection hv with hα
+          obtain ⟨β', hβ'⟩ := mapFree_free_of_nonEmpty hg₂ hα
+          rw [hβ']
+          exact .shrBorrow (α := β') rfl
+      | lit hv | var hv _ | tuple hv _ | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | shrLoan α σ ih =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | @shrLoan _ a _ hv hc =>
+          injection hv with hα hσ
+          rw [← hσ] at hc
+          have hcl : BC.LftVar.ClosedIn [] (BC.LftVar.mapFree g₂ α) :=
+            BC.LftVar.LC_mapFree g₂ (BC.LftVar.LC_of_mapFree g₁ (by
+              rw [hα]
+              exact BC.LftVar.closedIn_bind_free [] a))
+          obtain ⟨a, ha⟩ := BC.LftVar.closed_iff_exists_ofOpt.mp hcl
+          rw [ha, ← BC.LftVar.monadLift_eq_ofOpt]
+          exact .shrLoan rfl (ih hc)
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | symbolic hv | ifThenElse hv _ _
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | ifThenElse hv h₀ h₁ =>
+          injection hv with _ he₀ he₁
+          rw [← he₀] at h₀
+          rw [← he₁] at h₁
+          exact .ifThenElse rfl (ih₀ h₀) (ih₁ h₁)
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | symbolic =>
+      intro _
+      simp only [BC.Value.mapOptLifetimes]
+      exact .symbolic rfl
+  | fnPtr =>
+      intro _
+      simp only [BC.Value.mapOptLifetimes]
+      exact .fnPtr rfl
+  | adt T αs τs ih =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | @adt _ _ T_d C βs ρs hv hd hC hlen hargs =>
+          injection hv with _ hαs hτs
+          have hfree : ∀ α ∈ αs, ∃ β', BC.LftVar.mapFree g₂ α = some (.free β') := by
+            intro α hα
+            have hmem : BC.LftVar.mapFree g₁ α ∈ (βs.map some).map BC.LftVar.ofOpt := by
+              rw [← hαs]
+              exact List.mem_map_of_mem hα
+            obtain ⟨x, hx, he⟩ := List.mem_map.mp hmem
+            obtain ⟨β, -, rfl⟩ := List.mem_map.mp hx
+            exact mapFree_free_of_nonEmpty hg₂ he.symm
+          refine .adt (αs := αs.map (fun α => (BC.LftVar.toFree? (BC.LftVar.mapFree g₂ α)).getD default))
+            (τs := τs.map (BC.Value.mapOptLifetimes g₂)) ?_ hd hC ?_ (fun j hj hcj => ?_)
+          · simp only [List.map_map]
+            congr 1
+            refine List.map_congr_left (fun α hα => ?_)
+            obtain ⟨β', hβ'⟩ := hfree α hα
+            simp [hβ', BC.LftVar.toFree?, BC.LftVar.ofOpt]
+          · have := congrArg List.length hτs
+            simp only [List.length_map] at this hlen ⊢
+            omega
+          · have hj' : j < τs.length := by simpa using hj
+            have hjρ : j < ρs.length := by
+              have := congrArg List.length hτs
+              simp only [List.length_map] at this
+              omega
+            have hc := hargs j hjρ hcj
+            simp only [← hτs, List.getElem_map] at hc
+            simp only [List.getElem_map]
+            exact ih _ (List.getElem_mem hj') hc
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | cons hv _ => cases hv
+  | cons T n τs υs _ ihυ =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h ⊢
+      cases h with
+      | cons hv hc =>
+          injection hv with _ _ _ hυs
+          refine .cons rfl (fun k hk => ?_)
+          have hk' : k < υs.length := by simpa using hk
+          simp only [List.getElem_map]
+          have := hc k (by simpa [← hυs] using hk')
+          simp only [← hυs, List.getElem_map] at this
+          exact ihυ _ (List.getElem_mem hk') this
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ => cases hv
+  | mutBorrow =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | mutLoan =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | resLoan =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | resBorrow =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | box =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+  | bot =>
+      intro h
+      simp only [BC.Value.mapOptLifetimes] at h
+      cases h with
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+
 /-- A live non-empty optional lifetime is not `∅` as a lifetime variable. -/
 theorem ofOpt_ne_none {Γ : BC.LftCtx} {α : Option BC.Lifetime} (h : BC.LftLiveNonempty Γ α) :
     BC.LftVar.ofOpt α ≠ none := by
@@ -4635,6 +4828,14 @@ theorem isMoveable_replaceDead_transfer {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : (BC.Value.replaceDead K₁ γ₁ τ).isMoveable D Δ) :
     (BC.Value.replaceDead K₂ γ₂ τ).isMoveable D Δ :=
   isMoveable_mapOpt_of_nonEmpty (substDead_ne_none K₁ γ₁) τ h
+
+/-- The copy clause at `replace_dead` does not depend on the context nor on the
+    fresh lifetime of the instance. -/
+theorem copyable_replaceDead_transfer {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {K₁ K₂ : BC.LftCtx} {γ₁ γ₂ : BC.Lifetime} {τ : BC.Value}
+    (h : BC.Copyable D Δ (BC.Value.replaceDead K₁ γ₁ τ)) :
+    BC.Copyable D Δ (BC.Value.replaceDead K₂ γ₂ τ) :=
+  copyable_mapOpt_of_nonEmpty (substDead_ne_none K₂ γ₂) τ h
 
 end BorrowCheck.LLBCA
 

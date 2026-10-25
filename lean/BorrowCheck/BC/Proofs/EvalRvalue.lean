@@ -30,9 +30,9 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
 
 /-- `Copy` only ever applies to a copyable type: `Copy-*` and `Copyable-*` match
     the same value forms, rule for rule (`doc/BC/09-operand.typ`). -/
-theorem Copy.implies_copyable (Δ : TyVarCtx)
-    (v v' : Value) (h : Copy Δ v v') :
-    Copyable Δ v := by
+theorem Copy.implies_copyable (D : DeclCtx) (Δ : TyVarCtx)
+    (v v' : Value) (h : Copy D Δ v v') :
+    Copyable D Δ v := by
   induction h with
   | lit hv _ => exact .lit hv
   | var hv _ hcopy => exact .var hv hcopy
@@ -42,6 +42,8 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | symbolic hv _ => exact .symbolic hv
   | ifThenElse hv _ _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
   | fnPtr hv _ => exact .fnPtr hv
+  | adt hv _ hT hC hτs hargs => exact .adt hv hT hC hτs hargs
+  | cons hv _ _ _ ih => exact .cons hv ih
 
 end BorrowCheck.BC
 

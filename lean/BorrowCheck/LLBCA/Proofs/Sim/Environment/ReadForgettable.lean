@@ -45,7 +45,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | var hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
-      obtain ⟨τ, hlookup, hw, ht, hfr, hτ, hforget⟩ := hlocal
+      obtain ⟨τ, hlookup, hw, ht, hfr, hτ, hforget, -⟩ := hlocal
       cases hf with
       | ifThenElse hv => cases hv
       | var hv hc =>

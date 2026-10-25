@@ -230,6 +230,12 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega)
+  | adt hv hw hlen hfields _ _ _ _ _ ih =>
+      subst hw
+      apply Values.zeroLoans_eq_nil_iff.mpr
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact ih i (by omega)
   | shrLoan hv hinner ih
   | virtualMutLoanSkip hv hinner ih
   | fakeMutLoanSkip hv hinner ih
@@ -282,8 +288,15 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | binOpArith hrv hop₁ hview₁ hop₂ hview₂ hab hv
   | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv
   | binOpBoolCmp hrv hop₁ hview₁ hop₂ hview₂ hv
+  | intNot hrv hop hview hv
+  | intNeg hrv hop hview hs hv
+  | binOpBit hrv hop₁ hview₁ hop₂ hview₂ hv
+  | binOpBoolBit hrv hop₁ hview₁ hop₂ hview₂ hv
+  | binOpShift hrv hop₁ hview₁ hop₂ hview₂ hv
+  | intCast hrv hop hview hv
+  | boolCast hrv hop hview hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

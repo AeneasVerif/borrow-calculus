@@ -224,6 +224,43 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
         rwa [Value.rename_lit] at this
       · have := EvalOp.rename σ hop₁
         rwa [Value.rename_lit] at this
+  | intNot hrv hop hv hS' =>
+      refine EvalRv.intNot hrv ?_ (by rw [hv, Value.rename_lit]) (by rw [hS'])
+      have := EvalOp.rename σ hop
+      rwa [Value.rename_lit] at this
+  | intNeg hrv hop hsigned hv hS' =>
+      refine EvalRv.intNeg hrv ?_ hsigned (by rw [hv, Value.rename_lit]) (by rw [hS'])
+      have := EvalOp.rename σ hop
+      rwa [Value.rename_lit] at this
+  | binOpBit hrv hop₀ hop₁ hv hS' =>
+      refine EvalRv.binOpBit hrv ?_ ?_ (by rw [hv, Value.rename_lit])
+        (by rw [hS'])
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
+  | binOpBoolBit hrv hop₀ hop₁ hv hS' =>
+      refine EvalRv.binOpBoolBit hrv ?_ ?_ (by rw [hv, Value.rename_lit])
+        (by rw [hS'])
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
+  | binOpShift hrv hop₀ hop₁ hv hS' =>
+      refine EvalRv.binOpShift hrv ?_ ?_ (by rw [hv, Value.rename_lit])
+        (by rw [hS'])
+      · have := EvalOp.rename σ hop₀
+        rwa [Value.rename_lit] at this
+      · have := EvalOp.rename σ hop₁
+        rwa [Value.rename_lit] at this
+  | intCast hrv hop hv hS' =>
+      refine EvalRv.intCast hrv ?_ (by rw [hv, Value.rename_lit]) (by rw [hS'])
+      have := EvalOp.rename σ hop
+      rwa [Value.rename_lit] at this
+  | boolCast hrv hop hv hS' =>
+      refine EvalRv.boolCast hrv ?_ (by rw [hv, Value.rename_lit]) (by rw [hS'])
+      have := EvalOp.rename σ hop
+      rwa [Value.rename_lit] at this
   | fnPtr hrv hdecl hαs hτs hv hS' =>
       exact EvalRv.fnPtr hrv hdecl hαs hτs (by rw [hv, Value.rename_fnPtr]) (by rw [hS'])
 

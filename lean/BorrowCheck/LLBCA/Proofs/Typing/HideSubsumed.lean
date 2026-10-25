@@ -448,10 +448,10 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | var hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget⟩ := hsource
+      obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget, hcopy⟩ := hsource
       have hc' := ih hr hchild (by simpa only [Value.alphaAt] using hcov) rfl
       refine ⟨τ, hτ, hc', .trans (hw.hide_image hr (hchild.weak hD) Γ Α) htyped,
-        hw.hide_frozen hr hfrozen, hτwf, ?_⟩
+        hw.hide_frozen hr hfrozen, hτwf, ?_, hcopy⟩
       intro hforgettable
       exact hw.hide_forgettable hr (hforget hforgettable) (hchild.weak hD)
   | derefMutBorrow hv hp hout hw ih =>

@@ -9,6 +9,7 @@ $
     thin { #kw("let") (#ov($x$)_#kw("local") : #ov($tau$)); thin #sblock } \
   #kw("where") quad
     & #ov($#kw("move_clause")$) \
+    & #ov($#kw("copy_clause")$) \
     & #ov($#kw("forget_clause")$) \
     & #ov($#kw("lifetime_constraint")$)
 $
@@ -21,10 +22,11 @@ where:
 - $#ov($x$)_#kw("local")$: local variables (excluding the special #xout variable
   that is reserved for the output value)
 
-The moveability and forgettability clauses, and the lifetime constraints, are
+The moveability, copy and forgettability clauses, and the lifetime constraints, are
 the same as for type declarations (@sec-type-declarations):
 $
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
+  #kw("copy_clause") ::=& a : #kw("Copy") | a : emptyset && "copy clause" \
   #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
@@ -40,6 +42,7 @@ must be assigned before reaching a $#ereturn$. It is not part of $#dfield($f_d$,
 
 We write $#dlookup($cal(D)$, $f$) = f_d$ to state that looking up $f$ in $cal(D)$
 gives the function declaration $f_d$. Given a function declaration $f_d$ we write:
+- $#dfield($f_d$, "name")$: its name;
 - $#dfield($f_d$, "lifetimes")$: the lifetimes bound by $f_d$;
 - $#dfield($f_d$, "typeVars")$: the type variables bound by $f_d$;
 - $#dfield($f_d$, "inputs")$: its input variables, a list of pairs of an input
@@ -51,6 +54,9 @@ gives the function declaration $f_d$. Given a function declaration $f_d$ we writ
 - $#dfield($f_d$, "move")$: its moveability clauses, with
   $#dat($f_d$, "move", $j$)$ the boolean stating whether the type parameter of
   index $j$ must be moveable;
+- $#dfield($f_d$, "copy")$: its copy clauses, with
+  $#dat($f_d$, "copy", $j$)$ the boolean stating whether the type parameter of
+  index $j$ must be copyable;
 - $#dfield($f_d$, "forget")$: its forgettability clauses, with
   $#dat($f_d$, "forget", $j$)$ the boolean stating whether the type parameter
   of index $j$ must satisfy #kw("Forget"), that is, forgettability with
@@ -59,7 +65,8 @@ gives the function declaration $f_d$. Given a function declaration $f_d$ we writ
 
 We write $#dtyvarctx($f_d$)$ for the *type-variable context of* $f_d$: it binds
 the type variables of $f_d$, carrying the #kw("Move") constraints of its move
-clause and the #kw("Forget") constraints of its forget clause.
+clause, the #kw("Copy") constraints of its copy clause and the #kw("Forget")
+constraints of its forget clause.
 
 == Well-formed function declarations
 
@@ -77,8 +84,8 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
   of calls, function pointer creations and constructors, is bound in $f_d$;
 - no symbolic identifier occurs in its signature (including the clauses) or body,
   ignoring layout annotations;
-- the moveability and the forgettability clause each have one entry per bound
-  type variable;
+- the moveability, the copyability and the forgettability clause each have one entry per
+  bound type variable;
 - every lifetime and every type variable referred to by a clause or by a lifetime
   constraint is bound in $f_d$;
 - every input type, every local type and the output type is well formed
@@ -104,7 +111,8 @@ layout at all. The condition forbidding an empty lifetime is likewise stated on
 the inputs and the output only.
 
 A declaration context is well formed when all its type declarations and all its
-function declarations are well formed. We will only manipulate well-formed declaration
+function declarations are well formed, its type declarations have pairwise distinct
+names, and its function declarations have pairwise distinct names. We will only manipulate well-formed declaration
 contexts.
 
 == Borrow-checking a function <sec-borrow-checking>

@@ -131,7 +131,7 @@ theorem envWrite_symbols_subset {Ω Ω' : BC.Env} {π : BC.Path} {new : BC.Value
           exact (fold_symbols_subset _ _ _).mpr (symbols_set_subset _ _ hout hs)
 
 theorem copy_symbols_subset {Δ : BC.TyVarCtx} {v w : BC.Value}
-    (h : BC.Copy Δ v w) : w.symbols ⊆ v.symbols := by
+    (h : BC.Copy D Δ v w) : w.symbols ⊆ v.symbols := by
   induction h with
   | lit hv hw => subst hv; subst hw; exact Finset.Subset.rfl
   | var hv hw hc => subst hv; subst hw; exact Finset.Subset.rfl
@@ -145,6 +145,17 @@ theorem copy_symbols_subset {Δ : BC.TyVarCtx} {v w : BC.Value}
       exact Finset.union_subset_union
         (Finset.union_subset_union Finset.Subset.rfl ih₀) ih₁
   | tuple hv hw hlen hs ih =>
+      subst hv; subst hw
+      rename_i vs ws
+      simp only [BC.Value.symbols]
+      apply (fold_symbols_subset BC.Value.symbols ws _).mpr
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+      have hiv : i < vs.length := by omega
+      exact (ih i hiv).trans ((fold_symbols_subset BC.Value.symbols vs _).mp
+        Finset.Subset.rfl _ (List.getElem_mem hiv))
+  | adt hv hw _ _ _ _ => subst hv; subst hw; exact Finset.Subset.rfl
+  | cons hv hw hlen hs ih =>
       subst hv; subst hw
       rename_i vs ws
       simp only [BC.Value.symbols]
@@ -365,7 +376,7 @@ theorem evalOp_instantiateWithSymbols_layout
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hσ : ∀ υ : BC.Value, υ.WellFormed D Δ_d → (υ.subst σ).WellFormed D Δ)
     (hmove : ∀ υ : BC.Value, υ.isMoveable D Δ_d → (υ.subst σ).isMoveable D Δ)
-    (hcopy : ∀ υ υ', BC.Copy Δ_d υ υ' → BC.Copy Δ (υ.subst σ) (υ'.subst σ))
+    (hcopy : ∀ υ υ', BC.Copy D Δ_d υ υ' → BC.Copy D Δ (υ.subst σ) (υ'.subst σ))
     (he : BC.EvalOp D Δ_d Ξ Ω op τ Ω')
     (hw : ∀ b ∈ Ω.bindings, b.2.WellFormedV D Δ_d)
     (Ω_a : BC.Env) (hwa : ∀ b ∈ Ω_a.bindings, b.2.WellFormedV D Δ)
@@ -413,7 +424,8 @@ theorem evalOp_instantiateWithSymbols_layout
       subst hop; subst ht
       rename_i Ω Ω' ops vs Ωs
       have hstates := env_chain_wellFormed henv (hzero ▸ hw)
-        (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove hcopy (hs k hk) hwk).2.2)
+        (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove
+          (fun υ υ' hc => ⟨_, hcopy υ υ' hc, .refl rfl⟩) (hs k hk) hwk).choose_spec.2.2.2)
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
         (fun i E => (∀ b ∈ E.bindings, b.2.WellFormedV D Δ) ∧
@@ -456,11 +468,12 @@ theorem evalOp_instantiateWithSymbols_layout
       subst hop; subst ht
       rename_i Ω Ω' T n αs τargs ops vs τf Ωs T_d
       have hstates := env_chain_wellFormed henv (hzero ▸ hw)
-        (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove hcopy (hs k hk) hwk).2.2)
+        (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove
+          (fun υ υ' hc => ⟨_, hcopy υ υ' hc, .refl rfl⟩) (hs k hk) hwk).choose_spec.2.2.2)
       have hvals : ∀ k (hk : k < vs.length), vs[k].WellFormedV D Δ_d := by
         intro k hk
-        exact (evalOp_subst hD hm hlive hσ hmove hcopy
-          (hs k (by omega)) (hstates k (by omega))).2.1
+        exact (evalOp_subst hD hm hlive hσ hmove (fun υ υ' hc => ⟨_, hcopy υ υ' hc, .refl rfl⟩)
+          (hs k (by omega)) (hstates k (by omega))).choose_spec.2.2.1
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
         (fun i E => (∀ b ∈ E.bindings, b.2.WellFormedV D Δ) ∧

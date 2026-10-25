@@ -74,37 +74,37 @@ theorem normalize_literal_place
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
-        (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
+        (.lit rfl) (BC.Copy.lit (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
         (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy
-        (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
+        (.lit rfl) (BC.Copy.lit (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs
-        (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
+        (.lit rfl) (BC.Copy.lit (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | mutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
-        (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
+        (.lit rfl) (BC.Copy.lit (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
-        (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
+        (.lit rfl) (BC.Copy.lit (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicMutLoan hv hmem hs =>
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
-        (.lit rfl) (.lit rfl)).elim
+        (.lit rfl) (.lit rfl) (.lit rfl)).elim
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
@@ -262,41 +262,41 @@ theorem normalize_symbolic_place
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (.symbolic rfl)
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
+        (BC.Copy.symbolic (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
         (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy
         (.symbolic rfl)
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
+        (BC.Copy.symbolic (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs
         (.symbolic rfl)
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
+        (BC.Copy.symbolic (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | mutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.symbolic rfl)
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
+        (BC.Copy.symbolic (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.symbolic rfl)
-        (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
+        (BC.Copy.symbolic (D := D) (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicMutLoan hv hmem hs =>
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
       exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
-        (.symbolic rfl) (.symbolic rfl)).elim
+        (.symbolic rfl) (.symbolic rfl) (.symbolic rfl)).elim
   | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight

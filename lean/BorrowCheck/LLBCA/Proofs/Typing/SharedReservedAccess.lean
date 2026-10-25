@@ -160,17 +160,18 @@ theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
     exact Or.inl ha)
 
 
-theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedReservedRoot.copy {D D' : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
     {observe : Bool} {observer : Option Lifetime} {current σ τ : BC.Value}
     (hr : SharedReservedRoot D Δ Γ observe observer current σ)
-    (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
+    (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy D' Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih =>
       subst hv
       rw [BC.Value.AllValidLifetimes_shrLoan] at hal
       exact ih hr hal.2
   | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
-  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ | fnPtr hv ho =>
+  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ | fnPtr hv ho
+  | adt hv ho _ _ _ _ | cons hv ho _ _ _ =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>

@@ -58,7 +58,9 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
+    (BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) ∨
+      EnvPendingLayout D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+        (instantiateEnvWithSymbols ν₀ σ Ω_s)) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
@@ -135,7 +137,7 @@ theorem SourceBlockLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     SourceBlockAt D Δ Γ₀ n := by
   intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s b Out
     hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he
-  apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he
+  apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi (.inl ?_) hv hframe he
   rw [hb]
   exact .refl _
 

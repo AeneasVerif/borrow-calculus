@@ -24,7 +24,7 @@ theorem SubtypeMV.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : Subty
 theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
-    (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCallable D)
+    (hctors : T_d.WellFormedCtors D) (hcall : T_d.WfCall D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
@@ -46,16 +46,16 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨[]⟩ := by
+    have hempty : T_d.ctor n = ⟨none, []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
     rw [hempty] at hk
     simp at hk
-  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
+  have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
     hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
-  have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.tyVarCtx :=
-    hctors _ (TypeDecl.ctor_mem hn) k hk
+  have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
+    hctors.types (TypeDecl.ctor_mem hn) k hk
   exact (hwf.substDecl (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)

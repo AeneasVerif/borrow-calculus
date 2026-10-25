@@ -221,7 +221,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | var hv htyvar =>
             rename_i v_inner name
             subst hv
-            obtain ⟨_, _, hwfInner, _, _, _, hforget⟩ := hwf
+            obtain ⟨_, _, hwfInner, _, _, _, hforget, -⟩ := hwf
             simp only [Value.StructMoveable]
             simp only [Value.var.sizeOf_spec] at hsize
             exact ih (by omega) hwfInner hal (hforget htyvar)

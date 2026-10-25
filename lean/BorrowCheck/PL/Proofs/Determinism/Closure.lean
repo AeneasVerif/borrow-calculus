@@ -301,6 +301,34 @@ theorem EvalRv.closed {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue} {v : Value}
       subst hS'
       subst hv
       exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | intNot hrv hop hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | intNeg hrv hop hsigned hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | binOpBit hrv hop₀ hop₁ hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | binOpBoolBit hrv hop₀ hop₁ hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | binOpShift hrv hop₀ hop₁ hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | intCast hrv hop hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | boolCast hrv hop hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
   | fnPtr hrv hdecl hαs hτs hv hS' =>
       subst hS'
       subst hv

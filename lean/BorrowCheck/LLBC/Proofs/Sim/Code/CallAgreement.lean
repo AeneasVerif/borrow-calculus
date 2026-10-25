@@ -48,13 +48,13 @@ theorem call_body_code_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars fd.body ⊆ fd.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2.1
+    hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   exact call_type_images hlen hσ hcode a (List.mem_toFinset.mp (hscope ha))
 
 theorem declared_type_scope {D : BC.DeclCtx} {fd : BC.FunDecl} (hwf : fd.WellFormed D) :
     ∀ τ ∈ (fd.inputs ++ fd.locals).map Prod.snd ++ [fd.output],
       τ.typeVars ⊆ fd.typeVars.toFinset := by
-  obtain ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hc, hall, hne, hmov⟩ := hwf
+  obtain ⟨hl, ht, hn, ho, hsig, hlocals, hm, hcp, hf, hc, hall, hne, hmov⟩ := hwf
   intro τ hτ
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
   rcases hτ with (hin | hlocal) | rfl

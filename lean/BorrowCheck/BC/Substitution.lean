@@ -115,6 +115,7 @@ def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
   | .resBorrow p => .resBorrow p
   | .binOp b op₀ op₁ => .binOp b (op₀.subst σ) (op₁.subst σ)
   | .unOp u op₀ => .unOp u (op₀.subst σ)
+  | .cast op₀ τ_int => .cast (op₀.subst σ) τ_int
   | .new op₀ => .new (op₀.subst σ)
   | .fnPtr f n ℓs τs => .fnPtr f n (ℓs.map (LftVar.rename σ.lft)) (τs.map (Value.subst σ))
 

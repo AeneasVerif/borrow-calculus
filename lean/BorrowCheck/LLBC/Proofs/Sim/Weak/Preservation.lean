@@ -337,6 +337,31 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | var => simp [Value.childAt] at hg
           | cycle => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc _ _ _ _ _ ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv; subst hv'
+      cases Q with
+      | nil =>
+          have he := hr.det (.base rfl rfl)
+          cases he
+      | cons e Q =>
+          obtain ⟨u, hg, hu⟩ := Read.cons_iff.mp hr
+          cases e with
+          | field i =>
+              simp only [Value.childAt] at hg
+              obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
+              subst u
+              have hiv : i < vs.length := by omega
+              obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ :=
+                ih i hiv (Values.WeakWellFormed.get hw.2.1 (List.getElem?_eq_getElem hiv)) hu
+              exact ⟨.field i :: R, β₀, σ₀, β, σ,
+                .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hb, ht⟩
+          | deref => simp [Value.childAt] at hg
+          | loan => simp [Value.childAt] at hg
+          | bot => simp [Value.childAt] at hg
+          | var => simp [Value.childAt] at hg
+          | cycle => simp [Value.childAt] at hg
+          | ifThenElse => simp [Value.childAt] at hg
   | shrLoan hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv

@@ -407,9 +407,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- handled by `mappedArgs`.
     if fn == ``Option.some then
       return (← ppTypst args[1]!)
-    -- The operator groups `⊙_arith` and `⊙_cmp` are sub-grammars of the binary
-    -- operators `⊙` in the reference: their injections are implicit.
-    if fn == `BorrowCheck.BC.BinOp.arith || fn == `BorrowCheck.BC.BinOp.cmp then
+    /- The operator groups `⊙_arith`, `⊙_cmp`, `⊙_bit` and `⊙_shift` are
+       sub-grammars of the binary operators `⊙` in the reference: their
+       injections are implicit. -/
+    if fn == `BorrowCheck.BC.BinOp.arith || fn == `BorrowCheck.BC.BinOp.cmp ||
+        fn == `BorrowCheck.BC.BinOp.bit || fn == `BorrowCheck.BC.BinOp.shift then
       return (← ppTypst args[0]!)
     -- The PL entry point keeps its `u32` values as `UInt32`s; their injection
     -- into the bit vectors of integer literals is implicit in the reference.
@@ -419,6 +421,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- coercions that the reference leaves implicit.
     if fn == `BorrowCheck.BC.LftVar.free || fn == `BorrowCheck.BC.LftVar.ofOpt ||
         fn == `BorrowCheck.BC.LftVar.bound then
+      return (← ppTypst args[args.size - 1]!)
+    -- A constructor field coerces to its type (`T_d.C_n.fields[k]` denotes both).
+    if fn == `BorrowCheck.BC.Field.type then
       return (← ppTypst args[args.size - 1]!)
     -- The coercion of an optional free lifetime (or of a list of them) into the
     -- lifetimes of a type is elaborated as a monadic lift

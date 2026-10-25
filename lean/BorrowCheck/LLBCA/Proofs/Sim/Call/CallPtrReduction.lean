@@ -146,7 +146,7 @@ theorem envAccess_allValid {Γ Γ' : BC.LftCtx} {Ω : BC.Env} {p : BC.Place} {k 
 
 /-- A copy of a valid value is valid. -/
 theorem copy_allValid {Γ : BC.LftCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
-    (h : BC.Copy Δ τ τ') : τ.AllValidLifetimes Γ → τ'.AllValidLifetimes Γ := by
+    (h : BC.Copy D Δ τ τ') : τ.AllValidLifetimes Γ → τ'.AllValidLifetimes Γ := by
   induction h with
   | lit hv hv' | var hv hv' _ | shrBorrow hv hv' | symbolic hv hv' | fnPtr hv hv' =>
       subst hv hv'
@@ -167,6 +167,16 @@ theorem copy_allValid {Γ : BC.LftCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
       intro hw
       have hw_u := BC.Value.AllValidLifetimes_ifThenElse.mp hw
       exact BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨ih₀ hw_u.1, ih₁ hw_u.2⟩
+  | adt hv hv' _ _ _ _ =>
+      subst hv hv'
+      exact id
+  | cons hv hv' hlen _ ih =>
+      subst hv hv'
+      intro hw
+      rw [BC.Value.AllValidLifetimes_cons] at hw ⊢
+      intro τ hτ
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
+      exact ih i (by omega) (hw _ (List.getElem_mem _))
 
 /-- An operand evaluated in a valid environment has a valid value. -/
 theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :

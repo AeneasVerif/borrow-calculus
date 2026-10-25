@@ -167,7 +167,7 @@ theorem SubstHdrT.ofCore {Γ : LftCtx} {T_d : TypeDecl}
       (fun l hl => (h_lft l hl).mono hΓ)
       (fun j hj => by
         unfold TypeDecl.adtMode
-        by_cases hc : T_d.callable[j]? = some true
+        by_cases hc : T_d.call[j]? = some true
         · rw [if_pos hc]
           exact h_shared.fn j hj hc hΓ
         · rw [if_neg hc]
@@ -264,19 +264,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     {j : Nat} (hj : j < U_d.typeVars.length)
     (hvj : U_d.forget[j]? = some true) :
     U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.2.2.2 j hj hvj
-  simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
-    Option.getD_some] using h
-
-/-- A type parameter selected by a declaration's move clause is never declared
-    contravariant. -/
-private theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD : D.WellFormed)
-    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    {C : List Bool} (hC : U_d.move = some C)
-    {j : Nat} (hj : j < U_d.typeVars.length)
-    (hvj : C[j]? = some true) :
-    U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.1.2 C hC j hj hvj
+  have h := (hD.typeDecl hd).2.2.2.2.2.2.2 j hj hvj
   simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
     Option.getD_some] using h
 
@@ -419,8 +407,8 @@ theorem Value.InFnVars.mutBorrow_inv {α : Option LftVar} {τ_p τ_c : Value} {a
   | resLoanFuture he => nomatch he
   | ifThenElseLeft he => nomatch he
   | ifThenElseRight he => nomatch he
-  | adtCallable he => nomatch he
-  | adtNotCallable he => nomatch he
+  | adtCall he => nomatch he
+  | adtNotCall he => nomatch he
   | cons he => nomatch he
   | fnPtr he => nomatch he
 
@@ -445,8 +433,8 @@ theorem Value.InFnVars.mutLoan_inv {α : Option LftVar} {τ : Value} {a : String
   | resLoanFuture he => nomatch he
   | ifThenElseLeft he => nomatch he
   | ifThenElseRight he => nomatch he
-  | adtCallable he => nomatch he
-  | adtNotCallable he => nomatch he
+  | adtCall he => nomatch he
+  | adtNotCall he => nomatch he
   | cons he => nomatch he
   | fnPtr he => nomatch he
 

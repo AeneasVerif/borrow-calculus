@@ -10,12 +10,14 @@ public import BorrowCheck.Tactics.TypesClosed
 namespace BorrowCheck.LLBCA.Call
 
 private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) : BC.TypeDecl :=
-  { lifetimes := F.toList.map (fun α => ⟨α, .invariant⟩)
+  { name := ""
+    lifetimes := F.toList.map (fun α => ⟨α, .invariant⟩)
     typeVars := B.toList.map (fun a => ⟨a, .invariant⟩)
     constructors := []
     move := none
+    copy := none
     forget := B.toList.map (fun _ => false)
-    callable := B.toList.map (fun _ => false)
+    call := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
 
 /-- The lifetime arguments of `finiteDecl F B` that rename along `σ`. -/
@@ -1270,7 +1272,7 @@ theorem signature_subst_allValid {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (τ.subst σ).AllValidLifetimes Γ := by
   obtain ⟨hl, ht⟩ := hwf.2.2.2.2.1 τ hτ
   apply subst_allValid_of_support τ
-  · exact (hwf.2.2.2.2.2.2.2.2.2.1 τ (by grind)).closed
+  · exact (hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by grind)).closed
   · intro α hα
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp (List.mem_toFinset.mp (hl hα))
     exact hαs _ (List.mem_of_getElem? (hσlft i α

@@ -46,8 +46,8 @@ theorem parametric_sourceTransport
     (hnames : ∀ T ∈ Ts, Δ'.Contains T)
     (hmoveC : ∀ j T, Ts[j]? = some T → f_d.moveClause j = true → TyVarMove Δ' T)
     (hforgetC : ∀ j T, Ts[j]? = some T → f_d.forgetClause j = true → TyVarForget Δ' T)
-    (hcallC : ∀ j T, Ts[j]? = some T → f_d.callableClause j = true →
-      TyVarCallable Δ' T)
+    (hcallC : ∀ j T, Ts[j]? = some T → f_d.callClause j = true →
+      TyVarCall Δ' T)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ' Γ₀ Γ f_d σ saved := by
   have hvar : ∀ τ ∈ Ts.map BC.Value.var, ∃ T ∈ Ts, τ = BC.Value.var T := by
@@ -91,7 +91,7 @@ theorem parametric_sourceTransport
   case hcall =>
     intro j τ hj hc
     obtain ⟨T, hT, rfl⟩ := hget j τ hj
-    simpa [BC.Value.Callable, BC.Value.CallableAt] using hcallC j T hT hc
+    simpa [BC.Value.Call, BC.Value.CallAt] using hcallC j T hT hc
 
 /-- **Wrapping a by-value argument.** The premises are exactly the type-variable
     clause of `Value.WellFormed`; the non-trivial ones are `hfrozen` (the payload
@@ -142,8 +142,8 @@ theorem unwrap_subtype {D : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α
     (hwfv : ∀ x, BC.TyVarForget Δ'.toBC x →
       ((conc x).getD (.var x)).WellFormed D Δ.toBC)
     (hnames : ∀ x ∈ Δ'.toBC.names, ((conc x).getD (.var x)).WellFormed D Δ.toBC)
-    (hcallv : ∀ x, BC.TyVarCallable Δ'.toBC x →
-      x ∈ Δ'.toBC.names ∧ ((conc x).getD (.var x)).Callable D Δ.toBC)
+    (hcallv : ∀ x, BC.TyVarCall Δ'.toBC x →
+      x ∈ Δ'.toBC.names ∧ ((conc x).getD (.var x)).Call D Δ.toBC)
     (ha : a.WellFormedLayout D Δ'.toBC) (hcs : a.WellFormedCS D Δ'.toBC)
     (h : BC.Subtype D Δ'.toBC Γ Α a b) :
     BC.Subtype D Δ.toBC Γ Α (a.subst (unwrapSubst conc)) (b.subst (unwrapSubst conc)) := by

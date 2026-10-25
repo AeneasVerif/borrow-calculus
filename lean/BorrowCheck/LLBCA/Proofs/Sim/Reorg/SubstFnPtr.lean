@@ -82,11 +82,11 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
     (hfr : ∀ x ∈ γs', x ∉ ((f_d.sig γs αs τs).substLifetimes g).allLifetimes) :
     (f_d.sig γs αs τs).substLifetimes g =
       f_d.sig γs' (αs.map (Option.map g)) (τs.map (BC.Value.substLifetimes g)) := by
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   have hdecl : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       τ.WellFormedLayout D f_d.binders.boundTyVarCtx := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩

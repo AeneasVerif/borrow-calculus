@@ -46,7 +46,7 @@ theorem Value.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCt
     subst h₀
     simp only [Value.substLifetimes]
     have hfl : (T_d.fieldTypes n T_d.emptyLftArgs τs).length = υs.length := by
-      simp only [TypeDecl.fieldTypes, List.length_map]; exact hlenυ
+      simp only [TypeDecl.fieldTypes, Constructor.types, List.length_map]; exact hlenυ
     -- `cons T n τs υs ~ adt T ∅⃗ τs ~ adt T ∅⃗ σ(τs) ~ cons T n σ(τs) σ(υs)`
     have hl : Compat D (.cons T n τs υs) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
       .consAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl rfl) hn rfl

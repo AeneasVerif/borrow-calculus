@@ -42,7 +42,7 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
     BC.EnvAccess Γ Ω.toBC p .immut τ π →
-    BC.Copy Δ.toBC τ τ' →
+    BC.Copy D Δ.toBC τ τ' →
     OpSimHeldWith D Δ Γ P held Ω (.copy p) τ' Ω.toBC
   lit : ∀ {held Ω lv},
     Env.SimInvariant D Δ Γ held Ω →
@@ -82,7 +82,7 @@ structure OperandRealizationWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx)
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
     BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π →
-    BC.Copy Δ.toBC τ τ' →
+    BC.Copy D Δ.toBC τ τ' →
     OpSimHeldWithNamespace D Δ Γ ν P held Ω (.copy p) τ' (Ω.toBCWithSymbols ν)
   lit : ∀ {held Ω lv},
     Env.SimInvariant D Δ Γ held Ω →

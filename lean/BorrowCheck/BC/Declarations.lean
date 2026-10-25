@@ -63,24 +63,45 @@ structure TyVarBinder where
   variance : Variance
   deriving DecidableEq, Inhabited
 
-/-- A constructor of a type declaration: the list of the declared types of its
-    fields. -/
-structure Constructor where
-  fields : List Value
+/-- A field of a constructor: an optional field name and a type. -/
+structure Field where
+  name : Option String
+  type : Value
   deriving Inhabited
 
+/-- The reference writes `T_d.C_n.fields[k]` both for the `k`-th field and for
+    its type (`doc/BC/14-adt.typ`): a field coerces to its type. -/
+instance : Coe Field Value := ⟨Field.type⟩
+
+/-- A constructor `C^?(x⃗^? : τ⃗)` of a type declaration: its optional name and
+    the list of its fields, each a pair of an optional field name and a declared
+    type. Constructor and field names are presentation only: the rules refer to
+    constructors and fields by index. -/
+structure Constructor where
+  name : Option String
+  fields : List Field
+  deriving Inhabited
+
+/-- The declared types of the fields of a constructor, in order
+    (`T_d.C_n.fields`, read as types, `doc/BC/14-adt.typ`). -/
+@[typst "ctortypes" [true] false, grind =]
+def Constructor.types (C : Constructor) : List Value :=
+  C.fields.map Field.type
+
 /-- A type declaration
-    `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
+    `type T⟨α^variance⃗, a^variance⃗⟩ = C^?₀(x⃗^? : τ⃗) | … | C^?ₘ(x⃗^? : τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability, forgettability and
+    content. The reference writes the moveability, copy, forgettability and
     callability clauses as sets of constraints on named parameters (`a : Move`,
-    `a : Forget`, `a : Callable`, `a : ∅`); here each clause is a *list* with one boolean entry
-    per type parameter, identified by its index, with `false` for `a : ∅`.
+    `a : Copy`, `a : Forget`, `a : Call`, `a : ∅`); here each clause is a *list* with one
+    boolean entry per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
     `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
     name and its variance together. -/
 structure TypeDecl where
+  /-- The name of the declaration. -/
+  name : String
   /-- The lifetimes bound by the declaration, with their variances. -/
   lifetimes : List LftBinder
   /-- The type variables bound by the declaration, with their variances. -/
@@ -90,14 +111,17 @@ structure TypeDecl where
   /-- The optional moveability clause: one boolean per type parameter. Its
       absence means the type is *not* moveable. -/
   move : Option (List Bool)
+  /-- The optional copy clause: one boolean per type parameter. Its absence
+      means the type is *not* copyable. -/
+  copy : Option (List Bool)
   /-- Mandatory forget constraints: one boolean per type parameter, requiring
       forgettability outside an indirection when true. -/
   forget : List Bool
   /-- Mandatory callability clause: one boolean per type parameter, selecting it
-      (`a : Callable`) when true (`doc/BC/14-adt.typ`). The reference's
-      `T_d.callable[j]` is encoded as `T_d.callable[j]? = some true`, as for
+      (`a : Call`) when true (`doc/BC/14-adt.typ`). The reference's
+      `T_d.call[j]` is encoded as `T_d.call[j]? = some true`, as for
       `forget`; Consistency makes the lookup total. -/
-  callable : List Bool
+  call : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
 
@@ -108,7 +132,7 @@ structure TypeDecl where
     observed. -/
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
-  (T_d.constructors[n]?).getD ⟨[]⟩
+  (T_d.constructors[n]?).getD ⟨none, []⟩
 
 /-! ### Function declarations
 
@@ -128,13 +152,15 @@ def outPlace : Place := ⟨outVar, []⟩
     `fn f⟨α⃗, a⃗⟩(x⃗_arg : τ⃗) → τ { let (x⃗_local : τ⃗); b } where …`.
 
     Two presentational differences from the reference, both without semantic
-    content, and both matching what `TypeDecl` already does. The moveability and
-    forgettability clauses are *lists* with one entry per type parameter,
+    content, and both matching what `TypeDecl` already does. The moveability, copy
+    and forgettability clauses are *lists* with one entry per type parameter,
     identified by its index, rather than sets of constraints on named parameters
-    (`a : Move`, `a : Forget`, `a : ∅`): a `Bool` for each capability,
+    (`a : Move`, `a : Copy`, `a : Forget`, `a : ∅`): a `Bool` for each capability,
     with `false` for `a : ∅`. And the binders
     carry no variance, since a function is not a type. -/
 structure FunDecl where
+  /-- The name of the declaration. -/
+  name : String
   /-- The lifetimes bound by the declaration. -/
   lifetimes : List Lifetime
   /-- The type variables bound by the declaration. -/
@@ -150,6 +176,8 @@ structure FunDecl where
   body : Block
   /-- The moveability clauses: one boolean per type parameter. -/
   move : List Bool
+  /-- The copy clauses: one boolean per type parameter. -/
+  copy : List Bool
   /-- Forget constraints: one boolean per type parameter, requiring
       forgettability outside an indirection when true. -/
   forget : List Bool
@@ -165,31 +193,39 @@ structure FunDecl where
 def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
   (f_d.move[j]?).getD false
 
+/-- `f_d.copy[j]`: whether the `j`-th type parameter must be copyable.
+    Total, as `FunDecl.moveClause`. -/
+@[typst "dcopyclause" [true, true] false]
+def FunDecl.copyClause (f_d : FunDecl) (j : Nat) : Bool :=
+  (f_d.copy[j]?).getD false
+
 /-- `f_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     Total, as `FunDecl.moveClause`. -/
 @[typst "dforgetclause" [true, true] false]
 def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
   (f_d.forget[j]?).getD false
 
-/-- A declaration context `𝒟`: the type declarations and the function
-    declarations. -/
+/-- A declaration context `𝒟 = (T⃗_d, f⃗_d)`: a list of type declarations and a
+    list of function declarations (`doc/BC/01-grammar.typ`). -/
 structure DeclCtx where
-  types : String → Option TypeDecl
-  funs : String → Option FunDecl
+  types : List TypeDecl
+  funs : List FunDecl
 
 /-- The empty declaration context. -/
-def DeclCtx.empty : DeclCtx := ⟨fun _ => none, fun _ => none⟩
+def DeclCtx.empty : DeclCtx := ⟨[], []⟩
 
 /-- The empty declaration: no parameters, no constructors, no clauses, no
     constraints. Used to package the binders of a function declaration
     (`FunDecl.binders`). -/
 def TypeDecl.default : TypeDecl where
+  name := ""
   lifetimes := []
   typeVars := []
   constructors := []
   move := none
+  copy := none
   forget := []
-  callable := []
+  call := []
   lifetimeConstraints := ∅
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
@@ -201,10 +237,10 @@ instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
     constructors and clauses off a type that does not exist. Every rule that
     reads a type declaration therefore carries a lookup premise, which is also
     what makes a separate declaredness premise unnecessary.
-    See `doc/BC/14-adt.typ`. -/
+    The lookup returns the first type declaration named `T`. See `doc/BC/14-adt.typ`. -/
 @[typst "dlookupeq" [true, true, true] false]
 def DeclCtx.HasTypeDecl (D : DeclCtx) (T : String) (T_d : TypeDecl) : Prop :=
-  D.types T = some T_d
+  D.types.find? (·.name = T) = some T_d
 
 /-! ### Instantiating the binders of a declaration
 
@@ -332,7 +368,7 @@ def Value.substDecl (T_d : TypeDecl) :
 @[typst "dfieldtypes" [true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
-  (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+  (T_d.ctor n).types.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
 
 /-- The lifetime arguments `∅⃗` instantiating every lifetime parameter of `T_d`
     with `∅`: the instantiation used to compare the fields of a constructor
@@ -377,10 +413,10 @@ See `doc/BC/15-functions.typ`. -/
 
     As for a type declaration (`DeclCtx.HasTypeDecl`), the lookup is
     **partial**: a default declaration would let `Eval-Call` call an undeclared
-    function. -/
+    function. The lookup returns the first function declaration named `f`. -/
 @[typst "dlookupeq" [true, true, true] false]
 def DeclCtx.HasFunDecl (D : DeclCtx) (f : String) (f_d : FunDecl) : Prop :=
-  D.funs f = some f_d
+  D.funs.find? (·.name = f) = some f_d
 
 /-- The binders of a function declaration, packaged as a type declaration.
 
@@ -390,6 +426,7 @@ def DeclCtx.HasFunDecl (D : DeclCtx) (f : String) (f_d : FunDecl) : Prop :=
     observed. -/
 def FunDecl.binders (f_d : FunDecl) : TypeDecl :=
   { TypeDecl.default with
+    name := ""
     lifetimes := f_d.lifetimes.map (fun α => ⟨α, .invariant⟩)
     typeVars := f_d.typeVars.map (fun a => ⟨a, .invariant⟩) }
 
@@ -437,7 +474,7 @@ def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option Lifeti
 @[typst "tfnsig" [true, true, true, true, true] false]
 def DeclCtx.fnSig (D : DeclCtx) (f : String) (γs : List Lifetime)
     (αs : List (Option Lifetime)) (τs : List Value) : Value :=
-  match D.funs f with
+  match D.funs.find? (·.name = f) with
   | some f_d => f_d.sig γs αs τs
   | none => default
 
@@ -452,8 +489,9 @@ def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
   | none => none
 
 /-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
-    type variables, with the `Move` constraints of its move clause and the
-    `Forget` constraints of its forget clause (`doc/BC/15-functions.typ`). -/
+    type variables, with the `Move` constraints of its move clause, the `Copy`
+    constraints of its copy clause and the `Forget` constraints of its forget
+    clause (`doc/BC/15-functions.typ`). -/
 @[typst "dtyvarctx" [true] false]
 def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
   { names := { a | a ∈ f_d.typeVars }
@@ -461,6 +499,8 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
       { c |
         (∃ i, ∃ _ : i < f_d.typeVars.length,
             f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
+        (∃ i, ∃ _ : i < f_d.typeVars.length,
+            f_d.copy[i]? = some true ∧ c = ⟨f_d.typeVars[i], .copy⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
             f_d.forget[i]? = some true ∧
             c = ⟨f_d.typeVars[i], .forget⟩) } }

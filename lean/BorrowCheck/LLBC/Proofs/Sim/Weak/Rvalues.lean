@@ -57,11 +57,38 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hheld₁ := hop₁.closed_preserves hc
       have hheld₂ := hop₂.closed_preserves hheld₁.tail_consAnon
       exact hheld₂.tail_consAnon.consAnon Value.ClosedCycles.lit
+  | intNot hrv hop hscalar hv =>
+      subst hv
+      exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
+  | intNeg hrv hop hscalar hsigned hv =>
+      subst hv
+      exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
+  | binOpBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.closed_preserves hc
+      have hheld₂ := hop₂.closed_preserves hheld₁.tail_consAnon
+      exact hheld₂.tail_consAnon.consAnon Value.ClosedCycles.lit
+  | binOpBoolBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.closed_preserves hc
+      have hheld₂ := hop₂.closed_preserves hheld₁.tail_consAnon
+      exact hheld₂.tail_consAnon.consAnon Value.ClosedCycles.lit
+  | binOpShift hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.closed_preserves hc
+      have hheld₂ := hop₂.closed_preserves hheld₁.tail_consAnon
+      exact hheld₂.tail_consAnon.consAnon Value.ClosedCycles.lit
+  | intCast hrv hop hscalar hv =>
+      subst hv
+      exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
+  | boolCast hrv hop hscalar hv =>
+      subst hv
+      exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
   | new hrv hop hv =>
       subst hv
       have hheld := hop.closed_preserves hc
       exact hheld.tail_consAnon.consAnon hheld.head_consAnon.box
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv; subst hΩ
       refine hc.consAnon (Value.ClosedCycles.of_children trivial ?_)
       intro e w hch
@@ -170,13 +197,47 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hheld₂ :=
         hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
+  | intNot hrv hop hscalar hv =>
+      subst hv
+      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
+  | intNeg hrv hop hscalar hsigned hv =>
+      subst hv
+      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
+  | binOpBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₂ :=
+        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
+  | binOpBoolBit hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₂ :=
+        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
+  | binOpShift hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
+      subst hv
+      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₂ :=
+        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
+  | intCast hrv hop hscalar hv =>
+      subst hv
+      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
+  | boolCast hrv hop hscalar hv =>
+      subst hv
+      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
   | new hrv hop hv =>
       subst hv
       have hheld := hop.weak_bindings_preserves hD hΔ hb
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
   | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
-      hwτ _ _ _ hv hΩ =>
+      hwτ _ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
           (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by
@@ -201,7 +262,9 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hc
         (hc.wf_bwd hs.1.declsWf (hp.read_at_output.weak_value hs.1.bindingsWf).toBCWF) hw
   | op he | resBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | new he | fnPtr he => cases he
+  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | intNot he | intNeg he
+  | binOpBit he | binOpBoolBit he | binOpShift he | intCast he | boolCast he | new he
+  | fnPtr he => cases he
 
 theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
@@ -216,7 +279,9 @@ theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hpc hpf
         hwP (hpf.wf_fwd hs.1.declsWf hwP) hw
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | new he | fnPtr he => cases he
+  | boolNot he | binOpArith he | binOpCmp he | binOpBoolCmp he | intNot he | intNeg he
+  | binOpBit he | binOpBoolBit he | binOpShift he | intCast he | boolCast he | new he
+  | fnPtr he => cases he
 
 end BorrowCheck.LLBCA
 

@@ -260,7 +260,8 @@ This is the invariant that survives the whole derivation instead: whenever the
 agree (`Subtype.adtArity_target`). -/
 def Value.adtArity (D : DeclCtx) : Value → Option (String × Nat × Nat)
   | .adt T αs τs => some (T, αs.length, τs.length)
-  | .cons T _ τs _ => (D.types T).map fun T_d => (T, T_d.lifetimes.length, τs.length)
+  | .cons T _ τs _ =>
+      (D.types.find? (·.name = T)).map fun T_d => (T, T_d.lifetimes.length, τs.length)
   | .mutLoan _ τ => τ.adtArity D
   | .shrLoan _ τ => τ.adtArity D
   | .resLoan _ _ _ _ τ_f => τ_f.adtArity D
@@ -1949,7 +1950,7 @@ theorem SubtypeMode.Le.share : {m₀ m : SubtypeMode} → m₀.Le m → m₀.sha
 theorem SubtypeMode.Le.adtMode (T_d : TypeDecl) (j : Nat) {m₀ m : SubtypeMode}
     (h : m₀.Le m) : (T_d.adtMode j m₀).Le (T_d.adtMode j m) := by
   unfold TypeDecl.adtMode
-  by_cases hc : T_d.callable[j]? = some true
+  by_cases hc : T_d.call[j]? = some true
   · rw [if_pos hc, if_pos hc]; trivial
   · rw [if_neg hc, if_neg hc]; exact h
 

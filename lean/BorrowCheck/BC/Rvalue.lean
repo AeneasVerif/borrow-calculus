@@ -56,15 +56,32 @@ inductive CmpOp where
   | ne : CmpOp
   deriving DecidableEq, Inhabited
 
-/-- Binary operators `⊙ ::= ⊙_arith | ⊙_cmp`. The sub-grammars of the reference
-    are mirrored by nested inductives, so that a rule for `⊙_arith` or `⊙_cmp`
-    quantifies over exactly the operators of that group. -/
+/-- Bitwise operators `⊙_bit`. -/
+inductive BitOp where
+  | and : BitOp
+  | or : BitOp
+  | xor : BitOp
+  deriving DecidableEq, Inhabited
+
+/-- Shift operators `⊙_shift`. -/
+inductive ShiftOp where
+  | shl : ShiftOp
+  | shr : ShiftOp
+  deriving DecidableEq, Inhabited
+
+/-- Binary operators `⊙ ::= ⊙_arith | ⊙_cmp | ⊙_bit | ⊙_shift`. The sub-grammars
+    of the reference are mirrored by nested inductives, so that a rule for one
+    group quantifies over exactly the operators of that group. -/
 inductive BinOp where
   | arith : ArithOp → BinOp
   | cmp : CmpOp → BinOp
+  | bit : BitOp → BinOp
+  | shift : ShiftOp → BinOp
   deriving DecidableEq, Inhabited
 
+/-- Unary operators: `!` (boolean or bitwise not) and `-` (integer negation). -/
 inductive UnOp where
+  | not : UnOp
   | neg : UnOp
   deriving DecidableEq, Inhabited
 
@@ -75,6 +92,8 @@ inductive Rvalue where
   | resBorrow : Place → Rvalue
   | binOp : BinOp → Operand → Operand → Rvalue
   | unOp : UnOp → Operand → Rvalue
+  /-- `op as τ_int`: cast to an integer type. -/
+  | cast : Operand → IntTy → Rvalue
   | new : Operand → Rvalue
   /-- `for<n> f⟨ℓ⃗, τ⃗⟩`: create a pointer to the function `f`, binding `n`
       lifetimes, instantiated with the lifetime arguments `ℓ⃗` (free lifetimes,
@@ -183,6 +202,72 @@ def Literal.boolNeg (b : Bool) : Literal.Val :=
 def Literal.cmpBool («⊙_cmp» : CmpOp) (b b' : Bool) : Literal.Val :=
   .bool («⊙_cmp».denote (Literal.toIntBool b) (Literal.toIntBool b'))
 
+/-- The bitwise operator `⊙_bit` on booleans: the corresponding boolean
+    operation. -/
+def BitOp.denote : BitOp → Bool → Bool → Bool
+  | .and, b, b' => b && b'
+  | .or, b, b' => b || b'
+  | .xor, b, b' => Bool.xor b b'
+
+/-- `bit(⊙_bit, n : τ_int, m : τ_int)`: `⊙_bit` applied bitwise. The
+    reference describes `bit` informally; this is the mechanization's precise
+    rendering of that description. -/
+@[typst "lvbit" [true, true, false, false] false]
+def Literal.bit («⊙_bit» : BitOp) (τ_int : IntTy) (n m : BitVec τ_int.width) :
+    Literal.Val :=
+  match «⊙_bit» with
+  | .and => .int τ_int (n &&& m)
+  | .or => .int τ_int (n ||| m)
+  | .xor => .int τ_int (n ^^^ m)
+
+/-- `bit(⊙_bit, b : bool, b' : bool)`: the boolean operation corresponding to
+    `⊙_bit`. As for `Literal.cmp` and `Literal.cmpBool`, Lean splits the
+    reference's `bit` into an integer and a boolean function. -/
+@[typst "lvbitbool" [true, true, true] false]
+def Literal.bitBool («⊙_bit» : BitOp) (b b' : Bool) : Literal.Val :=
+  .bool («⊙_bit».denote b b')
+
+/-- `not(n : τ_int) := (2^w - 1 - n) : τ_int` with `w = width(τ_int)`, the bit
+    vector `n` being read as a natural number. -/
+@[typst "lvintnot" [true, false] false]
+def Literal.intNot (τ_int : IntTy) (n : BitVec τ_int.width) : Literal.Val :=
+  .int τ_int (BitVec.ofNat τ_int.width (2 ^ τ_int.width - 1 - n.toNat))
+
+/-- `neg(n : τ_int) := ((2^w - n) mod 2^w) : τ_int` with `w = width(τ_int)`,
+    the bit vector `n` being read as a natural number. -/
+@[typst "lvneg" [true, false] false]
+def Literal.neg (τ_int : IntTy) (n : BitVec τ_int.width) : Literal.Val :=
+  .int τ_int (BitVec.ofNat τ_int.width ((2 ^ τ_int.width - n.toNat) % 2 ^ τ_int.width))
+
+/-- `shift(⊙_shift, n : τ_int, m : τ'_int)`, with `w = width(τ_int)` and the
+    shift amount `k = m mod w`, the bit vectors being read as natural numbers:
+    `shift(<<, n : τ_int, m : τ'_int) := ((n · 2^k) mod 2^w) : τ_int` and
+    `shift(>>, n : τ_int, m : τ'_int) := (⌊to_int(n : τ_int) / 2^k⌋ mod 2^w) : τ_int`,
+    where `to_int` is `Literal.toInt` (the mechanization's precise rendering). -/
+@[typst "lvshift" [true, true, false, true, false] false]
+def Literal.shift («⊙_shift» : ShiftOp) (τ_int : IntTy) (n : BitVec τ_int.width)
+    (τ'_int : IntTy) (m : BitVec τ'_int.width) : Literal.Val :=
+  let k := m.toNat % τ_int.width
+  match «⊙_shift» with
+  | .shl => .int τ_int (BitVec.ofNat τ_int.width ((n.toNat * 2 ^ k) % 2 ^ τ_int.width))
+  | .shr => .int τ_int (BitVec.ofNat τ_int.width
+      ((Int.fdiv (Literal.toInt τ_int n) (2 ^ k) % 2 ^ τ_int.width).toNat))
+
+/-- `cast(τ_int, n : τ'_int) := (to_int(n : τ'_int) mod 2^w) : τ_int` with
+    `w = width(τ_int)`, where `to_int` is `Literal.toInt` (the mechanization's
+    precise rendering). -/
+@[typst "lvcast" [true, true, false] false]
+def Literal.cast (τ_int τ'_int : IntTy) (n : BitVec τ'_int.width) : Literal.Val :=
+  .int τ_int (BitVec.ofNat τ_int.width
+    ((Literal.toInt τ'_int n % 2 ^ τ_int.width).toNat))
+
+/-- `cast(τ_int, false : bool) := 0 : τ_int` and
+    `cast(τ_int, true : bool) := 1 : τ_int`. -/
+@[typst "lvcastbool" [true, true] false]
+def Literal.castBool (τ_int : IntTy) : Bool → Literal.Val
+  | false => .int τ_int 0
+  | true => .int τ_int 1
+
 /-! ### DocGen annotations -/
 attribute [typst "pderef"] Proj.deref
 attribute [typst "pfield" [true] false] Proj.field
@@ -197,6 +282,7 @@ attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow
 attribute [typst "erbrw" [false] false] Rvalue.resBorrow
 attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "runop" [true, true] false] Rvalue.unOp
+attribute [typst "ecast" [true, true] false] Rvalue.cast
 attribute [typst "rnew" [true] false] Rvalue.new
 attribute [typst "efnptr" [true, true, true, true] false] Rvalue.fnPtr
 attribute [typst "badd"] ArithOp.add
@@ -210,7 +296,13 @@ attribute [typst "bgt"] CmpOp.gt
 attribute [typst "bge"] CmpOp.ge
 attribute [typst "beq"] CmpOp.eq
 attribute [typst "bne"] CmpOp.ne
-attribute [typst "uneg"] UnOp.neg
+attribute [typst "band"] BitOp.and
+attribute [typst "bor"] BitOp.or
+attribute [typst "bxor"] BitOp.xor
+attribute [typst "bshl"] ShiftOp.shl
+attribute [typst "bshr"] ShiftOp.shr
+attribute [typst "uneg"] UnOp.not
+attribute [typst "uminus"] UnOp.neg
 
 end BorrowCheck.BC
 

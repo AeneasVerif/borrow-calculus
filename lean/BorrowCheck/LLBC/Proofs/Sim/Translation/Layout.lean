@@ -281,13 +281,13 @@ private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String
     (hlτ : τs.length = f_d.typeVars.length) :
     (f_d.sig βs κs (τs.map (BC.Value.subst σ))).shape =
       shapeSubstTy (fun a => (σ.ty a).shape) (f_d.sig βs κs τs).shape := by
-  have hwf := hD.2 f f_d hf
+  have hwf := hD.funDecl hf
   have hscope : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
       (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) (τs.map (BC.Value.subst σ))).shape =
         shapeSubstTy (fun a => (σ.ty a).shape)
           (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs).shape := by
     intro τ hτ
-    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.1 τ (by
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
       simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
       rcases hτ with ⟨p, hp, rfl⟩ | rfl
       · exact Or.inl ⟨p, Or.inl hp, rfl⟩
@@ -352,7 +352,7 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact (htgt i (by simpa using hi)).2
   have hlτ' : τs'.length = f_d.typeVars.length := hlen'.trans hlτ
   refine ⟨f_d.sig (LLBC.FunDecl.erasedArgs f_d) (LLBC.FunDecl.erasedLayoutArgs f_d) τs', ?_, ?_⟩
-  · have hlookup : D.funs f = some f_d := hf
+  · have hlookup : D.funs.find? (·.name = f) = some f_d := hf
     simp [LLBC.Value.HasLayout, LLBC.Value.layout, hlookup]
   · refine BC.FunDecl.sig_compat_of_shape hD hf _ _ hlτ' (fun τ hτ => (hwτs' τ hτ).toLayout)
       (hΔ.layout_type hD hwfn) ?_

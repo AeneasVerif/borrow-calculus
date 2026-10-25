@@ -42,7 +42,7 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Value.WellFormedL.cons_iff.mp hc
   obtain ⟨Td', hd', ha⟩ := hdecl rfl
   cases hd.unique hd'
-  have hlookup : D.types T = some Td := hd
+  have hlookup : D.types.find? (·.name = T) = some Td := hd
   have ha' : (αs.getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
     simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha
   have hh : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)

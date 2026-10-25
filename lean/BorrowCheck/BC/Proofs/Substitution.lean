@@ -32,11 +32,12 @@ namespace BorrowCheck.BC
 /-- If a type variable is `move` in a declaration's own type-variable context then it is
 one of the declaration's binders, and we can name its index. -/
 private theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
-    (h : TyVarMove T_d.tyVarCtx a) :
+    (h : TyVarMove T_d.tyVarCtxMove a) :
     ∃ i, ∃ _ : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
-  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, _, heq⟩
-  · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
+  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union,
+    Set.mem_ofPred_eq] at h
+  rcases h with ⟨i, hi, _, heq⟩ | ⟨i, hi, C, _, _, heq⟩
+  · exact absurd heq (by simp)
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
 
 /-- `findIdx?` on the declaration's binder names succeeds whenever some binder carries the
@@ -165,14 +166,14 @@ theorem TypeDecl.tyArg_mem {T_d : TypeDecl} {ρs : List Value} {a : String} {ρ 
 type argument selected as `move` by the declaration is itself moveable.
 
 This is the substitution counterpart of `TypeDecl.WfMoveable`, whose conclusion is stated
-under `T_d.tyVarCtx`. -/
+under `T_d.tyVarCtxMove`. -/
 theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ j (hj : j < T_d.typeVars.length),
-      TyVarMove T_d.tyVarCtx (T_d.typeVars[j]).name →
+      TyVarMove T_d.tyVarCtxMove (T_d.typeVars[j]).name →
       ∀ (hj' : j < τs.length), τs[j].isMoveable D Δ) :
-    ∀ τ : Value, τ.isMoveable D T_d.tyVarCtx →
+    ∀ τ : Value, τ.isMoveable D T_d.tyVarCtxMove →
       (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).isMoveable D Δ := by
   intro τ h
   induction h with
@@ -1634,7 +1635,7 @@ macro_rules
             exact LftComp.substDecl hΓ.lft (hcomp i hi)
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            by_cases hcj : T_da.callable[j]? = some true
+            by_cases hcj : T_da.call[j]? = some true
             · have hM : T_da.adtMode j .regular = .fnptr := by
                 unfold TypeDecl.adtMode; rw [if_pos hcj]
               have haj := hargs j hj
@@ -2420,7 +2421,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         exact LftComp.substDecl hΓ.lft (hcomp i hi)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
-        by_cases hcj : T_da.callable[j]? = some true
+        by_cases hcj : T_da.call[j]? = some true
         · have hM : T_da.adtMode j .shared = .fnptr := by
             unfold TypeDecl.adtMode; rw [if_pos hcj]
           have haj := hargs j hj
@@ -2716,12 +2717,14 @@ theorem Forgettable.substDeclCS_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx}
     variable), used to express a lifetime map as a declaration
     instantiation. -/
 noncomputable def lftDecl (F : Finset Lifetime) : TypeDecl :=
-  { lifetimes := F.toList.map (fun α => ⟨α, .invariant⟩)
+  { name := ""
+    lifetimes := F.toList.map (fun α => ⟨α, .invariant⟩)
     typeVars := []
     constructors := []
     move := none
+    copy := none
     forget := []
-    callable := []
+    call := []
     lifetimeConstraints := ∅ }
 
 theorem lftDecl_lftArg {F : Finset Lifetime} {σ : Lifetime → Lifetime}
@@ -2785,8 +2788,8 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D T_d.tyVarCtx
-      (T_d.lftCtx (hD.1 T T_d hd).1) ∅ false f :=
-    (hD.1 T T_d hd).2.2.2.2.2.1 _ hctor f hf
+      (T_d.lftCtx (hD.typeDecl hd).1) ∅ false f :=
+    (hD.typeDecl hd).2.2.2.2.2.2.1 _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
@@ -2797,28 +2800,27 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
   refine (Forgettable.substDeclTrans (Δ := Δ) hD
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl,
-        fun v hv => hτlc v hv, fun v hv => hτlc v hv⟩ hwτ (hD.1 T T_d hd).1.2.2.2.2.1
-      (TypeDecl.lftArg_bridge (hD.1 T T_d hd).1.2.2.2.1 hlenα hcompα))
+        fun v hv => hτlc v hv, fun v hv => hτlc v hv⟩ hwτ (hD.typeDecl hd).1.2.2.2.2.1
+      (TypeDecl.lftArg_bridge (hD.typeDecl hd).1.2.2.2.1 hlenα hcompα))
     (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := false) (g₀ := f.substDecl T_d (αs'.map LftVar.ofOpt) τs) ?_
     (Ctx.Le.refl Γ)
     (hD.ctor_wfDeclTy hd n hf)).1 Variance.le_refl rfl
   have hfw : f.WellFormed D T_d.tyVarCtx := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-    exact hD.wellFormedCtors hd _ hctor i hi
+    exact (hD.wellFormedCtors hd).types hctor i hi
   refine Forgettable.substDeclCS_empty (Δ := Δ) hD hdecl Γ
     ⟨LftSubstOk.of_entailed hcons, ?_, le_of_eq hlen.symm,
       hwτ,
       fun a ha => Or.inl (by simpa [TypeDecl.tyVarCtx] using ha)⟩ hfw
   intro a hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩
-  · exact absurd heq (by simp)
-  · injection heq with hname hcap
-    subst hname
-    have hiρ : i < τs.length := by omega
-    rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi,
-      List.getElem?_eq_getElem hiρ, Option.getD_some]
-    exact hvars i hiρ hvi
+  obtain ⟨i, hi, hvi, heq⟩ := hb
+  injection heq with hname hcap
+  subst hname
+  have hiρ : i < τs.length := by omega
+  rw [TypeDecl.tyArg_getElem (hD.typeDecl hd).1.2.2.2.2.1 hi,
+    List.getElem?_eq_getElem hiρ, Option.getD_some]
+  exact hvars i hiρ hvi
 
 end BorrowCheck.BC
 

@@ -226,6 +226,8 @@ def IntTy.fmt : IntTy → String
   | .i32 => "i32"
   | .i64 => "i64"
   | .i128 => "i128"
+  | .usize => "usize"
+  | .isize => "isize"
 
 instance : ToString IntTy where
   toString := IntTy.fmt

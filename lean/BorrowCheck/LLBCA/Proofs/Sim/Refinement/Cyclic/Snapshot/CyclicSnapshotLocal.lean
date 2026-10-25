@@ -1282,14 +1282,14 @@ theorem Value.cyclicSnapshot_wellFormed_of
                     ⟨hpc, hpw', hh.2.2.1, hh.2.2.2.1, hh.2.2.2.2⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hv
   | var name c =>
-      obtain ⟨τ, hτ, hc, ht, hf, hwτ, hforget⟩ := hv
+      obtain ⟨τ, hτ, hc, ht, hf, hwτ, hforget, hcopy⟩ := hv
       have hbc := hb.subread (Read.var rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .var name c) (e := .var) rfl
       have hc' := c.cyclicSnapshot_wellFormed_of hidden hD hc hbc (fun _ => rfl) (hs.mono hlt)
       have hr := c.cyclicSnapshot_repr_of hidden hD hc hc' hbc (hs.mono hlt)
       have ho := (hs.child (e := .var) rfl hc hbc hidden).1
       refine ⟨τ, hτ, hc', hr.hasType_lower (.refl _) ho (hc.weak hD) ht,
-        c.cyclicSnapshot_frozen bases hidden _ (hbc.viewsFrozen hD) hf, hwτ, ?_⟩
+        c.cyclicSnapshot_frozen bases hidden _ (hbc.viewsFrozen hD) hf, hwτ, ?_, hcopy⟩
       intro hi
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD hc hc' hbc (hs.mono hlt) hf
         (hforget hi)

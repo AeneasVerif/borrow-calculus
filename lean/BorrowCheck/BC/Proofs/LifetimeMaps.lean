@@ -738,11 +738,12 @@ def Value.FnSubView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (φ : Value) : V
 
 /-- Copying a function-pointer view yields a function-pointer type that is a
     shared supertype of the viewed function-pointer type. -/
-theorem Copy.fnSubView {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ τ' : Value}
-    (hc : Copy Δ' τ τ') (hv : Value.FnSubView D Δ Γ φ τ) :
+theorem Copy.fnSubView {D D' : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ τ' : Value}
+    (hc : Copy D' Δ' τ τ') (hv : Value.FnSubView D Δ Γ φ τ) :
     (∃ n C τs τ_o, τ' = .fnPtr n C τs τ_o) ∧ SharedSubtype D Δ Γ φ τ' := by
   induction hc with
-  | lit hs ht | var hs ht | shrBorrow hs ht | tuple hs ht | symbolic hs ht | ifThenElse hs ht =>
+  | lit hs ht | var hs ht | shrBorrow hs ht | tuple hs ht | symbolic hs ht | ifThenElse hs ht
+  | adt hs ht | cons hs ht =>
       subst hs
       simp only [Value.FnSubView] at hv
   | shrLoan hs _ ih =>
@@ -751,6 +752,98 @@ theorem Copy.fnSubView {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ τ
   | fnPtr hs ht =>
       subst hs ht
       exact ⟨⟨_, _, _, _, rfl⟩, hv⟩
+
+/-- Copyability is preserved by a lifetime map sending every lifetime of the type
+    to a nonempty one. -/
+theorem Copyable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
+    {g : Option Lifetime → Option Lifetime} :
+    ∀ {τ : Value}, Copyable D Δ τ →
+      (∀ α ∈ τ.allLifetimes, ∃ β, g (some α) = some β) →
+      Copyable D Δ (τ.mapOptLifetimes g) := by
+  intro τ h
+  induction h with
+  | lit hv =>
+      intro _
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      exact .lit rfl
+  | var hv hc =>
+      intro _
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      exact .var rfl hc
+  | @shrBorrow _ α τ₀ hv =>
+      intro hg
+      subst hv
+      obtain ⟨β, hβ⟩ := hg α (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?])
+      refine .shrBorrow (α := β) (τ := τ₀.mapOptLifetimes g) ?_
+      simp [Value.mapOptLifetimes, LftVar.mapFree, hβ, LftVar.ofOpt]
+  | tuple hv _ ih =>
+      intro hg
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi) (fun α hα => hg α (by
+        simp only [Value.allLifetimes]
+        exact Values.mem_foldl_allLifetimes (List.getElem_mem _) hα))
+  | @shrLoan _ α₀ _ hv _ ih =>
+      intro hg
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      refine .shrLoan (α := g α₀) ?_ (ih (fun α hα => hg α (by
+        simp only [Value.allLifetimes, Finset.mem_union]
+        exact Or.inr hα)))
+      simp only [LftVar.monadLift_eq_ofOpt, LftVar.mapFree_ofOpt]
+  | symbolic hv =>
+      intro _
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      exact .symbolic rfl
+  | ifThenElse hv _ _ ih₀ ih₁ =>
+      intro hg
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      exact .ifThenElse rfl
+        (ih₀ (fun α hα => hg α (by
+          simp only [Value.allLifetimes]
+          exact Finset.mem_union_left _ hα)))
+        (ih₁ (fun α hα => hg α (by
+          simp only [Value.allLifetimes]
+          exact Finset.mem_union_right _ hα)))
+  | fnPtr hv =>
+      intro _
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      exact .fnPtr rfl
+  | @adt _ T _ _ αs τs hv hd hC hlen _ ih =>
+      intro hg
+      subst hv
+      have hαs : ∀ α ∈ αs, ∃ β, g (some α) = some β := fun α hα => hg α (by
+        simp only [Value.allLifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+          List.mem_map]
+        exact Or.inl ⟨_, ⟨_, ⟨α, hα, rfl⟩, rfl⟩, by simp [LftVar.ofOpt, LftVar.toFree?]⟩)
+      refine .adt (αs := αs.map (fun α => (g (some α)).getD α))
+        (τs := τs.map (Value.mapOptLifetimes g)) ?_ hd hC
+        (by simpa using hlen) (fun j hj hcj => ?_)
+      · simp only [Value.mapOptLifetimes, List.map_map]
+        congr 1
+        refine List.map_congr_left (fun α hα => ?_)
+        obtain ⟨β, hβ⟩ := hαs α hα
+        simp [LftVar.mapFree, LftVar.ofOpt, hβ]
+      · simp only [List.getElem_map]
+        exact ih j (by simpa using hj) hcj (fun α hα => hg α (by
+          simp only [Value.allLifetimes, Finset.mem_union]
+          exact Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem _) hα)))
+  | cons hv _ ih =>
+      intro hg
+      subst hv
+      simp only [Value.mapOptLifetimes]
+      refine .cons rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk) (fun α hα => hg α (by
+        simp only [Value.allLifetimes, Finset.mem_union]
+        exact Or.inr (Values.mem_foldl_allLifetimes (List.getElem_mem _) hα)))
 
 /-- Moveability is preserved by a lifetime map that fixes `∅`. -/
 theorem Value.isMoveable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}

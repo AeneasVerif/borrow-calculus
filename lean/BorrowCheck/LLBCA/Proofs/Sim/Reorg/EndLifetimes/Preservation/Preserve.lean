@@ -1432,9 +1432,9 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) ∅ false out := by
         intro hconstraint
         exact hpres.forgettable (ForgetSide.of_frozen hfrozen)
-          (hwfτ.2 hconstraint)
+          (hwfτ.2.1 hconstraint)
       refine ⟨⟨τ, hlookup, hpres.wellFormed, houtType, houtFrozen, hwfτ.1,
-          houtForget⟩,
+          houtForget, hwfτ.2.2⟩,
         by simpa only [Value.Endable] using hpres.endable,
         .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf

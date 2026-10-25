@@ -521,9 +521,9 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hcb.2 v hv, hwτs' v hv⟩)
           refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
           intro k hk
-          have hk' : k < (T_d.ctor 0).fields.length := by
+          have hk' : k < (T_d.ctor 0).types.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-          have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).fields[k] :=
+          have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).types[k] :=
             hD.ctor_wfDeclTy hd 0 (List.getElem_mem hk')
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
@@ -592,7 +592,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             exact hfg k hk
         | _ => simp only [reduceCtorEq] at *
       refine .cons rfl hd hlenτ hn
-        (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
+        (by simp only [TypeDecl.fieldTypes, Constructor.types, List.length_map] at hlenf; omega) ?_
       intro k hk
       have hk' : k < (T_d.fieldTypes n αs' τs').length := by
         simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
@@ -918,9 +918,9 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hcb.2 v hv, hwτs' v hv⟩)
           refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
           intro k hk
-          have hk' : k < (T_d.ctor 0).fields.length := by
+          have hk' : k < (T_d.ctor 0).types.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-          have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).fields[k] :=
+          have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).types[k] :=
             hD.ctor_wfDeclTy hd 0 (List.getElem_mem hk')
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
@@ -989,7 +989,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             exact hfg k hk
         | _ => simp only [reduceCtorEq] at *
       refine .cons rfl hd hlenτ hn
-        (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
+        (by simp only [TypeDecl.fieldTypes, Constructor.types, List.length_map] at hlenf; omega) ?_
       intro k hk
       have hk' : k < (T_d.fieldTypes n αs' τs').length := by
         simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
@@ -1078,7 +1078,7 @@ transports forgettability at an *arbitrary* index, which is what `SubstHdrT`'s
 `Forgettable-SharedLoan` premise supplies when `Subtype-SharedLoan` and
 `Subtype-SharedLoan-Right` push a new lifetime into the subtyping index.
 
-The arguments of `Subtype-Adt` at `Callable` parameters are compared in the `fnptr` mode,
+The arguments of `Subtype-Adt` at `Call` parameters are compared in the `fnptr` mode,
 so the induction also covers `fnptr` derivations, with the same motive. -/
 theorem Forgettable.of_subtypeRecCS {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside : Bool} {a b : Value}

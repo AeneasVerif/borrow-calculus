@@ -504,7 +504,7 @@ private theorem shared_constructorFields
         cases Option.some.inj hf
         refine ⟨_, rfl, sharedList_of_get (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_⟩
         exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
-          (hD.wellFormedCtors hd) (hD.wfCallable hd) hok hnα hl hnτ ht
+          (hD.wellFormedCtors hd) (hD.wfCall hd) hok hnα hl hnτ ht
           (BC.Value.WellFormed.adt_iff.mp hw).2.1
           (BC.Value.WellFormed.adt_iff.mp (hsub.wf_fwd hD hw)).2.1
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩

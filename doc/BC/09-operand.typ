@@ -8,7 +8,8 @@ $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
 
 === Copyable types
 
-We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
+We define the $#pcopyable($cal(D)$, $Delta$, $tau$)$ predicate for _copyable_ types.
+An ADT is copyable only if its declaration has a copy clause (@sec-type-declarations).
 
 #figure(
   grid(
@@ -18,44 +19,59 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copyable-Literal],
       $$,
-      $#pcopyable($Delta$, $tau_"lit"$)$,
+      $#pcopyable($cal(D)$, $Delta$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Var],
       $#jtycopy($Delta$, $a$)$,
-      $#pcopyable($Delta$, $a$)$,
+      $#pcopyable($cal(D)$, $Delta$, $a$)$,
     ) $,
     $ #nrule(
       name: [Copyable-SharedBorrow],
       $$,
-      $#pcopyable($Delta$, $#tshrb($alpha$, $tau$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Tuple],
-      $forall i. quad #pcopyable($Delta$, $tau_i$)$,
-      $#pcopyable($Delta$, $(#ov($tau_i$))$)$,
+      $forall i. quad #pcopyable($cal(D)$, $Delta$, $tau_i$)$,
+      $#pcopyable($cal(D)$, $Delta$, $(#ov($tau_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Loan],
-      $#pcopyable($Delta$, $tau$)$,
-      $#pcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $tau$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Symbolic],
       $$,
-      $#pcopyable($Delta$, $#tsymb($s$, $tau_"lit"$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Copyable-IfThenElse],
-      $#pcopyable($Delta$, $tau_0$) quad #pcopyable($Delta$, $tau_1$)$,
-      $#pcopyable($Delta$, $#tite($s$, $tau_0$, $tau_1$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $tau_0$) quad #pcopyable($cal(D)$, $Delta$, $tau_1$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$)$,
     ) $),
     grid.cell(colspan: 4,
     $ #nrule(
       name: [Copyable-FnPtr],
       $$,
-      $#pcopyable($Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copyable-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad #dfield($T_d$, "copy") = #psome($C$)$,
+      $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $forall j. quad C[j] arrow.r.double #pcopyable($cal(D)$, $Delta$, $tau_j$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha_i$)$][$#ov($tau_j$)$]$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copyable-Cons],
+      $forall k. quad #pcopyable($cal(D)$, $Delta$, $upsilon_k$)$,
+      $#pcopyable($cal(D)$, $Delta$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$))$,
     ) $),
   ),
   caption: [Copyable types],
@@ -71,47 +87,64 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
     $ #nrule(
       name: [Copy-Literal],
       $$,
-      $#jcopy($Delta$, $tau_"lit"$, $tau_"lit"$)$,
+      $#jcopy($cal(D)$, $Delta$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [Copy-Var],
       $#jtycopy($Delta$, $a$)$,
-      $#jcopy($Delta$, $a$, $a$)$,
+      $#jcopy($cal(D)$, $Delta$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedBorrow],
       $$,
-      $#jcopy($Delta$, $#tshrb[$alpha$][$tau$]$, $#tshrb[$alpha$][$tau$]$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tshrb[$alpha$][$tau$]$, $#tshrb[$alpha$][$tau$]$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
-      $forall i. quad #jcopy($Delta$, $tau_i$, $tau'_i$)$,
-      $#jcopy($Delta$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+      $forall i. quad #jcopy($cal(D)$, $Delta$, $tau_i$, $tau'_i$)$,
+      $#jcopy($cal(D)$, $Delta$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedLoan],
-      $#jcopy($Delta$, $tau$, $tau'$)$,
-      $#jcopy($Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
+      $#jcopy($cal(D)$, $Delta$, $tau$, $tau'$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Copy-Symbolic],
       $$,
-      $#jcopy($Delta$, $#tsymb($s$, $tau_"lit"$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$,
         $#tsymb($s$, $tau_"lit"$)$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Copy-IfThenElse],
-      $#jcopy($Delta$, $tau_0$, $tau'_0$)
-        quad #jcopy($Delta$, $tau_1$, $tau'_1$)$,
-      $#jcopy($Delta$, $#tite($s$, $tau_0$, $tau_1$)$,
+      $#jcopy($cal(D)$, $Delta$, $tau_0$, $tau'_0$)
+        quad #jcopy($cal(D)$, $Delta$, $tau_1$, $tau'_1$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$,
         $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
     $ #nrule(
       name: [Copy-FnPtr],
       $$,
-      $#jcopy($Delta$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad #dfield($T_d$, "copy") = #psome($C$)$,
+      $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $forall j. quad C[j] arrow.r.double #pcopyable($cal(D)$, $Delta$, $tau_j$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha_i$)$][$#ov($tau_j$)$]$,
+        $#tadt[$Tau$][$#ov($alpha_i$)$][$#ov($tau_j$)$]$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-Cons],
+      $forall k. quad #jcopy($cal(D)$, $Delta$, $upsilon_k$, $upsilon'_k$)$,
+      $#jcopy($cal(D)$, $Delta$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$),
+        tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon'_k$)$))$,
+    ) $),
   ),
   caption: [Copy rules],
 )
@@ -201,7 +234,7 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
     $ #nrule(
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau$, $pi$)
-        quad #jcopy($Delta$, $tau$, $tau'$)$,
+        quad #jcopy($cal(D)$, $Delta$, $tau$, $tau'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     $ #nrule(

@@ -3079,7 +3079,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     | var hsource htarget hinner ih =>
         rename_i source target vInner vInner' name
         subst_vars
-        obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := hwf
+        obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget, hcopy⟩ := hwf
         have hfrozen' : vInner'.Frozen (Γ.killSet Alpha) :=
           Value.Frozen.endLifetimes
             (fun _ hmem => (Γ.killSet Alpha).frozenLive hmem)
@@ -3107,7 +3107,8 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
              what keeps the two apart. -/
           fun hconstraint =>
             Forgettable.endLifetimesStructural hD hctx hinner
-              (hforget hconstraint) hnone hwfInner.bcWellFormed ((hwfInner).weak hD) hvalid hΑempty⟩
+              (hforget hconstraint) hnone hwfInner.bcWellFormed ((hwfInner).weak hD) hvalid hΑempty,
+          hcopy⟩
     | tuple hsource htarget hlen hcomponents ih =>
         rename_i vs vs'
         subst_vars

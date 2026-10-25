@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Rvalue
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
+public import BorrowCheck.BC.Copyable
 public import BorrowCheck.BC.Endable
 
 @[expose] public section
@@ -136,73 +137,6 @@ def Value.isBot : Value → Bool
   | .bot _ => true
   | _ => false
 
-@[rules "Copyable types", "Copyable", typst "jcopyable" [true, true]]
-inductive Copyable : TyVarCtx → Value → Prop where
-  | lit : ∀ {Δ : TyVarCtx} {v : Value} {τ_lit : Literal.Ty},
-      v = .lit τ_lit → Copyable Δ v
-  | var : ∀ {Δ : TyVarCtx} {v : Value} {name : String},
-      v = .var name → TyVarCopy Δ name → Copyable Δ v
-  | shrBorrow : ∀ {Δ : TyVarCtx} {v : Value} {α : Lifetime} {τ : Value},
-      v = .shrBorrow (some α) τ → Copyable Δ v
-  | tuple : ∀ {Δ : TyVarCtx} {v : Value} {τs : List Value},
-      v = .tuple τs →
-      (∀ i (hi : i < τs.length), Copyable Δ τs[i]) →
-      Copyable Δ v
-  | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
-      {α : Option Lifetime} {τ : Value},
-      v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
-  | symbolic : ∀ {Δ : TyVarCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
-      v = .symbolic s τ_lit →
-      Copyable Δ v
-  | ifThenElse : ∀ {Δ : TyVarCtx} {v τ₀ τ₁ : Value} {s : SymbolId},
-      v = .ifThenElse s τ₀ τ₁ →
-      Copyable Δ τ₀ →
-      Copyable Δ τ₁ →
-      Copyable Δ v
-  | fnPtr : ∀ {Δ : TyVarCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value},
-      v = .fnPtr n C τs τ →
-      Copyable Δ v
-
-@[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
-inductive Copy : TyVarCtx → Value → Value → Prop where
-  | lit : ∀ {Δ : TyVarCtx} {v v' : Value} {τ_lit : Literal.Ty},
-      v = .lit τ_lit → v' = .lit τ_lit → Copy Δ v v'
-  | var : ∀ {Δ : TyVarCtx} {v v' : Value} {name : String},
-      v = .var name →
-      v' = .var name →
-      TyVarCopy Δ name →
-      Copy Δ v v'
-  | shrBorrow : ∀ {Δ : TyVarCtx} {v v' : Value} {α : Lifetime} {τ : Value},
-      v = .shrBorrow (some α) τ →
-      v' = .shrBorrow (some α) τ →
-      Copy Δ v v'
-  | tuple : ∀ {Δ : TyVarCtx} {v v' : Value} {τs τs' : List Value},
-      v = .tuple τs →
-      v' = .tuple τs' →
-      (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length),
-        Copy Δ τs[i] τs'[i]) →
-      Copy Δ v v'
-  | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
-      {α : Option Lifetime} {τ : Value},
-      v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
-  | symbolic : ∀ {Δ : TyVarCtx} {v v' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
-      v = .symbolic s τ_lit →
-      v' = .symbolic s τ_lit →
-      Copy Δ v v'
-  | ifThenElse : ∀ {Δ : TyVarCtx} {v v' τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
-      v = .ifThenElse s τ₀ τ₁ →
-      v' = .ifThenElse s τ'₀ τ'₁ →
-      Copy Δ τ₀ τ'₀ →
-      Copy Δ τ₁ τ'₁ →
-      Copy Δ v v'
-  | fnPtr : ∀ {Δ : TyVarCtx} {v v' : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ : Value},
-      v = .fnPtr n C τs τ →
-      v' = .fnPtr n C τs τ →
-      Copy Δ v v'
-
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
@@ -216,7 +150,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
   | copy : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ τ' Ω' p π},
       op = .copy p →
       EnvAccess Γ Ω p .immut τ π →
-      Copy Δ τ τ' →
+      Copy D Δ τ τ' →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op τ' Ω'
   /-- Op-Literal -/
@@ -362,7 +296,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-BoolNot -/
   | boolNot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
-      rv = .unOp .neg op →
+      rv = .unOp .not op →
       EvalOp D Δ Γ Ω op (.lit .bool) Ω' →
       τ = .lit .bool →
       EvalRv D Δ Γ Ω rv τ Ω'
@@ -390,6 +324,55 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalOp D Δ Γ Ω₁ op₂ (.lit .bool) Ω₂ →
       τ = .lit .bool →
       EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-IntNot -/
+  | intNot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op} {τ_int : IntTy},
+      rv = .unOp .not op →
+      EvalOp D Δ Γ Ω op (.lit (.int τ_int)) Ω' →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-IntNeg -/
+  | intNeg : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op} {τ_int : IntTy},
+      rv = .unOp .neg op →
+      EvalOp D Δ Γ Ω op (.lit (.int τ_int)) Ω' →
+      τ_int.signed →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-BinOp-Bit -/
+  | binOpBit : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_bit» : BitOp} {τ_int : IntTy},
+      rv = .binOp (.bit «⊙_bit») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit (.int τ_int)) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit (.int τ_int)) Ω₂ →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-BinOp-BoolBit -/
+  | binOpBoolBit : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_bit» : BitOp},
+      rv = .binOp (.bit «⊙_bit») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit .bool) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit .bool) Ω₂ →
+      τ = .lit .bool →
+      EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-BinOp-Shift -/
+  | binOpShift : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω₂ op₁ op₂ Ω₁}
+      {«⊙_shift» : ShiftOp} {τ_int τ'_int : IntTy},
+      rv = .binOp (.shift «⊙_shift») op₁ op₂ →
+      EvalOp D Δ Γ Ω op₁ (.lit (.int τ_int)) Ω₁ →
+      EvalOp D Δ Γ Ω₁ op₂ (.lit (.int τ'_int)) Ω₂ →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω₂
+  /-- Rv-IntCast -/
+  | intCast : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op} {τ_int τ'_int : IntTy},
+      rv = .cast op τ_int →
+      EvalOp D Δ Γ Ω op (.lit (.int τ'_int)) Ω' →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-BoolCast -/
+  | boolCast : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op} {τ_int : IntTy},
+      rv = .cast op τ_int →
+      EvalOp D Δ Γ Ω op (.lit .bool) Ω' →
+      τ = .lit (.int τ_int) →
+      EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-New. The reference names the operand's type plain `τ`; that name is taken by the
       result-type index, so the boxed content type is named `τ_inner`. -/
   | new : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op τ_inner},
@@ -428,6 +411,8 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       (∀ τ_j ∈ τs, Value.WellFormed D Δ τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
+        Copyable D Δ τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ' ∅ false τ_j) →
       (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
@@ -446,22 +431,6 @@ attribute [docRule "Enter-ReservedLoan"] Access.enterReservedLoan
 attribute [docRule "Field-Tuple"] Access.fieldTuple
 attribute [docRule "Field-Cons"] Access.fieldCons
 attribute [docRule "Base"] EnvAccess.base
-attribute [docRule "Literal"] Copyable.lit
-attribute [docRule "Var"] Copyable.var
-attribute [docRule "SharedBorrow"] Copyable.shrBorrow
-attribute [docRule "Tuple"] Copyable.tuple
-attribute [docRule "Loan"] Copyable.shrLoan
-attribute [docRule "Symbolic"] Copyable.symbolic
-attribute [docRule "IfThenElse"] Copyable.ifThenElse
-attribute [docRule "FnPtr"] Copyable.fnPtr
-attribute [docRule "Literal"] Copy.lit
-attribute [docRule "Var"] Copy.var
-attribute [docRule "SharedBorrow"] Copy.shrBorrow
-attribute [docRule "Tuple"] Copy.tuple
-attribute [docRule "SharedLoan"] Copy.shrLoan
-attribute [docRule "Symbolic"] Copy.symbolic
-attribute [docRule "IfThenElse"] Copy.ifThenElse
-attribute [docRule "FnPtr"] Copy.fnPtr
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
@@ -478,6 +447,13 @@ attribute [docRule "BoolNot"] EvalRv.boolNot
 attribute [docRule "BinOp-Arith"] EvalRv.binOpArith
 attribute [docRule "BinOp-Cmp"] EvalRv.binOpCmp
 attribute [docRule "BinOp-BoolCmp"] EvalRv.binOpBoolCmp
+attribute [docRule "IntNot"] EvalRv.intNot
+attribute [docRule "IntNeg"] EvalRv.intNeg
+attribute [docRule "BinOp-Bit"] EvalRv.binOpBit
+attribute [docRule "BinOp-BoolBit"] EvalRv.binOpBoolBit
+attribute [docRule "BinOp-Shift"] EvalRv.binOpShift
+attribute [docRule "IntCast"] EvalRv.intCast
+attribute [docRule "BoolCast"] EvalRv.boolCast
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "FnPtr"] EvalRv.fnPtr
 

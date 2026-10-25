@@ -25,13 +25,12 @@ theorem Value.Endable.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : String} (ha : TyVarForget T_d.tyVarCtx a) :
     Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
-  · exact absurd hmove.2 (by simp)
-  · simp only [TyVarConstraint.mk.injEq, and_true] at heq
-    subst a
-    rw [TypeDecl.tyArg_getElem hnd hi,
-      List.getElem?_eq_getElem (by omega), Option.getD_some]
-    exact h i (by omega) hvar
+  obtain ⟨i, hi, hvar, heq⟩ := ha
+  simp only [TyVarConstraint.mk.injEq, and_true] at heq
+  subst a
+  rw [TypeDecl.tyArg_getElem hnd hi,
+    List.getElem?_eq_getElem (by omega), Option.getD_some]
+  exact h i (by omega) hvar
 
 /-! ### Shifting bound lifetimes -/
 
@@ -245,14 +244,14 @@ theorem Value.substDecl_allValid {Γ Γ' : LftCtx} {T_d : TypeDecl} :
 /-- The fields of a well-formed declaration are locally closed. -/
 theorem TypeDecl.ctor_fields_LC {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat)
-    {f : Value} (hf : f ∈ (T_d.ctor n).fields) : f.ClosedIn [] := by
+    {f : Value} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
-  exact ((hD.1 T T_d hd).2.1 _ hctor i hi).closed
+  exact ((hD.typeDecl hd).2.1.types hctor i hi).closed
 
 /-- A locally closed declared type has valid lifetimes in the context whose live
     lifetimes are its own. -/
@@ -781,10 +780,10 @@ theorem TypeDecl.fieldTypes_endable_equivWF {D : DeclCtx} (hD : D.WellFormed)
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hcon := (hD.1 T T_d hd).1
+  have hcon := (hD.typeDecl hd).1
   apply Forgettable.substDecl_endable_equiv hD hαs hτs
     (fun a ha => Value.Endable.tyArg hcon.2.2.2.2.1 hlenτ hsel ha)
-    ((hD.1 T T_d hd).2.2.2.2.2.1 _ hctor f hf) (hD.ctor_wellFormed hd n hf)
+    ((hD.typeDecl hd).2.2.2.2.2.2.1 _ hctor f hf) (hD.ctor_wellFormed hd n hf)
   · intro a ha hdead
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp
       (TypeDecl.lftArg_mem ha hlenα)

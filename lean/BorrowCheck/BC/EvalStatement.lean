@@ -181,6 +181,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
+        Copyable D Δ τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ ∅ false τ_j) →
       Ωs 0 = Ω →

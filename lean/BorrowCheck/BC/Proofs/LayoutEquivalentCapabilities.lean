@@ -150,10 +150,106 @@ theorem Value.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Value}
       rw [Value.isMoveable_ifThenElse, Value.isMoveable_ifThenElse]
       exact and_congr iha ihb
 
+/-- Copyability travels backwards along a layout equivalence: layout
+    annotations play no role in it. -/
+theorem Value.LayoutEquivalent.copyable {D : DeclCtx} {v w : Value}
+    (h : LayoutEquivalent D v w) {Δ : TyVarCtx} (hcopy : Copyable D Δ w) :
+    Copyable D Δ v := by
+  induction h with
+  | refl he => subst he; exact hcopy
+  | tuple hv hw hlen hs ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | tuple he hc =>
+          cases he
+          exact .tuple rfl (fun i hi => ih i hi (hc i (by omega)))
+      | lit he | var he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
+  | mutBorrow hv hw hp hc ihp ihc =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | shrBorrow hv hw h ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | shrBorrow he =>
+          cases he
+          exact .shrBorrow rfl
+      | lit he | var he | tuple he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
+  | mutLoan hv hw h ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | shrLoan hv hw h ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | shrLoan he hc =>
+          cases he
+          exact .shrLoan rfl (ih hc)
+      | lit he | var he | tuple he | shrBorrow he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
+  | resBorrow hv hw hp hf ihp ihf =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | resLoan hv hw hp hc hf ihp ihc ihf =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | box hv hw h ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | adt hv hw hd hlen hs ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | adt he hd' hC hlenτ hargs =>
+          injection he with hT hαs hws
+          subst hT hαs hws
+          exact .adt rfl hd' hC (by omega) (fun j hj hj' => ih j hj (hargs j (by omega) hj'))
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | cons he => cases he
+  | cons hv hw hlent ht hlen hs ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | cons he hc =>
+          injection he with hT hn hus hws
+          subst hT hn hus hws
+          exact .cons rfl (fun k hk => ih k hk (hc k (by omega)))
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he => cases he
+  | bot hv hw hc =>
+      subst hv; subst hw
+      cases hcopy with
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | fnPtr he | adt he | cons he => cases he
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      cases hcopy with
+      | fnPtr he =>
+          cases he
+          exact .fnPtr rfl
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | adt he | cons he => cases he
+  | ifThenElse hv hw ha hb iha ihb =>
+      subst hv; subst hw
+      cases hcopy with
+      | ifThenElse he hc hd =>
+          cases he
+          exact .ifThenElse rfl (iha hc) (ihb hd)
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | fnPtr he
+      | adt he | cons he => cases he
+
 theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
     (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {τ : Value}
-    (hcopy : Copy Δ w τ) :
-    ∃ υ, Copy Δ v υ ∧ LayoutEquivalent D υ τ := by
+    (hcopy : Copy D Δ w τ) :
+    ∃ υ, Copy D Δ v υ ∧ LayoutEquivalent D υ τ := by
   induction h generalizing τ with
   | refl he => subst he; exact ⟨_, hcopy, .refl rfl⟩
   | @tuple v w vs ws hv hw hlen hs ih =>
@@ -171,11 +267,13 @@ theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
             omega
           · intro i hi
             simpa only [List.getElem_ofFn] using hr ⟨i, by simpa using hi⟩
-      | lit he | var he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | lit he | var he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
@@ -183,11 +281,13 @@ theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
       | shrBorrow he ht =>
           cases he
           exact ⟨_, .shrBorrow rfl rfl, .shrBorrow rfl ht h⟩
-      | lit he | var he | tuple he | shrLoan he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | lit he | var he | tuple he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
   | mutLoan hv hw h ih =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | shrLoan hv hw h ih =>
       subst hv; subst hw
@@ -196,36 +296,61 @@ theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
           cases he
           obtain ⟨υ, hυ, hr⟩ := ih hc
           exact ⟨υ, .shrLoan rfl hυ, hr⟩
-      | lit he | var he | tuple he | shrBorrow he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | lit he | var he | tuple he | shrBorrow he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he => cases he
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | box hv hw h ih =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | adt he ht hd' hC hlenτ hargs =>
+          injection he with hT hαs hws
+          subst hT hαs hws ht
+          refine ⟨_, .adt rfl rfl hd' hC (by omega) (fun j hj hj' => ?_), .adt rfl rfl hd hlen hs⟩
+          exact (hs j hj).copyable (hargs j (by omega) hj')
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | cons he =>
           cases he
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | cons he hτ hl hc =>
+          injection he with hT hn hus hws
+          subst hT hn hus hws hτ
+          choose us hu hr using
+            (fun i : Fin _ => ih i.val i.isLt (hc i.val (by omega)))
+          refine ⟨.cons _ _ _ (List.ofFn us), .cons rfl rfl ?_ ?_, .cons rfl rfl hlent ht ?_ ?_⟩
+          · simp only [List.length_ofFn]
+          · intro i hi
+            simpa only [List.getElem_ofFn] using hu ⟨i, hi⟩
+          · simp only [List.length_ofFn]
+            omega
+          · intro i hi
+            simpa only [List.getElem_ofFn] using hr ⟨i, by simpa using hi⟩
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he =>
           cases he
   | bot hv hw hc =>
       subst hv; subst hw
       cases hcopy with
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he | fnPtr he
+      | adt he | cons he =>
           cases he
   | fnPtr hv hw hlen hs h ihs ih =>
       subst hv; subst hw
@@ -234,7 +359,8 @@ theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
           cases he
           subst ht
           exact ⟨_, .fnPtr rfl rfl, .fnPtr rfl rfl hlen hs h⟩
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | ifThenElse he
+      | adt he | cons he =>
           cases he
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
@@ -244,7 +370,8 @@ theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
           obtain ⟨υ₀, hc', hr₀⟩ := iha hc
           obtain ⟨υ₁, hd', hr₁⟩ := ihb hd
           exact ⟨_, .ifThenElse rfl rfl hc' hd', .ifThenElse rfl ht hr₀ hr₁⟩
-      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | fnPtr he =>
+      | lit he | var he | tuple he | shrBorrow he | shrLoan he | symbolic he | fnPtr he
+      | adt he | cons he =>
           cases he
 
 end BorrowCheck.BC

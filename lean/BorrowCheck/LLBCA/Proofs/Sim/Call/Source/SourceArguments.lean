@@ -110,7 +110,7 @@ theorem callee_env_namespace
   apply List.map_congr_left
   intro p hp
   have hs : p.2.symbols = ∅ := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
     simp only [BC.FunDecl.env, List.mem_append, List.mem_map,
       List.mem_reverse, List.mem_singleton] at hp
     rcases hp with (⟨q, hq, rfl⟩ | hp) | rfl
