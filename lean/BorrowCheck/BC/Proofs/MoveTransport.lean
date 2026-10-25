@@ -52,10 +52,12 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hlen : τs.length = T_d.typeVars.length)
     (hmv : Value.isMoveable D Δ (.adt T (αs.map LftVar.ofOpt) τs))
-    (n : Nat) {σ : Value} (hσ : σ ∈ T_d.fieldTypes n αs τs) :
+    (n : Nat) (hex : T_d.ctorExists n = []) {γs : List (Option Lifetime)} {σ : Value}
+    (hσ : σ ∈ T_d.fieldTypes n αs τs γs) :
     σ.isMoveable D Δ := by
   obtain ⟨_, T_dm, C, hdm, hmove, hsel⟩ := Value.isMoveable_adt.mp hmv
   rw [hdm.unique hd] at hmove
+  rw [TypeDecl.fieldTypes_of_ctorExists_nil hex] at hσ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
   have hwfT := hD.1 T T_d hd
   have hctor : T_d.ctor n ∈ T_d.constructors := by
@@ -73,7 +75,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     rw [hmove] at hmove'
     injection hmove' with hCC
     subst hCC
-    have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
+    have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.2.2.1 hi hj hname.symm
     subst hij
     exact hsel i hj' hC'
   · injection heq with _ hc
@@ -582,14 +584,14 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 hmv _ (List.getElem_mem (by omega))⟩
-        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hfeq hlenυ hfields =>
+        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat _ hn hex hfeq hlenυ hfields =>
             injection he₀ with hT hn' hτ heμ
             subst hT; subst hn'; subst hτ; subst heμ; subst he₁
             obtain rfl := hd.unique hdg
             subst hfeq
             refine fun k hk => Or.inl ⟨_, (hfields k hk).toSubtype, ?_⟩
             exact TypeDecl.fieldTypes_isMoveable hD hd
-              (hlenτ'.symm.trans hlenτ) hmv n (List.getElem_mem (by omega))
+              (hlenτ'.symm.trans hlenτ) hmv n hex (List.getElem_mem (by omega))
         | mutLoanRight he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable_mutLoan, LftVar.monadLift_eq_none] at hmv

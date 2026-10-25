@@ -279,7 +279,7 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
     lifetime cannot sit below a variable wrapper, while a hidden one may (`Value.Frozen`
     exempts hidden loans). -/
 theorem EnvWrite.var_payload_property_shrLoanEnd
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {ad : Bool}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {w : Value}
     {P : Value → Prop}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
@@ -287,7 +287,7 @@ theorem EnvWrite.var_payload_property_shrLoanEnd
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
       Write v Q (.shrLoan false ℓ none w) v' → P v')
-    (hnf : ¬ BC.LftFrozenOpt Γ α)
+    (hnf : ¬ BC.LftFrozenOpt Γ.hiddenAsFrozen α)
     (hr : EnvRead Ω π (.shrLoan vis ℓ α w))
     (hw : EnvWrite Ω π (.shrLoan vis ℓ none w) Ω') :
     ∀ {ρ name payload}, EnvRead Ω' ρ (.var name payload) → P payload := by

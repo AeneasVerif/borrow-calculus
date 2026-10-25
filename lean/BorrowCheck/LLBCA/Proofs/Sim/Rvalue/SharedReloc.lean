@@ -480,7 +480,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      obtain ⟨αs?, ws, rfl, hlen, htos⟩ :=
+      obtain ⟨αs?, ws, ηs, rfl, hlen, htos⟩ :=
         (toBC_cons_inv hwfW.fnPtrShaped htoW).resolve_right
           (fun hhidden =>
             hidden_absurd_peeled hclosed hncW hrdW hwfW halW
@@ -499,7 +499,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (List.getElem?_eq_getElem hiWs) rfl (.base rfl rfl)))
           (by simpa using hncW)
           ⟨Α_v, Values.WellFormed.get hwfW.2.1 f hiWs⟩
-          (Values.AllValidLifetimes.get halW f hiWs)
+          (Values.AllValidLifetimes.get halW.1 f hiWs)
           (hlocalW.child (e := .field f) trivial
             (by simp [Value.childAt, List.getElem?_eq_getElem hiWs]))
           htoComponent
@@ -683,7 +683,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
     (hread : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan true ℓ (some α) v_l) out)
-    (hsub : Subtype D Δ Γ ∅ Λ accessed v_l)
+    (hsub : Subtype D Δ (.ext Γ) ∅ Λ accessed v_l)
     (hvalid : root.loanSet ⊆ Λ)
     (hfresh : ℓ ∉ Λ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -697,7 +697,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
        `Value.WellFormed`, at the very index the induction threads, so it is
        supplied by the root's well-formedness rather than excluded. -/
     (hwfRoot : root.WellFormed D Δ Γ Α) :
-    Subtype D Δ Γ Α Λ root out := by
+    Subtype D Δ (.ext Γ) Α Λ root out := by
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing accessed Λ v_l Α with
@@ -712,7 +712,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hchild := ih hreadInner hsub hvalid hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar)
             (hpath.tail rfl) (hsupport.tail rfl) hwfRoot.1 rfl
-          exact .ifThenElse rfl rfl hchild (.refl rfl)
+          exact .ifThenElse rfl rfl hchild (BC.ExtSubtype.refl_ext _)
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
@@ -744,10 +744,11 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
-          refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+          refine .resLoan rfl rfl (.refl rfl) (.refl rfl)
+            (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
             ?_ (List.prefix_refl _) hwfRoot.2.2.2.2.2.2.1 ?_ ?_ ?_
             hwfRoot.2.2.2.2.2.2.2.2.1
-          · simpa only [Finset.insert_eq_of_mem hk] using hinnerSub
+          · simpa only [Finset.insert_eq_of_mem hk, BC.ExtLftCtx.ext_ctx] using hinnerSub
           · intro he; cases he
           · intro he; cases he
           · intro he; cases he
@@ -819,7 +820,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl)
+            (BC.LftLe.refl rfl) (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
@@ -957,7 +958,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 simp [List.getElem_set_ne (fun h => hji h.symm)]))
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component target T n consFlag αs τs vs
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs ηs
       index _ _ hroot hlookup hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -972,7 +973,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
         exact hshape.mp rfl
       subst αs
       cases hread with
-      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues
+      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues _
           readIndex _ readPi hroot' hlookup' hPi' hreadInner =>
           injection hroot'
           subst_vars
@@ -1253,7 +1254,7 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
       subst hroot
       subst hout
       cases hread with
-      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues readIndex _ readPi
+      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues _ readIndex _ readPi
           hroot' hlookup' hPi' hreadInner =>
           injection hroot'
           subst_vars
@@ -1429,8 +1430,8 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {i : Nat} {b : Binder} {old out : Value}
     (hget : Ω.bindings[i]? = some (b, old))
-    (hforget : b = .anon → Forgettable D Δ Γ ∅ false out)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
+    (hforget : b = .anon → Forgettable₀ D Δ (.ext Γ) ∅ false out)
+    (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
@@ -1532,7 +1533,7 @@ theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {i : Nat} {b : Binder} {old out : Value} {x : String}
     (hget : Ω.bindings[i]? = some (b, old))
     (hb : b = .named x)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
+    (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
@@ -1552,7 +1553,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v_a v_l)
     /- The payload's strict-mode well formedness, supplied as a *transport*
        from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
        value itself, so the caller discharges this with `id`; a caller holding
@@ -1609,7 +1610,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
             EnvRead.base hlook (Read.base rfl rfl)
           have hwfRoot : old.WellFormed D Δ Γ ∅ :=
             hwf.bindingsWf (binding, old) (List.mem_of_getElem? hget)
-          have hrootSub : Subtype D Δ Γ ∅ Ω.loanSet old out :=
+          have hrootSub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by
@@ -1646,7 +1647,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v_a v_l)
     /- The payload's strict-mode well formedness, supplied as a *transport*
        from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
        value itself, so the caller discharges this with `id`; a caller holding
@@ -1703,7 +1704,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
             EnvRead.base hlook (Read.base rfl rfl)
           have hwfRoot : old.WellFormed D Δ Γ ∅ :=
             hwf.bindingsWf (binding, old) (List.mem_of_getElem? hget)
-          have hrootSub : Subtype D Δ Γ ∅ Ω.loanSet old out :=
+          have hrootSub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by

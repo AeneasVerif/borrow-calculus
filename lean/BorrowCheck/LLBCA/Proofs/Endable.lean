@@ -33,9 +33,11 @@ def Value.Endable
   | .mutLoan _ _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   /- Mirrors BC's clause: the recursion into the current value is
-     unconditional, and only the give-back check is guarded. -/
+     unconditional, and only the give-back check is guarded. The give-back check
+     is BC's plain subtyping on the projection (not `has_type`, which is
+     extended), so that `Value.Endable v → BC.Value.Endable v.toBC`. -/
   | .mutBorrow _ _ α _ τ_p v_c =>
-      (LftDead Γ α → HasType D Δ Γ ∅ v_c τ_p) ∧
+      (LftDead Γ α → BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p) ∧
       v_c.Endable D Δ Γ
   /- Like the cyclic case below, a dead mutable borrow records that its *BC
      projection* is endable. Answering `True` would make LLBCα's `Endable`
@@ -82,7 +84,7 @@ def Value.Endable
   /- Folded fields are omitted from BC. The folded BC type checks whole-ADT
      forgettability if a direct lifetime is dead, otherwise endability of the
      forget-selected type arguments. -/
-  | .adt T _ cons αs? τs vs =>
+  | .adt T _ cons αs? τs vs _ =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else

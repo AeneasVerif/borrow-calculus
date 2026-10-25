@@ -43,16 +43,16 @@ theorem ReservedDescriptor.RelR.of_rel {R : Value → Value → Prop}
           | some v => exact .some (hrefl v)
 
 theorem Value.ReservedRecordsR.of_subtype {R : Value → Value → Prop}
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v w : Value} (hrefl : ∀ v, R v v) (h : Subtype D Δ Γ Α Λ v w) :
-    Value.ReservedRecordsR R D Δ Γ v w := by
+    Value.ReservedRecordsR R D Δ Γ.ctx v w := by
   have hs := h.reservedRecords
   exact hs.imp (fun _ _ h => ⟨h.1, ReservedDescriptor.RelR.of_rel hrefl h.2⟩)
 
 theorem Value.ReservedRecordsR.refl {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (hrefl : ∀ v, R v v) (v : Value) :
     Value.ReservedRecordsR R D Δ Γ v v :=
-  Value.ReservedRecordsR.of_subtype (Α := ∅) (Λ := ∅) hrefl (.refl rfl)
+  Value.ReservedRecordsR.of_subtype (Γ := .ext Γ) (Α := ∅) (Λ := ∅) hrefl (.refl rfl)
 
 theorem Value.ReservedRecordsR.trans {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w u : Value}

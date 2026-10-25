@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 
 theorem EnvWrite.refine_cyclicBase_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -65,7 +65,7 @@ theorem EnvWrite.refine_cyclicBase_read
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
@@ -118,7 +118,7 @@ theorem EnvWrite.rebase_cyclicBase_read
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_envRepr
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
@@ -140,7 +140,7 @@ theorem EnvWrite.rebase_cyclicBase_envRepr
 
 
 theorem EnvWrite.refine_cyclicBase_envRepr
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -152,7 +152,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).2.2.2.2.2.2.1)
 
 theorem EnvWrite.rebase_cyclicBase_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -197,7 +197,8 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread'
-      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', .trans (hback ∅) ht⟩
+      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow',
+        HasType.ofSubtypeBack_at (hback ∅) hchild.hiddenOf_eq.ge ht⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
       obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back
@@ -213,11 +214,11 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       have htyped' : HasType D Δ Γ ∅ current p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
-          exact .trans (hback ∅) htyped
+          exact HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge htyped
         · obtain ⟨S, hpath, hh⟩ := hinside
           obtain ⟨rfl, hv⟩ := hh.cyclicResBorrow_eq
           cases hv
-          exact .trans (hback ∅) (howner hloan₀)
+          exact HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge (howner hloan₀)
         · obtain ⟨S, hpath, hS, v, hv, hw⟩ := habove
           exact (hw.cyclicResBorrow_no_child hS).elim
       exact ⟨π_b, β_b, f_b_0, f_b, p', ts_b', hborrow', htyped', hfuture⟩
@@ -252,7 +253,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
 
 
 theorem EnvWrite.refine_cyclicBase_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

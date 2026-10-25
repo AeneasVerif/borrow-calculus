@@ -34,8 +34,8 @@ inductive MutRead : Value → PathElems → Value → Prop where
       MutRead v_i Q v' → MutRead v P v'
   | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n : Nat} {cons : Bool}
       {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-      {i : Nat} {P Q : PathElems},
-      v = .adt T n cons αs τs vs → vs[i]? = some v_i → P = .field i :: Q →
+      {ηs : List Lifetime} {i : Nat} {P Q : PathElems},
+      v = .adt T n cons αs τs vs ηs → vs[i]? = some v_i → P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
 
 theorem MutRead.toRead {v v' : Value} {P : PathElems} (h : MutRead v P v') :

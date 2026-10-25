@@ -49,8 +49,8 @@ theorem popFrame_outer_subset (Ω : Env) :
           | binding b v =>
               exact ih
 
-theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hcur : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2)
+theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hcur : ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2)
     (hdrop : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ Ω.popFrame := by
   cases Ω with
@@ -65,10 +65,10 @@ theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
               intro b v hm hb
               exact hdrop hm hb
           | binding b₀ v₀ =>
-              have hv₀ : Forgettable D Δ Γ ∅ false v₀ :=
+              have hv₀ : Forgettable₀ D Δ (.ext Γ) ∅ false v₀ :=
                 hcur (b₀, v₀) (by simp [Env.curFrame, Env.bindings])
               have hc : ∀ p ∈ (Env.mk es).curFrame.bindings,
-                  Forgettable D Δ Γ ∅ false p.2 := by
+                  Forgettable₀ D Δ (.ext Γ) ∅ false p.2 := by
                 intro p hp
                 apply hcur p
                 change p ∈ (b₀, v₀) :: (Env.mk es).curFrame.bindings
@@ -102,7 +102,7 @@ private theorem read_of_values_eq {Ω Ω' : Env}
 /-- Equality of the complete physical value list preserves every environment
     obligation, including symbolic agreement in hidden and held values. -/
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
     (hw : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
@@ -178,12 +178,71 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [he]
     exact hw.allLive q hq
 
+private theorem hiddenOf_of_values_eq {Ω Ω' : Env}
+    (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
+    Ω'.hiddenOf = Ω.hiddenOf := by
+  have key : ∀ (l : List (Binder × Value)),
+      l.foldl (fun acc bv => acc ∪ bv.2.hiddenOf) (∅ : Finset Lifetime) =
+        (l.map Prod.snd).foldl (fun acc v => acc ∪ v.hiddenOf) ∅ := by
+    intro l
+    rw [List.foldl_map]
+  simp only [Env.hiddenOf]
+  rw [key, key, hv]
+
+/-- `hidden_wf` depends only on the values of the environment and on its named
+    bindings. -/
+private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
+    (hnamed : ∀ x w, (.named x, w) ∈ Ω'.bindings → (.named x, w) ∈ Ω.bindings)
+    (h : HiddenWf D Γ Ω) : HiddenWf D Γ Ω' := by
+  obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamedH⟩ := h
+  refine ⟨fun π T n cons αs τs vs ηs hr =>
+      hdecl π T n cons αs τs vs ηs ((read_of_values_eq hv).mp hr),
+    ⟨fun π T n cons αs τs vs ηs hr =>
+      hnodup π T n cons αs τs vs ηs ((read_of_values_eq hv).mp hr),
+    fun π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs' hr hr' hne =>
+      hdisj π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs'
+        ((read_of_values_eq hv).mp hr) ((read_of_values_eq hv).mp hr') hne,
+    (hiddenOf_of_values_eq hv).symm ▸ hsub⟩,
+    fun x w hm => hnamedH x w (hnamed x w hm)⟩
+
+/-- `hidden_constraints_valid` depends only on the values of the environment. -/
+private theorem hiddenConstraintsValid_of_values_eq {Γ : LftCtx} {Ω Ω' : Env}
+    (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
+    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hrest⟩ := h c hc
+  exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, (read_of_values_eq hv).mpr hr, hrest⟩
+
+/-- Popping a frame anonymizes the current frame, so its named bindings were
+    already named bindings. -/
+private theorem popFrame_named (Ω : Env) :
+    ∀ x w, (.named x, w) ∈ Ω.popFrame.bindings → (.named x, w) ∈ Ω.bindings := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil =>
+          intro x w hm
+          simp [Env.popFrame, Env.popFrameElems, Env.bindings] at hm
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              intro x w hm
+              simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using hm
+          | binding b v =>
+              intro x w hm
+              have hm' : (.named x, w) ∈ (Env.mk es).popFrame.bindings := by
+                simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using hm
+              have hin := ih x w hm'
+              simp only [Env.bindings, List.filterMap_cons, List.mem_cons] at hin ⊢
+              exact Or.inr hin
+
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
-theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω.popFrame := by
   have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
@@ -202,43 +261,51 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
+  have hnamed : ∀ x w, (.named x, w) ∈ (Env.consAnonList held Ω.popFrame).bindings →
+      (.named x, w) ∈ (Env.consAnonList held Ω).bindings := by
+    intro x w hm
+    simp only [Env.bindings_consAnonList, List.mem_append, List.mem_map] at hm ⊢
+    rcases hm with ⟨_, _, he⟩ | hm
+    · cases he
+    · exact Or.inr (popFrame_named Ω x w hm)
   refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
-    acyclic_relocate id h.borrowDepAcyclic hbw⟩
+    acyclic_relocate id h.borrowDepAcyclic hbw, hiddenWf_of_values_eq hv hnamed h.hiddenWf,
+    hiddenConstraintsValid_of_values_eq hv h.hiddenConstraintsValid⟩
   intro p hp
   exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/
-theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2) :
     Env.SimInvariant D Δ Γ [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
 theorem current_droppable_of_binding_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
   cases b with
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) ht (.bot rfl)
+      exact Forgettable.of_toBC (Γv := LftCtx.ofBC Γv) hD (hw _ hm) (hval _ hm) ht (.bot rfl)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
 theorem current_droppable_of_named_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd hb
 
 end BorrowCheck.LLBCA.Call

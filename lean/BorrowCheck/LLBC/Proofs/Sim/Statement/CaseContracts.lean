@@ -11,26 +11,26 @@ def Outcome.ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) : Outcome → Prop
   | .state _ Γ Ω => LLBCA.ExecutionState D Δ Γ Ω
   | .abort | .outOfFuel => True
 
-def StatementSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def StatementSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (n : Nat) (s : BC.Statement) (o : Outcome) : Prop :=
   ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
     ∃ o_l, LLBC.EvalStmt D Ω_l n (s.subst Δ.layoutSubst) o_l ∧
       OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
 
-def BlockSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def BlockSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (n : Nat) (b : BC.Block) (o : Outcome) : Prop :=
   ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
     ∃ o_l, LLBC.EvalBlock D Ω_l n (BC.Block.subst Δ.layoutSubst b) o_l ∧
       OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
 
-def StatementCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def StatementCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (n : Nat) (s : BC.Statement) (o : Outcome) : Prop :=
   ∀ s_l, Program.eraseStmt (s.subst Δ.layoutSubst) = Program.eraseStmt s_l →
     ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
       ∃ o_l, LLBC.EvalStmt D Ω_l n s_l o_l ∧
         OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
 
-def BlockCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def BlockCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (n : Nat) (b : BC.Block) (o : Outcome) : Prop :=
   ∀ b_l, Program.eraseBlock (BC.Block.subst Δ.layoutSubst b) = Program.eraseBlock b_l →
     ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
@@ -38,19 +38,19 @@ def BlockCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
 
 theorem StatementCodeSimulation.fixed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {n : Nat} {s : BC.Statement} {o : Outcome} (h : StatementCodeSimulation D Δ Γ Ω n s o) :
     StatementSimulation D Δ Γ Ω n s o :=
   h (s.subst Δ.layoutSubst) rfl
 
 theorem BlockCodeSimulation.fixed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {n : Nat} {b : BC.Block} {o : Outcome} (h : BlockCodeSimulation D Δ Γ Ω n b o) :
     BlockSimulation D Δ Γ Ω n b o :=
   h (BC.Block.subst Δ.layoutSubst b) rfl
 
 theorem OutcomeToLLBC.state_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {r : BC.Result} {Γ : BC.LftCtx} {Ω : Env} {o_l : LLBC.Outcome}
+    {r : BC.Result} {Γ : LftCtx} {Ω : Env} {o_l : LLBC.Outcome}
     (h : OutcomeToLLBC D Δ (.state r Γ Ω) o_l) :
     ∃ Ω_l, o_l = .state r Ω_l ∧ EnvToLLBC D Δ Ω Ω_l := by
   cases h with

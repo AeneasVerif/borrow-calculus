@@ -39,7 +39,7 @@ private theorem bindingsToBC_mem_named
     (`doc/Proofs/llbca.typ`, § Reorganizations), so the two match binding for
     binding. -/
 private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
@@ -54,9 +54,9 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
+    {Γ Γ' : LftCtx} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
+    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen) (hHiddenSubset : Γ.hidden ⊆ Γ'.hidden)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
@@ -87,7 +87,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hFrozenSubset hDeadBack
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hFrozenSubset hHiddenSubset hDeadBack
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
@@ -124,10 +124,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
@@ -135,6 +135,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
+    show Γ.frozen ⊆ (Γ.toLftCtx.killSet Alpha).frozen
     rw [hgroup.killSet_frozen]
   have hallFrozen : ∀ {τ : BC.Value},
       τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
@@ -224,7 +225,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
        is anti-monotone in the context — does not survive the weakening, while
        at the permissive mode it is vacuous. -/
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
-      hfrozenSubset
+      hfrozenSubset (LftCtx.hidden_subset_killSet hhid)
       (fun hmode => absurd hmode (by simp))
       (fun hlookup => hallFrozen (hwf.tyVarsWf.frozen hlookup))
       (fun hconstraint => by
@@ -239,14 +240,14 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     hinv.borrowDepAcyclic⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
-  hinv.toReorgInvariantOf hgroup
+  hinv.toReorgInvariantOf hgroup hhid
     (Endable.endableOrNoHard (Env.SimInvariant.endable_of_toBC
       (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hall))
     hend

@@ -17,7 +17,7 @@ theorem latestFuture_repeat_eq (τ : BC.Value) (n : Nat) :
 
 /-- A latest view through a replicated suffix: the base when the suffix is empty,
     the replicated view otherwise. -/
-theorem latestFuture_replicate_le {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem latestFuture_replicate_le {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {b τ_f r : BC.Value} {τs : List BC.Value}
     (h₀ : BC.Subtype D Δ Γ ∅ b τ_f) (h₁ : BC.Subtype D Δ Γ ∅ r (latestFuture τ_f τs)) :
     BC.Subtype D Δ Γ ∅ (latestFuture b (List.replicate τs.length r))
@@ -42,7 +42,7 @@ structure SnapTable where
   bview : LoanId → BC.Value
   lview : LoanId → BC.Value
   /-- The lifetime context the snapshot indexes are computed in. -/
-  ctx : BC.LftCtx
+  ctx : LftCtx
   /-- An erasure oracle (`BC.SnapErasure.exists_oracle`): `erase F x y` erases `x`
       at `F` towards `y`. It synchronizes the activated annotations. -/
   erase : BC.LftSet → BC.Value → BC.Value → BC.Value
@@ -51,25 +51,25 @@ structure SnapTable where
   /-- A realization oracle: `realize A T n αs τs k s` realizes, in the snapshot `s` of
       the `k`-th field of the abstract ADT `T n αs τs` exposed at index `A`, an erasure
       of its image towards the declared field type. -/
-  realize : BC.LftSet → String → Nat → List (Option Lifetime) → List BC.Value → Nat →
-    Value → Value
+  realize : BC.LftSet → String → Nat → List (Option Lifetime) → List BC.Value →
+    List (Option Lifetime) → Nat → Value → Value
   /-- Every realization is a `Value.Realized` step. -/
-  realizeRel : ∀ A T n αs τs k s, Value.Realized decls ctx s (realize A T n αs τs k s)
+  realizeRel : ∀ A T n αs τs γs k s, Value.Realized decls ctx s (realize A T n αs τs γs k s)
 
 /-- The `k`-th field of an ADT after the pass: realized at a hidden-mode exposure of an
     abstract ADT, unchanged otherwise. -/
 def SnapTable.realizeAt (bases : SnapTable) (hidden : Bool) (A : BC.LftSet) (T : String)
     (n : Nat) (cons : Bool) (αs : Option (List (Option Lifetime))) (τs : List BC.Value)
-    (k : Nat) (s : Value) : Value :=
+    (ηs : List Lifetime) (k : Nat) (s : Value) : Value :=
   match cons, hidden, αs with
-  | false, true, some αs => bases.realize A T n αs τs k s
+  | false, true, some αs => bases.realize A T n αs τs (ηs.map some) k s
   | _, _, _ => s
 
 /-- The fields of an ADT after the pass. -/
 def SnapTable.realizeFields (bases : SnapTable) (hidden : Bool) (A : BC.LftSet) (T : String)
     (n : Nat) (cons : Bool) (αs : Option (List (Option Lifetime))) (τs : List BC.Value)
-    (ss : List Value) : List Value :=
-  ss.mapIdx (bases.realizeAt hidden A T n cons αs τs)
+    (ηs : List Lifetime) (ss : List Value) : List Value :=
+  ss.mapIdx (bases.realizeAt hidden A T n cons αs τs ηs)
 
 instance : CoeFun SnapTable (fun _ => LoanId → BC.Value) := ⟨SnapTable.base⟩
 
@@ -108,9 +108,10 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .deadShrBorrow α τ₀ τ =>
       .deadShrBorrow α τ₀ τ
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden A v) τ
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
-        (bases.realizeFields hidden A T n cons αs τs (Values.cyclicSnapshot bases hidden A vs))
+        (bases.realizeFields hidden A T n cons αs τs ηs
+          (Values.cyclicSnapshot bases hidden A vs)) ηs
   | .cyclicMutLoan vis ℓ Α_c α _ τs =>
       .cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -155,7 +156,7 @@ end
     activated borrows, for a value well formed at `Α`. The views are erasures at
     the index `Value.alphaAt` assigns to their sequence. No target typing, target
     invariant, or assumed refinement step occurs here. -/
-structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : BC.LftSet) (bases : SnapTable) (v : Value) : Prop where
   cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
@@ -191,12 +192,13 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
-    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {γs : List (Option Lifetime)}
+    {k : Nat} {s : Value}
+    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs γs)[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
-    BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
-      (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
+    BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs γs k s).toBC φ ∧
+      (bases.realize A T n αs τs γs k s).WellFormed D Δ Γ A true
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
     (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -204,7 +206,7 @@ instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
   ⟨Value.SnapshotBounds.cml⟩
 
 theorem Value.SnapshotBounds.subread
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v c : Value} {P : PathElems}
     (h : v.SnapshotBounds D Δ Γ Α bases) (hr : Read v P c) :
     c.SnapshotBounds D Δ Γ (Value.alphaAt Γ Α v P) bases where
@@ -227,20 +229,20 @@ theorem Value.SnapshotBounds.subread
   decls := h.decls
   realizeLe := h.realizeLe
 
-theorem Value.alphaAt_fieldTuple {Γ : BC.LftCtx} {Α : BC.LftSet} {vs : List Value}
+theorem Value.alphaAt_fieldTuple {Γ : LftCtx} {Α : BC.LftSet} {vs : List Value}
     {i : Nat} (hi : i < vs.length) :
     Value.alphaAt Γ Α (.tuple vs) [.field i] = Α := by
   simp only [Value.alphaAt, List.getElem?_eq_getElem hi]
 
-theorem Value.alphaAt_fieldAdt {Γ : BC.LftCtx} {Α : BC.LftSet} {T : String} {n : Nat}
+theorem Value.alphaAt_fieldAdt {Γ : LftCtx} {Α : BC.LftSet} {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {i : Nat} (hi : i < vs.length) :
-    Value.alphaAt Γ Α (.adt T n cons αs τs vs) [.field i] = Α := by
+    {vs : List Value} {ηs : List Lifetime} {i : Nat} (hi : i < vs.length) :
+    Value.alphaAt Γ Α (.adt T n cons αs τs vs ηs) [.field i] = Α := by
   simp only [Value.alphaAt, List.getElem?_eq_getElem hi]
 
 /-- `Value.SnapshotBounds.subread` at a named index. -/
 theorem Value.SnapshotBounds.subread_at
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.LftSet}
     {bases : SnapTable} {v c : Value} {P : PathElems}
     (h : v.SnapshotBounds D Δ Γ Α bases) (hr : Read v P c)
     (heq : Value.alphaAt Γ Α v P = Α') :
@@ -281,33 +283,33 @@ theorem Values.cyclicSnapshot_lookup
 
 theorem SnapTable.realizeFields_length (bases : SnapTable) (hidden : Bool) (A : BC.LftSet)
     (T : String) (n : Nat) (cons : Bool) (αs : Option (List (Option Lifetime)))
-    (τs : List BC.Value) (ss : List Value) :
-    (bases.realizeFields hidden A T n cons αs τs ss).length = ss.length := by
+    (τs : List BC.Value) (ηs : List Lifetime) (ss : List Value) :
+    (bases.realizeFields hidden A T n cons αs τs ηs ss).length = ss.length := by
   simp only [SnapTable.realizeFields, List.length_mapIdx]
 
 theorem SnapTable.realizeFields_getElem? (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (ss : List Value) (i : Nat) :
-    (bases.realizeFields hidden A T n cons αs τs ss)[i]? =
-      ss[i]?.map (bases.realizeAt hidden A T n cons αs τs i) := by
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (ηs : List Lifetime) (ss : List Value) (i : Nat) :
+    (bases.realizeFields hidden A T n cons αs τs ηs ss)[i]? =
+      ss[i]?.map (bases.realizeAt hidden A T n cons αs τs ηs i) := by
   simp only [SnapTable.realizeFields, List.getElem?_mapIdx]
 
 theorem SnapTable.realizeFields_getElem (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (ss : List Value) (i : Nat)
-    (hi : i < (bases.realizeFields hidden A T n cons αs τs ss).length) :
-    (bases.realizeFields hidden A T n cons αs τs ss)[i] =
-      bases.realizeAt hidden A T n cons αs τs i
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (ηs : List Lifetime) (ss : List Value) (i : Nat)
+    (hi : i < (bases.realizeFields hidden A T n cons αs τs ηs ss).length) :
+    (bases.realizeFields hidden A T n cons αs τs ηs ss)[i] =
+      bases.realizeAt hidden A T n cons αs τs ηs i
         (ss[i]'(by simpa only [SnapTable.realizeFields_length] using hi)) := by
   simp only [SnapTable.realizeFields, List.getElem_mapIdx]
 
 /-- Outside a hidden-mode exposure of an abstract ADT the fields are unchanged. -/
 theorem SnapTable.realizeFields_of_not (bases : SnapTable) {hidden : Bool}
     {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} (ss : List Value)
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {ηs : List Lifetime} (ss : List Value)
     (h : cons = true ∨ hidden = false ∨ αs = none) :
-    bases.realizeFields hidden A T n cons αs τs ss = ss := by
-  have hat : bases.realizeAt hidden A T n cons αs τs = fun _ s => s := by
+    bases.realizeFields hidden A T n cons αs τs ηs ss = ss := by
+  have hat : bases.realizeAt hidden A T n cons αs τs ηs = fun _ s => s := by
     funext k s
     rcases h with rfl | rfl | rfl
     · simp only [SnapTable.realizeAt]
@@ -331,8 +333,8 @@ theorem SnapTable.realizeFields_of_not (bases : SnapTable) {hidden : Bool}
 
 theorem SnapTable.realizeAt_realized (bases : SnapTable) (hidden : Bool) (A : BC.LftSet)
     (T : String) (n : Nat) (cons : Bool) (αs : Option (List (Option Lifetime)))
-    (τs : List BC.Value) (k : Nat) (s : Value) :
-    Value.Realized bases.decls bases.ctx s (bases.realizeAt hidden A T n cons αs τs k s) := by
+    (τs : List BC.Value) (ηs : List Lifetime) (k : Nat) (s : Value) :
+    Value.Realized bases.decls bases.ctx s (bases.realizeAt hidden A T n cons αs τs ηs k s) := by
   cases cons with
   | true => exact .refl (by simp only [SnapTable.realizeAt])
   | false =>
@@ -343,7 +345,7 @@ theorem SnapTable.realizeAt_realized (bases : SnapTable) (hidden : Bool) (A : BC
           | none => exact .refl (by simp only [SnapTable.realizeAt])
           | some αs =>
               simp only [SnapTable.realizeAt]
-              exact bases.realizeRel _ _ _ _ _ _ _
+              exact bases.realizeRel _ _ _ _ _ _ _ _
 
 /-- The snapshot mode of the children of a value. -/
 def Value.snapshotChildMode : Value → Bool → Bool
@@ -437,11 +439,11 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
             Value.alphaAt, hc]
           exact Values.cyclicSnapshot_lookup hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs =>
       cases e with
       | field i =>
           simp only [Value.childAt] at hc
-          refine ⟨_, ?_, bases.realizeAt_realized hidden A T n cons αs τs i _⟩
+          refine ⟨_, ?_, bases.realizeAt_realized hidden A T n cons αs τs ηs i _⟩
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt, hc, SnapTable.realizeFields_getElem?,
             Values.cyclicSnapshot_lookup hc, Option.map_some]

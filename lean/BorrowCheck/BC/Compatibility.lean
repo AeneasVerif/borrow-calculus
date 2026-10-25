@@ -109,7 +109,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
-      T_d.fieldTypes n αs' τs' = τf →
+      T_d.fieldTypes n αs' τs' (T_d.existsArgs n none) = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁

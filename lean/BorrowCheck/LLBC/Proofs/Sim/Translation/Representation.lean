@@ -131,7 +131,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ_l, he, repr_annotation hD htype
         (.shrBorrow rfl rfl hc) hτ⟩
-  | @adt v v' T n cons cons' αs αs' ts ts' vs vs'
+  | @adt v v' T n cons cons' αs αs' ts ts' vs vs' ηs
       hv hshape hshape' hα heqlife hlen hc hchildren hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢

@@ -8,34 +8,35 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
   h.toBC_eq.trans ht
 
-theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
   simpa only [CompatType, h.toBC_eq] using ht
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
-theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
-  simpa only [HasType, h.toBC_eq] using ht
+  simpa only [HasType, h.toBC_eq, h.hiddenOf_eq] using ht
 
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
 theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v w : Value}
-    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w := by
+    {Γ_s : LftCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool}
+    {v w : Value}
+    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ μ Α inside v) :
+    Forgettable D Δ Γ μ Α inside w := by
   cases hf with
   | resLoan hv ht hc hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .resLoan rfl (hr.hasType_exact ht) (hr.forgettable hc) hf
+      exact .resLoan rfl (by rw [hr.toBC_eq, hr.hiddenOf_eq]; exact ht) (hr.forgettable hc) hf
   | resBorrow hv hf =>
       subst v
       rw [h.invert]
@@ -68,7 +69,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .fnPtr rfl
-  | @tuple Α inside v vs hv hf =>
+  | @tuple _ _ Α inside v vs hv hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -79,7 +80,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .mutBorrow rfl (by simpa only [hr.toBC_eq] using hs) (hr.forgettable hf)
+      exact .mutBorrow rfl (by rw [hr.toBC_eq, hr.hiddenOf_eq]; exact hs) (hr.forgettable hf)
   | deadMutBorrow hv hf =>
       subst v
       rw [h.invert]
@@ -95,7 +96,8 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .cyclicMutBorrow rfl hs hf
+      exact .cyclicMutBorrow rfl (by rw [hr.hiddenOf_eq]; exact hs)
+        (by rw [hr.hiddenOf_eq]; exact hf)
   | virtualMutLoan hv hloan hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -112,7 +114,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       exact .shrBorrow rfl
-  | @deadShrBorrow Α inside v β τ c hv =>
+  | @deadShrBorrow _ _ Α inside v β τ c hv =>
       subst v
       rw [h.invert]
       exact .deadShrBorrow rfl
@@ -120,15 +122,15 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
+  | @adt _ _ Α inside v T T_d n cons αs τs vs ηs Γ' hv hT hα hτ hc hlen hfold hΓ' hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold ?_
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓ' ?_
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | @bot Α inside v c τ hv =>
+  | @bot _ _ Α inside v c τ hv =>
       subst v
       cases c with
       | none =>
@@ -151,7 +153,7 @@ decreasing_by
 mutual
 /-- Compose initial changes using the final value's actual local WF to justify
     shared-subtype transitivity at each changed annotation. -/
-theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v mid w : Value}
     (hD : D.WellFormed) (h : InitialViews D Δ Γ v mid)
     (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
@@ -246,7 +248,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
 
-theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ms ws : List Value}
     (hD : D.WellFormed) (h : InitialViewsList D Δ Γ vs ms)
     (h' : InitialViewsList D Δ Γ ms ws) (hw : Values.WellFormed D Δ Γ Α ws allowDead) :
@@ -268,7 +270,7 @@ termination_by sizeOf vs
 end
 
 theorem InitialViewsList.set_both
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs ws : List Value} {i : Nat} {v w : Value}
     (h : InitialViewsList D Δ Γ vs ws) (hnew : InitialViews D Δ Γ v w) :
     InitialViewsList D Δ Γ (vs.set i v) (ws.set i w) := by
@@ -289,7 +291,7 @@ theorem InitialViewsList.set_both
     every opaque/retained context. Related replacements give related outputs,
     so a previously selected exact BC write need not be reselected. -/
 theorem InitialViews.write
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source source' new new' target : Value} {Pi : PathElems}
     (h : InitialViews D Δ Γ source source')
     (hnew : InitialViews D Δ Γ new new')

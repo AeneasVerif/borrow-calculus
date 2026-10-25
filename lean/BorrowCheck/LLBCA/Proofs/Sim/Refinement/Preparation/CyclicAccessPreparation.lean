@@ -7,16 +7,17 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRe
 namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.cml_step
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
     {suffix : List BC.Value} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
+    {ηs : List Lifetime}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut
-      (.adt T n cons αs τs values) π) :
+      (.adt T n cons αs τs values ηs) π) :
     ∃ π_b β promise₀ promise current₀ current child,
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) ∧
       PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut
-        (.adt T n cons αs τs values) π := by
+        (.adt T n cons αs τs values ηs) π := by
   cases hp with
   | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
@@ -29,7 +30,7 @@ theorem PlaceEval.cml_step
   | fieldTuple he hi hP hp | fieldAdt he hi hP hp => cases he
 
 theorem Env.WellFormed.cml_payload_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option Lifetime}
     {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value}
     {child : Value}
@@ -47,7 +48,7 @@ theorem Env.WellFormed.cml_payload_observation
   exact BC.SubtypeM.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value} {child : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child)) :
@@ -68,7 +69,7 @@ theorem MatchPreparation.read_cmb
   exact ⟨c, hr'⟩
 
 theorem MatchPreparation.read_cml
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {future : BC.Value} {suffix : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -92,7 +93,7 @@ theorem MatchPreparation.read_cml
     through a second source-table pass. Both passes are actual checked mixed
     preparation steps; neither equates a table with its own target payload. -/
 theorem MatchPreparation.finish_cyclic_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -102,9 +103,10 @@ theorem MatchPreparation.finish_cyclic_observation
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
+    (hm : ExtModeLive Γ m)
+    (hs : SharedSubtypeVT D Δ Γ m w η) (hcf : BC.ConstructorRefines D τ₀ η) :
     ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
-      SharedSubtypeVT D Δ Γ root η := by
+      SharedSubtypeVT D Δ Γ m root η := by
   have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
@@ -116,7 +118,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
   have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
     (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
-  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
+  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf hm
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread hwf₁.declsWf)
     (hwf₁.allLive_of_envRead hwread) hl
     ((himage'.closed_iff hwf₁.declsWf).mp
@@ -130,7 +132,7 @@ theorem MatchPreparation.finish_cyclic_observation
   have hentry := htable₂ hborrow₂
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
-  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
+  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) (BC.SharedSubtype.toExt hm.1 ?_)
   apply BC.SubtypeM.mutLoanDeadLeft rfl rfl (by decide) (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect

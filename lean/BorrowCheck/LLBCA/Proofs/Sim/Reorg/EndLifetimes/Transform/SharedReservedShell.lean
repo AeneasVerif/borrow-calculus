@@ -103,79 +103,102 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' τ}, BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
-      SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
-  intro Γ' τ hΓ hv
+    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ}, m.IsShared → BC.Ctx.Le Γ Γ' →
+      SharedSubtypeVT D Δ Γ' m (s.wrap source) τ →
+      SharedSubtypeVT D Δ Γ' m (s.wrap target) τ := by
+  intro Γ' m τ hm hΓ hv
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
     exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
       (ht.weak hD).toBC_closed ((BC.Compat.closed_iff hD hc).mp (hs.weak hD).toBC_closed)
       ((s.shape h).trans hc.toShape)
-  cases hv with
-  | resLoan he ha hb hp hi hm hsub =>
+  generalize hsrc : s.wrap source = w at hv
+  induction hv with
+  | resLoan he ha hb hp hi hmem hsub =>
+      subst he
       cases s with
       | loan =>
-          cases he
-          exact .resLoan rfl ha hb hp (h.sharedView hΓ hi) hm hsub
-      | cyclicLoan | activatedLoan | activatedBorrow => cases he
-  | cyclicResLoan he hb hm hsub =>
+          cases hsrc
+          exact .resLoan rfl ha hb hp (h.sharedView hm.strict_isShared hΓ hi) hmem hsub
+      | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
+  | resLoanExists he hmρ ha hb hp hi hmem hsub =>
+      subst he
+      cases s with
+      | loan =>
+          cases hsrc
+          exact .resLoanExists rfl hmρ ha hb hp (h.sharedView (hm.cross_isShared _ _) hΓ hi)
+            hmem hsub
+      | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
+  | cyclicResLoan he hb hmem hsub =>
+      subst he
       cases s with
       | cyclicLoan =>
-          cases he
-          exact .cyclicResLoan rfl hb hm hsub
-      | loan | activatedLoan | activatedBorrow => cases he
+          cases hsrc
+          exact .cyclicResLoan rfl hb hmem hsub
+      | loan | activatedLoan | activatedBorrow => cases hsrc
+  | cyclicResLoanExists he hmρ hb hmem hsub =>
+      subst he
+      cases s with
+      | cyclicLoan =>
+          cases hsrc
+          exact .cyclicResLoanExists rfl hmρ hb hmem hsub
+      | loan | activatedLoan | activatedBorrow => cases hsrc
   | activatedResLoan he hτ hd hp hcur hi =>
+      subst he
       cases s with
       | activatedLoan =>
-          cases he
-          exact .activatedResLoan rfl hτ hd hp hcur (h.sharedView hΓ hi)
-      | loan | cyclicLoan | activatedBorrow => cases he
+          cases hsrc
+          exact .activatedResLoan rfl hτ hd hp hcur (h.sharedView hm hΓ hi)
+      | loan | cyclicLoan | activatedBorrow => cases hsrc
   | activatedResBorrow he hτ hi =>
+      subst he
       cases s with
       | activatedBorrow =>
-          cases he
-          exact .activatedResBorrow rfl hτ (h.sharedView hΓ hi)
-      | loan | cyclicLoan | activatedLoan => cases he
+          cases hsrc
+          exact .activatedResBorrow rfl hτ (h.sharedView hm hΓ hi)
+      | loan | cyclicLoan | activatedLoan => cases hsrc
   | activatedResLoanSkip he hi =>
+      subst he
       cases s with
       | activatedLoan =>
-          cases he
-          exact .activatedResLoanSkip rfl (h.sharedView hΓ hi)
-      | loan | cyclicLoan | activatedBorrow => cases he
+          cases hsrc
+          exact .activatedResLoanSkip rfl (h.sharedView hm hΓ hi)
+      | loan | cyclicLoan | activatedBorrow => cases hsrc
   | activatedResBorrowSkip he hi =>
+      subst he
       cases s with
       | activatedBorrow =>
-          cases he
-          exact .activatedResBorrowSkip rfl (h.sharedView hΓ hi)
-      | loan | cyclicLoan | activatedLoan => cases he
-  | bot hτ hcomp => exact .bot hτ (hc hcomp)
-  | mutLoanRight hτ hi =>
-      exact .mutLoanRight hτ (s.sharedView hD h hs ht
-        (hΓ.trans (BC.Ctx.Le.kill_self Γ' _)) hi)
-  | shrLoanRight hτ hi =>
-      exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
-  | resLoanDeadRight hτ hd hp hf hi =>
-      have hsmall := resLoanRight_rank_ofOpt hτ
-      simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+          cases hsrc
+          exact .activatedResBorrowSkip rfl (h.sharedView hm hΓ hi)
+      | loan | cyclicLoan | activatedLoan => cases hsrc
+  | bot hτ hcomp =>
+      subst hsrc
+      exact .bot hτ (hc hcomp)
+  | mutLoanRight hτ hi ih =>
+      exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+  | shrLoanRight hτ hi ih =>
+      exact .shrLoanRight hτ (ih hm hΓ hsrc)
+  | mutLoanRightExists hτ hmρ hi hsub ih =>
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓ hsrc) hsub
+  | resLoanDeadRight hτ hd hp hf hi ih =>
       subst hτ
-      exact .resLoanDeadRight rfl hd hp hf (s.sharedView hD h hs ht hΓ hi)
-  | resBorrowRight hτ hi =>
-      have hsmall := resBorrowRight_rank_ofOpt hτ
-      simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓ hsrc)
+  | resBorrowRight hτ hi ih =>
       subst hτ
-      exact .resBorrowRight rfl (s.sharedView hD h hs ht hΓ hi)
-  | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he
-  | shrBorrow he | deadShrBorrow he
-  | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
-  | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
-  | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
-  | resBorrow he | cyclicResBorrow he
-  | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
-  | ifThenElseFalse he | fnPtr he =>
+      exact .resBorrowRight rfl (ih hm hΓ hsrc)
+  | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
+  | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he | shrBorrow he
+  | deadShrBorrow he | mutLoan he | mutLoanExists he | virtualMutLoan he
+  | virtualMutLoanExists he | cyclicMutLoan he | fakeMutLoan he | fakeMutLoanExists he
+  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
+  | resBorrowExists he | cyclicResBorrow he | cyclicResBorrowExists he | box he
+  | tuple he | fnPtr he | botBot he | botEnter he | shrLoanLeft he | adt he | adtView he
+  | cons he | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
+  | ifThenElseFalse he =>
+      subst he
       cases s with
-      | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
-termination_by Γ' τ _ _ => sizeOf τ
+      | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hsrc
 
 theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
@@ -193,7 +216,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | base hp hv =>
         subst out
         exact ⟨s.wrap target, π, .base hp rfl,
-          fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ => ⟨⟨Α, ht⟩, fun hm => s.sharedView hD h hs ht hm (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv hk hi =>
         cases s with
         | loan =>

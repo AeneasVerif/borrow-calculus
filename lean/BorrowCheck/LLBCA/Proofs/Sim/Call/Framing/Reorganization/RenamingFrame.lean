@@ -87,8 +87,8 @@ theorem fixed_types_of_fixed_env {σ : Lifetime → Lifetime} {Ω : Env}
   exact (Value.toBC_renameLifetimes σ _).symm.trans
     (congrArg Value.toBC hv)
 
-theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+theorem rename_frameTransport {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) (hfixedH : ∀ α ∈ Γ.hidden, σ α = α)
     (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
     (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
     FrameTransport Ω (Ω.substLifetimes σ) := by
@@ -112,8 +112,16 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
             (ht p (List.mem_cons_self ..)),
           fun Ξ hp => by
             rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
-            exact rename_preserves_original_validity hfixed
-              (hv p (List.mem_cons_self ..)) hp⟩
+            apply Value.AllValidLifetimes.renameLive
+              (Γ := liveIntersection Γ.frozenOrHidden Ξ) ?_
+              (runtime_valid_intersection _ (hv p (List.mem_cons_self ..)) hp)
+            intro α hα
+            obtain ⟨hΓ, hΞ⟩ := Finset.mem_inter.mp hα
+            rcases Finset.mem_union.mp hΓ with hf | hh
+            · rw [hfixed α hf]
+              exact hΞ
+            · rw [hfixedH α hh]
+              exact hΞ⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
   exact key Ω.bindings hv ht
@@ -122,7 +130,7 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
 transport. Layout preservation comes from the SAVED caller's actual fixed
 representation, not an invalid claim about arbitrary current caller layouts. -/
 theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
+    {Γ : LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
     (hsaved : FrameTransport saved Ω.outFrames)
@@ -131,7 +139,14 @@ theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
   rw [rename_outFrames]
   have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimes Γ p.2 :=
     hinv.core.outerFrozen
-  exact rename_frameTransport hfixed hv
+  have hfixedH : ∀ α ∈ Γ.hidden, σ α = α := by
+    -- TODO(exadt-w3): the renaming of a frozen-fixing reorganization also fixes the hidden
+    -- lifetimes of the caller context (the outer frames' frozen check now covers
+    -- `frozen ∪ hidden`, `Value.FrozenLifetimes`); `Reorg-SubstLifetimes` only fixes the frozen
+    -- ones, so either its caller-side use must exclude hidden lifetimes (`Reorg-RenameHidden`
+    -- renames them) or the frame transport must follow the hidden renaming.
+    exact sorry
+  exact rename_frameTransport hfixed hfixedH hv
     (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))
 
 end BorrowCheck.LLBCA.Call

@@ -65,7 +65,7 @@ private theorem read_unboxed_head {Ω : Env} {v u : Value} {π : Path}
             .base (by simpa only [consAnon_lookup_succ] using hl) hr⟩
 
 theorem OperandPreservation.Context.unbox {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {v : Value}
+    {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : OperandPreservation.Context D Δ Γ (Env.consAnon (.box v) Ω)) :
     OperandPreservation.Context D Δ Γ (Env.consAnon v Ω) := by
   refine ⟨h.declsWf, ?_, ?_, ?_⟩
@@ -123,7 +123,7 @@ private theorem boxedHeadPath_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
+private theorem unbox_placeEval {Γ : LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon (.box v) Ω) π w P k w' π') :
     ∀ ρ, π = boxedHeadPath ρ →
@@ -214,7 +214,7 @@ private theorem boxedHeadPath_prefix {π ρ : Path}
   | zero => simpa [boxedHeadPath, Path.IsPrefix, List.cons_prefix_cons] using h
   | succ i => simpa [boxedHeadPath, Path.IsPrefix] using h
 
-theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon v Ω)) :
     ExecutionState D Δ Γ (Env.consAnon (.box v) Ω) := by
   constructor
@@ -261,7 +261,7 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact Env.ClosedCycles.consAnon (Env.ClosedCycles.tail_consAnon h.2)
       (Value.ClosedCycles.box (Env.ClosedCycles.head_consAnon h.2))
 
-theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon (.box v) Ω)) :
     ExecutionState D Δ Γ (Env.consAnon v Ω) := by
   constructor
@@ -301,18 +301,18 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact h.2.tail_consAnon.consAnon h.2.head_consAnon.unbox
 
 theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
+    {Γ : LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ Ω.popFrame :=
   ⟨h.1.popFrame, Env.ClosedCycles.popFrame h.2⟩
 
-theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=
   EnvWrite.weak_move h hp hc hw
 
-theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by

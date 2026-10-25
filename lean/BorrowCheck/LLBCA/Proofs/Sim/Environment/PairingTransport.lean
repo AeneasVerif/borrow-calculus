@@ -7,28 +7,30 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
-/-- A physical current whose BC image lowers a retained CRL current remains
+/-- A physical current typed at the BC image of a retained CRL current remains
     forgettable. The forgettability index is inert at `inside = true`, so the
     current may be well formed at any index. -/
 theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead allowTarget : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α_w : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {source target : Value}
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
     (hw : target.WellFormed D Δ Γ Α_w allowTarget)
-    {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
-    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
-    Forgettable D Δ Γ ∅ true target := by
+    {Γv : LftCtx} (hval : target.AllValidLifetimes Γv)
+    (hs : HasType D Δ Γ ∅ target source.toBC) :
+    Forgettable₀ D Δ (.ext Γ) ∅ true target := by
+  have hD : D.WellFormed := h.declsWf
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
   have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
+  obtain ⟨X, -, hs⟩ := hs
   exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
-    (BC.Forgettable.of_subtypeRecCS h.declsWf hw.toBC hw.toBC_closed hs hf)
+    (BC.ExtForgettable.of_extSubtype_exists hD (hw.weak hD).toBCWF hs hf)
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/
-structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
+structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop where
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
       {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
@@ -55,11 +57,11 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
-theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
   ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
 
-theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)
     (hb : ∀ {π v}, (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
       EnvRead Ω' π v → ∃ π₀, EnvRead Ω π₀ v)

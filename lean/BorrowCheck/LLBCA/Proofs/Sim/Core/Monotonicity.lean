@@ -6,13 +6,13 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
 namespace BorrowCheck.LLBCA
 
-theorem relatedMutb.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem relatedMutb.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ') {α_l₀ α_b₀ : Lifetime}
     {τ_f τ_p : BC.Value}
     (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) :
     relatedMutb D Δ Γ' α_l₀ α_b₀ τ_f τ_p :=
-  ⟨h.1, h.2.mono hΓΓ'⟩
-theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+  ⟨h.1, h.2.mono_ext hΓΓ'⟩
+theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (h : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ' Ω := by

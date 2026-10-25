@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Retarget
 
 namespace BorrowCheck.LLBCA
 
-def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (source target : Binder × Value) : Prop :=
   source.1 = target.1 ∧
   /- An anonymous binding must stay droppable. The obligation is stated as a
@@ -15,16 +15,16 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
      loans at `∅` (`Sim/Reorg/EndLifetimes/Cleanup/DropHidden.lean`) reaches every
      binding, anonymous ones included. -/
   (source.1 = .anon →
-    Forgettable D Δ Γ ∅ false source.2 →
-    Forgettable D Δ Γ ∅ false target.2) ∧
-  Subtype D Δ Γ ∅ Ω.loanSet source.2 target.2 ∧
+    Forgettable₀ D Δ (.ext Γ) ∅ false source.2 →
+    Forgettable₀ D Δ (.ext Γ) ∅ false target.2) ∧
+  Subtype D Δ (.ext Γ) ∅ Ω.loanSet source.2 target.2 ∧
   Value.AllValidLifetimes Γ target.2 ∧
   Value.WellFormed D Δ Γ ∅ target.2 ∧
   target.2.MutLoanLinked D Δ Γ ∧
   target.2.MutBorrowLinked D Δ Γ Ω ∧
   target.2.SharedBorrowLinked D Δ Γ Ω
 
-inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
+inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
     Finset LoanId →
     List (Binder × Value) →
     List (Binder × Value) → Prop where
@@ -37,7 +37,7 @@ inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
       {source target : Binder × Value}
       {sourceTail targetTail : List (Binder × Value)} :
       BindingRetargets D Δ Γ Ω source target →
-      Subtype D Δ Γ ∅ Λ source.2 target.2 →
+      Subtype D Δ (.ext Γ) ∅ Λ source.2 target.2 →
       RetargetedBindings D Δ Γ Ω (Λ ∪ target.2.loanSet)
         sourceTail targetTail →
       RetargetedBindings D Δ Γ Ω Λ

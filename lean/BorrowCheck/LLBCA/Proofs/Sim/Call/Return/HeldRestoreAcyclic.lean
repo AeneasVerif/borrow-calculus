@@ -29,7 +29,7 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
       exact .single (.loan hread' hb hi ht hn)
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {v : Value} (x : String)
+    {Γ : LftCtx} {Ω : Env} {v : Value} (x : String)
     (hi : Env.SimInvariant D Δ Γ [v] Ω) :
     Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
@@ -72,7 +72,16 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
     ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
-    acyclic_relocate id hi.borrowDepAcyclic hback⟩
+    acyclic_relocate id hi.borrowDepAcyclic hback, ?_, ?_⟩
+  case refine_2 =>
+    -- TODO(exadt-w3): `hidden_wf` of the auxiliary environment, where the held anonymous
+    -- binding of `v` becomes the named root `x`: the ADT values and hidden lists are read
+    -- at the same paths (`read_lookup_eq`), and `toBC(v)` mentions no hidden lifetime.
+    sorry
+  case refine_3 =>
+    intro c hc
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := hi.hiddenConstraintsValid c hc
+    exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hrest⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
   rcases List.mem_cons.mp hm with heq | hm
@@ -86,7 +95,7 @@ private theorem read_binding_shift {Ω : Env} {b : Binder} {v : Value}
   cases hr with
   | base hl hw => exact .base hl hw
 
-private theorem place_named_shift {Γ : BC.LftCtx} {Ω : Env} {x : String}
+private theorem place_named_shift {Γ : LftCtx} {Ω : Env} {x : String}
     {v old : Value} {p : BC.Place} {π : Path}
     (hx : x ≠ p.var) (hp : Place Γ Ω p .mut old π) :
     Place Γ ⟨.binding (.named x) v :: Ω.elems⟩ p .mut old ⟨π.pos + 1, π.projs⟩ := by
@@ -127,7 +136,7 @@ assignment-restoration theorem. The auxiliary named-root move is
 only a proof instance; the actual CALL trace still writes directly after pop.
 Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
     (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)

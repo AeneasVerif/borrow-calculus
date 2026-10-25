@@ -428,13 +428,13 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
 
 theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs : List (Option Lifetime)} {τs : List Value} {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List Value} {n : Nat}
     (ρ : SymbolId → SymbolId)
     (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length) :
-    Value.LayoutEquivalent D ((T_d.fieldTypes n αs τs)[k].substSymbols ρ)
-      ((T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length) :
+    Value.LayoutEquivalent D ((T_d.fieldTypes n αs τs γs)[k].substSymbols ρ)
+      ((T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)) γs)[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
@@ -443,11 +443,13 @@ theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   obtain ⟨hconsistent, hctors, hvariance, hmove, hcallable, hforget⟩ := hok.decls.1 T T_d hd
   have hw := hctors _ hctor k hk'
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hcallableLen, hs⟩ :=
-    hconsistent
+  obtain ⟨hbound, hnonempty, hlfts, -, -, hnames, htynames, hmoveLen, hforgetLen, hcallableLen,
+    hs⟩ := hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using
-    Value.substDecl_substSymbols_layoutEquivalent ρ hok hw.toLayoutBound.toL hw.closed hs'
+    Value.substDecl_substSymbols_layoutEquivalent (T_d := T_d.ctorBinders n) ρ
+      ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
+      hw.toLayoutBound.toL hw.closed hs'
 
 theorem Value.LCv_substSymbols' (σ : SymbolId → SymbolId) (τ : Value) :
     ∀ (A : List Nat), τ.LCv A → (τ.substSymbols σ).LCv A := by
@@ -559,11 +561,11 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d) (hlc : (Value.adt T (αs.map LftVar.ofOpt) τs).ClosedIn [])
     (hwr : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
-    {n : Nat} (hn : n < T_d.constructors.length)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
+    {n : Nat} (hn : n < T_d.constructors.length) {γs : List (Option Lifetime)}
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
     (Γ : LftCtx) (Α : LftSet) (m : SubtypeMode := .regular) :
-    let v := (T_d.fieldTypes n αs τs)[k].substSymbols ρ
-    let w := (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
+    let v := (T_d.fieldTypes n αs τs γs)[k].substSymbols ρ
+    let w := (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)) γs)[k]'(by
       simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
     SubtypeM D Δ Γ Α m v w ∧ SubtypeM D Δ Γ Α m w v := by
   have hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedLayout D Δ := hwr.toLayout hlc
@@ -575,7 +577,7 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
   have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd hw k hk
   have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
     Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
-  have hk' : k < (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ))).length := by
+  have hk' : k < (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)) γs).length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   have hcl' : Values.ClosedIn [] (τs.map (Value.substSymbols ρ)) := Values.LC_iff.mpr hok.closed'
   have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk' hcl'
@@ -856,7 +858,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case sConsAdt =>
-    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih
+    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
@@ -865,14 +867,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.substSymbols]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn hex rfl ?_ ?_
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega))) (by lcv_close))
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
-      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hk : i < (T_d.fieldTypes n αs us []).length := by omega
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') i hk
       have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
         (hlcv _ (List.getElem_mem hi)) hfield.closed
@@ -880,7 +882,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       have hshared := hbridge
       simpa only [List.getElem_map] using SubtypeM.transRule hren hshared
   case sAdtStruct =>
-    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
@@ -890,14 +892,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.substSymbols]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStruct rfl rfl hd hlenα hone hex (by simpa using hlent) ?_ rfl ?_ ?_
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (by lcv_close)).symm.trans (ht i hi)
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
-      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+      have hk : i < (T_d.fieldTypes 0 αs ts []).length := by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
@@ -1163,7 +1165,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case consAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
     have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
@@ -1171,14 +1173,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.substSymbols]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn hex rfl ?_ ?_
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega))) (by lcv_close))
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
-      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hk : i < (T_d.fieldTypes n αs us []).length := by omega
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') i hk
       have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
         (hlcv _ (List.getElem_mem hi)) hfield.closed
@@ -1186,7 +1188,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
     have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
@@ -1195,14 +1197,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.substSymbols]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStruct rfl rfl hd hlenα hone hex (by simpa using hlent) ?_ rfl ?_ ?_
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (by lcv_close)).symm.trans (ht i hi)
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
-      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+      have hk : i < (T_d.fieldTypes 0 αs ts []).length := by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
@@ -1376,7 +1378,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case fnConsAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hex hf hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw').2
     have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
@@ -1384,14 +1386,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simp only [Value.ClosedIn, Values.LC_iff] at hc
       exact hc.2
     simp only [Value.substSymbols]
-    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn hex rfl ?_ ?_
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega))) (by lcv_close))
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
       simp only [List.length_map] at hi
-      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hk : i < (T_d.fieldTypes n αs us []).length := by omega
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') i hk
       have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
         (hlcv _ (List.getElem_mem hi)) hfield.closed
@@ -1399,7 +1401,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       simpa only [List.getElem_map] using SubtypeM.transRule hren hbridge
   case fnAdtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hex hlent ht hf hlenv hv ih hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
     have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
@@ -1408,14 +1410,14 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.substSymbols]
-    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    refine .adtStruct rfl rfl hd hlenα hone hex (by simpa using hlent) ?_ rfl ?_ ?_
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi)) (by lcv_close)).symm.trans (ht i hi)
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
     · intro i hi
-      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+      have hk : i < (T_d.fieldTypes 0 αs ts []).length := by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hi
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
       have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
@@ -1577,19 +1579,19 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     simpa only [List.getElem_map] using
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
   case fStruct =>
-    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hc
+    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hex hefields hf ih hw hc
     subst he; subst hefields
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.substSymbols]
-    refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
+    refine .struct rfl hd hlenα (by simpa using hlenτ) hone hex rfl ?_
     intro i hi
-    have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+    have hk : i < (T_d.fieldTypes 0 αs ts []).length := by
       simpa only [TypeDecl.fieldTypes, List.length_map] using hi
     have hfieldWf := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
     have hren := ih i hk hfieldWf.toL hfieldWf.closed
     have hbridge := namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α
     have hv := hfieldWf.substSymbols ρ
-    have hwv : ((T_d.fieldTypes 0 αs ts)[i].substSymbols ρ).WellFormed D Δ :=
+    have hwv : ((T_d.fieldTypes 0 αs ts [])[i].substSymbols ρ).WellFormed D Δ :=
       hv.toL.toWF hv.closed
     exact Forgettable.of_subtype hD (hbridge.1.wf_fwd hD hwv) hbridge.2 hren
   case fBot =>

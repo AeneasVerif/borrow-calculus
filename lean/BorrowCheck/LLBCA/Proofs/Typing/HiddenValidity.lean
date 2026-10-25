@@ -82,10 +82,12 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
         v_c.AllValidLifetimesH Γ Γh ∧
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimesH Γ Γh v
-  | .adt _ _ _ none _ vs => Values.AllValidLifetimesH Γ Γh vs
-  | .adt _ _ _ (some αs) τs vs =>
+  | .adt _ _ _ none _ vs ηs =>
+      Values.AllValidLifetimesH Γ Γh vs ∧ (∀ η ∈ ηs, BC.LftLive Γ η)
+  | .adt _ _ _ (some αs) τs vs ηs =>
       (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimesH Γ Γh vs
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimesH Γ Γh vs ∧
+      (∀ η ∈ ηs, BC.LftLive Γ η)
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimesH Γ Γh v
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -136,11 +138,12 @@ theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h, _ => h
   | .deadShrBorrow _ _ _, h, _ => h
   | .box w, h, g => Value.AllValidLifetimesH.of_erase (v := w) h g
-  | .adt _ _ _ αs _ vs, h, g => by
+  | .adt _ _ _ αs _ vs _, h, g => by
       cases αs with
-      | none => exact Values.AllValidLifetimesH.of_erase (vs := vs) h g
+      | none => exact ⟨Values.AllValidLifetimesH.of_erase (vs := vs) h.1 g.1, h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, Values.AllValidLifetimesH.of_erase (vs := vs) h.2.2 g.2.2⟩
+          exact ⟨h.1, h.2.1, Values.AllValidLifetimesH.of_erase (vs := vs) h.2.2.1 g.2.2.1,
+            h.2.2.2⟩
   | .bot none _, h, _ => h
   | .fnPtr .., h, _ => h
   | .bot (some w) _, h, g => Value.AllValidLifetimesH.of_erase (v := w) h g
@@ -193,11 +196,11 @@ theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimesH.eraseHidden (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimesH.eraseHidden (vs := vs) h
+      | none => exact ⟨Values.AllValidLifetimesH.eraseHidden (vs := vs) h.1, h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, Values.AllValidLifetimesH.eraseHidden (vs := vs) h.2.2⟩
+          exact ⟨h.1, h.2.1, Values.AllValidLifetimesH.eraseHidden (vs := vs) h.2.2.1, h.2.2.2⟩
   | .bot none _, h => h
   | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimesH.eraseHidden (v := w) h
@@ -292,12 +295,14 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
       ⟨hl _ h.1, bcMono hl h.2.1, liveOptH_mono hl h.2.2.1, bcMono hl h.2.2.2⟩
   | .deadShrBorrow _ _ _, h => ⟨liveOptH_mono hl h.1, bcMono hl h.2.1, bcMono hl h.2.2⟩
   | .box w, h => Value.AllValidLifetimesH.toValid hl (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimesH.toValid hl (vs := vs) h
+      | none =>
+          exact ⟨Values.AllValidLifetimesH.toValid hl (vs := vs) h.1, fun η hη => hl η (h.2 η hη)⟩
       | some lfts =>
           exact ⟨fun α hα => liveOptH_mono hl (h.1 α hα), bcMonoAll hl h.2.1,
-            Values.AllValidLifetimesH.toValid hl (vs := vs) h.2.2⟩
+            Values.AllValidLifetimesH.toValid hl (vs := vs) h.2.2.1,
+            fun η hη => hl η (h.2.2.2 η hη)⟩
   | .bot none _, h => h
   | .fnPtr .., h => ⟨fun τ hτ => bcMono hl (h.1 τ hτ), bcMono hl h.2.1, bcMono hl h.2.2⟩
   | .bot (some w) _, h => Value.AllValidLifetimesH.toValid hl (v := w) h
@@ -351,13 +356,13 @@ theorem toBC_allLiveH {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- A raw-valid value with frozen lifetimes is split-valid with the frozen
     context for visible occurrences. -/
-theorem Value.AllValidLifetimesH.of_frozen {Γ : BC.LftCtx} {v : Value}
+theorem Value.AllValidLifetimesH.of_frozen {Γ : LftCtx} {v : Value}
     (hv : v.AllValidLifetimes Γ) (hf : v.FrozenLifetimes Γ) :
-    v.AllValidLifetimesH Γ.frozenOnly Γ :=
+    v.AllValidLifetimesH Γ.frozenOrHidden Γ :=
   Value.AllValidLifetimesH.of_erase hf hv
 
-theorem Value.AllValidLifetimesH.frozenLifetimes {Γ Γh : BC.LftCtx} {v : Value}
-    (h : v.AllValidLifetimesH Γ.frozenOnly Γh) : v.FrozenLifetimes Γ :=
+theorem Value.AllValidLifetimesH.frozenLifetimes {Γ : LftCtx} {Γh : BC.LftCtx} {v : Value}
+    (h : v.AllValidLifetimesH Γ.frozenOrHidden Γh) : v.FrozenLifetimes Γ :=
   h.eraseHidden
 
 end BorrowCheck.LLBCA

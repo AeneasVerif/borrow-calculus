@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
     once its actual boundary is fixed. A binding relation alone is insufficient
     to identify that boundary. -/
 theorem Env.InitialViews.curFrame_map
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.curFrame.bindings.map (fun p => (p.1, p.2.toBC)) =
@@ -29,7 +29,7 @@ theorem Env.InitialViews.curFrame_map
       exact Prod.ext hr.1.symm hr.2.toBC_eq
 
 theorem Env.InitialViews.toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
@@ -48,7 +48,7 @@ theorem Env.InitialViews.toBC_eq
   exact congrArg BC.Env.mk heq
 
 theorem Env.InitialViews.findVarPos_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
@@ -58,7 +58,7 @@ theorem Env.InitialViews.findVarPos_eq
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 
 theorem Env.InitialViews.place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
@@ -73,13 +73,13 @@ theorem Env.InitialViews.place
 /-- Initial preparation preserves the actual constructor, header, and endpoint
     path of the original match witness; only nested initial views may differ. -/
 theorem Env.InitialViews.place_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs) π ∧
       InitialViewsList D Δ Γ vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert
@@ -88,7 +88,7 @@ theorem Env.InitialViews.place_adt
 /-- The canonical current-view spine, including its dead-FML and unfolded-ADT
     restrictions, survives initial preparation at the identical physical path. -/
 theorem InitialViews.currentViewSpine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : LftCtx}
     {v w out : Value} {Pi : PathElems}
     (h : InitialViews D Δ Γ v w) (hs : CurrentViewSpine Γ_s v Pi out) :
     ∃ out', CurrentViewSpine Γ_s w Pi out' ∧ InitialViews D Δ Γ out out' := by
@@ -137,7 +137,7 @@ theorem InitialViews.currentViewSpine
               obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
               exact ⟨out', ⟨hi', hs'⟩, ho⟩
           | var | deref | loan | cycle | bot | ifThenElse => cases hs
-      | adt T n cons αs τs vs =>
+      | adt T n cons αs τs vs ηs =>
           cases cons with
           | false =>
               cases e with
@@ -162,7 +162,7 @@ theorem InitialViews.currentViewSpine
 /-- An actual initial generator preserves the whole current-frame BC image,
     not merely the converted value at the written physical path. -/
 theorem EnvWrite.initial_toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}

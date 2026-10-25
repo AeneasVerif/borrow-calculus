@@ -168,7 +168,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     simp only [Value.expandFn, Value.toBC, BC.Value.expandFn,
       ih (fun hr => h (.derefBox rfl rfl hr))]
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ih h
     cases cons with
     | true =>
         simp only [Value.expandFn, Value.toBC, BC.Value.expandFn, List.map_map,
@@ -447,7 +447,7 @@ theorem Value.Frozen.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Va
     simp only [Value.expandFn, Value.Frozen] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ih h
     simp only [Value.expandFn, Value.Frozen] at h ⊢
     refine ⟨ih h.1, ?_⟩
     intro hc
@@ -583,14 +583,14 @@ theorem Value.AllValidLifetimes.expandFn {Γ : BC.LftCtx} (s : SymbolId) (b : Bo
     simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
     exact ih h
   case adt =>
-    intro T n cons αs ts vs ih h
+    intro T n cons αs ts vs ηs ih h
     cases αs with
     | none =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        exact ih h
+        exact ⟨ih h.1, h.2⟩
     | some αs =>
         simp only [Value.expandFn, Value.AllValidLifetimes] at h ⊢
-        refine ⟨h.1, ?_, ih h.2.2⟩
+        refine ⟨h.1, ?_, ih h.2.2.1, h.2.2.2⟩
         cases cons with
         | true => simpa only [↓reduceIte] using h.2.1
         | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hτs ts h.2.1

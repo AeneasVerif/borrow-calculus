@@ -11,10 +11,12 @@ namespace BorrowCheck.LLBCA
 /-- Declaration field instantiation commutes with the ordinary operand substitution. -/
 theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
     {T_d : BC.TypeDecl} {n : Nat} {αs : List Lifetime} {τs : List BC.Value}
+    {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
-    (T_d.fieldTypes n (αs.map some) τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n ((αs.map σ.lft).map some) (τs.map (BC.Value.subst σ)) := by
+    (T_d.fieldTypes n (αs.map some) τs γs).map (BC.Value.subst σ) =
+      T_d.fieldTypes n ((αs.map σ.lft).map some) (τs.map (BC.Value.subst σ))
+        (γs.map (Option.map σ.lft)) := by
   rw [Call.fieldTypes_subst hD hd hlen, List.map_map, List.map_map]
   rfl
 
@@ -577,7 +579,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
       · simp only [Value.toBC, BC.Value.subst]
         exact .box rfl rfl hc
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
@@ -590,7 +592,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfoldCl : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).Closed :=
         ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
           values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
-      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC
+      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs ηs).toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) := by
         apply BC.Compat.ofShapeRec hwBC hheader hcl hfoldCl
         cases cons with

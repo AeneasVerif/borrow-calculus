@@ -166,11 +166,11 @@ theorem bcValidStep_iff {Γ : LftCtx} {τ : BC.Value} :
       exact .fnPtr rfl hfresh hC
         (fun i hi => hτs _ (List.mem_map_of_mem (List.getElem_mem hi))) hτ
 
-theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.unfoldStep {Γ : BC.LftCtx} {τ : BC.Value}
     (h : BC.Value.AllValidLifetimes Γ τ) : bcValidStep Γ τ :=
   bcValidStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Value.AllValidLifetimes.ofUnfoldStep {Γ : BC.LftCtx} {τ : BC.Value}
     (h : bcValidStep Γ τ) : BC.Value.AllValidLifetimes Γ τ :=
   bcValidStep_iff.mpr h
 
@@ -185,11 +185,11 @@ theorem bcValidsStep_iff {Γ : LftCtx} {τs : List BC.Value} :
   | nil => simp [BC.Values.AllValidLifetimes, bcValidsStep]
   | cons τ τs => simp [BC.Values.AllValidLifetimes, bcValidsStep]
 
-theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.unfoldStep {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.unfoldStep {Γ : BC.LftCtx}
     {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs) : bcValidsStep Γ τs :=
   bcValidsStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.ofUnfoldStep {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Values.AllValidLifetimes.ofUnfoldStep {Γ : BC.LftCtx}
     {τs : List BC.Value} (h : bcValidsStep Γ τs) : BC.Values.AllValidLifetimes Γ τs :=
   bcValidsStep_iff.mpr h
 
@@ -333,11 +333,11 @@ theorem bcLiveStep_iff {Γ : LftCtx} {τ : BC.Value} :
       exact .fnPtr rfl hfresh hC
         (fun i hi => hτs _ (List.mem_map_of_mem (List.getElem_mem hi))) hτ
 
-theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.unfoldStep {Γ : BC.LftCtx} {τ : BC.Value}
     (h : BC.Value.AllLiveLifetimes Γ τ) : bcLiveStep Γ τ :=
   bcLiveStep_iff.mp h
 
-theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.ofUnfoldStep {Γ : LftCtx} {τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Value.AllLiveLifetimes.ofUnfoldStep {Γ : BC.LftCtx} {τ : BC.Value}
     (h : bcLiveStep Γ τ) : BC.Value.AllLiveLifetimes Γ τ :=
   bcLiveStep_iff.mpr h
 

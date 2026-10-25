@@ -530,18 +530,19 @@ theorem SourceConstructorRefines.pullback_cons
   rcases hbase.cons_source_head hm hsl with hadt | hcons | hreserved
   · obtain ⟨U, as, ts, rfl⟩ := hadt
     obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hicl.1
-    obtain ⟨rfl, Td, hT, hone, rfl, hargs, hfields⟩ :=
+    obtain ⟨rfl, Td, hT, hone, rfl, hex, hargs, hfields⟩ :=
       hbase.folded_cons_components hD hw
     have hlen : as.length = Td.lifetimes.length := by
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := Value.WellFormedL.adt_iff.mp hw.toL
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
     have hforward : SharedSubtype D Δ Γ (.adt U (as.map LftVar.ofOpt) ts)
-        (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
-      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+        (.cons U 0 ts (Td.fieldTypes 0 as ts [])) :=
+      .adtStruct rfl rfl hT hlen hone hex rfl (fun _ _ => .refl rfl) rfl rfl
+        (fun _ _ => .refl rfl)
     obtain ⟨hbackward, htarget, hvalid⟩ :=
       SharedSubtype.constructor_common_refinement_of_subtype (.refl rfl)
-        (Γ := Γ) (c := 0) hD hT (by omega) hw
+        (Γ := Γ) (c := 0) hD hT (by omega) hex hw
     exact finish (.fold hT (by omega)) hforward hbackward (hvalid Γ hli)
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hbase.cons_components hD hw
@@ -572,28 +573,33 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.pending_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet}
     {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α : Option Lifetime} {b : Option Lifetime} {p f promise current future : BC.Value}
     {ts : List BC.Value} {v_c : Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hm : ExtModeLive Γ m)
     (hw : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).WellFormed D Δ Γ Α allow)
     (hl : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).AllValidLifetimes Γ)
     (ha : BC.LftLive Γ a)
-    (hs : SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
+    (hs : SharedSubtypeVT D Δ Γ m (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
       (.resLoan (some a) promise current b future)) :
     ∃ view, view ∈ f :: ts ∧ BC.LftGe Γ (some a₀) (some a) ∧
       BC.LftLe Γ (some b₀) b ∧ BC.Compat D p promise ∧
-      SharedSubtypeVT D Δ Γ v_c current ∧
-      BC.SharedSubtype D Δ.toBC Γ view future := by
-  have hpw := (BC.Value.WellFormed.resLoan_iff.mp (hs.wellFormedWF hD hw)).2.2.1
+      (∃ mc, ExtModeLive Γ mc ∧ SharedSubtypeVT D Δ Γ mc v_c current) ∧
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict view future := by
   cases hs with
-  | resLoan hv hα hβ hp hc hm hs =>
-      cases hv
-      have hn : ¬ BC.LftDead Γ _ := fun hd => (hd.leDead hβ).not_live hl.2.2.1
-      obtain ⟨hα', hβ', hp', hc', hf'⟩ := hs.live_reserved_current hD ha hn
-      exact ⟨_, hm, .trans hα' hα, .trans hβ hβ', hp.trans (hp' hpw),
-        hc.trans hD hw.2.2.2.1 hc', hf'⟩
+  | resLoan hv hα hβ hp hc hmem hs =>
+      -- TODO(exadt-w3): needs the extended counterpart of
+      -- `SharedSubtype.live_reserved_current` (inversion of
+      -- ExtSubtype-Shared-ReservedLoan(-Exists) through ExtSubtype-Trans in a live shared
+      -- mode, at a live observer `a` and a non-dead future lifetime): lifetime bounds,
+      -- compatible promises, the current view (composed with the child view in
+      -- `strict(m)`) and the future view in `shared-strict`.
+      sorry
+  | resLoanExists hv hρ hα hβ hp hc hmem hs =>
+      -- TODO(exadt-w3): as for SharedSubtype-ReservedLoan (extended
+      -- `live_reserved_current`), the child view being in `cross(Γ, m, α')`.
+      sorry
   | resLoanDeadRight ht hd hp hc hi =>
       injection ht with h₁
       rw [BC.LftVar.some_free_eq_monadLift] at h₁
@@ -602,15 +608,18 @@ theorem SharedSubtypeVT.pending_current
   | resBorrowRight ht => cases ht
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
-  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
-  | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
-  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
-  | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
-  | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | lit hv | var hv | tuple hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv
+  | deadShrBorrow hv
+  | mutLoan hv | mutLoanExists hv | virtualMutLoan hv | virtualMutLoanExists hv | cyclicMutLoan hv
+  | fakeMutLoan hv | fakeMutLoanExists hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv
+  | shrLoan hv
+  | box hv | botBot hv | botEnter hv | adt hv | adtView hv | cons hv | bot hv
+  | shrLoanLeft hv | resBorrow hv | resBorrowExists hv | cyclicResLoan hv
+  | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | mutLoanRight ht | shrLoanRight ht => cases ht
+  | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht => cases ht
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared
@@ -618,25 +627,22 @@ theorem SharedSubtypeVT.pending_current
     is a common all-valid lower bound of both views, so the BC pullback
     applies to it. -/
 theorem SharedSubtypeVT.source_constructor_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hr : EnvRead Ω pre v) (hli : initial.AllValidLifetimes Γ)
+    (hr : EnvRead Ω pre v) (hm : ExtModeLive Γ m) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.SourceConstructorRefines D Γ base target)
-    (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
+    (hold : SharedSubtypeVT D Δ Γ m v initial) (hnew : SharedSubtypeVT D Δ Γ m v target) :
     ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
-      SharedSubtypeVT D Δ Γ v ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ target := by
-  have hD := hwf.declsWf
-  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  have hσ := v.sharedCore_shared D Δ Γ hvw
-  have hicl : initial.Closed :=
-    ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
-  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD (hold.wellFormedWF hD hvw) hicl hli hlb hbc
-    (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherent hacyc hr hσ)
-    ((hvw.weak hD).sharedCore_wf hD) hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
-  exact ⟨ζ, hc, hσ.trans hD hvw hs, ht⟩
+      SharedSubtypeVT D Δ Γ m v ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ target := by
+  -- TODO(exadt-w3): the shared core of the value bounds its views only by EXTENDED
+  -- subtyping in a pinned context (`SharedSubtypeVT.toSharedCore`), while
+  -- `BC.SourceConstructorRefines.pullback` is stated for PLAIN shared subtyping; needs
+  -- the extended source-constructor pullback (as `BC.ExtSubtype.constructor_pullback`,
+  -- ConstructorPullback) in the pinned context of the shared core.
+  sorry
 
 end BorrowCheck.LLBCA
 

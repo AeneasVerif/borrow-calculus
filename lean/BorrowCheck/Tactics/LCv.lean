@@ -113,6 +113,20 @@ private def lcvUnfoldArg (ty : Expr) : MetaM (Option (Expr × Expr)) := do
   let pf ← mkCongrArg ty.appFn! (← r.getProof)
   return some (ty', pf)
 
+/-- Discharge the leading `D.WellFormed` premises (possibly `autoParam`s) of a proof
+    from the local context. -/
+private partial def lcvDischargeDeclWf (e : Expr) : MetaM Expr := do
+  let ty ← whnfR (← inferType e)
+  if ty.isForall && !ty.bindingBody!.hasLooseBVars then
+    let dom := ty.bindingDomain!
+    let dom := if dom.isAppOfArity ``autoParam 2 then dom.appFn!.appArg! else dom
+    if dom.isAppOf `BorrowCheck.BC.DeclCtx.WellFormed then
+      for ldecl in ← getLCtx do
+        if ldecl.isImplementationDetail then continue
+        if ← withReducible (isDefEq ldecl.type dom) then
+          return ← lcvDischargeDeclWf (mkApp e ldecl.toExpr)
+  return e
+
 /-- Split a proof of a closedness fact into its atomic conjuncts. -/
 private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Expr)) :
     MetaM (Array (Expr × Expr)) := do
@@ -131,7 +145,9 @@ private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Ex
       for pr in projs do
         if (← getEnv).contains pr then
           match ← observing? (mkAppM pr #[e]) with
-          | some e' => accB ← lcvAtoms (fuel - 1) e' (← inferType e') accB
+          | some e' =>
+              let e' ← lcvDischargeDeclWf e'
+              accB ← lcvAtoms (fuel - 1) e' (← inferType e') accB
           | none => pure ()
   let acc := accB
   -- a well-formed BC value is closed

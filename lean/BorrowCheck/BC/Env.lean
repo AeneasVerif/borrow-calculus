@@ -129,7 +129,10 @@ def Value.IsLitType : Value → Prop
   | .lit (.val _) => True
   | _ => False
 
-/-- Lifetimes occurring in a BC type, ignoring bottom and constructor layout annotations. -/
+/-- `lifetimes_nl(τ)`: the free lifetimes occurring in a BC type (including those of
+    the constraints of function pointers), ignoring bottom and constructor layout
+    annotations (`doc/BC/07-extended-subtyping.typ`). -/
+@[typst "plftsnl" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ => ∅
@@ -573,6 +576,12 @@ structure Env where
 @[typst "symbof" [true] false]
 def Env.symbols (Ω : Env) : Finset SymbolId :=
   Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.symbols) ∅
+
+/-- `lifetimes(Ω)`: `lifetimes(τ)` (`Value.allLifetimes`) lifted pointwise to
+    environments (`doc/BC/14-statements.typ`). -/
+@[typst "plfts" [true] false]
+def Env.allLifetimes (Ω : Env) : Finset Lifetime :=
+  Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.allLifetimes) ∅
 
 @[typst "tsubst" [true, true] false]
 def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=

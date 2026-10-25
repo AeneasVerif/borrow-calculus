@@ -23,7 +23,8 @@ private theorem Env.resolveReserved_identity_weak
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  have hlinks := identity_links D Δ Γ Ω.loanSet current
+  have hD := hs.declsWf
+  have hlinks := identity_links D Δ (LftCtx.ofBC Γ) Ω.loanSet current
   have hlwf := hs.read hl
   have hbw := hs.read hb
   have hlatest := weak_latestFuture hbw.2.2.2.2.1.toL (fun _x _hx => ⟨(hbw.2.2.2.2.2 _x _hx).1.toL, (hbw.2.2.2.2.2 _x _hx).2⟩)
@@ -120,8 +121,9 @@ private theorem Env.resolveReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   cases h with
   | resBorrowKeep hr hd hl hw =>
       rename_i π res_b ℓ α₀ α β₀ β p f₀ f ts
@@ -269,7 +271,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enlargeCyclicSets he => exact hs.enlargeCyclicSets he
 
 theorem ReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   induction h with
   | refl => exact hs

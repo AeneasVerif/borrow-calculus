@@ -152,8 +152,8 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
       intros; rename_i hv hd hlenτ hn hlenυ _ ih _ hΓ
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih _ hΓ
-      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hone hex hτf _ ih _ hΓ
+      exact .struct hv hd hlenα hlenτ hone hex hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fFnPtr => intros; rename_i hv _ _; exact .fnPtr hv
   case fnPtr => intros; trivial
@@ -346,12 +346,12 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hargs hn hex hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
+      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ _ ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hargs hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -495,8 +495,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i hv hd hlenτ hn hlenυ _ ih hins
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk hins)
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hins
-      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk hins)
+      intros; rename_i hv hd hlenα hlenτ hone hex hτf _ ih hins
+      exact .struct hv hd hlenα hlenτ hone hex hτf (fun k hk => ih k hk hins)
   case fBot => intros; rename_i hv _; exact .bot hv
   case fFnPtr => intros; rename_i hv _; exact .fnPtr hv
   case fnPtr => intros; trivial
@@ -1224,12 +1224,12 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case consAdt =>
       intros
-      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case adtStruct =>
       intros
-      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fnPtr =>

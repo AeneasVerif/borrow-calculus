@@ -139,6 +139,12 @@ theorem directReorg_renameSymbols
       exact .endLifetimes hg
         (he.substSymbolsRec hD (fun p hp => (hw p hp).toL) (fun p hp => (hw p hp).1) ρ)
         (hf.substSymbols ρ) hΓ
+  | subtypeExists =>
+      -- TODO(exadt-w3): BC Reorg-Subtype-Exists under a symbol renaming: the extended
+      -- environment subtyping (`ExtEnvSubtype` in `⟨Γ ∪ C, Α ∪ Β, ∅⟩`) renamed by `ρ`
+      -- (the extended counterpart of `envSubtype_renameSymbols`), and the freshness of `Β`
+      -- for the renamed environment (renaming symbols keeps the lifetimes).
+      sorry
 
 theorem reorg_renameSymbols
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -290,7 +296,7 @@ theorem callee_directReorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -341,8 +347,8 @@ theorem callee_directReorg
         exact hnew (hθ he ▸ ht)
       refine .freshSymbolic (p := p) (π := π) (τ_lit := l)
         (env_subst_avoids (havoid s) hnewθ) ?_ ?_ rfl
-      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa] using
-          envAccess_subst_lift hm (ha.substSymbols θ)
+      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa,
+          LftCtx.ofBC_toLftCtx] using envAccess_subst_lift hm (ha.substSymbols θ)
       · simpa only [BC.Value.substSymbols, BC.Value.subst] using
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
@@ -356,8 +362,8 @@ theorem callee_directReorg
         (compat_subst_of_closed hD hcl hw'θ.arityOk hcθ.symm).symm
         (callee_allValid_subst hσty hfallback hcl hl hl'θ)
         (value_subst_wellFormed hD σ htypes hw'θ) ?_ rfl
-      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa] using
-          envAccess_subst_lift hm (hg.substSymbols θ)
+      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa,
+          LftCtx.ofBC_toLftCtx] using envAccess_subst_lift hm (hg.substSymbols θ)
       · simpa only [BC.Value.substSymbols, BC.Value.subst] using
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
@@ -371,8 +377,8 @@ theorem callee_directReorg
         (compat_subst_of_closed hD hcl hw'θ.arityOk hcθ.symm).symm
         (callee_allValid_subst hσty hfallback hcl hl hl'θ)
         (value_subst_wellFormed hD σ htypes hw'θ) ?_ rfl
-      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa] using
-          envAccess_subst_lift hm (hg.substSymbols θ)
+      · simpa only [BC.Value.substSymbols, BC.Value.subst, substCapa,
+          LftCtx.ofBC_toLftCtx] using envAccess_subst_lift hm (hg.substSymbols θ)
       · simpa only [BC.Value.substSymbols, BC.Value.subst] using
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | subtype hΓ hs hv =>
@@ -391,7 +397,7 @@ theorem callee_directReorg
         (fun α ha => Ξ.frozenLive (hsig α ha)) hn
   | addConstraint ha hb hΓ hΩ =>
       subst Ξ'; subst Ω'
-      exact callee_reorg_addConstraint ha hb
+      exact callee_reorg_addConstraint (Γ := .ofBC Γ) ha hb
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       subst Ξ'; subst Ω'
       rw [env_substSymbols_substLifetimes]
@@ -406,6 +412,13 @@ theorem callee_directReorg
         hcl _ hZ hwθ hg
         (he.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL) (fun p hp => (hwΩ p hp).1) θ)
         (hfinish.substSymbols θ)
+  | subtypeExists =>
+      -- TODO(exadt-w3): BC Reorg-Subtype-Exists transported into the callee context (as
+      -- `callee_reorg_subtype` for Reorg-Subtype): the extended environment subtyping in
+      -- `⟨Ξ ∪ C, Α ∪ Β, ∅⟩` instantiated by `σ` into `liftContext Γ (Ξ ∪ C) σ`, with `σ(Α)`,
+      -- `σ(Β)` fresh for the caller (off-signature lifetimes, `SubstFresh`), and the result
+      -- context `liftContext Γ Γ'' σ`.
+      sorry
 /-- Compatibility name for prepared direct checking transport. -/
 alias callee_directReorg_checking := callee_directReorg
 
@@ -419,7 +432,7 @@ theorem callee_reorg_preserving_source
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -465,7 +478,7 @@ theorem callee_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
@@ -496,7 +509,7 @@ theorem callee_prepared_reorg
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)

@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 /-- Compatibility follows from preserved shapes and the two genuine local
     well-formedness facts, not from an assumed ordinary subtype. -/
 theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CurrentViews D Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -24,12 +24,12 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
+    (h : SharedSubtypeVT D Δ Γ m v σ) : SharedSubtypeVT D Δ Γ m w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
@@ -43,6 +43,58 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .resBorrow rfl ha hb hm hf hs
+  | resLoanExists hv hmE ha hb hp hc hmem hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resLoanExists rfl hmE ha hb hp hc hmem hs
+  | resBorrowExists hv hmE ha hb hmem hp hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resBorrowExists rfl hmE ha hb hmem hp hs
+  | cyclicResLoanExists hv hmE hb hmem hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResLoanExists rfl hmE hb hmem hs
+  | cyclicResBorrowExists hv ht hmE hb hmem hp hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResBorrowExists rfl ht hmE hb hmem hp hs
+  | mutBorrowExists hv hσ hmE hγ hβ hp hc hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .mutBorrowExists rfl hσ hmE hγ hβ hp (ih hr hsrc.2.2.2.1 hw.2.2.2.1) hs
+  | cyclicMutBorrowExists hv hσ hmE hge hp hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicMutBorrowExists rfl hσ hmE hge hp hc
+  | deadMutBorrowExists hv hσ hmE hge hp hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadMutBorrowExists rfl hσ hmE hge hp hc
+  | mutLoanExists hv hmE hge hmem hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .mutLoanExists rfl hmE hge hmem hs
+  | virtualMutLoanExists hv hmE hge hmem hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .virtualMutLoanExists rfl hmE hge hmem hs
+  | fakeMutLoanExists hv hσ hmE hle hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .fakeMutLoanExists rfl hσ hmE hle (ih hr hsrc hw)
+  | adtView hv hσ hmE hT hlenα hlenτ hc hn hf hlen hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨ws, rfl, hr⟩ := hrel.adt
+      have hlen' := hr.forall₂.length_eq
+      refine .adtView rfl hσ hmE hT hlenα hlenτ hc hn hf (hlen'.symm.trans hlen) ?_
+      intro i hi hi'
+      have hri := hr.forall₂.get (by omega) hi
+      exact ih i (by omega) hi' hri
+        (Values.WellFormed.get hsrc.2.1 i (by omega))
+        (Values.WellFormed.get hw.2.1 i hi)
+  | mutLoanRightExists hσ hmE hs hb ih =>
+      exact .mutLoanRightExists hσ hmE (ih hrel hsrc hw) hb
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -148,11 +200,11 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hn hη hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri

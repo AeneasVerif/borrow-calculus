@@ -146,11 +146,12 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
         exact hs.crlCrbCompat hl' hb'
 
-theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : LLBC.SimInv D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
     LLBC.SimInv D Δ Γ (Ω'.pushAnon old) := by
+  have hD := hs.1.declsWf
   constructor
   · obtain ⟨Ωhole, herase⟩ := hp.read_at_output.write_exists (new := .bot none old.toBC)
     have hrHeld : EnvRead (Env.consAnon v Ω) ⟨π.pos + 1, π.projs⟩ old :=

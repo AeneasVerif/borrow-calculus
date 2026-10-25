@@ -134,7 +134,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- One step of the local index, read through the child. -/
-private theorem Value.alphaAt_cons_child {Γ : BC.LftCtx} {A : BC.LftSet} {v c : Value}
+private theorem Value.alphaAt_cons_child {Γ : LftCtx} {A : BC.LftSet} {v c : Value}
     {e : PathElem} {P : PathElems} (hc : v.childAt e = some c) :
     Value.alphaAt Γ A v (e :: P) = Value.alphaAt Γ (Value.alphaAt Γ A v [e]) c P := by
   have hr : Read v [e] c := Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
@@ -163,7 +163,7 @@ theorem Read.cyclicSnapshot_visible {v r : Value} {P : PathElems}
       exact Read.cons_iff.mpr ⟨_, hchild, ih hi _ hm⟩
 
 /-- `Env.alphaAt_append` for an unfolded path append. -/
-theorem Env.alphaAt_append' {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+theorem Env.alphaAt_append' {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
     {Q : PathElems} (hread : EnvRead Ω π v) :
     Ω.alphaAt Γ ⟨π.pos, π.projs ++ Q⟩ = Value.alphaAt Γ (Ω.alphaAt Γ π) v Q :=
   Env.alphaAt_append hread
@@ -227,7 +227,7 @@ theorem EnvRead.cyclicSnapshot_cml
         (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))).WellFormed
           bases.decls Δ →
         (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs)).WellFormed
-          bases.decls Δ ∧ ∀ (Γ' : BC.LftCtx) (G : BC.LftSet),
+          bases.decls Δ ∧ ∀ (Γ' : LftCtx) (G : BC.LftSet),
         BC.Subtype bases.decls Δ Γ' G
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ) ++ xs))
           (latestFuture (bases ℓ) (List.replicate τs.length (bases.lview ℓ))) := by

@@ -28,6 +28,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts)) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   have hwold := hs.read hr
   have hlatest := weak_latestFuture hwold.2.2.2.2.1.toL (fun _x _hx => ⟨(hwold.2.2.2.2.2 _x _hx).1.toL, (hwold.2.2.2.2.2 _x _hx).2⟩)
   have hwnew : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WeakWellFormed D Δ :=
@@ -215,18 +216,19 @@ theorem EnvWrite.unwrap_reservedLoan_weak
     (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
 
 theorem Env.reservedReturn_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b β' : Option Lifetime} {f b₀ b p : BC.Value} {ts ps : List BC.Value}
     {current cut vp vf : Value} {Α_c Α_p Α : BC.LftSet}
-    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hs : Ω.WeakWellFormed D Δ Γ₀)
     (hl : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current))
     (hb : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b b₀ b p ps))
     (hcut : Write current P (.deadMutBorrow none b₀ b p (latestFuture p ps)) cut)
     (hsp : subtypedValSequence D Δ Γ Α_p Ω.loanSet cut (p :: ps) vp)
     (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet vp (f :: ts) vf)
     (hw : EnvWrite Ω π (if vis then .fakeMutLoan β' vf else vf) Ω') :
-    Ω'.WeakWellFormed D Δ Γ := by
+    Ω'.WeakWellFormed D Δ Γ₀ := by
+  have hD := hs.declsWf
   obtain ⟨Ωcut, hrootCut⟩ := hl.write_exists (new := .cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut)
   have hwhole : Write (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current) (.loan :: P)
       (.deadMutBorrow none b₀ b p (latestFuture p ps)) (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut) :=
@@ -261,11 +263,12 @@ theorem Env.reservedReturn_weak
   have hholeCover := (herase.loanSet_subset_of_nil (by simp [Value.loans])).trans hbareCover
   have hsP := hsp.held_weak hholeCover hsHeld
   have hsF := hsf.held_weak hholeCover hsP
-  have hsFinal : (Env.consAnon (if vis then .fakeMutLoan β' vf else vf) Ωhole).WeakWellFormed D Δ Γ := by
+  have hsFinal :
+      (Env.consAnon (if vis then .fakeMutLoan β' vf else vf) Ωhole).WeakWellFormed D Δ Γ₀ := by
     cases vis with
     | false => exact hsF
     | true =>
-        exact hsF.subtype_root (i := 0) (Α := ∅) rfl
+        exact hsF.subtype_root (Γ := Γ) (i := 0) (Α := ∅) rfl
           (.fakeMutLoanRight rfl rfl (.refl rfl)) (Finset.Subset.refl _)
   have hwFinal := hbare.replace (hrootCut.replace hw)
   have hcFinal : BC.Compat D (if vis then Value.fakeMutLoan β' vf else vf).toBC cut.toBC := by

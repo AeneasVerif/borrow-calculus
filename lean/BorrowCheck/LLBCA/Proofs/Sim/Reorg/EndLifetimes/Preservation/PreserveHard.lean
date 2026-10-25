@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 namespace BorrowCheck.LLBCA
 
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -25,10 +25,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
        the index `Α` at which forgettability is asked are reconciled, which is
        what lets it move the replacement's well-formedness across with
        `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
-    (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
+    (hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside new)
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α inside old →
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α inside new)
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
@@ -42,8 +42,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       (∀ e c, old.childAt e = some c → c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
     (hnewFrozen :
-      old.Frozen (Γ.killSet Alpha) →
-      new.Frozen (Γ.killSet Alpha))
+      old.FrozenValue (Γ.killSet Alpha) →
+      new.FrozenValue (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)

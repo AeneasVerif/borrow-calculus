@@ -69,7 +69,7 @@ theorem callee_subtype_namespace
     (hlen : τs.length = f_d.typeVars.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hwargs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hlargs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)

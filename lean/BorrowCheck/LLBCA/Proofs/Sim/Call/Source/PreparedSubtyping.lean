@@ -275,7 +275,7 @@ theorem callee_prepared_envSubtype
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →

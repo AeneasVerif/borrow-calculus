@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.BC.Proofs.SharedTransitivity
+public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicFutureObservations
 
 @[expose] public section
@@ -16,8 +17,9 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (ηs : List Lifetime) :
+    (Value.adt T n cons αs τs vs ηs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false =>
       cases αs with
@@ -66,7 +68,7 @@ private theorem latest_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 mutual
 /-- Cyclic representation preserves shape, not arbitrary local BC conversion. -/
-theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ_s v w) :
     w.toBC.shape = v.toBC.shape := by
   unfold CyclicRepr at h
@@ -154,7 +156,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_25 => cases h
 termination_by sizeOf v
 
-theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
     {vs ws : List Value} (h : CyclicReprList D Δ Γ_s vs ws) :
     ws.map (fun v => v.toBC.shape) = vs.map (fun v => v.toBC.shape) := by
   cases vs with
@@ -171,7 +173,7 @@ termination_by sizeOf vs
 end
 
 theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γwf : LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -187,66 +189,110 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     is transported explicitly to the typing context, including killed contexts.
     The two actual local WF facts supply compatibility and new-base typing. -/
 theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s : LftCtx} {Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode}
+    {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ_s Γ)
     (hrel : CyclicRepr D Δ Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
+    (hm : m.IsShared)
+    (h : SharedSubtypeVT D Δ Γ m v σ) : SharedSubtypeVT D Δ Γ m w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
-      exact .resLoanDeadRight ht hd hp hf (ih hΓ hrel hsrc hw)
+      exact .resLoanDeadRight ht hd hp hf (ih hΓ hrel hsrc hw hm)
   | resBorrowRight ht hi ih =>
-      exact .resBorrowRight ht (ih hΓ hrel hsrc hw)
-  | resLoan hv ha hb hp hc hm hs ih =>
+      exact .resBorrowRight ht (ih hΓ hrel hsrc hw hm)
+  | resLoan hv ha hb hp hc hmem hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
-      exact .resLoan rfl ha hb hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1) (ViewExt.mem hx hm) hs
-  | resBorrow hv ha hb hm hf hs =>
+      exact .resLoan rfl ha hb hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 hm.strict_isShared)
+        (ViewExt.mem hx hmem) hs
+  | resLoanExists hv hmE ha hb hp hc hmem hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
+      exact .resLoanExists rfl hmE ha hb hp
+        (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 (hm.cross_isShared _ _))
+        (ViewExt.mem hx hmem) hs
+  | resBorrow hv ha hb hmem hf hs =>
       rw [hv] at hrel
       obtain ⟨ts', rfl, σs, hviews, hx⟩ := hrel.invert
-      rcases List.mem_cons.mp hm with rfl | hm
+      rcases List.mem_cons.mp hmem with rfl | hmem
       · exact .resBorrow rfl ha hb List.mem_cons_self hf hs
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         refine .resBorrow rfl ha hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule ?_ hs)
+          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm ?_) hs)
         refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl)
         exact (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha
-  | cyclicResLoan hv hb hm hs =>
+  | resBorrowExists hv hmE ha hb hmem hp hs =>
+      rw [hv] at hrel
+      obtain ⟨ts', rfl, σs, hviews, hx⟩ := hrel.invert
+      rcases List.mem_cons.mp hmem with rfl | hmem
+      · exact .resBorrowExists rfl hmE ha hb List.mem_cons_self hp hs
+      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
+        refine .resBorrowExists rfl hmE ha hb
+          (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hp
+          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm ?_) hs)
+        refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl)
+        exact (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha
+  | cyclicResLoan hv hb hmem hs =>
       rw [hv] at hrel
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
-      exact .cyclicResLoan rfl hb (ViewExt.mem hx hm) hs
-  | cyclicResBorrow hv ht hb hm hf hc =>
+      exact .cyclicResLoan rfl hb (ViewExt.mem hx hmem) hs
+  | cyclicResLoanExists hv hmE hb hmem hs =>
+      rw [hv] at hrel
+      obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
+      exact .cyclicResLoanExists rfl hmE hb (ViewExt.mem hx hmem) hs
+  | cyclicResBorrow hv ht hb hmem hf hc =>
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
       have hp := (hbase.toSharedRec).mono hΓ
-      rcases List.mem_cons.mp hm with he | hm
+      have hst := hm.strict_isShared
+      rcases List.mem_cons.mp hmem with he | hmem
       · subst he
-        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf
+          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hst hp) hc)
+      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrow rfl ht hb
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)) hc)
+          (BC.ExtSubtype.trans_ext
+            (BC.SharedSubtype.toExt hst (BC.SharedSubtype.mono hΓ (hviews.get hi' hi))) hc)
+  | cyclicResBorrowExists hv ht hmE hb hmem hp hs =>
+      rw [hv] at hrel hsrc
+      obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
+      rcases List.mem_cons.mp hmem with he | hmem
+      · subst he
+        exact .cyclicResBorrowExists rfl ht hmE hb List.mem_cons_self hp
+          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm
+            (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
+              ((hbase.toSharedRec).mono hΓ).of_empty_alpha)) hs)
+      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
+        exact .cyclicResBorrowExists rfl ht hmE hb
+          (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hp
+          (BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm
+            (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl)
+              (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)).of_empty_alpha)) hs)
   | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert
-      exact .activatedResLoan rfl ht hd hp hc (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+      exact .activatedResLoan rfl ht hd hp hc (ih hΓ hr hsrc.2.2.1 hw.2.2.1 hm)
   | activatedResBorrow hv ht hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
-      exact .activatedResBorrow rfl ht (ih hΓ hr hsrc.2.1 hw.2.1)
+      exact .activatedResBorrow rfl ht (ih hΓ hr hsrc.2.1 hw.2.1 hm)
   | activatedResLoanSkip hv hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert
-      exact .activatedResLoanSkip rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+      exact .activatedResLoanSkip rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1 hm)
   | activatedResBorrowSkip hv hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
-      exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1)
+      exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1 hm)
   | lit hv hσ hs =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -267,62 +313,88 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hΓ hri
-        (Values.WellFormed.get hsrc i (by omega)) (Values.WellFormed.get hw i hi)
+        (Values.WellFormed.get hsrc i (by omega)) (Values.WellFormed.get hw i hi) hm
   | mutBorrow hv hσ hge hp hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .mutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1)
+      exact .mutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 hm.strict_isShared)
+  | mutBorrowExists hv hσ hmE hγ hβ hp hc hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .mutBorrowExists rfl hσ hmE hγ hβ hp
+        (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1 (hm.cross_isShared _ _)) hs
   | cyclicMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .cyclicMutBorrow rfl hσ hge hp hc
+  | cyclicMutBorrowExists hv hσ hmE hge hp hc =>
+      rw [hv] at hrel
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .cyclicMutBorrowExists rfl hσ hmE hge hp hc
   | deadMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
-      obtain ⟨opt, rfl, hr⟩ := hrel.invert
+      rw [hrel.invert]
       exact .deadMutBorrow rfl hσ hge hp hc
+  | deadMutBorrowExists hv hσ hmE hge hp hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadMutBorrowExists rfl hσ hmE hge hp hc
   | shrBorrow hv hσ hge hs =>
       rw [hv] at hrel
       obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert
       exact .shrBorrow rfl hσ hge hs
   | deadShrBorrow hv hσ hge hs =>
       rw [hv] at hrel
-      obtain ⟨opt, rfl, hr⟩ := hrel.invert
+      rw [hrel.invert]
       exact .deadShrBorrow rfl hσ hge hs
   | mutLoan hv hge hmem hs =>
       rw [hv] at hrel
       obtain ⟨τs', rfl, hx⟩ := hrel.invert
       exact .mutLoan rfl hge (ViewExt.mem hx hmem) hs
+  | mutLoanExists hv hmE hge hmem hs =>
+      rw [hv] at hrel
+      obtain ⟨τs', rfl, hx⟩ := hrel.invert
+      exact .mutLoanExists rfl hmE hge (ViewExt.mem hx hmem) hs
   | virtualMutLoan hv hge hmem hs =>
       rw [hv] at hrel
       obtain ⟨c, τs', rfl, hx, hr⟩ := hrel.invert
       exact .virtualMutLoan rfl hge (ViewExt.mem hx hmem) hs
-  | @cyclicMutLoan Γ v τ vis ℓ Α_c α β τ_f τ_view τs hv hmem hs =>
+  | virtualMutLoanExists hv hmE hge hmem hs =>
+      rw [hv] at hrel
+      obtain ⟨c, τs', rfl, hx, hr⟩ := hrel.invert
+      exact .virtualMutLoanExists rfl hmE hge (ViewExt.mem hx hmem) hs
+  | @cyclicMutLoan Γ m v τ vis ℓ Α_c α β τ_f τ_view τs hv hmem hs =>
       rw [hv] at hrel
       obtain ⟨σ_f, σs, rfl, hbase, σs₀, hseq, xs, rfl, -⟩ := hrel.invert
       have hseq' : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs₀ τs := by
         exact hseq.imp (fun _ _ h => BC.SharedSubtype.mono hΓ h)
-      exact cyclic_future_observation (τs' := σs₀) (xs := xs)
+      exact cyclic_future_observation (τs' := σs₀) (xs := xs) hm
         (BC.SharedSubtype.mono hΓ hbase) hseq' hmem hs
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .fakeMutLoan rfl hσ hle (ih hΓ hr hsrc hw)
+      exact .fakeMutLoan rfl hσ hle (ih hΓ hr hsrc hw hm.strict_isShared)
+  | fakeMutLoanExists hv hσ hmE hle hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .fakeMutLoanExists rfl hσ hmE hle
+        (ih hΓ hr hsrc hw BC.ExtSubtypeMode.isShared_sharedStrict)
   | virtualMutLoanSkip hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, τs', rfl, -, hr⟩ := hrel.invert
-      exact .virtualMutLoanSkip rfl (ih hΓ hr hsrc.1 hw.1)
+      exact .virtualMutLoanSkip rfl (ih hΓ hr hsrc.1 hw.1 hm)
   | fakeMutLoanSkip hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .fakeMutLoanSkip rfl (ih hΓ hr hsrc hw)
+      exact .fakeMutLoanSkip rfl (ih hΓ hr hsrc hw hm)
   | shrLoan hv hσ hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨vis', c, rfl, -, hr⟩ := hrel.invert
-      exact .shrLoan rfl hσ (ih hΓ hr hsrc.2 hw.2)
+      exact .shrLoan rfl hσ (ih hΓ hr hsrc.2 hw.2 hm)
   | box hv hσ hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .box rfl hσ (ih hΓ hr hsrc hw)
+      exact .box rfl hσ (ih hΓ hr hsrc hw hm)
   | botBot hv hσ hc =>
       rw [hv] at hrel
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
@@ -331,17 +403,27 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
-      exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+      exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1 hm)
+  | adt hv hσ hT hlenα hlenτ hc hn hη hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hw.2.1 i hi) hm
+  | adtView hv hσ hmE hT hlenα hlenτ hc hn hf hlen hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
+      have hlen' := hr.forall₂.length_eq
+      refine .adtView rfl hσ hmE hT hlenα hlenτ hc hn hf (hlen'.symm.trans hlen) ?_
+      intro i hi hi'
+      have hri := hr.forall₂.get (by omega) hi
+      exact ih i (by omega) hi' hΓ hri
+        (Values.WellFormed.get hsrc.2.1 i (by omega))
+        (Values.WellFormed.get hw.2.1 i hi) hm
   | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
@@ -351,15 +433,19 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hΓ hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hw.2.1 i hi) hm
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨vis', c, rfl, -, hr⟩ := hrel.invert
-      exact .shrLoanLeft rfl (ih hΓ hr hsrc.2 hw.2)
-  | mutLoanRight hσ hs ih =>
-      exact .mutLoanRight hσ (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hrel hsrc hw)
-  | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw)
+      exact .shrLoanLeft rfl (ih hΓ hr hsrc.2 hw.2 hm)
+  | @mutLoanRight Γ m v σ α τ hσ hs ih =>
+      exact .mutLoanRight hσ (ih (LftCtx.kill_toLftCtx Γ α ▸
+        hΓ.trans (BC.Ctx.Le.kill_self _ _)) hrel hsrc hw
+        BC.ExtSubtypeMode.isShared_sharedStrict)
+  | mutLoanRightExists hσ hmE hs hb ih =>
+      exact .mutLoanRightExists hσ hmE (ih hΓ hrel hsrc hw hm) hb
+  | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw hm)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -371,11 +457,11 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | ifThenElseTrue hv ht hs hi ih =>
       rw [hv] at hrel hsrc
       obtain ⟨d, τ', rfl, -, hr⟩ := hrel.invert
-      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) hi
+      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1 hm) hi
   | ifThenElseFalse hv ht hi hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨d, τ', rfl, -, hr⟩ := hrel.invert
-      exact .ifThenElseFalse rfl ht hi (ih hΓ hr hsrc.1 hw.1)
+      exact .ifThenElseFalse rfl ht hi (ih hΓ hr hsrc.1 hw.1 hm)
 
 end BorrowCheck.LLBCA
 

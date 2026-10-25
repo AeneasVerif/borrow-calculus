@@ -232,6 +232,12 @@ theorem DirectReorg.layoutEquivalent
   | subtype hΓ hs hv =>
       exact ⟨Ω', .subtype hΓ (hr.subtype_leftV hD hwa hw hs) hv,
         .refl Ω'⟩
+  | subtypeExists =>
+      -- TODO(exadt-w3): BC Reorg-Subtype-Exists along a layout equivalence of the source
+      -- environment (as Reorg-Subtype with `subtype_leftV`): the extended environment
+      -- subtyping counterpart of `LayoutEquivalent.subtype_leftV`, and the freshness of `Β`
+      -- for `Ω_a` (layout-equivalent environments need not have the same lifetimes).
+      sorry
   | equiv hle hge hΩ =>
       subst Ω'
       exact ⟨Ω_a, .equiv hle hge rfl, hr⟩

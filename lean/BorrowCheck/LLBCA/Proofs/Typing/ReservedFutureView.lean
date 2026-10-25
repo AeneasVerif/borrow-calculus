@@ -242,10 +242,10 @@ theorem activationFuture_live (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ
   | none => exact h₀
   | some β => exact h
 
-theorem Value.activationMutLoan_wellFormed
+theorem Value.activationMutLoan_wellFormed {Γ : LftCtx}
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
-    (hs : subtypeSequence D Δ Γ Α τ_f τs)
+    (hs : subtypeSequence D Δ (.ext Γ) Α τ_f τs)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ Α allowDead := by
@@ -253,12 +253,12 @@ theorem Value.activationMutLoan_wellFormed
   rw [reservedFutureView_wellFormed]
   exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis, hs, hf, hts⟩
 
-theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
+theorem Value.activationCyclicResLoan_wellFormed {Γ : LftCtx} {v_c : Value}
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
-    (hs : subtypeSequence D Δ Γ Α τ_f τs)
+    (hs : subtypeSequence D Δ (.ext Γ) Α τ_f τs)
     (hc : v_c.WellFormed D Δ Γ Α_c true)
-    (hforget : Forgettable D Δ Γ ∅ true v_c)
+    (hforget : Forgettable₀ D Δ (.ext Γ) ∅ true v_c)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
@@ -286,9 +286,9 @@ theorem Value.activationCyclicResLoan_allValid {v_c : Value}
   rw [reservedFutureView_allValid]
   exact ⟨h₀, activationFuture_live h₀ h, hA, hc, hf, hts⟩
 
-theorem SharedSubtypeVT.reservedFutureView {v : Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) :
-    SharedSubtypeVT D Δ Γ (v.reservedFutureView vis β) τ := by
+theorem SharedSubtypeVT.reservedFutureView {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    SharedSubtypeVT D Δ Γ m (v.reservedFutureView vis β) τ := by
   unfold Value.reservedFutureView
   split
   · exact .fakeMutLoanSkip rfl h
@@ -302,19 +302,20 @@ theorem Value.activationMutLoan_noHard
   · exact ⟨h₀, activationFuture_live h₀ h⟩
   · exact ⟨h₀, activationFuture_live h₀ h⟩
 
-theorem SharedSubtypeVT.activationMutLoan
+theorem SharedSubtypeVT.activationMutLoan {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     (hβ : BC.LftLe Γ (some β₀) β')
     (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
+    SharedSubtypeVT D Δ Γ m (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
   unfold Value.activationMutLoan
-  exact (SharedSubtypeVT.mutLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact (SharedSubtypeVT.mutLoan rfl hβ hm (BC.ExtSubtype.refl_ext _)).reservedFutureView
 
-theorem SharedSubtypeVT.activationCyclicResLoan
+theorem SharedSubtypeVT.activationCyclicResLoan {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     (hβ : BC.LftLe Γ (some β₀) β')
     (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
+    SharedSubtypeVT D Δ Γ m (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)
+      (.mutLoan β' τ) := by
   unfold Value.activationCyclicResLoan
-  exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (BC.ExtSubtype.refl_ext _)).reservedFutureView
 
 end BorrowCheck.LLBCA
 

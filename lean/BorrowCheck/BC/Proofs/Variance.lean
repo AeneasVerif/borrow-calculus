@@ -1598,16 +1598,16 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeMV D Δ Γ (T_d.adtMode j .shared) (T_d.tyVarVariance j) τs[j] τs'[j])
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SharedSubtype D Δ Γ (T_d.fieldTypes n αs τs)[k]
-        ((T_d.fieldTypes n αs' τs')[k]'(by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs (T_d.existsArgs n none)).length),
+      SharedSubtype D Δ Γ (T_d.fieldTypes n αs τs (T_d.existsArgs n none))[k]
+        ((T_d.fieldTypes n αs' τs' (T_d.existsArgs n none))[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   intro k hk
   simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_existsArgs_none, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨[]⟩ := by
+    have hempty : T_d.ctor n = ⟨[], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
@@ -1618,10 +1618,10 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors _ (TypeDecl.ctor_mem hn) k hk
   have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).fields[k]'hk).tyvars :=
-    fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ hτ j hj
+    fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.2.2.1 hlenτ hτ j hj
   exact (hwf.substDeclShared (hcall.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
-    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) hsh
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.2.2.1 hlenα hα) hsh
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.2.2.1) hwff
     (Value.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 

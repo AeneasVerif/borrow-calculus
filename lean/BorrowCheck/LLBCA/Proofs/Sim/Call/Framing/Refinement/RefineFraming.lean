@@ -9,38 +9,47 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 namespace BorrowCheck.LLBCA.Call
 
 theorem physical_view_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {γs : List (Option Lifetime)}
     (hT : D.HasTypeDecl T T_d)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
     halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  by_cases hex : T_d.ctorExists c = []
+  case neg =>
+    -- TODO(exadt-w3): retargeting a folded ADT at a constructor with existential lifetimes
+    -- (as in `PhysicalViewUpdatePlaceResult.refines`): the BC image folds back into
+    -- `T⟨α?⃗, τ⃗⟩` only by extended subtyping (ExtSubtype-Cons-Adt binding `γ⃗`), while
+    -- `EnvWrite.retarget_preserves`/`physicalRefine` take a plain BC subtype.
+    sorry
+  replace htow : w.toBC = .cons T c τs (T_d.fieldTypes c αs τs []) := by
+    rw [htow, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex,
+      BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
-  simp only [BC.Value.WellFormedL] at hwfBC
-  obtain ⟨T_d', hT', -, hc, -⟩ := hwfBC.2.1
+  obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Value.WellFormedL.cons_iff.mp hwfBC).2.1
   have hdecl := hT'.unique hT
   subst T_d'
-  have hwfold := hwf.toBC
-  rw [hto] at hwfold
-  simp only [BC.Value.WellFormedL] at hwfold
-  obtain ⟨⟨T_d', hT', hα, -⟩, -⟩ := hwfold
-  cases hT'.unique hT
-  have hback : ∀ (Ξ : BC.LftCtx) (Α : BC.LftSet),
-      BC.Subtype D Δ.toBC Ξ Α w.toBC v.toBC := by
-    intro Ξ Α
+  have hsrc := hwf.toBC
+  rw [hto] at hsrc
+  obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := BC.Value.WellFormedL.adt_iff.mp hsrc
+  obtain rfl := hT.unique hd
+  have hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+      BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
+    intro Γ' Α'
     rw [htow, hto]
     exact .consAdt rfl (by rw [coeLft_eq_map]) hT
-      (by simpa only [coeLft_eq_map, List.length_map] using hα.symm) rfl (fun j hj => .refl rfl)
-      hc rfl rfl (fun i hi => .refl rfl)
+      (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
+      hc hex rfl rfl (fun i hi => .refl rfl)
   have hi :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -57,25 +66,25 @@ theorem physical_view_frameTransport
   exact ⟨Ω_l, href, hi, hbc, hv, hframe⟩
 
 theorem physical_view_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {γs : List (Option Lifetime)}
     (hT : D.HasTypeDecl T T_d)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
-    (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
+    (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
+      Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     physical_view_frameTransport hT hinv hvars h
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
 
 theorem finish_constructor_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -89,7 +98,8 @@ theorem finish_constructor_frameTransport
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
@@ -110,7 +120,7 @@ theorem finish_constructor_frameTransport
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hi⟩ := hwfinal.visible_current_constructor_refines hinv₁
-    hfind₁ hr₁ hs₁ hready hacc hD hT hc hwr
+    hfind₁ hr₁ hs₁ hready hacc hD hT hc hex hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
   have hv := write_var_frozen_no_var (h.support.payloads Γ₀ hvars) hwfinal hnoVar
     (by intro Q name w hread; obtain ⟨he, hv⟩ := hread.shrBorrow_eq; cases hv)
@@ -120,7 +130,7 @@ theorem finish_constructor_frameTransport
   exact ⟨Ω_l, h.refinement.trans href, hi, houtputs.trans hbc, hv, hframe⟩
 
 theorem finish_constructor_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -128,14 +138,15 @@ theorem finish_constructor_supported
     (h : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
-    (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
+    (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
@@ -145,114 +156,62 @@ theorem finish_constructor_supported
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
+      Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
-      hacc hD hT hc hwr hready hchosen
+      hacc hD hT hc hex hwr hready hchosen
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
 
 /-- Actual arbitrary Match preserves a complete caller-tail transport
 certificate; no original older-frame frozen condition is assumed. -/
 theorem refinePlace_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
     {τs τs₀ : List BC.Value}
-    {vs : List Value} {π_v : Path}
+    {vs : List Value} {ηs : List Lifetime} {π_v : Path} {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hinv hvars hphysical
-  · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
-      hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
-    have hnoVar : PathElem.var ∉ π_b.projs := by
-      cases hread with
-      | base hl hr => exact writeRead_no_var (hphysical _ hl)
-    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-    have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
-    have hal := hwf.allLive_of_envRead hread
-    have hacc_w : BC.Access Γ (.shrBorrow (some α₀) σ) (.deref :: Q) .immut
-        (.adt T αs τs) (.deref :: Pi_b) :=
-      .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
-    have hview_w : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
-    have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
-      (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.2.2⟩)
-    obtain ⟨v, π', hpe, hview, hlv⟩ :=
-      placeEval_shared_subtype hwf hinv.borrowDepAcyclic hacc_w (.immut rfl rfl) _
-        hview_w (.deref :: Q) rfl (.shrBorrow (some α₀) σ) rfl
-        π_b π_b hal hal_w hread
-    obtain ⟨c', cons', αs', τs', vs', π'', hc, hpe', hrel⟩ :=
-      hpe.normalize_adt_aux Ω.loanSet.card hwf hinv.borrowDepAcyclic
-        (Finset.empty_subset _) (by simp) hT (Or.inl rfl)
-        hread hview hlv Env.ZeroReach.empty
-    obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
-    cases heq
-    have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
-      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
-      (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.1⟩)
-    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hlocal.2.2.1.toV, BC.LftVar.LC_ofOpt [] (some α₀)⟩
-    have hbelow : BC.SharedSubtype D Δ.toBC Γ
-        (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hlocal.2.1
-    have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
-        (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
-      .derefShrBorrow (α := some α₀) rfl rfl rfl hwr_b
-    obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
-      shared_access_preparation_supported hinv hread hview_i hw_i hal_i hal_w
-        hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hpe' hwrite_w
-    obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ :=
-      hprep.preparation.visible_shared_spine hread hspine
-    have heq := hrw.det hr₁
-    cases heq
-    have hinv₁ := hprep.refinement.preserves hinv
-    have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
-      simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
-    have hwhole := hvw.trans hwf₁.declsWf
-      (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
-    have hready := hwhole.shrBorrow_components.2
-    apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
-      hread hspine hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
-    intro initial hbelow hready
-    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
-    exact ⟨selected, hw, hbc⟩
+  · -- TODO(exadt-w3): shared case, as in `refinePlace_sim`: the wrapper views of the
+    -- selected shared borrow are moded (`shared-exists(α₀)`, extended link), and
+    -- `shared_access_preparation_supported` must be applied in that mode (certificate
+    -- migration pending); then `finish_constructor_frameTransport` as before the migration
+    -- (git HEAD), for a constructor without existential lifetimes.
+    sorry
 
 /-- Full arbitrary Match realization, including shared/cyclic preparation,
 with exact caller image and original-context payload/older-frame provenance. -/
 theorem refinePlace_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
     {τs τs₀ : List BC.Value}
-    {vs : List Value} {π_v : Path}
+    {vs : List Value} {ηs : List Lifetime} {π_v : Path} {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
-    (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
+    (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
-      Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
+      Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     refinePlace_frameTransport hD hinv hvars hacc hT hpl hwr
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩

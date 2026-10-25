@@ -7,7 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.Blockers
 
 namespace BorrowCheck.LLBCA
 
-theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω')
     (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)
@@ -100,7 +100,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
       exact ⟨.box id_box w, Ω'_l, .new rfl hop_l hfresh rfl, .box rfl hval rfl, hrel⟩
 
-theorem EvalRvAbort.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRvAbort.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue}
     (h : EvalRvAbort D Δ Γ Ω rv)
     (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)

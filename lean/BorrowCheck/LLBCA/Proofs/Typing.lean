@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.HasType
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype

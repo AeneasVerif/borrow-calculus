@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForget
+public import BorrowCheck.LLBCA.Proofs.Typing.HasType
 
 @[expose] public section
 
@@ -22,7 +23,7 @@ theorem lftSubst_eq_lftArg (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifeti
 /-- The actual fresh substitution transports all semantic lifetime ordering
     and deadness, including unbound body names, into the frozen caller context. -/
 theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {Γ : LftCtx} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {σ : BC.Subst} (hwf : f_d.WellFormed D)
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
@@ -77,11 +78,11 @@ theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
 /-- Every signature lifetime becomes frozen; duplicate actual arguments are
     allowed and no injectivity of the signature substitution is required. -/
 theorem callee_frozen_lifetimes {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {αs : List Lifetime} {σ : BC.Subst}
+    {Γ : LftCtx} {αs : List Lifetime} {σ : BC.Subst}
     (hwf : f_d.WellFormed D)
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
-    (hαs : ∀ α ∈ αs, BC.LftLive Γ α) :
+    (hαs : ∀ α ∈ αs, BC.LftLive Γ.toBC α) :
     ∀ α ∈ (f_d.lftCtx hwf.validLftCtx).frozen,
       σ.applyLft α ∈ Γ.freeze.frozen := by
   intro α hα
@@ -94,7 +95,7 @@ theorem callee_frozen_lifetimes {D : BC.DeclCtx} {f_d : BC.FunDecl}
 /-- The evaluated arguments have the actual total-substituted input types in
     the frozen caller context, not merely the declaration-substitution types. -/
 theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {m : Nat}
     {υs : Nat → Value} {υr : Nat → BC.Value}
     (hwf : f_d.WellFormed D)
@@ -110,7 +111,7 @@ theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   intro k hk x τ hget
-  show BC.Subtype D Δ.toBC Γ.freeze ∅ (υs k).toBC (τ.subst σ)
+  apply HasType.of_subtype
   rw [htypes k hk]
   rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty
     (List.mem_append_left _ (List.mem_map.mpr

@@ -102,7 +102,7 @@ private theorem activationPath_inside (res res_b vis : Bool) (β_l : Option Life
 
 section Nested
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
   {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
@@ -377,7 +377,10 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
       (by intro he; cases he) (by intro he; cases he)
     obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicMutBorrow he
-    exact ⟨π', b, p₀, p, t₀, t, c', ht, by simpa only [HasType, hc] using htype⟩
+    exact ⟨π', b, p₀, p, t₀, t, c', ht, HasType.hwrap_congr (by simp only [hc]) (by
+        -- TODO(exadt-w3): the activation keeps the hidden lifetimes of the value
+        -- (`hidden` of the activated endpoint equals that of the original).
+        exact sorry) htype⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -395,7 +398,10 @@ theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
       (by intro he; cases he) (by intro he; cases he)
     have he := Value.activationEndpoint_cyclicMutLoan he
     subst after
-    exact ⟨π', visible, a, f, ts, ht, by simpa only [HasType, hc] using htype⟩
+    exact ⟨π', visible, a, f, ts, ht, HasType.hwrap_congr (by simp only [hc]) (by
+        -- TODO(exadt-w3): the activation keeps the hidden lifetimes of the value
+        -- (`hidden` of the activated endpoint equals that of the original).
+        exact sorry) htype⟩
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
@@ -421,7 +427,10 @@ include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
-  have htype : HasType D Δ Γ ∅ cut p_b := by simpa only [HasType, hto] using hcurrent
+  have htype : HasType D Δ Γ ∅ cut p_b := HasType.hwrap_congr (by simp only [hto]) (by
+      -- TODO(exadt-w3): the activation keeps the hidden lifetimes of the value
+      -- (`hidden` of the activated endpoint equals that of the original).
+      exact sorry) hcurrent
   constructor
   · intro π reserved visible k a₀ b₀ b a p f ts c hr
     have hne := activation_foreign_loan hloan hborrow hcut hto hwrite hwf hr rfl (by intro he; cases he)
@@ -464,7 +473,10 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
         (by intro he; cases he) (by intro he; cases he)
       have he := Value.activationEndpoint_cyclicResBorrow he
       subst after
-      exact ⟨π', b_b, f₀', f', p, ts', ht, by simpa only [HasType, hc] using htype₀, hf⟩
+      exact ⟨π', b_b, f₀', f', p, ts', ht, HasType.hwrap_congr (by simp only [hc]) (by
+          -- TODO(exadt-w3): the activation keeps the hidden lifetimes of the value
+          -- (`hidden` of the activated endpoint equals that of the original).
+          exact sorry) htype₀, hf⟩
   · intro π k A b₀ b f₀ f p ts hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
@@ -478,7 +490,10 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hl
         (by intro he; cases he) (by intro he; cases he)
       obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he
-      exact ⟨π', visible, b_l, f', ts', c', ht, by simpa only [HasType, hc] using htype₀, hf⟩
+      exact ⟨π', visible, b_l, f', ts', c', ht, HasType.hwrap_congr (by simp only [hc]) (by
+          -- TODO(exadt-w3): the activation keeps the hidden lifetimes of the value
+          -- (`hidden` of the activated endpoint equals that of the original).
+          exact sorry) htype₀, hf⟩
 
 end Nested
 

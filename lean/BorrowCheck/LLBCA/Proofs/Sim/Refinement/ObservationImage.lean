@@ -234,11 +234,13 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
-      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+      intros
+      subst_vars
+      exact promiseFieldBelow_none (by simp only [promiseField])
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
-      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+      intros
+      subst_vars
+      exact promiseFieldBelow_none (by simp only [promiseField])
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -357,14 +359,14 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
-private theorem obs_dead {Γ : BC.LftCtx} {α : Option BC.LftVar} {a : Option Lifetime}
+private theorem obs_dead {Γ : LftCtx} {α : Option BC.LftVar} {a : Option Lifetime}
     (he : BC.LftVar.toFree? α = a) (h : BC.LftDead Γ (BC.LftVar.toFree? α)) : BC.LftDead Γ a :=
   he ▸ h
 
 /-- Opaque ended values and live ordinary loans cannot have an image below
     a live observable head, even if they admit other shared observations. -/
 theorem Value.no_opaque_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
@@ -442,7 +444,7 @@ theorem Value.no_opaque_observation
     mutable loans are physical transparent cases. Their snapshot parents can
     be rebuilt from any reflected child observation. -/
 theorem Value.preparationChild_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v child : Value} {e : PathElem} {τ : BC.Value}
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)

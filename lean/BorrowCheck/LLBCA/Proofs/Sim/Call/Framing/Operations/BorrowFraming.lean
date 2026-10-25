@@ -34,7 +34,7 @@ theorem read_payloads_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {π : Path}
   exact binding_var_frozen_iff.mp hvars (hr.append hold)
 
 theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -65,7 +65,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fnPtr he => cases he
 
 theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -144,7 +144,7 @@ theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Valu
           · simp [Ne.symm hpos]
 
 /-- Enlarging stored cyclic sets transports every binding. -/
-theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem enlargeCyclicSets_frameTransport {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') : FrameTransport Ω Ω' := by
   refine EnlargeCyclicSets.lift FrameTransport.refl FrameTransport.trans ?_ h
   intro Ω Ω' hd
@@ -175,7 +175,7 @@ theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}
 
 /-- Enlarging stored cyclic sets keeps original opaque provenance: the
 rewritten values have the same payloads and the same frozenness. -/
-theorem enlargeCyclicSets_var_frozen {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env}
+theorem enlargeCyclicSets_var_frozen {Γ : LftCtx} {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω')
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -202,7 +202,7 @@ theorem enlargeCyclicSets_var_frozen {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env}
 creation writes the accessed payload itself; reuse wraps the reached value in a
 hidden loan, so caller frames are only transported (`FrameTransport`). -/
 theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)

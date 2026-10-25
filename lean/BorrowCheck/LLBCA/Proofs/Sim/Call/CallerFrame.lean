@@ -67,7 +67,7 @@ def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the caller's context, with the
     instantiated output type of `f` as BC view under the symbol map `ν`. -/
-def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
     (v : Value) : Prop :=
   v.WellFormed D Δ Γ ∅ ∧ v.AllValidLifetimes Γ ∧
@@ -219,7 +219,7 @@ private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
 
 /-- Evaluating an operand only moves values out (writing `⊥`): the named
     bindings of the current frame keep the validity of their erased view. -/
-theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') : CallerTransport Ω Ω' := by
   induction h with
@@ -247,7 +247,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
 
-private theorem values_noHard_of_get {Γ : BC.LftCtx} {vs : List Value}
+private theorem values_noHard_of_get {Γ : LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].NoHardPendingIn Γ) :
     Values.NoHardPendingIn Γ vs := by
   induction vs with
@@ -256,7 +256,7 @@ private theorem values_noHard_of_get {Γ : BC.LftCtx} {vs : List Value}
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi))⟩
 
 /-- Erasing the lifetimes of hidden shared loans does not touch hard heads. -/
-theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
+theorem Value.NoHardPendingIn.of_eraseHidden {Γ : LftCtx} {v : Value}
     (h : v.eraseHiddenLoanLifetimes.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
@@ -329,7 +329,7 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
               exact ih (sizeOf w) (by simp at hsize; omega) h rfl
 
 /-- Erasing the cyclic sets does not touch hard heads. -/
-theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
+theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : LftCtx} {v : Value}
     (h : v.eraseCyclicSets.NoHardPendingIn Γ) : v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>

@@ -44,7 +44,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .bot (some v) _ => v.operandLayout D Δ
   | .shrBorrow _ _ _ _ τ => .shrBorrow none (τ.subst Δ.layoutSubst)
   | .box v => .box (v.operandLayout D Δ)
-  | .adt T _ _ αs τs _ => (BC.Value.adt T (Value.operandLifetimes D T αs) τs).subst Δ.layoutSubst
+  | .adt T _ _ αs τs _ _ => (BC.Value.adt T (Value.operandLifetimes D T αs) τs).subst Δ.layoutSubst
   | .bot none τ => τ.subst Δ.layoutSubst
   | .fnPtr _ _ τ_fn _ => τ_fn.subst Δ.layoutSubst
 termination_by v => sizeOf v
@@ -95,7 +95,7 @@ private theorem bcAdtArity_compat {D : BC.DeclCtx} {v w : BC.Value}
       simp only [hv, hw, bcAdtArity, hlookup, Option.map_some, List.length_map, hα]
 
 def Declared (D : BC.DeclCtx) (v : Value) : Prop :=
-  ∀ {P T tag cons αs τs vs}, Read v P (.adt T tag cons αs τs vs) →
+  ∀ {P T tag cons αs τs vs ηs}, Read v P (.adt T tag cons αs τs vs ηs) →
     ∃ T_d, D.HasTypeDecl T T_d ∧
       (Value.operandLifetimes D T αs).length = T_d.lifetimes.length
 
@@ -111,21 +111,21 @@ private theorem operandLifetimes_length {D : BC.DeclCtx} {T : String}
 
 theorem Declared.read {D : BC.DeclCtx} {v u : Value} {P : PathElems}
     (h : Declared D v) (hr : Read v P u) : Declared D u := by
-  intro Q T tag cons αs τs vs hq
+  intro Q T tag cons αs τs vs ηs hq
   exact h (hr.append hq)
 
-theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hw : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed := by assumption) :
     Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs hr
   obtain ⟨Α', hu⟩ := hw.read hr
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hu
   exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
 
 theorem Declared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs hr
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hw.read hr
   exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
 
@@ -141,7 +141,7 @@ theorem FnDeclared.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : Path
   intro Q f τs τ_fn τ_fn_0 hq
   exact h (hr.append hq)
 
-theorem FnDeclared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem FnDeclared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ) (hw : v.WellFormed D Δ Γ Α allowDead) :
     FnDeclared D Δ v := by
@@ -390,7 +390,7 @@ theorem LayoutTree.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : LayoutTree D Δ v) : Declared D v := by
-  intro P T tag cons αs τs vs hr
+  intro P T tag cons αs τs vs ηs hr
   have hw := (h hr).bcWf.toL
   cases cons with
   | false =>
@@ -566,7 +566,7 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine .tuple rfl rfl hs.length_eq ?_
       intro i hi
       exact hs.get hi (by simpa only [hs.length_eq] using hi)
-  | @fieldAdt v new out vi vi' T tag cons αs τs vs i P Q hv hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs τs vs ηs i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hc' := ih (hr.after_child hg) (ht.read (.fieldAdt rfl hg rfl (.base rfl rfl))) hc
       have hs := list_compat_set Value.toBC hg hc'
@@ -889,7 +889,7 @@ private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy preservation needs the source's raw local consistency as well as its
     instantiated layout certificate; conditional alternatives use both. -/
-theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v')
     (hΔc : Δ.TypesClosed) :
     LayoutTree D Δ v → v.WeakWellFormed D Δ →
@@ -1134,7 +1134,7 @@ theorem EnvLayout.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path} {
   intro Q u hu
   exact h (hr.append hu)
 
-theorem EnvLayout.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem EnvLayout.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) : EnvLayout D Δ Ω := by
   intro π v hr
   exact LayoutFacts.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hr)
@@ -1285,7 +1285,7 @@ theorem relocated_cmb {Ω Ω' : Env} {π ρ : Path} {v body : Value} {τ : BC.Va
       | fieldAdt hv => cases hv
     · exact ⟨⟨j + 1, Q⟩, body, consAnon_envRead_succ.mpr ((hw.read_disjoint ⟨hp, hq⟩).mpr hb), hk⟩
 
-theorem facts_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem facts_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
     (h : OperandSafety.Facts D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hw : EnvWrite Ω π (.bot none τ) Ω') : OperandSafety.Facts D Δ Γ (Env.consAnon v Ω') := by
@@ -1347,7 +1347,7 @@ theorem facts_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst source₁
     exact (relocated_read_injective hw hrel₀ hrel₁ hu₀ hu₁ hn₀ hn₁).symm
 
-theorem mutable_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem mutable_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {τ : BC.Value}
     (h : OperandSafety.MutableEnv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hw : EnvWrite Ω π (.bot none τ) Ω') (hv : OperandSafety.Mutable D Δ Γ v) :
@@ -1421,7 +1421,7 @@ private theorem copied_cmb_tail {Ω : Env} {v body : Value} {ρ : Path}
   | zero => exact (h.no_cmb (consAnon_envRead_zero.mp hr)).elim
   | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hr⟩
 
-theorem facts_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem facts_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : OperandSafety.Facts D Δ Γ Ω)
     (hv : OperandSafety.Copied v)
     (hb : ∀ {Q ℓ α₀ τ₀ α τ}, Read v Q (.shrBorrow ℓ α₀ τ₀ α τ) →
@@ -1450,7 +1450,7 @@ theorem facts_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst σ₁
     exact he₁.trans he₀.symm
 
-theorem mutable_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem mutable_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} (h : OperandSafety.MutableEnv D Δ Γ Ω)
     (hv : OperandSafety.Copied v) : OperandSafety.MutableEnv D Δ Γ (Env.consAnon v Ω) := by
   refine ⟨?_, ?_, ?_⟩
@@ -1484,7 +1484,7 @@ private theorem owners_none_of_children {v : Value}
       obtain ⟨u, hg, hi⟩ := Read.cons_iff.mp hr
       exact hc hg hi
 
-private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') :
     OperandSafety.Mutable D Δ Γ v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
@@ -1537,13 +1537,13 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       subst ht
       exact ih
 
-structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
+structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop where
   declsWf : D.WellFormed
   layout : EnvLayout D Δ Ω
   runtime : OperandSafety.Facts D Δ Γ Ω
   mutable : OperandSafety.MutableEnv D Δ Γ Ω
 
-theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   have hcopy := OperandSafety.copied_lit lv
   refine ⟨h.declsWf, EnvLayout.cons h.layout (LayoutTree.lit lv), ?_, mutable_cons_copied h.mutable hcopy⟩
@@ -1552,7 +1552,7 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
   cases he
 
-theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
     (hw : v.WeakWellFormed D Δ)
@@ -1619,7 +1619,7 @@ theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨σ, he, hs⟩ := loanTail hu rfl
       exact h.mutable.crl hs
 
-theorem Context.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {p : BC.Place} {v : Value} {τ : BC.Value}
     (h : Context D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hτ : τ.WellFormed D Δ.toBC)
@@ -1672,7 +1672,7 @@ theorem stack_read_pack {vs : List Value} {agg u : Value} {Ω : Env} {σ : Path}
   obtain ⟨ρ, hc, hr'⟩ := stack_read_pack_corr hfields hr
   exact ⟨ρ, hr'⟩
 
-private theorem mutable_root_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem mutable_root_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {i : Nat} {v : Value} (h : OperandSafety.MutableEnv D Δ Γ Ω)
     (hr : EnvRead Ω ⟨i, []⟩ v) : OperandSafety.Mutable D Δ Γ v := by
   cases hr with
@@ -1681,7 +1681,7 @@ private theorem mutable_root_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       subst v
       exact h.root hl
 
-theorem Context.held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {vs : List Value} (h : Context D Δ Γ (Env.consAnonList vs.reverse Ω)) :
     ∀ v ∈ vs, LayoutTree D Δ v ∧ OperandSafety.Mutable D Δ Γ v := by
   intro v hm
@@ -1691,7 +1691,7 @@ theorem Context.held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (consAnonList_envRead_get hi).mpr (.base rfl rfl)
   exact ⟨EnvLayout.read h.layout hr, mutable_root_read h.mutable hr⟩
 
-theorem Context.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {vs : List Value} {agg : Value}
     (h : Context D Δ Γ (Env.consAnonList vs.reverse Ω))
     (ht : LayoutTree D Δ agg) (hm : OperandSafety.Mutable D Δ Γ agg)
@@ -1752,7 +1752,7 @@ theorem Context.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨σ, hc, hs⟩ := hback hr (hne rfl)
       exact h.mutable.crl hs
 
-theorem Context.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {vs : List Value} (h : Context D Δ Γ (Env.consAnonList vs.reverse Ω)) :
     Context D Δ Γ (Env.consAnon (.tuple vs) Ω) := by
   have ht : ∀ v ∈ vs, LayoutTree D Δ v := fun v hv => (h.held v hv).1
@@ -1770,11 +1770,13 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (ht : ∀ v ∈ vs, LayoutTree D Δ v)
-    (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hlen : vs.length = (T_d.fieldTypes n αs τs (T_d.existsArgs n none)).length)
+    (hf : ∀ i (hi : i < vs.length),
+      CompatType D vs[i] (T_d.fieldTypes n αs τs (T_d.existsArgs n none))[i])
     (hΔc : Δ.TypesClosed := by types_closed) :
-    LayoutTree D Δ (.adt T n true none τs vs) := by
-  have hc : ∀ i (hi : i < vs.length), BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs)[i] := by
+    LayoutTree D Δ (.adt T n true none τs vs []) := by
+  have hc : ∀ i (hi : i < vs.length),
+      BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs (T_d.existsArgs n none))[i] := by
     intro i hi
     exact hf i hi
   have hfold : BC.Compat D (.cons T n τs (vs.map Value.toBC)) (.adt T αs τs) := by
@@ -1819,17 +1821,18 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
         simp only [Value.childAt] at hg
         exact ht u (List.mem_of_getElem? hg)
 
-theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : Context D Δ Γ (Env.consAnonList vs.reverse Ω))
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hlen : vs.length = (T_d.fieldTypes n αs τs (T_d.existsArgs n none)).length)
+    (hf : ∀ i (hi : i < vs.length),
+      CompatType D vs[i] (T_d.fieldTypes n αs τs (T_d.existsArgs n none))[i])
     (hΔc : Δ.TypesClosed := by types_closed) :
-    Context D Δ Γ (Env.consAnon (.adt T n true none τs vs) Ω) := by
+    Context D Δ Γ (Env.consAnon (.adt T n true none τs vs []) Ω) := by
   have ht : ∀ v ∈ vs, LayoutTree D Δ v := fun v hv => (h.held v hv).1
   have hm : ∀ v ∈ vs, OperandSafety.Mutable D Δ Γ v := fun v hv => (h.held v hv).2
   apply h.pack (LayoutTree.cons h.declsWf hd hn hα hτ hargs ht hlen hf)
@@ -1841,7 +1844,7 @@ theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact fun hr hn => envRead_cons_to_stack' hr hn
   · exact stack_read_pack (fun i hi => .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
 
-theorem sequence_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem sequence_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ops : List BC.Operand} {vs : List Value} {Ωs : List Env}
     (henvs : Ωs.length = ops.length + 1) (hvalues : vs.length = ops.length)
     (h₀ : Context D Δ Γ Ωs[0])
@@ -1867,7 +1870,7 @@ theorem sequence_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hlast := hstates ops.length le_rfl
   simpa only [← hvalues, List.take_length] using hlast
 
-theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {lv : Literal} (h : Context D Δ Γ (Env.consAnon (.lit none lv) Ω)) :
     Context D Δ Γ Ω := by
   refine ⟨h.declsWf, EnvLayout.tail h.layout, ?_, ?_⟩

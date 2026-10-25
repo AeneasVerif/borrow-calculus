@@ -134,6 +134,41 @@ theorem scope_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
               rw [scope_cons_binding, scope_cons_binding]
               exact congrArg ((binderScope b).toList ++ ·) ih
 
+theorem scope_substLifetimesNL (σ : Lifetime → Lifetime) (Ω : Env) :
+    envScope (Ω.substLifetimesNL σ) = envScope Ω := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame => simpa [envScope, Env.substLifetimesNL, elementScope] using
+              congrArg (none :: ·) ih
+          | binding b v =>
+              change envScope ⟨.binding b (v.substLifetimesNL σ) ::
+                ((⟨es⟩ : Env).substLifetimesNL σ).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope b).toList ++ ·) ih
+
+theorem scope_rehide {Ω Ω' : Env} (h : Env.Rehide Ω Ω') :
+    envScope Ω' = envScope Ω := by
+  unfold Env.Rehide at h
+  unfold envScope
+  generalize Ω.elems = es at h ⊢
+  generalize Ω'.elems = es' at h ⊢
+  induction h with
+  | nil => rfl
+  | cons hhead _ ih =>
+      rcases hhead with ⟨rfl, rfl⟩ | ⟨b, v, v', rfl, rfl, _⟩
+      · simp only [List.filterMap_cons, elementScope, ih]
+      · simp only [List.filterMap_cons, elementScope, ih]
+
+theorem scope_instExists {Γ Γ' : LftCtx} {π : Path} (h : InstExists Γ Ω π Γ' Ω') :
+    envScope Ω' = envScope Ω := by
+  cases h with
+  | reveal _ _ _ _ hw => exact scope_write hw
+  | view _ _ _ hΩ => rw [hΩ]
+
 theorem scope_enlargeCyclicSets (h : EnlargeCyclicSets Γ Ω Ω') :
     envScope Ω' = envScope Ω :=
   EnlargeCyclicSets.lift (R := fun Ω Ω' => envScope Ω' = envScope Ω) (fun _ => rfl)
@@ -191,7 +226,12 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | substLifetimes hi hf hg hs =>
       rw [← hs]
       exact scope_substLifetimes _ _
-  | endLifetimes hc he hg hr hn hcy hend =>
+  | renameHidden _ _ _ _ hΩ =>
+      rw [← hΩ]
+      exact scope_substLifetimesNL _ _
+  | subtypeExists _ _ _ _ _ _ hre _ hsub _ _ _ _ _ =>
+      exact (scope_subtype hsub).trans (scope_rehide hre)
+  | endLifetimes hc hh he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
   | freshSymbolic hf hp hq hw hg => exact scope_write hw
   | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
@@ -200,9 +240,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
-  have aux {s t : BC.LftCtx × Env}
+  have aux {s t : LftCtx × Env}
       (hr : Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
+        (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
       envScope t.2 = envScope s.2 := by
     induction hr with
     | refl => rfl
@@ -434,8 +474,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
           exact (scope_block heval hout).trans (scope_expand hexp)
       case isFalse hc =>
           exact (scope_block heval hout).trans (scope_expand hexp)
-  | «match» hs hp hb hr heval =>
-      exact (scope_block heval hout).trans (scope_rawRefine hr)
+  | «match» hs hp hb hinst hr heval =>
+      exact (scope_block heval hout).trans ((scope_rawRefine hr).trans (scope_instExists hinst))
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
       exact (scope_stmt heval hout).trans
@@ -445,7 +485,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hover hmove hdrop hpop hΓr hpDest hcDest hfDest hoverDest hwDest hfinal
+      ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans
@@ -462,8 +503,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       · simp [hout, Outcome.isOutOfFuel] at hf
   | callPtrOutOfFuel hs hn ho => simp [ho] at hout
   | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi htl hσl hσt hops hinputs hwfσ hcons hf hg
-      ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
-      hfinal hr₁ ho =>
+      ht he hb hle hp hoSub hwout hover hmove hdrop hpop hΓr hpDest hcDest hfDest hoverDest hwDest
+      hfinal hr₁ hΓ'' ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

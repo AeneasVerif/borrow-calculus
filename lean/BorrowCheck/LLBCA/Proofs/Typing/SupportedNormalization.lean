@@ -10,7 +10,8 @@ namespace BorrowCheck.LLBCA
 
 mutual
 theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed := by assumption) :
+    v.BCWellFormed D Δ := by
   cases v with
   | ifThenElse s b v τ_i_0 τ =>
       exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩
@@ -53,7 +54,8 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
-    (h : Values.WeakWellFormed D Δ vs) : Values.BCWellFormed D Δ vs := by
+    (h : Values.WeakWellFormed D Δ vs) (hD : D.WellFormed := by assumption) :
+    Values.BCWellFormed D Δ vs := by
   cases vs with
   | nil => trivial
   | cons v vs =>
@@ -64,7 +66,7 @@ end
 /-- A normalizer whose live support contains the checking context only
     removes already-dead names. It may therefore normalize intermediate views
     without changing the checking context. -/
-theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.live) :
+theorem SharedEndCtx.of_liveSubset {Γ Ξ : LftCtx} (hlive : Γ.live ⊆ Ξ.live) :
     SharedEndCtx Γ Γ Ξ := by
   classical
   have hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ α := by
@@ -112,7 +114,7 @@ private theorem bc_end_self {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFor
   BC.Value.EndLifetimes.refl_of_noLifetime hD (BC.Value.AllValidLifetimes.noLifetimeFor h) hw
 
 mutual
-theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {v : Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) :
     v.EndLifetimes D Ξ v := by
   cases v with
@@ -204,12 +206,12 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
         (fun i hi => bc_end_self hD (hl.2.2.2.2.2.2 _ (List.getElem_mem hi))
           (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
         (bc_end_self hD hl.2.2.2.1 hw.2.2.2.1) (bc_end_self hD hl.2.2.2.2.1 hw.2.1)
-  | adt T n cons αs ts vs =>
+  | adt T n cons αs ts vs ηs =>
       cases cons with
       | true =>
           have he := hw.1.choose_spec.2.1.mp rfl
           subst αs
-          have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl
+          have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.1
           exact .cons rfl rfl rfl (fun _ _ => .refl rfl) rfl (fun i hi => hs.get hi hi)
       | false =>
           cases αs with
@@ -226,7 +228,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 | some a =>
                     rw [hα] at hlive
                     exact (if_neg (fun hd => hd.not_live hlive)).symm
-              have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2
+              have hs := Values.EndLifetimes.refl_of_valid hD hw.2.1 hl.2.2.1
               exact .adt rfl rfl rfl hargs rfl
                 (fun i hi => bc_end_self hD (hl.2.1 _ (List.getElem_mem hi))
                   (hw.2.2 _ (List.getElem_mem hi))) rfl
@@ -238,7 +240,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           exact .botSome rfl rfl (Value.EndLifetimes.refl_of_valid hD hw.2.1 hl) (.refl rfl)
 termination_by sizeOf v
 
-theorem Values.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+theorem Values.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {vs : List Value} (hD : D.WellFormed) (hw : Values.WeakWellFormed D Δ vs)
     (hl : Values.AllValidLifetimes Ξ vs) :
     List.Forall₂ (Value.EndLifetimes D Ξ) vs vs := by

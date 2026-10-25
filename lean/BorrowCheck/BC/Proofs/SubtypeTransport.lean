@@ -264,7 +264,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     {j : Nat} (hj : j < U_d.typeVars.length)
     (hvj : U_d.forget[j]? = some true) :
     U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.2.2.2 j hj hvj
+  have h := (hD.1 U U_d hd).2.2.2.2.2.1.2 j hj hvj
   simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
     Option.getD_some] using h
 
@@ -1058,8 +1058,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
                fun _ he => by simp [Value.substDecl] at he⟩
   case fstruct =>
       intro Γ' Α₀ ins v U U_d bs σs tf
-        he hd hlenα hlenτ hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' Α₀ ins v := .struct he hd hlenα hlenτ hone htf hfg
+        he hd hlenα hlenτ hone hex htf hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .struct he hd hlenα hlenτ hone hex htf hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -1072,16 +1072,16 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl := Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm] at htf
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD (n := 0) hd hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
             refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hone
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm ?_
+              (by simpa only [List.length_map] using hlenτ) hone hex
+              (TypeDecl.fieldTypes_substDecl_nil hD (n := 0) hd hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
-            exact (ih k (by omega) hΓ (WfDeclTy.fieldType hD hd hf hk)).1 hp
+            exact (ih k (by omega) hΓ (WfDeclTy.fieldType hD hd hf hex hk)).1 hp
               (by simp only [← htf, List.getElem_map])
           · simp only [Value.substDecl,
               TypeDecl.map_substLftVar_ofOpt] at he ⊢
@@ -1089,16 +1089,16 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl := Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm] at htf
+            rw [(TypeDecl.fieldTypes_substDecl_nil hD (n := 0) hd hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
             refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hone
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm ?_
+              (by simpa only [List.length_map] using hlenτ) hone hex
+              (TypeDecl.fieldTypes_substDecl_nil hD (n := 0) hd hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
-            exact (ih k (by omega) hΓ (WfDeclTy.fieldType hD hd hf hk)).2 hp
+            exact (ih k (by omega) hΓ (WfDeclTy.fieldType hD hd hf hex hk)).2 hp
               (by simp only [← htf, List.getElem_map])
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,

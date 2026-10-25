@@ -129,30 +129,80 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- Proof-only classification of the sources of an extended shared subtyping
+    judgement whose target is a reserved loan with a live current lifetime and an
+    empty future lifetime (the counterpart of `CurrentReservedRoot`,
+    `ReservedCurrent`, specialized to the information used here). -/
+private def ExtLiveReservedRoot (Γ : BC.LftCtx) : BC.Value → Prop
+  | .resLoan α _ _ β f =>
+      BC.LftDead Γ (BC.LftVar.toFree? β) ∧
+        (¬ BC.LftDead Γ (BC.LftVar.toFree? α) ∨ ExtLiveReservedRoot Γ f)
+  | .mutLoan α c => BC.LftDead Γ (BC.LftVar.toFree? α) ∧ ExtLiveReservedRoot Γ c
+  | .shrLoan _ c => ExtLiveReservedRoot Γ c
+  | _ => False
+
+private theorem ExtLiveReservedRoot.backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
+    {source target : BC.Value} (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m source target)
+    (ht : ExtLiveReservedRoot Γ target) : ExtLiveReservedRoot Γ source := by
+  -- TODO(exadt-w3): induction on extended subtyping, as for
+  -- `CurrentReservedRoot.backward` (`ReservedCurrent`). The classification only
+  -- inspects loan heads and the future/payload positions, whose premises are in `m`
+  -- or `shared-strict` (live modes); ExtSubtype-Shared-ReservedLoan-Exists and
+  -- ExtSubtype-Shared-MutableLoan-Exists relate a dead target future lifetime `β'`
+  -- to `ρ^? ≤ β'`, which `ExtModeLive` rules out; the remaining rules are those of
+  -- `CurrentReservedRoot.backward` read in `ext(Γ)` / `ext(Γ).seal`.
+  sorry
+
+private theorem ExtLiveReservedRoot.target {Γ : BC.LftCtx} {α : Lifetime}
+    {p c f : BC.Value} (hα : BC.LftLive Γ α) :
+    ExtLiveReservedRoot Γ (.resLoan (some α) p c none f) := by
+  simp only [ExtLiveReservedRoot]
+  exact ⟨.empty, .inl (fun hd => hd.not_live hα)⟩
+
 private theorem no_live_reserved_empty_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {V : Finset LoanId} {v : Value} {ρ : Path}
     (hV : V ⊆ Ω.loanSet) (hr : EnvRead Ω ρ v) (hz : Env.ZeroReach Ω V v)
     {α : Lifetime} {p c f : BC.Value} (hα : BC.LftLive Γ α)
-    (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f))
+    {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
+    (hs : SharedSubtypeVT D Δ Γ m v (.resLoan (some α) p c none f))
     (htc : (BC.Value.resLoan (some α) p c none f).Closed) : False := by
   have hw := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
-  have htW := SharedSubtypeVT.wellFormedWF hwf.declsWf hw hs
+  have hroot : ∀ {σ : BC.Value}, BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m σ
+      (.resLoan (some α) p c none f) → ExtLiveReservedRoot Γ σ :=
+    fun h => ExtLiveReservedRoot.backward hm h (ExtLiveReservedRoot.target hα)
+  have hρ : ∀ {ρ' β' : Option Lifetime}, m = .sharedExists ρ' → BC.LftLe Γ ρ' β' →
+      BC.LftDead Γ β' → False :=
+    fun hmE hle hd => hm.2 _ hmE (hd.leDead hle)
   cases hs with
-  | resLoan he ha hb hp hc hm hs =>
+  | resLoan he ha hb hp hc hmem hs =>
       subst v
-      rcases hs.resLoan_initial_cases (hs.wf_bwd hwf.declsWf htW)
-          (BC.Value.WellFormed.resLoan_iff.mp htW).2.2.1 hα hwf.declsWf with ⟨hd, hrest⟩ | ⟨hd,
-              hrest⟩
-      · exact (hd.leDead hb).not_live hv.2.2.1
-      · exact (hd.leDead hb).not_live hv.2.2.1
-  | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
+      have hd := (hroot hs).1
+      simp only [BC.LftVar.toFree?_monadLift] at hd
+      exact (hd.leDead hb).not_live hv.2.2.1
+  | resLoanExists he hmE ha hb hp hc hmem hs =>
       subst v
-      exact ((hs.live_reserved_mutLoan_dead (b := none) hα hwf.declsWf).leDead hl).not_live hv.1
-  | resBorrow he ha hb hm hf hs =>
-      exact hs.resBorrow_not_live_resLoan hwf.declsWf (b := none) hα
+      have hd := (hroot hs).1
+      simp only [BC.LftVar.toFree?_monadLift] at hd
+      exact hρ hmE hb hd
+  | mutLoan he hl hmem hs | virtualMutLoan he hl hmem hs | cyclicResLoan he hl hmem hs =>
+      subst v
+      have hd := (hroot hs).1
+      simp only [BC.LftVar.toFree?_monadLift] at hd
+      exact (hd.leDead hl).not_live hv.1
+  | mutLoanExists he hmE hl hmem hs | virtualMutLoanExists he hmE hl hmem hs
+  | cyclicResLoanExists he hmE hl hmem hs =>
+      subst v
+      have hd := (hroot hs).1
+      simp only [BC.LftVar.toFree?_monadLift] at hd
+      exact hρ hmE hl hd
+  | resBorrow he ha hb hmem hf hs =>
+      exact hroot hs
+  | resBorrowExists he hmE ha hb hmem hp hs =>
+      exact hroot hs
   | activatedResLoan he htarget hd hp hc hi =>
       injection htarget with hα'
       rw [BC.LftVar.some_free_eq_monadLift] at hα'
@@ -167,59 +217,61 @@ private theorem no_live_reserved_empty_future
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
+        (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | fakeMutLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
+        (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | botEnter he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.bot rfl rfl (.base rfl rfl)))
-        (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hi htc
+        (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | shrLoanLeft he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
+        (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | activatedResLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
+        (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | activatedResBorrowSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
-  | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
+        (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+  | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec
-      have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
-        .transRule (.sharedMutLoanRight rfl rfl rfl (.refl rfl)) hs
-      have hchildTarget := BC.SubtypeM.transRule (htyped.toSharedRec)
-        (.transRule hbaseView htarget)
-      have hview := SharedSubtypeVT.trans hwf.declsWf hchild
-        (hchild.shared_toBC hwf.declsWf) hchildTarget
-      have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
+      have hbaseView := HasType.sharedView hm.1 hwf.declsWf hchild hw.2.2.1 hmem htyped
+      have htarget : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ_view
+          (.resLoan (some α) p c none f) :=
+        BC.ExtSubtype.trans_ext
+          (BC.SharedSubtype.toExt hm.1 (.sharedMutLoanRight rfl rfl rfl (.refl rfl))) hs
+      have hview := SharedSubtypeVT.trans hm.1 hwf.declsWf hchild hbaseView htarget
+      have hid : (Value.cyclicMutLoan vis ℓ Α_c a τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
-      have hmem : ℓ ∈ Ω.loanSet := hr.loanSet_subset
+      have hmemℓ : ℓ ∈ Ω.loanSet := hr.loanSet_subset
         (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)
-      have hdecr := Env.ZeroReach.card_lt hV hmem hnot
+      have hdecr := Env.ZeroReach.card_lt hV hmemℓ hnot
       exact no_live_reserved_empty_future hwf hacyc
-        (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hview htc
+        (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hm hview htc
   | lit he ht => simp only [reduceCtorEq] at ht
   | symbolicElim he ht | symbolicSubtype he ht
   | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
-  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
-  | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
-  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
+  | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
+  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | fakeMutLoanExists he ht
+  | shrLoan he ht | cyclicResBorrow he ht | cyclicResBorrowExists he ht
+  | activatedResBorrow he ht | box he ht | tuple he ht
+  | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
+  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+  | mutLoanRightExists ht => cases ht
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
@@ -234,27 +286,30 @@ decreasing_by
       omega
 
 theorem Env.WellFormedAndLive.no_live_reserved_empty_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Value}
     (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
-    (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False :=
-  BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα hs
+    {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
+    (hs : SharedSubtypeVT D Δ Γ m v (.resLoan (some α) p c none f)) : False :=
+  BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα
+    hm hs
     (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
 theorem Env.WellFormedAndLive.accessCoherent
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {ρ : Path} {v : Value} {source : BC.Value}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
+    {ρ : Path} {v : Value} {source : BC.Value} {m : BC.ExtSubtypeMode}
+    (hm : ExtModeLive Γ m)
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ m v source) :
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hs' := SharedSubtypeVT.trans hwf.declsWf hv hs hview
-  obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
-    v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
+  have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv hs (BC.SharedSubtype.toExt hm.1 hview)
+  obtain ⟨out, π, hp, ⟨m', hm', ht⟩, hout⟩ := placeEval_shared_subtype hwf hacyc ha
+    (.immut rfl rfl) v ⟨m, hm, hs'⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
-  exact hwf.no_live_reserved_empty_future hacyc hr' hα ht
+  exact hwf.no_live_reserved_empty_future hacyc hr' hα hm' ht
 
 end BorrowCheck.LLBCA
 

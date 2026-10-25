@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 namespace BorrowCheck.LLBCA
 
 private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
@@ -31,9 +31,9 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         out.WellFormed D Δ (Γ.killSet Alpha) Α₀ true →
         (∃ Α' : BC.LftSet,
           out'.WellFormed D Δ (Γ.killSet Alpha) Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
+        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          SharedSubtypeVT D Δ (Γ.killSet Alpha) m out τ →
+          SharedSubtypeVT D Δ (Γ.killSet Alpha) m out' τ) := by
   induction hpe generalizing ρ pre' with
   | ifThenElse hv hi ih =>
       subst hv
@@ -66,10 +66,10 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       intro Α hw
       obtain ⟨⟨Α_m, hw_m⟩, hs₀⟩ := ht₀ hw
       obtain ⟨hw_out, hs₁⟩ := ht₁ hw_m
-      exact ⟨hw_out, fun hs => hs₁ (hs₀ hs)⟩
+      exact ⟨hw_out, fun hm hs => hs₁ hm (hs₀ hm hs)⟩
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
-        fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+        fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
   | derefBox hv hP hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -130,8 +130,8 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         fun hwfOut => by
           obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hview =>
-            hviews₁ (hviews₀ hview)⟩⟩
+          exact ⟨hwfOut', fun hm hview =>
+            hviews₁ hm (hviews₀ hm hview)⟩⟩
   | enterSharedLoan hv hk hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -179,8 +179,8 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         fun hwfOut => by
           obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hview =>
-            hviews₁ (hviews₀ hview)⟩⟩
+          exact ⟨hwfOut', fun hm hview =>
+            hviews₁ hm (hviews₀ hm hview)⟩⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -212,7 +212,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .fieldAdt rfl hlookup hP hpe', hview⟩
 
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
@@ -229,7 +229,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_l' τ₀ := by
+        SharedSubtypeVT D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
@@ -244,7 +244,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
   exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ,
-    hloanView hshared⟩
+    hloanView (BC.ExtSubtypeMode.isShared_sharedExists _) hshared⟩
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.
@@ -252,7 +252,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     and alternatives may change. These premises exclude the independently
     refuted literal-to-conflicting-symbol transform without changing EndTransform. -/
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
@@ -303,7 +303,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     exact hwf.conditionalAgreement hs hs'
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
@@ -322,7 +322,7 @@ private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
   injection hpath
 
 theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'

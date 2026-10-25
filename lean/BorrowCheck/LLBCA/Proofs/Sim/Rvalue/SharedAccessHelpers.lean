@@ -107,7 +107,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
 
 /-- Proof-only classification of types whose accessible root is blocked.
     Dead loan wrappers propagate the classification to their payload. -/
-private def sharedAccessBlockedAux (Γ : LftCtx) (checkCurrent : Bool) : BC.Value → Prop
+private def sharedAccessBlockedAux (Γ : BC.LftCtx) (checkCurrent : Bool) : BC.Value → Prop
   | .resLoan α _ _ β f =>
       (if checkCurrent then BC.LftDead Γ (BC.LftVar.toFree? α) else True) ∧
         (BC.LftDead Γ (BC.LftVar.toFree? β) → sharedAccessBlockedAux Γ checkCurrent f)
@@ -120,7 +120,7 @@ private def sharedAccessBlockedAux (Γ : LftCtx) (checkCurrent : Bool) : BC.Valu
   | .shrBorrow α _ => BC.LftDead Γ (BC.LftVar.toFree? α)
   | _ => False
 
-private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     (checkCurrent : Bool)
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
@@ -241,10 +241,10 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       | false => exact fun hs => ⟨trivial, fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
       | true => exact fun hs => ⟨BC.LftDead.leDead hs.1 ha,
           fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
-private abbrev sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop :=
+private abbrev sharedAccessBlocked (Γ : BC.LftCtx) : BC.Value → Prop :=
   sharedAccessBlockedAux Γ true
 
-private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlocked Γ τ) : sharedAccessBlocked Γ σ :=
   sharedAccessBlockedAux_transport true h hb
@@ -384,7 +384,7 @@ decreasing_by
 
 /-- Projecting into a well-formed BC type yields a well-formed BC type: every
     `Access` step descends into a component the predicate already constrains. -/
-theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hacc : BC.Access Γ τ P k τ' Pi)
     (hwf : BC.Value.WellFormedL D Δ τ) :
@@ -420,7 +420,7 @@ theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
 
 /-- `BC.Access.wellFormed` for well-formedness proper: `Access` never descends into a
     type annotation. -/
-theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : LftCtx}
+theorem _root_.BorrowCheck.BC.Access.wellFormedWF {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hacc : BC.Access Γ τ P k τ' Pi)
     (hwf : BC.Value.WellFormed D Δ τ) :
@@ -468,52 +468,53 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   exact hb.not_live hβlive
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ρ : Path} {v : Value} {τ : BC.Value}
+    {ρ : Path} {v : Value} {τ : BC.Value} {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
-    SharedSubtypeVT D Δ Γ v τ := by
+    SharedSubtypeVT D Δ Γ m v τ := by
   rw [← hto]
   cases hread with
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
-      exact hreadWf.shared_toBC hwf.declsWf
+      exact hreadWf.shared_toBC hm hwf.declsWf
 
-/-- Membership in the future-view list of a loan is a BC subtype of the base
-    future type. -/
-theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+/-- Membership in the future-view list of a loan is a BC extended subtype of the
+    base future type. -/
+theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hseq : subtypeSequence D Δ Γ Α τ_f τs)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τs)
     {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
-    BC.Subtype D Δ.toBC Γ Α τ_f τ := by
+    BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ_f τ := by
   induction τs generalizing τ_f with
   | nil =>
       simp at hτ
       subst τ
-      exact .refl rfl
+      exact BC.ExtSubtype.refl_ext _
   | cons τ₁ τs ih =>
       rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact .refl rfl
-      · exact BC.Subtype.trans hseq.1 (ih hseq.2 hτ)
+      · exact BC.ExtSubtype.refl_ext _
+      · have h₁ := hseq.1
+        rw [BC.ExtLftCtx.seal_ext] at h₁
+        exact BC.ExtSubtype.trans_ext h₁ (ih hseq.2 hτ)
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
     future view of that loan. -/
 theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
+    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     {allowDead : Bool} {v : Value}
     {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
-    (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
-    SharedSubtypeVT D Δ Γ v τ_view := by
-  have hsub : BC.Subtype D Δ.toBC Γ Α' v.toBC τ_f := h
-  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
-  have hwfBC : BC.Value.WellFormedL D Δ.toBC v.toBC := hwf.toBC
-  have hf : SharedSubtypeVT D Δ Γ v τ_f :=
-    SharedSubtypeVT.trans hD hwf hbase (hsub.toSharedRec)
-  exact SharedSubtypeVT.trans hD hwf hf
-    ((hseq.mem_subtype hmem).toSharedRec)
+    SharedSubtypeVT D Δ Γ m v τ_view := by
+  have hbase : SharedSubtypeVT D Δ Γ m v v.toBC := hwf.shared_toBC hm hD
+  have hf : SharedSubtypeVT D Δ Γ m v τ_f :=
+    SharedSubtypeVT.trans_hasType hm hD hwf hbase h
+  exact SharedSubtypeVT.trans hm hD hwf hf
+    (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
 
 /-- Head inversion of `BC.SharedSubtype` at a *mutable loan source*.
 
@@ -577,7 +578,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     only the BC access is guaranteed to shrink (BC must have taken
     `PlaceProj-Enter-MutableLoan` to look through the loan the cyclic loan
     presents). This mirror carries that measure as an explicit fuel. -/
-inductive AccessFuel (Γ : LftCtx) :
+inductive AccessFuel (Γ : BC.LftCtx) :
     Nat → BC.Value → BC.Projs → BC.Capa → BC.Value → BC.PathElems → Prop where
   | base : ∀ {n : Nat} {τ τ' : BC.Value} {ps : BC.Projs} {ps' : BC.PathElems}
       {k : BC.Capa},
@@ -648,7 +649,7 @@ inductive AccessFuel (Γ : LftCtx) :
       AccessFuel Γ n υ_f P k τ' Pi →
       AccessFuel Γ (n + 1) v ps k τ' ps'
 
-theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
+theorem AccessFuel.toAccess {Γ : BC.LftCtx} {n : Nat} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : AccessFuel Γ n σ P k τ Pi) : BC.Access Γ σ P k τ Pi := by
   induction h with
@@ -662,7 +663,7 @@ theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
   | fieldTuple hv hl hp hp' _ ih => exact .fieldTuple hv hl hp hp' ih
   | fieldCons hv hl hp hp' _ ih => exact .fieldCons hv hl hp hp' ih
 
-theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
+theorem _root_.BorrowCheck.BC.Access.fuel {Γ : BC.LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi) : ∃ n, AccessFuel Γ n σ P k τ Pi := by
   induction h with

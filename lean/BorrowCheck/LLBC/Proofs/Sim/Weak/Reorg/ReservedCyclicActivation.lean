@@ -25,6 +25,7 @@ theorem Env.activateCyclic_weak
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   have hwLoan := hs.read hloan
   have hwBorrow := hwLoan.1.read hborrow
   have hcutImage :

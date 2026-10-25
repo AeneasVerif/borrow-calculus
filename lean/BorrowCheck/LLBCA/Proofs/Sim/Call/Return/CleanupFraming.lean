@@ -12,8 +12,8 @@ environment, up to hidden-loan lifetimes and stored cyclic sets (`HiddenEq`), an
 opaque-payload provenance. The caller's closed roots
 come from the simulation invariant before beginning the real cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -28,13 +28,13 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hinv.wellFormed
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
-  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
+  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hhid hinv.outerFrozen)
   have hbatchClosed :
       ∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames.bindings,
         b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by
     rw [hbatchFrame]
     exact fun b hb => (closedCycles_outer_bindings hclosed b hb).erased
-  obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
+  obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hhid hsbatch
   have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
@@ -52,7 +52,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     ((hsimple.checked hihard hshard).trans
       (hcyclic.trans (hsimple₂.checked hic hsc)))
   have hframe := (checked_cleanup_outer hibatch.cyclicPairsSameFrame
-    (ending_outer_erasedValid hibatch.group hibatch.outerFrozen) hbatchClosed
+    (ending_outer_erasedValid hibatch.group hhid hibatch.outerFrozen) hbatchClosed
     hchecked hif.wellFormed).1
   exact ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hif, hnf, hclosedf, hvf,
     hbatchFrame ▸ hframe⟩

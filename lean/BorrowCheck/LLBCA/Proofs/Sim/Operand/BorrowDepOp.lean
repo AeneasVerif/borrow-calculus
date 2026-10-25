@@ -241,7 +241,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
     {αs : Option (List (Option Lifetime))} {τargs : List BC.Value} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
-    (Env.consAnon (.adt T n true αs τargs vs) Ω).BorrowDepAcyclic := by
+    (Env.consAnon (.adt T n true αs τargs vs []) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' m hdep
   cases hdep with

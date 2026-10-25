@@ -18,7 +18,7 @@ theorem declaredEnv_eq (f_d : BC.FunDecl) (σ : BC.Subst) :
         [(BC.outVar, BC.Value.bot (f_d.output.subst σ))]⟩ := by
   simp [declaredEnv, BC.FunDecl.env, List.map_reverse, Function.comp_def, BC.Value.subst]
 
-theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ)) :
@@ -35,8 +35,10 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [List.length_map, List.length_zipIdx] at hi
     simp only [List.get_eq_getElem, List.getElem_map, List.getElem_zipIdx, Nat.zero_add]
     refine ⟨trivial, ?_⟩
-    exact hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
-      (List.getElem?_eq_getElem hi)
+    -- TODO(exadt-w3): the LLBCα argument typings `hargs` are `has_type` (extended), while
+    -- the declared BC environment needs plain BC subtyping of the arguments; take it from
+    -- BC's Eval-Call premise (plain, given by the BC derivation) instead of `hargs`.
+    sorry
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
   apply List.rel_append
   · apply List.rel_append
@@ -44,7 +46,7 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact List.rel_reverse hi
   · exact .cons ⟨rfl, .refl rfl⟩ .nil
 
-theorem declaredEnv_allValid {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem declaredEnv_allValid {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     (h : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     BC.Env.AllValidLifetimes Γ (declaredEnv f_d σ) := by
   rw [declaredEnv_eq]
@@ -77,7 +79,7 @@ theorem withCurFrame_pushCallFrame {Ω_c Ω : Env}
 
 /-- Widen the actual arguments to the declared input image while preserving
     the exact caller suffix and the full strict invariant and acyclicity. -/
-theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
@@ -85,7 +87,7 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
-      EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
+      EnvSubtype D Δ (.ext Γ) ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
       Env.SimInvariant D Δ Γ [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ := by

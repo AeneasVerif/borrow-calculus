@@ -33,7 +33,7 @@ theorem FrameTransport.toBC_eq {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
     (binding_images_of_transport h.bindings)).1
 
 theorem FrameTransport.outerFramesFrozen {Ω Ω' : Env} (h : FrameTransport Ω Ω')
-    {Ξ : BC.LftCtx} (hf : Env.OuterFramesFrozen Ξ Ω) :
+    {Ξ : LftCtx} (hf : Env.OuterFramesFrozen Ξ Ω) :
     Env.OuterFramesFrozen Ξ Ω' :=
   binding_validity_outer_frozen h.frames
     (h.bindings.imp (fun _ _ hp => hp.2.2)) hf
@@ -56,7 +56,7 @@ private theorem merge_binding_support {xs ys : List (Binder × Value)}
       | some hhead =>
           exact .cons ⟨hhead.1, hhead.2, hp⟩ (ih (fun i => hi (i + 1)))
 
-theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
     FrameTransport Ω Ω' :=
   ⟨(refine_frames h.preparation.refinement).symm,
@@ -98,42 +98,42 @@ theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
   | exact h.symm
 
 theorem reorganization_endLifetimes_frameTransport_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
   obtain ⟨Ω', he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
-    reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
+    reorganization_endLifetimes_caller_framed_of hf hinv hgroup hhid hendable hend hvars
   refine ⟨Ω', he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
   rw [hframe]
   exact FrameTransport.dropDeadHidden Ω₁
 
 theorem reorganization_endLifetimes_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames :=
-  reorganization_endLifetimes_frameTransport_of hf hinv hgroup
-    (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
+  reorganization_endLifetimes_frameTransport_of hf hinv hgroup hhid
+    (hinv.toReorgInvariant hgroup hhid hall hend).endable hend hvars
 
 end BorrowCheck.LLBCA.Call

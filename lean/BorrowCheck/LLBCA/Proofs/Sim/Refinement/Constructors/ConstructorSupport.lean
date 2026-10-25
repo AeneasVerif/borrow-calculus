@@ -94,9 +94,19 @@ theorem ConstructorRefines.initial_supportRec
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact hf Γ h
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      rename_i T₀ αs₀ τs₀ U n υs ηs
+      obtain ⟨rfl, rfl, T_d, hT, hc, γs, hlen, h⟩ := h
       obtain ⟨αs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Value.WellFormedV.adt_iff.mp hw).2.2
       simp only [List.map_map, Function.comp_def, LftVar.toFree?_ofOpt, List.map_id'] at h hlen
+      by_cases hex : T_d.ctorExists n = []
+      case neg =>
+        -- TODO(exadt-w3): folding constructors with existentials: the constructor view is
+        -- taken at an existential instantiation `γs` whose lifetimes need not be valid
+        -- (InstExists / Eval-Match-Adt obligation).
+        exact sorry
+      have hfe : T_d.fieldTypes n αs υs γs = T_d.fieldTypes n αs υs [] := by
+        rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_of_ctorExists_nil hex]
+      simp only [hfe] at h hlen
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
         (h i hi hi').initial_supportRec hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw.toWF i hi').toV)
@@ -108,9 +118,9 @@ theorem ConstructorRefines.initial_supportRec
         intro i hi
         exact TypeDecl.fieldTypes_allLive hD hT
           (fun α hα => LftLiveOptV_ofOpt.mp (hv.unfoldStep.1 _ (List.mem_map_of_mem hα)))
-          hv.unfoldStep.2 _ (List.getElem_mem hi)
+          (fun _ h => by simp at h) hv.unfoldStep.2 _ (List.getElem_mem hi)
       · intro Γ hfr
-        have hfr' := hfr.constructor hD hT hc hw.toL
+        have hfr' := hfr.constructor (γs := []) hD hT hc hex hw.toL
         simp only [BCValueAllFrozenDeep] at hfr' ⊢
         exact hf Γ hfr'
   case h_9 =>

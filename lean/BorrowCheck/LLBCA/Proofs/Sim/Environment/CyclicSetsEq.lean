@@ -160,7 +160,7 @@ theorem EnvWrite.cyclicSetsEq {Ω Ω' : Env} {π : Path} {old new : Value}
           show Ω.eraseCyclicSets = (Ω.update π.pos v').eraseCyclicSets
           rw [Env.eraseCyclicSets_update, hv', Env.update_lookup_self hle]
 
-theorem DirectEnlargeCyclicSets.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem DirectEnlargeCyclicSets.cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : DirectEnlargeCyclicSets Γ Ω Ω') : Env.CyclicSetsEq Ω Ω' := by
   cases h with
   | mutable hb hl _ _ hwb hwl =>
@@ -173,7 +173,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
         (hwb.cyclicSetsEq hb₁ (by simp [Value.eraseCyclicSets]))
 
 /-- `Γ ⊢ Ω ≈_cyclic Ω'` implies that `Ω` and `Ω'` are equal up to stored cyclic sets. -/
-theorem EnlargeCyclicSets.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem EnlargeCyclicSets.cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') : Env.CyclicSetsEq Ω Ω' :=
   EnlargeCyclicSets.lift Env.CyclicSetsEq.refl (fun h₁ h₂ => h₁.trans h₂)
     (fun hd => hd.cyclicSetsEq) h
@@ -391,11 +391,11 @@ theorem Value.eq_tuple_of_eraseCyclicSets {v : Value} {c : List Value}
 
 theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {c : List Value}
-    (h : v.eraseCyclicSets = .adt T n cons αs? τs c) :
-    ∃ u, v = .adt T n cons αs? τs u ∧ Values.eraseCyclicSets u = c := by
+    {τs : List BC.Value} {c : List Value} {ηs : List Lifetime}
+    (h : v.eraseCyclicSets = .adt T n cons αs? τs c ηs) :
+    ∃ u, v = .adt T n cons αs? τs u ηs ∧ Values.eraseCyclicSets u = c := by
   match v, h with
-  | .adt _ _ _ _ _ u, h =>
+  | .adt _ _ _ _ _ u _, h =>
       simp only [Value.eraseCyclicSets, Value.adt.injEq] at h
       exact ⟨u, by simp only [h], by simp only [h]⟩
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
@@ -439,7 +439,7 @@ private theorem Values.getElem?_eraseCyclicSets {us vs : List Value}
     equal up to stored cyclic sets, read at the same path of the target
     environment; the halves of every cyclic pair of the target agree on their
     stored set, so the cyclic jumps still find their partner. -/
-theorem PlaceEval.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path} {v w : Value}
+theorem PlaceEval.cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env} {π π' : Path} {v w : Value}
     {P : Projs} {k : Capa} (h : PlaceEval Γ Ω π v P k w π')
     (hΩ : Env.CyclicSetsEq Ω Ω') (ha : Ω'.CyclicSetsAgree) :
     ∀ {v₁ : Value}, EnvRead Ω' π v₁ → v.eraseCyclicSets = v₁.eraseCyclicSets →
@@ -562,7 +562,7 @@ theorem PlaceEval.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path} {
       exact ⟨w₁, .fieldAdt rfl hu hP hp, hw⟩
 
 /-- Place evaluation from a variable transports along `Env.CyclicSetsEq`. -/
-theorem Place.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : Capa}
+theorem Place.cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : Capa}
     {w : Value} {π : Path} (h : Place Γ Ω p k w π) (hΩ : Env.CyclicSetsEq Ω Ω')
     (ha : Ω'.CyclicSetsAgree) :
     ∃ w₁, Place Γ Ω' p k w₁ π ∧ w.eraseCyclicSets = w₁.eraseCyclicSets := by
@@ -574,7 +574,7 @@ theorem Place.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : C
 
 /-- `Γ ⊢ Ω ≈_cyclic Ω'` transports place evaluation, provided the halves of every
     cyclic pair of `Ω` agree on their stored set and identifiers are unique. -/
-theorem PlaceEval.enlargeCyclicSets {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path}
+theorem PlaceEval.enlargeCyclicSets {Γ Γ₀ : LftCtx} {Ω Ω' : Env} {π π' : Path}
     {v w : Value} {P : Projs} {k : Capa} (h : PlaceEval Γ Ω π v P k w π')
     (he : EnlargeCyclicSets Γ₀ Ω Ω') (ha : Ω.CyclicSetsAgree)
     (hlu : Ω.LoansUnique) (hbu : Ω.BorrowsUnique) {v₁ : Value}
@@ -582,7 +582,7 @@ theorem PlaceEval.enlargeCyclicSets {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π π
     ∃ w₁, PlaceEval Γ Ω' π v₁ P k w₁ π' ∧ w.eraseCyclicSets = w₁.eraseCyclicSets :=
   h.cyclicSetsEq he.cyclicSetsEq (he.readsBack_agree ha hlu hbu).2 hr hv
 
-theorem Place.enlargeCyclicSets {Γ Γ₀ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : Capa}
+theorem Place.enlargeCyclicSets {Γ Γ₀ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : Capa}
     {w : Value} {π : Path} (h : Place Γ Ω p k w π)
     (he : EnlargeCyclicSets Γ₀ Ω Ω') (ha : Ω.CyclicSetsAgree)
     (hlu : Ω.LoansUnique) (hbu : Ω.BorrowsUnique) :
@@ -617,7 +617,7 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .box v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
   | .bot (some v) _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]

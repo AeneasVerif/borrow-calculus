@@ -174,7 +174,7 @@ private theorem two_writes_back {Ω Ω₁ Ω' : Env} {p₁ p₂ : Path} {o₁ n�
   subst hq
   rw [hne₂ (fun h => hne h.symm), heq₁ rfl]
 
-theorem DirectEnlargeCyclicSets.readsBack {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem DirectEnlargeCyclicSets.readsBack {Γ : LftCtx} {Ω Ω' : Env}
     (h : DirectEnlargeCyclicSets Γ Ω Ω') : Env.ReadsBack Ω' Ω := by
   intro q w hv
   cases h with
@@ -195,7 +195,7 @@ theorem DirectEnlargeCyclicSets.readsBack {Γ : BC.LftCtx} {Ω Ω' : Env}
         (by simp [Value.eraseCyclicSets]) (hb.ne_of_ne hl (by simp)) hv
       exact ⟨v, hv', he⟩
 
-theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : LftCtx} {Ω Ω' : Env}
     (h : DirectEnlargeCyclicSets Γ Ω Ω') (ha : Ω.CyclicSetsAgree)
     (hlu : Ω.LoansUnique) (hbu : Ω.BorrowsUnique) : Ω'.CyclicSetsAgree := by
   cases h with
@@ -304,7 +304,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
             obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
             exact ha.2 hvl hvb
 
-theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     Ω.CyclicSetsAgree := by
   refine ⟨?_, ?_⟩
@@ -325,7 +325,7 @@ theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 /-- Along `Γ ⊢ Ω ≈_cyclic Ω'`, every read is a read of `Ω` up to erasure and
     the halves of every cyclic pair keep storing the same set. -/
-theorem EnlargeCyclicSets.readsBack_agree {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem EnlargeCyclicSets.readsBack_agree {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') (ha : Ω.CyclicSetsAgree)
     (hlu : Ω.LoansUnique) (hbu : Ω.BorrowsUnique) :
     Env.ReadsBack Ω' Ω ∧ Ω'.CyclicSetsAgree := by
@@ -406,7 +406,7 @@ theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycle
 /-- `var` payloads after `Γ ⊢ Ω ≈_cyclic Ω'` are payloads of `Ω` up to
     erasure, and keep closed cycles. -/
 theorem EnlargeCyclicSets.var_payload_back {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ Γ' : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (h : EnlargeCyclicSets Γ' Ω Ω')
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {ρ : Path} {name : String} {payload' : Value}
@@ -444,7 +444,7 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
   | .tuple vs => by
       simp only [Value.eraseCyclicSets, Value.Frozen]
       exact Values.frozen_eraseCyclicSets vs
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Values.frozen_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w

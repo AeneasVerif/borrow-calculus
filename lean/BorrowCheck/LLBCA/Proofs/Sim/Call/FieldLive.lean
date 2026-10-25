@@ -44,59 +44,20 @@ private theorem tyArg_of_mem_bound {T_d : BC.TypeDecl} {τs : List BC.Value}
 /-- **The instantiated field types of an ADT with live arguments are live.** -/
 theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d) {Γ : LftCtx}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {γs : List (Option Lifetime)}
     (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
-    (hαs : ∀ α ∈ αs, BC.LftLiveNonempty Γ α) (hτs : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
-    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) (n : Nat) :
-    ∀ τ ∈ T_d.fieldTypes n αs τs, τ.AllLiveLifetimes Γ := by
-  intro τ hτ
-  obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
-  have hctor : T_d.ctor n ∈ T_d.constructors := by
-    simp only [BC.TypeDecl.ctor] at hf ⊢
-    cases hn : T_d.constructors[n]? with
-    | none => rw [hn] at hf; simp at hf
-    | some c => simpa using List.mem_of_getElem? hn
-  obtain ⟨hfl, hft⟩ := (hD.consistent hd).1 _ hctor f hf
-  have hfc : f.ClosedIn [] := BC.TypeDecl.ctor_fields_LC hD hd n hf
-  have hne : f.noEmptyLifetime := hD.ctor_noEmptyLifetime hd n hf
-  let σ : BC.Subst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩
-  have hlft : ∀ α ∈ f.allLifetimes, T_d.lftArg αs α = some (σ.applyLft α) := by
-    intro α hα
-    obtain ⟨i, hi, he⟩ := lftArg_of_mem_bound (hfl hα) hlenα
-    have hlive := hαs _ (List.getElem_mem hi)
-    rcases hai : αs[i] with _ | a
-    · rw [hai] at hlive
-      exact hlive.elim
-    · rw [hai] at he
-      simp only [BC.Subst.applyLft, σ, he, Option.getD_some]
-  have heq : f.subst σ = f.substDecl T_d (αs.map BC.LftVar.ofOpt) τs := by
-    refine subst_eq_substDecl_of_support f (fun α hα => ?_) (fun a ha => ?_)
-    · rw [← BC.TypeDecl.lftArg_map (f := BC.LftVar.ofOpt) rfl, hlft α hα]
-      rfl
-    · obtain ⟨j, hj, he⟩ := tyArg_of_mem_bound (hft ha) hlenτ
-      simp only [BC.Subst.applyTy, σ, he, Option.getD_some]
-  rw [← heq]
-  have hown := BC.Value.AllValidLifetimes.allLive_of_noEmpty f (BC.Value.allValid_own hfc) hne
-  refine BC.Value.AllLiveLifetimes.subst (fun a => ?_) (fun α hα => ?_) (fun a => ?_) hown
-  · simp only [σ]
-    cases h : T_d.tyArg τs a with
-    | none => simp [BC.Value.ClosedIn]
-    | some v =>
-        obtain ⟨j, -, rfl⟩ := List.getElem_of_mem (BC.TypeDecl.tyArg_mem h)
-        exact hcl _ (List.getElem_mem _)
-  · have hα' : α ∈ f.allLifetimes := BC.Value.lifetimes_subset_allLifetimes f hα
-    have h := hlft α hα'
-    obtain ⟨i, hi, he⟩ := lftArg_of_mem_bound (hfl hα') hlenα
-    have hlive := hαs _ (List.getElem_mem hi)
-    rw [he] at h
-    rw [h] at hlive
-    exact hlive
-  · simp only [σ]
-    cases h : T_d.tyArg τs a with
-    | none => simp [BC.Value.AllLiveLifetimes_var]
-    | some v =>
-        obtain ⟨j, -, rfl⟩ := List.getElem_of_mem (BC.TypeDecl.tyArg_mem h)
-        exact hτs _ (List.getElem_mem _)
+    (n : Nat) (hlenγ : γs.length = (T_d.ctorExists n).length)
+    (hαs : ∀ α ∈ αs, BC.LftLiveNonempty Γ α) (hγs : ∀ γ ∈ γs, BC.LftLiveNonempty Γ γ)
+    (hτs : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
+    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) :
+    ∀ τ ∈ T_d.fieldTypes n αs τs γs, τ.AllLiveLifetimes Γ := by
+  -- TODO(exadt-w3): field types now substitute the constructor binders
+  -- `T_d.ctorBinders n` (the type's lifetimes followed by the constructor's existential
+  -- lifetimes, instantiated by `γs`). The former proof (substitution `σ` built from
+  -- `T_d.lftArg αs`, `subst_eq_substDecl_of_support`, `AllLiveLifetimes.subst`) must be
+  -- redone with the binders `T_d.ctorBinders n` and the arguments `αs ++ γs` (`hγs`,
+  -- `hlenγ` for the existential part).
+  exact sorry
 
 end BorrowCheck.LLBCA.Call
 

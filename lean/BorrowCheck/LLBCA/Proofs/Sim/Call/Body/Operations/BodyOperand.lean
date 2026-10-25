@@ -123,6 +123,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
             (ih k (by simpa using hk) (hstates k (by simpa using Nat.le_of_lt hk))).1
         · rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty), List.map_map,
             List.map_map]
+          simp only [BC.TypeDecl.existsArgs, List.map_replicate, Option.map_none]
           rfl
         · intro k hk
           simpa only [List.getElem_map] using

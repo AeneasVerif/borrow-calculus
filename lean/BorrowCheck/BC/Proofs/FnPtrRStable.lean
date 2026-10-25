@@ -38,15 +38,17 @@ theorem TypeDecl.lftArg_map_of_bound {L L' : Type} {T_d : TypeDecl} {αs : List 
       have hi' : i < αs.length := hlen ▸ hi
       simp [TypeDecl.lftArg, hidx, List.getElem?_eq_getElem hi']
 
-/-- Mapping the lifetimes of `(T_d.fieldTypes n ᾱ τ̄)` is instantiating at the mapped
+/-- Mapping the lifetimes of `(T_d.fieldTypes n ᾱ τ̄ γ̄)` is instantiating at the mapped
     arguments: the declared fields only mention the binders and no `∅`. -/
 theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {αs : List (Option Lifetime)}
-    (hlen : αs.length = T_d.lifetimes.length) (τs : List Value)
-    (g : Option Lifetime → Option Lifetime) :
-    (T_d.fieldTypes n αs τs).map (Value.mapOptLifetimes g) =
-      T_d.fieldTypes n (αs.map g) (τs.map (Value.mapOptLifetimes g)) := by
+    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {αs γs : List (Option Lifetime)}
+    (hlen : αs.length = T_d.lifetimes.length) (hγ : γs.length = (T_d.ctorExists n).length)
+    (τs : List Value) (g : Option Lifetime → Option Lifetime) :
+    (T_d.fieldTypes n αs τs γs).map (Value.mapOptLifetimes g) =
+      T_d.fieldTypes n (αs.map g) (τs.map (Value.mapOptLifetimes g)) (γs.map g) := by
   simp only [TypeDecl.fieldTypes, List.map_map]
+  rw [TypeDecl.padLftArgs_of_length hlen,
+    TypeDecl.padLftArgs_of_length (by simpa using hlen)]
   refine List.map_congr_left fun τ hτ => ?_
   have hctor : T_d.ctor n ∈ T_d.constructors ∨ (T_d.ctor n).fields = [] := by
     simp only [TypeDecl.ctor]
@@ -58,13 +60,18 @@ theorem TypeDecl.fieldTypes_mapOpt {D : DeclCtx} (hD : D.WellFormed) {T : String
     · exact h
     · rw [h] at hτ; simp at hτ
   have hcons := (hD.1 T T_d hd).1
-  refine Value.substDecl_mapOpt g τ (hcons.2.1 _ hmem τ hτ) (hcons.1 _ hmem τ hτ).1
+  have hS : τ.allLifetimes ⊆ (T_d.ctorBinders n).boundLifetimes := by
+    rw [TypeDecl.boundLifetimes_ctorBinders]
+    exact (hcons.1 _ hmem τ hτ).1
+  have hlen' : (αs ++ γs).length = (T_d.ctorBinders n).lifetimes.length := by
+    simp [TypeDecl.ctorBinders, hlen, hγ]
+  refine Value.substDecl_mapOpt g τ (hcons.2.1 _ hmem τ hτ) hS
     (fun x hx => ?_) (fun a => ?_)
-  · rw [TypeDecl.lftArg_map_of_bound (LftVar.mapFree g) (by simpa using hlen) hx]
+  · rw [TypeDecl.lftArg_map_of_bound (LftVar.mapFree g) (by simpa using hlen') hx]
     congr 1
     simp [List.map_map, Function.comp_def, LftVar.mapFree_ofOpt]
   · rw [TypeDecl.tyArg_map_ext]
-    cases T_d.tyArg τs a with
+    cases (T_d.ctorBinders n).tyArg τs a with
     | none => simp [Value.mapOptLifetimes]
     | some v => simp
 
@@ -146,15 +153,31 @@ theorem Compat.mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       rw [Value.mapOptLifetimes_adt_ofOpt, Value.mapOptLifetimes_adt_ofOpt]
       refine .adt rfl rfl (by simpa using hlenα) (by simpa using hlen) fun j hj => ?_
       simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | consAdt h₀ h₁ hd hα hlenτ _ hn hf hlenυ _ ihτ ihυ =>
+  | @consAdt _ _ T T_d n αs' τs τs' υs τf h₀ h₁ hd hα hlenτ _ hn hf hlenυ _ ihτ ihυ =>
       subst h₀ h₁ hf
       rw [Value.mapOptLifetimes_adt_ofOpt]
       simp only [Value.mapOptLifetimes]
+      have hF := TypeDecl.fieldTypes_mapOpt hD hd hα (n := n)
+        (γs := T_d.existsArgs n none) (by simp [TypeDecl.existsArgs]) τs' g
+      have hlenF : (T_d.fieldTypes n (αs'.map g) (τs'.map (Value.mapOptLifetimes g))
+          (T_d.existsArgs n none)).length = (T_d.fieldTypes n αs' τs'
+          (T_d.existsArgs n none)).length := by
+        simp [TypeDecl.fieldTypes]
       refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-        (fun j hj => ?_) hn (TypeDecl.fieldTypes_mapOpt hD hd hα _ g).symm
-        (by simpa using hlenυ) fun k hk => ?_
+        (fun j hj => ?_) hn rfl (by simpa [hlenF] using hlenυ) fun k hk => ?_
       · simpa only [List.getElem_map] using ihτ j (by simpa using hj)
-      · simpa only [List.getElem_map] using ihυ k (by simpa using hk)
+      · have ih := ihυ k (by simpa using hk)
+        by_cases hE : (T_d.existsArgs n none).map g = T_d.existsArgs n none
+        · rw [hE] at hF
+          simpa only [List.getElem_map, ← hF] using ih
+        · -- TODO: here `T_d.C_n` has existential lifetimes and `g ∅ ≠ ∅`, so the mapped field
+          -- types instantiate them with `g ∅` while `Compat-Cons-Adt` requires `∅`. Closing
+          -- this case needs a lemma relating by `Compat` two instantiations of a declared field
+          -- type that differ only on its existential lifetimes (kept out of function pointers
+          -- and ADT lifetime arguments by `TypeDecl.WfExists`); its constructor and reserved-loan
+          -- cases need `Compat` to survive the instantiation of the declaration, which needs
+          -- the well-formedness of the type arguments `τs'`, not assumed by this statement.
+          sorry
   | fnPtr h₀ h₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
       subst h₀ h₁
       rename_i γs γs'
@@ -653,23 +676,25 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     · simpa only [List.getElem_map] using ihυ k (by simpa using hk) hm γ hγ Α'
   case consAdt =>
     intros
-    rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ _ ihυ hm γ hγ Α'
+    rename_i h₀ h₁ hd hα hlenτ hargs hn hex hfields hlenυ _ ihυ hm γ hγ Α'
     subst h₀ h₁ hfields
     rw [Value.mapOptLifetimes_adt_ofOpt]
     simp only [Value.mapOptLifetimes]
     refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ) (fun j hj => ?_) hn
-      (TypeDecl.fieldTypes_mapOpt hD hd hα _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
+      hex (TypeDecl.fieldTypes_mapOpt hD hd hα (γs := []) (by simp [hex]) _ _).symm (by simpa using hlenυ)
+      (fun k hk => ?_)
     · simpa only [List.getElem_map] using
         Compat.mapOptLifetimes hD _ (hg _ γ) (hargs j (by simpa using hj))
     · simpa only [List.getElem_map] using ihυ k (by simpa using hk) hm γ hγ Α'
   case adtStruct =>
     intros
-    rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ _ ihυ hm γ hγ Α'
+    rename_i h₀ h₁ hd hα hone hex hlenτ hargs hfields hlenυ _ ihυ hm γ hγ Α'
     subst h₀ h₁ hfields
     rw [Value.mapOptLifetimes_adt_ofOpt]
     simp only [Value.mapOptLifetimes]
-    refine .adtStruct rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ)
-      (fun j hj => ?_) (TypeDecl.fieldTypes_mapOpt hD hd hα _ _).symm (by simpa using hlenυ)
+    refine .adtStruct rfl rfl hd (by simpa using hα) hone hex (by simpa using hlenτ)
+      (fun j hj => ?_) (TypeDecl.fieldTypes_mapOpt hD hd hα (γs := []) (by simp [hex]) _ _).symm
+      (by simpa using hlenυ)
       (fun k hk => ?_)
     · simpa only [List.getElem_map] using
         Compat.mapOptLifetimes hD _ (hg _ γ) (hargs j (by simpa using hj))

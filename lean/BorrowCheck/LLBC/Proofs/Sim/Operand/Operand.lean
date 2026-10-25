@@ -11,7 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 namespace BorrowCheck.LLBCA
 
 /-- Literal operands preserve any related environment without WF assumptions. -/
-theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {lv : BC.Literal.Val} {v : Value}
     (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalOp D Δ Γ Ω_r (.lit lv) v Ω'_r) :
@@ -29,7 +29,7 @@ theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cons hop => cases hop
 
 /-- Primitive operand copying preserves the supplied target environment exactly. -/
-theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalOp D Δ Γ Ω_r (.copy p) v Ω'_r) :

@@ -29,6 +29,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.BC.Proofs.ExtCopy
 
 @[expose] public section
 
@@ -61,7 +62,7 @@ theorem Env.BorrowDepAcyclic.consAnonList_noMutOrCyclicBorrow {Ω : Env} :
 
 /-- Every lifetime of an all-frozen type is live, hence not dead; the empty
     lifetime is never frozen. -/
-theorem frozen_not_dead {Γ : LftCtx}
+theorem frozen_not_dead {Γ : BC.LftCtx}
     (α : Option Lifetime) (h : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Γ α := by
   cases α with
   | none => exact h.elim
@@ -313,7 +314,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       simpa [PathElem.derefCount] using
         ih hcompD ⟨Α, Values.WellFormed.get hwf i hi⟩
           (Values.AllValidLifetimes.get hal i hi)
-  | @fieldAdt v v' υ_f T n cons αs τs υs f projs Pi hv hlook hQ _ _ =>
+  | @fieldAdt v v' υ_f T n cons αs τs υs ηs f projs Pi hv hlook hQ _ _ =>
       /- `Read-Field-Adt`: an ADT or a folded constructor application, neither of
          which is `CopyableD`. -/
       intro hcp _ _
@@ -416,15 +417,17 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   -- the partner borrow, and the route from its retained value to the loan
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
-  have hsubVc : BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_f := hty
+  have hsubVc : HasType D Δ Γ ∅ v_c τ_f := hty
   -- transport it down to the retained value's own BC type
   obtain ⟨Α_l, hwfLoan⟩ := hwfLoan
   simp only [Value.WellFormed] at hwfLoan
-  have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f (latestFuture τ_f τs) :=
+  have hsubτ : BC.ExtSubtype D Δ.toBC (.ext Γ) Α_l .regular τ_f (latestFuture τ_f τs) :=
     subtypeSequence.mem_subtype hwfLoan.2.2.1 (latestFuture_mem τ_f τs)
-  have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
-    exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD
-      (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) hcpD
+  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
+      BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
+    fun _ hd => BC.LftCtx.kill_eq_of_dead hd
+  have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC :=
+    hsubVc.copyableD hkill (hsubτ.copyableD hkill hcpD)
   -- so the retained value has nothing behind an indirection
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
@@ -441,8 +444,8 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 /-- The shared view of a cyclic mutable loan is never `BC.Copyable`.
 
     This is the `Value.sharedCopy` obligation, arriving through
-    `SharedSubtype-CyclicMutableLoan`, whose premise is a `BC.SharedSubtype`
-    from `mut_loan β τ_view`. `BC.SharedSubtype.copyableD` transports
+    `SharedSubtype-CyclicMutableLoan`, whose premise is a `BC.ExtSubtype`
+    from `mut_loan β τ_view`. `BC.ExtSubtype.copyableD` transports
     `CopyableD` across it, and the `mut_loan` clause of `BC.Value.CopyableD`
     hands back the view itself. -/
 theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -454,10 +457,12 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic)
     (hread : EnvRead Ω ρ (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hmem : τ_view ∈ τ_f :: τs)
-    (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ)
+    {m : BC.ExtSubtypeMode}
+    (hshared : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
-  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a → Γ.kill a = Γ :=
+  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
+      BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable
@@ -465,13 +470,13 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hshared.copyableD hkill hcpD).2
   obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
-  have hsubVc : BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_f := hty
+  have hsubVc : HasType D Δ Γ ∅ v_c τ_f := hty
   obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread
   simp only [Value.WellFormed] at hwfLoan
-  have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f τ_view :=
+  have hsubτ : BC.ExtSubtype D Δ.toBC (.ext Γ) Α_l .regular τ_f τ_view :=
     subtypeSequence.mem_subtype hwfLoan.2.2.1 hmem
-  have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
-    exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD hkill hviewD
+  have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC :=
+    hsubVc.copyableD hkill (hsubτ.copyableD hkill hviewD)
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
       (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
@@ -505,6 +510,59 @@ theorem hiddenLoan_absurd_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, hτ⟩ := hcyc
     exact hiddenView_not_copyable hwf hclosed hacyc hread
       (by rw [hτ]; exact hcopyable)
+
+theorem BC.Value.AllFrozen.mono
+    {Γ Γ' : BC.LftCtx} {τ : BC.Value}
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    (h : τ.AllFrozen Γ) :
+    τ.AllFrozen Γ' := by
+  have hopt : ∀ α : Option BC.LftVar,
+      BC.LftFrozenOptOrBound Γ α → BC.LftFrozenOptOrBound Γ' α := by
+    intro α hα
+    match α, hα with
+    | none, hα => exact hα
+    | some (.free a), hα => exact hfrozen hα
+    | some (.bound b), hα => exact hα
+  induction τ using BC.Value.induct with
+  | lit | symbolic | var | bot =>
+      simp only [BC.Value.AllFrozen]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨fun α hα => hfrozen (h.1 α hα), fun τ' hmem => ihs τ' hmem (h.2.1 τ' hmem),
+        ih h.2.2⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | tuple τs ihs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      intro τ hmem
+      exact ihs τ hmem (h τ hmem)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1,
+        ihp h.2.1, ihc h.2.2⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1,
+        ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | shrBorrow α τ ih
+  | mutLoan α τ ih
+  | shrLoan α τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1, ih h.2⟩
+  | box τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ih h
+  | adt T αs τs ihs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      refine ⟨fun α hmem => hopt α (h.1 α hmem), fun τ hmem => ?_⟩
+      exact ihs τ hmem (h.2 τ hmem)
+  | cons T n τs υs ihτ ihυ =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact fun υ hmem => ihυ υ hmem (h υ hmem)
 
 end BorrowCheck.LLBCA
 

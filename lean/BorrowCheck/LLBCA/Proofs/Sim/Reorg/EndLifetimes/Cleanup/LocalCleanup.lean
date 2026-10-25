@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
 
 namespace BorrowCheck.LLBCA
 
-inductive DirectSimpleValue (Γ : BC.LftCtx)
+inductive DirectSimpleValue (Γ : LftCtx)
     (v v' : Value) : Prop where
   | step : ∀ {P : PathElems} {old new : Value},
       Read v P old →
@@ -17,7 +17,7 @@ inductive DirectSimpleValue (Γ : BC.LftCtx)
         DirectSimpleEnd Γ Ω Ω') →
       DirectSimpleValue Γ v v'
 
-def SimpleValueEnd (Γ : BC.LftCtx)
+def SimpleValueEnd (Γ : LftCtx)
     (v v' : Value) : Prop :=
   Relation.ReflTransGen (DirectSimpleValue Γ) v v'
 
@@ -29,7 +29,7 @@ private theorem singletonEnv.lookup_zero (v : Value) :
   simp [singletonEnv, Env.consAnon, Env.lookup]
 
 private theorem singletonEnv.allValid
-    {Γ : BC.LftCtx} {v : Value}
+    {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) :
     Env.AllValidLifetimes Γ (singletonEnv v) := by
   intro p hp
@@ -38,7 +38,7 @@ private theorem singletonEnv.allValid
   exact h
 
 private theorem singletonEnv.allNoHard
-    {Γ : BC.LftCtx} {v : Value}
+    {Γ : LftCtx} {v : Value}
     (h : v.NoHardPendingIn Γ) :
     (singletonEnv v).AllNoHard Γ := by
   intro p hp
@@ -47,7 +47,7 @@ private theorem singletonEnv.allNoHard
   exact h
 
 private theorem singletonEnv.pendingCount
-    {Γ : BC.LftCtx} {v : Value} :
+    {Γ : LftCtx} {v : Value} :
     (singletonEnv v).pendingCount Γ =
       v.pendingCount Γ := by
   simp [singletonEnv, Env.consAnon, Env.pendingCount]
@@ -99,7 +99,7 @@ private theorem EnvWrite.singleton_inv
               simp [singletonEnv, Env.consAnon, Env.lookup] at hlook
 
 private theorem DirectSimpleEnd.singleton_inv
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v : Value} {Ω' : Env}
     (h : DirectSimpleEnd Γ (singletonEnv v) Ω') :
     ∃ v', DirectSimpleValue Γ v v' ∧
@@ -167,7 +167,7 @@ private theorem DirectSimpleEnd.singleton_inv
         exact .cyclicMutLoan hread hmem hdead hwrite), hΩ⟩
 
 theorem Value.simpleEndRun
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {v : Value}
     (hvalid : v.AllValidLifetimes Γ)
     (hhard : v.NoHardPendingIn (Γ.killSet Alpha))
     (hfuture : ∀ {P : PathElems} {w : Value}, Read v P w →
@@ -217,7 +217,7 @@ theorem Value.simpleEndRun
   exact ⟨v', hvalueSteps, hvValid, hvHard, hvNone⟩
 
 theorem SimpleValueEnd.fakeMutLoan
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {α : Option Lifetime} {v v' : Value}
     (h : SimpleValueEnd Γ v v') :
     SimpleValueEnd Γ (.fakeMutLoan α v)
@@ -237,7 +237,7 @@ theorem SimpleValueEnd.fakeMutLoan
           exact Relation.ReflTransGen.tail ih hstep
 
 private theorem DirectSimpleValue.lift
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
     (hstep : DirectSimpleValue Γ v v') :
@@ -259,7 +259,7 @@ private theorem DirectSimpleValue.lift
           (Γ := Γ) hroot hrootWrite⟩
 
 theorem SimpleValueEnd.lift
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
     (hsteps : SimpleValueEnd Γ v v') :
@@ -279,7 +279,7 @@ theorem SimpleValueEnd.lift
         hroot', by omega⟩
 
 private theorem SimpleValueEnd.lift_disjoint
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω : Env} {π π' : Path} {v v' other : Value}
     (hroot : EnvRead Ω π v)
     (hother : EnvRead Ω π' other)

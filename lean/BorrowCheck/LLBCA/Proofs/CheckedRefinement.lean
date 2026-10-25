@@ -14,8 +14,6 @@ public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
-
 /-- Check one complete replacement against the source `Ω`. The root is strict;
     named payloads retain their stronger frozen check through `WellFormed`. -/
 @[typst "pcheckbinding" [true, true, true, true, true, true] false]
@@ -26,7 +24,7 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     v'.AllValidLifetimes Γ ∧
     v'.MutBorrowLinked D Δ Γ Ω ∧
     v'.SharedBorrowLinked D Δ Γ Ω ∧
-    (b = .anon → Forgettable D Δ Γ ∅ false v') ∧
+    (b = .anon → Forgettable₀ D Δ (.ext Γ) ∅ false v') ∧
     (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ)
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
@@ -41,7 +39,7 @@ def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
       BC.LftDead Γ α ∧ CurrentViewSpine Γ v Pi w
   | .tuple vs, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
-  | .adt _ _ true _ _ vs, .field f :: Pi, w =>
+  | .adt _ _ true _ _ vs _, .field f :: Pi, w =>
       ∃ h : f < vs.length, CurrentViewSpine Γ vs[f] Pi w
   | _, _, _ => False
 
@@ -51,7 +49,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      Subtype D Δ Γ ∅ Ω.loanSet v v' →
+      Subtype D Δ (.ext Γ) ∅ Ω.loanSet v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       DirectRefine D Δ Γ Ω Ω'
@@ -61,7 +59,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists α) τ'₀ τ →
       Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →

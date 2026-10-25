@@ -28,7 +28,7 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
     when the replacement borrow is locally WF. Compatibility transports the
     enclosing mutable promise and constructor-field layout constraints. -/
 theorem CurrentViewSpine.write_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
@@ -68,7 +68,7 @@ theorem CurrentViewSpine.write_wellFormed
       have hfield := Values.WellFormed.get hsrc i hi
       rw [heq] at hs hfield
       exact Values.WellFormed.set hsrc hi (ih hs hfield rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       cases cons with
@@ -81,8 +81,8 @@ theorem CurrentViewSpine.write_wellFormed
           rw [heq] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CurrentViews.of_write hs hc hw
-          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
+          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hηs, hfields⟩, hvals, hhead⟩ := hsrc
+          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hηs, ?_⟩,
             Values.WellFormed.set hvals hi hchild, hhead⟩
           dsimp only
           intro τf hf
@@ -123,7 +123,7 @@ theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
     current view, the actual current write is a checked refinement. The new
     binding's guards are constructed from source linkage and the strict spine. -/
 theorem EnvWrite.currentRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -142,7 +142,8 @@ theorem EnvWrite.currentRefine
   have hwtype := hwtype'.toL
   have hc := hcurrent.toCompatRec hwf.declsWf hwtype hwtype'.closed
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
-    ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
+    ⟨hwold.1, BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hinitial,
+      hwold.2.2.1, hwtype'⟩
   have halold := hwf.allLive_of_envRead hborrow
   have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
     ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
@@ -184,7 +185,7 @@ theorem EnvWrite.currentRefine
     view has been prepared. The exact BC access/write supplies the current
     bound and lifetime validity; all output invariant obligations are proved. -/
 theorem EnvWrite.current_constructor_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -198,7 +199,8 @@ theorem EnvWrite.current_constructor_refines
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -211,7 +213,7 @@ theorem EnvWrite.current_constructor_refines
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hD hT hc
-      (by simpa only [List.length_map] using hlenα.symm) hwr hal.2.2.2 hborrowWf.2.2.2
+      (by simpa only [List.length_map] using hlenα.symm) hex hwr hal.2.2.2 hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

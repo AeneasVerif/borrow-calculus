@@ -39,7 +39,7 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
     prefix or Endable premise is needed. -/
-theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
@@ -122,7 +122,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
     Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb
@@ -134,11 +134,24 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa [target, Env.pushCallFrame, Env.bindings] using hm
     exact hdrop (hm'.resolve_left hno) rfl
   · intro p hp
-    exact Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOnly)
-      (fun _ ha => Finset.mem_union_left _ ha)
+    refine Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOrHidden)
+      (fun x ha => ?_)
       (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
+    by_cases hx : x ∈ Γ.hidden
+    · exact Finset.mem_union_right _ hx
+    · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨ha, hx⟩))
   · rw [Env.consAnonList_nil]
     exact hclosed
+  · -- TODO(exadt-w3): `hidden_wf` of the callee entry environment: its ADT values are
+    -- those of the caller (`horigin`), its new named bindings are the held argument values
+    -- and bottoms; needed: the held arguments mention no hidden lifetime (they become named
+    -- bindings) — from the BC argument types checked in `toBC(Γ)` — and the hidden lists
+    -- stay pairwise disjoint (moves only).
+    exact sorry
+  · -- TODO(exadt-w3): `hidden_constraints_valid` of the callee entry environment: the
+    -- justifying shared loans of the caller's hidden constraints are relocated with the
+    -- environment (`hfwd`), the freeze only adds frozen lifetimes.
+    exact sorry
 
 end BorrowCheck.LLBCA.Call
 

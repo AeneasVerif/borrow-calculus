@@ -7,11 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 
 namespace BorrowCheck.LLBCA
 
-private theorem descriptor_refl {D Δ Γ} (d : ReservedDescriptor) :
+private theorem descriptor_refl {D Δ} {Γ : LftCtx} (d : ReservedDescriptor) :
     ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d :=
   ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl (.refl d)
 
-private theorem Write.reserved_types {D Δ Γ old new source target P}
+private theorem Write.reserved_types {D Δ} {Γ : LftCtx} {old new source target P}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ [])
     (hsa : source.AnnotationsWf D Δ.toBC) :
@@ -26,7 +26,10 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       subst_vars
       have hread := hr.after_child rfl
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback hsa.cyclicResLoan_child
-      exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht), rfl⟩
+      exact .some ⟨rfl, .refl rfl, .some (fun ht => HasType.ofSubtypeBack_at hsub
+        (by
+          -- TODO(exadt-w3): the write keeps the hidden lifetimes of the retained current.
+          sorry) ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
@@ -40,19 +43,19 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       subst target
       exact .none
 
-private theorem Option.types_right {D Δ Γ} {a : Option ReservedDescriptor} {b : ReservedDescriptor}
+private theorem Option.types_right {D Δ} {Γ : LftCtx} {a : Option ReservedDescriptor} {b : ReservedDescriptor}
     (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some b)) :
     ∃ d, a = some d ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d b := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
-private theorem Option.types_left {D Δ Γ} {a : ReservedDescriptor} {b : Option ReservedDescriptor}
+private theorem Option.types_left {D Δ} {Γ : LftCtx} {a : ReservedDescriptor} {b : Option ReservedDescriptor}
     (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) (some a) b) :
     ∃ d, b = some d ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a d := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
-theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
+theorem EnvWrite.reserved_leaf_origin {D Δ} {Γ : LftCtx}
     {Ω Ω' : Env} {π_b π : Path} {old new v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hb : EnvRead Ω π_b old)
@@ -85,7 +88,7 @@ theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
     obtain ⟨d₀, hd₀, hrel⟩ := Option.types_right hrel
     exact ⟨v₀, d₀, hread, hd₀, hrel⟩
 
-private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
+private theorem EnvWrite.return_clear_origin {D Δ} {Γ : LftCtx} {p c}
     {Ω Ω' : Env} {π_b π : Path} {old v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hb : EnvRead Ω π_b old)
@@ -99,7 +102,7 @@ private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
     cases e with
     | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr hv hΩa
 
-private theorem EnvWrite.return_target_outside {D Δ Γ old new}
+private theorem EnvWrite.return_target_outside {D Δ} {Γ : LftCtx} {old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hp : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
@@ -159,7 +162,7 @@ private theorem EnvRead.return_leaf_not_prefix {Ω : Env} {p q : Path} {leaf v :
       rw [hleaf e] at hc
       cases hc
 
-theorem Write.reserved_types_transport {D Δ Γ old new source target P}
+theorem Write.reserved_types_transport {D Δ} {Γ : LftCtx} {old new source target P}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hr : Read source P old) (hw : Write source P new target) (hn : P ≠ [])
     (hsa : source.AnnotationsWf D Δ.toBC) :
@@ -167,7 +170,7 @@ theorem Write.reserved_types_transport {D Δ Γ old new source target P}
       D Δ Γ) source.reservedDescriptor target.reservedDescriptor :=
   hw.reserved_types hback hr hn hsa
 
-theorem EnvWrite.reserved_target_outside {D Δ Γ old new}
+theorem EnvWrite.reserved_target_outside {D Δ} {Γ : LftCtx} {old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hp : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
@@ -177,7 +180,7 @@ theorem EnvWrite.reserved_target_outside {D Δ Γ old new}
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' :=
   hw.return_target_outside hback hp hq hv hn hΩa
 
-theorem Env.returnReservedTransport {D Δ Γ}
+theorem Env.returnReservedTransport {D Δ} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {parent loan source returned : Value} {p₀ p c₀ c : BC.Value} {edge : PathElem}
     (hb : EnvRead Ω π_b parent) (hl : EnvRead Ω π_l loan)

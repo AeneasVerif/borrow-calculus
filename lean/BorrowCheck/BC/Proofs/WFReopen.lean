@@ -45,7 +45,7 @@ theorem Value.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCt
   | @cons v T n τs υs T_d h₀ _ hd hlenτ hn hlenυ hcomp _ ihτ ihυ =>
     subst h₀
     simp only [Value.substLifetimes]
-    have hfl : (T_d.fieldTypes n T_d.emptyLftArgs τs).length = υs.length := by
+    have hfl : (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.existsArgs n none)).length = υs.length := by
       simp only [TypeDecl.fieldTypes, List.length_map]; exact hlenυ
     -- `cons T n τs υs ~ adt T ∅⃗ τs ~ adt T ∅⃗ σ(τs) ~ cons T n σ(τs) σ(υs)`
     have hl : Compat D (.cons T n τs υs) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
@@ -53,8 +53,8 @@ theorem Value.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCt
         hfl.symm (fun k hk => (hcomp k (by omega) hk).symm)
     have hr : Compat D (.cons T n (τs.map (Value.substLifetimes σ)) (υs.map (Value.substLifetimes σ)))
         (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) (τs.map (Value.substLifetimes σ))) := by
-      have hf := TypeDecl.fieldTypes_substLifetimes (σ := σ)
-        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs = _)
+      have hf := TypeDecl.fieldTypes_existsArgs_substLifetimes (σ := σ)
+        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.existsArgs n none) = _)
       rw [TypeDecl.emptyLftArgs_map] at hf
       refine .consAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (fun j _ => .refl rfl) hn
         hf (by simp only [List.length_map]; exact hfl.symm) (fun k hk => ?_)
@@ -223,16 +223,16 @@ theorem Value.WellFormedLayout.of_substLifetimes_eq {D : DeclCtx} (hD : D.WellFo
           T_d.typeVars.length = xs.length →
           (Value.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) xs).WellFormedLayout D Δ :=
         fun xs hxs hlen => .adt rfl hd (by simp [TypeDecl.emptyLftArgs]) hlen hxs
-      have hF := TypeDecl.fieldTypes_substLifetimes (σ := σ) (n := n)
-        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs = _)
-      have hF' := TypeDecl.fieldTypes_substLifetimes (σ := σ) (n := n)
-        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs' = _)
+      have hF := TypeDecl.fieldTypes_existsArgs_substLifetimes (σ := σ) (n := n)
+        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.existsArgs n none) = _)
+      have hF' := TypeDecl.fieldTypes_existsArgs_substLifetimes (σ := σ) (n := n)
+        (rfl : T_d.fieldTypes n T_d.emptyLftArgs τs' (T_d.existsArgs n none) = _)
       rw [TypeDecl.emptyLftArgs_map, hτs] at hF'
       rw [TypeDecl.emptyLftArgs_map] at hF
       rw [hF] at hF'
       obtain ⟨hlF, hpF⟩ := List.map_eq_map_getElem hF'
       refine .cons rfl hwτ hd (by omega) hn (by omega) (fun k hk hk' => ?_) hwυ
-      have hk₀ : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by omega
+      have hk₀ : k < (T_d.fieldTypes n T_d.emptyLftArgs τs (T_d.existsArgs n none)).length := by omega
       exact hC (hcomp k hk₀ (by omega))
         (TypeDecl.fieldTypes_wellFormedLayout hD hd (hadt τs hwτ₀ hlenτ) k hk₀)
         (hwυ₀ _ (List.getElem_mem _))

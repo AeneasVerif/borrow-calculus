@@ -247,7 +247,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
-    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_⟩
+    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_, ?_, ?_⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -261,6 +261,15 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans])
         (by trivial))
     exact hinv.borrowDepAcyclic
+  · -- TODO(exadt-w3): hiddenWf preservation by FreshSymbolic: the head binding
+    -- `x ↦ lit` (no ADT value, no hidden lifetime, no lifetime in its BC view) is
+    -- replaced by a tagged literal of the same kind; the ADT values of the environment
+    -- and their hidden lists are unchanged.
+    sorry
+  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by FreshSymbolic: the shared
+    -- loans of the environment and the values below them are unchanged (the written
+    -- head binding is a literal).
+    sorry
 
 /-- A genuine FreshSymbolic reorganization, exact in the requested namespace,
     with the full result invariant and an arbitrary hidden tail. -/
@@ -366,7 +375,7 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
       (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
       (∀ x τ, r ≠ .bot (some x) τ) ∧
       (∀ vs, r ≠ .tuple vs) ∧
-      (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
+      (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
       (∀ α x, r ≠ .fakeMutLoan α x) ∧
       (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)) :
     Read v Q r := by
@@ -385,13 +394,13 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
     have hdesc := ancestor_descendable hr hb hqp hne'
     rcases write_out_descendable hi hS hdesc with
       ⟨x, he⟩ | ⟨ℓ, a₀, a, p₀, p, c, he⟩ | ⟨x, τ, he⟩ |
-      ⟨vs, he⟩ | ⟨T, n, c, αs, ts, vs, he⟩ | ⟨a, x, he⟩ |
+      ⟨vs, he⟩ | ⟨T, n, c, αs, ts, vs, ηs, he⟩ | ⟨a, x, he⟩ |
       ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, he⟩
     · exact (hsimple.1 _ he).elim
     · exact (hsimple.2.1 _ _ _ _ _ _ he).elim
     · exact (hsimple.2.2.1 _ _ he).elim
     · exact (hsimple.2.2.2.1 _ he).elim
-    · exact (hsimple.2.2.2.2.1 _ _ _ _ _ _ he).elim
+    · exact (hsimple.2.2.2.2.1 _ _ _ _ _ _ _ he).elim
     · exact (hsimple.2.2.2.2.2.1 _ _ he).elim
     · exact (hsimple.2.2.2.2.2.2 _ _ _ _ _ _ _ _ _ _ he).elim
 
@@ -493,7 +502,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
         (∀ x τ, r ≠ .bot (some x) τ) ∧
         (∀ vs, r ≠ .tuple vs) ∧
-        (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
+        (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
         (∀ α x, r ≠ .fakeMutLoan α x) ∧
         (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts))
       (hr : EnvRead (Ω.update i out) π r) : EnvRead Ω π r := by
@@ -507,7 +516,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
         (∀ x τ, r ≠ .bot (some x) τ) ∧
         (∀ vs, r ≠ .tuple vs) ∧
-        (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
+        (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
         (∀ α x, r ≠ .fakeMutLoan α x) ∧
         (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts))
       (hr : EnvRead Ω π r) : EnvRead (Ω.update i out) π r := by
@@ -685,7 +694,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨out, hw, hm', hb⟩ := (hm root hl).replace (new := .lit (some (t, true)) lv)
       have hew : EnvWrite Ω π (.lit (some (t, true)) lv) (Ω.update π.pos out) :=
         .base hl hw rfl
-      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩⟩
+      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩⟩
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
           (hm root hl) hw hm' hb htag (hu root hl) hn ht
       · intro b v hmem hbanon
@@ -707,6 +716,16 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           (Env.BorrowBound.write (Env.borrowBound_self _) hew (.base hl hread)
             (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) (by trivial))
           hinv.borrowDepAcyclic
+      · -- TODO(exadt-w3): hiddenWf preservation by FreshSymbolic: a literal leaf at a
+        -- mutable path is replaced by a tagged literal; every ADT value read in the new
+        -- environment is read in the old one with the same header and hidden list
+        -- (`Write.leaf_read_origin`), `hidden(Ω)` and the BC views' lifetimes of the
+        -- named bindings are unchanged.
+        sorry
+      · -- TODO(exadt-w3): hiddenConstraintsValid preservation by FreshSymbolic: shared
+        -- loans, the ADT values below them and the mutable borrows / reserved loans on
+        -- the way are read back in the old environment with the same lifetimes.
+        sorry
 
 private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
     {P : PathElems} {Pi : BC.PathElems} {σ : SymbolId → SymbolId} {τ : BC.Value}
@@ -1161,7 +1180,7 @@ private theorem namespaceRegression_read {π : Path} {v : Value}
       · exact Or.inr (Or.inr (Or.inr (read_leaf (by intro e; simp [Value.childAt]) hr).2))
 
 private theorem namespaceRegression_invariant :
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) []
       namespaceRegressionEnv := by
   have noLoans {π : Path} {v : Value} (hr : EnvRead namespaceRegressionEnv π v) :
       v.loans = [] := by
@@ -1186,9 +1205,9 @@ private theorem namespaceRegression_invariant :
     · cases he
     · cases he
   have hbindings : ∀ q ∈ namespaceRegressionEnv.bindings,
-      q.2.WellFormed BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ := by
+      q.2.WellFormed BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) ∅ := by
     simp [namespaceRegressionEnv, Env.bindings, Value.WellFormed]
-  have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+  have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty)
       namespaceRegressionEnv := by
     refine {
       declsWf := ?_
@@ -1248,7 +1267,26 @@ private theorem namespaceRegression_invariant :
       exact (noConditional hr).elim
     · simp [namespaceRegressionEnv, Env.bindings, Env.AllValidLifetimes,
         Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_⟩
+  have noAdt {π : Path} {T : String} {n : Nat} {c : Bool}
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+      {ηs : List Lifetime}
+      (hr : EnvRead namespaceRegressionEnv π (.adt T n c αs τs vs ηs)) : False := by
+    rcases namespaceRegression_read hr with he | he | he | he
+    · cases he
+    · cases he
+    · cases he
+    · cases he
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  rotate_left 4
+  · unfold HiddenWf
+    refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
+      ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
+        fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
+      fun x w _ => by simp [LftCtx.ofBC]⟩
+    simp [Env.consAnonList, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
+      Value.hiddenOf, LftCtx.ofBC]
+  · intro c hc
+    simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1298,14 +1336,14 @@ theorem freshSymbolic_namespace_regression :
     let target : BC.Env := ⟨[
       ("x", .box (.symbolic ⟨1⟩ (.val (.bool true)))),
       ("visible", .symbolic ⟨2⟩ .bool)]⟩
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) [] Ω ∧
       Function.Injective σ ∧ ¬ Function.Surjective σ ∧
       (⟨0⟩ : SymbolId) ∈ Ω.symbols ∧ σ ⟨0⟩ = ⟨1⟩ ∧
       (Ω.toBCWithSymbols σ).symbols = {⟨2⟩} ∧
       BC.DirectReorg BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
         (Ω.toBCWithSymbols σ) BC.LftCtx.empty target ∧
-      ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-        Ω BC.LftCtx.empty target := by
+      ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty)
+        Ω (LftCtx.ofBC BC.LftCtx.empty) target := by
   dsimp only
   let σ : SymbolId → SymbolId := fun s => ⟨s.id + 1⟩
   have hi : Function.Injective σ := by

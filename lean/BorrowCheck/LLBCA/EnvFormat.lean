@@ -289,8 +289,8 @@ def Value.fmt : Value → String
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
-  | .adt T n cons αs? τs vs =>
-    s!"Adt {T} {n} {cons} {αs?} {τs} ({String.intercalate ", " (vs.map Value.fmt)})"
+  | .adt T n cons αs? τs vs ηs =>
+    s!"Adt {T} {n} {cons} {αs?} {ηs} {τs} ({String.intercalate ", " (vs.map Value.fmt)})"
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"

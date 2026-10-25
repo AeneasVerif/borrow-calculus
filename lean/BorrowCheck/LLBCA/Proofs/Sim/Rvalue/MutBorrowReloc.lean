@@ -184,8 +184,8 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
       (∀ value τ, witness ≠ .bot value τ) ∧
       (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs vs,
-        witness ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs,
+        witness ≠ .adt T n? cons αs τs vs ηs))
     (hread : EnvRead Ω source witness)
     (hres : ∀ k a₀ a p c vis b₀ b f ts, witness ≠ .resLoan true k a₀ a p c vis b₀ b f ts := by
       intros; simp) :
@@ -219,14 +219,14 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
               ⟨k, α₀, α', τ₀, τ, current, hx⟩ |
               ⟨x, τ, hx⟩ |
               ⟨vs, hx⟩ |
-              ⟨T, n?, cns, αs, τs, vs, hx⟩ |
+              ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
               ⟨α, value, hx⟩ | ⟨k, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
             · exact (hnd.1 x hx).elim
             · exact
                 (hnd.2.1 k α₀ α' τ₀ τ current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
             · exact (hnd.2.2.2.1 vs hx).elim
-            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
+            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
             · exact (hres k a₀ a p c vis b₀ b f ts hx).elim
       · have hdisjoint :
@@ -519,7 +519,7 @@ theorem mutBorrowReloc_in_mutLoan
                     ⟨k, δ₀, δ, τ₀, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
                   · simp_all
                   · simp_all
@@ -618,7 +618,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     ⟨k₀, δ₀, δ, τ₀_i_0, τ₀, current₀, hx⟩ |
                     ⟨x, τ₀, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
                   · subst hx
                     cases hwriteMid with
@@ -684,8 +684,8 @@ theorem mutBorrowReloc_in_simple
       (∀ vis k α₀ α' τ_f τs,
         witness ≠ .mutLoan vis k α₀ α' τ_f τs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs vs,
-        witness ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs,
+        witness ≠ .adt T n? cons αs τs vs ηs))
     (hread :
       EnvRead
         (Env.consAnon
@@ -756,7 +756,7 @@ theorem mutBorrowReloc_in_simple
                     ⟨k, δ₀, δ, τ₀, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
                   · exact (hnd.1 x hx).elim
                   · exact
@@ -767,7 +767,7 @@ theorem mutBorrowReloc_in_simple
                       (hnd.2.2.2.1 vs hx).elim
                   · exact
                       (hnd.2.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f
-                        vs_f hx).elim
+                        vs_f ηs_f hx).elim
                   · exact
                       (hnd.2.2.2.2.2.1 α_f value_f hx).elim
                   · exact (hres k_f a₀_f a_f p_f c_f vis_f b₀_f b_f f_f ts_f hx).elim
@@ -1076,7 +1076,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
             exact ⟨hαβ,
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
-              .refl rfl, by simpa using hwfCurrent, hwfτp⟩
+              BC.ExtSubtype.refl_ext _, by simpa using hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes Γ
                 (.mutBorrow ℓ α (some β) τ_p τ_p v_c) := by
@@ -1258,7 +1258,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               · exact EnvRead.base
                   (consAnon_lookup_zero _ _)
                   (Read.base rfl rfl)
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.ExtSubtype.refl_ext _⟩
             · obtain ⟨source_b, α_b₀, α_b, τ_b₀, τ_b,
                 current, hborrowSource,
                 hrelated⟩ := hwf.mlToMb hloanSource
@@ -1290,7 +1290,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (EnvRead.base
                     (Env.lookup_update_self hlook)
                     (Write.readback hwriteValue))
-              · exact ⟨rfl, BC.SubtypeM.refl rfl⟩
+              · exact ⟨rfl, BC.ExtSubtype.refl_ext _⟩
             · obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
                 hloanSource, hrelated⟩ :=
                 hwf.mbToMl hborrowSource

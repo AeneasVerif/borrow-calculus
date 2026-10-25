@@ -6,7 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.EndLifetimes
 
 namespace BorrowCheck.LLBCA
 
-theorem Value.EndLifetimes.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hn : v.noLifetimeFor Γ) :
     BC.Compat D v.toBC w.toBC :=
@@ -31,13 +31,13 @@ private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
 
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {ts : List BC.Value} {vs : List Value}
+    {ts : List BC.Value} {vs : List Value} {ηs : List Lifetime}
     (hD : D.WellFormed) (hc : (BC.Value.cons T n ts (vs.map Value.toBC)).WellFormedL D Δ.toBC)
     (hshape : cons = true ↔ αs = none)
-    (hdecl : (Value.adt T n cons αs ts vs).CtorDeclared D)
+    (hdecl : (Value.adt T n cons αs ts vs ηs).CtorDeclared D)
     (hvs : Values.WeakWellFormed D Δ vs)
     (hargsW : ∀ τ ∈ ts, BC.Value.WellFormed D Δ.toBC τ) :
-    (Value.adt T n cons αs ts vs).WeakWellFormed D Δ := by
+    (Value.adt T n cons αs ts vs ηs).WeakWellFormed D Δ := by
   obtain ⟨hargs, ⟨Td, hd, ht, hn, hlen, hfields⟩, hfieldsWF⟩ :=
     BC.Value.WellFormedL.cons_iff.mp hc
   obtain ⟨Td', hd', ha⟩ := hdecl rfl
@@ -62,7 +62,8 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨?_, ?_⟩
     · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
     · intro i hi hif
-      have hi₀ : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts).length := by
+      have hi₀ : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts
+          (Td.existsArgs n none)).length := by
         simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hif
       have hf := hfields i hi₀ (by simpa only [List.length_map] using hi)
       have hcl : ∀ τ ∈ ts, τ.Closed := fun τ hτ => (hargsW τ hτ).closed
@@ -80,7 +81,7 @@ private theorem endLifetimes_wf3 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lf
   ⟨(h.wellFormedL_compat hD hc).1, (h.wellFormedL_compat hD hc).2,
     endLifetimes_wellFormedBC hD h⟩
 
-theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hn : v.noLifetimeFor Γ) :
     w.WeakWellFormed D Δ := by
@@ -289,17 +290,17 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ih hweak hno
-  | @adt v w T n αs αs' ts ts' vs vs' hv hw hlenα hα hlenτ het hlenv hev ih =>
+  | @adt v w T n αs αs' ts ts' vs vs' ηs hv hw hlenα hα hlenτ het hlenv hev ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have hwhole : Value.EndLifetimes D Γ (.adt T n false (some αs) ts vs)
-          (.adt T n false (some αs') ts' vs') :=
+      have hwhole : Value.EndLifetimes D Γ (.adt T n false (some αs) ts vs ηs)
+          (.adt T n false (some αs') ts' vs' ηs) :=
         .adt rfl rfl hlenα hα hlenτ het hlenv hev
       have hc := hwhole.ctorWf hD hweak.annotationsWf (hweak.ctorWf hD)
         (by simpa only [Value.noLifetimeFor] using hno) rfl
-      have hd : (Value.adt T n false (some αs') ts' vs').CtorDeclared D := by
-        intro T' tag cons as ts'' vs'' he
+      have hd : (Value.adt T n false (some αs') ts' vs' ηs).CtorDeclared D := by
+        intro T' tag cons as ts'' vs'' ηs' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
       refine weak_adt_from_ctor hD hc.2 (by simp) hd ?_ ?_
       rotate_left
@@ -313,16 +314,16 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hi₀ : i < vs.length := by omega
       exact ih i hi₀ (hweak.2.1.get (List.getElem?_eq_getElem hi₀))
         (hno _ (List.getElem_mem hi₀))
-  | @cons v w T n ts ts' vs vs' hv hw hlenτ het hlenv hev ih =>
+  | @cons v w T n ts ts' vs vs' ηs hv hw hlenτ het hlenv hev ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have hwhole : Value.EndLifetimes D Γ (.adt T n true none ts vs)
-          (.adt T n true none ts' vs') := .cons rfl rfl hlenτ het hlenv hev
+      have hwhole : Value.EndLifetimes D Γ (.adt T n true none ts vs ηs)
+          (.adt T n true none ts' vs' ηs) := .cons rfl rfl hlenτ het hlenv hev
       have hc := hwhole.ctorWf hD hweak.annotationsWf (hweak.ctorWf hD)
         (by simpa only [Value.noLifetimeFor] using hno) rfl
-      have hd : (Value.adt T n true none ts' vs').CtorDeclared D := by
-        intro T' tag cons as ts'' vs'' he
+      have hd : (Value.adt T n true none ts' vs' ηs).CtorDeclared D := by
+        intro T' tag cons as ts'' vs'' ηs' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
       refine weak_adt_from_ctor hD hc.2 (by simp) hd ?_ ?_
       rotate_left
@@ -347,7 +348,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       exact ⟨(he.weak_compat hD hweak.2.1 hno).symm.trans (hweak.1.trans hc),
         ih hweak.2.1 hno, hc.wf_fwd hD hweak.2.2⟩
 
-theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :
     Option.Rel (Value.EndLifetimes D Γ) (v.childAt e) (w.childAt e) := by
   cases h with
@@ -406,8 +407,8 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
             simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
               List.getElem?_eq_none (by omega : ws.length ≤ i)]
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt]
-  | @adt v w T n αs αs' ts ts' vs ws hv hw _ _ hlenτ het hlen hes
-  | @cons v w T n ts ts' vs ws hv hw hlenτ het hlen hes =>
+  | @adt v w T n αs αs' ts ts' vs ws ηs hv hw _ _ hlenτ het hlen hes
+  | @cons v w T n ts ts' vs ws ηs hv hw hlenτ het hlen hes =>
       subst hv; subst hw
       cases e with
       | field i =>
@@ -420,7 +421,7 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
               List.getElem?_eq_none (by omega : ws.length ≤ i)]
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt]
 
-theorem Value.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.read {D : BC.DeclCtx} {Γ : LftCtx}
     {v w u : Value} {P : PathElems} (h : Value.EndLifetimes D Γ v w) (hr : Read v P u) :
     ∃ u', Read w P u' ∧ Value.EndLifetimes D Γ u u' := by
   induction P generalizing v w with
@@ -443,7 +444,7 @@ theorem Value.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx}
               obtain ⟨u', hr', hs'⟩ := ih hs hr
               exact ⟨u', Read.cons_iff.mpr ⟨w₁, hw, hr'⟩, hs'⟩
 
-theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     v.loanId = w.loanId ∧ v.mutBorrowId = w.mutBorrowId := by
   cases h with
@@ -458,7 +459,7 @@ theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hw
       exact ⟨rfl, rfl⟩
 
-theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     match v with
     | .mutLoan vis ℓ α₀ α tf _ =>
@@ -487,7 +488,7 @@ theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw | fnPtr hv hw =>
       subst hv; trivial
 
-theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     match w with
     | .mutLoan vis ℓ α₀ α tf _ =>
@@ -515,7 +516,7 @@ theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw | fnPtr hv hw =>
       subst hw; trivial
 
-private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
+private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     match v with
     | .cyclicResBorrow ℓ A β₀ β _ _ _ _ =>
@@ -535,7 +536,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : B
   | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | fnPtr hv hw =>
       subst hv; trivial
 
-private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
+private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {Γ : LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     match w with
     | .cyclicResBorrow ℓ A β₀ β _ _ _ _ =>
@@ -555,7 +556,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {�
   | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | fnPtr hv hw =>
       subst hw; trivial
 
-theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω') (i : Nat) :
     Option.Rel (Value.EndLifetimes D Γ) (Ω.lookup i) (Ω'.lookup i) := by
   have hlen := h.2.length_eq
@@ -568,7 +569,7 @@ theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
     simp [Env.lookup, List.getElem?_eq_none (by omega : Ω.bindings.length ≤ i),
       List.getElem?_eq_none (by omega : Ω'.bindings.length ≤ i)]
 
-theorem Env.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.EndLifetimes.read {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') {π : Path} {v : Value} (hr : EnvRead Ω π v) :
     ∃ w, EnvRead Ω' π w ∧ Value.EndLifetimes D Γ v w := by
   cases hr with
@@ -584,7 +585,7 @@ theorem Env.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
               obtain ⟨u, hu, he'⟩ := he.read hr
               exact ⟨u, .base ht hu, he'⟩
 
-theorem Env.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') {π : Path} {w : Value} (hr : EnvRead Ω' π w) :
     ∃ v, EnvRead Ω π v ∧ Value.EndLifetimes D Γ v w := by
   cases hr with
@@ -601,7 +602,7 @@ theorem Env.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : En
               exact ⟨u, .base ht hu, he'⟩
 
 theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω')
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Ξ) (hn : Ω.noLifetimeFor Γ) (hcl : Ω.ClosedCycles) :
     Ω'.WeakWellFormed D Δ Ξ := by
   refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -739,7 +740,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | resBorrow hv ht | activatedResBorrow hv ht | cyclicResBorrow hv ht
     | resLoan hv ht | activatedResLoan hv ht | fnPtr hv ht => cases ht
 
-theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') (hc : Ω.ClosedCycles) : Ω'.ClosedCycles := by
   constructor
   · intro π vis ℓ A α tf ts hr

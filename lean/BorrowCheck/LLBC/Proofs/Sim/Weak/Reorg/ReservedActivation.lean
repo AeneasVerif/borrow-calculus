@@ -19,25 +19,25 @@ private theorem Read.weakActivation_leaf {leaf v : Value} {P : PathElems}
       rw [hleaf e] at hc
       cases hc
 
-theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
   · constructor
     intro Q res ℓ α₀ α tf ts hr
-    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
+    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, BC.ExtSubtype.refl_ext _⟩
   · constructor
     intro Q res ℓ α₀ α tf ts hr
-    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
+    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, BC.ExtSubtype.refl_ext _⟩
   · constructor
     intro Q ℓ α₀ α p₀ p c hr
-    exact ⟨Q, α, p, c, hr, rfl, .refl rfl, .refl rfl, .refl⟩
-  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).mutBorrowOrigins
-  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).sharedLoanTargets
-  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).sharedLoanOriginsOrFresh
+    exact ⟨Q, α, p, c, hr, rfl, .refl rfl, BC.ExtSubtype.refl_ext _, .refl⟩
+  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).mutBorrowOrigins
+  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).sharedLoanTargets
+  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).sharedLoanOriginsOrFresh
   · constructor
     intro Q ℓ α₀ τ₀ α τ hr
-    exact ⟨Q, α, τ, hr, rfl, .refl rfl, .refl rfl⟩
-  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinks
+    exact ⟨Q, α, τ, hr, rfl, .refl rfl, .refl⟩
+  · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := .ext Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinks
 
 theorem Env.activateReserved_identity_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
@@ -58,7 +58,8 @@ theorem Env.activateReserved_identity_weak
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b current)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  have hlinks := identity_links D Δ Γ Ω.loanSet current
+  have hD := hs.declsWf
+  have hlinks := identity_links D Δ (LftCtx.ofBC Γ) Ω.loanSet current
   have hlwf := hs.read hloan
   have hbw := hs.read hborrow
   have hbase := (weak_latestFuture hbw.2.1.toL (fun _x _hx => ⟨(hbw.2.2.2.2.2 _x _hx).1.toL, (hbw.2.2.2.2.2 _x _hx).2⟩)).2
@@ -263,11 +264,11 @@ theorem Env.activateReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.activateReserved_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hs : Ω.WeakWellFormed D Δ Γ₀)
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -281,7 +282,8 @@ theorem Env.activateReserved_weak
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
-    Ω₂.WeakWellFormed D Δ Γ := by
+    Ω₂.WeakWellFormed D Δ Γ₀ := by
+  have hD := hs.declsWf
   have hwc := (hs.read hloan).1
   have hwret : returned.WeakWellFormed D Δ := by
     obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ := subtypedValSequence.exists_chain hseq

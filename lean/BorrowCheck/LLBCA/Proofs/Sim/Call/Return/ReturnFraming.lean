@@ -40,7 +40,7 @@ theorem popFrame_var_frozen_held {Γ₀ : BC.LftCtx} {held : List Value} {Ω : E
 original older-frame validity. Restore the unchanged full caller invariant
 while retaining every held result and its already-counted dependency graph. -/
 theorem restore_call_return_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_b : LftCtx}
     {held : List Value} {saved Ω_r : Env}
     (hΓ : Γ_b.Le Γ.freeze)
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
@@ -51,7 +51,7 @@ theorem restore_call_return_framed
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
+    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable₀ D Δ (.ext Γ_b) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
@@ -60,9 +60,9 @@ theorem restore_call_return_framed
   have hi := popFrame_invariant_held hinv hd
   have hv := popFrame_var_frozen_held hvars
   have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ := by
     intro b hb P name w hr
-    exact Value.Frozen.mono hf (hv b hb hr)
+    exact Value.Frozen.mono (fun _ h => Finset.mem_union_left _ (hf h)) (hv b hb hr)
   have ho : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
     unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]

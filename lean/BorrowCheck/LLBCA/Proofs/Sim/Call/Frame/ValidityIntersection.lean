@@ -132,16 +132,18 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
   | deadShrBorrow α τ₀ τ =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs =>
       cases αs with
       | none =>
-          exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
-            (values_valid_iff.mp hΓ v hv) (values_valid_iff.mp hΞ v hv))
+          exact ⟨values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+            (values_valid_iff.mp hΓ.1 v hv) (values_valid_iff.mp hΞ.1 v hv)),
+            fun η hη => live_intersection (hΓ.2 η hη) (hΞ.2 η hη)⟩
       | some αs =>
           exact ⟨fun α ha => var_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
             fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
             values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
-              (values_valid_iff.mp hΓ.2.2 v hv) (values_valid_iff.mp hΞ.2.2 v hv))⟩
+              (values_valid_iff.mp hΓ.2.2.1 v hv) (values_valid_iff.mp hΞ.2.2.1 v hv)),
+            fun η hη => live_intersection (hΓ.2.2.2 η hη) (hΞ.2.2.2 η hη)⟩
   | bot v τ =>
       cases v with
       | none => trivial

@@ -79,7 +79,8 @@ Overwritable-IfThenElse
 # --- Equational definitions mechanized as inductive judgements --------------
 # The reference defines moveable (10-operand), all_valid / all_live (04-lifetimes),
 # no_lifetime_for (llbca), has_dead_borrow / strong_endable (17-strong-reorg),
-# endable (12-reorganization), well_formed (13-well-formed) and fn_vars (15-adt) by
+# endable (12-reorganization), well_formed (13-well-formed), fn_vars and fn_lfts
+# (15-adt), and shared_loans and path_mode (14-statements) by
 # equations, one clause per type former. Lean mechanizes each as an inductive
 # judgement with one constructor per clause (one per disjunct / branch), so that its
 # lifetime metavariables range over free lifetimes as the reference convention
@@ -101,6 +102,25 @@ Endable-SharedLoan
 Endable-Symbolic
 Endable-Tuple
 Endable-Var
+FnLfts-Adt-Callable
+FnLfts-Adt-Lifetime
+FnLfts-Adt-NotCallable
+FnLfts-Box
+FnLfts-Cons
+FnLfts-FnPtr
+FnLfts-IfThenElse-Left
+FnLfts-IfThenElse-Right
+FnLfts-MutBorrow-Current
+FnLfts-MutBorrow-Promised
+FnLfts-MutLoan
+FnLfts-ReservedBorrow-Future
+FnLfts-ReservedBorrow-Promised
+FnLfts-ReservedLoan-Current
+FnLfts-ReservedLoan-Future
+FnLfts-ReservedLoan-Promised
+FnLfts-SharedBorrow
+FnLfts-SharedLoan
+FnLfts-Tuple
 FnVars-Adt-Callable
 FnVars-Adt-NotCallable
 FnVars-Box
@@ -190,6 +210,26 @@ NoLifetimeFor-SharedLoan
 NoLifetimeFor-Symbolic
 NoLifetimeFor-Tuple
 NoLifetimeFor-Var
+PathMode-Base
+PathMode-Box
+PathMode-Empty
+PathMode-FieldCons
+PathMode-FieldTuple
+PathMode-MutableBorrow
+PathMode-MutableLoan
+PathMode-ReservedLoan
+PathMode-SharedBorrow
+PathMode-SharedLoan
+SharedLoans-Base
+SharedLoans-Box
+SharedLoans-FieldCons
+SharedLoans-FieldTuple
+SharedLoans-MutableBorrow
+SharedLoans-MutableLoan
+SharedLoans-ReservedLoan
+SharedLoans-SharedBorrow
+SharedLoans-SharedLoan
+SharedLoans-SharedLoan-Here
 StrongEndable-Adt
 StrongEndable-Adt-Dead
 StrongEndable-Bottom

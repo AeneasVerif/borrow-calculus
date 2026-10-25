@@ -12,7 +12,7 @@ noncomputable def Value.depth (v : Value) : Nat := sizeOf v
 
 mutual
 noncomputable def Value.pendingCount
-    (Γ : BC.LftCtx) : Value → Nat
+    (Γ : LftCtx) : Value → Nat
   | .lit _ _ => 0
   | .fnPtr .. => 0
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
@@ -72,24 +72,24 @@ noncomputable def Value.pendingCount
   | .box v => v.pendingCount Γ
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
   -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
-  | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
+  | .adt _ _ _ _ _ vs _ => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
   | .ifThenElse _ _ v _ _ => v.pendingCount Γ
 
 noncomputable def Values.pendingCount
-    (Γ : BC.LftCtx) : List Value → Nat
+    (Γ : LftCtx) : List Value → Nat
   | [] => 0
   | v :: vs =>
       v.pendingCount Γ + Values.pendingCount Γ vs
 end
 
 noncomputable def Env.pendingCount
-    (Γ : BC.LftCtx) (Ω : Env) : Nat :=
+    (Γ : LftCtx) (Ω : Env) : Nat :=
   (Ω.bindings.map fun p => p.2.pendingCount Γ).sum
 
 private theorem Values.pendingCount_eq_zero_iff
-    {Γ : BC.LftCtx} {vs : List Value}
+    {Γ : LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].pendingCount Γ = 0 ↔ vs[i].noLifetimeFor Γ) :
     Values.pendingCount Γ vs = 0 ↔
@@ -127,7 +127,7 @@ private theorem Values.pendingCount_eq_zero_iff
         exact hall v (List.mem_cons_of_mem head hv)
 
 private theorem Values.noLifetimeFor_noHardPending_of
-    {Γ : BC.LftCtx} {vs : List Value}
+    {Γ : LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].noLifetimeFor Γ →
         vs[i].NoHardPendingIn Γ)
@@ -150,7 +150,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         exact hnone v (List.mem_cons_of_mem head hv)
 
 @[simp] theorem Value.pendingCount_eq_zero
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {v : Value},
       v.pendingCount Γ = 0 ↔ v.noLifetimeFor Γ := by
   intro v
@@ -287,7 +287,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
               omega) rfl
 
 @[simp] theorem Env.pendingCount_eq_zero
-    {Γ : BC.LftCtx} {Ω : Env} :
+    {Γ : LftCtx} {Ω : Env} :
     Ω.pendingCount Γ = 0 ↔ Ω.noLifetimeFor Γ := by
   cases Ω with
   | mk elems =>
@@ -312,7 +312,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
                   ih.mpr (fun q hq => hall q (Or.inr hq))⟩
 
 private theorem Value.noLifetimeFor_noHardPending
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {v : Value}, v.noLifetimeFor Γ →
       v.NoHardPendingIn Γ := by
   intro v hnone
@@ -431,7 +431,7 @@ private theorem Value.noLifetimeFor_noHardPending
               omega) hnone rfl
 
 inductive Value.PendingHead
-    (Γ : BC.LftCtx) (target : Value) : Prop where
+    (Γ : LftCtx) (target : Value) : Prop where
   | resLoan :
       target = .resLoan res ℓ α₀ α p v vis β₀ β f ts →
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
@@ -501,7 +501,7 @@ inductive Value.PendingHead
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
 
 def Value.PendingHead.InnerFree
-    (Γ : BC.LftCtx) : Value → Prop
+    (Γ : LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ _ v => v.pendingCount Γ = 0
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Γ = 0
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v =>
@@ -509,7 +509,7 @@ def Value.PendingHead.InnerFree
   | _ => True
 
 private theorem Value.pendingCount_pos_ready_read
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {v : Value}, 0 < v.pendingCount Γ →
       ∃ Q r, Read v Q r ∧ r.PendingHead Γ ∧
         Value.PendingHead.InnerFree Γ r := by
@@ -764,7 +764,7 @@ private theorem Value.pendingCount_pos_ready_read
               .bot rfl rfl hr, hp, hf⟩
 
 theorem Env.pendingCount_pos_ready_read
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LftCtx} {Ω : Env}
     (hpos : 0 < Ω.pendingCount Γ) :
     ∃ π r, EnvRead Ω π r ∧ r.PendingHead Γ ∧
       Value.PendingHead.InnerFree Γ r := by
@@ -804,7 +804,7 @@ theorem Env.pendingCount_pos_ready_read
                   hs, hf⟩
 
 private noncomputable def Value.pendingCountAt
-    (Γ : BC.LftCtx)
+    (Γ : LftCtx)
     (v : Value) (P : PathElems) : Option Nat :=
   match P with
   | [] => some (v.pendingCount Γ)
@@ -830,14 +830,14 @@ private noncomputable def Value.pendingCountAt
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
       | _, _ => none
 
 private theorem Read.pendingCountAt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v old : Value} {P : PathElems}
     (h : Read v P old) :
     v.pendingCountAt Γ P =
@@ -877,7 +877,7 @@ private theorem Read.pendingCountAt
       exact ih
 
 private theorem Values.pendingCount_set_balance
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {vs : List Value} {i : Nat} {old new : Value},
       vs[i]? = some old →
       Values.pendingCount Γ (vs.set i new) +
@@ -904,7 +904,7 @@ private theorem Values.pendingCount_set_balance
           omega
 
 private theorem Write.pendingCount_balance
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v new out : Value} {P : PathElems}
     (h : Write v P new out) :
     out.pendingCount Γ +
@@ -950,7 +950,7 @@ private theorem Write.pendingCount_balance
       have hlist := Values.pendingCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -961,7 +961,7 @@ private theorem Write.pendingCount_balance
       omega
 
 private theorem Value.pendingCount_write_lt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v old new out : Value} {P : PathElems}
     (hread : Read v P old)
     (hwrite : Write v P new out)
@@ -975,7 +975,7 @@ private theorem Value.pendingCount_write_lt
   omega
 
 private theorem pendingCountSum_set_balance
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {bindings : List (Binder × Value)}
       {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
@@ -1006,7 +1006,7 @@ private theorem pendingCountSum_set_balance
           omega
 
 theorem Env.pendingCount_write_balance
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :
@@ -1038,7 +1038,7 @@ theorem Env.pendingCount_write_balance
           omega
 
 theorem Env.pendingCount_write_lt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1066,11 +1066,11 @@ one-for-one; both counts are "local charge plus the charges of the children a
 -/
 
 noncomputable def Env.hardCountIn
-    (Γ : BC.LftCtx) (Ω : Env) : Nat :=
+    (Γ : LftCtx) (Ω : Env) : Nat :=
   (Ω.bindings.map fun p => p.2.hardCountIn Γ).sum
 
 private noncomputable def Value.hardCountAt
-    (Γ : BC.LftCtx)
+    (Γ : LftCtx)
     (v : Value) (P : PathElems) : Option Nat :=
   match P with
   | [] => some (v.hardCountIn Γ)
@@ -1096,14 +1096,14 @@ private noncomputable def Value.hardCountAt
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
       | _, _ => none
 
 private theorem Read.hardCountAt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v old : Value} {P : PathElems}
     (h : Read v P old) :
     v.hardCountAt Γ P =
@@ -1143,7 +1143,7 @@ private theorem Read.hardCountAt
       exact ih
 
 private theorem Values.hardCount_set_balance
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {vs : List Value} {i : Nat} {old new : Value},
       vs[i]? = some old →
       Values.hardCountIn Γ (vs.set i new) +
@@ -1170,7 +1170,7 @@ private theorem Values.hardCount_set_balance
           omega
 
 private theorem Write.hardCount_balance
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v new out : Value} {P : PathElems}
     (h : Write v P new out) :
     out.hardCountIn Γ +
@@ -1220,7 +1220,7 @@ private theorem Write.hardCount_balance
       have hlist := Values.hardCount_set_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1231,7 +1231,7 @@ private theorem Write.hardCount_balance
       omega
 
 theorem Value.hardCount_write_lt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {v old new out : Value} {P : PathElems}
     (hread : Read v P old)
     (hwrite : Write v P new out)
@@ -1245,7 +1245,7 @@ theorem Value.hardCount_write_lt
   omega
 
 private theorem hardCountSum_set_balance
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {bindings : List (Binder × Value)}
       {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
@@ -1276,7 +1276,7 @@ private theorem hardCountSum_set_balance
           omega
 
 theorem Env.hardCount_write_balance
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :
@@ -1308,7 +1308,7 @@ theorem Env.hardCount_write_balance
           omega
 
 theorem Env.hardCount_write_lt
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')

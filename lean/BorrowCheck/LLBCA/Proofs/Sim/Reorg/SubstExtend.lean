@@ -22,10 +22,9 @@ along a modified renaming sending the opened lifetimes `β⃗` to fresh `γ⃗`
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
 open scoped Classical
 
-variable {σ : Lifetime → Lifetime} {Γ : LftCtx}
+variable {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
 
 theorem LftSubstCompat.tight_eq (hc : LftSubstCompat σ Γ) :
     BC.LftCtx.substLifetimesTight σ Γ (hc := hc) = Γ.substLifetimes σ :=

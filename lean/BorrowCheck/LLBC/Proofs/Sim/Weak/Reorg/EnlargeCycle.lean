@@ -200,6 +200,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
       WeakHeads.loan w = WeakHeads.setAt kL ℓ A' (WeakHeads.loan v) ∧
       WeakHeads.borrow w = WeakHeads.setAt kB ℓ A' (WeakHeads.borrow v)) :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ' v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, -⟩ := hback hr
@@ -813,7 +814,7 @@ theorem Env.WeakWellFormed.enlargeRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
 /-- `EnlargeCyclicSets` preserves weak well-formedness. -/
 theorem Env.WeakWellFormed.enlargeCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : EnlargeCyclicSets Γ' Ω Ω')
+    {Γ : BC.LftCtx} {Γ' : LftCtx} {Ω Ω' : Env} (he : EnlargeCyclicSets Γ' Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   refine EnlargeCyclicSets.preserve (P := fun Ω => Ω.WeakWellFormed D Δ Γ) ?_ he hs
   intro Ω Ω' hd hs
@@ -823,7 +824,7 @@ theorem Env.WeakWellFormed.enlargeCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- `EnlargeCyclicSets` preserves weak well-formedness and closed cycles. -/
 theorem Env.ClosedCycles.enlargeCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : EnlargeCyclicSets Γ' Ω Ω')
+    {Γ : BC.LftCtx} {Γ' : LftCtx} {Ω Ω' : Env} (he : EnlargeCyclicSets Γ' Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ ∧ Ω.ClosedCycles) :
     Ω'.WeakWellFormed D Δ Γ ∧ Ω'.ClosedCycles := by
   refine EnlargeCyclicSets.preserve

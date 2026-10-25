@@ -50,7 +50,7 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     (Ω : Env) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
-    Subtype D Δ Γ Α Λ source target ∧
+    Subtype D Δ (.ext Γ) Α Λ source target ∧
     target.toBC = targetTy ∧
     Value.AllValidLifetimes Γ target ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧
@@ -63,7 +63,7 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value)
     (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
-    Subtype D Δ Γ Α Λ source target ∧
+    Subtype D Δ (.ext Γ) Α Λ source target ∧
     target.toBC = targetTy ∧
     target.FieldsLive Γ ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧

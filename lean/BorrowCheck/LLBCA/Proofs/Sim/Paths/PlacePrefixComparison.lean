@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePrepara
 namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.empty_immut
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = []) :
     PlaceEval Γ Ω pre v [] .immut out π := by
   induction hp with
@@ -33,7 +33,7 @@ theorem PlaceEval.empty_immut
     transparent wrappers, but one endpoint is a zero-projection continuation
     of the other. No unrestricted endpoint equality is asserted. -/
 theorem PlaceEval.prefix_compare
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     {pre : Path} {v : Value} {P : Projs} {k : Capa} {out : Value} {π : Path}
     (hp : PlaceEval Γ Ω pre v P k out π) :

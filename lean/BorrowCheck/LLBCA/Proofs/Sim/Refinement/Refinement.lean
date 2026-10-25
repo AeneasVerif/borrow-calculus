@@ -16,7 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePrese
 
 namespace BorrowCheck.LLBCA
 
-theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} (h : Refine D Δ Γ Ω Ω₁) (h' : Refine D Δ Γ Ω₁ Ω₂) :
     Refine D Δ Γ Ω Ω₂ := by
   induction h with
@@ -55,7 +55,7 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ p ∈ (Ω.update i v').bindings,
       p.2.WellFormed D Δ Γ ∅ false ∧ p.2.AllValidLifetimes Γ ∧
       p.2.MutBorrowLinked D Δ Γ Ω ∧ p.2.SharedBorrowLinked D Δ Γ Ω ∧
-      (p.1 = .anon → Forgettable D Δ Γ ∅ false p.2) := by
+      (p.1 = .anon → Forgettable₀ D Δ (.ext Γ) ∅ false p.2) := by
   obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := h
   intro p hp
   rw [Env.bindings_update Ω i v' hget] at hp
@@ -76,7 +76,7 @@ theorem DirectRefine.physical_preserves
     {i : Nat} {v v' : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
+    (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -156,12 +156,21 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
+  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
+    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
+    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
+    -- relation.
+    sorry
+  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
+    -- the shared loans, the ADT values below them and the mutable borrows / reserved
+    -- loans on the way keep their lifetimes.
+    sorry
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -211,12 +220,21 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
+  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
+    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
+    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
+    -- relation.
+    sorry
+  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
+    -- the shared loans, the ADT values below them and the mutable borrows / reserved
+    -- loans on the way keep their lifetimes.
+    sorry
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -258,12 +276,21 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
+  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
+    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
+    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
+    -- relation.
+    sorry
+  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
+    -- the shared loans, the ADT values below them and the mutable borrows / reserved
+    -- loans on the way keep their lifetimes.
+    sorry
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/
@@ -319,7 +346,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
+    (hsub : Subtype D Δ (.ext Γ) (Ω.alphaAt Γ π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))

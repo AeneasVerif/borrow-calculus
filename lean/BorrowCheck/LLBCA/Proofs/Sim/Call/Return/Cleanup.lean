@@ -52,8 +52,8 @@ theorem callee_names_nodup {f_d : BC.FunDecl} (h : f_d.WellFormed D) :
   obtain ⟨p, hp, he⟩ := List.mem_map.mp (List.mem_reverse.mp hx)
   exact h.2.2.2.1 p hp (he.trans (hxy.trans hy))
 
-theorem body_names
-    (hentry : EnvSubtype D Δ Γ
+theorem body_names {Γ : LftCtx}
+    (hentry : EnvSubtype D Δ (.ext Γ)
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
       (.state r Γ' Ω')) :
@@ -149,9 +149,9 @@ theorem named_bottoms_of_lookups {Ω : Env}
 /-- Actual body evaluation fixes the named domain. Its input/local bottom
 lookups survive the output-only write/move image, so every exiting value is
 droppable. The invariant is still at the body's final context, not the caller's. -/
-theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
+theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List Value}
     (hf : f_d.WellFormed D)
-    (hentry : EnvSubtype D Δ Γ
+    (hentry : EnvSubtype D Δ (.ext Γ)
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
       (.state .return Γ_b Ω_b))
@@ -162,7 +162,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
-    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
+    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable₀ D Δ (.ext Γ_b) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b held Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
@@ -201,9 +201,9 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
   exact (scope_op hmove).trans
     ((scope_write hwrite).trans ((scope_block hbody rfl).trans (scope_subtype hentry)))
 
-theorem return_frame_cleanup {f_d : BC.FunDecl}
+theorem return_frame_cleanup {Γ : LftCtx} {f_d : BC.FunDecl}
     (hf : f_d.WellFormed D)
-    (hentry : EnvSubtype D Δ Γ
+    (hentry : EnvSubtype D Δ (.ext Γ)
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
       (.state .return Γ_b Ω_b))
@@ -214,7 +214,7 @@ theorem return_frame_cleanup {f_d : BC.FunDecl}
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
-    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
+    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable₀ D Δ (.ext Γ_b) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b [] Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧

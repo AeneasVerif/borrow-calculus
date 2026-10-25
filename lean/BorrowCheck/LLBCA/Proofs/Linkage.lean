@@ -16,12 +16,12 @@ public import BorrowCheck.LLBCA.Subtyping
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
-
-/-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
+/-- Cross-value relation between a mutable loan and its matching mutable borrow.
+    The promise is related to the future by extended subtyping in `ext(Γ)`, the
+    relation `Subtype-MutableBorrow` uses to update promises. -/
 def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
-  α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
+  α_l₀ = α_b₀ ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p τ_f
 
 /-- Every mutable borrow read in `v` has a matching mutable loan in `Ω`, whose
     future type is above the promise of the borrow.
@@ -51,7 +51,7 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ v_l τ₀
+      SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l τ₀
 
 end BorrowCheck.LLBCA
 

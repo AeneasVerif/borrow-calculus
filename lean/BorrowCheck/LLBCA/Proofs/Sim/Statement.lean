@@ -528,8 +528,9 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       cases hbc with
       | empty hb hreorg hOut =>
           subst Out
-          obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
+          obtain ⟨Γ', Ω', ν', hΓ', hr, hi, hinj', he⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
+          subst hΓ'
           refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
           simp only [Set.mem_singleton_iff, he]
       | seq hb => cases hb
@@ -543,8 +544,9 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hs
           subst hb'
           subst Out
-          obtain ⟨Ω₁, η, hr, hi₁, hη, himage⟩ :=
+          obtain ⟨Γ₁, Ω₁, η, hΓ₁, hr, hi₁, hη, himage⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
+          subst hΓ₁
           have hsyntax : statementWithSymbols η s = statementWithSymbols ν s :=
             statementWithSymbols_congr s (fun a ha =>
               (Finset.notMem_empty a (hparts.1 ▸ ha)).elim)

@@ -236,6 +236,7 @@ theorem Env.WeakWellFormed.heads_transport
     (hback : ∀ {π w}, EnvRead Ω' π w → ∃ v, EnvRead Ω π v ∧
       WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w) :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
@@ -422,8 +423,9 @@ private theorem metadata_of_shape
     (hshape : old.toBC.shape = new.toBC.shape)
     (hchildren : ∀ e, old.childAt e = new.childAt e)
     (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
-      WeakHeads.borrow old = WeakHeads.borrow new) : Ω'.WeakWellFormed D Δ Γ :=
-  hw.weak_runtime_metadata hr hs hnew
+      WeakHeads.borrow old = WeakHeads.borrow new) : Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
+  exact hw.weak_runtime_metadata hr hs hnew
     (BC.Compat.ofShapeRec (hs.read hr).toBC hnew.toBC (hs.read hr).toBC_closed
       hnew.toBC_closed hshape) hchildren hheads
 

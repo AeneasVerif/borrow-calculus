@@ -27,7 +27,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Statement Block Lifetime)
+open BorrowCheck.BC (Statement Block Lifetime)
 
 /-! ### Outcomes
 
@@ -117,6 +117,41 @@ def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
     (∀ τ ∈ τs, σ.applyLft β ∉ τ.allLifetimes) ∧
     σ.applyLft β ∉ Ω.lifetimeSet)
 
+/-! ### Instantiation of the existential lifetimes -/
+
+/-- `Γ, Ω ⊢ π ⇝ Γ', Ω'`: the simulation of the instantiation of the existential
+    lifetimes of the constructor of the ADT value at `π` by BC's `Eval-Match-Adt`.
+    Either the hidden lifetimes of the value are revealed (they keep their names,
+    and their hidden constraints are replaced by constraints `C` that entail them),
+    or the value is seen through a shared borrow and hidden constraints `C_H` are
+    recorded. The contexts written as records or as extensions in the reference
+    are stated with `LftCtx.IsRecord` and `LftCtx.IsExtendC`. -/
+@[rules "LLBCα instantiation of the existential lifetimes", "InstExists",
+  typst "jinstexistsv" [true, true, true, true, true]]
+inductive InstExists (Γ : LftCtx) (Ω : Env) (π : Path) (Γ' : LftCtx) (Ω' : Env) : Prop where
+  /-- InstExists-Reveal -/
+  | reveal : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+      {C : Finset BC.LftConstraint},
+      EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
+      (↑C : Set BC.LftConstraint) ⊆
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
+      Γ'.IsRecord Γ.live Γ.frozen
+        (Γ.constraints.filter (fun c => c.longer ∉ ηs.toFinset) ∪ C) (Γ.hidden \ ηs.toFinset) →
+      (∀ c ∈ Γ.constraints, c.longer ∈ ηs → BC.LftLe Γ' (some c.shorter) (some c.longer)) →
+      EnvWrite Ω π (.adt T n cons αs? τs υs []) Ω' →
+      InstExists Γ Ω π Γ' Ω'
+  /-- InstExists-View -/
+  | view : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+      {C_H : Finset BC.LftConstraint},
+      EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
+      (↑C_H : Set BC.LftConstraint) ⊆
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
+      Γ'.IsExtendC Γ C_H →
+      Ω' = Ω →
+      InstExists Γ Ω π Γ' Ω'
+
 /-! ### Statement and block evaluation
 
 `EvalStmt` and `EvalBlock` are mutually defined, exactly as in BC: a `loop`, a
@@ -172,7 +207,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable₀ D Δ (.ext Γ) ∅ false v_dest →
       Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
@@ -196,7 +231,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      Forgettable D Δ Γ ∅ false v →
+      Forgettable₀ D Δ (.ext Γ) ∅ false v →
       BC.Compat D τ_b (.box v.toBC) →
       Overwritable Ω v →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
@@ -222,15 +257,18 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       lv ∉ branches →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
+  /-- Eval-Match: select the concrete constructor's branch, instantiate the
+      existential lifetimes of the constructor (`InstExists`) and refine the
+      entry state of the branch. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
+      {o : Outcome} {p T c cons αs? τs vs ηs π Γ_l Ω₁ Ω_l b_l}
       {branches : BC.PartialMap Nat Block},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs? τs vs ηs) π →
       branches[c]? = some b_l →
-      RawRefine D Δ Γ Ω Ω_l →
-      EvalBlock D Δ Γ Ω_l n b_l o →
+      InstExists Γ Ω π Γ_l Ω₁ →
+      RawRefine D Δ Γ_l Ω₁ Ω_l →
+      EvalBlock D Δ Γ_l Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -247,7 +285,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       s = .loop b →
       n = n' + 1 →
       Γ.Le Γ₁ →
-      EnvSubtype D Δ Γ Ω Ω₁ →
+      EnvSubtype D Δ (.ext Γ) Ω Ω₁ →
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
       EvalStmt D Δ Γ' Ω' n' s o →
@@ -261,7 +299,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       s = .loop b →
       n = n' + 1 →
       Γ.Le Γ₁ →
-      EnvSubtype D Δ Γ Ω Ω₁ →
+      EnvSubtype D Δ (.ext Γ) Ω Ω₁ →
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b o →
       o.lift = some o' →
@@ -286,7 +324,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       with the output held. BC forgettability follows from `Forgettable.toBC`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out
        v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
@@ -310,27 +348,28 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ (.ext Γ₁)
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
         (.state .«return» Γ' Ω'₁) →
-      Γ'.Le Γ₁ →
+      Γ'.toBC.Le Γ₁.toBC →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (.ext Γ') ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
-      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
+      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable₀ D Δ (.ext Γ') ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
-      Place Γ Ω'₄ p .mut v_dest π_dest →
+      Γ_r.IsWithHidden Γ Γ' →
+      Place Γ_r Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable₀ D Δ (.ext Γ_r) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
-      o = .state .unit Γ Ω'' →
+      o = .state .unit Γ_r Ω'' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
       transmitted to the caller unchanged. -/
@@ -358,7 +397,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ (.ext Γ₁)
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
@@ -392,8 +431,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       `Ω_0` and `Ωs (m + 1)` is `Ω_m`); `Ωs 0` is unconstrained. -/
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
+      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out
+       v_dest π_dest Ω'₅ Ω'₆ Γ'' Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -421,28 +460,30 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ (.ext Γ₁)
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
         (.state .«return» Γ' Ω'₁) →
-      Γ'.Le Γ₁ →
+      Γ'.toBC.Le Γ₁.toBC →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (.ext Γ') ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
-      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
+      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable₀ D Δ (.ext Γ') ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
-      Place Γ₀ Ω'₄ p .mut v_dest π_dest →
+      Γ_r.IsWithHidden Γ₀ Γ' →
+      Place Γ_r Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ₀ ∅ false v_dest →
+      Forgettable₀ D Δ (.ext Γ_r) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'₆ = Ω'₅.pushAnon v_dest →
-      Reorg D Δ Γ₀ Ω'₆ Γ Ω'' →
-      o = .state .unit Γ Ω'' →
+      Reorg D Δ Γ_r Ω'₆ Γ'' Ω'' →
+      Γ''.toBC = Γ.toBC →
+      o = .state .unit Γ'' Ω'' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
       outcome is transmitted to the caller unchanged. The environments are named
@@ -479,7 +520,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ (.ext Γ₁)
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
@@ -556,6 +597,9 @@ attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit
+
+attribute [docRule "Reveal"] InstExists.reveal
+attribute [docRule "View"] InstExists.view
 
 attribute [typst "oabort"] Outcome.abort
 attribute [typst "ooutoffuel"] Outcome.outOfFuel

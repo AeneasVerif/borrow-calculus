@@ -48,12 +48,12 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
   | .deadShrBorrow _ _ τ => τ.WellFormed D δ
   | .bot ov τ =>
       τ.WellFormed D δ ∧ ∀ v, ov = some v → v.AnnotationsWf D δ
-  | .adt _ _ _ _ ts vs =>
+  | .adt _ _ _ _ ts vs _ =>
       (∀ τ ∈ ts, τ.WellFormed D δ) ∧ ∀ v ∈ vs, v.AnnotationsWf D δ
   | .fnPtr _ τs _ _ => ∀ τ ∈ τs, τ.WellFormed D δ
 termination_by v => sizeOf v
 
-theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
@@ -388,7 +388,7 @@ theorem Env.AnnotationsWf.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       subst he
       exact (hw _ (List.mem_of_getElem? hb)).annotationsWf.read hread
 
-theorem Env.AnnotationsWf.of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.AnnotationsWf.of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {Ω : Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ Α allowDead) : Ω.AnnotationsWf D Δ.toBC := by
   intro π v hr

@@ -277,7 +277,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
         EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       -- the field types produced by the operands are compatible with the
       -- declared (instantiated) field types of the constructor
-      T_d.fieldTypes n (αs.map Option.some) τargs = τf →
+      T_d.fieldTypes n (αs.map Option.some) τargs (T_d.existsArgs n none) = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D τf[k] υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'

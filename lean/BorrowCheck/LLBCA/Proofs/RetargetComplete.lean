@@ -36,7 +36,8 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       D.WellFormed →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
-  have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
+  have hseq : subtypeSequence D Δ (.ext Γ) Α τ [τ'] :=
+    ⟨by rw [BC.ExtLftCtx.seal_ext]; exact hsub.toExt, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
@@ -53,7 +54,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   | false =>
       have hislands := hsu.strictIslands hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
-      have hcombined : Subtype D Δ Γ Α Λ v w.strictView :=
+      have hcombined : Subtype D Δ (.ext Γ) Α Λ v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,

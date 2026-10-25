@@ -7,13 +7,20 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- Expand the initial annotation of a shared borrow so that it admits the
+    program projections. The borrow's well-formedness only relates `τ₀` to `σ`
+    by extended subtyping (`shared-exists(α₀)`), whose views may instantiate
+    existential lifetimes; such views have no plain expansion, so the plain
+    shared bound `hsub` is taken as a hypothesis, as in
+    `shared_access_preparation_supported`. -/
 theorem prepare_initial_access_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π_b : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {τ₀ σ : BC.Value} {Pi : BC.PathElems}
     {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ))
+    (hsub : BC.SharedSubtype D Δ.toBC Γ τ₀ σ)
     (ha : BC.Access Γ σ Q .immut (.adt T αs τs) Pi) :
     ∃ Ω₁ expanded leaf Pi₀,
       SupportedInitialPreparation D Δ Γ Ω Ω₁ ∧
@@ -31,21 +38,25 @@ theorem prepare_initial_access_supported
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
   obtain ⟨π_l, vis, β, v_l, hloan, hle, hv⟩ := hwf.sbToSl hr
   have hr_p := hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))
-  have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
-    hwf.accessCoherent hinv.borrowDepAcyclic hr_p hv
   have hall := hwf.allLive_of_envRead hr
+  have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
+    hwf.accessCoherent hinv.borrowDepAcyclic
+      ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun ρ hρ hd => by
+        cases hρ
+        exact hd.not_live hall.1⟩ hr_p hv
   obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel⟩ :=
-    hw.2.1.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco
+    hsub.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco
       hall.2.2.2 ha
-  have hv' := SharedSubtypeVT.trans hwf.declsWf
-    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) hv he
+  have hv' := SharedSubtypeVT.trans (BC.ExtSubtypeMode.isShared_sharedExists _) hwf.declsWf
+    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) hv
+    (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists _) he)
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread
     obtain ⟨hR, heq⟩ := hread.shrBorrow_eq
     cases heq
     exact ⟨π_l, vis, β, v_l, hloan, hle, hv'⟩
   obtain ⟨Ω₁, hwrite⟩ := hr.write_exists (new := .shrBorrow ℓ α₀ expanded α σ)
-  have href := hwrite.initialRefine hinv hr hb hl (hf Γ) hlink
+  have href := hwrite.initialRefine hinv hr hb hl hf hlink
   have hprep : SupportedInitialPreparation D Δ Γ Ω Ω₁ :=
     ⟨⟨href, hwrite.initialViews_at hr hb, hwrite.curFrame_bindings_length⟩,
       initial_write_support hl hf hr hwrite⟩

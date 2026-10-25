@@ -8,6 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.Binders
+public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.WellFormed
 
 @[expose] public section
 
@@ -212,10 +214,32 @@ theorem replicate_coe (n : Nat) :
       rw [ih]
       rfl
 
+/-- The number of field types of a constructor does not depend on the
+    instantiation. -/
+theorem fieldTypes_length_eq (T_d : BC.TypeDecl) (n : Nat)
+    (αs αs' γs γs' : List (Option Lifetime)) (τs τs' : List BC.Value) :
+    (T_d.fieldTypes n αs τs γs).length = (T_d.fieldTypes n αs' τs' γs').length := by
+  simp only [BC.TypeDecl.fieldTypes, List.length_map]
+
+/-- The field types of a constructor at two lifetime instantiations (in particular
+    two instantiations of its existential lifetimes) are compatible. -/
+theorem fieldTypes_compat_lfts {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {T : String} {T_d : BC.TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d)
+    {αs αs' γs γs' : List (Option Lifetime)} {τs : List BC.Value}
+    (hlenτ : T_d.typeVars.length = τs.length)
+    (hw : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
+    (hk' : k < (T_d.fieldTypes n αs' τs γs').length) :
+    BC.Compat D (T_d.fieldTypes n αs τs γs)[k] (T_d.fieldTypes n αs' τs γs')[k] :=
+  BC.TypeDecl.fieldTypes_compat_of_args hD hd hlenτ rfl
+    (fun τ hτ => (hw τ hτ).toLayout) (fun τ hτ => (hw τ hτ).toLayout)
+    (fun _ _ => .refl rfl) k hk hk'
+
 mutual
 
 theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : v.toBC.WellFormedL D Δ.toBC := by
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed := by assumption) :
+    v.toBC.WellFormedL D Δ.toBC := by
   cases v with
   | lit q lv =>
       cases q with
@@ -331,7 +355,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | box v =>
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.WellFormedL.box_iff] using Value.WeakWellFormed.toBC h
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
       cases cons with
       | false =>
@@ -347,10 +371,17 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
           simp only [Value.toBC, BC.Value.WellFormedL.cons_iff]
           refine ⟨fun _x _hx => (hargs _x _hx).toL, ⟨Td, hd, ht.symm, hn, ?_, ?_⟩, ?_⟩
-          · simpa only [List.length_map] using hlen.symm
+          · rw [List.length_map, fieldTypes_length_eq Td tag _ _
+              (Td.existsArgs tag none) (List.map some ηs) ts ts]
+            exact hlen.symm
           · intro k hk hk'
             have hv : k < vs.length := by simpa only [List.length_map] using hk'
-            simpa only [List.getElem_map] using (weak_compat_view (hcompat k hv hk)).symm
+            have hkη : k < (Td.fieldTypes tag (List.replicate Td.lifetimes.length none) ts
+                (List.map some ηs)).length := by
+              rw [fieldTypes_length_eq Td tag _ _ _ (Td.existsArgs tag none) ts ts]; exact hk
+            simpa only [List.getElem_map] using
+              ((weak_compat_view (hcompat k hv hkη)).trans
+                (fieldTypes_compat_lfts hD hd ht.symm hargs k hkη hk)).symm
           · intro τ hτ
             obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
             exact Values.WeakWellFormed.toBC hvs v hv
@@ -367,7 +398,10 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
-    (h : Values.WeakWellFormed D Δ vs) : ∀ v ∈ vs, v.toBC.WellFormedL D Δ.toBC := by
+    (h : Values.WeakWellFormed D Δ vs) (v : Value) (hv : v ∈ vs)
+    (hD : D.WellFormed := by assumption) :
+    v.toBC.WellFormedL D Δ.toBC := by
+  revert v
   cases vs with
   | nil => simp
   | cons v vs =>
@@ -571,7 +605,7 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] using
         Value.WeakWellFormed.toBC_closed h
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
       cases cons with
       | false =>
@@ -621,7 +655,8 @@ end
 
 /-- The BC type of a weakly well-formed value is well formed, closedness included. -/
 theorem Value.WeakWellFormed.toBCWF {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : v.toBC.WellFormed D Δ.toBC :=
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed := by assumption) :
+    v.toBC.WellFormed D Δ.toBC :=
   BC.Value.WellFormed.iff_closed_L.mpr ⟨h.toBC_closed, h.toBC⟩
 
 theorem Values.WeakWellFormed.of_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -650,7 +685,8 @@ mutual
     BC image. This is the weak counterpart of `Value.sharedCore_toBC`, used to
     re-establish the weak pin conjuncts when a pin is created from a shared core. -/
 theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : BC.Compat D (v.sharedCore D) v.toBC := by
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed := by assumption) :
+    BC.Compat D (v.sharedCore D) v.toBC := by
   cases v with
   | lit q lv =>
       obtain ⟨transparent, lit⟩ := lv
@@ -795,9 +831,15 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simp only [Value.WeakWellFormed] at h
       simp only [Value.sharedCore, Value.toBC]
       exact .box rfl rfl (Value.WeakWellFormed.sharedCore_compat h)
-  | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, -, hn, hfields⟩, hvs, -⟩ := h
+  | adt T n cons αs ts vs ηs =>
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
       have hfc := Values.WeakWellFormed.sharedCore_compat hvs
+      have hex : ∀ αs : List (Option Lifetime), ∀ k (_hk : k < vs.length)
+          (hkη : k < (Td.fieldTypes n αs ts (List.map some ηs)).length)
+          (hk' : k < (Td.fieldTypes n αs ts (Td.existsArgs n none)).length),
+          BC.Compat D (Td.fieldTypes n αs ts (List.map some ηs))[k]
+            (Td.fieldTypes n αs ts (Td.existsArgs n none))[k] :=
+        fun _ k _ hkη hk' => fieldTypes_compat_lfts hD hd ht.symm hargs k hkη hk'
       cases cons with
       | false =>
           cases αs with
@@ -805,36 +847,45 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           | some αs =>
               simp only [Option.getD_some] at hfields
               obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+              have hlenE := hlen.trans (fieldTypes_length_eq Td n _ αs _ (Td.existsArgs n none) ts ts)
               simp only [Value.sharedCore, Value.toBC]
               refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs rfl) rfl (fun _ _ => .refl rfl) hn rfl
-                (by simpa only [List.length_map] using hlen) ?_
+                (by simpa only [List.length_map] using hlenE) ?_
               intro k hk
               have hk' : k < vs.length := by simpa only [List.length_map] using hk
+              have hkη := hlen ▸ hk'
               simpa only [List.getElem_map] using
-                (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+                (hfc vs[k] (List.getElem_mem hk')).trans
+                  ((hcompat k hk' hkη).trans (hex _ k hk' hkη (hlenE ▸ hk')))
       | true =>
           have hnone := hshape.mp rfl
           subst αs
           simp only [Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+          have hlenE := hlen.trans (fieldTypes_length_eq Td n _
+            (List.replicate Td.lifetimes.length none) _ (Td.existsArgs n none) ts ts)
           simp only [Value.sharedCore, Value.toBC]
           have hcore : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
               (.adt T (List.replicate Td.lifetimes.length none) ts) := by
             refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
               (by simp [List.map_replicate, BC.LftVar.ofOpt]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
-              (by simpa only [List.length_map] using hlen) ?_
+              (by simpa only [List.length_map] using hlenE) ?_
             intro k hk
             have hk' : k < vs.length := by simpa only [List.length_map] using hk
+            have hkη := hlen ▸ hk'
             simpa only [List.getElem_map] using
-              (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+              (hfc vs[k] (List.getElem_mem hk')).trans
+                ((hcompat k hk' hkη).trans (hex _ k hk' hkη (hlenE ▸ hk')))
           have himage : BC.Compat D (.cons T n ts (vs.map Value.toBC))
               (.adt T (List.replicate Td.lifetimes.length none) ts) := by
             refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
               (by simp [List.map_replicate, BC.LftVar.ofOpt]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
-              (by simpa only [List.length_map] using hlen) ?_
+              (by simpa only [List.length_map] using hlenE) ?_
             intro k hk
             have hk' : k < vs.length := by simpa only [List.length_map] using hk
-            simpa only [List.getElem_map, CompatType] using hcompat k hk' (by omega)
+            have hkη := hlen ▸ hk'
+            simpa only [List.getElem_map, CompatType] using
+              (hcompat k hk' hkη).trans (hex _ k hk' hkη (hlenE ▸ hk'))
           exact hcore.trans himage.symm
   | bot ov τ =>
       cases ov with
@@ -865,8 +916,10 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {vs : List Value} (h : Values.WeakWellFormed D Δ vs) :
-    ∀ v ∈ vs, BC.Compat D (v.sharedCore D) v.toBC := by
+    {vs : List Value} (h : Values.WeakWellFormed D Δ vs) (v : Value) (hv : v ∈ vs)
+    (hD : D.WellFormed := by assumption) :
+    BC.Compat D (v.sharedCore D) v.toBC := by
+  revert v
   cases vs with
   | nil => simp
   | cons v vs =>
@@ -958,7 +1011,7 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
   | activatedResLoan α τ_p τ_c β τ_f v =>
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       obtain ⟨-, hvs, hargs⟩ := h
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
       refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),

@@ -22,7 +22,7 @@ private theorem branch_get {α : Type} [DecidableEq α] {δ : BC.Subst}
   obtain ⟨b', hb', hcode⟩ := BC.PartialMap.exists_of_getElem?_map hget
   exact ⟨b', hb', hcode.symm⟩
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
 
 theorem abort_case (he : s = .abort) (ho : o = .abort) :
@@ -152,7 +152,7 @@ theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
 
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
-    (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
+    (hf : Forgettable₀ D Δ (.ext Γ) ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -263,7 +263,7 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs) π)
     (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -281,9 +281,9 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
   exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
 
-theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
+theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)
-    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
+    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ (.ext Γ) Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
     (ihb : BlockCodeSimulation D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω'))
     (ihs : StatementCodeSimulation D Δ Γ' Ω' n' s o) :
@@ -301,9 +301,9 @@ theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
   obtain ⟨o_l, ht, ho, hout⟩ := ihs (.loop bl) hCodeS hs_b Ω_b hEnv_b
   exact ⟨o_l, .loopContinue rfl rfl (hb.preReorg hr) ht, ho, hout⟩
 
-theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : BC.LftCtx}
+theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : LftCtx}
     {Ω₁ : Env} {o_b : Outcome} (he : s = .loop b) (hn : n = n' + 1)
-    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
+    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ (.ext Γ) Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
     (ih : BlockCodeSimulation D Δ Γ₁ Ω₁ n' b o_b) (hl : o_b.lift = some o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -320,10 +320,10 @@ end BorrowCheck.LLBCA.CodeStatementCases
 
 namespace BorrowCheck.LLBCA.CodeBlockCases
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   {n : Nat} {b : BC.Block} {o : Outcome}
 
-theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
+theorem empty_case {Γ' : LftCtx} {Ω' : Env} (he : b = [])
     (hr : Reorg D Δ Γ Ω Γ' Ω') (ho : o = .state .unit Γ' Ω') :
     BlockCodeSimulation D Δ Γ Ω n b o := by
   subst b; subst o
@@ -335,7 +335,7 @@ theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
   | cons sl bl => simp [BC.Block.subst, Program.eraseBlock] at hcode
 
 theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
-    {Γ' Γ'' : BC.LftCtx} {Ω' Ω'' : Env} (he : b = s :: tail)
+    {Γ' Γ'' : LftCtx} {Ω' Ω'' : Env} (he : b = s :: tail)
     (hr : Reorg D Δ Γ Ω Γ' Ω')
     (ihs : StatementCodeSimulation D Δ Γ' Ω' n s (.state .unit Γ'' Ω''))
     (ihb : BlockCodeSimulation D Δ Γ'' Ω'' n tail o) :
@@ -353,7 +353,7 @@ theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
       exact ⟨o_l, .seqContinue rfl hr_l he_s he_b, ho_b, hs_b⟩
 
 theorem seqExit_case {s : BC.Statement} {tail : BC.Block}
-    {Γ' : BC.LftCtx} {Ω' : Env} (he : b = s :: tail)
+    {Γ' : LftCtx} {Ω' : Env} (he : b = s :: tail)
     (hr : Reorg D Δ Γ Ω Γ' Ω') (ih : StatementCodeSimulation D Δ Γ' Ω' n s o)
     (hn : ¬ o.isUnit) : BlockCodeSimulation D Δ Γ Ω n b o := by
   subst b

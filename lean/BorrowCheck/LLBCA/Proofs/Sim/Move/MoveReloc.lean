@@ -23,7 +23,7 @@ theorem List.set_getElem_self {α : Type} (xs : List α)
           have hiTail : i < tail.length := by simpa using hi
           exact congrArg (List.cons head) (ih i hiTail)
 
-private theorem Values.AllValidLifetimes.set {Γ : LftCtx}
+private theorem Values.AllValidLifetimes.set {Γ : BC.LftCtx}
     {vs : List Value} {i : Nat} {v : Value}
     (hall : Values.AllValidLifetimes Γ vs)
     (hi : i < vs.length)
@@ -51,7 +51,7 @@ theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       | succ i =>
           exact ⟨hwf.1, ih hwf.2 (by simpa using hi)⟩
 
-theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
+theorem Value.AllValidLifetimes.write {Γ : BC.LftCtx} {w w' nt : Value}
     {P : PathElems}
     (hal : Value.AllValidLifetimes Γ w)
     (hw : Write w P nt w')
@@ -121,27 +121,27 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
       exact Values.AllValidLifetimes.set hal hi
         (ih hal_i hnt)
 
-  | @fieldAdt source new out vi vi' T n cons αs τs vs f P Q hv hlookup hP hout hinner ih =>
+  | @fieldAdt source new out vi vi' T n cons αs τs vs ηs f P Q hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases αs with
       | none =>
-          have hal_i := Values.AllValidLifetimes.get hal _ hi
+          have hal_i := Values.AllValidLifetimes.get hal.1 _ hi
           rw [hget] at hal_i
-          exact Values.AllValidLifetimes.set hal hi (ih hal_i hnt)
+          exact ⟨Values.AllValidLifetimes.set hal.1 hi (ih hal_i hnt), hal.2⟩
       | some αs =>
-          obtain ⟨hα, hτ, hvs⟩ := hal
+          obtain ⟨hα, hτ, hvs, hη⟩ := hal
           have hal_i := Values.AllValidLifetimes.get hvs _ hi
           rw [hget] at hal_i
-          exact ⟨hα, hτ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
+          exact ⟨hα, hτ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt), hη⟩
 
 /-- **The *outer frames are frozen* invariant transports across an environment
     write.** The written binding is the root of the path; if it lies outside the
     current frame it was frozen, hence so was the value read at the path, and
     the rule-specific hypothesis `hnew` turns that into frozenness of the value
     written back. See `doc/Proofs/llbca.typ`, § Environments. -/
-theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem Env.OuterFramesFrozen.envWrite {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (h : Env.OuterFramesFrozen Γ Ω)
     (hread : EnvRead Ω π old)
@@ -158,7 +158,8 @@ theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
           subst hΩ
           refine h.update hlook (fun hfrozenRoot => ?_)
           exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue.eraseHidden.eraseCyclicSets
-            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue.eraseHidden.eraseCyclicSets))
+            (hnew (Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Γ.frozenOrHidden) hfrozenRoot
+              hreadValue.eraseHidden.eraseCyclicSets))
 
 /-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
@@ -211,10 +212,10 @@ theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 private theorem adt_toBC_shape_set {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value} {i : Nat}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {i : Nat}
     {tgt : Value} :
-    (Value.adt T n cons αs τs (vs.set i tgt)).toBC.shape
-      = (Value.adt T n cons αs τs vs).toBC.shape := by
+    (Value.adt T n cons αs τs (vs.set i tgt) ηs).toBC.shape
+      = (Value.adt T n cons αs τs vs ηs).toBC.shape := by
   -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
   -- field cannot change it
   cases cons with
@@ -521,7 +522,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (hpath.tail (by simpa [Value.childAt] using hlookup)))
       | _ => simp_all
 
-  | @fieldAdt source new out υ_f υ' T n? consFlag αs τs υs
+  | @fieldAdt source new out υ_f υ' T n? consFlag αs τs υs ηs
       f projs Pi hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
@@ -531,9 +532,9 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       subst hcons
       cases hread with
       | fieldAdt hv' hlookup' hP' hreadInner =>
-          injection hv' with hT hn hc hα hτ hυ
+          injection hv' with hT hn hc hα hτ hυ hη
           subst_vars
-          rename_i v_i T n? αs τs υs i Q
+          rename_i v_i T n? αs τs υs ηs i Q
           injection hP' with hiEq hrest
           injection hiEq with hiEq'
           subst hiEq'
@@ -544,7 +545,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
           obtain ⟨hf, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
           have hchild :
-              (Value.adt T n? true αs τs υs).childAt
+              (Value.adt T n? true αs τs υs ηs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
           obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
@@ -558,8 +559,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             Write.toBC_shape hinner hreadInner.toRead hshape
           refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf', hwfa⟩
-          obtain ⟨hnlt, hrest⟩ := hmatch
-          refine ⟨hnlt, fun τf hτf => ?_⟩
+          obtain ⟨hnlt, hconsη, hrest⟩ := hmatch
+          refine ⟨hnlt, hconsη, fun τf hτf => ?_⟩
           obtain ⟨hlenυ, hcompat, _⟩ := hrest τf hτf
           refine ⟨by simpa using hlenυ, ?_, by simp⟩
           intro k hk hk'
@@ -814,8 +815,8 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
       mid = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
     (∃ x τ, mid = .bot (some x) τ) ∨
     (∃ vs, mid = .tuple vs) ∨
-    (∃ T n? cons αs τs vs,
-      mid = .adt T n? cons αs τs vs) ∨
+    (∃ T n? cons αs τs vs ηs,
+      mid = .adt T n? cons αs τs vs ηs) ∨
     (∃ α x, mid = .fakeMutLoan α x) ∨
     (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts) := by
   obtain ⟨rest, rfl⟩ := hprefix
@@ -841,7 +842,7 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
 
       | fieldAdt hv hlookup hP hinner =>
           exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
-            ⟨_, _, _, _, _, _, hv⟩))))
+            ⟨_, _, _, _, _, _, _, hv⟩))))
 
 theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     (hwrite : Write mid S nt r)
@@ -852,8 +853,8 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
         mid = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
       (∃ x τ, mid = .bot (some x) τ) ∨
       (∃ vs, mid = .tuple vs) ∨
-      (∃ T n? cons αs τs vs,
-        mid = .adt T n? cons αs τs vs) ∨
+      (∃ T n? cons αs τs vs ηs,
+        mid = .adt T n? cons αs τs vs ηs) ∨
       (∃ α x, mid = .fakeMutLoan α x) ∨
       (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts)) :
     (∃ x, r = .box x) ∨
@@ -861,14 +862,14 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
       r = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
     (∃ x τ, r = .bot (some x) τ) ∨
     (∃ vs, r = .tuple vs) ∨
-    (∃ T n? cons αs τs vs,
-      r = .adt T n? cons αs τs vs) ∨
+    (∃ T n? cons αs τs vs ηs,
+      r = .adt T n? cons αs τs vs ηs) ∨
     (∃ α x, r = .fakeMutLoan α x) ∨
     (∃ ℓ a₀ a p c vis b₀ b f ts, r = .resLoan true ℓ a₀ a p c vis b₀ b f ts) := by
   rcases hdesc with ⟨x, rfl⟩ |
       ⟨ℓ, α₀, α, τ_p_0, τ_p, current, rfl⟩ |
       ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
-      ⟨T, n?, cons, αs, τs, vs, rfl⟩ |
+      ⟨T, n?, cons, αs, τs, vs, ηs, rfl⟩ |
       ⟨α, x, rfl⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -893,7 +894,7 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     | base hP hout => exact (hS hP).elim
     | fieldAdt hv hlookup hP hout hinner =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
-          ⟨_, _, _, _, _, _, hout⟩))))
+          ⟨_, _, _, _, _, _, _, hout⟩))))
     | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -975,8 +976,8 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ value τ, r ≠ .bot value τ) ∧
       (∀ α value, r ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs vs,
-        r ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs,
+        r ≠ .adt T n? cons αs τs vs ηs))
     (hread : EnvRead
       (Env.consAnon v (Ω.update i w')) π r)
     (hres : ∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts := by
@@ -1015,13 +1016,13 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
                 ⟨x, hx⟩ |
                 ⟨ℓ, α₀, α, τ_p_0, τ_p, current, hx⟩ |
                 ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
-                ⟨T, n?, cns, αs, τs, vs, hx⟩ |
+                ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
                 ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
               · exact (hnd.1 x hx).elim
               · exact (hnd.2.1 ℓ α₀ α τ_p_0 τ_p current hx).elim
               · exact (hnd.2.2.2.1 (some x) τ hx).elim
               · exact (hnd.2.2.1 vs hx).elim
-              · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
+              · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
               · exact (hnd.2.2.2.2.1 α value hx).elim
               · exact (hres ℓ a₀ a p c vis b₀ b f ts hx).elim
       · refine ⟨⟨k, projs⟩, Or.inl rfl, ?_⟩
@@ -1156,8 +1157,8 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (∀ value τ, witness ≠ .bot value τ) ∧
       (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs vs,
-        witness ≠ .adt T n? cons αs τs vs))
+      (∀ T n? cons αs τs vs ηs,
+        witness ≠ .adt T n? cons αs τs vs ηs))
     (hread : EnvRead Ω source witness)
     (hres : ∀ ℓ a₀ a p c vis b₀ b f ts, witness ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts := by
       intros; simp) :
@@ -1185,13 +1186,13 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
               ⟨x, hx⟩ |
               ⟨ℓ, α₀, α, τ_p_0, τ_p, current, hx⟩ |
               ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
-              ⟨T, n?, cns, αs, τs, vs, hx⟩ |
+              ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
               ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
             · exact (hnd.1 x hx).elim
             · exact (hnd.2.1 ℓ α₀ α τ_p_0 τ_p current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
             · exact (hnd.2.2.2.1 vs hx).elim
-            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
+            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
             · exact (hres ℓ a₀ a p c vis b₀ b f ts hx).elim
       · have hdisjoint :
@@ -1332,7 +1333,7 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                 ⟨x, rfl⟩ |
                 ⟨ℓ₀, α₀₀, α₀', τ_p₀₀, τ_p₀, current₀, rfl⟩ |
                 ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
-                ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, rfl⟩ |
+                ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, rfl⟩ |
                 ⟨α_f, value_f, rfl⟩ | ⟨ℓ_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, rfl⟩
               · cases hwriteMid with
                 | base _ _ => simp only [reduceCtorEq] at *
@@ -1456,7 +1457,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
     (∀ vs, r ≠ .tuple vs) ∧
     (∀ value τ, r ≠ .bot value τ) ∧
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
-    (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
+    (∀ T n? cons αs τs vs ηs, r ≠ .adt T n? cons αs τs vs ηs) := by
   cases r with
   | ifThenElse => simp [Value.loanId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan

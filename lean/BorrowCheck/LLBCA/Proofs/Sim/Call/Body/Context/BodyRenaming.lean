@@ -45,7 +45,7 @@ private theorem liftMap_injective {A B : Type*} {S : Set A} {f : A → B} {g : A
 
 /-- Lift a source renaming only on the off-signature image. Signature aliases
 and every caller/type-argument/retained-environment lifetime remain fixed. -/
-theorem exists_renaming_lift {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+theorem exists_renaming_lift {Γ : LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {ρ : Lifetime → Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω) (hinj : Function.Injective ρ)
@@ -150,7 +150,7 @@ theorem substEnv_substLifetimes_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Life
 /-- Globally injective source renaming is realized by a globally injective
 target renaming, without requiring injectivity of signature instantiation. -/
 theorem callee_reorg_substLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -174,7 +174,7 @@ theorem callee_reorg_substLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
     rw [hcomm β, hfixed β hb]
 
-private theorem off_signature_image_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
+private theorem off_signature_image_unique {Γ : LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω) {α β : Lifetime}
@@ -188,7 +188,7 @@ private theorem off_signature_image_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Collapsing a nonfrozen source name only changes its unique target image.
 The destination may be a frozen signature image; no injectivity is imposed. -/
 theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
@@ -242,7 +242,7 @@ theorem typeVariables_rename_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     ∀ a, (σ.applyTy a).substLifetimes ρ = σ.applyTy a :=
   type_variables_fixed hσty hfallback hargs
 
-theorem off_signature_subst_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem off_signature_subst_unique {Γ : LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω) {α β : Lifetime}

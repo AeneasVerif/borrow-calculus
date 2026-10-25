@@ -787,30 +787,261 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
     some (.free α) ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes :=
   Value.mem_substDecl_lifetimes_aux τ αs τs h
 
+/-! ### Instantiating the existential lifetimes of a constructor -/
+
+/-- Instantiating a declared lifetime only reads the lifetime-argument lookup. -/
+private theorem TypeDecl.substLftVar_congr {T₁ T₂ : TypeDecl}
+    {αs₁ αs₂ : List (Option LftVar)} (h : ∀ α, T₁.lftArg αs₁ α = T₂.lftArg αs₂ α)
+    (a : Option LftVar) : T₁.substLftVar αs₁ a = T₂.substLftVar αs₂ a := by
+  rcases a with _ | ⟨α⟩ | ⟨b⟩
+  · rfl
+  · exact h α
+  · rfl
+
+/-- `Value.substDecl` only reads the lifetime-argument lookup and the type
+    variables of the declaration. -/
+private theorem Value.substDecl_congr_aux {T₁ T₂ : TypeDecl}
+    (htv : T₁.typeVars = T₂.typeVars) (τ : Value) :
+    ∀ (αs₁ αs₂ : List (Option LftVar)) (τs : List Value),
+      (∀ α, T₁.lftArg αs₁ α = T₂.lftArg αs₂ α) →
+      τ.substDecl T₁ αs₁ τs = τ.substDecl T₂ αs₂ τs := by
+  apply Value.rec
+    (motive_1 := fun τ => ∀ (αs₁ αs₂ : List (Option LftVar)) (τs : List Value),
+      (∀ α, T₁.lftArg αs₁ α = T₂.lftArg αs₂ α) →
+      τ.substDecl T₁ αs₁ τs = τ.substDecl T₂ αs₂ τs)
+    (motive_2 := fun vs => ∀ (αs₁ αs₂ : List (Option LftVar)) (τs : List Value),
+      (∀ α, T₁.lftArg αs₁ α = T₂.lftArg αs₂ α) →
+      vs.map (Value.substDecl T₁ αs₁ τs) = vs.map (Value.substDecl T₂ αs₂ τs))
+    (t := τ)
+  case lit | symbolic => intros; simp only [Value.substDecl]
+  case var =>
+    intro a αs₁ αs₂ τs _
+    simp only [Value.substDecl, TypeDecl.tyArg, htv]
+  case tuple =>
+    intro vs ih αs₁ αs₂ τs h
+    simp only [Value.substDecl, ih αs₁ αs₂ τs h]
+  case mutBorrow =>
+    intro α p q ihp ihq αs₁ αs₂ τs h
+    simp only [Value.substDecl, ihp αs₁ αs₂ τs h, ihq αs₁ αs₂ τs h,
+      TypeDecl.substLftVar_congr h]
+  case shrBorrow | mutLoan | shrLoan =>
+    intros
+    rename_i ih αs₁ αs₂ τs h
+    simp only [Value.substDecl, ih αs₁ αs₂ τs h, TypeDecl.substLftVar_congr h]
+  case box | bot =>
+    intros
+    rename_i ih αs₁ αs₂ τs h
+    simp only [Value.substDecl, ih αs₁ αs₂ τs h]
+  case resBorrow =>
+    intro α p β f ihp ihf αs₁ αs₂ τs h
+    simp only [Value.substDecl, ihp αs₁ αs₂ τs h, ihf αs₁ αs₂ τs h,
+      TypeDecl.substLftVar_congr h]
+  case resLoan =>
+    intro α p q β f ihp ihq ihf αs₁ αs₂ τs h
+    simp only [Value.substDecl, ihp αs₁ αs₂ τs h, ihq αs₁ αs₂ τs h, ihf αs₁ αs₂ τs h,
+      TypeDecl.substLftVar_congr h]
+  case adt =>
+    intro T βs vs ih αs₁ αs₂ τs h
+    have hfun : T₁.substLftVar αs₁ = T₂.substLftVar αs₂ :=
+      funext (TypeDecl.substLftVar_congr h)
+    simp only [Value.substDecl, ih αs₁ αs₂ τs h, hfun]
+  case cons =>
+    intro T n vs υs ih ihυ αs₁ αs₂ τs h
+    simp only [Value.substDecl, ih αs₁ αs₂ τs h, ihυ αs₁ αs₂ τs h]
+  case fnPtr =>
+    intro n C vs τ ihs ih αs₁ αs₂ τs h
+    have h' : ∀ α, T₁.lftArg (αs₁.map (·.map (LftVar.shift 0))) α =
+        T₂.lftArg (αs₂.map (·.map (LftVar.shift 0))) α := by
+      intro α
+      rw [← TypeDecl.lftArg_map (f := (·.map (LftVar.shift 0))) rfl,
+        ← TypeDecl.lftArg_map (f := (·.map (LftVar.shift 0))) rfl, h α]
+    simp only [Value.substDecl, TypeDecl.substConstraints, ihs _ _ _ h', ih _ _ _ h',
+      TypeDecl.substLftVar_congr h']
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ αs₁ αs₂ τs h
+    simp only [Value.substDecl, ih₀ αs₁ αs₂ τs h, ih₁ αs₁ αs₂ τs h]
+  case nil => intros; rfl
+  case cons =>
+    intro τ vs ih ihs αs₁ αs₂ τs h
+    simp only [List.map_cons, ih αs₁ αs₂ τs h, ihs αs₁ αs₂ τs h]
+
+/-- Padding (or truncating) lifetime arguments to the arity of a declaration
+    commutes with a map fixing `∅`. -/
+theorem TypeDecl.padLftArgs_map {L L' : Type} (ls : List LftBinder)
+    {αs : List (Option L)} {f : Option L → Option L'} (hf : f none = none) :
+    (ls.mapIdx (fun i _ => (αs[i]?).getD none)).map f =
+      ls.mapIdx (fun i _ => ((αs.map f)[i]?).getD none) := by
+  apply List.ext_getElem
+  · simp
+  · intro i h₁ h₂
+    simp only [List.getElem_map, List.getElem_mapIdx, List.getElem?_map]
+    rcases αs[i]? with _ | a
+    · simp [hf]
+    · simp
+
+/-- The binders of a constructor look up the lifetime arguments of the
+    declaration, as long as the instantiation of its existential lifetimes is
+    `∅`. -/
+private theorem TypeDecl.lftArg_ctorBinders {T_d : TypeDecl} {n : Nat}
+    {αs γs : List (Option Lifetime)}
+    (hγ : ∀ l < (T_d.ctorExists n).length, (γs[l]?).getD none = none) (α : Lifetime) :
+    (T_d.ctorBinders n).lftArg
+        ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map LftVar.ofOpt) α =
+      T_d.lftArg (αs.map LftVar.ofOpt) α := by
+  simp only [TypeDecl.lftArg, TypeDecl.ctorBinders, List.findIdx?_append]
+  cases hidx : T_d.lifetimes.findIdx? (fun b => b.name = α) with
+  | some i =>
+      have hi : i < T_d.lifetimes.length := (List.findIdx?_eq_some_iff_findIdx_eq.mp hidx).1
+      simp only [Option.some_or, List.getElem?_map, List.getElem?_append_left
+        (show i < (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none)).length by simpa),
+        List.getElem?_mapIdx, List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+      rcases αs[i]? with _ | a
+      · rfl
+      · rfl
+  | none =>
+      simp only [Option.none_or]
+      cases hidx' : ((T_d.ctorExists n).map (fun γ => (⟨γ, .invariant⟩ : LftBinder))).findIdx?
+          (fun b => b.name = α) with
+      | none => rfl
+      | some j =>
+          have hj := (List.findIdx?_eq_some_iff_findIdx_eq.mp hidx').1
+          simp only [List.length_map] at hj
+          have hlen : (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none)).length =
+              T_d.lifetimes.length := by simp
+          simp only [Option.map_some, List.getElem?_map,
+            List.getElem?_append_right (show (T_d.lifetimes.mapIdx
+              (fun i _ => (αs[i]?).getD none)).length ≤ j + T_d.lifetimes.length by omega),
+            hlen, Nat.add_sub_cancel]
+          have h := hγ j hj
+          rcases hγj : γs[j]? with _ | g
+          · rfl
+          · rw [hγj, Option.getD_some] at h
+            simp [h]
+
+/-- The instantiated field types of a constructor whose existential lifetimes are
+    instantiated with `∅` are the declared field types instantiated at the
+    arguments of the declaration. -/
+theorem TypeDecl.fieldTypes_eq_substDecl {T_d : TypeDecl} {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List Value}
+    (hγ : ∀ l < (T_d.ctorExists n).length, (γs[l]?).getD none = none) :
+    T_d.fieldTypes n αs τs γs =
+      (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs) := by
+  unfold TypeDecl.fieldTypes
+  refine List.map_congr_left fun τ _ => ?_
+  exact Value.substDecl_congr_aux (T₁ := T_d.ctorBinders n) (T₂ := T_d) rfl τ _ _ τs
+    (TypeDecl.lftArg_ctorBinders hγ)
+
+/-- `TypeDecl.fieldTypes_eq_substDecl` at the instantiation `∅⃗` of the existential
+    lifetimes. -/
+theorem TypeDecl.fieldTypes_existsArgs_none {T_d : TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Value} :
+    T_d.fieldTypes n αs τs (T_d.existsArgs n none) =
+      (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs) := by
+  refine TypeDecl.fieldTypes_eq_substDecl fun l hl => ?_
+  simp [TypeDecl.existsArgs, hl]
+
+/-- `TypeDecl.fieldTypes_eq_substDecl` for a constructor without existential
+    lifetime. -/
+theorem TypeDecl.fieldTypes_of_ctorExists_nil {T_d : TypeDecl} {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List Value} (h : T_d.ctorExists n = []) :
+    T_d.fieldTypes n αs τs γs =
+      (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs) := by
+  refine TypeDecl.fieldTypes_eq_substDecl fun l hl => ?_
+  simp [h] at hl
+
+/-- The instantiation `∅⃗` of the existential lifetimes is fixed by every map
+    fixing `∅`. -/
+theorem TypeDecl.existsArgs_none_map {T_d : TypeDecl} {n : Nat}
+    {f : Option Lifetime → Option Lifetime} (hf : f none = none) :
+    (T_d.existsArgs n none).map f = T_d.existsArgs n none := by
+  simp [TypeDecl.existsArgs, hf]
+
+/-- A constructor without existential lifetime has no existential argument. -/
+theorem TypeDecl.existsArgs_of_ctorExists_nil {T_d : TypeDecl} {n : Nat}
+    (h : T_d.ctorExists n = []) (ρ : Option Lifetime) : T_d.existsArgs n ρ = [] := by
+  simp [TypeDecl.existsArgs, h]
+
+/-- A lifetime argument of the binders of a constructor is a lifetime argument
+    of the declaration or an instantiation of an existential lifetime. -/
+theorem TypeDecl.mem_ctorArgs {T_d : TypeDecl} {αs γs : List (Option Lifetime)}
+    {a : Lifetime}
+    (h : some a ∈ T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs) :
+    some a ∈ αs ∨ some a ∈ γs := by
+  rcases List.mem_append.mp h with h | h
+  · left
+    obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp h
+    simp only [List.getElem_mapIdx] at heq
+    rcases hα : αs[i]? with _ | b
+    · rw [hα] at heq
+      simp at heq
+    · rw [hα, Option.getD_some] at heq
+      subst heq
+      exact List.mem_of_getElem? hα
+  · exact Or.inr h
+
+/-- Padding lifetime arguments of the declared arity leaves them unchanged. -/
+theorem TypeDecl.padLftArgs_of_length {L : Type} {ls : List LftBinder}
+    {αs : List (Option L)} (h : αs.length = ls.length) :
+    ls.mapIdx (fun i _ => (αs[i]?).getD none) = αs := by
+  apply List.ext_getElem
+  · simp [h]
+  · intro i h₁ h₂
+    simp [List.getElem_mapIdx, List.getElem?_eq_getElem h₂]
+
+/-- The lifetimes bound by the binders of a constructor: the lifetimes of the
+    declaration and the existential lifetimes of the constructor. -/
+theorem TypeDecl.boundLifetimes_ctorBinders (T_d : TypeDecl) (n : Nat) :
+    (T_d.ctorBinders n).boundLifetimes = T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset := by
+  ext x
+  simp [TypeDecl.boundLifetimes, TypeDecl.ctorBinders, List.map_append, List.map_map,
+    Function.comp_def]
+
+/-- The lifetime arguments of the binders of a constructor, mapped. -/
+theorem TypeDecl.ctorArgs_map {T_d : TypeDecl} {αs γs : List (Option Lifetime)}
+    {f : Option Lifetime → Option Lifetime} (hf : f none = none) :
+    (T_d.lifetimes.mapIdx (fun i _ => ((αs.map f)[i]?).getD none) ++ γs.map f).map
+        LftVar.ofOpt =
+      ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map f).map
+        LftVar.ofOpt := by
+  simp only [List.map_append, TypeDecl.padLftArgs_map _ hf]
+
 /-- The instantiated field types of a constructor commute with a lifetime
     renaming. Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
     in particular neither the declared arity of `ᾱ?` nor `𝒟.WellFormed`. -/
 theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
-    {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
+    {n : Nat} {αs γs : List (Option Lifetime)} {τs τf : List Value}
     {σ : Lifetime → Lifetime}
-    (h : T_d.fieldTypes n αs τs = τf) :
+    (h : T_d.fieldTypes n αs τs γs = τf) :
     T_d.fieldTypes n (αs.map (Option.map σ))
-        (τs.map (Value.substLifetimes σ)) =
+        (τs.map (Value.substLifetimes σ)) (γs.map (Option.map σ)) =
       τf.map (Value.substLifetimes σ) := by
   subst h
-  have hα : (αs.map (Option.map σ)).map LftVar.ofOpt =
-      (αs.map LftVar.ofOpt).map (Option.map (LftVar.rename σ)) := by
+  have hα : ∀ (βs : List (Option Lifetime)), (βs.map (Option.map σ)).map LftVar.ofOpt =
+      (βs.map LftVar.ofOpt).map (Option.map (LftVar.rename σ)) := by
+    intro βs
     simp only [List.map_map]
     refine List.map_congr_left fun a _ => ?_
     rcases a with _ | a
     · rfl
     · rfl
   unfold TypeDecl.fieldTypes
-  rw [hα]
+  rw [TypeDecl.ctorArgs_map rfl, hα]
   conv_rhs => rw [List.map_map]
   refine (List.map_congr_left ?_).symm
   intro τ _
   exact Value.substDecl_substLifetimes (τs := τs) τ
+
+/-- `TypeDecl.fieldTypes_substLifetimes` at the instantiation `∅⃗` of the
+    existential lifetimes. -/
+theorem TypeDecl.fieldTypes_existsArgs_substLifetimes {T_d : TypeDecl}
+    {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
+    {σ : Lifetime → Lifetime}
+    (h : T_d.fieldTypes n αs τs (T_d.existsArgs n none) = τf) :
+    T_d.fieldTypes n (αs.map (Option.map σ))
+        (τs.map (Value.substLifetimes σ)) (T_d.existsArgs n none) =
+      τf.map (Value.substLifetimes σ) := by
+  have h' := TypeDecl.fieldTypes_substLifetimes (σ := σ) h
+  rwa [TypeDecl.existsArgs_none_map rfl] at h'
 
 /-! ### Composing two instantiations
 
@@ -1020,23 +1251,34 @@ theorem TypeDecl.map_substLftVar_ofOpt (T_d : TypeDecl) (αs βs : List (Option 
 /-- **The instantiated field types of a constructor compose.** -/
 theorem TypeDecl.fieldTypes_substDecl {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
+    {βs γs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
+    (hd : D.HasTypeDecl U U_d)
+    (hυ : U_d.typeVars.length ≤ υs.length) :
+    (U_d.fieldTypes n βs υs γs).map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs) =
+      U_d.fieldTypes n
+        (βs.map (fun b => b.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))
+        (γs.map (fun b => b.bind (T_d.lftArg αs))) := by
+  unfold TypeDecl.fieldTypes
+  rw [TypeDecl.ctorArgs_map rfl, ← TypeDecl.map_substLftVar_ofOpt]
+  conv_lhs => rw [List.map_map]
+  refine List.map_congr_left (fun τ hτ => ?_)
+  exact Value.substDecl_substDecl_aux (U_d := U_d.ctorBinders n) τ _ υs _ τs hυ
+    (hD.ctor_typeVars hd n hτ)
+
+/-- `TypeDecl.fieldTypes_substDecl` without existential argument. -/
+theorem TypeDecl.fieldTypes_substDecl_nil {D : DeclCtx} (hD : D.WellFormed)
+    {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
     {βs : List (Option Lifetime)} {υs : List Value}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hυ : U_d.typeVars.length ≤ υs.length) :
-    (U_d.fieldTypes n βs υs).map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs) =
+    (U_d.fieldTypes n βs υs []).map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs) =
       U_d.fieldTypes n
         (βs.map (fun b => b.bind (T_d.lftArg αs)))
-        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
-  have hβ : (βs.map (fun b => b.bind (T_d.lftArg αs))).map LftVar.ofOpt =
-      (βs.map LftVar.ofOpt).map (T_d.substLftVar (αs.map LftVar.ofOpt)) := by
-    simp only [List.map_map]
-    exact List.map_congr_left fun b _ => (TypeDecl.substLftVar_ofOpt T_d αs b).symm
-  unfold TypeDecl.fieldTypes
-  rw [hβ]
-  conv_lhs => rw [List.map_map]
-  refine List.map_congr_left (fun τ hτ => ?_)
-  exact Value.substDecl_substDecl_aux τ _ υs _ τs hυ (hD.ctor_typeVars hd n hτ)
+        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [] :=
+  TypeDecl.fieldTypes_substDecl hD hd hυ
 
 /-- Mapping the free lifetimes, or opening first. -/
 theorem LftVar.mapFree_openLft (g : Option Lifetime → Option Lifetime) (k : Nat)

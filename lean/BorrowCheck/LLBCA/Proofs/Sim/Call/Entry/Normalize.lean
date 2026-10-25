@@ -22,11 +22,18 @@ theorem endable_empty (Γ : BC.LftCtx) : BC.EndableLifetimeCtx Γ ∅ := by
   rintro ⟨α, hα, hdead⟩
   exact hdead.not_live (Γ.frozenLive hα)
 
+theorem lkillSet_empty (Γ : LftCtx) : Γ.killSet ∅ = Γ := by
+  cases Γ with
+  | mk Γ₀ hidden hl hf hc =>
+      simp only [LftCtx.killSet, killSet_empty Γ₀]
+      congr 1
+      exact Finset.inter_eq_left.mpr hl
+
 mutual
 /-- `endable_dying` only constrains heads whose concrete lifetime is dead, and
     `no_lifetime(Γ, v)` makes every such lifetime live. -/
 private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {Α : BC.LftSet} (v : Value), v.noLifetimeFor Γ →
       v.EndableDying D Δ Γ Α
   | _, .lit _ _, _ => by simp only [Value.EndableDying]
@@ -96,7 +103,7 @@ private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVar
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h
-  | _, .adt _ _ _ _ _ vs, h => by
+  | _, .adt _ _ _ _ _ vs _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Values.endableDying_of_noLifetimeFor vs h
@@ -112,7 +119,7 @@ private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVar
       exact Value.endableDying_of_noLifetimeFor v h
 
 private theorem Values.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} :
+    {Γ : LftCtx} :
     ∀ {Α : BC.LftSet} (vs : List Value), (∀ v ∈ vs, v.noLifetimeFor Γ) →
       Values.EndableDying D Δ Γ Α vs
   | _, [], _ => by simp only [Values.EndableDying]
@@ -125,26 +132,26 @@ end
 /-- Empty-seed ending can normalize metadata without a source simulation
     invariant. Endability of the dying borrows is vacuous because no concrete
     lifetime is dead; phase-exit cleanliness is still a real premise. -/
-theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env}
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' := by
   have hendableTarget : Env.EndableDying D Δ (Γ.killSet ∅) Ω := by
-    rw [killSet_empty]
+    rw [lkillSet_empty]
     intro p hp
     exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
   apply Relation.ReflTransGen.single
-  refine .endLifetimes (Α := ∅) (Ω_e := Ω) (endable_empty Γ)
-    hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
+  refine .endLifetimes (Α := ∅) (Ω_e := Ω) (endable_empty Γ) (Finset.empty_inter _)
+    hendableTarget (lkillSet_empty Γ).symm ?_ ?_ hclosed ?_
   · exact Relation.ReflTransGen.refl
-  · simpa only [killSet_empty] using hnone
-  · simpa only [killSet_empty] using hend
+  · simpa only [lkillSet_empty] using hnone
+  · simpa only [lkillSet_empty] using hend
 
 /-- Lift the exact BC ending and discharge every additional operational gate.
     Hereditary weak WF excludes malformed raw ADTs, including hidden bindings.
     The result is a legal reorganization, not just an unrelated normalized image. -/
-theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hweak : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
@@ -158,7 +165,7 @@ theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Normalize raw call-entry annotations into the unchanged full invariant.
     Endability is an operational obligation, not inferred from metadata
     existence. No source outer-frame invariant is assumed. -/
-theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
@@ -173,23 +180,25 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       hnone hclosed hend hwf.declsWf
   have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.killSet ∅) Ω := by
-    simpa only [killSet_empty] using hwf
+    simpa only [lkillSet_empty] using hwf
   have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.killSet ∅) Ω := by
-    rw [killSet_empty]
+    rw [lkillSet_empty]
     exact hdrop
   have hnone₀ : Ω.noLifetimeFor (Γ.freeze.killSet ∅) := by
-    simpa only [killSet_empty] using hnone
+    simpa only [lkillSet_empty] using hnone
   have hmeta₀ : Env.EndLifetimes D (Γ.freeze.killSet ∅) Ω Ω' := by
-    simpa only [killSet_empty] using hmeta
+    simpa only [lkillSet_empty] using hmeta
   have hfrozen : ∀ α, BC.LftLive (Γ.freeze.killSet ∅) α →
-      α ∈ (Γ.freeze.killSet ∅).frozen := by
-    simp only [killSet_empty, BC.LftLive, BC.LftCtx.freeze]
+      α ∈ (Γ.freeze.killSet ∅).frozen ∨ α ∈ (Γ.freeze.killSet ∅).hidden := by
+    rw [lkillSet_empty]
     intro α hα
-    exact Finset.mem_union_left _ hα
+    by_cases hh : α ∈ Γ.hidden
+    · exact Or.inr hh
+    · exact Or.inl (Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hα, hh⟩))
   have hinv := Env.SimInvariant.of_metadataEnding
     hwf₀ hdrop₀ hclosed hacyc hnone₀ hmeta₀ hfrozen
   have hinv' : Env.SimInvariant D Δ Γ.freeze [] Ω' := by
-    simpa only [BC.LftCtx.endLifetimes, killSet_empty] using hinv
+    simpa only [lkillSet_empty] using hinv
   exact ⟨Ω', hreorg, hinv', hmeta, himage⟩
 
 end BorrowCheck.LLBCA.Call
@@ -199,7 +208,7 @@ namespace BorrowCheck.LLBCA
 /-- Every block form admits a legal prefix by composing its initial Reorg.
     Fuel, syntax and the final outcome are unchanged. -/
 theorem EvalBlock.reorg_prefix {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ Γ' : LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (hprefix : Reorg D Δ Γ Ω Γ' Ω') (hbody : EvalBlock D Δ Γ' Ω' n b o) :
     EvalBlock D Δ Γ Ω n b o := by
   cases hbody with
@@ -301,14 +310,14 @@ end
 /-- Apply the unchanged body simulation contract only after a legal prefix
     has established its actual source invariant and exact BC input. -/
 theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block}
+    {Γ Γ' : LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block}
     {Out : Set BC.Outcome}
     (hprefix : Reorg D Δ Γ Ω Γ' Ω')
     (hinv : Env.SimInvariant D Δ Γ' [] Ω')
-    (hbc : BC.EvalBlock D Δ.toBC Γ' Ω'.toBC b Out)
+    (hbc : BC.EvalBlock D Δ.toBC Γ'.toBC Ω'.toBC b Out)
     (hbody : BlockSim D Δ Γ' n Ω' b) :
     ∃ out, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out := by
-  have hbc' : BC.EvalBlock D Δ.toBC Γ' (Ω'.toBCWithSymbols id)
+  have hbc' : BC.EvalBlock D Δ.toBC Γ'.toBC (Ω'.toBCWithSymbols id)
       (blockWithSymbols id b) Out := by
     simpa only [Env.toBCWithSymbols_id, blockWithSymbols_id] using hbc
   obtain ⟨out, heval, hout⟩ := hbody id Function.injective_id hinv Out hbc'
@@ -318,7 +327,7 @@ theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
     normalization. The resulting evaluation starts at the original raw frame,
     not at a silently substituted source environment. -/
 theorem Call.body_sim_of_normalizable_entry
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω'_r : BC.Env} {n : Nat} {b : BC.Block}
     {Out : Set BC.Outcome}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
@@ -326,12 +335,12 @@ theorem Call.body_sim_of_normalizable_entry
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r)
-    (hbc : BC.EvalBlock D Δ.toBC Γ.freeze Ω'_r b Out)
+    (hbc : BC.EvalBlock D Δ.toBC Γ.freeze.toBC Ω'_r b Out)
     (hbody : ∀ Ω', BlockSim D Δ Γ.freeze n Ω' b) :
     ∃ out, EvalBlock D Δ Γ.freeze Ω n b out ∧ Outcome.Sim D Δ Out out := by
   obtain ⟨Ω', hreorg, hinv, hmeta, himage⟩ :=
     normalize_entry hwf hdrop hnone hclosed hacyc hend
-  have hbc' : BC.EvalBlock D Δ.toBC Γ.freeze Ω'.toBC b Out := by
+  have hbc' : BC.EvalBlock D Δ.toBC Γ.freeze.toBC Ω'.toBC b Out := by
     rw [himage]
     exact hbc
   exact evalBlock_of_normalized_simulation hreorg hinv hbc' (hbody Ω')

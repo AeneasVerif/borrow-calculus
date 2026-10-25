@@ -62,6 +62,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
       EnvRead Ω' ρ v → EnvRead Ω' ρ' v' →
       (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ) :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by rw [hid]; simp))

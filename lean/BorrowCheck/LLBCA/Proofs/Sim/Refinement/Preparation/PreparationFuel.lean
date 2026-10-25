@@ -57,11 +57,11 @@ theorem Value.PreparationFuel.sharedChild
 /-- The actual finite evaluation supplies zero-entry fuel. Borrow uniqueness
     makes the bound valid for every matching retained-payload read. -/
 theorem PlaceEval.preparationFuel
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hp : PlaceEval Γ Ω pre v P k out π)
-    (ho : ∃ T n cons αs τs values, out = .adt T n cons αs τs values) :
+    (ho : ∃ T n cons αs τs values ηs, out = .adt T n cons αs τs values ηs) :
     ∃ fuel, v.PreparationFuel Ω fuel := by
   induction hp with
   | ifThenElse he hp ih =>
@@ -69,7 +69,7 @@ theorem PlaceEval.preparationFuel
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]
   | base hP hout =>
-      obtain ⟨T, n, cons, αs, τs, values, heq⟩ := ho
+      obtain ⟨T, n, cons, αs, τs, values, ηs, heq⟩ := ho
       subst_vars
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]

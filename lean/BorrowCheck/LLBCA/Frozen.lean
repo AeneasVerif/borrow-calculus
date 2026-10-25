@@ -61,7 +61,6 @@ mutual
     Bottom and unfolded constructor layout annotations are ignored: lifetime
     ending may replace these annotations by compatible types. The lifetimes of
     hidden shared loans are ignored as well, since BC does not see them. -/
-@[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.Frozen Γ
@@ -128,7 +127,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .box v => v.Frozen Γ
-  | .adt _ _ cons αs? τs vs =>
+  | .adt _ _ cons αs? τs vs _ =>
       Values.Frozen Γ vs ∧
       (cons = false → ∃ αs, αs? = some αs ∧
         (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
@@ -145,6 +144,24 @@ def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
   | [] => True
   | v :: vs => v.Frozen Γ ∧ Values.Frozen Γ vs
 end
+
+/-- The lifetime context of `Γ` in which the hidden lifetimes are frozen as well. -/
+def LftCtx.hiddenAsFrozen (Γ : LftCtx) : BC.LftCtx :=
+  { Γ.toLftCtx with
+    frozen := Γ.frozen ∪ Γ.hidden
+    frozenLive := by
+      intro α hα
+      rcases Finset.mem_union.mp hα with h | h
+      · exact Γ.frozenLive h
+      · exact Γ.hiddenLive h }
+
+/-- `frozen_value(Γ, v)`: the payload `v` of a type-variable value comes from the
+    caller, so the lifetimes of its loans and borrows are non-empty and frozen or
+    hidden (`doc/Proofs/llbca.typ`, § Environments): `Value.Frozen` in the context
+    where the hidden lifetimes are frozen as well. -/
+@[typst "pvaluefrozen" [true, true]]
+def Value.FrozenValue (Γ : LftCtx) (v : Value) : Prop :=
+  v.Frozen Γ.hiddenAsFrozen
 
 end BorrowCheck.LLBCA
 

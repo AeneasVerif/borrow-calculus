@@ -21,7 +21,7 @@ induction each. -/
 
 namespace BorrowCheck.LLBCA
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
 
 /-! ## 1 — the value correspondence carried across a dissolve -/
 
@@ -38,7 +38,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     design is inconsistent with `cml_no_placeEval_of_no_cmb`. The second is
     what lets `PlaceEval.dissolveCorr_lift` reduce the `inner` regime to the
     `outer` one through `Value.dissolveAt_id`. -/
-inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ℓ₀ : LoanId) (v_f : Value) : Value → Value → Prop where
   | outer {v v' : Value} :
       v' = Value.dissolveAt ℓ₀ v_f v →
@@ -69,7 +69,7 @@ private theorem Value.DissolveCorr.inner_dissolveAt_id
     surviving cyclic mutable borrows of `Ω` are found again in `Ω₂`, with their
     values related by `Value.DissolveCorr`, and every shared borrow of `Ω₂`
     comes from one of `Ω`. -/
-structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ℓ₀ : LoanId) (v_f : Value) (Ω Ω₂ : Env) : Prop where
   sharedLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {inner : Value},
@@ -86,7 +86,7 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ π₀ α τ,
       EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype D Δ.toBC Γ τ τ'
+      SharedViewSteps D Δ Γ τ τ'
   cyclicMutBorrowTarget : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
     ℓ ≠ ℓ₀ →
@@ -283,7 +283,7 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
           exact (List.cons_eq_cons.mp this).2)
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
         List.map_set, hstep, Values.set_dissolveAt_self hlookup]
-  | @fieldAdt v v_n out υ_f υ' T n? cons αs τs υs f projs Pi
+  | @fieldAdt v v_n out υ_f υ' T n? cons αs τs υs ηs f projs Pi
       hv hlookup hprojs hout hinner ih =>
       subst hv
       subst hprojs
@@ -660,17 +660,17 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ)) :
+        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          SharedSubtypeVT D Δ Γ m out τ →
+          SharedSubtypeVT D Δ Γ m out' τ)) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P capa out' π' ∧
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ) := by
+        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          SharedSubtypeVT D Δ Γ m out τ →
+          SharedSubtypeVT D Δ Γ m out' τ) := by
   obtain ⟨out₁, π₁, hpe₁, hpres₁⟩ := houter
   cases hvv' with
   | outer heq =>
@@ -683,7 +683,7 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       refine ⟨out', π', hpe', fun hwfOut => ?_⟩
       obtain ⟨hwfMid, hviews⟩ := hpres₁ hwfOut
       exact ⟨hstepsOut.wellFormed hD hwfMid,
-        fun hview => hstepsOut.sharedSubtype hD hwfMid (hviews hview)⟩
+        fun hm hview => hstepsOut.sharedSubtype hD hm hwfMid (hviews hm hview)⟩
 
 /-- **W5 (shared layer), the replay.**  The single induction that replaces
     `PlaceEval.retargetSharedEnv ∘ Value.SharedTransform.placeDeref`: it changes
@@ -699,7 +699,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
+    {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
     (hsteps : SubtypeSteps D Δ Γ v_c v_f)
     {π π_out ρ : Path} {v v' out : Value} {P : Projs} {δ : Lifetime}
     (hpe : PlaceEval Γ Ω π v P (.deref δ) out π_out)
@@ -712,9 +712,9 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt Γ π_l) Α out) →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ) := by
+        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          SharedSubtypeVT D Δ Γ m out τ →
+          SharedSubtypeVT D Δ Γ m out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ v' pre' with
   | ifThenElse hv hi ih =>
@@ -778,7 +778,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut hvf
           (hval.read hroot)
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
-        fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
+        fun hm hview => hresult.sharedView hm (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
       subst hsource
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
@@ -937,7 +937,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       simp only [Value.dissolveAt]
       refine .fieldTuple rfl ?_ hP hpe'
       simp [Values.dissolveAt_eq_map, List.getElem?_map, hlookup]
-  | @fieldAdt πc π'c vc υ_fc v'c T n? cons αs τsc υs fi Pc Qc capac
+  | @fieldAdt πc π'c vc υ_fc v'c T n? cons αs τsc υs ηs fi Pc Qc capac
       hsource hlookup hP hinner ih =>
       subst hsource
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
@@ -964,7 +964,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
+    {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -978,7 +978,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω₂ π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT D Δ Γ v_l' τ₀ := by
+        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'
@@ -996,9 +996,9 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       subst heq
       have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
         (Env.dissolve_occ_of_read hwf hloan hrootLoan) hvf (hval.read hrootLoan)
-      exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
+      exact hresult.sharedView (Or.inr ⟨_, rfl⟩) (BC.Ctx.Le.refl Γ) hshared
   | inner _ _ hsteps' =>
-      exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared
+      exact hsteps'.sharedSubtype hwf.declsWf (Or.inr ⟨_, rfl⟩) ⟨_, hwfl⟩ hshared
 
 end BorrowCheck.LLBCA
 

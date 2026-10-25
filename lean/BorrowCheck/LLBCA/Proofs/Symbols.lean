@@ -153,7 +153,7 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hp))
       · exact Finset.mem_union_right _ ht
   case adt =>
-    intro T n cons αs ts vs ih
+    intro T n cons αs ts vs ηs ih
     cases cons with
     | true => simpa only [Value.toBC, Value.symbols, BC.Value.symbols, ↓reduceIte, Finset.empty_union] using ih
     | false =>

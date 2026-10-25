@@ -52,20 +52,20 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
 variable {D : BC.DeclCtx}
 
 private theorem dissolveFrozenOpt_not_dead
-    {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hfrozen : BC.LftFrozenOpt Γ α)
+    {Γ : LftCtx} {α : Option Lifetime}
+    (hfrozen : BC.LftFrozenOpt Γ.hiddenAsFrozen α)
     (hdead : BC.LftDead Γ α) : False := by
   cases α with
   | none => exact hfrozen
   | some α =>
-      exact hdead.not_live (Γ.frozenLive hfrozen)
+      exact hdead.not_live (Γ.hiddenAsFrozen.frozenLive hfrozen)
 
 /-- Inversion of `Forgettable-CyclicMutableLoan`. -/
-private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
+private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
+    (h : Forgettable D Δ Γ μ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
       injection htarget with hvis hℓ hA hα hf hs
@@ -76,27 +76,44 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hf
       subst hs
       exact hbc
-  | _ => simp_all
+  | var hv | lit hv | deadMutBorrow hv | mutLoan hv | cyclicMutBorrow hv
+  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
+  | resBorrow hv | activatedResBorrow hv | cyclicResBorrow hv | resLoan hv
+  | activatedResLoan hv | cyclicResLoan hv | box hv | bot hv | fnPtr hv | tuple hv
+  | mutBorrow hv | adt hv | ifThenElse hv => cases hv
 
-/-- Inversion of BC's `Forgettable-MutableLoan`. -/
-private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
+/-- Inversion of BC's `ExtForgettable-MutableLoan`. -/
+private theorem BC.ExtForgettable.mutLoan_inv {Δ : BC.TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : BC.ExtForgettable D Δ Γ μ Α inside (.mutLoan β τ)) :
+    BC.ExtForgettable D Δ Γ.seal μ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ.ctx β) := by
   cases h with
-  | mutLoan htarget hinner hallow =>
+  | mutLoan htarget _ hinner hallow =>
       injection htarget with hβ hτ
       rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ hτ
       exact ⟨hinner, hallow⟩
-  | _ => simp_all
+  | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | shrLoan hv
+  | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv
+  | symbolic hv | ifThenElse hv => cases hv
+
+/-- Extended subtyping survives enlarging the set of the lifetimes that may be bound. -/
+private theorem extSubtype_withExists_mono {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {X : Finset Lifetime} {a b : BC.Value}
+    (h : BC.ExtSubtype D Δ Γ Α m a b) (hX : Γ.exists ⊆ X) (hY : Disjoint X Γ.consumed) :
+    BC.ExtSubtype D Δ (Γ.withExists X) Α m a b := by
+  -- TODO(exadt-w3): weakening of extended subtyping by the bindable set: induction on
+  -- `h`; the `-Exists`/`Cons-Adt` rules draw their bound lifetimes from `Γ.exists ⊆ X`,
+  -- the splits `Γ = ⊎ Γ⃗` give the additional lifetimes `X \ Γ.exists` to one component,
+  -- and sealing forgets the bindable set (the extra lifetimes are not consumed, `hY`).
+  sorry
 
 /-- The local half of `preserve_dissolve`: the two writes preserve
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
     `EndWriteData` bundles that the invariant transports consume. -/
 private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -150,10 +167,10 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl rfl) (.refl rfl)
   have hborrowFrozen :
-      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).Frozen (Γ.killSet Alpha) →
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen (Γ.killSet Alpha) := by
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).FrozenValue (Γ.killSet Alpha) →
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).FrozenValue (Γ.killSet Alpha) := by
     intro hfrozen
-    simp only [Value.Frozen] at hfrozen
+    simp only [Value.FrozenValue, Value.Frozen] at hfrozen
     exact (dissolveFrozenOpt_not_dead hfrozen.1 hborrowWf.2.1).elim
   have hbval := hinv.allValid.read hborrow
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
@@ -196,22 +213,23 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
      formed at the loan position's descent index, so a transport at an unrelated
      index needs `ForgetSide`. The `Frozen` disjunct is refuted outright — a
      cyclic mutable loan is never frozen. -/
-  have hloanForget : ∀ {Α' : BC.LftSet} {Α_c : BC.LftSet} {inside : Bool},
+  have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Α_c : BC.LftSet} {inside : Bool},
       ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' inside
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
-    intro Α' A inside hside hf
+    intro μ Α' A inside hside hf
     obtain ⟨hbcInner, hallow⟩ :=
-      BC.Forgettable.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
+      BC.ExtForgettable.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
+    rw [BC.ExtLftCtx.seal_ext] at hbcInner
     have hrestoredForget :
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
+        Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
-            Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
+            Forgettable D Δ (.ext (Γ.killSet Alpha)) μ (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
           transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
@@ -251,11 +269,11 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         rw [htoRestored]
         exact .refl rfl
   have hloanFrozen :
-      (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).Frozen (Γ.killSet Alpha) →
-      (if vis then Value.fakeMutLoan α_l restored else restored).Frozen
+      (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).FrozenValue (Γ.killSet Alpha) →
+      (if vis then Value.fakeMutLoan α_l restored else restored).FrozenValue
         (Γ.killSet Alpha) := by
     intro hfrozen
-    simp only [Value.Frozen] at hfrozen
+    simp only [Value.FrozenValue, Value.Frozen] at hfrozen
   have hfakeNoHard :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).NoHardPendingIn (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α_l restored else restored).NoHardPendingIn
@@ -292,7 +310,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     hborrowBack, hloanBack⟩
 
 private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -332,7 +350,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
 /-- **W6** — `Env.ReorgInvariant` and `NoHardShrBorrow` survive one
     `ReorgEnd-CyclicMutableBorrow` step. -/
 theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -348,7 +366,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hsequence : subtypedValSequence D Δ
-      (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet v_c
+      (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet v_c
       (τ_f :: τs) restored)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
@@ -401,7 +419,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       restoredToBC := htoRestored
       restoredFrozen := by
         intro vis' A' α' hfrozen
-        simp only [Value.Frozen] at hfrozen }
+        simp only [Value.FrozenValue, Value.Frozen] at hfrozen }
   have hshrLive : ∀ {π π' : Path} {k : LoanId}
       {γ₀ : Lifetime} {σ₀ : BC.Value}
       {γ γ' : Option Lifetime} {σ σ' : BC.Value},
@@ -530,7 +548,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
 /-- Local binding preservation for the two real reserved-resolution writes.
     Closed source payloads rule out a disjoint resolution beneath a Var. -/
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
@@ -562,7 +580,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       hlNewLoan
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
-    · intro Α inside hside hf
+    · intro μ Α inside hside hf
       cases hf with
       | ifThenElse hv => cases hv
       | cyclicResLoan hv hf => cases hv; exact .mutLoan rfl hf
@@ -591,23 +609,28 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
-  · intro Α inside hside hf
+  · intro μ Α inside hside hf
     cases hf with
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>
         cases hv
         cases hf with
         | symbolic hv | ifThenElse hv => cases hv
-        | mutBorrow hv hs hc =>
+        | mutBorrow hv _ hs hc =>
             injection hv with hβ hp hc'
             rw [BC.LftVar.monadLift_inj] at hβ
             subst hβ hp hc'
             apply Forgettable.mutBorrow rfl
-            · simpa only [HasType, hto] using hs
+            · rw [hto]
+              exact extSubtype_withExists_mono hs
+                (by simp only [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext, Finset.empty_inter,
+                  Finset.empty_subset])
+                (by simp only [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext, Finset.disjoint_empty_right])
             · exact (transportForgettableBackward hD hwout houtVal hto
-                (hc.change_alpha (fun _ _ => .inl rfl))).change_alpha (fun _ _ => .inl rfl)
-        | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | struct hv | bot hv
-        | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv | fnPtr hv => cases hv
+                hc.change_alpha_inside).change_alpha (fun _ _ => .inl rfl)
+        | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | consExists hv | struct hv
+        | bot hv | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv
+        | fnPtr hv => cases hv
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv

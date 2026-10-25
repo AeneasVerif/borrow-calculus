@@ -10,7 +10,7 @@ public import BorrowCheck.BC.Proofs.EndableInv
 namespace BorrowCheck.LLBCA
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {vs : List Value} (h : Values.Endable D Δ Γ vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].Endable D Δ Γ := by
@@ -18,7 +18,7 @@ private theorem Values.Endable.get {Δ : TyVarCtx}
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.of_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].Endable D Δ Γ) :
@@ -143,10 +143,10 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
 
 /-- A well-formed value containing only concrete frozen lifetimes is endable. -/
 theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
+    {Γ Γwf : LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hD : D.WellFormed := by assumption) :
     v.Endable D Δ (Γ.killSet Alpha) := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
@@ -180,7 +180,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               simp only [Value.var.sizeOf_spec]
               omega
             omega
-        | adt T n? cons αs τs vs =>
+        | adt T n? cons αs τs vs ηs =>
             simp only [Value.WellFormed] at hwf
             simp only [Value.Frozen] at hfrozen
             cases cons with
@@ -351,7 +351,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
 
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {Γ Γwf : LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
@@ -379,9 +379,11 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
                   BC.Value.Endable_ifThenElse] at hend
               exact ⟨ih (sizeOf inner) hsz hwf.1 hend.2 rfl, hend.1⟩
       | var name inner =>
-          obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
-          simp only [Value.Endable]
-          exact Value.Endable.of_wellFormed_frozen hFrozenSubset hwfInner hfrozen hgroup
+          -- TODO(exadt-w3): the payload of a type variable is frozen up to the hidden
+          -- lifetimes (`FrozenValue`, i.e. frozen in `hiddenAsFrozen(Γwf)`); its
+          -- endability in `kill(Γ, Α)` needs the hidden lifetimes it mentions to
+          -- survive the kill (`Α ∩ Γ.hidden = ∅` and no hidden lifetime below `Α`).
+          sorry
       | tuple vs =>
           simp only [Value.Endable]
           simp only [Value.toBC, BC.Value.Endable_tuple] at hend
@@ -473,7 +475,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           exact ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
             omega) hwf hend rfl
-      | adt T index flag αs τs vs =>
+      | adt T index flag αs τs vs ηs =>
           cases flag with
           | false =>
               cases αs with
@@ -510,7 +512,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     ADT). Well-formedness is needed only to know that an ADT value really
     carries a constructor index, which is what decides whether its projection is
     the constructor application or the folded ADT. -/
-theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
+theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
     BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
@@ -651,7 +653,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             exact ih (by
                 simp only [Value.box.sizeOf_spec] at hsize
                 omega) hwf hend
-        | adt T index cons αs τs vs =>
+        | adt T index cons αs τs vs ηs =>
             obtain ⟨_, hvs, _⟩ := hwf
             cases cons with
             | false =>

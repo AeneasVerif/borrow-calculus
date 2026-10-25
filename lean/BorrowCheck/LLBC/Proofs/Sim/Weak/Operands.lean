@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 namespace BorrowCheck.LLBCA
 
-theorem Env.WeakWellFormed.held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WeakWellFormed.held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {vs : List Value} (h : (Env.consAnonList vs.reverse Ω).WeakWellFormed D Δ Γ)
     {v : Value} (hv : v ∈ vs) : v.WeakWellFormed D Δ := by
   have hmem : v ∈ vs.reverse := by simpa only [List.mem_reverse] using hv
@@ -49,7 +49,7 @@ private theorem read_pred {Ω : Env} {lv : Literal} {u : Value} {π : Path}
   obtain ⟨ρ, rfl, hr⟩ := read_lit_tail h hn
   exact hr
 
-theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) (lv : Literal) :
     LLBC.SimInv D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   constructor
@@ -105,7 +105,7 @@ private theorem read_fnPtr_tail {Ω : Env} {f : String}
       exact (hn he).elim
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
 
-theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : LLBC.SimInv D Δ Γ Ω) (hv : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) :
     LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω) := by
@@ -153,7 +153,7 @@ theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     cases e with
     | var | deref | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hch
 
-theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
+theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : Literal}
     {q : Option (SymbolId × Bool)}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit q lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
@@ -187,7 +187,7 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
   · exact h.2.tail_consAnon
 
 /-- Dropping an anonymous function pointer preserves the invariant. -/
-theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
@@ -247,7 +247,7 @@ theorem bindings_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {vs : List Val
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
   exact ((consAnonList_envRead_get hi).mpr (.base rfl rfl)).weak_value h
 
-theorem store_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem store_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {v old : Value}
     (hs : LLBC.SimInv D Δ Γ (Env.consAnon v Ω)) (hr : EnvRead Ω π old)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
@@ -284,7 +284,7 @@ private theorem operand_sequence_preserves {S : Env → Prop}
         simpa only [ht, Env.consAnonList] using hcur
   simpa only [← hvalues, List.take_length] using loop ops.length le_rfl
 
-theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
@@ -325,10 +325,11 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T Td) (hn : n < Td.constructors.length)
     (ha : Td.lifetimes.length = αs.length) (ht : Td.typeVars.length = ts.length)
     (hargs : ∀ t ∈ ts, t.WellFormed D Δ.toBC)
-    (he : Td.fieldTypes n (αs.map some) ts = fs) (hlen : vs.length = fs.length)
+    (he : Td.fieldTypes n (αs.map some) ts (Td.existsArgs n none) = fs)
+    (hlen : vs.length = fs.length)
     (hf : ∀ i (hi : i < vs.length) (hif : i < fs.length), CompatType D vs[i] fs[i])
     (hvs : Values.WeakWellFormed D Δ vs) :
-    (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
+    (Value.adt T n true none ts vs []).WeakWellFormed D Δ := by
   have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
   have hh : (BC.Value.adt T ((αs.map some).map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
@@ -339,18 +340,19 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
   dsimp only
   intro fs' he'
-  simp only [Option.getD_none] at he'
+  simp only [Option.getD_none, List.map_nil] at he'
   have hlenf : fs.length = fs'.length := by
     rw [← he, ← he']
     simp only [BC.TypeDecl.fieldTypes, List.length_map]
   refine ⟨hlen.trans hlenf, ?_⟩
   intro i hi hi'
   have hif : i < fs.length := by omega
-  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) hD hd hh hh' rfl hcl hcl i
+  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) (γs := Td.existsArgs n none) (γs' := [])
+    hD hd hh hh' rfl hcl hcl i
     (by simpa only [he] using hif) (by simpa only [he'] using hi')
   exact (hf i hi hif).trans (by simpa only [he, he'] using hc)
 
-theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ)
@@ -390,7 +392,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact weak_cons hD hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
         (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
 
-theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') ∧
@@ -427,7 +429,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         operand_sequence_preserves henvs hvalues h₀
           (fun i hi hcur => ⟨ih i hi hcur, (hsteps i hi).closed_preserves hcur.2⟩)
       rw [hend] at hstack
-      have hagg : (Value.adt T n true none τs vs).WeakWellFormed D Δ :=
+      have hagg : (Value.adt T n true none τs vs []).WeakWellFormed D Δ :=
         weak_cons hs.1.declsWf hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
           (Values.WeakWellFormed.of_mem (fun v hv => hstack.1.held hv))
       apply hstack.1.pack hagg rfl rfl
@@ -437,7 +439,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- The existing layout/runtime certificate is transported using the actual
     weak execution state, without strengthening the certificate itself. -/
 theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
+    {Γ : LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (he : EvalOp D Δ Γ Ω op v Ω')
     (hΔc : Δ.TypesClosed) :
     OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →
@@ -445,7 +447,8 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction he with
   | move hop hp hm hc hw =>
       intro h hs
-      have hτ := hc.wf_fwd hs.1.declsWf (hs.1.read hp.read_at_output).toBCWF
+      have hD := hs.1.declsWf
+      have hτ := hc.wf_fwd hD (hs.1.read hp.read_at_output).toBCWF
       exact h.move hp hc hτ hw
   | copy hop hp hc hΩ =>
       intro h hs

@@ -269,13 +269,21 @@ theorem Value.allValid_own {f : Value} (hf : f.ClosedIn []) :
     arguments or from its type arguments -- all of which are live. -/
 theorem TypeDecl.fieldTypes_allLive {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {Γ : LftCtx} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllValidLifetimes Γ τs)
-    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
+    {αs γs : List (Option Lifetime)} {τs : List Value}
+    (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hγs : ∀ γ ∈ γs, LftLiveOpt Γ γ)
+    (hτs : Values.AllValidLifetimes Γ τs)
+    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs γs) :
     Value.AllValidLifetimes Γ τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
-  exact Value.substDecl_allValid f (Value.allValid_own (TypeDecl.ctor_fields_LC hD hd n hf))
-    hαs hτs
+  refine Value.substDecl_allValid f (Value.allValid_own (TypeDecl.ctor_fields_LC hD hd n hf))
+    (fun α hα => ?_) hτs
+  rcases List.mem_append.mp hα with hα | hα
+  · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hα
+    simp only [List.getElem_mapIdx]
+    rcases h : αs[i]? with _ | a
+    · trivial
+    · exact hαs _ (List.mem_of_getElem? h)
+  · exact hγs α hα
 
 private theorem endable_equiv_list {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : LftCtx}
     {m : SubtypeMode} {fs : List Value} {R : Nat → Value → Prop}
@@ -712,12 +720,12 @@ private theorem Forgettable.substDecl_endable_equiv
       · exact .cons rfl (by simp only [Value.substDecl]) rfl
           (fun _ _ => .refl rfl) hlen.symm (fun i hi => (heq i (by omega)).2)
   case forgetStruct =>
-      intro Γ_d Α inside f U U_d βs us fs ht hd hlenβ hlenus hone hfields hforget ih
+      intro Γ_d Α inside f U U_d βs us fs ht hd hlenβ hlenus hone hex hfields hforget ih
       subst f fs
       refine ⟨?_, trivial⟩
       intro hwf Γ_v htarget hl hn
       rw [Value.AllValidLifetimes_adt] at hl
-      have hwfields := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf
+      have hwfields := TypeDecl.fieldTypes_wellFormed (n := 0) (γs := []) hD hd hwf
       obtain ⟨⟨U_dw, hdw, -, -⟩, hwus, -⟩ := Value.WellFormed.adt_iff.mp hwf
       obtain rfl := hd.unique hdw
       simp only [Value.noEmptyLifetime] at hn
@@ -726,31 +734,31 @@ private theorem Forgettable.substDecl_endable_equiv
       have hβn : ∀ β ∈ βs, β ≠ none := fun β hβ hβn =>
         hn.1 _ (List.mem_map.mpr ⟨β, hβ, rfl⟩) (by rw [hβn]; rfl)
       have hw : ∀ i
-          (hi : i < ((U_d.fieldTypes 0 βs us).map
+          (hi : i < ((U_d.fieldTypes 0 βs us []).map
             (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)).length),
           ∃ g, EquivTypeM D Δ Γ .fnptr
-              ((U_d.fieldTypes 0 βs us).map
+              ((U_d.fieldTypes 0 βs us []).map
                 (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))[i] g ∧
             g.Endable D Δ Γ ∧ g.AllValidLifetimes Γ₀ ∧ True := by
         intro i hi
-        have hi' : i < (U_d.fieldTypes 0 βs us).length := by simpa using hi
+        have hi' : i < (U_d.fieldTypes 0 βs us []).length := by simpa using hi
         obtain ⟨g, heq, hend, hl'⟩ := (ih i hi').1 (hwfields i hi') Γ_v htarget
-            (TypeDecl.fieldTypes_allLive hD hd hβl hl.2 0 (List.getElem_mem hi'))
-            (TypeDecl.fieldTypes_noEmptyLifetime hD hd hlenβ hβn hn.2
+            (TypeDecl.fieldTypes_allLive hD hd hβl (by simp) hl.2 0 (List.getElem_mem hi'))
+            (TypeDecl.fieldTypes_noEmptyLifetime hD hd hlenβ (by simp [hex]) hβn (by simp) hn.2
               (List.getElem_mem hi'))
         exact ⟨g, by simpa only [List.getElem_map] using heq, hend, hl', trivial⟩
       obtain ⟨gs, hlen, heq, he, hl', -⟩ := endable_equiv_list hw
-      have hfields' := (TypeDecl.fieldTypes_substDecl (T_d := T_d)
+      have hfields' := (TypeDecl.fieldTypes_substDecl_nil (T_d := T_d)
         (αs := αs) (τs := τs) (n := 0) (βs := βs) hD hd (Nat.le_of_eq hlenus)).symm
       refine ⟨.cons U 0 (us.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) gs, ?_,
         .cons rfl he, Value.AllValidLifetimes_cons.mpr hl'⟩
       constructor
       · exact .adtStruct (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) rfl hd
-          (by simpa using hlenβ.symm) hone rfl (fun _ _ => .refl rfl)
+          (by simpa using hlenβ.symm) hone hex rfl (fun _ _ => .refl rfl)
           hfields' hlen (fun i hi => (heq i hi).1)
       · exact .consAdt rfl (by simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]) hd
           (by simpa using hlenβ.symm) rfl (fun _ _ => .refl rfl)
-          (by omega) hfields' hlen.symm (fun i hi => (heq i (by omega)).2)
+          (by omega) hex hfields' hlen.symm (fun i hi => (heq i (by omega)).2)
   case forgetBot =>
       intro Γ_d Α inside f τ ht
       subst_vars
@@ -772,9 +780,11 @@ theorem TypeDecl.fieldTypes_endable_equivWF {D : DeclCtx} (hD : D.WellFormed)
     (hsel : ∀ j (hj : j < τs.length), T_d.forget[j]? = some true → Value.Endable D Δ Γ τs[j])
     (hαs : ∀ α ∈ αs, LftLiveOpt Γ₀ α)
     (hτs : Values.AllValidLifetimes Γ₀ τs)
-    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
+    (n : Nat) (hex : T_d.ctorExists n = []) {γs : List (Option Lifetime)} {τ : Value}
+    (hτ : τ ∈ T_d.fieldTypes n αs τs γs) :
     ∃ τ', EquivType D Δ Γ τ τ' ∧
       τ'.Endable D Δ Γ ∧ τ'.AllValidLifetimes Γ₀ := by
+  rw [TypeDecl.fieldTypes_of_ctorExists_nil hex] at hτ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
@@ -782,15 +792,26 @@ theorem TypeDecl.fieldTypes_endable_equivWF {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hcon := (hD.1 T T_d hd).1
+  have hn : n < T_d.constructors.length := by
+    by_contra hn
+    simp only [TypeDecl.ctor, List.getElem?_eq_none (Nat.le_of_not_lt hn),
+      Option.getD_none] at hf
+    simp at hf
+  have hdecl : Forgettable D T_d.tyVarCtx (T_d.lftCtx hcon) ∅ false f := by
+    rw [← TypeDecl.ctorLftCtx_of_ctorExists_nil hcon hex]
+    exact (hD.1 T T_d hd).2.2.2.2.2.1.1 n hn f hf
   apply Forgettable.substDecl_endable_equiv hD hαs hτs
-    (fun a ha => Value.Endable.tyArg hcon.2.2.2.2.1 hlenτ hsel ha)
-    ((hD.1 T T_d hd).2.2.2.2.2.1 _ hctor f hf) (hD.ctor_wellFormed hd n hf)
+    (fun a ha => Value.Endable.tyArg hcon.2.2.2.2.2.2.1 hlenτ hsel ha)
+    hdecl (hD.ctor_wellFormed hd n hf)
   · intro a ha hdead
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp
       (TypeDecl.lftArg_mem ha hlenα)
     exact hnot ⟨i, hi, heq ▸ hdead⟩
   · refine Value.allLive_of_lifetimes f (TypeDecl.ctor_fields_LC hD hd n hf) (fun a ha => ?_)
-    exact (hcon.1 _ hctor f hf).1 (f.lifetimes_subset_allLifetimes ha)
+    have h := (hcon.1 _ hctor f hf).1 (f.lifetimes_subset_allLifetimes ha)
+    simp only [TypeDecl.ctorExists] at hex
+    simp only [hex, List.toFinset_nil, Finset.union_empty] at h
+    exact h
   · exact hcon.2.1 _ hctor f hf
 
 end BorrowCheck.BC

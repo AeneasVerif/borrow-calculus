@@ -117,8 +117,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .box id_box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
       {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {vs : List Value} {ws : List LLBC.Value},
-      v = .adt T n cons αs? τs vs →
+      {vs : List Value} {ws : List LLBC.Value} {ηs : List Lifetime},
+      v = .adt T n cons αs? τs vs ηs →
       (htypes : τs.length = τs'.length) →
       (hvalues : vs.length = ws.length) →
       (∀ j (hj : j < τs.length), BC.Compat D (τs[j].subst Δ.layoutSubst) τs'[j]) →
@@ -176,7 +176,7 @@ inductive OutcomeToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | outOfFuel : ∀ {o_r : Outcome} {o_l : LLBC.Outcome},
       o_r = .outOfFuel → o_l = .outOfFuel → OutcomeToLLBC D Δ o_r o_l
   | state : ∀ {o_r : Outcome} {o_l : LLBC.Outcome} {r : BC.Result}
-      {Γ : BC.LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env},
+      {Γ : LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env},
       o_r = .state r Γ Ω_r → o_l = .state r Ω_l →
       EnvToLLBC D Δ Ω_r Ω_l →
       OutcomeToLLBC D Δ o_r o_l

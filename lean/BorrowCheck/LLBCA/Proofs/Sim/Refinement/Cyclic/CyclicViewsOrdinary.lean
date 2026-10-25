@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA
     whose image lies below the abstract one at the empty index. Being index-free, these
     facts survive every filter of the BC image. The operational representation
     relation itself requires only shared bounds. -/
-structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v w : Value) : Prop where
   cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
@@ -32,12 +32,12 @@ structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
     ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {cs : List Value} {d : Value},
-    Read v P (.adt T n false αs τs cs) → Read w P d →
-    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs).toBC
+    {τs : List BC.Value} {cs : List Value} {ηs : List Lifetime} {d : Value},
+    Read v P (.adt T n false αs τs cs ηs) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs).toBC
 
 theorem CyclicRepr.OrdinaryBases.subread
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w c d : Value} {P : PathElems}
     (h : CyclicRepr.OrdinaryBases D Δ Γ v w)
     (hc : Read v P c) (hd : Read w P d) :
@@ -63,7 +63,7 @@ theorem CyclicRepr.OrdinaryBases.subread
   adt hr hd' := h.adt (hc.append hr) (hd.append hd')
 
 theorem CyclicRepr.OrdinaryBases.root_cml
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f σ : BC.Value} {τs σs : List BC.Value}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
@@ -75,7 +75,7 @@ theorem CyclicRepr.OrdinaryBases.root_cml
   exact hs
 
 theorem CyclicRepr.OrdinaryBases.root_rb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
     {ts ts' : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
@@ -87,7 +87,7 @@ theorem CyclicRepr.OrdinaryBases.root_rb
   exact hs
 
 theorem CyclicRepr.OrdinaryBases.root_crb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
     {f₀ f p p' : BC.Value} {ts ts' : List BC.Value}
     (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
@@ -102,7 +102,7 @@ theorem CyclicRepr.OrdinaryBases.root_crb
     index, hence at every index. The image facts of `CyclicRepr.OrdinaryBases` make
     every future-view, reserved-borrow and abstract-ADT step index-free. -/
 theorem CyclicRepr.toBC_subtype_empty
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
     (hD : D.WellFormed := by assumption) :
@@ -272,7 +272,7 @@ theorem CyclicRepr.toBC_subtype_empty
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
           (Values.WeakWellFormed.get hv (List.getElem?_eq_getElem hi₀))
-  | adt T c cons αs τs cs =>
+  | adt T c cons αs τs cs ηs =>
       obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
       cases cons with
@@ -306,7 +306,7 @@ decreasing_by
 /-- Ordinary decrease at any index: the index-free decrease
     `CyclicRepr.toBC_subtype_empty`, weakened. -/
 theorem CyclicRepr.toBC_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) (hv : v.WeakWellFormed D Δ)
@@ -316,7 +316,7 @@ theorem CyclicRepr.toBC_subtype
 
 
 /-- Latest future views decrease sharedly when the base and every suffix entry do. -/
-theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {τ' τ : BC.Value} {τs' τs : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ τ' τ) (hs : List.Forall₂ (BC.SharedSubtype D Δ Γ) τs' τs) :
     BC.SharedSubtype D Δ Γ (latestFuture τ' τs') (latestFuture τ τs) := by
@@ -330,7 +330,7 @@ theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     reserved-borrow suffixes only need their pointwise shared bounds. This is the form
     the reflection and observation consumers use. -/
 theorem CyclicRepr.toBC_sharedSubtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
     (hD : D.WellFormed)
     (h : CyclicRepr D Δ Γ v w)
@@ -509,9 +509,9 @@ theorem CyclicRepr.toBC_sharedSubtype
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T c cons αs τs cs =>
+  | adt T c cons αs τs cs ηs =>
       obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, -, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
@@ -552,18 +552,32 @@ theorem CyclicRepr.toBC_sharedSubtype
               | none => have he := hshape.mpr rfl; cases he
               | some αs =>
                   simp only [Option.getD_some] at hfields
-                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
-                  simp only [Value.toBC, coeLft_eq_map]
-                  refine .consAdt rfl rfl hT
-                    (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
-                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
-                  intro i hi
-                  have hi' : i < ds.length := by simpa using hi
-                  have hi₀ : i < cs.length := by omega
-                  have hcw := (Values.WellFormed.get hcs i hi₀).toBC
-                  simpa only [List.getElem_map] using
-                    BC.SubtypeM.transRule (hsubfields i hi' hi₀)
-                      ((htyped trivial i hi₀ (by omega)).toSharedRec)
+                  obtain ⟨hl, hcompat, htyped⟩ :=
+                    hfields (T_d.fieldTypes c αs τs (ηs.map some)) rfl
+                  by_cases hex : T_d.ctorExists c = []
+                  · have hfe : T_d.fieldTypes c αs τs [] =
+                        T_d.fieldTypes c αs τs (ηs.map some) := by
+                      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex,
+                        BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
+                    simp only [Value.toBC, coeLft_eq_map]
+                    refine .consAdt rfl rfl hT
+                      (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
+                      (fun _ _ => .refl rfl) hc hex hfe (by simp [← hlen, hl]) ?_
+                    intro i hi
+                    have hi' : i < ds.length := by simpa using hi
+                    have hi₀ : i < cs.length := by omega
+                    have hcw := (Values.WellFormed.get hcs i hi₀).toBC
+                    -- TODO(exadt-w3): the field typing `(htyped trivial).2.2 i …` is
+                    -- `has_type` (extended, may bind hidden lifetimes of the field), while
+                    -- this plain shared Subtype-Cons-Adt premise needs plain shared subtyping
+                    -- of the field; the folded view must be stated extended (shared mode).
+                    sorry
+                  · -- TODO(exadt-w3): exposing a folded value of a constructor with
+                    -- existential lifetimes; plain BC (shared) subtyping cannot fold the
+                    -- fields typed at the hidden instantiation `η⃗` back (Subtype-Cons-Adt
+                    -- requires `ctorExists = []`); needs the extended form
+                    -- (ExtSubtype-Shared-Cons-Adt-View / InstExists obligation).
+                    exact sorry
 termination_by sizeOf v
 decreasing_by
   all_goals

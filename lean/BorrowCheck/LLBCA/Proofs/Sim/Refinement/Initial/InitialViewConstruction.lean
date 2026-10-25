@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransp
 namespace BorrowCheck.LLBCA
 
 theorem EnvWrite.initialViews_at
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hread : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -30,14 +30,14 @@ theorem EnvWrite.initialViews_at
     conversion preserves opaque and retained typing contracts; the explicit
     frozen-type guard protects named values. -/
 theorem Write.initial_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀)
-    (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
+    (hfrozen : ∀ Γf : BC.LftCtx, BCValueAllFrozenDeep Γf τ₀ → BCValueAllFrozenDeep Γf τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
     target.WellFormed D Δ Γ Α allowDead := by
@@ -52,7 +52,8 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      exact ⟨hsrc.1, BC.SubtypeM.transRule hsub hsrc.2.1,
+      exact ⟨hsrc.1, BC.ExtSubtype.trans_ext
+          (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hsub) hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -60,7 +61,7 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget⟩ := hsrc
       have hf' := hf.write hr hw
-        (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
+        (fun h => ⟨h.1, hfrozen _ h.2.1, h.2.2⟩)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
         fun hi => hrel.forgettable (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
@@ -126,16 +127,16 @@ theorem Write.initial_wellFormed
       have hchild := Values.WellFormed.get hsrc i hi
       rw [heq] at hchild
       exact Values.WellFormed.set hsrc hi (ih hr hchild rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hηs, hfields⟩, hvals, hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
+      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hηs, ?_⟩,
         Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
       dsimp only
       intro τf hf
@@ -149,28 +150,29 @@ theorem Write.initial_wellFormed
           rw [heq] at hold
           simpa only [List.getElem_set_self] using hrel.compatType_exact hold
         · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
-      · intro hfalse k hk hk'
+      · intro hfalse
+        refine ⟨(htyped hfalse).1, (htyped hfalse).2.1, fun k hk hk' => ?_⟩
         have hk₀ : k < vs.length := by simpa using hk
         by_cases hki : k = i
         · subst k
-          have hold := htyped hfalse i hi hk'
+          have hold := (htyped hfalse).2.2 i hi hk'
           rw [heq] at hold
           simpa only [List.getElem_set_self] using hrel.hasType_exact hold
-        · simpa [List.getElem_set, Ne.symm hki] using htyped hfalse k hk₀ hk'
+        · simpa [List.getElem_set, Ne.symm hki] using (htyped hfalse).2.2 k hk₀ hk'
 
 /-- Construct a checked initial step at an arbitrary physical path. The
     replacement's actual shared link is supplied against the source, while all
     enclosing binding guards are derived, including anonymous and outer-frame
     obligations. -/
 theorem EnvWrite.initialRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
-    (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
+    (hfrozen : ∀ Γf : BC.LftCtx, BCValueAllFrozenDeep Γf τ₀ → BCValueAllFrozenDeep Γf τ'₀)
     (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     Refine D Δ Γ Ω Ω' := by
@@ -179,7 +181,8 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := BC.SubtypeM.transRule hsub hold.2.1
+  have hcurrent := BC.ExtSubtype.trans_ext
+    (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hsub) hold.2.1
   have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
     obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
     exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf
@@ -224,9 +227,12 @@ theorem EnvWrite.initialRefine
             some (b, root) := by
           rw [Env.outFrames_bindings]
           rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-        have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-        exact hf.write hw.eraseHidden.eraseCyclicSets
-          (hnewlive _ (hf.read hr.eraseHidden.eraseCyclicSets))
+        have hf : Value.AllValidLifetimes Γ.frozenOrHidden
+            root.eraseHiddenLoanLifetimes.eraseCyclicSets :=
+          hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
+        exact Value.AllValidLifetimes.write hf hw.eraseHidden.eraseCyclicSets
+          (hnewlive _ (Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Γ.frozenOrHidden) hf
+            hr.eraseHidden.eraseCyclicSets))
 
 end BorrowCheck.LLBCA
 

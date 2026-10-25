@@ -34,15 +34,19 @@ def documentSections : List (String × List Lean.Name) :=
            as two figures: the subtyping rules and, from `@[docFigure]` on, the
            additional rules for shared subtyping. -/
         ``BC.Compat, ``BC.SubtypeM, ``BC.Forgettable,
+        /- `BC.ExtSubtypeV` is deliberately omitted, as `BC.SubtypeMV`. `BC.ExtSubtype`
+           renders as two figures, as `BC.SubtypeM`. -/
+        ``BC.ExtSubtype, ``BC.ExtForgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.InSharedLoans, ``BC.PathModeTy, ``BC.InstExists,
         ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
         ``BC.Value.WellFormed,
-        ``BC.WfVariance, ``BC.Value.InFnVars ])
+        ``BC.WfVariance, ``BC.Value.InFnVars, ``BC.Value.InFnLfts ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
@@ -61,7 +65,8 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
-        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
+        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.InstExists, ``LLBCA.EvalStmt,
+        ``LLBCA.EvalBlock,
         ``BC.Value.noLifetimeFor,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectEnlargeCyclicSets,

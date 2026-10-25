@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.BC.Proofs.ExtModes
 
 @[expose] public section
 
@@ -25,7 +26,11 @@ private theorem argsShapeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
 private def constructorFields (T : String) (T_d : BC.TypeDecl) (c : Nat) :
     BC.Value → Option (Option (List BC.Value))
   | .adt U αs τs =>
-      if U = T then some (some (T_d.fieldTypes c (αs.map BC.LftVar.toFree?) τs)) else some none
+      -- a folded ADT can only be unfolded into a constructor without existential lifetimes
+      if U = T then
+        if T_d.ctorExists c = [] then some (some (T_d.fieldTypes c (αs.map BC.LftVar.toFree?) τs []))
+        else some none
+      else some none
   | .cons U n _ fields =>
       if U = T then if n = c then some (some fields) else none else some none
   | .mutLoan α v =>
@@ -483,7 +488,14 @@ private theorem shared_constructorFields
       by_cases hU : U = T
       · subst U
         obtain rfl := hd.unique hT
-        simp only [constructorFields, ↓reduceIte, Option.some.injEq, map_toFree?_map_ofOpt] at hx
+        by_cases hexc : Ud.ctorExists c = []
+        case neg =>
+          simp only [constructorFields, ↓reduceIte, if_neg hexc, Option.some.injEq] at hx
+          subst xs
+          exact ⟨none, by simp only [constructorFields, ↓reduceIte, if_neg hexc],
+            fieldsBelow_none none⟩
+        simp only [constructorFields, ↓reduceIte, if_pos hexc, Option.some.injEq,
+          map_toFree?_map_ofOpt] at hx
         subst xs
         have hsub : BC.SharedSubtype D Δ Γ (.adt T (as.map BC.LftVar.ofOpt) ts)
             (.adt T (bs.map BC.LftVar.ofOpt) us) :=
@@ -498,11 +510,12 @@ private theorem shared_constructorFields
         simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hcl hcl'
         have hok : BC.SubstWfOk D Ud Δ ts us :=
           ⟨hD, hnt₀, hnt₁, hargs, hargs', argsShapeM hnτ ht, hcl.2, hcl'.2⟩
-        refine ⟨some (Ud.fieldTypes c bs us),
-          by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt], ?_⟩
+        refine ⟨some (Ud.fieldTypes c bs us []),
+          by simp only [constructorFields, ↓reduceIte, if_pos hexc, map_toFree?_map_ofOpt], ?_⟩
         intro fs hf
         cases Option.some.inj hf
         refine ⟨_, rfl, sharedList_of_get (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_⟩
+        simp only [BC.TypeDecl.fieldTypes_nil_eq_existsArgs_none]
         exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
           (hD.wellFormedCtors hd) (hD.wfCallable hd) hok hnα hl hnτ ht
           (BC.Value.WellFormed.adt_iff.mp hw).2.1
@@ -524,8 +537,8 @@ private theorem shared_constructorFields
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hD hT hc hw
-          hsource xs hx
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih T Td c hD hT hc
+          hw hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
       · subst U
@@ -534,23 +547,23 @@ private theorem shared_constructorFields
         · subst n; subst hf
           simp only [constructorFields, ↓reduceIte, Option.some.injEq] at hx
           subst xs
-          refine ⟨some (Ud.fieldTypes c bs us),
-            by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt], ?_⟩
+          refine ⟨some (Ud.fieldTypes c bs us []),
+            by simp only [constructorFields, ↓reduceIte, if_pos hex, map_toFree?_map_ofOpt], ?_⟩
           intro fs hf
           cases Option.some.inj hf
           exact ⟨as, rfl, sharedList_of_get hlen (fun k hk => (hs k hk).shared_change_alpha ∅)⟩
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hD hT hc hw
-          hsource xs hx
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih T Td c hD hT hc
+          hw hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
       · subst U
         obtain rfl := hd.unique hT
         have hc0 : c = 0 := by omega
         subst c; subst hf
-        simp only [constructorFields, ↓reduceIte, Option.some.injEq,
+        simp only [constructorFields, ↓reduceIte, if_pos hex, Option.some.injEq,
           map_toFree?_map_ofOpt] at hx
         subst xs
         refine ⟨some bs, by simp only [constructorFields, ↓reduceIte], ?_⟩
@@ -639,6 +652,22 @@ private theorem shared_constructorFields
           exact ⟨fs'.map (List.map (BC.Value.mutLoan β')),
             by simp only [constructorFields, he', Option.map_some],
             fieldsBelow_map (fun x y h => .mutLoan rfl rfl hb h) hrel⟩
+/-- A value with a constructor view `c` of `T` is only folded into `T` when the
+    constructor has no existential lifetimes (Subtype-Cons-Adt requires it). -/
+private theorem ctorExists_nil_of_shared_fold
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v : BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option BC.Lifetime)} {τs fields : List BC.Value}
+    (h : BC.SharedSubtype D Δ Γ v (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hv : constructorFields T T_d c v = some (some fields)) :
+    T_d.ctorExists c = [] := by
+  -- TODO(exadt-w3): folding constructors with existentials. No BC shared-subtyping chain folds a
+  -- constructor view `c` with existential lifetimes into `T` (Subtype-Cons-Adt requires
+  -- `ctorExists c = []`); the views of `shared_constructorFields` do not record it, because a
+  -- view may be dropped by a step to `⊥`. Needs an inversion of the chain that tracks
+  -- bottom-headed intermediate values.
+  exact sorry
+
 private theorem compatArgs_of_shapes
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {xs ys : List BC.Value}
     (hx : ∀ x ∈ xs, x.WellFormedL D Δ) (hy : ∀ y ∈ ys, y.WellFormedL D Δ)
@@ -673,18 +702,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.unfold_constructor_of_subtype
     (h : BC.SharedSubtype D Δ Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hc : c < T_d.constructors.length)
+    (hc : c < T_d.constructors.length) (hex : T_d.ctorExists c = [])
     (hwF : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ) :
     BC.SharedSubtype D Δ Γ
-      (.cons T c τs (T_d.fieldTypes c αs τs))
-      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+      (.cons T c τs (T_d.fieldTypes c αs τs []))
+      (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hw := hwF.toL
   have hcl := BC.Value.WellFormed.closed _ hwF
   obtain ⟨ys, hy, hfields⟩ := shared_constructorFields h T T_d c hD hT hc hwF trivial
-    (some (T_d.fieldTypes c αs τs))
-    (by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt])
-  have hy' : ys = some (T_d.fieldTypes c αs' τs') := by
-    simpa only [constructorFields, ↓reduceIte, Option.some.injEq, map_toFree?_map_ofOpt]
+    (some (T_d.fieldTypes c αs τs []))
+    (by simp only [constructorFields, ↓reduceIte, if_pos hex, map_toFree?_map_ofOpt])
+  have hy' : ys = some (T_d.fieldTypes c αs' τs' []) := by
+    simpa only [constructorFields, ↓reduceIte, if_pos hex, Option.some.injEq, map_toFree?_map_ofOpt]
       using hy.symm
   obtain ⟨xs, hx, hs⟩ := hfields _ hy'
   cases Option.some.inj hx
@@ -710,25 +739,26 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.constructor_common_refinement_of_sub
     (h : BC.SharedSubtype D Δ Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hc : c < T_d.constructors.length)
+    (hc : c < T_d.constructors.length) (hex : T_d.ctorExists c = [])
     (hwF : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ) :
-    BC.SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs))
+    BC.SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs []))
       (.adt T (αs.map BC.LftVar.ofOpt) τs) ∧
-    BC.SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs))
-      (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
+    BC.SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs []))
+      (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) ∧
     (∀ Γ', (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).AllValidLifetimes Γ' →
-      (BC.Value.cons T c τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
+      (BC.Value.cons T c τs (T_d.fieldTypes c αs τs [])).AllValidLifetimes Γ') := by
   obtain ⟨⟨Td, hd, ha, _⟩, hargsF, _⟩ := BC.Value.WellFormed.adt_iff.mp hwF
   obtain rfl := hT.unique hd
   have hαarity : αs.length = T_d.lifetimes.length := by
     simpa only [List.length_map] using ha.symm
-  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
-    (fun _ _ => .refl rfl), h.unfold_constructor_of_subtype hD hT hc hwF, ?_⟩
+  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc hex rfl rfl
+    (fun _ _ => .refl rfl), h.unfold_constructor_of_subtype hD hT hc hex hwF, ?_⟩
   intro Γ' hl
   obtain ⟨hα, hτ⟩ := BC.Value.AllValidLifetimes_adt.mp hl
   refine BC.Value.AllValidLifetimes_cons.mpr fun τ hτf => ?_
   exact BC.TypeDecl.fieldTypes_allLive hD hT
-    (fun α hαm => BC.LftLiveOptV_ofOpt.mp (hα _ (List.mem_map_of_mem hαm))) hτ c hτf
+    (fun α hαm => BC.LftLiveOptV_ofOpt.mp (hα _ (List.mem_map_of_mem hαm)))
+    (fun _ h => by simp at h) hτ c hτf
 
 /-- Keep an already selected constructor when unfolding its folded target.
     Declaration/source WF justify transport through composed header steps. -/
@@ -740,16 +770,19 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.constructor_target
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hwF : (BC.Value.cons T c τs fields).WellFormed D Δ) :
     BC.SharedSubtype D Δ Γ (.cons T c τs fields)
-      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+      (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   have hw := hwF.toL
   have hcl := BC.Value.WellFormed.closed _ hwF
   obtain ⟨hargs, ⟨Td, hd, hlenτ, hc, hrest⟩, hwfields⟩ := BC.Value.WellFormedL.cons_iff.mp hw
   obtain rfl := hT.unique hd
+  have hex : T_d.ctorExists c = [] :=
+    ctorExists_nil_of_shared_fold (fields := fields) h
+      (by simp only [constructorFields, ↓reduceIte])
   obtain ⟨ys, hy, hfields⟩ := shared_constructorFields h T T_d c hD hT hc hwF trivial
     (some fields) (by simp only [constructorFields, ↓reduceIte])
-  have hy' : ys = some (T_d.fieldTypes c αs' τs') := by
-    simpa only [constructorFields, ↓reduceIte, Option.some.injEq, map_toFree?_map_ofOpt]
-      using hy.symm
+  have hy' : ys = some (T_d.fieldTypes c αs' τs' []) := by
+    simpa only [constructorFields, ↓reduceIte, if_pos hex, Option.some.injEq,
+      map_toFree?_map_ofOpt] using hy.symm
   obtain ⟨xs, hx, hs⟩ := hfields _ hy'
   cases Option.some.inj hx
   have hw' := (h.wellFormedL_iff hD).mp hw
@@ -800,8 +833,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.folded_cons_components
     (h : BC.SharedSubtype D Δ Γ (.adt T (αs.map BC.LftVar.ofOpt) τs) (.cons U n σs fields))
     (hD : D.WellFormed) (hwF : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ) :
     T = U ∧ ∃ Td, D.HasTypeDecl T Td ∧ Td.constructors.length = 1 ∧ n = 0 ∧
+      Td.ctorExists 0 = [] ∧
       List.Forall₂ (BC.Compat D) τs σs ∧
-      List.Forall₂ (BC.SharedSubtype D Δ Γ) (Td.fieldTypes 0 αs τs) fields := by
+      List.Forall₂ (BC.SharedSubtype D Δ Γ) (Td.fieldTypes 0 αs τs []) fields := by
   have hw := hwF.toL
   have hcl := BC.Value.WellFormed.closed _ hwF
   have hshape := h.toShape
@@ -811,9 +845,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.folded_cons_components
   have hw' := (h.wellFormedL_iff hD).mp hw
   obtain ⟨hτ', ⟨Td, hd, hlenτ, hn, hrest⟩, hf⟩ := BC.Value.WellFormedL.cons_iff.mp hw'
   have hc0 : 0 < Td.constructors.length := by omega
+  -- a folded ADT is only unfolded into a constructor without existential lifetimes
+  have hex : Td.ctorExists 0 = [] := by
+    by_contra hex
+    obtain ⟨ys, hy, hfields⟩ := shared_constructorFields h T Td 0 hD hd hc0 hwF trivial none
+      (by simp only [constructorFields, ↓reduceIte, if_neg hex])
+    by_cases hn0 : n = 0
+    case neg =>
+      simp only [constructorFields, ↓reduceIte, if_neg hn0, reduceCtorEq] at hy
+    subst n
+    simp only [constructorFields, ↓reduceIte, Option.some.injEq] at hy
+    obtain ⟨_, hnone, _⟩ := hfields fields hy.symm
+    cases hnone
   obtain ⟨ys, hy, hfields⟩ := shared_constructorFields h T Td 0 hD hd hc0 hwF trivial
-    (some (Td.fieldTypes 0 αs τs))
-    (by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt])
+    (some (Td.fieldTypes 0 αs τs []))
+    (by simp only [constructorFields, ↓reduceIte, if_pos hex, map_toFree?_map_ofOpt])
   have hn0 : n = 0 := by
     by_contra hn0
     simp only [constructorFields, ↓reduceIte, if_neg hn0, reduceCtorEq] at hy
@@ -821,16 +867,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.folded_cons_components
   have hone : Td.constructors.length = 1 := by
     by_contra hne
     have hc1 : 1 < Td.constructors.length := by omega
+    by_cases hex₁ : Td.ctorExists 1 = []
+    case neg =>
+      obtain ⟨ys₁, hy₁, _⟩ := shared_constructorFields h T Td 1 hD hd hc1 hwF trivial none
+        (by simp only [constructorFields, ↓reduceIte, if_neg hex₁])
+      simp only [constructorFields, ↓reduceIte, reduceCtorEq] at hy₁
     obtain ⟨ys₁, hy₁, _⟩ := shared_constructorFields h T Td 1 hD hd hc1 hwF trivial
-      (some (Td.fieldTypes 1 αs τs))
-      (by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt])
+      (some (Td.fieldTypes 1 αs τs []))
+      (by simp only [constructorFields, ↓reduceIte, if_pos hex₁, map_toFree?_map_ofOpt])
     simp only [constructorFields, ↓reduceIte, reduceCtorEq] at hy₁
   have hy' : ys = some fields := by
     simpa only [constructorFields, ↓reduceIte, Option.some.injEq] using hy.symm
   obtain ⟨xs, hx, hfs⟩ := hfields _ hy'
   cases Option.some.inj hx
   have hcl' := (h.closed_iff hD).mp hcl
-  exact ⟨rfl, Td, hd, hone, rfl,
+  exact ⟨rfl, Td, hd, hone, rfl, hex,
     compatArgs_of_shapes (BC.Value.WellFormedL.adt_iff.mp hw).2 hτ'
       (args_closed hcl.2) (args_closed hcl'.1) hargs, hfs⟩
 
@@ -921,10 +972,10 @@ theorem sharedAdtHead_back
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih hh
       simp only [he₀, sharedAdtHead]
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih hh
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih hh
       simp only [he₀, sharedAdtHead]
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih hh
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih hh
       simp only [he₀, sharedAdtHead]
   case literalValue =>
       intros
@@ -1034,26 +1085,42 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 theorem SharedSubtypeVT.adt_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
-    (hT : D.HasTypeDecl T T_d) :
-    SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
-      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    (h : SharedSubtypeVT D Δ Γ m (.adt T c cons αs τs vs ηs)
+      (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = []) :
+    SharedSubtypeVT D Δ Γ m (.adt T c cons αs τs vs ηs)
+      (.cons T c τs' (T_d.fieldTypes c αs' τs' [])) := by
   cases h with
   | resLoanDeadRight ht => cases ht
   | resBorrowRight ht => cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
-  | adt hv ht hd hlenα hlenτ hcompat hc hf hlen hs =>
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | resLoanExists hv | resBorrowExists hv | cyclicResLoanExists hv
+  | cyclicResBorrowExists hv => cases hv
+  | adt hv ht hd hlenα hlenτ hcompat hc hη hf hlen hs =>
       cases hv
       injection ht with _ hα hτ
       rw [BC.LftVar.map_ofOpt_inj] at hα
       subst hα hτ
       have heq := hd.unique hT
       cases heq
+      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hf
+      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
+      subst hf
+      exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
+  | adtView hv ht hm hd hlenα hlenτ hcompat hc hf hlen hs =>
+      cases hv
+      injection ht with _ hα hτ
+      rw [BC.LftVar.map_ofOpt_inj] at hα
+      subst hα hτ
+      have heq := hd.unique hT
+      cases heq
+      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hf
+      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -1062,10 +1129,12 @@ theorem SharedSubtypeVT.adt_constructor
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | fnPtr
+  | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
+  | virtualMutLoanExists | fakeMutLoanExists | mutLoanRightExists => simp_all only [reduceCtorEq]
 
 private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop
-  | .adt U _ _ => U = T ∧ Td.constructors.length = 1 ∧ c = 0
+  | .adt U _ _ => U = T ∧ Td.constructors.length = 1 ∧ c = 0 ∧ Td.ctorExists 0 = []
   | .cons U n _ _ => U = T ∧ n = c
   | .mutLoan _ v | .shrLoan _ v => constructorChoice T Td c v
   | .resLoan _ _ _ _ f => constructorChoice T Td c f
@@ -1125,17 +1194,17 @@ private theorem constructorChoice_back
       subst he₀; subst he₁
       exact hc
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hT hc
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih T Td c hT hc
       subst he₀; subst he₁
-      obtain ⟨rfl, hone, rfl⟩ := hc
+      obtain ⟨rfl, hone, rfl, -⟩ := hc
       cases hd.unique hT
       exact ⟨rfl, by omega⟩
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hT hc
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih T Td c hT hc
       subst he₀; subst he₁
       obtain ⟨rfl, rfl⟩ := hc
       cases hd.unique hT
-      exact ⟨rfl, hone, rfl⟩
+      exact ⟨rfl, hone, rfl, hex⟩
   case resBorrow | resBorrowActivate | resBorrowRight | mutBorrow | shrBorrow | box | tuple | sharedBot | symbolicElim | symbolicSubtype | ifThenElse | bot =>
       intros
       subst_vars
@@ -1190,13 +1259,13 @@ private theorem constructorChoice_source
   classical
   cases source with
   | adt U as ts =>
-      obtain ⟨rfl, hone, rfl⟩ := hc
+      obtain ⟨rfl, hone, rfl, hex⟩ := hc
       obtain ⟨as, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hcl.1
       obtain ⟨⟨Td', hd, hα, _⟩, hts, _⟩ := BC.Value.WellFormed.adt_iff.mp hw
       cases hd.unique hT
-      exact ⟨ts, Td.fieldTypes 0 as ts,
-        by simp only [constructorFields, ↓reduceIte, map_toFree?_map_ofOpt],
-        .adtStruct rfl rfl hT (by simpa only [List.length_map] using hα.symm) hone rfl
+      exact ⟨ts, Td.fieldTypes 0 as ts [],
+        by simp only [constructorFields, ↓reduceIte, if_pos hex, map_toFree?_map_ofOpt],
+        .adtStruct rfl rfl hT (by simpa only [List.length_map] using hα.symm) hone hex rfl
           (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl), hts⟩
   | cons U n ts vs =>
       obtain ⟨rfl, rfl⟩ := hc
@@ -1249,6 +1318,21 @@ decreasing_by
     simp_wf
     omega
 
+/-- A common source of a folded ADT view and of a constructor view `c` selects a
+    constructor without existential lifetimes. -/
+theorem _root_.BorrowCheck.BC.SharedSubtype.select_constructor_exists_nil
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {source : BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option BC.Lifetime)} {τs υs fields : List BC.Value}
+    (hT : D.HasTypeDecl T T_d)
+    (hold : BC.SharedSubtype D Δ Γ source (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hnew : BC.SharedSubtype D Δ Γ source (.cons T c υs fields))
+    (hsourceF : source.WellFormed D Δ) :
+    T_d.ctorExists c = [] := by
+  obtain ⟨args, fs, ho, -, -⟩ := constructorChoice_source hT hsourceF
+    (constructorChoice_of_shared hT hnew) (sharedAdtHead_back hnew rfl)
+  exact ctorExists_nil_of_shared_fold hold ho
+
 /-- Select the observed constructor at the other comparison's own header.
     The killed context is used only to recover the context-free constructor
     choice; all field comparisons and reconstruction use the original context. -/
@@ -1261,7 +1345,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.select_constructor
     (hold : BC.SharedSubtype D Δ Γ source (.adt T (αs.map BC.LftVar.ofOpt) τs))
     (hnew : BC.SharedSubtype D Δ Γ source (.cons T c υs fields))
     (hsourceF : source.WellFormed D Δ) :
-    BC.SharedSubtype D Δ Γ source (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+    BC.SharedSubtype D Δ Γ source (.cons T c τs (T_d.fieldTypes c αs τs [])) := by
   have hw := hwF.toL
   have hcl := BC.Value.WellFormed.closed _ hwF
   have hsource := hsourceF.toL
@@ -1271,11 +1355,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.select_constructor
   cases hd.unique hT
   obtain ⟨args, fs, ho, hs, -⟩ := constructorChoice_source hT hsourceF
     (constructorChoice_of_shared hT hnew) (sharedAdtHead_back hnew rfl)
+  have hex : T_d.ctorExists c = [] := ctorExists_nil_of_shared_fold hold ho
   obtain ⟨ys, hy, hfields⟩ := shared_constructorFields hold T T_d c hD hT hc hsourceF
     (constructorFieldsSource_of_fields ho) (some fs) ho
-  have hy' : ys = some (T_d.fieldTypes c αs τs) := by
-    simpa only [constructorFields, ↓reduceIte, Option.some.injEq, map_toFree?_map_ofOpt]
-      using hy.symm
+  have hy' : ys = some (T_d.fieldTypes c αs τs []) := by
+    simpa only [constructorFields, ↓reduceIte, if_pos hex, Option.some.injEq,
+      map_toFree?_map_ofOpt] using hy.symm
   obtain ⟨xs, hx, hfs⟩ := hfields _ hy'
   cases Option.some.inj hx
   have hws := (hs.wellFormedL_iff hD).mp hsource

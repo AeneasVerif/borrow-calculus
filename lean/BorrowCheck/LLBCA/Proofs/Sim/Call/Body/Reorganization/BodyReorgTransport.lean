@@ -19,6 +19,10 @@ theorem directReorg_frozen_eq {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseFalse hg ha hc hl hv hw hΓ =>
       exact congrArg BC.LftCtx.frozen hΓ
   | subtype hΓ hs hv => exact congrArg BC.LftCtx.frozen hΓ
+  | subtypeExists _ _ _ _ _ _ _ hΓ'' _ hΓ =>
+      subst hΓ
+      subst hΓ''
+      rfl
   | equiv hle hge hΩ =>
       ext α
       exact ⟨hge.2.1 α, hle.2.1 α⟩
@@ -62,6 +66,19 @@ theorem envSubtype_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ :=
   forall₂_wellFormed (fun _ _ hs hw => (hs.2.wf_fwd hD hw.toWF).toV) h hw
+
+theorem extEnvSubtype_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
+    (h : BC.ExtEnvSubtype D Δ Γ Ω Ω')
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
+    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
+  obtain ⟨Γs, -, hlenΓ, hlen, hall⟩ := h
+  intro q hq
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hq
+  obtain ⟨x, τ, τ', hτ, hτ', hs⟩ := hall i (by omega)
+  rw [List.getElem?_eq_getElem hi] at hτ'
+  rw [Option.some.inj hτ']
+  exact (hs.wf_fwd hD (hw _ (List.mem_of_getElem? hτ)).toWF).toV
 
 private theorem reorg_access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
     {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
@@ -202,6 +219,8 @@ theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl hc.symm (.refl rfl))
   | subtype hΓ hs hv =>
       exact envSubtype_wellFormed hD hs hw
+  | subtypeExists _ _ _ _ _ _ hs _ _ _ =>
+      exact extEnvSubtype_wellFormed hD hs hw
   | equiv hle hge hΩ => subst Ω'; exact hw
   | freshLifetime hf hΓ hΩ => subst Ω'; exact hw
   | addConstraint ha hb hΓ hΩ => subst Ω'; exact hw

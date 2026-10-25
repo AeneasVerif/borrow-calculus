@@ -130,8 +130,8 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
-      {υs υs' : List Value},
-      v = .adt Τ n cons αs? τs υs →
+      {υs υs' : List Value} {ηs : List Lifetime},
+      v = .adt Τ n cons αs? τs υs ηs →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
       (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
@@ -140,7 +140,7 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      v' = .adt Τ n cons' αs'? τs' υs' →
+      v' = .adt Τ n cons' αs'? τs' υs' ηs →
       EqModComp D v v'
   | fnPtr : ∀ {v v' : Value} {f : String}
       {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value},

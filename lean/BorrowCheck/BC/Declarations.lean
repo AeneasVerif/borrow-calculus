@@ -63,9 +63,13 @@ structure TyVarBinder where
   variance : Variance
   deriving DecidableEq, Inhabited
 
-/-- A constructor of a type declaration: the list of the declared types of its
-    fields. -/
+/-- A constructor `C⟨γ⃗⟩(τ⃗)` of a type declaration: the list of its existential
+    lifetimes `γ⃗`, which are bound in its fields, and the list of the declared
+    types of its fields (`doc/BC/01-grammar.typ`). -/
 structure Constructor where
+  /-- The existential lifetimes of the constructor. -/
+  «exists» : List Lifetime
+  /-- The declared types of the fields of the constructor. -/
   fields : List Value
   deriving Inhabited
 
@@ -104,11 +108,27 @@ structure TypeDecl where
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
     The lookup is *total*: an out-of-range index yields the constructor with no
-    field. Well-formed values never index out of range, so the default is never
-    observed. -/
+    existential lifetime and no field. Well-formed values never index out of
+    range, so the default is never observed. -/
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
-  (T_d.constructors[n]?).getD ⟨[]⟩
+  (T_d.constructors[n]?).getD ⟨[], []⟩
+
+/-- `T_d.C_n.exists`: the existential lifetimes of the `n`-th constructor of a type
+    declaration (`doc/BC/15-adt.typ`). Total, as `TypeDecl.ctor`. -/
+@[typst "dconsexists" [true, true] false]
+def TypeDecl.ctorExists (T_d : TypeDecl) (n : Nat) : List Lifetime :=
+  (T_d.ctor n).exists
+
+/-- The instantiation `T_d.C_n.exists[l] ↦ ρ^?` of every existential lifetime of the
+    `n`-th constructor of `T_d` with the same optional lifetime `ρ^?`: the list
+    `[ρ^?, …, ρ^?]` of length `|T_d.C_n.exists|`. With `ρ^? = ∅`, this is the
+    instantiation `T_d.C_n.exists[l] ↦ ∅` of `Compat-Cons-Adt`, `Op-Cons` and
+    `well_formed`. -/
+@[typst "dexistsargs" [true, true, true] false]
+def TypeDecl.existsArgs (T_d : TypeDecl) (n : Nat) (ρ : Option Lifetime) :
+    List (Option Lifetime) :=
+  List.replicate (T_d.ctorExists n).length ρ
 
 /-! ### Function declarations
 
@@ -325,14 +345,34 @@ def Value.substDecl (T_d : TypeDecl) :
   | αs, τs, .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
 
+/-- The binders instantiated in the fields of the `n`-th constructor of `T_d`: the
+    lifetimes of `T_d` followed by the existential lifetimes of `T_d.C_n`, and the
+    type variables of `T_d`, packaged as a type declaration.
+
+    As for `FunDecl.binders`, `Value.substDecl` reads only the *names* of the
+    binders it substitutes; the variance given to the existential lifetimes is
+    never observed. -/
+def TypeDecl.ctorBinders (T_d : TypeDecl) (n : Nat) : TypeDecl :=
+  { T_d with
+    lifetimes := T_d.lifetimes ++ (T_d.ctorExists n).map (fun γ => ⟨γ, .invariant⟩) }
+
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
-    under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as
-    `TypeDecl.ctor`. The arguments `αs` are optional free lifetimes
-    (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
-@[typst "dfieldtypes" [true, true, true, true]]
+    under the arguments `αs`/`τs` and the instantiation `γs` of its existential
+    lifetimes: `T_d.field_types n α?⃗ τ⃗ γ?⃗ ::= σ(T_d.C_n.fields)` where
+    `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ γ?_l}`
+    (`doc/BC/15-adt.typ`). Total, as `TypeDecl.ctor`. The arguments `αs` and `γs`
+    are optional free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention).
+
+    `σ` is `Value.substDecl` at `T_d.ctorBinders n`, whose lifetime arguments are
+    `αs`, completed with `∅` (or truncated) to the arity of `T_d`, followed by
+    `γs`: a missing argument is mapped to `∅`, as by `TypeDecl.lftArg`. -/
+@[typst "dfieldtypes" [true, true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
-  (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+    (αs : List (Option Lifetime)) (τs : List Value) (γs : List (Option Lifetime)) :
+    List Value :=
+  (T_d.ctor n).fields.map (fun τ =>
+    τ.substDecl (T_d.ctorBinders n)
+      ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map LftVar.ofOpt) τs)
 
 /-- The lifetime arguments `∅⃗` instantiating every lifetime parameter of `T_d`
     with `∅`: the instantiation used to compare the fields of a constructor

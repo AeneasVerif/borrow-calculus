@@ -49,7 +49,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.MutLoansLive Γ
   | .cyclicResBorrow _ _ _ _ _ _ _ _ => True
   | .box v => v.MutLoansLive Γ
-  | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
+  | .adt _ _ _ _ _ vs _ => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
   | .fnPtr .. => True
@@ -254,7 +254,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             exact ⟨fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.1 τ hτ),
               BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2⟩
-        | adt T n? cns αs τs vs =>
+        | adt T n? cns αs τs vs ηs =>
             have hlft : ∀ γs : List (Option Lifetime),
                 (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
                 ∀ α ∈ γs, BC.LftLiveOpt Γ' α := by
@@ -273,11 +273,14 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   exact ⟨ih w (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
             cases αs with
-            | none => exact hvals vs h (by simp at hsize ⊢; omega)
+            | none =>
+                exact ⟨hvals vs h.1 (by simp at hsize ⊢; omega),
+                  fun η hη => hlive η (h.2 η hη)⟩
             | some αs =>
                 exact ⟨hlft αs h.1,
                   fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
-                  hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
+                  hvals vs h.2.2.1 (by simp at hsize ⊢; omega),
+                  fun η hη => hlive η (h.2.2.2 η hη)⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 /-- **`frozen_lifetimes` is monotone in the frozen set.** -/
@@ -288,28 +291,29 @@ theorem BC.Value.FrozenLifetimes.mono {Γ Γ' : BC.LftCtx}
   BC.Value.AllValidLifetimes.monoLive (fun _ hα => hfrozen hα) h
 
 /-- The LLBCα counterpart of `BC.Value.FrozenLifetimes.mono`. -/
-theorem Value.FrozenLifetimes.mono {Γ Γ' : BC.LftCtx}
-    (hfrozen : Γ.frozen ⊆ Γ'.frozen) {v : Value}
+theorem Value.FrozenLifetimes.mono {Γ Γ' : LftCtx}
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhidden : Γ.hidden ⊆ Γ'.hidden) {v : Value}
     (h : Value.FrozenLifetimes Γ v) :
     Value.FrozenLifetimes Γ' v :=
-  Value.AllValidLifetimes.monoLive (fun _ hα => hfrozen hα) h
+  Value.AllValidLifetimes.monoLive (fun _ hα => Finset.union_subset_union hfrozen hhidden hα) h
 
 /-- **The *outer frames are frozen* invariant is monotone in the frozen set.**
     `Reorg-FreshLifetime` and `Reorg-AddConstraint` leave `Ω` untouched and only
     grow `Γ`; neither shrinks `Γ.frozen`, so the invariant survives
     (`doc/Proofs/llbca.typ`, § Environments). -/
-theorem Env.OuterFramesFrozen.mono {Γ Γ' : BC.LftCtx} {Ω : Env}
-    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (h : Env.OuterFramesFrozen Γ Ω) :
+theorem Env.OuterFramesFrozen.mono {Γ Γ' : LftCtx} {Ω : Env}
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhidden : Γ.hidden ⊆ Γ'.hidden)
+    (h : Env.OuterFramesFrozen Γ Ω) :
     Env.OuterFramesFrozen Γ' Ω :=
   fun p hp =>
-    Value.FrozenLifetimes.mono hfrozen (h p hp)
+    Value.FrozenLifetimes.mono hfrozen hhidden (h p hp)
 
 /-- **The invariant transports across a replacement of the current frame.**
     `Reorg-Subtype`'s retargeting rewrites the current frame only
     (`Env.exists_retargeted`), and the outer frames are carried through
     unchanged, so the invariant holds of the rebuilt environment as soon as it
     held of the original. -/
-theorem Env.OuterFramesFrozen.withCurFrame {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.OuterFramesFrozen.withCurFrame {Γ : LftCtx} {Ω : Env}
     (h : Env.OuterFramesFrozen Γ Ω) (bl : List (Binder × Value)) :
     Env.OuterFramesFrozen Γ (Ω.withCurFrame bl) := by
   intro p hp
@@ -319,7 +323,7 @@ theorem Env.OuterFramesFrozen.withCurFrame {Γ : BC.LftCtx} {Ω : Env}
     Writing through a place evaluated from a source-level variable can only
     reach the current frame (`Place-Base` looks the variable up in
     `Env.curFrame`), so the outer frames are untouched. -/
-theorem Env.OuterFramesFrozen.update_of_lt {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.OuterFramesFrozen.update_of_lt {Γ : LftCtx} {Ω : Env}
     {i : Nat} {v : Value} (h : Env.OuterFramesFrozen Γ Ω)
     (hlt : i < Ω.curFrame.bindings.length) :
     Env.OuterFramesFrozen Γ (Ω.update i v) := by
@@ -334,7 +338,7 @@ theorem Env.OuterFramesFrozen.update_of_lt {Γ : BC.LftCtx} {Ω : Env}
     out of frozen components and empty lifetimes — or vacuous, because the
     rule's `dead(α)` premise contradicts the frozenness of the value it fires
     on. -/
-theorem Env.OuterFramesFrozen.update {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.OuterFramesFrozen.update {Γ : LftCtx} {Ω : Env}
     {i : Nat} {root new : Value} (h : Env.OuterFramesFrozen Γ Ω)
     (hlook : Ω.lookup i = some root)
     (hnew : Value.FrozenLifetimes Γ root → Value.FrozenLifetimes Γ new) :
@@ -348,7 +352,7 @@ theorem Env.OuterFramesFrozen.update {Γ : BC.LftCtx} {Ω : Env}
     exact hnew (h (p.1, w) hmem)
 
 /-- Pushing an anonymous binding is a current-frame operation. -/
-theorem Env.OuterFramesFrozen.pushAnon {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.OuterFramesFrozen.pushAnon {Γ : LftCtx} {Ω : Env}
     (h : Env.OuterFramesFrozen Γ Ω) (v : Value) :
     Env.OuterFramesFrozen Γ (Ω.pushAnon v) := h
 

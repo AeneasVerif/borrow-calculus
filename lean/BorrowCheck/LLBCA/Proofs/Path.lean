@@ -1456,7 +1456,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
-  | .adt _ _ _ _ _ υs, .field f => υs[f]?
+  | .adt _ _ _ _ _ υs _, .field f => υs[f]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
@@ -1608,8 +1608,8 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
       v.childAt e = some c →
       (∀ {T : String} {n : Nat} {cons : Bool}
         {αs : Option (List (Option BC.Lifetime))}
-        {τs : List BC.Value} {υs : List Value} {f : Nat},
-        v = .adt T n cons αs τs υs → e = .field f →
+        {τs : List BC.Value} {υs : List Value} {ηs : List BC.Lifetime} {f : Nat},
+        v = .adt T n cons αs τs υs ηs → e = .field f →
         cons = true) →
       Value.UnfoldedPath c Q →
       Value.UnfoldedPath v Pi
@@ -1634,8 +1634,8 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
     forces the ADT to be a constructor application. -/
 theorem Value.UnfoldedPath.adt_cons {T : String} {n : Nat}
     {cons : Bool} {αs : Option (List (Option BC.Lifetime))}
-    {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
-    (h : Value.UnfoldedPath (.adt T n cons αs τs υs)
+    {τs : List BC.Value} {υs : List Value} {ηs : List BC.Lifetime} {f : Nat} {Q : PathElems}
+    (h : Value.UnfoldedPath (.adt T n cons αs τs υs ηs)
       (.field f :: Q)) :
     cons = true := by
   cases h with
@@ -2712,7 +2712,7 @@ theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw
               exact EnvRead.base (by rw [Env.lookup_update_ne hpos]; exact hl') hread
 
 
-theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.mono {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -2765,7 +2765,7 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
 
 /-- `PlaceEval.mono` needing only the order facts from the capability's
     lifetime, the only ones a place evaluation inspects. -/
-theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.mono_capa {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
     (hΓΓ' : ∀ {γ : Lifetime} {α : Option Lifetime}, k = .deref γ →
       BC.LftLe Γ (some γ) α → BC.LftLe Γ' (some γ) α)
@@ -2818,7 +2818,7 @@ theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       exact .fieldAdt hv hlookup hP (ih hΓΓ')
 
 private theorem PlaceEval.deref_mono_aux
-    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {α β : Lifetime}
     (hle : BC.LftLe Γ α β)
     (hk : k = .deref β)
@@ -2886,7 +2886,7 @@ private theorem PlaceEval.deref_mono_aux
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP (ih hle hk)
 
-theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.deref_mono {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {α β : Lifetime}
     (hle : BC.LftLe Γ α β)
     (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
@@ -2894,7 +2894,7 @@ theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   PlaceEval.deref_mono_aux hle rfl h
 
 private theorem PlaceEval.deref_to_immut_aux
-    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {β : Lifetime}
     (hk : k = .deref β)
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -2929,7 +2929,7 @@ private theorem PlaceEval.deref_to_immut_aux
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP (ih hk)
 
-theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+theorem PlaceEval.deref_to_immut {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {β : Lifetime}
     (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
     PlaceEval Γ Ω π v P .immut v' π' :=
@@ -3000,7 +3000,7 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
 
 /-- The endpoint of a place evaluation started at a read reads the output. -/
 theorem PlaceEval.read_endpoint
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
+    {Γ : LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
     EnvRead Ω π out := by
   induction hp with
@@ -3037,7 +3037,7 @@ theorem PlaceEval.read_endpoint
       exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
 
 /-- Place evaluations compose: a walk followed by a walk from its endpoint. -/
-theorem PlaceEval.then {Γ : BC.LftCtx} {Ω : Env}
+theorem PlaceEval.then {Γ : LftCtx} {Ω : Env}
     {π π' π'' : Path} {v v' out : Value}
     {P Q : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
@@ -3078,6 +3078,59 @@ theorem PlaceEval.then {Γ : BC.LftCtx} {Ω : Env}
       exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
+
+private theorem hiddenOf_set_eq {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : new.hiddenOf = old.hiddenOf) (acc : Finset Lifetime) :
+    (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenOf) acc =
+      vs.foldl (fun acc v => acc ∪ v.hiddenOf) acc := by
+  induction vs generalizing i acc with
+  | nil => simp
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst hget
+          simp only [List.set_cons_zero, List.foldl_cons, h]
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.foldl_cons]
+          exact ih hget _
+
+/-- Replacing a physical subvalue by one with the same hidden lifetimes preserves the
+    hidden lifetimes of the whole value. -/
+theorem Write.hiddenOf_congr {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (heq : new.hiddenOf = old.hiddenOf) : target.hiddenOf = source.hiddenOf := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact heq
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      simp only [Value.hiddenOf, hb]
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.hiddenOf, hiddenOf_set_eq hget hb]
+  | fieldAdt hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.hiddenOf, hiddenOf_set_eq hget hb]
 
 end BorrowCheck.LLBCA
 

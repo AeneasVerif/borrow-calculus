@@ -34,18 +34,18 @@ the value being given back. The environment's closedness at entry establishes
 local closedness of each Var payload, which is maintained during cleanup;
 whole-environment closedness is re-established later. -/
 theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
+      Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
-    hinv.toReorgInvariantOf hgroup hendable hend
+    hinv.toReorgInvariantOf hgroup hhid hendable hend
   have hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α) :=
     fun _ hα => BC.LftDead.mem hα
@@ -71,7 +71,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
       (fun hr => hr.var_payload_closed hreorgInv.wellFormed hinv.closedCycles)
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard,
       hhardNoShr, hnoHard⟩ :=
-    hreorgInvBatch.runHard_checked hbatchNoShr
+    hreorgInvBatch.runHard_checked hhid hbatchNoShr
   have hpayloadHard : ∀ {π name payload}, EnvRead Ω_h π (.var name payload) → payload.ClosedCycles :=
     (hhardSteps.var_payload_property hpayloadBatch hpayloadBatch
       Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc)).1
@@ -119,8 +119,8 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)
       (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
   exact ⟨Ω'',
-    (Reorg.single (.endLifetimes hgroup
-      hreorgInv.endableDying rfl hendingSteps hnoneFin hclosedFin
+    (Reorg.single (.endLifetimes hgroup hhid
+      (hreorgInv.endableDying hhid) rfl hendingSteps hnoneFin hclosedFin
       hendLift)).trans
       hdropStep,
     hsim'', by rw [hto'', hto]⟩
@@ -128,18 +128,18 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
 /-- The regular entry: BC's own `Reorg-EndLifetimes` premise makes every named
     binding endable. -/
 theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
+      Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r :=
-  reorganization_endLifetimes_sim_of hinv hgroup
-    (hinv.toReorgInvariant hgroup hall hend).endable hend
+  reorganization_endLifetimes_sim_of hinv hgroup hhid
+    (hinv.toReorgInvariant hgroup hhid hall hend).endable hend
 
 end BorrowCheck.LLBCA
 

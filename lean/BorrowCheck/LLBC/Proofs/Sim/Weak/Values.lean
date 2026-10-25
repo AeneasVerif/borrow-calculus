@@ -14,14 +14,15 @@ private theorem compat_view {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
     (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
 
 theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
+    {Γ : LftCtx} {Γwf : BC.LftCtx} {m : BC.ExtSubtypeMode} {v : Value} {w : LLBC.Value}
+    {τ : BC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γwf)
-    (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ v τ)
+    (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ m v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
   exact ⟨μ, hl, hc.trans (Call.compat_layout hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
 
-theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by

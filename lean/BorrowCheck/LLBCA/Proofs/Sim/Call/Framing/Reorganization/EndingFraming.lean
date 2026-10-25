@@ -24,7 +24,7 @@ private theorem payloads_frozen_flatMap {Γ : BC.LftCtx} {vs vs' : List Value}
 
 /-- Metadata ending may change layouts inside an opaque payload, but retains
 its original frozen provenance when the caller's frozen names remain live. -/
-theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Value}
+theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ξ : LftCtx} {v v' : Value}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
     (hf : ∀ w ∈ varPayloads v, w.Frozen Γ) :
@@ -114,7 +114,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
 
-theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ξ : LftCtx}
     {v v' : Value}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
@@ -126,7 +126,7 @@ theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
   obtain ⟨a, Q, hq⟩ := mem_payloads_read _ hv
   exact hf hq
 
-theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ξ : LftCtx}
     {Ω Ω' : Env}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (he : Env.EndLifetimes D Ξ Ω Ω')
@@ -145,7 +145,7 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
 
 /-- Original outer-frame validity survives actual metadata ending. It is
 separate from the stronger frozen-payload predicate used for type variables. -/
-theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
+theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {Ω Ω' : Env}
     (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by

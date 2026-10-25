@@ -12,7 +12,7 @@ original payload provenance in the full held endpoint. The intermediate
 environment `Ω_w`, holding the widened output just before its move, is exposed
 with its invariant so the return check on the callee frame can be discharged. -/
 theorem widen_move_named_root_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -22,7 +22,7 @@ theorem widen_move_named_root_framed
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧

@@ -196,7 +196,7 @@ private theorem mut_type_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact .mutBorrow rfl rfl hp hc
 
 /-- Metadata lifetime ending retains every supplied target value and its actual annotations. -/
-theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (hΔc : Δ.TypesClosed) :
     ∀ {w : LLBC.Value}, v.AnnotationsWf D Δ.toBC → ToLLBC D Δ v w → ToLLBC D Δ v' w := by
@@ -359,7 +359,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨id_box, wc, rfl, hr⟩ := hr
       exact .box rfl (ih ha hr) rfl
-  | @adt v v' T tag αs αs' ts ts' vs vs' hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
+  | @adt v v' T tag αs αs' ts ts' vs vs' ηs hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
       intro w ha hr
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
@@ -375,7 +375,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         intro i hi' hil
         have hi : i < vs.length := by omega
         exact ih i hi (ha.2 _ (List.getElem_mem hi)) (hvals.get hi hil)
-  | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
+  | @cons v v' T tag ts ts' vs vs' ηs hv hv' hlenτ hts hlenv hvs ih =>
       intro w ha hr
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
@@ -406,7 +406,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       exact .botSome rfl (ih (ha.2 _ rfl) hr)
 
-theorem Env.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} (hD : D.WellFormed)
     (ha : Ω_r.AnnotationsWf D Δ.toBC) (he : Env.EndLifetimes D Γ Ω_r Ω'_r)
     (hr : EnvToLLBC D Δ Ω_r Ω_l)
@@ -478,7 +478,7 @@ private theorem latest_end {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | nil => exact ht
   | cons hv hs ih => exact ih hv
 
-theorem Value.noLifetimeFor.read {Γ : BC.LftCtx} {v u : Value} {P : PathElems}
+theorem Value.noLifetimeFor.read {Γ : LftCtx} {v u : Value} {P : PathElems}
     (h : v.noLifetimeFor Γ) (hr : Read v P u) : u.noLifetimeFor Γ := by
   induction hr with
   | base hp hv => subst hv; exact h
@@ -507,14 +507,14 @@ theorem Value.noLifetimeFor.read {Γ : BC.LftCtx} {v u : Value} {P : PathElems}
       simp only [Value.noLifetimeFor] at h
       exact ih (h _ (List.mem_of_getElem? hg))
 
-theorem Env.noLifetimeFor.read {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+theorem Env.noLifetimeFor.read {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
     (h : Ω.noLifetimeFor Γ) (hr : EnvRead Ω π v) : v.noLifetimeFor Γ := by
   cases hr with
   | @base root hl hp =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
       exact (h (b, root) hb).read hp
 
-theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') :
     v.noLifetimeFor Γ → v.toBC.EndLifetimes D Γ v'.toBC := by
   induction he with
@@ -701,7 +701,7 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       refine .adt rfl rfl hlenα ?_ hlenτ hts
       intro i hi
       exact hαs i hi
-  | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
+  | @cons v v' T tag ts ts' vs vs' ηs hv hv' hlenτ hts hlenv hvs ih =>
       intro h
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
@@ -721,7 +721,7 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact .bot rfl rfl hc
 
-private theorem annotation_list_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+private theorem annotation_list_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {ts ts' : List BC.Value} (hD : D.WellFormed) (hlen : ts.length = ts'.length)
     (he : ∀ i (hi : i < ts.length), ts[i].EndLifetimes D Γ ts'[i])
     (hw : ∀ τ ∈ ts, τ.WellFormed D Δ) : ∀ τ ∈ ts', τ.WellFormed D Δ := by
@@ -730,7 +730,7 @@ private theorem annotation_list_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
   have hi : i < ts.length := by omega
   exact endLifetimes_wellFormedBC hD (he i hi) (hw _ (List.getElem_mem hi))
 
-theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed) :
     v.AnnotationsWf D Δ.toBC → v'.AnnotationsWf D Δ.toBC := by
   induction he with
@@ -828,7 +828,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       exact ih h
-  | @adt v v' T tag αs αs' ts ts' vs vs' hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
+  | @adt v v' T tag αs αs' ts ts' vs vs' ηs hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       refine ⟨annotation_list_end hD hlenτ hts h.1, ?_⟩
@@ -836,7 +836,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hu
       have hi : i < vs.length := by omega
       exact ih i hi (h.2 _ (List.getElem_mem hi))
-  | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
+  | @cons v v' T tag ts ts' vs vs' ηs hv hv' hlenτ hts hlenv hvs ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       refine ⟨?_, ?_⟩
@@ -860,7 +860,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       cases hu
       exact ih (h.2 _ rfl)
 
-private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
+private theorem ending_child {D : BC.DeclCtx} {Γ : LftCtx}
     {v v' u' : Value} {e : PathElem} (he : Value.EndLifetimes D Γ v v')
     (hg : v'.childAt e = some u') :
     ∃ u, v.childAt e = some u ∧ Value.EndLifetimes D Γ u u' := by
@@ -949,7 +949,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       have hh : e = .deref ∧ u' = vi' := by unfold Value.childAt at hg; grind
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
-  | @adt v₀ v₁ T tag αs αs' ts ts' vs vs' hv hv' _ _ hlenτ hts hlenv hvs =>
+  | @adt v₀ v₁ T tag αs αs' ts ts' vs vs' ηs hv hv' _ _ hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       cases e with
       | deref => simp [Value.childAt] at hg
@@ -963,7 +963,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
           obtain ⟨hi', hget⟩ := List.getElem?_eq_some_iff.mp hg
           have hi : i < vs.length := by omega
           exact ⟨vs[i], List.getElem?_eq_getElem hi, hget ▸ hvs i hi⟩
-  | @cons v₀ v₁ T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs =>
+  | @cons v₀ v₁ T tag ts ts' vs vs' ηs hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       cases e with
       | deref => simp [Value.childAt] at hg
@@ -985,7 +985,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
 
-theorem Value.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : LftCtx}
     {v v' u' : Value} {P : PathElems} (he : Value.EndLifetimes D Γ v v') (hr : Read v' P u') :
     ∃ u, Read v P u ∧ Value.EndLifetimes D Γ u u' := by
   induction P generalizing v v' with
@@ -999,11 +999,11 @@ theorem Value.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : BC.LftCtx}
       obtain ⟨u, hu, he_u⟩ := ih he₀ hrest
       exact ⟨u, Read.cons_iff.mpr ⟨child, hg₀, hu⟩, he_u⟩
 
-theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (ha : v.AnnotationsWf D Δ.toBC)
     (hc : v.CtorWf D Δ.toBC) (hn : v.noLifetimeFor Γ) : v'.CtorWf D Δ.toBC := by
-  intro T tag cons αs ts vs hvalue
+  intro T tag cons αs ts vs ηs hvalue
   cases he with
   | ifThenElse hv hv' => subst hv'; cases hvalue
   | resBorrow hv hv' | activatedResBorrow hv hv' | cyclicResBorrow hv hv'
@@ -1023,7 +1023,7 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ ts₀ ts₁ vs₀ vs₁ hv hv' _ _ hlenτ hts hlenv hvs =>
+  | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ ts₀ ts₁ vs₀ vs₁ ηs₀ hv hv' _ _ hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs'
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
@@ -1039,7 +1039,7 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           have hiv : i < vs₀.length := by simpa only [List.length_map] using hi
           simpa only [List.getElem_map] using (hvs i hiv).toBC (hn _ (List.getElem_mem hiv))
       exact ⟨hector.closed hD hctor.1, (hector.wellFormedL_compat hD hctor.1).1.mp hctor.2⟩
-  | @cons v₀ v₁ T₀ tag₀ ts₀ ts₁ vs₀ vs₁ hv hv' hlenτ hts hlenv hvs =>
+  | @cons v₀ v₁ T₀ tag₀ ts₀ ts₁ vs₀ vs₁ ηs₀ hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs'
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
@@ -1055,7 +1055,7 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
 
-private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (h : MemoryFacts D Δ v) :
     ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
@@ -1093,10 +1093,10 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
 
-theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v')
     (hd : v.CtorDeclared D) : v'.CtorDeclared D := by
-  intro T tag cons αs ts vs hvalue
+  intro T tag cons αs ts vs ηs hvalue
   cases he with
   | ifThenElse hv hv' => subst hv'; cases hvalue
   | resBorrow hv hv' | activatedResBorrow hv hv' | cyclicResBorrow hv hv'
@@ -1129,18 +1129,18 @@ theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
 
-theorem Value.EndLifetimes.declared {D : BC.DeclCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.declared {D : BC.DeclCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v')
     (hd : OperandPreservation.Declared D v) : OperandPreservation.Declared D v' := by
-  intro P T tag cons αs ts vs hr
+  intro P T tag cons αs ts vs ηs hr
   obtain ⟨u, hu, he_u⟩ := he.read_inv hr
   have huDecl : u.CtorDeclared D := by
-    intro T tag cons αs ts vs hvalue
+    intro T tag cons αs ts vs ηs hvalue
     exact hd (hu.append (.base rfl hvalue.symm))
   exact he_u.ctorDeclared huDecl rfl
 
 /-- A value ending into a function pointer is a function pointer. -/
-theorem Value.EndLifetimes.fnPtr_target {D : BC.DeclCtx} {Γ : BC.LftCtx} {u : Value}
+theorem Value.EndLifetimes.fnPtr_target {D : BC.DeclCtx} {Γ : LftCtx} {u : Value}
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (he : Value.EndLifetimes D Γ u (.fnPtr f τs τ_fn τ_fn_0)) :
     ∃ τs₀ τ_fn₀ τ_fn_00, u = .fnPtr f τs₀ τ_fn₀ τ_fn_00 ∧
@@ -1163,7 +1163,7 @@ theorem Value.EndLifetimes.fnPtr_target {D : BC.DeclCtx} {Γ : BC.LftCtx} {u : V
 
 /-- Ending lifetimes keeps a function pointer weakly well formed. -/
 theorem Value.WeakWellFormed.fnPtr_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} (hD : D.WellFormed) {f : String}
+    {Γ : LftCtx} (hD : D.WellFormed) {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hweak : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ)
     (hτ : BC.Value.EndLifetimes D Γ τ_fn τ'_fn)
@@ -1191,7 +1191,7 @@ theorem Value.WeakWellFormed.fnPtr_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact BC.Compat.ofShape (hend hτ₀ hwfn₀) hwfn'
       (by rw [hτ₀.shape, hτ.shape, BC.Compat.toShape hfn₀])
 
-theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (hfn : OperandPreservation.FnDeclared D Δ v) : OperandPreservation.FnDeclared D Δ v' := by
   intro P f τs τ_fn τ_fn_0 hr
@@ -1200,7 +1200,7 @@ theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   obtain ⟨hw, hΓ⟩ := hfn hu
   exact ⟨hw.fnPtr_endLifetimes hD hτ hτ₀, hΓ⟩
 
-theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (hm : v.MemoryWf D Δ) (hn : v.noLifetimeFor Γ)
     (hΔc : Δ.TypesClosed := by types_closed) : v'.MemoryWf D Δ := by
@@ -1247,7 +1247,7 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | cyclicResBorrow hs ht | cyclicResLoan hs ht | activatedResLoan hs ht
   | activatedResBorrow hs ht | fnPtr hs ht => cases ht
 
-theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (he : Env.EndLifetimes D Γ Ω Ω') (hm : ReorgMemory D Δ Ω)
     (hn : Ω.noLifetimeFor Γ)
     (hΔc : Δ.TypesClosed := by types_closed) : ReorgMemory D Δ Ω' := by
@@ -1389,7 +1389,7 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
   | box v =>
       simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
             Value.toBC_substLifetimes_eq σ v]
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       cases cons with
       | false =>
           cases αs with
@@ -1513,7 +1513,7 @@ theorem Value.childAt_substLifetimes (σ : Lifetime → Lifetime) (v : Value) (e
       | var => rfl
       | cycle | ifThenElse => rfl
       | field i => simp [Value.childAt, List.getElem?_map]
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       simp only [Value.substLifetimes]
       cases e with
       | deref => rfl
@@ -1684,7 +1684,7 @@ theorem ToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : 
       subst hv; subst hw
       simp only [Value.substLifetimes]
       exact .box rfl (ih (hm.read (.derefBox rfl rfl (.base rfl rfl)))) rfl
-  | @adt v w T tag cons αs ts ts_l vs ws hv hlent hlenv hts hvs hw ih =>
+  | @adt v w T tag cons αs ts ts_l vs ws ηs hv hlent hlenv hts hvs hw ih =>
       subst hv; subst hw
       simp only [Value.substLifetimes]
       have ha := hm.root.annotations
@@ -1815,7 +1815,7 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | box v =>
       simp only [Value.AnnotationsWf] at h
       simpa only [Value.substLifetimes, Value.AnnotationsWf] using h.substLifetimes hD σ
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       refine ⟨annotations_map σ h.1, ?_⟩
@@ -1840,7 +1840,7 @@ termination_by sizeOf v
 theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {v : Value}
     (h : v.CtorWf D δ) : (v.substLifetimes σ).CtorWf D δ := by
-  intro T tag cons αs ts vs he
+  intro T tag cons αs ts vs ηs he
   cases v with
   | ifThenElse => simp [Value.substLifetimes] at he
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
@@ -1859,7 +1859,7 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.substLifetimes] at he
   | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
-  | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ =>
+  | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ ηs₀ =>
       simp only [Value.substLifetimes] at he
       injection he with hT htag hcons hα hts hvs
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
@@ -1904,7 +1904,7 @@ private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
         (bc_lifetime_compat hD σ hw₀).symm.trans (hc.trans (bc_lifetime_compat hD σ ha.2))⟩
   | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
-  | adt T tag cons αs ts vs => simp [Value.substLifetimes] at he
+  | adt T tag cons αs ts vs ηs => simp [Value.substLifetimes] at he
   | bot ov τ =>
       cases ov with
       | none => simp [Value.substLifetimes] at he
@@ -1913,7 +1913,7 @@ private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.CtorDeclared.substLifetimes {D : BC.DeclCtx} {v : Value}
     (σ : Lifetime → Lifetime) (hd : v.CtorDeclared D) :
     (v.substLifetimes σ).CtorDeclared D := by
-  intro T tag cons αs ts vs he
+  intro T tag cons αs ts vs ηs he
   cases v with
   | ifThenElse => simp [Value.substLifetimes] at he
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
@@ -1932,7 +1932,7 @@ theorem Value.CtorDeclared.substLifetimes {D : BC.DeclCtx} {v : Value}
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.substLifetimes] at he
   | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
-  | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ =>
+  | adt T₀ tag₀ cons₀ αs₀ ts₀ vs₀ ηs₀ =>
       simp only [Value.substLifetimes] at he
       injection he with hT htag hcons hα hts hvs
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
@@ -1950,10 +1950,10 @@ theorem Value.CtorDeclared.substLifetimes {D : BC.DeclCtx} {v : Value}
 theorem OperandPreservation.Declared.substLifetimes {D : BC.DeclCtx} {v : Value}
     (σ : Lifetime → Lifetime) (hd : OperandPreservation.Declared D v) :
     OperandPreservation.Declared D (v.substLifetimes σ) := by
-  intro P T tag cons αs ts vs hr
+  intro P T tag cons αs ts vs ηs hr
   obtain ⟨u, hu, he⟩ := Value.substLifetimes_read_inv σ hr
   have huDecl : u.CtorDeclared D := by
-    intro T tag cons αs ts vs hvalue
+    intro T tag cons αs ts vs ηs hvalue
     exact hd (hu.append (.base rfl hvalue.symm))
   exact huDecl.substLifetimes σ he
 

@@ -209,9 +209,10 @@ theorem Value.LCv_substDecl {T_d : TypeDecl} (τ : Value) :
     lifetime arguments and type arguments closed outside the layout
     annotations, are closed outside the layout annotations. -/
 theorem TypeDecl.fieldTypes_LCv {D : DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)} {τs : List Value}
+    {T_d : TypeDecl} {n : Nat} {αs γs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d) (hτ : Values.LCv [] τs) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].LCv [] := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
+      (T_d.fieldTypes n αs τs γs)[k].LCv [] := by
   intro k hk
   have hk' : k < (T_d.ctor n).fields.length := by
     simpa [TypeDecl.fieldTypes] using hk
@@ -222,7 +223,8 @@ theorem TypeDecl.fieldTypes_LCv {D : DeclCtx} (hD : D.WellFormed) {T : String}
     | some C => simpa using List.mem_of_getElem? hn
   have hfield := (hD.1 T T_d hd).2.1 (T_d.ctor n) hmem k hk'
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  exact Value.LCv_substDecl_gen _ [] (αs.map LftVar.ofOpt) τs
+  exact Value.LCv_substDecl_gen (T_d := T_d.ctorBinders n) _ []
+    ((T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs).map LftVar.ofOpt) τs
     (Value.ClosedIn.toLCv hfield.closed) (fun α hα => by
       obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
       exact LftVar.closedIn_ofOpt [] a) hτ

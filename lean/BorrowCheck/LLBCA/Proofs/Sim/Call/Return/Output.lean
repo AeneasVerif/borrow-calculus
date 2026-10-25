@@ -128,7 +128,7 @@ theorem findVarPos_update (Ω : Env) (i : Nat) (v : Value) (x : String) :
 
 /-- Expose the actual resolution facts of the named-root retargeting
 construction, so its subsequent move can use exactly the written value. -/
-theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
@@ -138,7 +138,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       Ω.findVarPos x = some i ∧ Ω.lookup i = some old ∧
       Ω.toBC.findVarPos x = some j ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      old.toBC = τ ∧ Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, old, hfind, hget, hlook, htoEq, hi⟩ := named_root_of_toBC_lookup hlookup
@@ -174,7 +174,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 /-- Widen the actual named root with a fresh-linked value and an exact BC
 update, preserving the strict invariant and counted acyclicity. No backwards
 subtype premise for arbitrary nested view updates is needed at a root. -/
-theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
@@ -182,7 +182,7 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      old.toBC = τ ∧ Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi⟩ :=
@@ -191,7 +191,7 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Move this exact named root, retaining it in the held prefix until the
 caller's destination write. The runtime and BC positions need not coincide. -/
-theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {i j : Nat} {out : Value} {τ : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some i) (hlook : Ω.lookup i = some out)
@@ -223,6 +223,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     .base hfindBC hlookBC (.base rfl rfl rfl) rfl
   have hwrBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
     .base hlookBC (.base rfl rfl) rfl
+  have hD := hw.declsWf
   have hcompat : CompatType D out τ := by
     simp only [CompatType, hto]
     exact .refl rfl
@@ -233,12 +234,19 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
-    exact Env.ClosedCycles.movePlace hclosed hpl hwr
-      (Value.ClosedCycles.bot (by simp))
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, ?_, ?_⟩
+    · exact Env.ClosedCycles.movePlace hclosed hpl hwr
+        (Value.ClosedCycles.bot (by simp))
+    · -- TODO(exadt-w3): `hidden_wf` preservation by moving the named root `x` into the
+      -- held list: the moved value keeps its ADT values and hidden lists (now in the
+      -- anonymous held binding), and the bottom written at `x` mentions no lifetime.
+      sorry
+    · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by the same move: the
+      -- justifying shared loans of `hinv.hiddenConstraintsValid` move with the value.
+      sorry
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
 
-theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
@@ -247,7 +255,7 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧

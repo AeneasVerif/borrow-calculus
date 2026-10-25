@@ -132,7 +132,7 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
     sending `γ₀` to a lifetime `γ` fresh for the image, agreeing with `σ` outside `γ₀`
     and the `σ`-preimages of `γ` (which are dead and sent to a fresh dead lifetime),
     whose image is `σ(Γ).freshBelow γ`. -/
-theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hc : LftSubstCompat σ Γ) {γ₀ γ ω : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
     (hγ : γ ∉ Γ.live.image σ) (hωΓ : ω ∉ Γ.live.image σ) (hωγ : ω ≠ γ) :
     ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧
@@ -216,7 +216,7 @@ theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ :
       simp only [Function.comp, BC.LftConstraint.substLifetimes, hσγ₀, hΓσγ l hl]
 
 /-- `LftSubstCompat.freshBelow_renaming_at` at some fresh dead lifetime `ω`. -/
-theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hc : LftSubstCompat σ Γ) {γ₀ γ : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
     (hγ : γ ∉ Γ.live.image σ) :
     ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧

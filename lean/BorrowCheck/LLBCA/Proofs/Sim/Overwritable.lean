@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
@@ -10,12 +11,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 namespace BorrowCheck.LLBCA
 
 private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option BC.Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α false (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
+    {Γ : BC.LftCtx} {μ : Option BC.Lifetime} {Α : BC.LftSet} {α : Option BC.Lifetime}
+    {τ : BC.Value}
+    (h : BC.ExtForgettable D Δ (.ext Γ) μ Α false
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
     BC.LftDead Γ α := by
   cases h with
   | resLoan he | resBorrow he => cases he
-  | mutLoan he hf hd =>
+  | mutLoan he _ hf hd =>
       injection he with hα _
       rw [BC.LftVar.monadLift_inj] at hα
       subst hα
@@ -23,14 +26,14 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       · cases hfalse
       · exact hdead
   | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
-  | box he | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
-  | fnPtr he => cases he
+  | box he | adt he | cons he | consExists he | struct he | bot he | symbolic he
+  | ifThenElse he | fnPtr he => cases he
 
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
-    (hf : Forgettable D Δ Γ ∅ false v)
+    (hf : Forgettable₀ D Δ (.ext Γ) ∅ false v)
     (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
@@ -39,7 +42,7 @@ theorem Forgettable.overwritable_of_wellFormed
   have key : ∀ n, ∀ {v : Value} {π : Path}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
       v.ClosedCycles → EnvRead Ω π v →
-      Forgettable D Δ Γ ∅ false v → Overwritable Ω v := by
+      Forgettable₀ D Δ (.ext Γ) ∅ false v → Overwritable Ω v := by
     intro n
     induction n with
     | zero =>
@@ -61,13 +64,13 @@ theorem Forgettable.overwritable_of_wellFormed
         | cyclicResLoan hv hf =>
             subst hv
             exact ((bc_forgettable_mutLoan_dead hf).not_live hal.2.1).elim
-        | @activatedResLoan _ _ source inner α β p c f hv hf hi =>
+        | @activatedResLoan _ _ _ _ source inner α β p c f hv hf hi =>
             subst hv
             have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
               .activatedResLoan rfl rfl (.base rfl rfl)
             exact .activatedResLoan rfl (ih (by simp at hsize; omega)
               hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | @activatedResBorrow _ _ source inner α β p f hv hf hi =>
+        | @activatedResBorrow _ _ _ _ source inner α β p f hv hf hi =>
             subst hv
             have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
               .activatedResBorrow rfl rfl (.base rfl rfl)
@@ -86,7 +89,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | @ifThenElse _ _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)
@@ -179,13 +182,14 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .deadShrBorrow rfl
         | box hv => exact .box hv
-        | adt hv hd hα hτ hn hlen hclause hfields =>
-            rename_i Τ T_d n cons αs τs vs
-            subst hv
+        | adt hv hd hα hτ hn hlen hclause hΓ' hfields =>
+            rename_i Τ T_d n cons αs τs vs ηs Γ'
+            subst hv hΓ'
+            rw [BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
             refine .adt rfl ?_
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
-            have hread : Read (.adt Τ n cons αs τs vs) _ vs[i] :=
+            have hread : Read (.adt Τ n cons αs τs vs ηs) _ vs[i] :=
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
@@ -208,10 +212,10 @@ theorem Forgettable.overwritable_of_wellFormed
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hc hr hf
 
 theorem Env.SimInvariant.overwritable_held_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
-    (hf : Forgettable D Δ Γ ∅ false v) :
+    (hf : Forgettable₀ D Δ (.ext Γ) ∅ false v) :
     Overwritable (Env.consAnonList held Ω) v := by
   have hp' := place_mut_lift (held := held) hp
   have hwf := h.core.wellFormedAndLive
@@ -219,10 +223,10 @@ theorem Env.SimInvariant.overwritable_held_place
   exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_box_payload
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {v : Value} {π : Path}
     (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
-    (hf : Forgettable D Δ Γ ∅ false v) : Overwritable Ω v := by
+    (hf : Forgettable₀ D Δ (.ext Γ) ∅ false v) : Overwritable Ω v := by
   have hwf := h.core.wellFormedAndLive
   obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp
   have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
@@ -253,13 +257,13 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hread : Read (.tuple vs) _ vs[k] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
-  | @adt _ _ T n cons αs τs vs hv _ ih =>
+  | @adt _ _ T n cons αs τs vs ηs hv _ ih =>
       subst hv
       intro hc
       refine .adt rfl ?_
       intro w hw
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
-      have hread : Read (.adt T n cons αs τs vs) _ vs[k] :=
+      have hread : Read (.adt T n cons αs τs vs ηs) _ vs[k] :=
         .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
   | mutBorrow hv => intro _; exact .mutBorrow hv
@@ -316,7 +320,7 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .ifThenElse rfl (ih (hc.read_without_cycle hread (by simp)))
 
 /-- Evaluating a move only succeeds on a moveable value. -/
-theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') : Moveable D Δ Ω v := by
   cases h with
@@ -332,11 +336,11 @@ theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     value (moveable), and every other binding is unchanged by the move, so it
     is forgettable after the move and, being well formed and live, overwritable. -/
 theorem Env.SimInvariant.curFrame_overwritable_of_move
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {i : Nat} {out w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlook : Ω.lookup i = some out)
     (hmv : Moveable D Δ Ω out)
-    (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings, Forgettable D Δ Γ ∅ false bv.2) :
+    (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false bv.2) :
     ∀ bv ∈ Ω.curFrame.bindings, Overwritable Ω bv.2 := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive

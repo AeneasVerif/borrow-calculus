@@ -135,13 +135,14 @@ private theorem TypeDecl.ctor_fields_closed {D : DeclCtx} (hD : D.WellFormed)
 /-- The field types of a declared constructor commute with opening a binder. -/
 theorem TypeDecl.openLft_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) (αs : List (Option Lifetime))
-    (τs : List Value) (βs : List (Option Lifetime)) (k : Nat) :
-    (T_d.fieldTypes n αs τs).map (Value.openLft k βs) =
-      T_d.fieldTypes n αs (τs.map (Value.openLft k βs)) := by
+    (τs : List Value) (γs βs : List (Option Lifetime)) (k : Nat) :
+    (T_d.fieldTypes n αs τs γs).map (Value.openLft k βs) =
+      T_d.fieldTypes n αs (τs.map (Value.openLft k βs)) γs := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
-  rw [Value.openLft_substDecl T_d βs f [] k _ τs (TypeDecl.ctor_fields_closed hD hd n hf)
+  rw [Value.openLft_substDecl (T_d.ctorBinders n) βs f [] k _ τs
+    (TypeDecl.ctor_fields_closed hD hd n hf)
     (Nat.zero_le k), LftVar.map_bind_openLft_map_ofOpt]
 
 /-- Compatibility is preserved by opening a binder. -/
@@ -219,7 +220,7 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
   | @consAdt _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd hlα hlenτ _ hn hf hlenυ _ iht ihυ =>
       subst he₀; subst he₁; subst hf
       intro k βs
-      have hfo := TypeDecl.openLft_fieldTypes hD hd n αs' τs' βs k
+      have hfo := TypeDecl.openLft_fieldTypes hD hd n αs' τs' (T_d.existsArgs n none) βs k
       simp only [Value.openLft, LftVar.map_bind_openLft_map_ofOpt, LftVar.map_bind_openLft_map_ofOpt]
       refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlα)
         (by simpa only [List.length_map] using hlenτ) (fun j hj => ?_) hn rfl ?_ (fun j hj => ?_)
@@ -228,10 +229,10 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
       · rw [← hfo, List.length_map, List.length_map]
         exact hlenυ
       · have hj' : j < υs.length := by simpa only [List.length_map] using hj
-        have hj'' : j < (T_d.fieldTypes n αs' τs').length := hlenυ ▸ hj'
+        have hj'' : j < (T_d.fieldTypes n αs' τs' (T_d.existsArgs n none)).length := hlenυ ▸ hj'
         have hget : (T_d.fieldTypes n αs'
-            (τs'.map (Value.openLft k βs)))[j]'(by rw [← hfo, List.length_map]; exact hj'') =
-            (T_d.fieldTypes n αs' τs')[j].openLft k βs := by
+            (τs'.map (Value.openLft k βs)) (T_d.existsArgs n none))[j]'(by rw [← hfo, List.length_map]; exact hj'') =
+            (T_d.fieldTypes n αs' τs' (T_d.existsArgs n none))[j].openLft k βs := by
           simp only [← hfo, List.getElem_map]
         rw [List.getElem_map, hget]
         exact ihυ j hj' k βs

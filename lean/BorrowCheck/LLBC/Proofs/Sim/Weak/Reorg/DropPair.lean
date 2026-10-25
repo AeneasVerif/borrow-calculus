@@ -47,6 +47,7 @@ private theorem weak_heads_except
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hgone : ∀ {π w}, EnvRead Ω' π w → w.loanId ≠ some k ∧ w.mutBorrowId ≠ some k) :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by rw [hid]; simp))

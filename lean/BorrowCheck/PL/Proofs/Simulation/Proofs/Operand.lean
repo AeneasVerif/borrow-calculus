@@ -79,40 +79,6 @@ private theorem map_some_flatMap_free (αs : List BC.Lifetime) :
   | nil => rfl
   | cons a t ih => simp [List.flatMap_cons, ih]
 
-theorem operandSubst_eq_substDecl {T_d : BC.TypeDecl} {αs : List BC.Lifetime}
-    {τs : List BC.Value} (hα : αs.length = T_d.lifetimes.length)
-    (hτ : τs.length = T_d.typeVars.length) {τ : BC.Value}
-    (hl : τ.allLifetimes ⊆ T_d.boundLifetimes) (ht : τ.typeVars ⊆ T_d.boundTypeVars) :
-    τ.subst (PL.TypeDecl.operandSubst T_d αs τs) = τ.substDecl T_d (αs.map some) τs := by
-  refine LLBCA.Call.subst_eq_substDecl_of_support τ (fun α hα' => ?_) (fun a ha => ?_)
-  · have hm := hl hα'
-    simp only [BC.TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map] at hm
-    obtain ⟨b, hb, rfl⟩ := hm
-    obtain ⟨i, hi⟩ : ∃ i, T_d.lifetimes.findIdx? (fun b' => decide (b'.name = b.name)) = some i := by
-      cases h : T_d.lifetimes.findIdx? (fun b' => decide (b'.name = b.name)) with
-      | none =>
-          rw [List.findIdx?_eq_none_iff] at h
-          simpa using h b hb
-      | some i => exact ⟨i, rfl⟩
-    obtain ⟨hlt, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hi
-    simp [BC.TypeDecl.lftArg, hi, BC.Subst.applyLft, TypeDecl.operandSubst, BC.Subst.ofParams,
-      List.findIdx?_map, ← List.map_eq_flatMap, Function.comp_def, List.getElem?_eq_getElem
-          (show i < αs.length by omega)]
-  · have hm := ht ha
-    simp only [BC.TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at hm
-    obtain ⟨b, hb, rfl⟩ := hm
-    obtain ⟨j, hj⟩ : ∃ j, T_d.typeVars.findIdx? (fun b' => decide (b'.name = b.name)) = some j := by
-      cases h : T_d.typeVars.findIdx? (fun b' => decide (b'.name = b.name)) with
-      | none =>
-          rw [List.findIdx?_eq_none_iff] at h
-          simpa using h b hb
-      | some j => exact ⟨j, rfl⟩
-    obtain ⟨hlt, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hj
-    have hbeq : (fun x : BC.TyVarBinder => x.name == b.name) =
-        fun b' => decide (b'.name = b.name) := rfl
-    simp [BC.TypeDecl.tyArg, hj, BC.Subst.applyTy, TypeDecl.operandSubst, BC.Subst.ofParams,
-      List.findIdx?_map, Function.comp_def, hbeq, List.getElem?_eq_getElem (show j < τs.length by omega)]
-
 /-! ## Copies -/
 
 section Copy
@@ -465,25 +431,17 @@ theorem EvalOp.simV (hD : D.WellFormed)
         exact List.getElem_mem hn
       obtain ⟨hcons, -⟩ := hD.1 T T_d hdecl
       have hsupp := hcons.1 _ hmem
-      have hcomp' : ∀ k (hk : k < vs_l.length),
-          vs_l[k].Compatible D ((T_d.ctor n).fields[k].subst (TypeDecl.operandSubst T_d αs τs)) := by
-        intro k hk
+      have hcomp' : ∀ k (hk : k < vs_l.length)
+          (hk'' : k < (T_d.fieldTypes n (αs.map some) τs (T_d.existsArgs n none)).length),
+          vs_l[k].Compatible D (T_d.fieldTypes n (αs.map some) τs (T_d.existsArgs n none))[k] := by
+        intro k hk hk''
         have hk' : k < vs.length := by omega
         obtain ⟨τ_l, τ_r, hτl, hτr, hc₁⟩ := (hroot k hk').1
         obtain ⟨τ_v, hτv, hc₂⟩ := hcomp k hk'
         have hτv' : vs[k].layout D = some τ_v := hτv
         rw [hτr] at hτv'
         cases hτv'
-        have hkf : k < (T_d.ctor n).fields.length := by omega
-        have hsub := operandSubst_eq_substDecl (τs := τs) hαs.symm hτs.symm
-          (hsupp _ (List.getElem_mem hkf)).1 (hsupp _ (List.getElem_mem hkf)).2
-        refine ⟨τ_l, hτl, ?_⟩
-        rw [hsub]
-        have hft : (T_d.fieldTypes n (αs.map some) τs)[k]'(by omega) =
-            (T_d.ctor n).fields[k].substDecl T_d (αs.map some) τs := by
-          simp [BC.TypeDecl.fieldTypes, Function.comp_def, BC.LftVar.ofOpt, map_some_flatMap_free]
-        rw [← hft]
-        exact .trans hc₁ hc₂
+        exact ⟨τ_l, hτl, .trans hc₁ hc₂⟩
       obtain ⟨φ, hφ, hvi''⟩ := VInv.merge hvi' (hl.trans hvs.symm) (hφl.trans hvs.symm) hfr hnd
         (.inr ⟨T, n, τs, rfl, rfl⟩)
         ⟨T_d, hdecl, hτs.symm, hn, αs.map some, by simp [hαs],

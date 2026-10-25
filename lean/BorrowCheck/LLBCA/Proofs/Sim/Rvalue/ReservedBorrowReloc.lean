@@ -63,7 +63,7 @@ private theorem Value.loanId_stable {v : Value} {ℓ : LoanId}
 All old links are transported by actual nested reads; the held RB supplies
 exactly the new fresh pair. -/
 theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
+    {Γ : LftCtx} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hlook : Ω.lookup i = some root) (hcut : MutRead root P current)

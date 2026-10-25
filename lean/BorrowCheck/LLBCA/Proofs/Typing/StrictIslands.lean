@@ -10,25 +10,25 @@ mutual
 /-- Technical strictification support: local subtype cannot rewrite CRL's
     retained body. Record its original permissive WF where strict-mode
     traversal stops at that retained current. -/
-def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
+def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
-  | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
+  | .adt _ _ _ _ _ vs _ => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
   -- the conditions (*) of a function pointer do not depend on its visible type
   | .fnPtr f τs _ _ => ∃ τ' τ'_0, (Value.fnPtr f τs τ' τ'_0).WellFormed D Δ Γ ∅ false
   | _ => True
 
-def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
+def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
   | [] => True
   | v :: vs => v.StrictIslands D Δ Γ ∧ Values.StrictIslands D Δ Γ vs
 end
 
-theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} (h : Values.StrictIslands D Δ Γ vs) (i : Nat) (hi : i < vs.length) :
     vs[i].StrictIslands D Δ Γ := by
   induction vs generalizing i with
@@ -38,7 +38,7 @@ theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} (h : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ) :
     Values.StrictIslands D Δ Γ vs := by
   induction vs with
@@ -46,7 +46,7 @@ theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
-theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v : Value} (hw : v.WellFormed D Δ Γ Α false) :
     v.StrictIslands D Δ Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
@@ -87,12 +87,12 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           have hs := Values.getElem_sizeOf_lt vs i hi
           exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hw.2.1 i hi) rfl
 
-theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ Γ Α Λ v v') :
+theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ (.ext Γ) Α Λ v v') :
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun _ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -105,7 +105,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case fnPtr => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
   case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow =>
     intros
@@ -137,7 +137,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst_vars
     assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro _ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
     subst source
     have hchain : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ := by
       intro i
@@ -147,20 +147,20 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hh := hchain (f :: ts).length (by omega)
     rwa [hlast] at hh
   case tuple =>
-    intro Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro _ Α Λ source target vs vs' hv hv' hlen hs ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case adt =>
-    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
+    intro _ Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case shrLoanRight =>
-    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro _ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
     exact ih h
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow

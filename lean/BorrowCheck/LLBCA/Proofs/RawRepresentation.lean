@@ -53,10 +53,10 @@ private theorem repr_futures {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
 private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))}
-    {ts : List BC.Value} {vs : List Value}
-    (hd : D.HasTypeDecl T Td)
-    (hw : (Value.adt T n cons αs? ts vs).WeakWellFormed D Δ) :
-    BC.Compat D (Value.adt T n cons αs? ts vs).toBC
+    {ts : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T Td)
+    (hw : (Value.adt T n cons αs? ts vs ηs).WeakWellFormed D Δ) :
+    BC.Compat D (Value.adt T n cons αs? ts vs ηs).toBC
       (.adt T (αs?.getD (List.replicate Td.lifetimes.length none)) ts) := by
   obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hf⟩, hvs, hargs⟩ := hw
   obtain rfl := hd.unique hd'
@@ -73,12 +73,17 @@ private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Option.getD_none] at hf ⊢
       obtain ⟨hlen, hf⟩ := hf _ rfl
       simp only [Value.toBC]
+      have hlenE := hlen.trans (fieldTypes_length_eq Td n _
+        (List.replicate Td.lifetimes.length none) _ (Td.existsArgs n none) ts ts)
       refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
         (by rw [coeLft_eq_map]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl ?_ ?_
-      · simpa only [List.length_map] using hlen
+      · simpa only [List.length_map] using hlenE
       · intro i hi
         simp only [List.length_map] at hi
-        simpa only [List.getElem_map, CompatType] using hf i hi (by omega)
+        have hiη : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts
+            (List.map some ηs)).length := by omega
+        simpa only [List.getElem_map, CompatType] using
+          (hf i hi hiη).trans (fieldTypes_compat_lfts hD hd ht.symm hargs i hiη (by omega))
 
 private theorem repr_literal_compat {D : BC.DeclCtx} {lit : BC.Literal.Val}
     {transparent transparent' : Bool} :
@@ -318,7 +323,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact ⟨⟨hc.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
         .shrBorrow rfl rfl hc⟩
-  | @adt v w T n cons cons' αs? αs'? ts ts' vs ws
+  | @adt v w T n cons cons' αs? αs'? ts ts' vs ws ηs
       hv hshape hshape' harities hboth hlen hargs hr hw' =>
       subst v; subst w
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.1
@@ -362,30 +367,33 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
         have hs := hheader.toShape
         simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
-      have hw' : (Value.adt T n cons' αs'? ts' ws).WeakWellFormed D Δ := by
+      have hw' : (Value.adt T n cons' αs'? ts' ws ηs).WeakWellFormed D Δ := by
         refine ⟨⟨Td, hd, hshape', hα', hlen.symm.trans ht, hn, ?_⟩, hnew, hargsWf'⟩
         dsimp only
         intro fields he
         subst fields
         obtain ⟨hlenf, hf⟩ := hf _ rfl
         have hlenf' :
-            (Td.fieldTypes n (αs?.getD (List.replicate Td.lifetimes.length none)) ts).length =
-            (Td.fieldTypes n (αs'?.getD (List.replicate Td.lifetimes.length none)) ts').length := by
+            (Td.fieldTypes n (αs?.getD (List.replicate Td.lifetimes.length none)) ts
+              (ηs.map some)).length =
+            (Td.fieldTypes n (αs'?.getD (List.replicate Td.lifetimes.length none)) ts'
+              (ηs.map some)).length := by
           simp [BC.TypeDecl.fieldTypes]
         have hlenv := hr.forall₂.length_eq
         refine ⟨by omega, ?_⟩
         intro i hi hif
         have hiv : i < vs.length := by omega
         have hif' : i < (Td.fieldTypes n
-            (αs?.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
+            (αs?.getD (List.replicate Td.lifetimes.length none)) ts (ηs.map some)).length := by
+          omega
         have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes
           (fun t h => (hargsWf t h).closed) (fun t h => (hargsWf' t h).closed) i hif' hif
         have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
         simp only [List.get_eq_getElem, List.getElem_map] at hchild
         exact hchild.symm.trans ((hf i hiv hif').trans hfield)
-      have hw : (Value.adt T n cons αs? ts vs).WeakWellFormed D Δ :=
+      have hw : (Value.adt T n cons αs? ts vs ηs).WeakWellFormed D Δ :=
         ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
-      exact ⟨hw', (repr_adt_fold hd hw).trans (hheader.trans (repr_adt_fold hd hw').symm)⟩
+      exact ⟨hw', (repr_adt_fold hD hd hw).trans (hheader.trans (repr_adt_fold hD hd hw').symm)⟩
   | @fnPtr v w f τs τ_fn τ'_fn τ_fn_0 hv hfn hw' =>
       subst v; subst w
       obtain ⟨hτs, hτ, f_d, hf, ⟨n, κs, hc⟩, hlτ, hc₀, hw₀⟩ := hw

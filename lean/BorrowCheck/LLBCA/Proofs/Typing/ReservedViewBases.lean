@@ -7,27 +7,38 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
 
 namespace BorrowCheck.LLBCA
 
+/-- A pending reserved borrow with a live initial lifetime is not seen as a live
+    mutable borrow. In `shared-exists(ρ^?)` the reserved-borrow view is anchored at
+    `ρ^?` (SharedSubtype-ReservedBorrow-Exists), which must then not be dead. -/
 theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
+    (hm : m.IsShared) (hρ : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
     (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)
     (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
+    (h : SharedSubtypeVT D Δ Γ m (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (.mutBorrow (some γ) promise current)) : False := by
   cases h with
-  | resBorrow he hα hβ hm hf hs =>
+  | resBorrow he hα hβ hmem hf hs =>
       cases he
-      exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+      exact ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hs hγ).leDead hα).not_live hv.1
+  | resBorrowExists he hmρ hα hβ hmem hf hs =>
+      cases he
+      exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hs hγ).leDead hα)
+  | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
+  | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he
-  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
+  | mutLoan he | mutLoanExists he | virtualMutLoan he | virtualMutLoanExists he
+  | cyclicMutLoan he | fakeMutLoan he | fakeMutLoanExists he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
+  | cyclicResBorrowExists he
   | activatedResBorrow he | activatedResBorrowSkip he | resBorrowRight he
-  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
+  | resLoan he | resLoanExists he | cyclicResLoan he | cyclicResLoanExists he
+  | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
-  | adt he | cons he | symbolicElim he | symbolicSubtype he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | mutLoanRightExists he
+  | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 

@@ -89,7 +89,7 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst he; subst hP; subst hout
       simp only [Value.WeakWellFormed] at hv ⊢
       exact hv.set (ih (hv.get hg) hn (hr.after_child (by simp [Value.childAt, hg])) hc)
-  | @fieldAdt v new out vi vi' T tag cons αs ts vs i P Q he hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs ts vs ηs i P Q he hg hP hout hw ih =>
       subst he; subst hP; subst hout
       obtain ⟨hheader, hvs, htype⟩ := hv
       have hchild := hvs.get hg
@@ -136,11 +136,12 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           · rw [he]
             exact hout
 
-theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
+  have hD := hs.1.declsWf
   have hv := hs.1.read hp.read_at_output
   have hbot : (Value.bot none τ).WeakWellFormed D Δ := hc.wf_fwd hs.1.declsWf hv.toBCWF
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
@@ -255,7 +256,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hs.1.crlCrbCompat hl₀ hb₀
   · exact Env.ClosedCycles.move_operand hs.2 hp hw
 
-theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     ∀ {Q ℓ α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ α₀ τ₀ α τ) →
@@ -386,7 +387,7 @@ private theorem read_added_noId {Ω : Env} {v u : Value} {π : Path} {ℓ : Loan
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp hr⟩
 
 private theorem Env.WeakWellFormed.cons_ownerFree
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
     (hloan : ∀ {P w}, Read v' P w → w.loanId = none)
@@ -433,7 +434,7 @@ private theorem Env.WeakWellFormed.cons_ownerFree
     exact hs.crlCrbCompat hl₀ hb₀
 
 theorem Env.WeakWellFormed.cons_copied
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
     (hcopied : OperandSafety.Copied v') :
@@ -441,7 +442,7 @@ theorem Env.WeakWellFormed.cons_copied
   hs.cons_ownerFree hw' (fun h => (hcopied.read h).loanId)
     (fun h => (hcopied.read h).mutBorrowId)
 
-theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
@@ -451,7 +452,7 @@ theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   exact hs.cons_ownerFree (hc.weak_preserves_value hs.declsWf hw).1
     (fun h => (howners h).1) (fun h => (howners h).2)
 
-theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
@@ -459,7 +460,7 @@ theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by
   exact hs.cons_copied hv (OperandSafety.copied_shrBorrow _ _ _ _ _)
 
-theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {vs : List Value} {agg : Value}
     (hs : (Env.consAnonList vs.reverse Ω).WeakWellFormed D Δ Γ)
     (hw : agg.WeakWellFormed D Δ) (hloan : agg.loanId = none)
@@ -521,7 +522,7 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact hs.crlCrbCompat hl₀ hb₀
 
 theorem Env.WeakWellFormed.recontextualize {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
+    {Γ Γ' : LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hΔ : TyVarCtx.WellFormed D Δ Γ') : Ω.WeakWellFormed D Δ Γ' := by
   exact ⟨hs.declsWf, hΔ, hs.bindingsWf, hs.loanUnique, hs.borrowUnique,
     hs.mlToMb, hs.mbToMl, hs.cmlToCmb, hs.cmbToCml, hs.rlRbCompat, hs.crlCrbCompat⟩

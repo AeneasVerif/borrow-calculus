@@ -62,7 +62,7 @@ theorem declared_type_scope {D : BC.DeclCtx} {fd : BC.FunDecl} (hwf : fd.WellFor
   · exact hlocals τ hlocal
   · exact (hsig fd.output (List.mem_append_right _ (List.mem_singleton_self _))).2
 
-theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {fd : BC.FunDecl} {σ : BC.Subst} {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ) (hwf : fd.WellFormed D)
     (hlen : τs.length = fd.typeVars.length)

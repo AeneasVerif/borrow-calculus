@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Initial-view changes preserve each runtime constructor and all of its
     metadata except the initial shared type. Physical children remain related. -/
-theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : InitialViews D Δ Γ v w) :
     match v with
     | .var x c => ∃ d, w = .var x d ∧ InitialViews D Δ Γ c d
@@ -27,8 +27,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .shrBorrow ℓ α₀ τ₀ α τ =>
         ∃ σ₀, w = .shrBorrow ℓ α₀ σ₀ α τ ∧
           BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
-    | .adt T n cons αs τs cs =>
-        ∃ ds, w = .adt T n cons αs τs ds ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs τs cs ηs =>
+        ∃ ds, w = .adt T n cons αs τs ds ηs ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some c) τ =>
         ∃ d, w = .bot (some d) τ ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
@@ -65,7 +65,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨_, rfl, InitialViews.refl _⟩
       | ifThenElse s b c τ_i_0 τ =>
           exact ⟨_, rfl, InitialViews.refl _⟩
-      | tuple cs | adt T n cons αs τs cs =>
+      | tuple cs | adt T n cons αs τs cs _ =>
           exact ⟨_, rfl, InitialViewsList.refl _⟩
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
       | deadMutBorrow | deadShrBorrow => rfl
@@ -74,7 +74,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | none => rfl
           | some c => exact ⟨_, rfl, InitialViews.refl _⟩
 
-theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : InitialViews D Δ Γ v w) :
     match w with
     | .var x d => ∃ c, v = .var x c ∧ InitialViews D Δ Γ c d
@@ -89,8 +89,8 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .shrLoan vis ℓ α d => ∃ c, v = .shrLoan vis ℓ α c ∧ InitialViews D Δ Γ c d
     | .shrBorrow ℓ a₀ p α t =>
         ∃ p₀, v = .shrBorrow ℓ a₀ p₀ α t ∧ BC.SharedSubtype D Δ.toBC Γ p p₀
-    | .adt T n cons αs ts ds =>
-        ∃ cs, v = .adt T n cons αs ts cs ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs ts ds ηs =>
+        ∃ cs, v = .adt T n cons αs ts cs ηs ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some d) t => ∃ c, v = .bot (some c) t ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
         ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ InitialViews D Δ Γ c d
@@ -122,7 +122,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
           exact ⟨_, rfl, InitialViews.refl c⟩
       | ifThenElse s b c τ_i_0 τ =>
           exact ⟨_, rfl, InitialViews.refl c⟩
-      | tuple cs | adt T n cons αs ts cs => exact ⟨_, rfl, InitialViewsList.refl cs⟩
+      | tuple cs | adt T n cons αs ts cs _ => exact ⟨_, rfl, InitialViewsList.refl cs⟩
       | shrBorrow ℓ a₀ p α t => exact ⟨_, rfl, .refl rfl⟩
       | deadMutBorrow | deadShrBorrow => rfl
       | bot c t =>
@@ -130,7 +130,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
           | none => rfl
           | some c => exact ⟨_, rfl, InitialViews.refl c⟩
 
-theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs ws : List Value} {i : Nat} {v : Value}
     (h : InitialViewsList D Δ Γ vs ws) (hv : vs[i]? = some v) :
     ∃ w, ws[i]? = some w ∧ InitialViews D Δ Γ v w := by
@@ -148,7 +148,7 @@ theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- Transport a finite place derivation through initial-view changes, including
     shared and cyclic jumps, without any acyclicity or uniqueness assumption. -/
 theorem Env.InitialViews.placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)
@@ -246,7 +246,7 @@ theorem Env.InitialViews.placeEval
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
 
-theorem InitialViewsList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs ws : List Value} {i : Nat} {w : Value}
     (h : InitialViewsList D Δ Γ vs ws) (hw : ws[i]? = some w) :
     ∃ v, vs[i]? = some v ∧ InitialViews D Δ Γ v w := by
@@ -264,7 +264,7 @@ theorem InitialViewsList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- Transport a place derivation of the refined environment back to the
     original one, with the same runtime path. -/
 theorem Env.InitialViews.placeEval_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)
@@ -364,6 +364,106 @@ theorem Env.InitialViews.placeEval_back
       obtain ⟨c, hget', hc⟩ := hcs.lookup_back hget
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he⟩
+
+/-- Initial-only preparation does not change the hidden lifetimes. -/
+theorem InitialViews.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
+  cases v with
+  | resBorrow | cyclicResBorrow | lit | fnPtr | deadMutBorrow | mutLoan | cyclicMutLoan
+  | deadShrBorrow =>
+      rw [h.invert]
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      obtain ⟨σ₀, rfl, _⟩ := h.invert
+      simp only [Value.hiddenOf]
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | activatedResLoan α p τ β f c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | activatedResBorrow α p β f c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | var x c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | box c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | virtualMutLoan α₀ α c τ_f τs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | fakeMutLoan α c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | shrLoan vis ℓ α c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | ifThenElse s b c τ_i_0 τ =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenOf]
+      exact hr.hiddenOf_eq
+  | bot c τ =>
+      cases c with
+      | none => rw [h.invert]
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          simp only [Value.hiddenOf]
+          exact hr.hiddenOf_eq
+  | tuple vs =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      have hmap : ds.map Value.hiddenOf = vs.map Value.hiddenOf := by
+        apply List.ext_getElem (by simp [hlen])
+        intro i h1 h2
+        have hsize := List.sizeOf_lt_of_mem
+          (List.getElem_mem (show i < vs.length by simpa using h2))
+        simp only [List.getElem_map]
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenOf_eq
+      simp only [Value.hiddenOf]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenOf) ∅ =
+          (l.map Value.hiddenOf).foldl (fun acc s => acc ∪ s) ∅ from
+          fun l => by rw [List.foldl_map], hmap, List.foldl_map]
+  | adt T n cons αs τs vs ηs =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      have hmap : ds.map Value.hiddenOf = vs.map Value.hiddenOf := by
+        apply List.ext_getElem (by simp [hlen])
+        intro i h1 h2
+        have hsize := List.sizeOf_lt_of_mem
+          (List.getElem_mem (show i < vs.length by simpa using h2))
+        simp only [List.getElem_map]
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenOf_eq
+      simp only [Value.hiddenOf]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenOf) ∅ =
+          (l.map Value.hiddenOf).foldl (fun acc s => acc ∪ s) ∅ from
+          fun l => by rw [List.foldl_map], hmap, List.foldl_map]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
 
 end BorrowCheck.LLBCA
 

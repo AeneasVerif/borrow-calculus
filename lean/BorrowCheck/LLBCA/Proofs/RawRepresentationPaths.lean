@@ -63,8 +63,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     | .cyclicResBorrow ℓ _ β₀ β f₀ f p _ =>
         ∃ Α'_c f' p' ts', w = .cyclicResBorrow ℓ Α'_c β₀ β f₀ f' p' ts' ∧
           BC.Compat D p p' ∧ BC.Compat D f f' ∧ ∀ t ∈ ts', BC.Compat D p' t
-    | .adt T n _ _ ts vs =>
-        ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
+    | .adt T n _ _ ts vs ηs =>
+        ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ηs ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
     | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -151,8 +151,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     | .cyclicResBorrow ℓ _ β₀ β f₀ f' p' _ =>
         ∃ Α_c f p ts, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts ∧
           BC.Compat D p p' ∧ BC.Compat D f f'
-    | .adt T n _ _ ts' ws =>
-        ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
+    | .adt T n _ _ ts' ws ηs =>
+        ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ηs ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
     | .fnPtr f τs τ'_fn τ_fn_0 =>

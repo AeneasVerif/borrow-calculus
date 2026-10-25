@@ -59,7 +59,7 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
     exact List.mem_append_right _ hvar
 
 theorem write_subtype_var_frozen_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)

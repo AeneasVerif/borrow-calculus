@@ -6,14 +6,15 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.FutureSequence
 namespace BorrowCheck.LLBCA
 
 theorem Env.WeakWellFormed.virtual_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {α₀ α : Lifetime} {β : Option Lifetime} {v vf : Value}
     {tf : BC.Value} {ts : List BC.Value} {Α : BC.LftSet}
-    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hs : Ω.WeakWellFormed D Δ Γ₀)
     (hr : EnvRead Ω π (.virtualMutLoan α₀ α v tf ts))
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet v (tf :: ts) vf)
     (hw : EnvWrite Ω π (.fakeMutLoan β vf) Ω') :
-    Ω'.WeakWellFormed D Δ Γ := by
+    Ω'.WeakWellFormed D Δ Γ₀ := by
+  have hD := hs.declsWf
   obtain ⟨Ωprep, hparent⟩ :=
     hr.write_exists (new := .virtualMutLoan α₀ α vf tf ts)
   have hinner : Write (.virtualMutLoan α₀ α v tf ts) [.loan] vf

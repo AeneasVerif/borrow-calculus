@@ -485,12 +485,13 @@ theorem evalOp_instantiateWithSymbols_layout
         have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.toL
           (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
-      have hf' : T_d.fieldTypes n ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ)) =
-          τf.map (BC.Value.subst σ) := by
+      have hf' : T_d.fieldTypes n ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ))
+          (T_d.existsArgs n none) = τf.map (BC.Value.subst σ) := by
         have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs.map some)
-          hD hd (Nat.le_of_eq hty)
+          (γs := T_d.existsArgs n none) hD hd (Nat.le_of_eq hty)
         simp only [List.map_map, Function.comp_def, Option.map_some, hf] at he
-        simpa only [List.map_map, Function.comp_def, BC.Subst.applyLft] using he.symm
+        simpa only [List.map_map, Function.comp_def, BC.Subst.applyLft, BC.TypeDecl.existsArgs,
+          List.map_replicate, Option.map_none] using he.symm
       have heval : BC.EvalOp D Δ Γ Ω_a
           (instantiateOperandWithSymbols ν σ (.cons T n αs τargs ops))
           (.cons T n (τargs.map (BC.Value.subst σ)) (List.ofFn ts))

@@ -7,17 +7,16 @@ public import BorrowCheck.LLBCA.Proofs.Lifetime
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
 open scoped Classical
 
 /-- A renaming or collapse identifies only semantically equivalent lifetimes.
     The live component records the no-revival consequence used by transport. -/
-class LftSubstCompat (σ : Lifetime → Lifetime) (Γ : LftCtx) : Prop where
+class LftSubstCompat (σ : Lifetime → Lifetime) (Γ : BC.LftCtx) : Prop where
   live : ∀ γ δ : Lifetime, σ γ = σ δ → BC.LftLive Γ δ → BC.LftLive Γ γ
   lftLe : ∀ γ δ : Lifetime, σ γ = σ δ → BC.LftLe Γ (some γ) (some δ)
 
 theorem LftSubstCompat.liveValid_substLifetimes
-    {σ : Lifetime → Lifetime} {Γ : LftCtx} (hc : LftSubstCompat σ Γ) :
+    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} (hc : LftSubstCompat σ Γ) :
     ∀ α β : Lifetime, α ∈ σ '' Γ.live →
       ⟨α, β⟩ ∈ BC.LftConstraint.substLifetimes σ '' Γ.constraints →
       β ∈ σ '' Γ.live := by
@@ -31,7 +30,7 @@ theorem LftSubstCompat.liveValid_substLifetimes
 
 /-- Compatibility survives cascading kill: equivalent lifetimes have the same
     predecessor relation to the killed lifetime. -/
-instance LftSubstCompat.kill {σ : Lifetime → Lifetime} {Γ : LftCtx}
+instance LftSubstCompat.kill {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     [hc : LftSubstCompat σ Γ] (α : Option Lifetime) :
     LftSubstCompat σ (Γ.kill α) where
   live := by
@@ -57,7 +56,7 @@ noncomputable def BC.LftCtx.substSet (σ : Lifetime → Lifetime) (S : Finset Li
 /-- Compatibility makes every preimage of an imaged live endpoint live.
     Under this condition the tight image equals the unconditional ordinary image. -/
 noncomputable def BC.LftCtx.substLifetimesTight
-    (σ : Lifetime → Lifetime) (Γ : LftCtx) [hc : LftSubstCompat σ Γ] : LftCtx :=
+    (σ : Lifetime → Lifetime) (Γ : BC.LftCtx) [hc : LftSubstCompat σ Γ] : BC.LftCtx :=
   { live := BC.LftCtx.substSet σ Γ.live
     frozen := Γ.frozen.image σ ∩ BC.LftCtx.substSet σ Γ.live
     constraints := Γ.constraints.image (BC.LftConstraint.substLifetimes σ)
@@ -72,20 +71,20 @@ noncomputable def BC.LftCtx.substLifetimesTight
         fun γ hγ => hc.live γ c.longer hγ hlong⟩⟩ }
 
 theorem BC.LftLive.substLifetimesTight {σ : Lifetime → Lifetime}
-    {Γ : LftCtx} {α : Lifetime} (hc : LftSubstCompat σ Γ)
+    {Γ : BC.LftCtx} {α : Lifetime} (hc : LftSubstCompat σ Γ)
     (h : BC.LftLive Γ α) :
     BC.LftLive (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)) (σ α) :=
   (BC.LftCtx.mem_substSet _ _ _).mpr
     ⟨⟨α, h, rfl⟩, fun _ hγ => hc.live _ _ hγ h⟩
 
 theorem BC.LftLive.substLifetimesTight_inv {σ : Lifetime → Lifetime}
-    {Γ : LftCtx} [hc : LftSubstCompat σ Γ] {α : Lifetime}
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ] {α : Lifetime}
     (h : BC.LftLive (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)) (σ α)) :
     BC.LftLive Γ α :=
   ((BC.LftCtx.mem_substSet _ _ _).mp h).2 α rfl
 
 theorem BC.LftLe.substLifetimesTight (σ : Lifetime → Lifetime)
-    {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ)
       (α.map σ) (β.map σ) := by
@@ -101,7 +100,7 @@ theorem BC.LftLe.substLifetimesTight (σ : Lifetime → Lifetime)
       | empty => exact .empty
 
 theorem BC.LftDead.substLifetimesTight (σ : Lifetime → Lifetime)
-    {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     {α : Option Lifetime} (h : BC.LftDead Γ α) :
     BC.LftDead (BC.LftCtx.substLifetimesTight σ Γ) (α.map σ) := by
   cases h with
@@ -110,7 +109,7 @@ theorem BC.LftDead.substLifetimesTight (σ : Lifetime → Lifetime)
   | empty => exact .empty
 
 theorem BC.LftComp.substLifetimesTight (σ : Lifetime → Lifetime)
-    {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     {p : BC.Variance} {α β : Option Lifetime} (h : BC.LftComp Γ p α β) :
     BC.LftComp (BC.LftCtx.substLifetimesTight σ Γ) p
       (α.map σ) (β.map σ) := by
@@ -124,7 +123,7 @@ theorem BC.LftComp.substLifetimesTight (σ : Lifetime → Lifetime)
 /-- A derivation from a live image lifetime can be lifted back to a live source
     endpoint. This also provides the reflection needed for cascading kill. -/
 private theorem BC.LftLe.substLifetimesTight_live_inv
-    {σ : Lifetime → Lifetime} {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     {a b : Option Lifetime}
     (h : BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ) a b) :
     ∀ γ, a = some (σ γ) → BC.LftLive Γ γ →
@@ -153,7 +152,7 @@ private theorem BC.LftLe.substLifetimesTight_live_inv
       exact (hdead.not_live (BC.LftLive.substLifetimesTight hc hlive)).elim
 
 theorem BC.LftLe.substLifetimesTight_inv
-    {σ : Lifetime → Lifetime} {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     {α β : Lifetime}
     (h : BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ) (some (σ α)) (some (σ β))) :
     BC.LftLe Γ (some α) (some β) := by
@@ -163,7 +162,7 @@ theorem BC.LftLe.substLifetimesTight_inv
   · exact .deadLe (.mem hlive)
 
 theorem BC.LftCtx.substLifetimesTight_eq {σ : Lifetime → Lifetime}
-    {Γ : LftCtx} (h : LftSubstCompat σ Γ) (hfrozenLive : Γ.frozen ⊆ Γ.live) :
+    {Γ : BC.LftCtx} (h : LftSubstCompat σ Γ) (hfrozenLive : Γ.frozen ⊆ Γ.live) :
     BC.LftCtx.substLifetimesTight σ Γ (hc := h) =
       BC.LftCtx.substLifetimes σ Γ := by
   apply BorrowCheck.BC.LftCtx.ext
@@ -181,7 +180,7 @@ theorem BC.LftCtx.substLifetimesTight_eq {σ : Lifetime → Lifetime}
   · rfl
 
 theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
-    (Γ : LftCtx) [hc : LftSubstCompat σ Γ] (α : Option Lifetime) :
+    (Γ : BC.LftCtx) [hc : LftSubstCompat σ Γ] (α : Option Lifetime) :
     BC.LftCtx.substLifetimesTight σ (Γ.kill α) =
       (BC.LftCtx.substLifetimesTight σ Γ).kill (α.map σ) := by
   match α with
@@ -249,7 +248,7 @@ theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
           · exact Or.inl (BC.LftLe.substLifetimesTight σ hshort)
           · exact Or.inr (BC.LftLe.substLifetimesTight σ hlong)
 
-theorem LftSubstCompat.mem_frozen {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.mem_frozen {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hc : LftSubstCompat σ Γ) (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozenLive : Γ.frozen ⊆ Γ.live)
     {α : Lifetime} (hα : α ∈ Γ.frozen) :
@@ -261,7 +260,7 @@ theorem LftSubstCompat.mem_frozen {σ : Lifetime → Lifetime} {Γ : LftCtx}
     fun γ hγ => hc.live γ α (by rw [hγ, hfixes α hα]) (hfrozenLive hα)⟩
 
 theorem BC.LftCtx.mem_frozen_of_substLifetimesTight {σ : Lifetime → Lifetime}
-    {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ]
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α) {α : Lifetime}
     (h : α ∈ (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)).frozen) :
     α ∈ Γ.frozen := by
@@ -270,12 +269,12 @@ theorem BC.LftCtx.mem_frozen_of_substLifetimesTight {σ : Lifetime → Lifetime}
   rw [← hσβ, hfixes β hβ]
   exact hβ
 
-theorem LftSubstCompat.of_injective {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.of_injective {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hinjective : Function.Injective σ) : LftSubstCompat σ Γ where
   live := fun _ _ hσ hδ => hinjective hσ ▸ hδ
   lftLe := fun _ _ hσ => .refl (by rw [hinjective hσ])
 
-theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     {α β : Lifetime}
     (hσ : σ α = β) (heq : BC.LftEq Γ (some α) (some β))
     (hfix : ∀ α' ≠ α, σ α' = α') : LftSubstCompat σ Γ := by

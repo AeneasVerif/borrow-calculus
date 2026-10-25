@@ -203,7 +203,7 @@ private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
   | some a => exact (hd.not_live hv).elim
 
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {Γ : LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
@@ -240,7 +240,7 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hdisj.1 hp
 
 private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {Γ : LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
@@ -395,7 +395,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.CyclicPairsSameFrame.shapeWrite {Ω Ω' : E
 
 /-- Enlarging stored cyclic sets only rewrites stored sets: the environment
     stays `HiddenEq` and the cyclic pairs stay in the same frame. -/
-theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem enlargeCyclicSets_hiddenEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') :
     HiddenEq Ω Ω' ∧ (Ω.CyclicPairsSameFrame → Ω'.CyclicPairsSameFrame) := by
   refine EnlargeCyclicSets.lift
@@ -430,7 +430,7 @@ theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
 roots retain their closed cycles. This does not assert framing for metadata
 ending, subtype, or view refinement. -/
 theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf' : Env.WellFormed D Δ Γ Ω' true)
     (hpairs : Ω.CyclicPairsSameFrame)
@@ -546,7 +546,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.1.outFrames, h.2 hpairs⟩
 
 theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (hpairs : Ω.CyclicPairsSameFrame)
     (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
@@ -569,13 +569,17 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Erased caller lifetimes stay valid in the lifetime-ending context: the
     outer frames are frozen up to hidden-loan lifetimes and frozen lifetimes
     are never ended. -/
-theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
+theorem ending_outer_erasedValid {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
+    (h : Env.OuterFramesFrozen Γ Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.killSet Alpha) := by
   intro b hb
-  exact Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
-    (Γ' := Γ.killSet Alpha) (fun _ ha => hgroup.frozen_live ha) (h b hb)
+  refine Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOrHidden)
+    (Γ' := (Γ.killSet Alpha).toLftCtx) (fun a ha => ?_) (h b hb)
+  rcases Finset.mem_union.mp ha with ha | ha
+  · exact hgroup.frozen_live ha
+  · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)
 
 private theorem batch_values_eq (Γ : BC.LftCtx) (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i]).endHardShrBorrows Γ = vs[i]) :
@@ -654,17 +658,17 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | box v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
-      | adt T n cons αs τs vs =>
+      | adt T n cons αs τs vs ηs =>
           have hfields₀ : Values.AllValidLifetimes Γ
               (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by
             cases αs with
-            | none => exact h
-            | some => exact h.2.2
+            | none => exact h.1
+            | some => exact h.2.2.1
           have hfields : Values.AllValidLifetimes Γ
               (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
             simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
               List.map_map, Function.comp_def] using hfields₀
-          apply congrArg (Value.adt T n cons αs τs)
+          apply congrArg (fun vs => Value.adt T n cons αs τs vs ηs)
           apply batch_values_eq
           intro i hi
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)

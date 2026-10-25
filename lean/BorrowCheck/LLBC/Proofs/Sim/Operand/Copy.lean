@@ -17,7 +17,7 @@ private theorem copy_list_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨w' :: ws', .cons hc hcs, .cons ht hts⟩
 
 /-- Copy preserves arbitrary supplied target layouts, including the SB view adjustment. -/
-theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (hΔc : Δ.TypesClosed) (h : Copy D Δ Γ v v') :
     D.WellFormed → ∀ {w : LLBC.Value},
       v.WeakWellFormed D Δ → ToLLBC D Δ v w →
@@ -123,9 +123,9 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih hD hw.2.1 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
+    {Γ : BC.LftCtx} {Γc : LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
+    (hc : Copy D Δ Γc v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   exact Copy.toLLBC hinv.1.tyVarsWf.typesClosed hc hinv.1.declsWf (hinv.1.read hr) he
 

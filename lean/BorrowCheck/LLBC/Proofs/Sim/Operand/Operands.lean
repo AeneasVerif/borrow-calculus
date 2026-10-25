@@ -18,7 +18,7 @@ def Value.operandNodes : Value → Nat
   | .bot (some v) _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
-  | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
+  | .tuple vs | .adt _ _ _ _ _ vs _ => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
 termination_by v => sizeOf v
 
@@ -43,7 +43,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.operandNodes] at h
   | deadShrBorrow α τ₀ τ => simp [Value.operandNodes] at h
   | box v => simp [Value.operandNodes] at h
-  | adt T tag cons αs τs vs => simp [Value.operandNodes] at h
+  | adt T tag cons αs τs vs ηs => simp [Value.operandNodes] at h
   | bot ov τ =>
       cases ov with
       | none => exact ⟨τ, rfl⟩
@@ -125,7 +125,7 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg
       simp only [Value.operandNodes]
       omega
-  | @fieldAdt v new out vi vi' T tag cons αs τs vs i P Q hv hg hP hout hw ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs τs vs ηs i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child hg) hn
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg
@@ -301,7 +301,7 @@ theorem target_write_same {v out new : LLBC.Value} {P : LLBC.PathElems}
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
       rw [← he, List.set_getElem_self]
 
-theorem place_related {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem place_related {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (hp : Place Γ Ω_r p k v π) (hEnv : EnvToLLBC D Δ Ω_r Ω_l) :
     ∃ π_l w, Ω_r.pathToLLBC π = some π_l ∧ LLBC.Place Ω_l p k.toLLBC w π_l ∧
@@ -366,7 +366,7 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
   ∃ w Ω'_l, LLBC.EvalOp D Ω_l op_l w Ω'_l ∧
     ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
 
-theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
@@ -381,7 +381,7 @@ theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · simp [BC.Operand.subst]
   · simpa only [Capa.toLLBC] using hp_l
 
-theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (ht : OperandPreservation.LayoutTree D Δ v)
@@ -423,7 +423,7 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simp [BC.Operand.subst]
     · simpa only [Capa.toLLBC] using hp_l
 
-theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
@@ -437,7 +437,7 @@ theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact OperandSafety.moveable hm h.runtime hEnv hp.read_at_output hr_l hπ hrel
     (h.mutable.place hp).wrapper
 
-theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
@@ -619,7 +619,7 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Transfer the actual operand trace with its weak state threaded separately
     from the unchanged layout/runtime certificate. -/
-theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r)
     (hΔc : Δ.TypesClosed) :
     ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → LLBC.SimInv D Δ Γ Ω_r →
@@ -679,9 +679,12 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hstack := hevol.2.1
       have hfieldEq :
           T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
+            (τs.map (BC.Value.subst Δ.layoutSubst)) (T_d.existsArgs n none) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
-        rw [← fieldTypes_operand_subst h.declsWf hd (by omega), heq]
+        have hx : (T_d.existsArgs n none).map (Option.map Δ.layoutSubst.lft) =
+            T_d.existsArgs n none := by
+          simp [BC.TypeDecl.existsArgs]
+        rw [← hx, ← fieldTypes_operand_subst h.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
       have hfieldlen : ws.length = (τf.map (BC.Value.subst Δ.layoutSubst)).length := by
         simpa only [List.length_map] using hwslen
@@ -712,7 +715,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · rw [ToLLBC.cases_iff]
         exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
 
-theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
@@ -766,9 +769,12 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
       have hfieldEq :
           T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
-            (τs.map (BC.Value.subst Δ.layoutSubst)) =
+            (τs.map (BC.Value.subst Δ.layoutSubst)) (T_d.existsArgs n none) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
-        rw [← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
+        have hx : (T_d.existsArgs n none).map (Option.map Δ.layoutSubst.lft) =
+            T_d.existsArgs n none := by
+          simp [BC.TypeDecl.existsArgs]
+        rw [← hx, ← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
       have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
       have hfieldlen : ws.length = (τf.map (BC.Value.subst Δ.layoutSubst)).length := by
         simpa only [List.length_map] using hwslen
@@ -803,7 +809,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 end OperandSimulation
 
 /-- Every source operand transfers from any initially related target environment. -/
-theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
@@ -815,7 +821,7 @@ theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Transfer the indexed source operand premises used by tuples, constructors,
     and calls; no additional source operand-list judgement is assumed. -/
-theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {ops : List BC.Operand}
     {vs : List Value} {Ωs : List Env}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)

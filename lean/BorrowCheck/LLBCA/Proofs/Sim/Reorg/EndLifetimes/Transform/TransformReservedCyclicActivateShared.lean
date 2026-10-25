@@ -52,7 +52,7 @@ private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β�
 
 /-- A write leaves the descent index along its own path unchanged: every node above
     the written subtree is rebuilt with the same head. -/
-private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
+private theorem Value.alphaAt_write_self {Γ : LftCtx} {Α : BC.LftSet}
     {w new out : Value} {P : PathElems} (hwrite : Write w P new out) :
     Value.alphaAt Γ Α out P = Value.alphaAt Γ Α w P := by
   induction hwrite generalizing Α with
@@ -76,7 +76,7 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
       have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
       simp only [Value.alphaAt, hlookup, hset]
       exact ih
-  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs i _ _
+  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs ηs i _ _
       hv hlookup hP hout _ ih =>
       subst hv; subst hP; subst hout
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
@@ -86,7 +86,7 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
 
 section Nested
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
   {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
@@ -179,9 +179,9 @@ theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
-    (hforget : Forgettable D Δ Γ ∅ true current)
+    (hforget : Forgettable₀ D Δ (.ext Γ) ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ)
-    {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
+    {Γv : LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
@@ -195,7 +195,7 @@ theorem Env.activateCyclic_wellFormed
       else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) := by
     apply Value.SharedTransform.activate_resBorrow hD hwBorrow
     · obtain ⟨hα, hβ, hαβ, hres, hseqRB, hc, hpin, hwp, hwf, hwts⟩ := hwBorrow
-      have hseq : subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀)
+      have hseq : subtypeSequence D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some β₀)
           (Value.alphaAt Γ ∅ current P))
           p_b ts_b := hseqRB
       have hwNew := hwCut.read_at hcut.readback
@@ -206,9 +206,9 @@ theorem Env.activateCyclic_wellFormed
           refine ⟨.resBorrow rfl hc (BC.Value.WellFormed.latestFuture hwp hwts) hwf,
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
-          · exact .refl (by simp only [Value.toBC])
-    · intro Γ' b t f' hΓ hge hm hc
-      exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
+          · exact HasType.of_subtype (.refl (by simp only [Value.toBC]))
+    · intro Γ' m b t f' hmI hΓ hge hm hc
+      exact .cyclicResBorrow rfl rfl hge hm hc (BC.ExtSubtype.refl_ext _)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
@@ -228,10 +228,17 @@ theorem Env.activateCyclic_wellFormed
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
     apply Value.SharedTransform.activate_resLoan hD hwLoan hnRoot hrootImage hdead
-    intro Γ' b t hΓ hle hm
+    intro Γ' m b t hmI hΓ hle hm
+    have hbase : SharedSubtypeVT D Δ Γ' m
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) (.mutLoan b t) := by
+      rcases hle with hle | ⟨ρ, hρ, hle⟩
+      · exact .activationCyclicResLoan hle hm
+      · unfold Value.activationCyclicResLoan
+        exact (SharedSubtypeVT.cyclicResLoanExists rfl hρ hle hm
+          (BC.ExtSubtype.refl_ext _)).reservedFutureView
     cases res with
-    | false => exact .activationCyclicResLoan hle hm
-    | true => exact .activatedResLoanSkip rfl (.activationCyclicResLoan hle hm)
+    | false => exact hbase
+    | true => exact .activatedResLoanSkip rfl hbase
   have hreserved :=
     Env.activateCyclic_reservedPairs hloan hborrow hcut hto hwrite hwf hcurrent hfuture
   have hcutOrigin {Q w} {a : ReturnObservation} (hr : Read cut Q w) (ha : a.At w) :

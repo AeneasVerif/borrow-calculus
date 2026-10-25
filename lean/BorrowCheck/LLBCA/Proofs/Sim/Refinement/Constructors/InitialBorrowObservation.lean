@@ -19,28 +19,64 @@ private theorem resBorrow_observer_inj {α : Option BC.LftVar} {p f q g : BC.Val
   injection h with h₁ h₂ h₃ h₄
   exact ⟨h₂.symm, (BC.LftVar.some_free_eq_monadLift.mp h₃).symm, h₄.symm⟩
 
+/-- A mutable loan seen through extended subtyping in a live shared mode as a reserved
+    borrow with a live observer has a dead lifetime. -/
+theorem extSubtype_mutLoan_resBorrow_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
+    {α : Option Lifetime} {c promise future : BC.Value} {r : Option BC.LftVar}
+    {observer : Lifetime} (hl : BC.LftLive Γ observer)
+    (h : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan α c)
+      (.resBorrow r promise (some (.free observer)) future)) :
+    BC.LftDead Γ α := by
+  by_contra hd
+  have hb := extAccessBlocked_transport hm true h (by
+    simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
+    exact fun hdead => (hd hdead).elim)
+  exact hb.not_live hl
+
+/-- A reserved loan seen through extended subtyping in a live shared mode as a
+    reserved borrow with a live observer has a dead future lifetime. -/
+theorem extSubtype_resLoan_resBorrow_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
+    {α β : Option Lifetime} {p c f promise future : BC.Value} {r : Option BC.LftVar}
+    {observer : Lifetime} (hl : BC.LftLive Γ observer)
+    (h : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.resLoan α p c β f)
+      (.resBorrow r promise (some (.free observer)) future)) :
+    BC.LftDead Γ β := by
+  by_contra hd
+  have hb := extAccessBlocked_transport hm false h (by
+    simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift, Bool.false_eq_true, if_false,
+      true_and]
+    exact fun hdead => (hd hdead).elim)
+  exact hb.not_live hl
+
 /-- A reserved view can be observed as a mutable-borrow view when this actual
-    value already supports a live mutable-borrow observation. -/
+    value already supports a live mutable-borrow observation in the same live
+    shared mode. -/
 theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet}
+    {allow : Bool}
     {v : Value} {α : Option BC.LftVar} {β γ : Lifetime}
     {p f oldPromise oldCurrent : BC.Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed) (hm : ExtModeLive Γ m) (hw : v.WellFormed D Δ Γ Α allow)
     (hv : v.AllValidLifetimes Γ)
-    (hold : SharedSubtypeVT D Δ Γ v (.mutBorrow (some γ) oldPromise oldCurrent))
+    (hold : SharedSubtypeVT D Δ Γ m v (.mutBorrow (some γ) oldPromise oldCurrent))
     (hlold : (BC.Value.mutBorrow (some γ) oldPromise oldCurrent).AllValidLifetimes Γ)
     (hlnew : (BC.Value.resBorrow α p (some β) f).AllValidLifetimes Γ)
-    (hnew : SharedSubtypeVT D Δ Γ v (.resBorrow α p (some β) f)) :
-    SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
+    (hnew : SharedSubtypeVT D Δ Γ m v (.resBorrow α p (some β) f)) :
+    SharedSubtypeVT D Δ Γ m v (.mutBorrow (some β) f p) := by
   obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlnew.unfoldStep.1.closed
   have hβl : BC.LftLive Γ β := BC.LftLiveOptV_free.mp hlnew.unfoldStep.2.1
-  have hwhole := hnew
   cases hnew with
   | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
       cases ht
-  | resBorrow he ha hb hm hf hs =>
+  | resBorrow he ha hb hmem hf hs =>
       subst v
-      exact (hold.pendingBorrow_not_live_mutBorrow hv
+      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv
+        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)).elim
+  | resBorrowExists he hρ ha hb hmem hc hs =>
+      subst v
+      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv
         (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)).elim
   | resBorrowRight he hs =>
       obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
@@ -53,41 +89,54 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       have hold' := hold.activatedResBorrow_constructor hlold trivial (hold.wellFormedWF hD hw)
       exact .activatedResBorrowSkip rfl
-        (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold' hlold hlnew hs)
+        (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hw.2.1 hv.2.2.1 hold' hlold
+          hlnew hs)
   | activatedResLoanSkip he hs =>
       subst v
       have hold' := hold.activatedResLoan_constructor hlold trivial (hold.wellFormedWF hD hw)
       exact .activatedResLoanSkip rfl
-        (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.2.1 hv.2.2.1 hold' hlold hlnew hs)
+        (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hw.2.2.1 hv.2.2.1 hold' hlold
+          hlnew hs)
   | virtualMutLoanSkip he hs
   | fakeMutLoanSkip he hs | botEnter he hs | shrLoanLeft he hs =>
       subst v
-      have hold' := hold.constructor_child rfl hw hv hlold trivial
+      have hold' := hold.constructor_child hm rfl hw hv hlold trivial
       have hc := hw.read_at (Value.preparationChild_read rfl)
       have hl := hv.read (Value.preparationChild_read rfl)
-      exact (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hc hl hold' hlold hlnew hs).preparation_parent rfl
-  | cyclicMutLoan he hm hs =>
+      exact (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hc hl hold' hlold hlnew
+        hs).preparation_parent rfl
+  | cyclicMutLoan he hmem hs =>
       subst v
-      have hbaseOld := hold.cml_constructor_base rfl hw hD hlold trivial
-      have hbaseNew := hwhole.cml_constructor_base rfl hw hD hlnew trivial
-      have hbase := hbaseNew.resBorrow_to_mutBorrow hD hw.2.2.2.1
-        (BC.Value.ClosedIn.toLCv hw.2.2.2.1.closed) hβl hbaseOld
-        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)
-      exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-        (.mutLoanDeadLeft rfl rfl (by decide) .empty hbase)
-  | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+      -- TODO(exadt-w3): the retained futures of a cyclic mutable loan are related to the
+      -- two observations by extended subtyping in the mode `m`
+      -- (`cml_constructor_base`), while SharedSubtype-CyclicMutableLoan through
+      -- ExtSubtype-MutableLoan-Dead-Left needs the future below the mutable-borrow view in
+      -- `strict(m)`; needs the extended counterpart of `SharedSubtype.resBorrow_to_mutBorrow`
+      -- (`InitialBorrowView`) and a mode-lowering argument.
+      sorry
+  | mutLoan he hle hmem hs | virtualMutLoan he hle hmem hs | cyclicResLoan he hle hmem hs =>
       subst v
-      exact (((hs.mutLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.1).elim
-  | resLoan he hge hle hc hi hm hs =>
+      exact (((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle).not_live hv.1).elim
+  | mutLoanExists he hρ hle hmem hs | virtualMutLoanExists he hρ hle hmem hs
+  | cyclicResLoanExists he hρ hle hmem hs =>
       subst v
-      exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
+      exact (hm.2 _ hρ ((extSubtype_mutLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
+  | resLoan he hge hle hc hi hmem hs =>
+      subst v
+      exact (((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle).not_live hv.2.2.1).elim
+  | resLoanExists he hρ hge hle hc hi hmem hs =>
+      subst v
+      exact (hm.2 _ hρ ((extSubtype_resLoan_resBorrow_dead hm hβl hs).leDead hle)).elim
   | lit he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
-  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
-  | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
+  | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
+  | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht
+  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | fakeMutLoanExists he ht
+  | shrLoan he ht | cyclicResBorrow he ht | cyclicResBorrowExists he ht
+  | activatedResLoan he ht | box he ht | tuple he ht
+  | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
   | fnPtr he ht => cases ht
-  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+  | mutLoanRightExists ht => cases ht
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -97,23 +146,23 @@ decreasing_by
     omega
 
 theorem SharedSubtypeVT.activatedBorrow_reserved_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Α : BC.LftSet}
+    {allow : Bool}
     {α β : Option Lifetime} {reservation : Option BC.LftVar} {observer : Lifetime}
     {p f promise future : BC.Value} {child : Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hm : ExtModeLive Γ m)
     (hw : (Value.activatedResBorrow α p β f child).WellFormed D Δ Γ Α allow)
     (hv : (Value.activatedResBorrow α p β f child).AllValidLifetimes Γ)
     (hβ : BC.LftLiveNonempty Γ β)
     (ht : (BC.Value.resBorrow reservation promise (some observer) future).AllValidLifetimes Γ)
-    (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f child)
+    (h : SharedSubtypeVT D Δ Γ m (.activatedResBorrow α p β f child)
       (.resBorrow reservation promise (some observer) future)) :
-    SharedSubtypeVT D Δ Γ child (.mutBorrow (some observer) future promise) := by
+    SharedSubtypeVT D Δ Γ m child (.mutBorrow (some observer) future promise) := by
   cases β with
   | none => cases hβ
   | some β =>
-      have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
-        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
-          (hw.2.2.toSharedRec)
+      have hold : SharedSubtypeVT D Δ Γ m child (.mutBorrow (some β) f p) :=
+        SharedSubtypeVT.trans_hasType hm.1 hD hw.2.1 (hw.2.1.shared_toBC hm.1 hD) hw.2.2
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep
           ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
@@ -125,23 +174,29 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
           exact hc
       | activatedResBorrowSkip he hc =>
           cases he
-          exact SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold hlold ht hc
+          exact SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hw.2.1 hv.2.2.1 hold hlold
+            ht hc
       | resBorrowRight he hc =>
           obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
-          exact hc.activatedResBorrow_constructor (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨ht.unfoldStep.2.1, ht.unfoldStep.2.2.2, ht.unfoldStep.2.2.1⟩)
+          exact hc.activatedResBorrow_constructor (BC.Value.AllValidLifetimes.ofUnfoldStep
+            ⟨ht.unfoldStep.2.1, ht.unfoldStep.2.2.2, ht.unfoldStep.2.2.1⟩)
             trivial (hc.wellFormedWF hD hw)
       | lit he htarget => cases htarget
-      | var he htarget | mutBorrow he htarget | cyclicMutBorrow he htarget
-      | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
-      | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
+      | var he htarget | mutBorrow he htarget | mutBorrowExists he htarget
+      | cyclicMutBorrow he htarget | cyclicMutBorrowExists he htarget
+      | deadMutBorrow he htarget | deadMutBorrowExists he htarget | shrBorrow he htarget
+      | deadShrBorrow he htarget | fakeMutLoan he htarget | fakeMutLoanExists he htarget
+      | shrLoan he htarget | cyclicResBorrow he htarget | cyclicResBorrowExists he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
-      | botBot he htarget | adt he htarget | cons he htarget => cases htarget
+      | botBot he htarget | adt he htarget | adtView he htarget | cons he htarget => cases htarget
       | fnPtr he htarget => cases he
-      | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
-      | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
+      | resBorrow he | resBorrowExists he | resLoan he | resLoanExists he | cyclicResLoan he
+      | cyclicResLoanExists he | cyclicMutLoan he | mutLoan he | mutLoanExists he
+      | virtualMutLoan he | virtualMutLoanExists he | activatedResLoanSkip he
       | virtualMutLoanSkip he
       | fakeMutLoanSkip he | botEnter he | shrLoanLeft he => cases he
-      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he => cases he
+      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
+      | mutLoanRightExists he => cases he
 
 end BorrowCheck.LLBCA
 

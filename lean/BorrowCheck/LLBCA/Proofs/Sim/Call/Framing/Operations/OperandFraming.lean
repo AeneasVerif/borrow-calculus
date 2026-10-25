@@ -18,7 +18,7 @@ theorem outFrames_consAnonList (held : List Value) (Ω : Env) :
   | cons v vs ih => exact ih
 
 theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames = Ω.outFrames := by
@@ -32,7 +32,7 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cons hop => cases hop
 
 theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
@@ -59,7 +59,7 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     move_operand_var_frozen hvars he⟩
 
 theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (he : EvalOp D Δ Γ Ω (.lit lv) v Ω') :
@@ -77,7 +77,7 @@ theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | move hop | copy hop | tuple hop | cons hop => cases hop
 
 theorem opLit_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
     (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
@@ -96,7 +96,7 @@ theorem opLit_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     by simpa only [outFrames_consAnonList] using hout, hv⟩
 
 theorem opLiteralValue_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
     (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
@@ -137,7 +137,7 @@ theorem stack_pack_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {vals : List Value}
 /-- The original-provenance COPY chooser transported through one namespace.
 The exact copy itself still inherits `Value.sharedCopy`'s existing admission. -/
 theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -172,7 +172,7 @@ theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Framed primitive choices in a fixed injective namespace. MOVE and literals
 are independently proved; COPY explicitly inherits the existing exact-copy gap. -/
 theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {ν : SymbolId → SymbolId} (saved : Env)
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {ν : SymbolId → SymbolId} (saved : Env)
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
@@ -183,13 +183,15 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
-      opMove_sim_held_framed_of_namespace hinj hinv hP.2 hacc hm hw
+      opMove_sim_held_framed_of_namespace hinj hinv hP.2
+        (hinv.envAccess_of_toBC (Or.inl rfl) hacc) hm hw
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
     exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
   · intro held Ω p τ τ' π hinv hP hacc hc
     obtain ⟨v, he, hi, ht, hv⟩ :=
-      opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hP.2 hacc hc
+      opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hP.2
+        (hinv.envAccess_of_toBC (Or.inr rfl) hacc) hc
     exact ⟨Ω, v, he, hi, rfl, ht, hP.1, hv⟩
   · intro held Ω lv hinv hP
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
@@ -211,13 +213,13 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 
 theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hbc : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+    (hbc : BC.EvalOp D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (operandWithSymbols ν op) τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
@@ -241,7 +243,7 @@ theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 recursion. Its additional predicate records the literal complete caller tail,
 not merely a marker shape, and original opaque-payload provenance. -/
 theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} (saved : Env)
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} (saved : Env)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀) :
@@ -251,6 +253,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
     have haccν : BC.EnvAccess Γ (Ω.toBCWithSymbols id) p .mut τ π := by
+      apply hinv.envAccess_of_toBC (Or.inl rfl)
       simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc
     have hwν : BC.EnvWrite (Ω.toBCWithSymbols id) π (.bot τ) Ω_r' := by
       simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hw
@@ -262,8 +265,12 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Env.substSymbols_id, BC.Value.substSymbols_id] at hb ht
     exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
   · intro held Ω p τ τ' π hinv hP hacc hc
+    have hacc' : BC.EnvAccess Γ Ω.toBC p .immut τ π := by
+      have h := hinv.envAccess_of_toBC (ν := id) (Or.inr rfl)
+        (by simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc)
+      simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using h
     obtain ⟨v, he, hi, ht, hv⟩ :=
-      opCopy_sim_held_framed hf hcs hty hinv hP.2 hacc hc
+      opCopy_sim_held_framed hf hcs hty hinv hP.2 hacc' hc
     exact ⟨Ω, v, he, hi, rfl, ht, hP.1, hv⟩
   · intro held Ω lv hinv hP
     obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
@@ -289,12 +296,12 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
 
 theorem operand_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hbc : BC.EvalOp D Δ.toBC Γ Ω.toBC op τ Ω_r')
+    (hbc : BC.EvalOp D Δ.toBC Γ.toBC Ω.toBC op τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :

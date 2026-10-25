@@ -33,7 +33,7 @@ private theorem pointer_loans_nonempty {v : Value}
         · simp [Value.loans]
         · simp [Value.loans]
 
-theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {fd : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hs : LLBC.SimInv D Δ Γ
       (Env.consAnonList ((List.range fd.inputs.length).map values).reverse Ω))
@@ -63,7 +63,7 @@ theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
   have hctx : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
-  have hΓ : Γ.Le Γ.freeze :=
+  have hΓ : Γ.toLftCtx.Le Γ.freeze.toLftCtx :=
     ⟨fun _ h => h, fun _ h => Finset.mem_union_right _ h, fun _ _ h => hctx.lftLe h⟩
   have hsrc : source.WeakWellFormed D Δ Γ.freeze := hs.1.mono hΓ
   have hsrcValues : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WeakWellFormed D Δ := by

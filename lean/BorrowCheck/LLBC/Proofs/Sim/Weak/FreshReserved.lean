@@ -41,6 +41,7 @@ theorem Env.freshReserved_weak
     (hp : p.WellFormed D Δ.toBC) (hf : f.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω') :
     (Env.consAnon (.resBorrow true ℓ α α p [] β γ f f) Ω').WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   let loan : Value := .resLoan true ℓ α (some α) p v true β β f []
   let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr

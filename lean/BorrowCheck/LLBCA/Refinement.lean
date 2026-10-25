@@ -7,15 +7,13 @@ public import BorrowCheck.LLBCA.CyclicRefinement
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
-
 /-- Reflexive-transitive closure of environment subtyping and compatible annotation changes. -/
 @[rules "LLBCα environment refinement", "Refine",
   typst "jrefine" [true, true, true, false, false]]
 inductive RawRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Env → Env → Prop where
   | subtype : ∀ {Ω Ω' : Env},
-      EnvSubtype D Δ Γ Ω Ω' →
+      EnvSubtype D Δ (.ext Γ) Ω Ω' →
       RawRefine D Δ Γ Ω Ω'
   | eqModComp : ∀ {Ω Ω' : Env},
       EnvEqModComp D Ω Ω' →

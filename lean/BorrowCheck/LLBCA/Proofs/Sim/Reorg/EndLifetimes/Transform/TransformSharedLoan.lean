@@ -29,16 +29,16 @@ private theorem Read.shrLoan_root_or_inner
       | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
-  intro Γ' τ hΓΓ' hview
+      SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α source) τ →
+      SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α target) τ := by
+  intro Γ' m τ hm hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
@@ -69,63 +69,50 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
                 simp only [Value.toBC]
                 lcv_close))
         hsourceCompat
-  cases hview with
-  | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+  generalize hsrc : Value.shrLoan vis ℓ α source = w at hview
+  induction hview with
+  | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf
-        (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
-  | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+  | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl
-        (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
-  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | var hv hτ hcontains => cases hv
-  | shrLoan hv hτ hinner =>
-      injection hv
-      subst_vars
-      exact .shrLoan rfl rfl (h.sharedView hΓΓ' hinner)
-  | shrLoanLeft hv hinner =>
-      injection hv
-      subst_vars
-      exact .shrLoanLeft rfl (h.sharedView hΓΓ' hinner)
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
   | bot hτ hcompat =>
+      subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
-  | mutLoanRight hτ hinner =>
-      exact .mutLoanRight hτ
-        (h.shrLoan_sharedView hD vis ℓ α
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanRight hτ hinner =>
-      exact .shrLoanRight hτ
-        (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hinner)
-  | lit hv hτ => cases hv
-  | tuple hv hτ hlen hcomponents => cases hv
-  | mutBorrow hv hτ hle hp hinner => cases hv
-  | deadMutBorrow hv hτ hle hp hc => cases hv
-  | shrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrow hv hτ hle hshared => cases hv
-  | adt hv hτ hshared => cases hv
-  | cons hv hτ hshared hlen hfields => cases hv
-  | mutLoan hv hle hmem hshared => cases hv
-  | virtualMutLoan hv hle hmem hshared => cases hv
-  | fakeMutLoan hv hτ hle hinner => cases hv
-  | virtualMutLoanSkip hv hinner => cases hv
-  | fakeMutLoanSkip hv hinner => cases hv
-  | box hv hτ hinner => cases hv
-  | botBot hv hτ hc => cases hv
-  | cyclicMutBorrow hv hτ hle hp hc => cases hv
-  | cyclicMutLoan hv hmem hshared => cases hv
-  | botEnter hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-termination_by Γ' τ _ _ => sizeOf τ
+  | mutLoanRight hτ hinner ih =>
+      exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+  | shrLoanRight hτ hinner ih =>
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+  | mutLoanRightExists hτ hmρ hinner hsub ih =>
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | shrLoan hv hτ hinner =>
+      subst hv
+      injection hsrc
+      subst_vars
+      exact .shrLoan rfl rfl (h.sharedView hm hΓΓ' hinner)
+  | shrLoanLeft hv hinner =>
+      subst hv
+      injection hsrc
+      subst_vars
+      exact .shrLoanLeft rfl (h.sharedView hm hΓΓ' hinner)
+  | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv
+  | deadShrBorrow hv | mutLoan hv | mutLoanExists hv | virtualMutLoan hv
+  | virtualMutLoanExists hv | cyclicMutLoan hv | fakeMutLoan hv | fakeMutLoanExists hv
+  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv | resBorrowExists hv
+  | cyclicResBorrow hv | cyclicResBorrowExists hv | activatedResBorrow hv
+  | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv | cyclicResLoan hv
+  | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
+  | fnPtr hv | botBot hv | botEnter hv | adt hv | adtView hv | cons hv | symbolicElim hv
+  | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      subst hv
+      cases hsrc
+
 
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
@@ -187,7 +174,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         subst out
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
           fun hwf => ⟨⟨Α, htargetWf⟩,
-            fun hview => h.shrLoan_sharedView hD vis ℓ α
+            fun hm hview => h.shrLoan_sharedView hD vis ℓ α hm
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>
         injection hv
@@ -258,7 +245,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
-        .refl rfl, h.sharedView (BC.Ctx.Le.refl Γ),
+        .refl rfl, fun hm => h.sharedView hm (BC.Ctx.Le.refl Γ),
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

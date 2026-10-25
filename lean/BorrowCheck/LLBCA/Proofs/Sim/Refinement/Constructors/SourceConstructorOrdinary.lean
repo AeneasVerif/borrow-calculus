@@ -68,15 +68,31 @@ theorem ConstructorRefines.subtypeRec
         (fun i hi => (h i hi (by omega)).subtypeRec hD
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, γs, hlen, h⟩ := h
       have hadt := Value.WellFormed.adt_iff.mp hw
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
       simp only [map_toFree?_map_ofOpt] at hlen h
       obtain ⟨⟨Td, hd, ha, _⟩, _, _⟩ := id hadt
       obtain rfl := hT.unique hd
+      rename_i U n υs ηs _ _ _
+      by_cases hex : T_d.ctorExists n = []
+      case neg =>
+        -- TODO(exadt-w3): a constructor view instantiating existential lifetimes `γ⃗`
+        -- folds back into the ADT only by extended subtyping (ExtSubtype-Cons-Adt binds
+        -- `γ⃗`); plain Subtype-Cons-Adt requires `T_d.ctorExists n = []`.
+        sorry
+      have hγ : T_d.fieldTypes n as υs γs = T_d.fieldTypes n as υs [] := by
+        rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_of_ctorExists_nil hex]
+      have hlen' : (T_d.fieldTypes n as υs []).length = ηs.length := hγ ▸ hlen
+      have h' : ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n as υs []).length),
+          ConstructorRefines D (T_d.fieldTypes n as υs [])[i] ηs[i] := by
+        intro i hi hi'
+        have hγi : i < (T_d.fieldTypes n as υs γs).length := by rw [hγ]; exact hi'
+        rw [← List.getElem_of_eq hγ hγi]
+        exact h i hi hγi
       exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
-        (fun _ _ => .refl rfl) hc rfl hlen.symm
-        (fun i hi => (h i hi (by omega)).subtypeRec hD
+        (fun _ _ => .refl rfl) hc hex rfl hlen'.symm
+        (fun i hi => (h' i hi (by omega)).subtypeRec hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h

@@ -82,10 +82,11 @@ inductive SnapErasure (D : DeclCtx) (Γ : LftCtx) : LftSet → Value → Value �
       {αs : List (Option Lifetime)} {τs υs : List Value},
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       αs.length = T_d.lifetimes.length →
-      (hlen : (T_d.fieldTypes 0 αs τs).length = υs.length) →
-      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-        SnapErasure D Γ F (T_d.fieldTypes 0 αs τs)[k] υs[k]) →
+      (hlen : (T_d.fieldTypes 0 αs τs []).length = υs.length) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+        SnapErasure D Γ F (T_d.fieldTypes 0 αs τs [])[k] υs[k]) →
       SnapErasure D Γ F (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs υs)
   | cons : ∀ {F : LftSet} {T : String} {n : Nat} {τs υs υs' : List Value}
       (hlen : υs.length = υs'.length),
@@ -139,12 +140,12 @@ theorem sound (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   | box _ ih =>
       intro hw
       exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw))
-  | unfold hd hone hlenα hlen _ ih =>
+  | unfold hd hone hex hlenα hlen _ ih =>
       intro hw
       obtain ⟨⟨T_d', hd', -, -⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd'
-      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
-      exact .adtStruct rfl rfl hd hlenα hone rfl (fun _ _ => .refl rfl) rfl hlen
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) (γs := []) hD hd hw
+      exact .adtStruct rfl rfl hd hlenα hone hex rfl (fun _ _ => .refl rfl) rfl hlen
         (fun k hk => ih k hk (hfw k hk))
   | cons hlen _ ih =>
       intro hw
@@ -195,13 +196,13 @@ theorem le (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   | box _ ih =>
       intro hw
       exact fun Γ' G => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw) Γ' G)
-  | unfold hd hone hlenα hlen _ ih =>
+  | unfold hd hone hex hlenα hlen _ ih =>
       intro hw
       obtain ⟨⟨T_d', hd', -, -⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd'
-      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) (γs := []) hD hd hw
       exact fun Γ' G => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
-        (by omega) rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ' G)
+        (by omega) hex rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ' G)
   | cons hlen _ ih =>
       intro hw
       have hws := (Value.WellFormed.cons_iff.mp hw).2.2
@@ -252,13 +253,13 @@ theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   | box _ ih =>
       intro hw
       exact fun Γ' => .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw) Γ')
-  | unfold hd hone hlenα hlen _ ih =>
+  | unfold hd hone hex hlenα hlen _ ih =>
       intro hw
       obtain ⟨⟨T_d', hd', -, -⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd'
-      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) (γs := []) hD hd hw
       exact fun Γ' => .consAdt rfl rfl hd hlenα rfl (fun _ _ => .refl rfl)
-        (by omega) rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ')
+        (by omega) hex rfl hlen.symm (fun k hk => ih k (by omega) (hfw k (by omega)) Γ')
   | cons hlen _ ih =>
       intro hw
       have hws := (Value.WellFormed.cons_iff.mp hw).2.2
@@ -299,7 +300,7 @@ theorem toShape {Γ : LftCtx} {F : LftSet} {x x' : Value} (h : SnapErasure D Γ 
 private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hτ : Values.ClosedIn [] τs) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].ClosedIn [] := by
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs []).length), (T_d.fieldTypes n αs τs [])[k].ClosedIn [] := by
   intro k hk
   have hk' : k < (T_d.ctor n).fields.length := by
     simpa [TypeDecl.fieldTypes] using hk
@@ -310,7 +311,7 @@ private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} 
     | some C => simpa using List.mem_of_getElem? hn
   have hfield := (hD.1 T T_d hd).2.1 (T_d.ctor n) hmem k hk'
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  exact Value.LC_substDecl _ [] (αs.map LftVar.ofOpt) τs hfield.closed
+  exact Value.LC_substDecl _ [] _ τs hfield.closed
     (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) hτ
 
 /-- An erasure keeps a value locally closed. -/
@@ -332,7 +333,7 @@ theorem lc (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   | resLoan _ _ ihc ihf =>
       exact fun hx => ⟨hx.1, hx.2.1, ihc hx.2.2.1, hx.2.2.2.1, ihf hx.2.2.2.2⟩
   | box _ ih => exact ih
-  | unfold hd _ _ hlen _ ih =>
+  | unfold hd _ _ _ hlen _ ih =>
       intro hx
       refine ⟨hx.2, ?_⟩
       rw [Values.LC_iff]
@@ -368,7 +369,7 @@ theorem lcv (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   | resLoan _ _ ihc ihf =>
       exact fun hx => ⟨hx.1, hx.2.1, ihc hx.2.2.1, hx.2.2.2.1, ihf hx.2.2.2.2⟩
   | box _ ih => exact ih
-  | unfold hd _ _ hlen _ ih =>
+  | unfold hd _ _ _ hlen _ ih =>
       intro hx
       simp only [Value.LCv]
       rw [Values.LCv_iff]
@@ -502,8 +503,8 @@ theorem mono {Γ : LftCtx} {F₁ : LftSet} {x y : Value} (h : SnapErasure D Γ F
   | resLoan _ _ ihc ihf =>
       exact fun hF => .resLoan (ihc (filterLe_subsumed (.refl rfl) hF)) (ihf hF)
   | box _ ih => exact fun hF => .box (ih hF)
-  | unfold hd hone hlenα hlen _ ih =>
-      exact fun hF => .unfold hd hone hlenα hlen (fun k hk => ih k hk hF)
+  | unfold hd hone hex hlenα hlen _ ih =>
+      exact fun hF => .unfold hd hone hex hlenα hlen (fun k hk => ih k hk hF)
   | cons hlen _ ih => exact fun hF => .cons hlen (fun k hk => ih k hk hF)
   | ifThenElse _ _ ih₀ ih₁ => exact fun hF => .ifThenElse (ih₀ hF) (ih₁ hF)
 
@@ -660,18 +661,18 @@ theorem inv_cons {Γ : LftCtx} {F : LftSet} {T : String} {n : Nat} {τs υs : Li
 theorem inv_adt {Γ : LftCtx} {F : LftSet} {T : String} {αs : List (Option Lifetime)}
     {τs : List Value} {y : Value} (h : SnapErasure D Γ F (.adt T (αs.map LftVar.ofOpt) τs) y) :
     y = .adt T (αs.map LftVar.ofOpt) τs ∨
-      ∃ T_d υs, D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1 ∧
+      ∃ T_d υs, D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [] ∧
         αs.length = T_d.lifetimes.length ∧ y = .cons T 0 τs υs ∧
-        ∃ hlen : (T_d.fieldTypes 0 αs τs).length = υs.length,
-          ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-            SnapErasure D Γ F (T_d.fieldTypes 0 αs τs)[k] υs[k] := by
+        ∃ hlen : (T_d.fieldTypes 0 αs τs []).length = υs.length,
+          ∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+            SnapErasure D Γ F (T_d.fieldTypes 0 αs τs [])[k] υs[k] := by
   generalize hx : Value.adt T (αs.map LftVar.ofOpt) τs = x at h
   cases h with
   | refl => subst hx; exact Or.inl rfl
-  | unfold hd hone hlenα hlen h =>
+  | unfold hd hone hex hlenα hlen h =>
     injection hx
     subst_free
-    exact Or.inr ⟨_, _, hd, hone, hlenα, rfl, hlen, h⟩
+    exact Or.inr ⟨_, _, hd, hone, hex, hlenα, rfl, hlen, h⟩
   | _ => simp only [reduceCtorEq] at hx
 
 /-- Two successive erasures compose into one erasure at the union index. -/
@@ -716,12 +717,12 @@ theorem trans {Γ : LftCtx} {F : LftSet} {x y : Value} (h₁ : SnapErasure D Γ 
       cases h₂ with
       | refl => exact .box (ih .refl)
       | box h₂ => exact .box (ih h₂)
-  | unfold hd hone hlenα hlen _ ih =>
+  | unfold hd hone hex hlenα hlen _ ih =>
       intro G z h₂
       cases h₂ with
-      | refl => exact .unfold hd hone hlenα hlen fun k hk => ih k hk .refl
+      | refl => exact .unfold hd hone hex hlenα hlen fun k hk => ih k hk .refl
       | cons hlen₂ h₂ =>
-          exact .unfold hd hone hlenα (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
+          exact .unfold hd hone hex hlenα (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
   | cons hlen _ ih =>
       intro G z h₂
       cases h₂ with
@@ -811,19 +812,19 @@ theorem transfer (hD : D.WellFormed) {Γ₁ Γ₂ Γ' : LftCtx}
       intro hw F₂ hF
       obtain ⟨τ, hτ, hs⟩ := ih (Value.WellFormed.box_iff.mp hw) hF
       exact ⟨_, .box hτ, fun G => .box rfl rfl (hs G)⟩
-  | @unfold F T T_d αs τs υs hd hone hlenα hlen _ ih =>
+  | @unfold F T T_d αs τs υs hd hone hex hlenα hlen _ ih =>
       intro hw F₂ hF
       have hargs := (Value.WellFormed.adt_iff.mp hw).2.1
-      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hw
-      obtain ⟨ys, hys, hP⟩ := exists_list (n := (T_d.fieldTypes 0 αs τs).length)
-        (P := fun k y => ∀ hk : k < (T_d.fieldTypes 0 αs τs).length,
-          SnapErasure D Γ₂ F₂ (T_d.fieldTypes 0 αs τs)[k] y ∧
+      have hfw := TypeDecl.fieldTypes_wellFormed (n := 0) (γs := []) hD hd hw
+      obtain ⟨ys, hys, hP⟩ := exists_list (n := (T_d.fieldTypes 0 αs τs []).length)
+        (P := fun k y => ∀ hk : k < (T_d.fieldTypes 0 αs τs []).length,
+          SnapErasure D Γ₂ F₂ (T_d.fieldTypes 0 αs τs [])[k] y ∧
           ∀ G, Subtype D Δ Γ' G y (υs[k]'(by omega)))
         (fun k hk => by
           obtain ⟨y, hy, hs⟩ := ih k hk (hfw k hk) hF
           exact ⟨y, fun _ => ⟨hy, hs⟩⟩)
       exact ⟨.cons T 0 τs ys,
-        .unfold hd hone hlenα hys.symm (fun k hk => (hP k (by omega) hk).1),
+        .unfold hd hone hex hlenα hys.symm (fun k hk => (hP k (by omega) hk).1),
         fun G => .cons rfl rfl rfl (fun _ _ => .refl rfl) (by omega)
           (fun k hk => (hP k hk (by omega)).2 G)⟩
   | @cons F T n τs υs υs' hlen _ ih =>
@@ -994,19 +995,19 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
       exact ⟨.cons T n τs ys, .cons hys.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl hd hlenτ hn (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fStruct =>
-      intros; rename_i T T_d αs τs τf hv hd hlenα hlenτ hone hτf _ ih F G hc
+      intros; rename_i T T_d αs τs τf hv hd hlenα hlenτ hone hex hτf _ ih F G hc
       subst hv hτf
       obtain ⟨ys, hys, hP⟩ := SnapErasure.exists_list
-        (n := (T_d.fieldTypes 0 αs τs).length)
-        (P := fun k y => ∀ hk : k < (T_d.fieldTypes 0 αs τs).length,
-          SnapErasure D _ F (T_d.fieldTypes 0 αs τs)[k] y ∧ Forgettable D Δ _ G _ y)
+        (n := (T_d.fieldTypes 0 αs τs []).length)
+        (P := fun k y => ∀ hk : k < (T_d.fieldTypes 0 αs τs []).length,
+          SnapErasure D _ F (T_d.fieldTypes 0 αs τs [])[k] y ∧ Forgettable D Δ _ G _ y)
         (fun k hk => by
           obtain ⟨y, hy, hf⟩ := ih k hk F G hc
           exact ⟨y, fun _ => ⟨hy, hf⟩⟩)
-      have hlf : (T_d.fieldTypes 0 αs τs).length = (T_d.ctor 0).fields.length := by
+      have hlf : (T_d.fieldTypes 0 αs τs []).length = (T_d.ctor 0).fields.length := by
         simp [TypeDecl.fieldTypes]
       exact ⟨.cons T 0 τs ys,
-        .unfold hd hone hlenα.symm hys.symm (fun k hk => (hP k (by omega) hk).1),
+        .unfold hd hone hex hlenα.symm hys.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl hd hlenτ (by omega) (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fBot =>
       intros; rename_i hv F G _
@@ -1038,13 +1039,14 @@ declaration. The induction is therefore on the erasure, not on the type. -/
     instantiation, read positionally. -/
 theorem TypeDecl.fieldTypes_substDecl_getElem {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
-    {βs : List (Option Lifetime)} {υs : List Value}
+    {βs γs : List (Option Lifetime)} {υs : List Value}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d) (hυ : U_d.typeVars.length ≤ υs.length)
-    {k : Nat} (hk : k < (U_d.fieldTypes n βs υs).length) :
-    ((U_d.fieldTypes n βs υs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs =
+    {k : Nat} (hk : k < (U_d.fieldTypes n βs υs γs).length) :
+    ((U_d.fieldTypes n βs υs γs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs =
       (U_d.fieldTypes n (βs.map (fun b => b.bind (T_d.lftArg αs)))
-        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k]'(by
+        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))
+        (γs.map (fun b => b.bind (T_d.lftArg αs))))[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk) := by
   simp only [← TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs) (τs := τs) hD hd hυ,
     List.getElem_map]
@@ -1303,10 +1305,10 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           simp only [Value.substDecl]
           exact ⟨_, .box he, .box rfl rfl hs⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
-  | @unfold F₁ U U_d βt υt ws hd hone hlenα hlen h ih =>
+  | @unfold F₁ U U_d βt υt ws hd hone hex hlenα hlen h ih =>
       intro f hf hv F₂ hF G
       cases f with
-      | var a => exact SnapErasure.pullback_var_wf hargs (.unfold hd hone hlenα hlen h) hv hf hF G
+      | var a => exact SnapErasure.pullback_var_wf hargs (.unfold hd hone hex hlenα hlen h) hv hf hF G
       | adt U₀ cs₀ υs₀ =>
           have hvv := hv.variance
           cases hvv with
@@ -1320,30 +1322,33 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
               obtain rfl := hd.unique hd₀
               have hυ : U_d.typeVars.length ≤ υs₀.length := by omega
               have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-                  (U_d.fieldTypes 0 βs υs).length = (U_d.ctor 0).fields.length := by
+                  (U_d.fieldTypes 0 βs υs []).length = (U_d.ctor 0).fields.length := by
                 simp [TypeDecl.fieldTypes]
               obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list
-                (n := (U_d.fieldTypes 0 βs₀ υs₀).length)
-                (P := fun k e => ∀ hk : k < (U_d.fieldTypes 0 βs₀ υs₀).length,
+                (n := (U_d.fieldTypes 0 βs₀ υs₀ []).length)
+                (P := fun k e => ∀ hk : k < (U_d.fieldTypes 0 βs₀ υs₀ []).length,
                   SnapErasure D Γ F₂
-                    ((U_d.fieldTypes 0 βs₀ υs₀)[k].substDecl T_d (αs.map LftVar.ofOpt) τs) e ∧
+                    ((U_d.fieldTypes 0 βs₀ υs₀ [])[k].substDecl T_d (αs.map LftVar.ofOpt) τs) e ∧
                   Subtype D Δ Γ G e (ws[k]'(by rw [← hlen, hlf]; rw [hlf] at hk; exact hk)))
                 (fun k hk => by
                   obtain ⟨e, he, hs⟩ := ih k (by rw [hlf]; rw [hlf] at hk; exact hk)
                     (TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk)
-                    (WfDeclTy.fieldType hD hd hv hk) hF G
+                    (WfDeclTy.fieldType hD hd hv hex hk) hF G
                   exact ⟨e, fun _ => ⟨he, hs⟩⟩)
               have hwα := Value.WellFormed.adt_iff.mp hv.wf
               simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
               refine ⟨.cons U₀ 0 (υs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) es,
-                .unfold hd hone (by simp only [List.length_map]; exact hlenα₀.symm)
+                .unfold hd hone hex (by simp only [List.length_map]; exact hlenα₀.symm)
                   (by simp only [hes, hlf]) (fun k hk => ?_),
                 .cons rfl rfl (by simp) (fun j hj => ?_)
                   (by simp only [hes, hlf, ← hlen])
                   (fun k hk => (hP k (by omega) (by omega)).2)⟩
-              · have hk' : k < (U_d.fieldTypes 0 βs₀ υs₀).length := by
+              · have hk' : k < (U_d.fieldTypes 0 βs₀ υs₀ []).length := by
                   rw [hlf]; rw [hlf] at hk; exact hk
-                rw [← TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk']
+                have hgt := TypeDecl.fieldTypes_substDecl_getElem (γs := []) (T_d := T_d)
+                  (αs := αs) (τs := τs) hD hd hυ hk'
+                simp only [List.map_nil] at hgt
+                rw [← hgt]
                 exact (hP k (by omega) hk').1
               · simp only [List.length_map] at hj
                 simp only [List.getElem_map]
@@ -1516,11 +1521,11 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       | var he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
       | symbolic he | ifThenElse he => cases he
-  | @unfold F T T_d αs τs υs hd hone hlenα hlen _ ih =>
+  | @unfold F T T_d αs τs υs hd hone hex hlenα hlen _ ih =>
       intro A ins hw hl hf
       have hwa := Value.WellFormedL.adt_iff.mp hw
-      have hfields : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-          Forgettable D Δ Γ A ins (T_d.fieldTypes 0 αs τs)[k] := by
+      have hfields : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
+          Forgettable D Δ Γ A ins (T_d.fieldTypes 0 αs τs [])[k] := by
         cases hf with
         | adt he hd' hlenα' hlenτ' hlft hfg =>
             injection he
@@ -1529,8 +1534,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
             intro k hk
             exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm hwa.2
               (Values.LC_iff.mp (by lcv_close)) hlft hfg
-              0 (List.getElem_mem hk)).change_indices.of_empty_alpha
-        | struct he hd' _ _ _ hτf hall =>
+              0 hex (List.getElem_mem hk)).change_indices.of_empty_alpha
+        | struct he hd' _ _ _ _ hτf hall =>
             injection he
             subst_free
             obtain rfl := hd.unique hd'
@@ -1923,7 +1928,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       have hargs₂ : ∀ j (hj : j < τs.length),
           SubtypeMV D Δ Γ₂ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j] :=
         fun j hj => (hargs j hj).monoSE hΓ
-      rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hlenα', rfl, hlen, he⟩
+      rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hex, hlenα', rfl, hlen, he⟩
       · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlft₂ hlenτ hargs₂⟩
       · obtain rfl := hd.unique hd'
         have hwa := Value.WellFormedL.adt_iff.mp hw
@@ -1942,19 +1947,19 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           SubstWfOkC.of_positional hok
             (fun v hv => (hwa.2 v hv).toWF (hc.2 v hv))
             (fun v hv => (hwa'.2 v hv).toWF (hc'.2 v hv))
-            hcons.2.2.2.2.1
-        have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hlft₂
+            hcons.2.2.2.2.2.2.1
+        have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.2.1 hlenα hlft₂
         have hsub : ∀ {p : Variance} {f : Value}, WfDeclTy D p T_d f →
             SubtypeV D Δ Γ₂ p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
               (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
           fun hv => hv.variance.substDecl (fun a ha => hv.fnv a ha) hshape hlftB
-            (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hargs₂) hokC hv.wf hv.arity hv.noEmpty
+            (TypeDecl.tyArg_bridge hcons.2.2.2.2.2.2.1 hlenτ hargs₂) hokC hv.wf hv.arity hv.noEmpty
         have hargsD : ∀ j (hj : j < T_d.typeVars.length),
             .covariant ≤ (T_d.typeVars[j]).variance →
             ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ₂ F (tyD T_d τs' j hj) b' →
             ∃ a', SnapErasure D Γ₂ F (tyD T_d τs j hj) a' ∧ Subtype D Δ Γ₂ G a' b' := by
           intro j hj hle F G b' hE
-          simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.1 hj,
+          simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.2.2.1 hj,
             List.getElem?_eq_getElem (show j < τs.length by omega),
             List.getElem?_eq_getElem (show j < τs'.length by omega), Option.getD_some] at hE ⊢
           have hnc : T_d.tyVarVariance j ≠ .contravariant := by
@@ -1974,7 +1979,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               (hc'.2 _ (List.getElem_mem _)) hnc Γ₂ hΓ F G b' hE)
         have hn : 0 < T_d.constructors.length := by omega
         have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).fields.length := by
+            (T_d.fieldTypes 0 βs υs []).length = (T_d.ctor 0).fields.length := by
           simp [TypeDecl.fieldTypes]
         obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).fields.length)
           (P := fun k x => ∀ hk : k < (T_d.ctor 0).fields.length,
@@ -1986,17 +1991,17 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
                 hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),
-                hD.ctor_lftScoped hd 0 (List.getElem_mem hk),
+                hD.ctor_lftScoped hd 0 hex (List.getElem_mem hk),
                 hD.ctor_fnVars hd 0 (List.getElem_mem hk)⟩
             obtain ⟨x, hx, hs⟩ := SnapErasure.pullback_substDecl hD hokC hlftB hsub hargsD
-              (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes]) hv
+              (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes_of_ctorExists_nil hex]) hv
               SnapErasure.subsumed_self G
             exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
-        refine ⟨.cons T 0 τs xs, .unfold hd hone (by omega) (by rw [hxs, hlf])
+        refine ⟨.cons T 0 τs xs, .unfold hd hone hex (by omega) (by rw [hxs, hlf])
           (fun k hk => ?_), .cons rfl rfl hlenτ (fun j hj => ?_)
             (by rw [hxs, ← hlen, hlf]) (fun k hk => (hP k hk (by omega)).2)⟩
         · rw [hlf] at hk
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+          simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, List.getElem_map]
           exact (hP k (by omega) hk).1
         · exact Compat.ofShapeRec (hwa.2 _ (List.getElem_mem hj))
             (hwa'.2 _ (List.getElem_mem _)) (hc.2 _ (List.getElem_mem hj))
@@ -2022,7 +2027,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case consAdt =>
     intros; intros
-    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
+    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ
       hw hw' hc hc'
     subst he0 he1 hfields
     intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -2030,22 +2035,22 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     have hwadt := hw'.toLayout hc'
     have hwadtW := hw'.toWF hc'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs').length),
-        ((T_d.fieldTypes n αs' τs')[k]).WellFormedL D Δ ∧
-          ((T_d.fieldTypes n αs' τs')[k]).ClosedIn [] := fun k hk =>
+    have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs' []).length),
+        ((T_d.fieldTypes n αs' τs' [])[k]).WellFormedL D Δ ∧
+          ((T_d.fieldTypes n αs' τs' [])[k]).ClosedIn [] := fun k hk =>
       ⟨TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk,
         (TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _⟩
-    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, hlenα', rfl, hlen, he⟩
+    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, -, hlenα', rfl, hlen, he⟩
     · obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := υs.length)
         (P := fun k x => ∀ hk : k < υs.length, SnapErasure D Γ₂ F υs[k] x ∧
-          Subtype D Δ Γ₂ G x ((T_d.fieldTypes n αs' τs')[k]'(by omega)))
+          Subtype D Δ Γ₂ G x ((T_d.fieldTypes n αs' τs' [])[k]'(by omega)))
         (fun k hk => by
           obtain ⟨x, hx, hs⟩ := ihυ k hk (hwυ _ (List.getElem_mem hk))
             (hfw k (by omega)).1 (hc.2 _ (List.getElem_mem hk)) (hfw k (by omega)).2
             Γ₂ A₂ hΓ hA F G _ hcov .refl
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl (by omega)
+        .consAdt rfl rfl hd hlenα hlenτ hargs hn hex rfl (by omega)
           (fun k hk => (hP k hk (by omega)).2)⟩
     · obtain rfl := hd.unique hd'
       obtain rfl : n = 0 := by omega
@@ -2061,7 +2066,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case adtStruct =>
       intros; intros
-      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihυ
+      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hex hlenτ hargs hf hlenυ _ ihυ
         hw hw' hc hc'
       subst he0 he1 hf
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -2071,9 +2076,9 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       have hwadtW := hw.toWF hc
       simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
       obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list
-        (n := (T_d.fieldTypes 0 αs τs).length)
-        (P := fun k x => ∀ hk : k < (T_d.fieldTypes 0 αs τs).length,
-          SnapErasure D Γ₂ F (T_d.fieldTypes 0 αs τs)[k] x ∧
+        (n := (T_d.fieldTypes 0 αs τs []).length)
+        (P := fun k x => ∀ hk : k < (T_d.fieldTypes 0 αs τs []).length,
+          SnapErasure D Γ₂ F (T_d.fieldTypes 0 αs τs [])[k] x ∧
           Subtype D Δ Γ₂ G x (ys[k]'(by omega)))
         (fun k hk => by
           obtain ⟨x, hx, hs⟩ := ihυ k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
@@ -2082,7 +2087,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             (hc'.2 _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T 0 τs xs,
-        .unfold hd hone hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
+        .unfold hd hone hex hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnPtr =>
       intros; intros
@@ -2254,7 +2259,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       have hargs₂ : ∀ j (hj : j < τs.length),
           SubtypeMV D Δ Γ₂ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j] :=
         fun j hj => ((hargs j hj).monoSE hΓ).mode_mono (by rw [TypeDecl.adtMode_fnptr]; trivial)
-      rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hlenα', rfl, hlen, he⟩
+      rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hex, hlenα', rfl, hlen, he⟩
       · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlft₂ hlenτ hargs₂⟩
       · obtain rfl := hd.unique hd'
         have hwa := Value.WellFormedL.adt_iff.mp hw
@@ -2273,19 +2278,19 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           SubstWfOkC.of_positional hok
             (fun v hv => (hwa.2 v hv).toWF (hc.2 v hv))
             (fun v hv => (hwa'.2 v hv).toWF (hc'.2 v hv))
-            hcons.2.2.2.2.1
-        have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hlft₂
+            hcons.2.2.2.2.2.2.1
+        have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.2.1 hlenα hlft₂
         have hsub : ∀ {p : Variance} {f : Value}, WfDeclTy D p T_d f →
             SubtypeV D Δ Γ₂ p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
               (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
           fun hv => hv.variance.substDecl (fun a ha => hv.fnv a ha) hshape hlftB
-            (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hargs₂) hokC hv.wf hv.arity hv.noEmpty
+            (TypeDecl.tyArg_bridge hcons.2.2.2.2.2.2.1 hlenτ hargs₂) hokC hv.wf hv.arity hv.noEmpty
         have hargsD : ∀ j (hj : j < T_d.typeVars.length),
             .covariant ≤ (T_d.typeVars[j]).variance →
             ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ₂ F (tyD T_d τs' j hj) b' →
             ∃ a', SnapErasure D Γ₂ F (tyD T_d τs j hj) a' ∧ Subtype D Δ Γ₂ G a' b' := by
           intro j hj hle F G b' hE
-          simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.1 hj,
+          simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.2.2.1 hj,
             List.getElem?_eq_getElem (show j < τs.length by omega),
             List.getElem?_eq_getElem (show j < τs'.length by omega), Option.getD_some] at hE ⊢
           have hnc : T_d.tyVarVariance j ≠ .contravariant := by
@@ -2305,7 +2310,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               (hc'.2 _ (List.getElem_mem _)) hnc Γ₂ hΓ F G b' hE)
         have hn : 0 < T_d.constructors.length := by omega
         have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
-            (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).fields.length := by
+            (T_d.fieldTypes 0 βs υs []).length = (T_d.ctor 0).fields.length := by
           simp [TypeDecl.fieldTypes]
         obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).fields.length)
           (P := fun k x => ∀ hk : k < (T_d.ctor 0).fields.length,
@@ -2317,17 +2322,17 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
                 hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),
-                hD.ctor_lftScoped hd 0 (List.getElem_mem hk),
+                hD.ctor_lftScoped hd 0 hex (List.getElem_mem hk),
                 hD.ctor_fnVars hd 0 (List.getElem_mem hk)⟩
             obtain ⟨x, hx, hs⟩ := SnapErasure.pullback_substDecl hD hokC hlftB hsub hargsD
-              (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes]) hv
+              (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes_of_ctorExists_nil hex]) hv
               SnapErasure.subsumed_self G
             exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
-        refine ⟨.cons T 0 τs xs, .unfold hd hone (by omega) (by rw [hxs, hlf])
+        refine ⟨.cons T 0 τs xs, .unfold hd hone hex (by omega) (by rw [hxs, hlf])
           (fun k hk => ?_), .cons rfl rfl hlenτ (fun j hj => ?_)
             (by rw [hxs, ← hlen, hlf]) (fun k hk => (hP k hk (by omega)).2)⟩
         · rw [hlf] at hk
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+          simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, List.getElem_map]
           exact (hP k (by omega) hk).1
         · exact Compat.ofShapeRec (hwa.2 _ (List.getElem_mem hj))
             (hwa'.2 _ (List.getElem_mem _)) (hc.2 _ (List.getElem_mem hj))
@@ -2353,7 +2358,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnConsAdt =>
     intros; intros
-    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
+    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hex hfields hlenυ _ ihυ
       hw hw' hc hc'
     subst he0 he1 hfields
     intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -2361,22 +2366,22 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     have hwadt := hw'.toLayout hc'
     have hwadtW := hw'.toWF hc'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
-    have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs').length),
-        ((T_d.fieldTypes n αs' τs')[k]).WellFormedL D Δ ∧
-          ((T_d.fieldTypes n αs' τs')[k]).ClosedIn [] := fun k hk =>
+    have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs' []).length),
+        ((T_d.fieldTypes n αs' τs' [])[k]).WellFormedL D Δ ∧
+          ((T_d.fieldTypes n αs' τs' [])[k]).ClosedIn [] := fun k hk =>
       ⟨TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk,
         (TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _⟩
-    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, hlenα', rfl, hlen, he⟩
+    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, -, hlenα', rfl, hlen, he⟩
     · obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := υs.length)
         (P := fun k x => ∀ hk : k < υs.length, SnapErasure D Γ₂ F υs[k] x ∧
-          Subtype D Δ Γ₂ G x ((T_d.fieldTypes n αs' τs')[k]'(by omega)))
+          Subtype D Δ Γ₂ G x ((T_d.fieldTypes n αs' τs' [])[k]'(by omega)))
         (fun k hk => by
           obtain ⟨x, hx, hs⟩ := ihυ k hk (hwυ _ (List.getElem_mem hk))
             (hfw k (by omega)).1 (hc.2 _ (List.getElem_mem hk)) (hfw k (by omega)).2
             Γ₂ A₂ hΓ hA F G _ hcov .refl
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
-        .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl (by omega)
+        .consAdt rfl rfl hd hlenα hlenτ hargs hn hex rfl (by omega)
           (fun k hk => (hP k hk (by omega)).2)⟩
     · obtain rfl := hd.unique hd'
       obtain rfl : n = 0 := by omega
@@ -2392,7 +2397,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnAdtStruct =>
       intros; intros
-      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihυ
+      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hex hlenτ hargs hf hlenυ _ ihυ
         hw hw' hc hc'
       subst he0 he1 hf
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -2402,9 +2407,9 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       have hwadtW := hw.toWF hc
       simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
       obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list
-        (n := (T_d.fieldTypes 0 αs τs).length)
-        (P := fun k x => ∀ hk : k < (T_d.fieldTypes 0 αs τs).length,
-          SnapErasure D Γ₂ F (T_d.fieldTypes 0 αs τs)[k] x ∧
+        (n := (T_d.fieldTypes 0 αs τs []).length)
+        (P := fun k x => ∀ hk : k < (T_d.fieldTypes 0 αs τs []).length,
+          SnapErasure D Γ₂ F (T_d.fieldTypes 0 αs τs [])[k] x ∧
           Subtype D Δ Γ₂ G x (ys[k]'(by omega)))
         (fun k hk => by
           obtain ⟨x, hx, hs⟩ := ihυ k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
@@ -2413,7 +2418,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             (hc'.2 _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T 0 τs xs,
-        .unfold hd hone hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
+        .unfold hd hone hex hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnFnPtr =>
       intros; intros
@@ -2491,17 +2496,17 @@ theorem SnapErasure.sanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {F 
       intro hl
       simp only [Value.sanitize]
       exact .box (ih hl)
-  | @unfold F T T_d αs τs υs hd hone hlenα hlen _ ih =>
+  | @unfold F T T_d αs τs υs hd hone hex hlenα hlen _ ih =>
       intro hl
       simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
       have hfs := TypeDecl.sanitize_fieldTypes hD hd 0 αs τs
-      refine .unfold hd hone (by simpa using hlenα) (by rw [← hfs]; simpa using hlen)
+      refine .unfold hd hone hex (by simpa using hlenα) (by rw [← hfs]; simpa using hlen)
         fun k hk => ?_
-      have hk' : k < (T_d.fieldTypes 0 αs τs).length := by
+      have hk' : k < (T_d.fieldTypes 0 αs τs []).length := by
         rw [← hfs] at hk
         simpa using hk
-      have hx : (T_d.fieldTypes 0 αs (τs.map (Value.sanitize [])))[k]
-          = ((T_d.fieldTypes 0 αs τs)[k]).sanitize [] := by
+      have hx : (T_d.fieldTypes 0 αs (τs.map (Value.sanitize [])) [])[k]
+          = ((T_d.fieldTypes 0 αs τs [])[k]).sanitize [] := by
         simp only [← hfs, List.getElem_map]
       rw [hx, List.getElem_map]
       exact ih k hk' (TypeDecl.fieldTypes_LCv hD hd hl.2 k hk')
@@ -2636,7 +2641,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           exact ⟨.box t₁, .box ht₁, by simp only [Value.sanitize, hte]⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
       | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
-  | @unfold F T T_d αs τs υs hd hone hlenα hlen _ ih =>
+  | @unfold F T T_d αs τs υs hd hone hex hlenα hlen _ ih =>
       intro x hl hs
       cases x with
       | adt T₀ as ts =>
@@ -2649,19 +2654,19 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           subst has'
           have hfs := TypeDecl.sanitize_fieldTypes hD hd 0 αs ts
           rw [hts] at hfs
-          have hlf : (T_d.fieldTypes 0 αs ts).length = (T_d.fieldTypes 0 αs τs).length := by
+          have hlf : (T_d.fieldTypes 0 αs ts []).length = (T_d.fieldTypes 0 αs τs []).length := by
             rw [← hfs, List.length_map]
           obtain ⟨us, hus, hP⟩ := SnapErasure.exists_list
-            (n := (T_d.fieldTypes 0 αs ts).length)
-            (P := fun k u => ∀ hk : k < (T_d.fieldTypes 0 αs ts).length,
-              SnapErasure D Γ F (T_d.fieldTypes 0 αs ts)[k] u ∧
+            (n := (T_d.fieldTypes 0 αs ts []).length)
+            (P := fun k u => ∀ hk : k < (T_d.fieldTypes 0 αs ts []).length,
+              SnapErasure D Γ F (T_d.fieldTypes 0 αs ts [])[k] u ∧
                 u.sanitize [] = υs[k]'(by omega))
             (fun k hk => by
               obtain ⟨u, hu, hue⟩ := ih k (by omega)
                 (TypeDecl.fieldTypes_LCv hD hd hl.2 k hk)
                 (by simp only [← hfs, List.getElem_map])
               exact ⟨u, fun _ => ⟨hu, hue⟩⟩)
-          refine ⟨.cons T₀ 0 ts us, .unfold hd hone hlenα
+          refine ⟨.cons T₀ 0 ts us, .unfold hd hone hex hlenα
             (by omega) fun k hk => (hP k (by omega) hk).1, ?_⟩
           simp only [Value.sanitize, Value.cons.injEq, true_and]
           refine ⟨hts, List.ext_getElem (by simp only [List.length_map]; omega)
@@ -2777,7 +2782,7 @@ theorem SnapErasure.allValidLifetimes {D : DeclCtx} (hD : D.WellFormed) {Γ : Lf
       intro Γ' hv
       rw [Value.AllValidLifetimes_box] at hv ⊢
       exact ih Γ' hv
-  | unfold hd _ _ hlen _ ih =>
+  | unfold hd _ _ _ hlen _ ih =>
       intro Γ' hv
       rw [Value.AllValidLifetimes_adt] at hv
       rw [Value.AllValidLifetimes_cons]
@@ -2785,7 +2790,7 @@ theorem SnapErasure.allValidLifetimes {D : DeclCtx} (hD : D.WellFormed) {Γ : Lf
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
       exact ih k (by omega) Γ'
         (TypeDecl.fieldTypes_allLive hD hd
-          (fun α hα => LftLiveOptV_ofOpt.mp (hv.1 _ (List.mem_map_of_mem hα))) hv.2 0
+          (fun α hα => LftLiveOptV_ofOpt.mp (hv.1 _ (List.mem_map_of_mem hα))) (by simp) hv.2 0
           (List.getElem_mem _))
   | cons hlen _ ih =>
       intro Γ' hv

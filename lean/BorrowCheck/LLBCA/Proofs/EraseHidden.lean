@@ -170,7 +170,7 @@ theorem Value.eraseHidden_expand :
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .box v => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .bot (some v) _ => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -228,11 +228,12 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.eraseHidden (v := w) h
-  | .adt _ _ _ αs _ vs, h => by
+  | .adt _ _ _ αs _ vs _, h => by
       cases αs with
-      | none => exact Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h
+      | none => exact ⟨Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.1, h.2⟩
       | some lfts =>
-          exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.2.2⟩
+          exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.2.2.1,
+            h.2.2.2⟩
   | .bot none _, h | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseHidden (v := w) h
   | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseHidden (v := w) h.1, h.2⟩
@@ -259,14 +260,14 @@ theorem Value.toBC_eraseHidden (v : Value) :
       apply List.map_congr_left
       intro w hw
       exact Value.toBC_eraseHidden w
-  | .adt T n true αs τs vs =>
+  | .adt T n true αs τs vs _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC,
         Values.eraseHiddenLoanLifetimes_eq_map, List.map_map]
       congr 1
       apply List.map_congr_left
       intro w hw
       exact Value.toBC_eraseHidden w
-  | .adt _ _ false none _ _ | .adt _ _ false (some _) _ _ =>
+  | .adt _ _ false none _ _ _ | .adt _ _ false (some _) _ _ _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
@@ -340,7 +341,7 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
       ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h.2.1, h.2.2⟩
   | .ifThenElse _ _ w _ _, h =>
       ⟨Value.WeakWellFormed.eraseHidden (v := w) h.1, h.2.1, h.2.2.1.eraseHidden, h.2.2.2⟩
-  | .adt _ _ _ _ _ vs, h => by
+  | .adt _ _ _ _ _ vs _, h => by
       obtain ⟨⟨T_d, hd, hc, hαs, hτs, hn, hfields⟩, hvs, hτ⟩ := h
       refine ⟨⟨T_d, hd, hc, hαs, hτs, hn, ?_⟩,
         Values.WeakWellFormed.eraseHidden (vs := vs) hvs, hτ⟩
@@ -372,7 +373,7 @@ theorem Value.childAt_eraseHidden (v : Value) (e : PathElem) :
             Values.eraseHiddenLoanLifetimes_eq_map, List.getElem?_map]
       | deref | loan | bot | var | cycle | ifThenElse =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.childAt, Option.map_none]
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs _ =>
       cases e with
       | field i =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.childAt,

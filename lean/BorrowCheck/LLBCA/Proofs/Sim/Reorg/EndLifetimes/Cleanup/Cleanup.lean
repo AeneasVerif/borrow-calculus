@@ -16,7 +16,7 @@ def Env.AllNoHard
   ∀ p ∈ Ω.bindings, p.2.NoHardPendingIn Γ
 
 theorem Env.AllNoHard.read
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LftCtx} {Ω : Env}
     (h : Ω.AllNoHard Γ)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.NoHardPendingIn Γ := by
@@ -27,7 +27,7 @@ theorem Env.AllNoHard.read
       exact hroot.read hinner
 
 theorem EnvWrite.allValid
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hread : EnvRead Ω π old)
@@ -52,7 +52,7 @@ theorem EnvWrite.allValid
           exact update_forall hget hall houtValid
 
 theorem EnvWrite.allNoHard
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hall : Ω.AllNoHard Γ)
     (hread : EnvRead Ω π old)
@@ -126,7 +126,7 @@ def Value.PendingFutureValid (Γ : BC.LftCtx) : Value → Prop
 def Env.PendingFuturesValid (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {π v}, EnvRead Ω π v → v.PendingFutureValid Γ
 
-theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFutureValid {Γ : LftCtx} {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true) :
     v.PendingFutureValid Γ := by
   cases v with
@@ -142,13 +142,13 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => trivial
 
-theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFuturesValid {Γ : LftCtx} {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
     {Q : PathElems} {w : Value} (hr : Read v Q w) (hD : D.WellFormed := by assumption) :
     w.PendingFutureValid Γ :=
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
-theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
+theorem Env.AllNoHard.pendingFuturesValid {Γ : LftCtx} {Ω : Env} (hn : Ω.AllNoHard Γ)
     (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid Γ := by
   intro π v hr
   exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr hw.declsWf)
@@ -305,7 +305,7 @@ theorem DirectSimpleEnd.pendingFuturesValid (h : DirectSimpleEnd Γ Ω Ω')
       exact hw.pendingFuturesValid hr hh
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
 theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
     DirectReorgEnd D Δ Γ Ω Ω' := by
   cases h with
@@ -332,7 +332,7 @@ theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .cyclicMutLoan hread hdead hwrite
 
 theorem DirectSimpleEnd.allValid
-    {Γ Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hall : Env.AllValidLifetimes Γ' Ω) :
@@ -414,7 +414,7 @@ theorem DirectSimpleEnd.allValid
     context, in particular at the frozen one
     (`doc/Proofs/llbca.typ`, § Environments). -/
 theorem DirectSimpleEnd.outerFramesFrozen
-    {Γ Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
@@ -464,7 +464,7 @@ theorem DirectSimpleEnd.outerFramesFrozen
     `Env.ReorgInvariant.end_virtualMutLoan` follow its hard step by a local
     cleanup run without losing the strict `Env.hardCountIn` decrease. -/
 private theorem DirectSimpleEnd.hardCount_le
-    {Γ : BC.LftCtx} {Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω') :
     Ω'.hardCountIn Γ' ≤ Ω.hardCountIn Γ' := by
@@ -519,7 +519,7 @@ private theorem DirectSimpleEnd.hardCount_le
       omega
 
 theorem SimpleReorgEnd.hardCount_le
-    {Γ : BC.LftCtx} {Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : SimpleReorgEnd Γ Ω Ω') :
     Ω'.hardCountIn Γ' ≤ Ω.hardCountIn Γ' := by
@@ -529,7 +529,7 @@ theorem SimpleReorgEnd.hardCount_le
       exact Nat.le_trans hlast.hardCount_le ih
 
 theorem SimpleReorgEnd.allValid
-    {Γ Γ' : BC.LftCtx}
+    {Γ Γ' : LftCtx}
     {Ω Ω' : Env}
     (h : SimpleReorgEnd Γ Ω Ω')
     (hall : Env.AllValidLifetimes Γ' Ω) :
@@ -539,7 +539,7 @@ theorem SimpleReorgEnd.allValid
   | tail hprefix hlast ih =>
       exact hlast.allValid ih
 theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Ω Ω') :
     ReorgEnd D Δ Γ Ω Ω' := by
   induction h with
@@ -548,7 +548,7 @@ theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
       exact ih.trans (.single hstep.toDirect)
 
 private theorem Env.simpleEndStep
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
@@ -866,7 +866,7 @@ private theorem Env.simpleEndStep
               omega)⟩
 
 theorem Env.simpleEndRun
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))

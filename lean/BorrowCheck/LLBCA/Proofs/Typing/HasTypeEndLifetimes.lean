@@ -439,7 +439,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro i hi
         exact hαs i hi
   | cons hsource hout hlenτ hcompτ hlenυ hendsυ ih =>
-      rename_i T n τs ρs υs υs'
+      rename_i T n τs ρs υs υs' ηs
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨σs, ws, rfl, hlenBC, hlenυBC, hcompBC, hendsυBC⟩ := hbc.cons_inv

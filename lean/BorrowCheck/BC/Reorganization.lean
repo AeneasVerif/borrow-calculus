@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Path
 public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.ExtSubtyping
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.BC.Endable
 public import BorrowCheck.BC.Substitution
@@ -957,6 +958,54 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Subtype-Exists: extended environment subtyping, which may bind the
+      lifetimes of `Α` (ended) and of `Β` (fresh, constrained by `C`) as
+      existential lifetimes. The target context, `Γ''` in the reference, is
+      the parameter `Γ'`, equal to `Γ''` (a Lean-only premise, which the generated
+      document substitutes). The proofs that the two lifetime contexts are well
+      formed, required by `LftCtx`, are Lean-only artefacts. The LLBC^α rule of the
+      same name states its target context with `LLBCA.LftCtx.IsRecord` instead, the
+      LLBC^α lifetime context having well-formedness conditions on its hidden
+      lifetimes. -/
+  | subtypeExists : ∀ {Α Β : Finset Lifetime} {C : Finset LftConstraint} {Γ₁ : ExtLftCtx}
+      {Γ'' : LftCtx},
+      Α ⊆ Γ.live →
+      (hΑfrozen : Α ∩ Γ.frozen = ∅) →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ Α ∧ c.longer ∉ Α) →
+      Β ∩ (Γ.lifetimes ∪ Ω.allLifetimes) = ∅ →
+      (hC : (↑C : Set LftConstraint) ⊆ {c | ∃ «λ» ∈ Γ.live \ Α, ∃ β ∈ Β, c = ⟨«λ», β⟩}) →
+      Γ₁ = ⟨⟨Γ.live ∪ Β, Γ.frozen, Γ.constraints ∪ C,
+          fun _ hα => Finset.mem_union_left _ (Γ.frozenLive hα),
+          by
+            intro c hc
+            rcases Finset.mem_union.mp hc with hc | hc
+            · exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
+                Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
+            · obtain ⟨«λ», hlam, β, hβ, rfl⟩ := hC (Finset.mem_coe.mpr hc)
+              exact ⟨Finset.mem_union_left _ (Finset.mem_sdiff.mp hlam).1,
+                Finset.mem_union_right _ hβ⟩⟩,
+        Α ∪ Β, ∅⟩ →
+      ExtEnvSubtype D Δ Γ₁ Ω Ω' →
+      Γ'' = ⟨(Γ.live \ Α) ∪ Β, Γ.frozen,
+          Γ.constraints.filter (fun c => c.shorter ∉ Α ∧ c.longer ∉ Α) ∪ C,
+          by
+            intro α hα
+            refine Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨Γ.frozenLive hα, ?_⟩)
+            intro hαΑ
+            have : α ∈ Α ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hαΑ, hα⟩
+            rw [hΑfrozen] at this
+            exact absurd this (Finset.notMem_empty α),
+          by
+            intro c hc
+            rcases Finset.mem_union.mp hc with hc | hc
+            · obtain ⟨hc, hs, hl⟩ := Finset.mem_filter.mp hc
+              exact ⟨Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).1, hs⟩),
+                Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨(Γ.liveValid c hc).2, hl⟩)⟩
+            · obtain ⟨«λ», hlam, β, hβ, rfl⟩ := hC (Finset.mem_coe.mpr hc)
+              exact ⟨Finset.mem_union_left _ hlam, Finset.mem_union_right _ hβ⟩⟩ →
+      Env.AllValidLifetimes Γ'' Ω' →
+      Γ' = Γ'' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | freshSymbolic : ∀ {s : SymbolId} {p : Place} {π : Path} {τ_lit : Literal.Ty},
       s ∉ Ω.symbols →
       EnvAccess Γ Ω p .mut (.lit τ_lit) π →
@@ -1112,6 +1161,8 @@ attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "Subtype-Exists", docKeepEqualities] DirectReorg.subtypeExists
+attribute [typst "lctxrecord" [true, true, true, false, false] false] LftCtx.mk
 attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic
 attribute [docRule "AddIfThenElse-True"] DirectReorg.addIfThenElseTrue
 attribute [docRule "AddIfThenElse-False"] DirectReorg.addIfThenElseFalse

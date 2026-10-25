@@ -20,11 +20,11 @@ private theorem prefix_update {A : Type*} (f : Nat → A) (i k : Nat) (v : A)
 /-- Full arbitrary CALL operand simulation. Residual environments have exact
     BC images; every stage keeps the reverse prefix, its invariant and its
     counted acyclicity. No evaluated value is silently removed from the heap. -/
-theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
-      BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
+      BC.EvalOp D Δ.toBC Γ.toBC (Ωr k) op (υr k) (Ωr (k + 1)))
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧

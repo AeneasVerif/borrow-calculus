@@ -61,7 +61,7 @@ theorem binding_validity_outer_frozen {Ω Ω' : Env}
     (hr : List.Forall₂ (fun p q : Binder × Value =>
       ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
         q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
-    {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω) :
+    {Γ₀ : LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω) :
     Env.OuterFramesFrozen Γ₀ Ω' := by
   have houter := (related_outFrames hf hr).2
   exact related_forall (houter.imp (fun _ _ hpq hp => hpq _ hp)) h
@@ -71,7 +71,7 @@ theorem binding_validity_caller_frozen {Ω Ω' : Env}
     (hr : List.Forall₂ (fun p q : Binder × Value =>
       ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
         q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
-    {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
+    {Γ₀ : LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
     Env.OuterFramesFrozen Γ₀ Ω'.outFrames := by
   obtain ⟨hf', hr'⟩ := related_outFrames hf hr
   exact binding_validity_outer_frozen hf' hr' h

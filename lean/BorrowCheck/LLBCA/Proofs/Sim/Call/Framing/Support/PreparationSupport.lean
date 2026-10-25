@@ -40,7 +40,7 @@ theorem PreparationSupport.trans {Ω Ω₁ Ω₂ : Env}
 
 theorem PreparationSupport.caller_frozen {Ω Ω' : Env}
     (h : PreparationSupport Ω Ω') (hf : Ω.frames = Ω'.frames)
-    {Γ₀ : BC.LftCtx} (hv : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
+    {Γ₀ : LftCtx} (hv : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
     Env.OuterFramesFrozen Γ₀ Ω'.outFrames :=
   binding_validity_caller_frozen hf h.lifetimes hv
 

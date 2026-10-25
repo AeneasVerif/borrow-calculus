@@ -161,8 +161,8 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v projs v'
   | fieldAdt : ∀ {v v' υ_f : Value} {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {f : Nat} {projs Pi : PathElems},
+      v = .adt T n cons αs? τs υs ηs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
       Read υ_f Pi v' →
@@ -280,11 +280,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs v_n out
   | fieldAdt : ∀ {v v_n out υ_f υ' : Value} {T : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {f : Nat} {projs Pi : PathElems},
+      v = .adt T n cons αs? τs υs ηs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
-      out = .adt T n cons αs? τs (υs.set f υ') →
+      out = .adt T n cons αs? τs (υs.set f υ') ηs →
       Write υ_f Pi v_n υ' →
       Write v projs v_n out
   | ifThenElse : ∀ {source v_n target v v' : Value} {s : SymbolId} {b : Bool}
@@ -314,7 +314,7 @@ The environment `Ω` and prefix path `π` are threaded because, when dereferenci
 borrow, evaluation jumps to a shared loan located elsewhere in the environment (via `EnvRead`)
 and continues from there. -/
 @[rules "Place evaluation rules", "PlaceProj", typst "jplaceval" [true, true, true, false, true, true, true, true]]
-inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
+inductive PlaceEval (Γ : LftCtx) (Ω : Env) :
     Path → Value → Projs → Capa → Value → Path → Prop where
   /-- PlaceProj-Base -/
   | base : ∀ {π : Path} {v v' : Value} {P : Projs} {k : Capa},
@@ -441,8 +441,8 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
   /-- PlaceProj-Field-Adt -/
   | fieldAdt : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n : Nat}
       {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {υs : List Value} {f : Nat} {P Q : Projs} {k : Capa},
-      v = .adt T n cons αs? τs υs →
+      {υs : List Value} {ηs : List Lifetime} {f : Nat} {P Q : Projs} {k : Capa},
+      v = .adt T n cons αs? τs υs ηs →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
@@ -451,7 +451,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
 /-- Place evaluation `Γ, Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path. -/
 @[rules_ext PlaceEval "Place", typst "jplaceg" [true, true, true, true, true, true]]
-inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
+inductive Place (Γ : LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     (v' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {v : Value},
       Ω.findVarPos place.var = some i →
@@ -475,7 +475,7 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     and are not entered. -/
 @[rules "LLBC\u03b1 rules for the shared loans enclosing a value", "OuterLoans",
   typst "jouterloans" [true, true, true, true, false, true, true, true]]
-inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
+inductive OuterSharedLoans (Γ : LftCtx) (Ω : Env) :
     BC.LftSet → Path → Value → Projs → BC.LftSet → Path → Prop where
   | base : ∀ {Α : BC.LftSet} {π : Path} {v : Value} {P : Projs},
       P = [] →
@@ -560,8 +560,8 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldAdt : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v υ_f : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Value} {υs : List Value} {f : Nat} {P Q : Projs},
-      v = .adt T n cons αs? τs υs →
+      {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {f : Nat} {P Q : Projs},
+      v = .adt T n cons αs? τs υs ηs →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →

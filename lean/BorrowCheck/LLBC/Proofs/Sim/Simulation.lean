@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA
 /-- The mutual source recursor supports canonical target code while retaining
     exactly the existing weak execution-state invariant. -/
 theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
   apply EvalStmt.rec (t := h)
     (motive_1 := fun Γ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
@@ -66,8 +66,14 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
   case «match» =>
     intros
-    rename_i hs hp hb hr hbody ih
-    exact CodeStatementCases.match_case hs hp hb hr ih
+    rename_i hs hp hb hinst hr hbody ih
+    -- TODO(exadt-w3): Eval-Match now instantiates the existential lifetimes of the
+    -- matched constructor first (`InstExists Γ Ω π Γ_l Ω₁`, -Reveal or -View) and
+    -- refines in `Γ_l`: needs that `InstExists` preserves `ExecutionState` (from `Γ`
+    -- to `Γ_l`) and is invisible in LLBC (`EnvToLLBC D Δ Ω₁ Ω_l` from
+    -- `EnvToLLBC D Δ Ω Ω_l`), then `CodeStatementCases.match_case` restated with the
+    -- refinement and the branch evaluated in `Γ_l` from `Ω₁`.
+    sorry
   case loopOutOfFuel =>
     intros
     rename_i hs hn ho
@@ -87,8 +93,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
-      hwDest hfinal ho ih
+      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hwh hpDest hcDest hfDest
+      hOverwriteDest hwDest hfinal ho ih
+    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
@@ -116,9 +123,15 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have hsDest : ExecutionState D Δ _ _ :=
-      ⟨hheld.1.popFrame.recontextualize hstate.1.tyVarsWf,
-        Env.ClosedCycles.popFrame hheld.2⟩
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := by
+      -- TODO(exadt-w3): type-variable well-formedness in the caller context after the
+      -- call, `Γ_r = with_hidden(Γ, Γ')` (Eval-Call(Ptr)-Body-Return), from the one in
+      -- `Γ`: `Γ_r` keeps `Γ.frozen` but its constraints are `toBC(Γ).constraints` plus
+      -- the callee's hidden constraints, so the frozen-only order of `Γ` must be
+      -- recovered in `Γ_r`.
+      sorry
+    have hsDest : ExecutionState D Δ Γ_r _ :=
+      ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
     have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
@@ -158,8 +171,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callPtrBodyReturn =>
     intros
     rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
-      hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
-      hOverwriteDest hwDest hfinal hr' ho ih
+      hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hwh hpDest hcDest hfDest
+      hOverwriteDest hwDest hfinal hr' hΓ'' ho ih
+    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
@@ -191,9 +205,15 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have hsDest : ExecutionState D Δ _ _ :=
-      ⟨hheld.1.popFrame.recontextualize hstate₁.1.tyVarsWf,
-        Env.ClosedCycles.popFrame hheld.2⟩
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := by
+      -- TODO(exadt-w3): type-variable well-formedness in the caller context after the
+      -- call, `Γ_r = with_hidden(Γ, Γ')` (Eval-Call(Ptr)-Body-Return), from the one in
+      -- `Γ`: `Γ_r` keeps `Γ.frozen` but its constraints are `toBC(Γ).constraints` plus
+      -- the callee's hidden constraints, so the frozen-only order of `Γ` must be
+      -- recovered in `Γ_r`.
+      sorry
+    have hsDest : ExecutionState D Δ Γ_r _ :=
+      ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
     have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
@@ -245,7 +265,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr ih hn
 
 theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
   apply EvalBlock.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
@@ -285,17 +305,17 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr hs.simulation_with_code hn
 
 theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
   h.simulation_with_code.fixed
 
 theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
   h.simulation_with_code.fixed
 
 /-- Fixed public statement contract, specialized from code-parametric simulation. -/
-theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalStmt D Δ Γ Ω_r n s o_r) :
@@ -305,7 +325,7 @@ theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨o_l, ht, ho⟩
 
 /-- Fixed public block contract, specialized from code-parametric simulation. -/
-theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalBlock D Δ Γ Ω_r n b o_r) :

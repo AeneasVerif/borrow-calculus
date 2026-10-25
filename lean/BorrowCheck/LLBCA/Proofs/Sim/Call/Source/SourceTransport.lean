@@ -88,7 +88,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- Runtime realization is needed only for symbol-free declaration syntax;
       fixed physical caller identities remain in the finite imported support. -/
   reorg : ∀ (ν₀ ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ξ' Ω_s Ω_s' E,
+      Ξ Ξ' Ω_s Ω_s' E (Γc : LftCtx),
     Function.Injective ν₀ →
     Function.Injective ν →
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
@@ -97,7 +97,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -114,7 +114,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a'
           (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
+        PreparedReorgFrameResult D Δ Γ₀ Γc E
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
@@ -239,7 +239,7 @@ theorem callee_sourceTransport
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hfresh : SubstFresh σ f_d (.ofBC Γ) αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hlLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
@@ -309,7 +309,7 @@ theorem callee_sourceTransport
       BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
       BC.Forgettable D Δ.toBC (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ) := by
     intro Ξ τ inside hs ha hf'
-    simpa only [Finset.image_empty] using
+    simpa only [Finset.image_empty, LftCtx.ofBC_toLftCtx] using
       forgettable_subst hD f_d.typeVars.toFinset (hm Ξ hs) (type_variable_forget_support f_d)
         (type_variable_names_support f_d)
         (callee_type_variable_forgettable hD hσty hw hl hf
@@ -607,8 +607,8 @@ theorem callee_sourceTransport
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)
-  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
-      hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
+  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E Γc hν₀ hν hagree himport
+      hprepared hprotectedEmpty hs hwΩ hi hΓc hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
@@ -641,7 +641,7 @@ theorem callee_sourceTransport
       exact hb
     obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
       callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
-        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
+        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hΓc hb' hv hframe he
     rw [hconj] at hlayout
     exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
       hs', hwΩ', hprepared'⟩

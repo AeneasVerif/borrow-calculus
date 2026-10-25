@@ -196,33 +196,48 @@ theorem SourceConstructorRefines.reverse_subtype
         (Values.AllValidLifetimes.getElem hl.unfoldStep i hi) (hsubs.get hi hi') hguard
   | adt T as args =>
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hw.closed.1
-      rcases h.adt_inv with heq | ⟨n, fields, Td, heq, hT, hn, hlen, hfields⟩
+      rcases h.adt_inv with heq | ⟨n, fields, Td, γs, heq, hT, hn, hlen₀, hfields₀⟩
       · exact (he heq).elim
       · subst new
-        simp only [map_toFree?_map_ofOpt] at hlen hfields
-        obtain ⟨_, Td', hT', hone, hn0, hargs, hsubs⟩ :=
+        simp only [map_toFree?_map_ofOpt] at hlen₀ hfields₀
+        obtain ⟨_, Td', hT', hone, hn0, hex, hargs, hsubs⟩ :=
           hs.folded_cons_components hD hw
         cases hT.unique hT'
         subst n
+        have hγ : ∀ γs' : List (Option Lifetime),
+            Td.fieldTypes 0 as args γs' = Td.fieldTypes 0 as args [] := fun γs' => by
+          rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_of_ctorExists_nil hex]
+        have hlen : (Td.fieldTypes 0 as args []).length = fields.length := hγ γs ▸ hlen₀
+        have hfields : ∀ i (hi : i < (Td.fieldTypes 0 as args []).length)
+            (hi' : i < fields.length),
+            SourceConstructorRefines D Γ (Td.fieldTypes 0 as args [])[i] fields[i] := by
+          intro i hi hi'
+          have hγi : i < (Td.fieldTypes 0 as args γs).length := by rw [hγ]; exact hi
+          rw [← List.getElem_of_eq (hγ γs) hγi]
+          exact hfields₀ i hγi hi'
         have hα : as.length = Td.lifetimes.length := by
           obtain ⟨⟨Td', hT', hα, hτ⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hw
           cases hT.unique hT'
           simpa only [List.length_map] using hα.symm
         have hnorm : SharedSubtype D Δ Γ (.adt T (as.map LftVar.ofOpt) args)
-            (.cons T 0 args (Td.fieldTypes 0 as args)) :=
-          .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
-        have hnormLive := ((ConstructorRefines.fold (c := 0) hT (by omega)).initial_support hD hw).1 Γ hl
-        refine .adtStruct rfl rfl hT hα hone rfl (fun _ _ => .refl rfl) rfl hlen ?_
+            (.cons T 0 args (Td.fieldTypes 0 as args [])) :=
+          .adtStruct rfl rfl hT hα hone hex rfl (fun _ _ => .refl rfl) rfl rfl
+            (fun _ _ => .refl rfl)
+        have hnormLive :=
+          ((ConstructorRefines.fold (c := 0) (γs := []) hT (by omega)).initial_support hD hw).1 Γ hl
+        refine .adtStruct rfl rfl hT hα hone hex rfl (fun _ _ => .refl rfl) rfl hlen ?_
         intro i hi
         have hi' : i < fields.length := by omega
-        have hguard : ConstructorRefines D (Td.fieldTypes 0 as args)[i] fields[i] ∨
-            AccessCoherent D Δ Γ (Td.fieldTypes 0 as args)[i] := by
+        have hguard : ConstructorRefines D (Td.fieldTypes 0 as args [])[i] fields[i] ∨
+            AccessCoherent D Δ Γ (Td.fieldTypes 0 as args [])[i] := by
           rcases hg with hg | hg
           · rw [ConstructorRefines] at hg
-            obtain ⟨_, _, Td', hT', hn', hlen', hf⟩ := hg
+            obtain ⟨_, _, Td', hT', hn', γs', hlen', hf⟩ := hg
             cases hT.unique hT'
             simp only [map_toFree?_map_ofOpt] at hf
-            exact .inl (hf i hi' hi)
+            have hγi : i < (Td.fieldTypes 0 as args γs').length := by rw [hγ]; exact hi
+            rw [← List.getElem_of_eq (hγ γs') hγi]
+            exact .inl (hf i hi' hγi)
           · exact .inr (AccessCoherent.cons_field hi (hg.mono hnorm) hnormLive.unfoldStep)
         exact (hfields i hi hi').reverse_subtype hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw i hi)

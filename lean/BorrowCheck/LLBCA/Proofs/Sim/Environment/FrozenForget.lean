@@ -404,19 +404,22 @@ decreasing_by
     of their bottom metadata is assumed. -/
 theorem fields_allFrozen
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List BC.Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
-    (hn : n < T_d.constructors.length)
+    (hn : n < T_d.constructors.length) (hex : T_d.ctorExists n = [])
     (hlen : T_d.lifetimes.length = αs.length)
     (hfrozen : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).AllFrozen Γ)
-    {ρ : BC.Value} (hρ : ρ ∈ T_d.fieldTypes n αs τs) :
+    {ρ : BC.Value} (hρ : ρ ∈ T_d.fieldTypes n αs τs γs) :
     ρ.AllFrozen Γ := by
   simp only [BC.Value.AllFrozen] at hfrozen
+  rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hρ
   obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hρ
   have hbound := ((hD.consistent hd).1 _ (BC.TypeDecl.ctor_mem hn) _ hυ).1
   have hnone := (hD.consistent hd).2.1 _ (BC.TypeDecl.ctor_mem hn) _ hυ
   exact allFrozen_substDecl hnone
-    (fun a ha => hfrozen.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hlen))) hfrozen.2
+    (fun a ha => hfrozen.1 _ (T_d.lftArg_mem
+      (by simpa [show (T_d.ctor n).exists = [] from hex] using hbound ha) (by simpa using hlen)))
+    hfrozen.2
 
 /-- A sufficient subtyping transport obligation. All outer forget
     constructors, including structurally unfolded ADTs, reduce to it.
@@ -558,10 +561,11 @@ theorem forget_of_subtypeTransport
         exact .cons rfl hd hlenT hn hlenV
           (fun i hi => ih i hi K' hm hΑ (hall _ (List.getElem_mem hi)))
     case fStruct =>
-        intro K Α inside v T Td as ts fs hv hd hlenA hlenT hn hfs hf ih K' hm hΑ hall
+        intro K Α inside v T Td as ts fs hv hd hlenA hlenT hn hex hfs hf ih K' hm hΑ hall
         subst v; subst fs
-        exact .struct rfl hd hlenA hlenT hn rfl (fun i hi =>
-          ih i hi K' hm hΑ (fields_allFrozen hD hd (by omega) hlenA hall (List.getElem_mem hi)))
+        exact .struct rfl hd hlenA hlenT hn hex rfl (fun i hi =>
+          ih i hi K' hm hΑ
+            (fields_allFrozen hD hd (by omega) hex hlenA hall (List.getElem_mem hi)))
     case fBot =>
         intros
         exact .bot (by assumption)

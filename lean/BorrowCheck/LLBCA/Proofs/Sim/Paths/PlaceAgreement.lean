@@ -10,21 +10,22 @@ namespace BorrowCheck.LLBCA
    in the motive. This excludes stopping at a transparent wrapper, while the
    environment uniqueness fields identify the recursive states of both jumps. -/
 private theorem placeEval_adt_agree_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ : Capa} {w₁ : Value} {π₁ : Path}
     (h₁ : PlaceEval Γ Ω pre v P k₁ w₁ π₁) :
     ∀ {T₁ : String} {n₁ : Nat} {cons₁ : Bool}
-      {αs₁ : Option (List (Option Lifetime))} {τs₁ : List BC.Value} {vs₁ : List Value},
-      w₁ = .adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ →
+      {αs₁ : Option (List (Option Lifetime))} {τs₁ : List BC.Value} {vs₁ : List Value}
+      {ηs₁ : List Lifetime},
+      w₁ = .adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ →
       ∀ {k₂ : Capa} {T₂ : String} {n₂ : Nat} {cons₂ : Bool}
         {αs₂ : Option (List (Option Lifetime))} {τs₂ : List BC.Value} {vs₂ : List Value}
-        {π₂ : Path},
-        PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂ →
-        w₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ∧ π₁ = π₂ := by
+        {ηs₂ : List Lifetime} {π₂ : Path},
+        PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂ →
+        w₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ ∧ π₁ = π₂ := by
   induction h₁ with
   | base hP hv =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -42,7 +43,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefBox hv hP hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -64,7 +65,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefMutBorrow hv hP hk hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -86,7 +87,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefMutBorrowDerefCapa hv hP hk hle hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -108,7 +109,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefShrBorrow hv hloan hk hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -133,7 +134,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterSharedLoan hv hk hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -154,7 +155,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterVirtualMutLoan hv hk hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -175,7 +176,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterFakeMutLoan hv hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -196,7 +197,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | cyclicMutLoan hv hborrow hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -221,7 +222,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterVirtualBottom hv hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -242,7 +243,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldTuple hv hi hP hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -264,7 +265,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldAdt hv hi hP hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -286,7 +287,7 @@ private theorem placeEval_adt_agree_aux
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterReservedLoan hv hk hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -300,7 +301,7 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
       | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | enterActivatedResLoan hv hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -314,7 +315,7 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResBorrow hv
       | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | enterActivatedResBorrow hv hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -328,7 +329,7 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
       | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | cyclicResBorrow hv hP hk hloan hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
@@ -348,7 +349,7 @@ private theorem placeEval_adt_agree_aux
       | enterActivatedResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
 
   | ifThenElse hv hrec ih =>
-      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | base hP hv => cases hv
@@ -370,28 +371,28 @@ private theorem placeEval_adt_agree_aux
     Restricting both endpoints to ADTs is essential. Unrestricted evaluation
     may either stop at a transparent wrapper or enter its retained value. -/
 theorem PlaceEval.adt_agree
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
-    Value.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ∧
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
+    Value.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ ∧
       π₁ = π₂ :=
   placeEval_adt_agree_aux hwf h₁ rfl h₂
 
 /-- ADT endpoint agreement preserves the stored constructor index. -/
 theorem PlaceEval.adt_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
     n₁ = n₂ := by
   have hvalue := (h₁.adt_agree hwf h₂).1
   cases hvalue
@@ -399,29 +400,29 @@ theorem PlaceEval.adt_index_eq
 
 /-- Concrete ADT constructor indices agree between two evaluations. -/
 theorem PlaceEval.adt_constructor_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
     c₁ = c₂ :=
   h₁.adt_index_eq hwf h₂
 
 /-- ADT results and endpoint paths of the same place agree. Root lookup is
     functional, and `PlaceEval.adt_agree` handles the remaining projections. -/
 theorem Place.adt_agree
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
-    Value.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ∧
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
+    Value.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂ ∧
       π₁ = π₂ := by
   cases h₁ with
   | base hpos₁ hlookup₁ heval₁ =>
@@ -434,14 +435,14 @@ theorem Place.adt_agree
 /-- The constructor index is independent of the derivation used to
     evaluate an ADT-valued place. -/
 theorem Place.adt_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
     n₁ = n₂ := by
   have hvalue := (h₁.adt_agree hwf h₂).1
   cases hvalue
@@ -451,14 +452,14 @@ theorem Place.adt_index_eq
     selected by any other ADT-valued derivation of that place. This retains the
     fixed branch index needed by `Eval-Match`'s write premise. -/
 theorem Place.adt_constructor_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
-    {vs₁ vs₂ : List Value}
-    (h₁ : Place Γ Ω p k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : Place Γ Ω p k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :
+    {vs₁ vs₂ : List Value} {ηs₁ ηs₂ : List Lifetime}
+    (h₁ : Place Γ Ω p k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁ ηs₁) π₁)
+    (h₂ : Place Γ Ω p k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂ ηs₂) π₂) :
     c₁ = c₂ :=
   h₁.adt_index_eq hwf h₂
 

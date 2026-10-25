@@ -354,7 +354,7 @@ private noncomputable def Value.transportWorkAt
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
-      | .adt _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
@@ -522,7 +522,7 @@ private theorem Write.transportWork_balance
       have hlenSet : (vs.set i replacement).length = vs.length :=
         List.length_set
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs ηs i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

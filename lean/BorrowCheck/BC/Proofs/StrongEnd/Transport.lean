@@ -631,11 +631,11 @@ application whose fields match its declaration. **Do not use
 /-- The instantiated field types of a well-formed, locally closed ADT are
     locally closed. -/
 private theorem fieldTypes_LC_of {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {T : String} {T_d : TypeDecl} {n : Nat} {αs γs : List (Option Lifetime)}
     {τs τf : List Value} (hd : D.HasTypeDecl T T_d)
     (hl : (Value.adt T (αs.map LftVar.ofOpt) τs).ClosedIn [])
     (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
-    (hf : T_d.fieldTypes n αs τs = τf) :
+    (hf : T_d.fieldTypes n αs τs γs = τf) :
     ∀ k (hk : k < τf.length), τf[k].ClosedIn [] := by
   subst hf
   intro k hk
@@ -1104,7 +1104,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (by lcv_close) (by lcv_close) hctx
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case sConsAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hf hlenυ hfields ihυ hw hwT hlS
         hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       -- The declared field types are instantiated at the *current* arguments,
       -- and `TypeDecl.fieldTypes_endLifetimes` says instantiation commutes
@@ -1121,7 +1121,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hex hf hlenυ
           hfields).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
@@ -1145,12 +1145,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₁ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
       refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+        (by omega) ?_ hn hex rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -1161,7 +1161,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (by lcv_close) (fieldTypes_LC_of hD hd hlT hwT hf k (by omega)) hctx
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case sAdtStruct =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS
+      intros; intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS
         hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       subst he₀
       subst he₁
@@ -1195,12 +1195,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₀ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
       refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+        hone hex (by omega) ?_ rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans
@@ -1588,7 +1588,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -1603,7 +1603,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hex hf hlenυ
           hfields).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
@@ -1627,12 +1627,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₁ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
       refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+        (by omega) ?_ hn hex rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -1644,7 +1644,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -1683,12 +1683,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₀ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
       refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+        hone hex (by omega) ?_ rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans
@@ -1824,7 +1824,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ k (by omega)) rfl)
   case fStruct =>
       intros; intros
-      rename_i τf hv hd hlenα hlenτ hone hτf _ ih hw hlS Ξ _ _ _ hctx hend heq
+      rename_i τf hv hd hlenα hlenτ hone hex hτf _ ih hw hlS Ξ _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
@@ -1854,13 +1854,13 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hends j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (D := D) (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (D := D) (Δ := Δ)
           (hD.wellFormedCtors hd) hokf
           (AnnOk.of_ends hD hlena hlen
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hends)
           hlen hends hτf
       exact .struct rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
-        (hlenτ.trans hlen) hone rfl (fun k hk =>
+        (hlenτ.trans hlen) hone hex rfl (fun k hk =>
         ih k (by omega) (hτfwf k (by omega)) (fieldTypes_LC_of hD hd hlS hw hτf k (by omega)) hctx
           (hendf k (by omega)) rfl)
   case fBot =>
@@ -2112,7 +2112,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case fnConsAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -2127,7 +2127,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout₁
       have hwc := Value.WellFormedL.cons_iff.mp hw
       have hwa := Value.WellFormedL.adt_iff.mp
-        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hf hlenυ
+        ((SubtypeM.consAdt rfl rfl hd hlenα hlenτ hcompat hn hex hf hlenυ
           hfields).wellFormedL_iff hD |>.mp hw)
       obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
       obtain rfl := hda.unique hd
@@ -2151,12 +2151,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₁ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₁
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₁) hlen₁
           hend₁ hf
       refine .consAdt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) ?_ hn rfl (by omega) (fun k hk => ?_)
+        (by omega) ?_ hn hex rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (hendτ₀ j (by omega)).symm.trans
           ((hcompat j (by omega)).trans
@@ -2168,7 +2168,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case fnAdtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ _ _ _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -2207,12 +2207,12 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
             exact Value.EndLifetimes.closed hD (hend₀ j (by omega))
               (hc.2 _ (List.getElem_mem (by omega))))⟩
       obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
+        TypeDecl.fieldTypes_endLifetimes_nil (Δ := Δ)
           (hD.wellFormedCtors hd) hokf (AnnOk.of_ends hD hlena hlen₀
             (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (by lcv_close)) hend₀) hlen₀
           hend₀ hf
       refine .adtStruct rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        hone (by omega) ?_ rfl (by omega) (fun k hk => ?_)
+        hone hex (by omega) ?_ rfl (by omega) (fun k hk => ?_)
       · intro j hj
         exact (((hend₀ j (by omega)).wellFormedL_compat hD).2
           (hwa.2 _ (List.getElem_mem (by omega)))).symm.trans

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillRelEnding
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 @[expose] public section
@@ -511,7 +512,7 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     (`γ` may be a dead lifetime of the constraints, where the ended constraints
     have `∅`). -/
 theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {K : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {K : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ K Α allowDead)
     (hτ : BC.Value.EndLifetimes D K τ_fn τ'_fn)
@@ -630,7 +631,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     obtain ⟨γ₀, rfl⟩ := List.length_eq_one_iff.mp hγs.1
     have hγ₀X := hγs.not_mem (List.mem_singleton_self γ₀)
     simp only [Finset.mem_union, Finset.mem_singleton, not_or,
-      BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
+      LftCtx.lifetimes_eq, BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨⟨hγ₀K, hγ₀C⟩, hγ₀τ⟩, hγ₀γ⟩ := hγ₀X
     obtain ⟨βs₀, τ'_j₀, hfr₀, hinst₀, hw'₀, hmove₀, hforget₀⟩ :=
       hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀K) j τ_j hj
@@ -647,7 +648,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       intro β hβ
       have := hfr₁.not_mem hβ
       simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, not_or,
-        BC.LftCtx.mem_lifetimes_iff_live] at this
+        LftCtx.lifetimes_eq, BC.LftCtx.mem_lifetimes_iff_live] at this
       exact ⟨this.2.2.1, this.1.1.2, this.1.1.1, this.1.2.1, this.1.2.2, this.2.1⟩
     have hagree := constraintsAgree_openFree_endLft (B := K) (K := K) (βs := βs₁) (C := C₀)
       (fun a ha hd => ⟨fun hl => BC.LftDead.some_iff.mp hd hl,
@@ -669,7 +670,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       rcases Finset.mem_union.mp hm with hm | hm
       · rcases Finset.mem_union.mp hm with hm | hm
         · rcases Finset.mem_union.mp hm with hm | hm
-          · rw [BC.LftCtx.mem_lifetimes_iff_live] at hm
+          · rw [LftCtx.lifetimes_eq, BC.LftCtx.mem_lifetimes_iff_live] at hm
             exact hxK hm
           · exact hxγ (Finset.mem_singleton.mp hm)
         · exact hxτ' hm

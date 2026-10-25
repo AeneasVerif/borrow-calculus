@@ -904,8 +904,8 @@ theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       exact .fieldTuple rfl (by simp only [List.getElem?_map, hget, Option.map_some]) rfl hih
   | fieldAdt hv hget hP hin ih =>
       subst hv; subst hP
-      rename_i π₀ π₁ υ_f w₀ T n cons αs τs υs f Q k₀
-      have hc : (Value.adt T n cons αs τs υs).childAt (.field f) = some υ_f := by
+      rename_i π₀ π₁ υ_f w₀ T n cons αs τs υs ηs f Q k₀
+      have hc : (Value.adt T n cons αs τs υs ηs).childAt (.field f) = some υ_f := by
         simp only [Value.childAt, hget]
       have hih := ih (hr.step hc)
       rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
@@ -1131,14 +1131,14 @@ theorem Value.expand_eq_tuple {s : SymbolId} {c : Bool} {y : Value} {vs : List V
 
 theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {n : Nat}
     {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value}
-    (h : y.expandFn s c = .adt T n cons αs? τs vs)
+    {vs : List Value} {ηs : List Lifetime}
+    (h : y.expandFn s c = .adt T n cons αs? τs vs ηs)
     (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
-    ∃ τs₀ vs₀, y = .adt T n cons αs? τs₀ vs₀ ∧ vs = vs₀.map (Value.expandFn s c) := by
+    ∃ τs₀ vs₀, y = .adt T n cons αs? τs₀ vs₀ ηs ∧ vs = vs₀.map (Value.expandFn s c) := by
   cases y with
-  | adt T' n' cons' αs' τs' ws =>
+  | adt T' n' cons' αs' τs' ws ηs' =>
       simp only [Value.expandFn, Value.adt.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, -, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl⟩ := h
       exact ⟨τs', ws, rfl, rfl⟩
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
@@ -1692,7 +1692,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -1720,6 +1720,14 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     unfold Env.BorrowDepAcyclic
     intro ℓ n hd
     exact h hd.of_expand
+  · -- TODO(exadt-w3): `hidden_wf(Γ, Ω)` is preserved by simplification: `expandFn`
+    -- keeps every ADT value's hidden list (`Value.hiddenOf_expandFn`) and the reads of
+    -- the simplified environment come from reads of `Ω` (`EnvRead.of_expand`).
+    sorry
+  · -- TODO(exadt-w3): `hidden_constraints_valid(Γ, Ω)` is preserved by simplification:
+    -- the witnessing shared loans, reads and ADT values survive `expandFn`
+    -- (`EnvRead.expandFn`, `Read.expandFn`).
+    sorry
 
 end BorrowCheck.LLBCA
 

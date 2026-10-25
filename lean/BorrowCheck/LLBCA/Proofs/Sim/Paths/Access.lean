@@ -347,7 +347,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_cons_inv hwf.fnPtrShaped hto with ⟨αs?, vs, rfl, hlen, htos⟩ | hhidden
+      rcases toBC_cons_inv hwf.fnPtrShaped hto with ⟨αs?, vs, ηs, rfl, hlen, htos⟩ | hhidden
       · have hnone : αs? = none := by
           obtain ⟨Td, hd, hshape, _⟩ := hwf.1
           exact hshape.mp rfl
@@ -366,7 +366,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                 (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl)))
             (by simpa using hnc)
             (Values.WellFormed.get hwf.2.1 component hiVs)
-            (Values.AllValidLifetimes.get hal component hiVs)
+            (Values.AllValidLifetimes.get hal.1 component hiVs)
             (hlocal.read_without_cycle (.fieldAdt rfl (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl))
               (by simp [Value.childAt, List.getElem?_eq_getElem hiVs]))
             htoComponent

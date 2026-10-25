@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 namespace BorrowCheck.LLBCA
 
 theorem InitialViews.loan_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value} {ℓ : LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value} {ℓ : LoanId}
     (h : InitialViews D Δ Γ v w) (hl : w.toMutOrCyclicLoan = some ℓ)
     (hleaf : ∀ e, w.childAt e = none) : v = w := by
   unfold InitialViews at h
@@ -21,23 +21,23 @@ theorem InitialViews.loan_eq
       cases hl
 
 theorem InitialViews.cyclicBorrow_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (h : InitialViews D Δ Γ v (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) :
     ∃ c, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ InitialViews D Δ Γ c w :=
   h.invert_back
 
 theorem InitialViews.hasType
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w)
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
-  simpa only [HasType, h.toBC_eq] using ht
+  simpa only [HasType, h.toBC_eq, h.hiddenOf_eq] using ht
 
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
 theorem Env.InitialViews.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
@@ -153,10 +153,11 @@ theorem Env.InitialViews.wellFormed
         obtain ⟨d, rfl, hd⟩ := hloan.invert
         have hwout := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
           (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-        exact ⟨π_l, vis, β, d, hl', hle, hd.sharedSubtype hwout ht⟩
+        exact ⟨π_l, vis, β, d, hl', hle,
+          hd.sharedSubtype (BC.ExtSubtypeMode.isShared_sharedExists _) hwout ht⟩
 
 theorem Env.InitialViews.closedCycles
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor

@@ -41,21 +41,21 @@ attribute [aesop safe]
   SharedSubtypeVT.shrLoanRight
 
 theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ' v v')
     (hΛ : Λ ⊆ Λ') :
     Subtype D Δ Γ Α Λ v v' := by
   revert Λ
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Α Λ' v v' _ =>
+    (motive_1 := fun Γ Α Λ' v v' _ =>
       ∀ Λ, Λ ⊆ Λ' → Subtype D Δ Γ Α Λ v v')
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
     exact .refl rfl
   case transRule =>
-    intro Α Λ' v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ Λ hΛ
+    intro Γ Α Λ' v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ Λ hΛ
     exact .transRule
       (ih₀₁ Λ hΛ)
       (ih₁₂ (Λ ∪ v₀.loanSet)
@@ -106,7 +106,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fakeMutLoan rfl rfl (by assumption) (by aesop)
   case virtualMutLoanDeadLeft =>
-    intro Α Λ' v v' v_inner α₀ α τ_f τs vl
+    intro Γ Α Λ' v v' v_inner α₀ α τ_f τs vl
       hv hdead hlen hfirst hlast hsubs htos ih Λ hΛ
     subst v
     exact .virtualMutLoanDeadLeft vl rfl hdead hlen
@@ -134,7 +134,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fnPtr rfl rfl rfl (by assumption)
   case tuple =>
-    intro Α Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
+    intro Γ Α Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
     subst v
     subst v'
     exact .tuple rfl rfl hlen (fun i hi =>
@@ -166,7 +166,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fakeMutLoanRight rfl rfl (by aesop)
   case shrLoanRight =>
-    intro Α Λ' v v' v_inner v'_inner vis ℓ α hv hv' hfresh hfreshValue
+    intro Γ Α Λ' v v' v_inner v'_inner vis ℓ α hv hv' hfresh hfreshValue
       hhidden hinner ih Λ hΛ
     subst v
     subst v'
@@ -176,7 +176,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hhidden
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs'
+    intro Γ Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs' ηs
       hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
@@ -192,14 +192,14 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
-    intro Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
+    intro Γ Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
     exact .symbolicSubtype hv hv' (ih Λ hΛ)
   case ifThenElse =>
-    intro Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
+    intro Γ Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
     exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
   case lit => intros; trivial
   case resLoan =>
-    intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
+    intro Γ Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
       τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
     exact .resLoan hv hv' ha hb hp
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
@@ -263,7 +263,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
     {τ_seq : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v τ_seq v_f) :
     ∃ vl : List Value,
@@ -304,12 +304,12 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
             simpa only [List.getElem_cons_succ] using htos i hi'
 
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
-theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_inner : Value}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τ_s : List BC.Value}
     (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_s)
-    (hdead : LftDead Γ (some α))
+    (hdead : LftDead Γ.ctx (some α))
     (hseq : subtypedValSequence D Δ Γ Α Λ v_inner
       (τ_f :: τ_s) v') :
     Subtype D Δ Γ Α Λ v v' := by

@@ -33,7 +33,7 @@ are the transports that must show the destroyed identifier does not survive and
 
 namespace BorrowCheck.LLBCA
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   {Alpha : Finset Lifetime} {Λ : Finset LoanId}
 
 /-! ## The path relation -/
@@ -289,7 +289,7 @@ private theorem Env.dissolve_mutLoanOrigin
     ∃ π₀ vis₀ δ δs,
       EnvRead Ω π₀ (.mutLoan vis₀ ℓ γ₀ δ σ_f δs) ∧
       BC.LftLe Γ (some δ) (some γ) ∧
-      (∃ Α : BC.LftSet, BC.Subtype D Δ.toBC Γ Α (latestFuture σ_f δs)
+      (∃ Α : BC.LftSet, BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular (latestFuture σ_f δs)
         (latestFuture σ_f σs)) ∧
       Env.Dissolved π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
@@ -298,7 +298,7 @@ private theorem Env.dissolve_mutLoanOrigin
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, vis, γ, σs,
       hwrite_b.returnBorrow_mutLoanOrigin hsource,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
+      .refl rfl, ⟨∅, BC.ExtSubtype.refl_ext _⟩,
       .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
@@ -382,7 +382,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
       EnvRead Ω π₀
         (.mutBorrow ℓ δ₀ δ σ_p_0 θ_p sourceCurrent) ∧
       δ₀ = γ₀ ∧
-      BC.Subtype D Δ.toBC Γ ∅ σ_p θ_p ∧
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular σ_p θ_p ∧
       Env.Dissolved π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -391,7 +391,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
   · obtain ⟨sourceCurrent, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hsource
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, BC.ExtSubtype.refl_ext _, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     have hsourceUnique : v_c.MutBorrowUnique := by
@@ -422,7 +422,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
     obtain ⟨sourceCurrent₀, hsource₀⟩ :=
       hwrite_b.returnBorrow_mutBorrowOrigin hold
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent₀,
-      hsource₀, rfl, .refl rfl, .same rfl⟩
+      hsource₀, rfl, BC.ExtSubtype.refl_ext _, .same rfl⟩
 
 private theorem Env.dissolve_shrLoanOriginOrFresh
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
@@ -487,7 +487,7 @@ theorem Env.dissolve_shrBorrowOrigin
     ∃ π₀ δ σ,
       EnvRead Ω π₀ (.shrBorrow ℓ γ₀ τ₀ δ σ) ∧
       BC.LftLe Γ γ δ ∧
-      BC.SharedSubtype D Δ.toBC Γ σ τ ∧
+      SharedViewSteps D Δ Γ σ τ ∧
       Env.Dissolved π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -495,7 +495,7 @@ theorem Env.dissolve_shrBorrowOrigin
     ⟨S, hπ, hS, old, hold, hwriteOld⟩
   · exact ⟨π, γ, τ,
       hwrite_b.returnBorrow_shrBorrowOrigin hsource,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl rfl, .refl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     obtain ⟨R₀, δ, σ, hsource, hbranches, hle, hsub⟩ :=
@@ -631,7 +631,7 @@ private theorem Env.dissolve_mutLoanTarget
     ∃ π' vis' δ δs,
       EnvRead Ω₂ π' (.mutLoan vis' ℓ γ₀ δ σ_f δs) ∧
       BC.LftLe Γ (some γ) (some δ) ∧
-      (∃ Α : BC.LftSet, BC.Subtype D Δ.toBC Γ Α (latestFuture σ_f σs)
+      (∃ Α : BC.LftSet, BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular (latestFuture σ_f σs)
         (latestFuture σ_f δs)) ∧
       Env.Dissolved π_b π_l π π' := by
   by_cases hprefix : Path.IsPrefix π_b π
@@ -672,7 +672,7 @@ private theorem Env.dissolve_mutLoanTarget
     exact ⟨π, vis, γ, σs,
       (EnvWrite.read_disjoint hwrite_l
         ⟨hnotLoanPrefix, hnotReadPrefix⟩).mpr hread₁,
-      .refl rfl, Exists.intro (∅ : BC.LftSet) (BC.SubtypeM.refl rfl),
+      .refl rfl, ⟨∅, BC.ExtSubtype.refl_ext _⟩,
       .same rfl⟩
 
 private theorem Env.dissolve_mutBorrowTarget
@@ -699,7 +699,7 @@ private theorem Env.dissolve_mutBorrowTarget
       EnvRead Ω₂ π'
         (.mutBorrow ℓ γ₀ δ σ_p_0 σ'_p current') ∧
       BC.LftGe Γ γ δ ∧
-      BC.Subtype D Δ.toBC Γ ∅ σ'_p σ_p ∧
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular σ'_p σ_p ∧
       Env.Dissolved π_b π_l π π' := by
   by_cases hprefix : Path.IsPrefix π_b π
   · have hneq : π ≠ π_b := by
@@ -732,7 +732,7 @@ private theorem Env.dissolve_mutBorrowTarget
       hwrite_l.mutBorrowTarget_outside
         hborrow₁ hnotLoanPrefix
     exact ⟨π, γ, σ_p, targetCurrent, hborrow₂,
-      .refl rfl, .refl rfl, .same rfl⟩
+      .refl rfl, BC.ExtSubtype.refl_ext _, .same rfl⟩
 
 /-- A cyclic mutable loan *other than the dissolved one* survives a dissolve.
     Unlike the give-back's cyclic transport, this one needs `hnotOuter`: the
@@ -1736,7 +1736,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
   exact ⟨targetBorrow, δ₀, δ', σ_p_0, σ'_p, targetCurrent,
     htargetBorrow,
     hrelated.1,
-    BC.Subtype.trans hpromise hrelated.2⟩
+    BC.ExtSubtype.trans_ext hpromise hrelated.2⟩
 
 theorem Env.dissolve_mbToMl {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1777,14 +1777,15 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
   exact ⟨targetLoan, vis_t, ε₀, ε', σ_f, σs',
     htargetLoan,
     hrelated.1.trans hfixedBorrow,
-    BC.Subtype.trans hpromise hrelated.2⟩
+    BC.ExtSubtype.trans_ext hpromise hrelated.2⟩
 
 private theorem Value.dissolve_hasType_of_subtype_toBC
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
+    (hhid : w.hiddenOf ⊆ v.hiddenOf)
     (htype : HasType D Δ Γ Α w τ) :
-    HasType D Δ Γ Α v τ := by
-  exact BC.Subtype.trans hsub htype
+    HasType D Δ Γ Α v τ :=
+  HasType.ofSubtypeBack_at hsub hhid htype
 
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
@@ -1855,7 +1856,10 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
       hborrow₀ hnotOuter
   exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow',
-    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub
+    (by
+      -- TODO(exadt-w3): the transform keeps the hidden lifetimes of the retained value.
+      sorry) htype₀⟩
 
 theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1929,11 +1933,14 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
   injection hvalue with _ _ _ _ _ _ _ hv
   subst hv
   exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub
+    (by
+      -- TODO(exadt-w3): the transform keeps the hidden lifetimes of the retained value.
+      sorry) htype₀⟩
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/
 theorem Env.dissolve_noHardShrBorrow
-    {Γ' : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {Γ' : LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c v_f : Value}
     (hborrow : EnvRead Ω π_b

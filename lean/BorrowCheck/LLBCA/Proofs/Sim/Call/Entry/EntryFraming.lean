@@ -43,7 +43,7 @@ theorem callee_entry_held_var_frozen {Γ₀ : BC.LftCtx}
 /-- The declared-input construction exposes its actual literal caller tail
 and oldest original payload provenance, in addition to every ordinary entry
 premise. The existing declared_entry contract remains unchanged. -/
-theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
@@ -53,7 +53,7 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
-      EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
+      EnvSubtype D Δ (.ext Γ) ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
       Env.SimInvariant D Δ Γ [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧

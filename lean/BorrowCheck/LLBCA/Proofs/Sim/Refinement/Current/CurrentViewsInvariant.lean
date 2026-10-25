@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     Cyclic retained values are equal, so their ordinary typing contracts are
     reused unchanged, rather than inferred from compatible BC views. -/
 theorem Env.CurrentViews.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
@@ -128,7 +128,7 @@ theorem Env.CurrentViews.wellFormed
           hd.sharedSubtype hwf.declsWf hwout₀ hwout₁ ht⟩
 
 theorem Env.CurrentViews.closedCycles
-    {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Γ_s : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor

@@ -100,3 +100,34 @@
 #let plProgramInit(d, f, v, se, b) = helpers.plProgramInit(d, f, $(#v : #helpers.tu32)$, se, b)
 #let plEvalProgram(d, n, f, v, out) = helpers.plEvalProgram(d, n, f, $#v : #helpers.tu32$, out)
 #let plProgramValue(v) = $#v : #helpers.tu32$
+
+// Extended subtyping (doc/BC/07-extended-subtyping.typ). The reference leaves the
+// projection `Γ.ctx` of an extended lifetime context implicit, writes `Γ[exists := X]`
+// with `lxwith`, `α^? ∉ Γ.forbidden` and `{α^? ≤ γ_l | l}` inline, and has no helper
+// for the instantiation `T_d.C_n.exists[l] ↦ ρ^?` of every existential lifetime.
+#let lxctximplicit(g) = g
+#let lxwithexists(g, v) = helpers.lxwith(g, "exists", v)
+#let pnotforbidden(g, a) = $#a in.not #helpers.lforbidden(g)$
+#let lconstrsle(a, gs) = ${#a <= gamma | gamma in #gs}$
+#let dexistsargs(td, n, r) = helpers.ov(r)
+// `BC.LftCtx.mk`: a lifetime context written as a record, as in Reorg-Subtype-Exists.
+#let lctxrecord(l, f, c) = ${#helpers.kw("live") = #l, #helpers.kw("frozen") = #f,
+  #helpers.kw("constraints") = #c}$
+// Memberships in sets the reference defines by equations (doc/BC/14-statements.typ,
+// doc/BC/15-adt.typ), and the equations `path_mode(…) = m`.
+#let jinfnlfts(dctx, t, a) = $#a in #helpers.pfnlfts(dctx, t)$
+#let jinsharedloansty(t, projs, r) = $#r in #helpers.psharedloansty(t, projs)$
+#let jinsharedloans(o, pi, r) = $#r in #helpers.psharedloans(o, pi)$
+#let jpathmodety(g, m, t, projs, m2) = $#helpers.ppathmodety(g, m, t, projs) = #m2$
+#let jpathmode(g, o, pi, m) = $#helpers.ppathmode(g, o, pi) = #m$
+
+// LLBCα lifetime contexts (doc/Proofs/llbca.typ, § Lifetime contexts). The operations
+// which are not total on well-formed LLBCα lifetime contexts are stated in Lean as
+// relations; the reference writes them as equations.
+#let llctxrecord(g, l, f, c, h) = $#g = {#helpers.kw("live") = #l, #helpers.kw("frozen") = #f,
+  #helpers.kw("constraints") = #c, #helpers.kw("hidden") = #h}$
+#let lwithhiddeneq(gr, g, g2) = $#gr = #helpers.lwithhidden(g, g2)$
+#let lsubsteq(s, g, g2) = $#helpers.lsubst(s, g) = #g2$
+#let lisextendc(g2, g, c) = $#g2 = #helpers.lextendc(g, c)$
+// Reorg-RenameHidden: the swap `σ = {η ↦ η', η' ↦ η}`.
+#let lswap(a, b) = ${#a |-> #b, #b |-> #a}$

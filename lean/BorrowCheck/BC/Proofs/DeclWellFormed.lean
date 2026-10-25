@@ -20,6 +20,13 @@ def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=
 theorem TypeDecl.tyVarCtx_names (T_d : TypeDecl) :
     T_d.tyVarCtx.names = T_d.boundTyVarCtx.names := rfl
 
+/-- The lifetime context of a constructor without existential lifetime is the
+    lifetime context of its declaration. -/
+theorem TypeDecl.ctorLftCtx_of_ctorExists_nil {T_d : TypeDecl} {n : Nat}
+    (hc : T_d.Consistent) (h : T_d.ctorExists n = []) :
+    T_d.ctorLftCtx n hc = T_d.lftCtx hc := by
+  simp only [TypeDecl.ctorLftCtx, TypeDecl.lftCtx, h, List.toFinset_nil, Finset.union_empty]
+
 end BorrowCheck.BC
 
 end

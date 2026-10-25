@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Initialize the actual callee frame, transport its entry subtype, and use
     the source body's code-parametric IH for the canonical target body. -/
-theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
+theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     {Ω Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs_l : List BC.Lifetime} {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
@@ -26,7 +26,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.subst σ))
     (hΓ : Γ₁ = Γ.freeze)
-    (hsub : EnvSubtype D Δ Γ₁
+    (hsub : EnvSubtype D Δ (.ext Γ₁)
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) Ω_e)
     (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
     (ih : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b →
@@ -40,6 +40,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
       LLBC.CallInit D Ω_l f αs_l τs_l ops_l b_l Ω_e_l ∧
       LLBC.EvalBlock D Ω_e_l n b_l o_b_l ∧ OutcomeToLLBC D Δ o_b o_b_l ∧
       o_b.ExecutionState D Δ := by
+  have hD := hs.declsWf
   have hwf := hs.declsWf.2 f f_d hd
   subst Γ₁
   obtain ⟨ws, Ω_m_l, hop_l, hvals, hEnv_m, hheld⟩ :=
@@ -70,7 +71,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     have htype := hinputs k hkm f_d.inputs[k].1 f_d.inputs[k].2 (List.getElem?_eq_getElem hki)
     have hvalue := hheld.1.held (List.mem_map.mpr ⟨k, List.mem_range.mpr hkm, rfl⟩)
     have hcompat : CompatType D (υs k) (f_d.inputs[k].2.subst σ) :=
-      BC.Subtype.toCompatRec hs.declsWf htype hvalue.toBC
+      HasType.toCompatRec hs.declsWf htype hvalue.toBC
     have hv : ToLLBC D Δ (υs k) ws[k] := by
       have hkr : k < ((List.range m).map υs).length := by simpa using hkm
       simpa only [List.get_eq_getElem, List.getElem_map, List.getElem_range] using hvals.get hkr hk
@@ -93,7 +94,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
-theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
+theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
@@ -111,7 +112,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
       HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ))
     (hwfσ : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a))
     (hΓ : Γ₁ = Γ₀.freeze)
-    (hsub : EnvSubtype D Δ Γ₁
+    (hsub : EnvSubtype D Δ (.ext Γ₁)
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1))) Ω_e)
     (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
     (ih : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b →

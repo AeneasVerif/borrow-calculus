@@ -16,6 +16,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     (hinner : Write vc P_l (.cyclicMutLoan vis ℓ Α_c β tf ts) vc')
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc') Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
+  have hD := hs.declsWf
   have hr := hb.mutBorrow_inner_read hl
   have hbwf := hs.read hb
   have hlwf := hs.read hl

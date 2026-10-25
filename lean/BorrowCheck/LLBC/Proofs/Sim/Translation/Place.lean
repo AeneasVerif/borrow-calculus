@@ -112,7 +112,7 @@ private theorem Capa.toLLBC_ne_mut {k : Capa} (h : k ≠ .mut) :
   | deref α => simp [Capa.toLLBC]
 
 /-- Both prefix reads refer to actual values; target layout choices remain arbitrary. -/
-theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {π π' : Path} {v r : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k r π') (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∀ {π_l : LLBC.Path} {w : LLBC.Value}, EnvRead Ω π v → LLBC.EnvRead Ω_l π_l w →
@@ -275,7 +275,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC, hget])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .fieldTuple rfl hget' rfl ht, hout⟩
-  | @fieldAdt π π' v v_f w T n cons αs τs vs i P Q k hv hget hP hp ih =>
+  | @fieldAdt π π' v v_f w T n cons αs τs vs ηs i P Q k hv hget hP hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
       subst hP
@@ -288,7 +288,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .fieldAdt rfl hget' rfl ht, hout⟩
 
-theorem Place.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Place.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Place Γ Ω p k v π) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
@@ -306,7 +306,7 @@ theorem Place.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨π_l, w, hπ_l, .base ?_ hl' ht, hrel'⟩
       simpa only [hEnv.findVarPos] using hf
 
-theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem PlaceEval.map_relation {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {R : Path → Path → Prop}
     (happend : ∀ {π ρ}, R π ρ → ∀ e : PathElem, R (π ++ [e]) (ρ ++ [e]))
     (hsl : ∀ {π vis ℓ α v}, EnvRead Ω π (.shrLoan vis ℓ α v) →
@@ -373,7 +373,7 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
       exact ⟨ρ', hR', .fieldAdt hv hg hP hp'⟩
 
-theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
+theorem PlaceEval.immut_context {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k v' π') (hk : k = .immut) :
     PlaceEval Γ' Ω π v P k v' π' := by

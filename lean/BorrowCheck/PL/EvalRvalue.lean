@@ -8,11 +8,6 @@ public import BorrowCheck.BC.Substitution
 
 namespace BorrowCheck.PL
 
-@[typst "plCtorSubst" [true, true, true] false]
-def TypeDecl.operandSubst (T_d : BC.TypeDecl) (αs : List BC.Lifetime)
-    (τs : List BC.Value) : BC.Subst :=
-  BC.Subst.ofParams (T_d.lifetimes.map (·.name)) (T_d.typeVars.map (·.name)) αs τs
-
 @[rules "PL operand evaluation rules", "Op",
   typst "plEvalOp" [true, true, true, true] false]
 inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop where
@@ -31,7 +26,7 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
   | cons : ∀ {S : State} {op : BC.Operand} {v : Value}
       {T : String} {n : Nat} {T_d : BC.TypeDecl}
       {αs : List BC.Lifetime} {τs : List BC.Value}
-      {ops : List BC.Operand} {vs : List Value} {σ : BC.Subst},
+      {ops : List BC.Operand} {vs : List Value} {τf : List BC.Value},
       op = .cons T n αs τs ops →
       D.HasTypeDecl T T_d →
       n < T_d.constructors.length →
@@ -40,9 +35,13 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
       (hops : ops.length = vs.length) →
       (hfields : vs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < ops.length), EvalOp D S ops[k] vs[k]) →
-      σ = TypeDecl.operandSubst T_d αs τs →
-      (∀ k (hk : k < vs.length),
-        vs[k].Compatible D ((T_d.ctor n).fields[k].subst σ)) →
+      -- `σ(T_d.C_n.fields)` with
+      -- `σ = {T_d.lifetimes[i] ↦ α_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ ∅}`:
+      -- `BC.Subst` is a renaming, which cannot map a lifetime to `∅`, so the
+      -- instantiated field types are those of the declaration (`fieldTypes`)
+      T_d.fieldTypes n (αs.map some) τs (T_d.existsArgs n none) = τf →
+      (∀ k (hk : k < vs.length) (hk' : k < τf.length),
+        vs[k].Compatible D τf[k]) →
       v = .adt T n τs vs →
       EvalOp D S op v
 

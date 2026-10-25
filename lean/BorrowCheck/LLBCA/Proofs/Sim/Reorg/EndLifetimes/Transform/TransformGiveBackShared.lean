@@ -9,14 +9,14 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 namespace BorrowCheck.LLBCA
 
 structure Value.SharedTransform
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   sourceWf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ Α true
   targetWf : ∃ Α : BC.LftSet, target.WellFormed D Δ Γ Α true
   shape : target.toBC.shape = source.toBC.shape
-  sharedView : ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+  sharedView : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
     BC.Ctx.Le Γ Γ' →
-    SharedSubtypeVT D Δ Γ' source τ →
-    SharedSubtypeVT D Δ Γ' target τ
+    SharedSubtypeVT D Δ Γ' m source τ →
+    SharedSubtypeVT D Δ Γ' m target τ
   placeDeref : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {δ : Lifetime} {out : Value},
     BC.LftLive Γ δ →
@@ -25,11 +25,11 @@ structure Value.SharedTransform
       PlaceEval Γ Ω π target P (.deref δ) out' π' ∧
       (∀ {Α : BC.LftSet}, out.WellFormed D Δ Γ Α true →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ)
+        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          SharedSubtypeVT D Δ Γ m out τ →
+          SharedSubtypeVT D Δ Γ m out' τ)
 theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target) :
@@ -44,29 +44,29 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
 }
 
 theorem Value.SharedTransform.refl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value}
     (hwf : v.WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ v v := {
   sourceWf := ⟨Α, hwf⟩
   targetWf := ⟨Α, hwf⟩
   shape := rfl
-  sharedView := fun hΓ hview => hview
+  sharedView := fun _ _ hview => hview
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     exact ⟨out, π_out, hpe,
-      fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+      fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
 }
 
 theorem Value.SharedTransform.trans {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : Value.SharedTransform D Δ Γ v₀ v₁)
     (h₁₂ : Value.SharedTransform D Δ Γ v₁ v₂) :
     Value.SharedTransform D Δ Γ v₀ v₂ := {
   sourceWf := h₀₁.sourceWf
   targetWf := h₁₂.targetWf
   shape := h₁₂.shape.trans h₀₁.shape
-  sharedView := fun hΓ hview =>
-    h₁₂.sharedView hΓ (h₀₁.sharedView hΓ hview)
+  sharedView := fun hm hΓ hview =>
+    h₁₂.sharedView hm hΓ (h₀₁.sharedView hm hΓ hview)
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     obtain ⟨mid, π_mid, hpe₁, hpres₁⟩ :=
@@ -76,11 +76,11 @@ theorem Value.SharedTransform.trans {Δ : TyVarCtx}
     exact ⟨out', π', hpe₂, fun hwf => by
       obtain ⟨⟨Α_mid, hwfMid⟩, hview₁⟩ := hpres₁ hwf
       obtain ⟨hwfOut, hview₂⟩ := hpres₂ hwfMid
-      exact ⟨hwfOut, fun hview => hview₂ (hview₁ hview)⟩⟩
+      exact ⟨hwfOut, fun hm hview => hview₂ hm (hview₁ hm hview)⟩⟩
 }
 
 theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {source target : Value} (hD : D.WellFormed)
+    {Γ : LftCtx} {source target : Value} (hD : D.WellFormed)
     (h : Value.SharedTransform D Δ Γ source target)
     {τ : BC.Value} (hcompat : CompatType D source τ) :
     CompatType D target τ := by
@@ -95,7 +95,7 @@ theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
     (h.shape.trans hsourceShape)
 
 theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
+    {Γ : LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hsourceWf : source.WellFormed D Δ Γ Α true) :
@@ -118,20 +118,89 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     targetWf := hsteps.wellFormed hD ⟨Α, hsourceWf⟩
     shape := hshape
     sharedView := by
-      intro Δ τ hΓΔ hview
-      exact hsteps.sharedSubtype_of_le hD hΓΔ
-        (BC.Ctx.Le.refl Γ) hΓΔ ⟨Α, hsourceWf⟩ hview
+      intro Γ' m τ hm hΓΓ' hview
+      exact hsteps.sharedSubtype_of_le hD hm hΓΓ'
+        (BC.Ctx.Le.refl Γ) hΓΓ' ⟨Α, hsourceWf⟩ hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
         hsteps.placeEval_sameEnv hpe (Or.inr ⟨δ, rfl⟩) π
       exact ⟨out', π', hpe',
         fun hwf => ⟨hstepsOut.wellFormed hD ⟨_, hwf⟩,
-          fun hview => hstepsOut.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩
+          fun hm hview => hstepsOut.sharedSubtype hD hm ⟨_, hwf⟩ hview⟩⟩
   }
 
+/-- The ended borrow's pinned view climbs from the dead lifetime `∅` to the
+    existential crossing lifetime `γ`: ExtSubtype-MutableBorrow-Exists with the
+    shared core of the borrowed value as content. -/
+private theorem deadMutBorrowExists_step {Δ : TyVarCtx} {Γ' : LftCtx}
+    {ρ γ : Option Lifetime} {X : Finset Lifetime} {τ_p_0 τ''_p τ_c_0 τ''_c : BC.Value}
+    (hcompat : BC.Compat D τ_p_0 τ''_p) (hγdead : BC.LftDead Γ' γ)
+    (hX : X ⊆ Γ'.live \ Γ'.frozen)
+    (hcoreLe : BC.ExtSubtype D Δ.toBC ⟨Γ'.toLftCtx, X, ∅⟩ ∅
+      (BC.ExtSubtypeMode.cross Γ' (.sharedExists ρ) γ) τ_c_0 τ''_c) :
+    BC.ExtSubtype D Δ.toBC ⟨Γ'.toLftCtx, X, ∅⟩ ∅ (.sharedExists ρ)
+      (.mutBorrow none τ_p_0 τ_c_0) (.mutBorrow γ τ''_p τ''_c) := by
+  have hnf : BC.ExtLftCtx.NotForbidden ⟨Γ'.toLftCtx, X, ∅⟩ γ := by
+    intro g hg hmem
+    subst hg
+    have hX' : g ∈ X := by
+      simpa [BC.ExtLftCtx.forbidden] using hmem
+    exact hγdead.not_live (Finset.mem_sdiff.mp (hX hX')).1
+  have hnf₀ : BC.ExtLftCtx.NotForbidden ⟨Γ'.toLftCtx, X, ∅⟩ none := by
+    intro g hg
+    cases hg
+  exact BC.ExtSubtype.mutBorrowExists (α := none) (β := γ) (τ_p := τ_p_0) (τ_c := τ_c_0)
+    rfl rfl rfl (.deadLe hγdead) ⟨hnf₀, hnf⟩ hcompat hcoreLe
+
+/-- The promise of the ended borrow stays compatible with the promise of its
+    existential view. -/
+private theorem deadMutBorrowExists_compat {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : BC.LftSet} {ℓ : LoanId} {α₀ : Lifetime} {α ρ γ β : Option Lifetime}
+    {X : Finset Lifetime} {τ_p_0 τ_p τ_c τ''_p τ''_c τ'_p τ'_c : BC.Value}
+    {current : Value}
+    (hD : D.WellFormed)
+    (hsourceWf :
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
+    (htargetWf :
+      (Value.deadMutBorrow none τ_p_0 τ_p (current.sharedCore D) τ_c).WellFormed D Δ Γ Α true)
+    (hcompat : BC.Compat D τ_p_0 τ''_p) (hγdead : BC.LftDead Γ' γ)
+    (hX : X ⊆ Γ'.live \ Γ'.frozen)
+    (hcoreLe : BC.ExtSubtype D Δ.toBC ⟨Γ'.toLftCtx, X, ∅⟩ ∅
+      (BC.ExtSubtypeMode.cross Γ' (.sharedExists ρ) γ) (current.sharedCore D) τ''_c)
+    (hsub : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ (.sharedExists ρ)
+      (.mutBorrow γ τ''_p τ''_c) (.mutBorrow β τ'_p τ'_c)) :
+    BC.Compat D τ_p_0 τ'_p := by
+  obtain ⟨X', _, hpin⟩ :=
+    pinned_trans ⟨X, hX, deadMutBorrowExists_step hcompat hγdead hX hcoreLe⟩ hsub
+  have hwfP := hsourceWf.2.2.2.2
+  have hwfP0 : BC.Value.WellFormed D Δ.toBC τ_p_0 := hsourceWf.2.2.1.wf_fwd hD hwfP
+  have hcPP0 : BC.Compat D τ_p τ_p_0 := hsourceWf.2.2.1.wf_compat hD hwfP
+  have hwfC0 := htargetWf.2.2.2.2.2.2
+  obtain ⟨_, _, hcC0⟩ := htargetWf.2.2.2.2.2.1
+  have hcC0C : BC.Compat D (current.sharedCore D) τ_c := hcC0.wf_compat hD hwfC0
+  have hcP0C0 : BC.Compat D τ_p_0 (current.sharedCore D) :=
+    hcPP0.symm.trans (htargetWf.1.trans hcC0C.symm)
+  have hwfL : (BC.Value.mutBorrow none τ_p_0 (current.sharedCore D)).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hcP0C0, hwfP0.toL, hwfC0.toL⟩
+  have hcl : (BC.Value.mutBorrow none τ_p_0 (current.sharedCore D)).Closed := by
+    have h₁ := hwfP0.closed
+    have h₂ := hwfC0.closed
+    simp only [BC.Value.Closed, BC.Value.ClosedIn] at h₁ h₂ ⊢
+    exact ⟨trivial, h₁, h₂⟩
+  have hc := hpin.toCompatRec hD hwfL hcl
+  have hwfT := (hc.wellFormedL_iff hD hcl).mp hwfL
+  have hclT := (BC.Compat.closed_iff hD hc).mp hcl
+  simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.LftVar.monadLift_eq_ofOpt,
+    BC.LftVar.LC_ofOpt, true_and] at hclT
+  have hsh := hc.toShape
+  simp only [BC.Value.shape] at hsh
+  injection hsh with hsp _
+  exact BC.Compat.ofShapeRec hwfP0.toL (BC.Value.WellFormedL.mutBorrow_iff.mp hwfT).2.1
+    hwfP0.closed hclT.1 hsp
+
 private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     {current : Value}
     (hD : D.WellFormed)
@@ -142,13 +211,13 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' m
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' m
         (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) τ := by
-  intro Γ' τ hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hview
   have hshape :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).toBC.shape =
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape := by
@@ -170,71 +239,60 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
       ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hshape.trans hsourceShape)
-  cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+  generalize hsrc : Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current = w at hview
+  induction hview with
+  | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf
-        (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+  | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl
-        (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
-  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | var hv hτ hcontains => cases hv
-  | mutBorrow hsource hτ hle hpromise hinner =>
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
+  | bot hτ hcompat =>
+      subst hsrc
+      exact .bot hτ (hcompatTarget hcompat)
+  | mutLoanRight hτ hinner ih =>
+      exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+  | shrLoanRight hτ hinner ih =>
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+  | mutLoanRightExists hτ hmρ hinner hsub ih =>
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | mutBorrow hv hτ hle hpromise hinner =>
       /- The ended borrow pins the shared core of the borrowed value as its
          initial current view, and every shared view of the value is bounded
          by its shared core. -/
-      cases hsource
-      subst hτ
-      have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'
-      rw [hcore] at hcoreLe
+      subst hv
+      injection hsrc
+      subst_vars
       exact .deadMutBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hpromise
-        hcoreLe
-  | bot hτ hcompat =>
-      exact .bot hτ (hcompatTarget hcompat)
-  | mutLoanRight hτ hinner =>
-      exact .mutLoanRight hτ
-        (Value.returnMutBorrow_sharedView
-          hD hfixed hto hcore hsourceWf htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanRight hτ hinner =>
-      exact .shrLoanRight hτ
-        (Value.returnMutBorrow_sharedView
-          hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hinner)
-  | lit hsource hτ => cases hsource
-  | tuple hsource hτ hlen hcomponents => cases hsource
-  | deadMutBorrow hsource hτ hle hp hc => cases hsource
-  | shrBorrow hsource hτ hle hshared => cases hsource
-  | deadShrBorrow hsource hτ hle hshared => cases hsource
-  | mutLoan hsource hle hmem hshared => cases hsource
-  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
-  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
-  | virtualMutLoan hsource hle hmem hshared => cases hsource
-  | fakeMutLoan hsource hτ hle hinner => cases hsource
-  | virtualMutLoanSkip hsource hinner => cases hsource
-  | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hinner => cases hsource
-  | box hsource hτ hinner => cases hsource
-  | botBot hsource hτ hc => cases hsource
-  | botEnter hsource hinner => cases hsource
-  | shrLoanLeft hsource hinner => cases hsource
-  | adt =>
-      simp only [reduceCtorEq] at *
-  | cons =>
-      simp only [reduceCtorEq] at *
-termination_by Γ' τ _ _ => sizeOf τ
+        (hinner.toSharedCore_le hm.strict_isShared hD hsourceWf.2.2.2.1 hΓΓ')
+  | mutBorrowExists hv hτ hmρ hγ hβ hcompat hinner hsub =>
+      subst hv
+      injection hsrc
+      subst_vars
+      obtain ⟨X, hX, hcoreLe⟩ :=
+        hinner.toSharedCore_le (hm.cross_isShared _ _) hD hsourceWf.2.2.2.1 hΓΓ'
+      have hγdead := (hΓΓ'.lftDead hfixed).leDead hγ
+      exact .deadMutBorrowExists rfl rfl rfl
+        (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
+        (deadMutBorrowExists_compat hD hsourceWf htargetWf hcompat hγdead hX hcoreLe hsub)
+        (pinned_trans ⟨X, hX, deadMutBorrowExists_step hcompat hγdead hX hcoreLe⟩ hsub)
+  | lit hv | var hv   | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv
+  | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv | mutLoan hv | mutLoanExists hv
+  | virtualMutLoan hv | virtualMutLoanExists hv | cyclicMutLoan hv | fakeMutLoan hv
+  | fakeMutLoanExists hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
+  | resBorrow hv | resBorrowExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
+  | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv
+  | cyclicResLoan hv | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv
+  | box hv | tuple hv | fnPtr hv | botBot hv | botEnter hv | shrLoanLeft hv | adt hv
+  | adtView hv | cons hv | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv =>
+      subst hv
+      cases hsrc
 
 theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {Γ : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     {current : Value}
     (hD : D.WellFormed)
@@ -268,9 +326,9 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
         exact ⟨.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c,
           π, .base hP rfl,
           fun hwf => ⟨⟨Α, htargetWf⟩,
-            fun hview =>
+            fun hm hview =>
               Value.returnMutBorrow_sharedView
-                hD hfixed hto hcore hsourceWf htargetWf
+                hD hfixed hto hcore hsourceWf htargetWf hm
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefMutBorrow hsource hP hallow hinner =>
         rcases hallow with hmut | himmut | hnoShr
@@ -296,7 +354,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
 }
 
 private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vis vis_l : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {β : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -304,14 +362,14 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     (hcurrentWf : source.WellFormed D Δ Γ Α true)
     (htargetWf : target.WellFormed D Δ Γ Α true)
     (hseq :
-      subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
+      subtypedValSequence D Δ (.ext Γ) Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.mutLoan vis ℓ α₀ α τ_f τs) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' m (.mutLoan vis ℓ α₀ α τ_f τs) τ →
+      SharedSubtypeVT D Δ Γ' m
         (if vis_l then Value.fakeMutLoan β target else target) τ := by
-  intro Γ' τ hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hview
   /- BC's shape function erases a mutable-loan wrapper, so the value given back
      and the source loan have the same shape whether the source is visible (BC
      image `mut_loan α (latestFuture τ_f τ_s)`) or hidden (BC image
@@ -391,84 +449,79 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     | false =>
         exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed hclσ
           (hshape.trans hsourceShape)
-  cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+  /- The stored-view rules: the view of a future value `τ_view` climbs the
+     subtyping chain from the loan's content to the value given back. -/
+  have hstored : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value}
+      {β'' : Option Lifetime} {τ_view : BC.Value}, m''.IsShared →
+      BC.Ctx.Le Γ Γ'' → τ_view ∈ τ_f :: τs →
+      BC.ExtSubtype D Δ.toBC (.ext Γ'') ∅ m'' (.mutLoan β'' τ_view) τ'' →
+      SharedSubtypeVT D Δ Γ'' m''
+        (if vis_l then Value.fakeMutLoan β target else target) τ'' := by
+    intro Γ'' m'' τ'' β'' τ_view hm'' hΓΓ'' hmem hbc
+    obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
+      subtypedValSequence.exists_chain hseq
+    have hsharedInner :=
+      SharedSubtypeVT.chain_from_stored_view hD
+        hlen hfirst hlast hsubs htos
+        (fun i hi hwf hshared =>
+          hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ)
+            hΓΓ'' hwf (hsubs i hi))
+        (BC.Ctx.Le.refl Γ) hcurrentWf hmem
+        (fun hwf hto => by
+          have hexact := hwf.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+          rw [hto] at hexact
+          exact SharedSubtypeVT.trans hm'' hD hwf
+            (.mutLoanRight rfl
+              (hexact.mono (LftCtx.kill_toLftCtx Γ'' _ ▸
+                BC.Ctx.Le.trans hΓΓ'' (BC.Ctx.Le.kill_self _ _))))
+            hbc)
+    cases vis_l with
+    | true => exact .fakeMutLoanSkip rfl hsharedInner
+    | false => exact hsharedInner
+  generalize hsrc : Value.mutLoan vis ℓ α₀ α τ_f τs = w at hview
+  induction hview with
+  | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf
-        (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
-  | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+  | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl
-        (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
-  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | var hv hτ hcontains => cases hv
-  | mutLoan hsource hle hmem hshared =>
-      injection hsource
-      subst_vars
-      obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
-        subtypedValSequence.exists_chain hseq
-      have hsharedInner :=
-        SharedSubtypeVT.chain_from_stored_view hD
-          hlen hfirst hlast hsubs htos
-          (fun i hi hwf hview =>
-            hview.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)
-              hΓΓ' hwf (hsubs i hi))
-          (BC.Ctx.Le.refl Γ) hcurrentWf hmem
-          (fun hwf htoView => by
-            have hexact := hwf.shared_toBC hD
-            rw [htoView] at hexact
-            exact SharedSubtypeVT.trans hD hwf
-              (.mutLoanRight rfl
-                (hexact.mono (BC.Ctx.Le.trans hΓΓ'
-                  (BC.Ctx.Le.kill_self Γ' _))))
-              hshared)
-      cases vis_l with
-      | true => exact .fakeMutLoanSkip rfl hsharedInner
-      | false => exact hsharedInner
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
   | bot hτ hcompat =>
+      subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
-  | mutLoanRight hτ hinner =>
-      exact .mutLoanRight hτ
-        (Value.returnMutLoan_sharedView
-          hD hcurrentWf htargetWf hseq hto
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanRight hτ hinner =>
-      exact .shrLoanRight hτ
-        (Value.returnMutLoan_sharedView
-          hD hcurrentWf htargetWf hseq hto hΓΓ' hinner)
-  | lit hsource hτ => cases hsource
-  | tuple hsource hτ hlen hcomponents => cases hsource
-  | mutBorrow hsource hτ hle hp hinner => cases hsource
-  | deadMutBorrow hsource hτ hle hp hc => cases hsource
-  | shrBorrow hsource hτ hle hshared => cases hsource
-  | deadShrBorrow hsource hτ hle hshared => cases hsource
-  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
-  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
-  | virtualMutLoan hsource hle hmem hshared => cases hsource
-  | fakeMutLoan hsource hτ hle hinner => cases hsource
-  | virtualMutLoanSkip hsource hinner => cases hsource
-  | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hinner => cases hsource
-  | box hsource hτ hinner => cases hsource
-  | botBot hsource hτ hc => cases hsource
-  | botEnter hsource hinner => cases hsource
-  | shrLoanLeft hsource hinner => cases hsource
-  | adt =>
-      simp only [reduceCtorEq] at *
-  | cons =>
-      simp only [reduceCtorEq] at *
-termination_by Γ' τ _ _ => sizeOf τ
+  | mutLoanRight hτ hinner ih =>
+      exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+  | shrLoanRight hτ hinner ih =>
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+  | mutLoanRightExists hτ hmρ hinner hsub ih =>
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | mutLoan hv hle hmem hbc =>
+      subst hv
+      injection hsrc
+      subst_vars
+      exact hstored hm hΓΓ' hmem hbc
+  | mutLoanExists hv hmρ hle hmem hbc =>
+      subst hv
+      injection hsrc
+      subst_vars
+      exact hstored hm hΓΓ' hmem hbc
+  | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv
+  | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv
+  | virtualMutLoan hv | virtualMutLoanExists hv | cyclicMutLoan hv | fakeMutLoan hv
+  | fakeMutLoanExists hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
+  | resBorrow hv | resBorrowExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
+  | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv
+  | cyclicResLoan hv | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv
+  | box hv | tuple hv | fnPtr hv | botBot hv | botEnter hv | shrLoanLeft hv | adt hv
+  | adtView hv | cons hv | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv =>
+      subst hv
+      cases hsrc
 
 theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vis vis_l : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {β : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -478,7 +531,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     (hcurrentWf : source.WellFormed D Δ Γ Α true)
     (htargetWf : target.WellFormed D Δ Γ Α true)
     (hseq :
-      subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
+      subtypedValSequence D Δ (.ext Γ) Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs) :
     Value.SharedTransform D Δ Γ
       (.mutLoan vis ℓ α₀ α τ_f τs)
@@ -525,9 +578,9 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
         refine ⟨if vis_l then Value.fakeMutLoan β target else target, π,
           .base hP rfl,
           fun hwf => ⟨?_,
-            fun hview =>
+            fun hm hview =>
               Value.returnMutLoan_sharedView
-                hD hcurrentWf htargetWf hseq hto
+                hD hcurrentWf htargetWf hseq hto hm
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
         cases vis_l with
         | true => exact ⟨Α, htargetWf⟩
@@ -548,7 +601,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
 }
 
 private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId}
+    {Γ : LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
     (hD : D.WellFormed)
@@ -557,13 +610,13 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       (Value.shrBorrow ℓ α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadShrBorrow none τ₀ τ_b).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' m
         (.shrBorrow ℓ α₀ τ₀ α τ_b) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' m
         (.deadShrBorrow none τ₀ τ_b) τ := by
-  intro Γ' τ hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hview
   have hshape :
       (Value.deadShrBorrow none τ₀ τ_b).toBC.shape =
         (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape := by
@@ -581,66 +634,53 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
       ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hshape.trans hsourceShape)
-  cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+  generalize hsrc : Value.shrBorrow ℓ α₀ τ₀ α τ_b = w at hview
+  induction hview with
+  | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf
-        (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+  | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl
-        (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
-  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
-  | var hv hτ hcontains => cases hv
-  | shrBorrow hsource hτ hle hshared =>
-      /- The ended borrow keeps the stored initial view `τ₀` as its pin. -/
-      cases hsource
-      subst hτ
-      exact .deadShrBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hshared
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
   | bot hτ hcompat =>
+      subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
-  | mutLoanRight hτ hinner =>
-      exact .mutLoanRight hτ
-        (Value.killShrBorrow_sharedView
-          hD hfixed hsourceWf htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanRight hτ hinner =>
-      exact .shrLoanRight hτ
-        (Value.killShrBorrow_sharedView
-          hD hfixed hsourceWf htargetWf hΓΓ' hinner)
-  | lit hsource hτ => cases hsource
-  | tuple hsource hτ hlen hcomponents => cases hsource
-  | mutBorrow hsource hτ hle hp hinner => cases hsource
-  | deadMutBorrow hsource hτ hle hp hc => cases hsource
-  | deadShrBorrow hsource hτ hle hshared => cases hsource
-  | mutLoan hsource hle hmem hshared => cases hsource
-  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
-  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
-  | virtualMutLoan hsource hle hmem hshared => cases hsource
-  | fakeMutLoan hsource hτ hle hinner => cases hsource
-  | virtualMutLoanSkip hsource hinner => cases hsource
-  | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hinner => cases hsource
-  | box hsource hτ hinner => cases hsource
-  | botBot hsource hτ hc => cases hsource
-  | botEnter hsource hinner => cases hsource
-  | shrLoanLeft hsource hinner => cases hsource
-  | adt =>
-      simp only [reduceCtorEq] at *
-  | cons =>
-      simp only [reduceCtorEq] at *
-termination_by Γ' τ _ _ => sizeOf τ
+  | mutLoanRight hτ hinner ih =>
+      exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+  | shrLoanRight hτ hinner ih =>
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+  | mutLoanRightExists hτ hmρ hinner hsub ih =>
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | shrBorrow hv hτ hle hshared =>
+      /- The ended borrow keeps the stored initial view `τ₀` as its pin, seen
+         through the dead lifetime `∅ ≥ α₀`. -/
+      subst hv
+      injection hsrc
+      subst_vars
+      have hdead := hΓΓ'.lftDead hfixed
+      exact .deadShrBorrow rfl rfl (.deadLe (hdead.leDead hle))
+        (BC.ExtSubtype.trans_ext
+          (.shrBorrow rfl rfl (.deadLe hdead)
+            ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+            (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _))
+          hshared)
+  | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
+  | cyclicMutBorrowExists hv | deadMutBorrow hv
+  | deadMutBorrowExists hv  | deadShrBorrow hv | mutLoan hv | mutLoanExists hv
+  | virtualMutLoan hv | virtualMutLoanExists hv | cyclicMutLoan hv | fakeMutLoan hv
+  | fakeMutLoanExists hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
+  | resBorrow hv | resBorrowExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
+  | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv
+  | cyclicResLoan hv | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv
+  | box hv | tuple hv | fnPtr hv | botBot hv | botEnter hv | shrLoanLeft hv | adt hv
+  | adtView hv | cons hv | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv =>
+      subst hv
+      cases hsrc
 
 theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId}
+    {Γ : LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
     (hD : D.WellFormed)
@@ -668,8 +708,8 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
         subst out
         exact ⟨.deadShrBorrow none τ₀ τ_b,
           π, .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
-            fun hview => Value.killShrBorrow_sharedView
-              hD hfixed hsourceWf htargetWf
+            fun hm hview => Value.killShrBorrow_sharedView
+              hD hfixed hsourceWf htargetWf hm
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefShrBorrow hsource hloan hallow hinner =>
         injection hsource

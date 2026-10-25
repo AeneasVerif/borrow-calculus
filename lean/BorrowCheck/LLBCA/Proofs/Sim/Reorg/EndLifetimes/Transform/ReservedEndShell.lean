@@ -94,7 +94,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | base hP hout =>
         subst out
         exact ⟨s.wrap target, π, .base hP rfl,
-          fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ => ⟨⟨Α, ht⟩, fun hm => hshared.sharedView hm (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv hcap hi =>
         cases s with
         | loan =>

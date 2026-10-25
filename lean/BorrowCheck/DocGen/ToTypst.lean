@@ -41,6 +41,7 @@ def greekName? (c : Char) : Option String :=
   | 'λ' => some "lambda"| 'μ' => some "mu"    | 'ν' => some "nu"
   | 'ω' => some "omega" | 'ℓ' => some "ell"   | 'ε' => some "epsilon"
   | 'υ' => some "upsilon" | 'κ' => some "kappa" | 'ι' => some "iota"
+  | 'η' => some "eta"
   | _   => none
 
 /-- Convert a unicode subscript digit to the corresponding ascii digit. -/
@@ -52,7 +53,7 @@ def subDigit? (c : Char) : Option Char :=
 def typstSymbolNames : List String :=
   ["Alpha", "Beta", "Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
    "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
-   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon", "kappa", "iota"]
+   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon", "kappa", "iota", "eta"]
 
 /-- Render a run of characters to typst math: Greek letters become their symbol names,
     ascii-letter runs of length ≥ 2 are quoted (typst errors on bare multi-letter idents)
@@ -313,6 +314,12 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- than as a quantifier over an anonymous binder.
     if e.isArrow then
       return s!"{← ppTypst e.bindingDomain!} arrow.r.double {← ppTypst e.bindingBody!}"
+    -- A dependent `∀` over a proof (whose binder only occurs in proof
+    -- arguments, which are not rendered) is an implication too.
+    if e.isForall then
+      if (← isProp e.bindingDomain!) then
+        return ← forallBoundedTelescope e (some 1) fun xs body => do
+          return s!"{← ppTypst (← inferType xs[0]!)} arrow.r.double {← ppTypst body}"
     if e.isForall then
       -- `∀ x (hx : x < n), P` and `∀ x (hx : x ∈ s), P` have idiomatic renderings
       let bounded? ← forallBoundedTelescope e (some 2) fun xs body => do
@@ -444,6 +451,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``LT.lt then
       return s!"{← ppArg args[args.size - 2]!} < {← ppArg args[args.size - 1]!}"
     if fn == ``LE.le then
+      -- On finite sets and sets, `≤` is inclusion.
+      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf `Set) then
+        return s!"{← ppArg args[args.size - 2]!} subset.eq {← ppArg args[args.size - 1]!}"
       return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
     if fn == ``List.length then
@@ -494,6 +504,29 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Insert.insert then
       let expl ← explicitArgs fn args
       return s!"#fsetinsert(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
+    -- The other finite-set operations of the extended subtyping rules and of
+    -- Reorg-Subtype-Exists, written inline in the reference.
+    if fn == ``Inter.inter then
+      let expl ← explicitArgs fn args
+      return s!"{← ppArg expl[0]!} inter {← ppArg expl[1]!}"
+    if fn == ``SDiff.sdiff then
+      let expl ← explicitArgs fn args
+      return s!"{← ppArg expl[0]!} without {← ppArg expl[1]!}"
+    if fn == ``HasSubset.Subset then
+      let expl ← explicitArgs fn args
+      return s!"{← ppArg expl[0]!} subset.eq {← ppArg expl[1]!}"
+    -- `{γ⃗}`: the set of the elements of a list.
+    if fn == `List.toFinset then
+      return "{" ++ (← ppTypst args[args.size - 1]!) ++ "}"
+    -- The coercion of a finite set into a set is implicit in the reference.
+    if fn == `SetLike.coe then
+      return ← ppTypst args[args.size - 1]!
+    -- `{x ∈ s | p x}`
+    if fn == `Finset.filter && args.size ≥ 4 && args[1]!.isLambda then
+      let s ← ppTypst args[3]!
+      return ← lambdaBoundedTelescope args[1]! 1 fun xs body => do
+        let name ← ppTypst xs[0]!
+        return "{" ++ name ++ " in " ++ s ++ " | " ++ (← ppTypst body) ++ "}"
     -- Singleton sets `{x}`: another typeclass projection, which the generic
     -- structure-projection case below would otherwise turn into
     -- `instance.singleton`. The outcome sets of the statement rules are built
@@ -562,8 +595,24 @@ partial def ppTypst (e : Expr) : TypstM String := do
             {← ppArg innerArgs[innerArgs.size - 2]!}"
         return s!"not ({← ppTypst args[0]!})"
     if fn == ``Exists then
-      -- `∃ x, body`: open the binder(s) and render as `exists x, body`.
+      -- `∃ h : P, body`, with a proof binder: render as `P and body`.
       if args.size ≥ 2 then
+        if (← isProp args[0]!) then
+          return ← Lean.Meta.lambdaBoundedTelescope args[1]! 1 fun _ body => do
+            return s!"{← ppGrouped args[0]!} and {← ppTypst body}"
+      -- `∃ x, ∃ hx : x < n, body`: render as `exists x < n, body`.
+      if args.size ≥ 2 then
+        let bounded? ← Lean.Meta.lambdaBoundedTelescope args[1]! 1 fun xs body => do
+          let (innerFn, innerArgs) := body.getAppFnArgs
+          if xs.size == 1 && innerFn == ``Exists && innerArgs.size ≥ 2 then
+            let (ltFn, ltArgs) := innerArgs[0]!.getAppFnArgs
+            if ltFn == ``LT.lt && ltArgs.size ≥ 2 && ltArgs[ltArgs.size - 2]! == xs[0]! then
+              return ← Lean.Meta.lambdaBoundedTelescope innerArgs[1]! 1 fun _ inner => do
+                return some s!"exists {← ppTypst xs[0]!} < \
+                  {← ppTypst ltArgs[ltArgs.size - 1]!}, {← ppTypst inner}"
+          return none
+        if let some rendered := bounded? then
+          return rendered
         return ← Lean.Meta.lambdaTelescope args[1]! fun xs body => do
           let names ← xs.mapM ppTypst
           return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
@@ -653,6 +702,26 @@ def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) 
         p := p.replaceFVars froms tos
       return p
   return (kept', concl')
+
+/-- The substitution pass restricted to the premises `x = y` equating two
+    variables: used by the rules whose other equality premises are kept visible
+    (`@[docKeepEqualities]`), so that a Lean-only renaming such as `Γ' = Γ''` does not
+    show. -/
+def renameVarsPass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) :
+    Array Expr × Expr := Id.run do
+  let mut froms : Array Expr := #[]
+  let mut tos : Array Expr := #[]
+  let mut kept : Array Expr := #[]
+  for p in premises do
+    match p.eq? with
+    | some (_, lhs@(.fvar fid), rhs@(.fvar _)) =>
+      if vars.contains fid then
+        froms := froms.push lhs
+        tos := tos.push rhs
+      else
+        kept := kept.push p
+    | _ => kept := kept.push p
+  return (kept.map (·.replaceFVars froms tos), concl.replaceFVars froms tos)
 
 /-- Drop characters up to and including the first `)`. -/
 private partial def dropClose : List Char → List Char
@@ -865,7 +934,7 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
     let preserveEqualities := keepEqualities (← getEnv) ctor
     let (premises, concl) :=
       if preserveEqualities then
-        (premises, concl)
+        renameVarsPass vars premises concl
       else
         substitutePass vars premises concl
     return renderRuleTree ruleName (← renderRuleBody premises concl preserveEqualities)

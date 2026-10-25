@@ -144,7 +144,7 @@ def Outcome.NamespaceResult (ν₀ : SymbolId → SymbolId) (support : Finset Sy
   | .abort => True
   | .state r Γ Ω =>
       ∃ ν : SymbolId → SymbolId, Function.Injective ν ∧ NamespaceAgrees support ν₀ ν ∧
-        BC.Outcome.state r Γ (Ω.toBCWithSymbols ν) ∈ Out
+        BC.Outcome.state r Γ.toBC (Ω.toBCWithSymbols ν) ∈ Out
 
 /-- Instantiate already-interpreted checking types. Only inserted semantic
     type-variable images receive `ν`; existing source identities are unchanged.

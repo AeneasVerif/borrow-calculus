@@ -481,11 +481,11 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             | invariant => exact Variance.le_invariant
           exact (hIH j hj).1 hcov (hwτs _ (List.getElem_mem hj))
             hΓ (hfg j (by omega) hvj)
-      | struct hb2 hdb _ _ hone hτf2 hfg =>
+      | struct hb2 hdb _ _ hone hex hτf2 hfg =>
           injection hb2 with hT hα2 hτ2
           rw [LftVar.map_ofOpt_inj] at hα2
           subst hT; subst hα2; subst hτ2
-          rw [hdb.unique hd] at hone hτf2
+          rw [hdb.unique hd] at hone hex hτf2
           subst hτf2
           /- The target is forgettable through its *unfolded* fields, so the
              source's own unfolding has to be compared against it. Both come
@@ -519,18 +519,18 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                 (hIH j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hca.2 v hv, hwτs v hv⟩)
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hcb.2 v hv, hwτs' v hv⟩)
-          refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenαd) hlenτd hone hex rfl ?_
           intro k hk
           have hk' : k < (T_d.ctor 0).fields.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
           have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).fields[k] :=
-            hD.ctor_wfDeclTy hd 0 (List.getElem_mem hk')
+            hD.ctor_wfDeclTy hd 0 hex (List.getElem_mem hk')
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+          simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex] at hd ⊢
+          simp only [List.getElem_map] at hd ⊢
           refine (Forgettable.substDeclTrans hD hdr hd hΓ hf).1
-            Variance.le_refl ?_
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+            Variance.le_refl rfl
       | _ => simp only [reduceCtorEq] at *
   case cons =>
       intro _ _ _ _ _ _ _ _ _ _ ha hb' hlenArgs hcompat hlenυ _ ihfields hwa hwb hca hcb
@@ -550,13 +550,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hτf hlenυ
+      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hex hτf hlenυ
         hfields ihfields hwa hwb₀ hca hcb Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
       obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
         Value.WellFormedL.cons_iff.mp hwa
       rw [hdc.unique hd] at hlenf hlenτ
-      have hwb := ((SubtypeM.consAdt rfl rfl hd hlenα hlenArgs hcompat hn rfl
+      have hwb := ((SubtypeM.consAdt rfl rfl hd hlenα hlenArgs hcompat hn hex rfl
         hlenυ hfields).wellFormedL_iff hD).mp hwa
       obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormedL.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτ'
@@ -565,7 +565,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       /- The target's forgettability hands down to the *declared* field types
          instantiated at the target's arguments; the source's fields are below
          those by `Subtype-Cons-Adt`'s premise. -/
-      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs',
+      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs' [],
           Forgettable D Δ Γ' Α' ins τ := by
         cases hb with
         | adt hb2 hdb _ _ hent hfg =>
@@ -578,8 +578,8 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                `TypeDecl.fieldTypes_forgettableLC` needs. -/
             intro τ hτmem
             exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm
-              hwτs' hcb.2 hent hfg n hτmem).change_indices.of_empty_alpha
-        | struct hb2 hdb _ _ hone hτf2 hfg =>
+              hwτs' hcb.2 hent hfg n hex hτmem).change_indices.of_empty_alpha
+        | struct hb2 hdb _ _ hone _ hτf2 hfg =>
             injection hb2 with hT hα hτ
             rw [LftVar.map_ofOpt_inj] at hα
             subst hT; subst hα; subst hτ
@@ -594,7 +594,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       refine .cons rfl hd hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
-      have hk' : k < (T_d.fieldTypes n αs' τs').length := by
+      have hk' : k < (T_d.fieldTypes n αs' τs' []).length := by
         simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwb.toLayout hcb₀)
@@ -603,7 +603,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
         (hca.2 _ (List.getElem_mem hk)) (hfield.closed _) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat hτf hlenυ _
+      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hex hlenArgs hcompat hτf hlenυ _
         ihfields hwa hwb hca hcb Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
       obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormedL.adt_iff.mp hwa).1
@@ -620,7 +620,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | cons hb2 _ _ _ _ hfg =>
           injection hb2 with hT hn2 _ hυ
           subst hT; subst hn2; subst hυ
-          refine .struct rfl hd (by simpa using hlenα) hlenτ hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenα) hlenτ hone hex rfl ?_
           intro k hk
           have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwa.toLayout hca) k hk
           exact ihfields k hk hfield.toL (hwυ' _ (List.getElem_mem (by omega)))
@@ -877,11 +877,11 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             | invariant => exact Variance.le_invariant
           exact (hIH j hj).1 hcov (hwτs _ (List.getElem_mem hj))
             hΓ (hfg j (by omega) hvj)
-      | struct hb2 hdb _ _ hone hτf2 hfg =>
+      | struct hb2 hdb _ _ hone hex hτf2 hfg =>
           injection hb2 with hT hα2 hτ2
           rw [LftVar.map_ofOpt_inj] at hα2
           subst hT; subst hα2; subst hτ2
-          rw [hdb.unique hd] at hone hτf2
+          rw [hdb.unique hd] at hone hex hτf2
           subst hτf2
           /- The target is forgettable through its *unfolded* fields, so the
              source's own unfolding has to be compared against it. Both come
@@ -916,18 +916,18 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                 (hIH j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hca.2 v hv, hwτs v hv⟩)
               (fun v hv => Value.WellFormed.iff_closed_L.mpr ⟨hcb.2 v hv, hwτs' v hv⟩)
-          refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenαd) hlenτd hone hex rfl ?_
           intro k hk
           have hk' : k < (T_d.ctor 0).fields.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
           have hf : WfDeclTy D .covariant T_d (T_d.ctor 0).fields[k] :=
-            hD.ctor_wfDeclTy hd 0 (List.getElem_mem hk')
+            hD.ctor_wfDeclTy hd 0 hex (List.getElem_mem hk')
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+          simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex] at hd ⊢
+          simp only [List.getElem_map] at hd ⊢
           refine (Forgettable.substDeclTrans hD hdr hd hΓ hf).1
-            Variance.le_refl ?_
-          simp only [TypeDecl.fieldTypes, List.getElem_map]
+            Variance.le_refl rfl
       | _ => simp only [reduceCtorEq] at *
   case fnCons =>
       intro _ _ _ _ _ _ _ _ _ _ ha hb' hlenArgs hcompat hlenυ _ ihfields hwa hwb hca hcb
@@ -947,13 +947,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case fnConsAdt =>
-      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hτf hlenυ
+      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hex hτf hlenυ
         hfields ihfields hwa hwb₀ hca hcb Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
       obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
         Value.WellFormedL.cons_iff.mp hwa
       rw [hdc.unique hd] at hlenf hlenτ
-      have hwb := ((SubtypeM.consAdt rfl rfl hd hlenα hlenArgs hcompat hn rfl
+      have hwb := ((SubtypeM.consAdt rfl rfl hd hlenα hlenArgs hcompat hn hex rfl
         hlenυ hfields).wellFormedL_iff hD).mp hwa
       obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormedL.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτ'
@@ -962,7 +962,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       /- The target's forgettability hands down to the *declared* field types
          instantiated at the target's arguments; the source's fields are below
          those by `Subtype-Cons-Adt`'s premise. -/
-      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs',
+      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs' [],
           Forgettable D Δ Γ' Α' ins τ := by
         cases hb with
         | adt hb2 hdb _ _ hent hfg =>
@@ -975,8 +975,8 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                `TypeDecl.fieldTypes_forgettableLC` needs. -/
             intro τ hτmem
             exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm
-              hwτs' hcb.2 hent hfg n hτmem).change_indices.of_empty_alpha
-        | struct hb2 hdb _ _ hone hτf2 hfg =>
+              hwτs' hcb.2 hent hfg n hex hτmem).change_indices.of_empty_alpha
+        | struct hb2 hdb _ _ hone _ hτf2 hfg =>
             injection hb2 with hT hα hτ
             rw [LftVar.map_ofOpt_inj] at hα
             subst hT; subst hα; subst hτ
@@ -991,7 +991,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       refine .cons rfl hd hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
-      have hk' : k < (T_d.fieldTypes n αs' τs').length := by
+      have hk' : k < (T_d.fieldTypes n αs' τs' []).length := by
         simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
       have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwb.toLayout hcb₀)
@@ -1000,7 +1000,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
         (hca.2 _ (List.getElem_mem hk)) (hfield.closed _) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case fnAdtStruct =>
-      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat hτf hlenυ _
+      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hex hlenArgs hcompat hτf hlenυ _
         ihfields hwa hwb hca hcb Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
       obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormedL.adt_iff.mp hwa).1
@@ -1017,7 +1017,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | cons hb2 _ _ _ _ hfg =>
           injection hb2 with hT hn2 _ hυ
           subst hT; subst hn2; subst hυ
-          refine .struct rfl hd (by simpa using hlenα) hlenτ hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenα) hlenτ hone hex rfl ?_
           intro k hk
           have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hwa.toLayout hca) k hk
           exact ihfields k hk hfield.toL (hwυ' _ (List.getElem_mem (by omega)))

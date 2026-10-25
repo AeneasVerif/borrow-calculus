@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Lift through a real simple-cleanup trace, deriving each intermediate WF
 from the preserved ReorgInvariant rather than assuming a typed trace. -/
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -35,7 +35,7 @@ theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The actual pending-count scheduler returns a cleanup witness with full
 original opaque provenance, target invariants and no remaining dead anchors. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hnoHard : Ω.AllNoHard (Γ.killSet Alpha))
@@ -87,7 +87,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | activatedResLoan | activatedResBorrow | fnPtr => simp [Value.endHardShrBorrows] at he
 
 theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {P : Value → Prop}
+    {Γ : LftCtx} {Ω : Env} {P : Value → Prop}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload) :
     ∀ {π name payload}, EnvRead (Ω.endHardShrBorrows Γ) π (.var name payload) → P payload := by
@@ -95,7 +95,8 @@ theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨v, hv, he⟩ := hr.endHardShrBorrows_inv
   obtain ⟨inner, rfl, hw⟩ := batch_var_inv he
   have hf := hwf.var_payload_frozen hv
-  have he := hf.endHardShrBorrows_eq (fun _ hn => BC.LftDead.mem hn)
+  have he := Value.Frozen.endHardShrBorrows_eq (Γ := Γ.hiddenAsFrozen) (Ξ := Γ)
+    (fun _ hn => BC.LftDead.mem hn) hf
   rw [hw, he]
   exact hp hv
 
@@ -121,7 +122,7 @@ theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
 /-- The real shared-ending batch, with its actual endpoint invariant and
 absence of hard shared borrows, also retains original opaque payloads. -/
 theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},

@@ -6,10 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
-
 /-- Generalized transitivity of LLBCα value subtyping. -/
-theorem Subtype.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Subtype.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {Λ Λ' : Finset LoanId}
     {v v' v'' : Value}
     (h₀₁ : Subtype D Δ Γ Α Λ v v')

@@ -329,7 +329,7 @@ theorem initial_write_binding_validity
           subst root'
           have hlocal (Ξ : BC.LftCtx) (hv : root.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) :
               target.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
-            have hleaf := hv.read hr.eraseHidden.eraseCyclicSets
+            have hleaf := Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Ξ) hv hr.eraseHidden.eraseCyclicSets
             simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hleaf
             have hw' := hw.eraseHidden.eraseCyclicSets
             simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hw'

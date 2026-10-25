@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A mutable access cannot jump through a shared borrow. Its only other
 environment jump follows a closed cyclic pair, which has the same root. -/
-theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P .mut v' π') (hr : EnvRead Ω π v) :
@@ -79,7 +79,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Source-variable lookup and closed cyclic linkage keep a mutable place
 inside the current frame, not merely inside the same named-variable scope. -/
-theorem mutable_place_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem mutable_place_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : Place Γ Ω p .mut v π) :
@@ -92,7 +92,7 @@ theorem mutable_place_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- A real mutable-place write leaves every outer binding value unchanged. -/
 theorem mutable_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
+    {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hp : Place Γ Ω p .mut v π) (he : EnvWrite Ω π new Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
@@ -105,7 +105,7 @@ theorem mutable_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Moving an operand leaves every caller binding value unchanged, including
 bottom metadata; the moved value itself is still returned by the operation. -/
 theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by

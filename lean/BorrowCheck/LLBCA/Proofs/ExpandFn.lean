@@ -61,9 +61,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
         (expandFn s b v)
   | .box v => .box (expandFn s b v)
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs τs vs ηs =>
       .adt T n cons αs (if cons then τs else τs.map (BC.Value.expandFn s b))
-        (vs.map (expandFn s b))
+        (vs.map (expandFn s b)) ηs
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandFn s b v)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>

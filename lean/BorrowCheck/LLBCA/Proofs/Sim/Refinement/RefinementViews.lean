@@ -68,7 +68,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       simp only [Value.toBC, toBC_set_eq hget hb]
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
@@ -89,35 +89,49 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
   exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}
-    (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ v σ) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    {σ : BC.Value} (h : SharedSubtypeVT D Δ Γ m v σ) :
     ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
       {α : Option Lifetime},
+      m.IsShared →
       v = .shrBorrow ℓ α₀ τ₀ α τ →
-      τ'₀.WellFormed D Δ.toBC →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.Compat D τ' τ →
-      SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
+      SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
   induction h with
   | shrBorrow hv hσ hge hs =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       rw [hv] at heq
       cases heq
-      exact .shrBorrow rfl hσ hge (BC.SharedSubtype.trans hD hwf hsub hs)
-  | @mutLoanRight Γ v σ β σ' hσ h ih =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .mutLoanRight hσ (ih heq hwf (hsub.kill_mono β) hcurrent)
+      have hshare : ∀ {m : BC.ExtSubtypeMode} (β : Option Lifetime), m.IsShared →
+          (m.share β).IsShared := by
+        intro m β hm
+        simp only [BC.ExtSubtypeMode.share, hm.ne_fnptr, if_false]
+        exact Or.inr ⟨β, rfl⟩
+      rename_i _ _ _ _ _ a₀ _ _ _ _ _
+      exact .shrBorrow rfl hσ hge (BC.ExtSubtype.trans_ext
+        (.shrBorrow (β := some a₀) rfl rfl (BC.LftLe.refl rfl)
+          ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+          (by rw [BC.ExtLftCtx.seal_ext]; exact BC.SharedSubtype.toExt (hshare (some a₀) hm) hsub))
+        hs)
+  | @mutLoanRight Γ m v σ β σ' hσ h ih =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .mutLoanRight hσ (ih (Or.inl rfl) heq
+        (by rw [LftCtx.kill_toLftCtx]; exact hsub.kill_mono β) hcurrent)
   | shrLoanRight hσ h ih =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .shrLoanRight hσ (ih heq hwf hsub hcurrent)
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .shrLoanRight hσ (ih hm heq hsub hcurrent)
+  | mutLoanRightExists hσ hmρ h hs ih =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .mutLoanRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
   | resLoanDeadRight hσ hd hpc hcf h ih =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .resLoanDeadRight hσ hd hpc hcf (ih hm heq hsub hcurrent)
   | resBorrowRight hσ h ih =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .resBorrowRight hσ (ih heq hwf hsub hcurrent)
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .resBorrowRight hσ (ih hm heq hsub hcurrent)
   | bot hσ hc =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       rw [heq] at hc
       exact .bot hσ (hc.borrow_views hcurrent)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
@@ -126,39 +140,41 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | fnPtr hv =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+  | ifThenElseFalse hv | fnPtr hv
+  | mutBorrowExists hv | cyclicMutBorrowExists hv | deadMutBorrowExists hv
+  | mutLoanExists hv | virtualMutLoanExists hv | fakeMutLoanExists hv
+  | resBorrowExists hv | cyclicResBorrowExists hv | resLoanExists hv
+  | cyclicResLoanExists hv | adtView hv =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       rw [hv] at heq
       cases heq
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv =>
-      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       rw [hv] at heq
       cases heq
 
 /-- Decreasing a shared borrow's initial view preserves every old shared
     typing, including derivations that enter killed lifetime contexts. -/
 theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime}
-    (hD : D.WellFormed) (hwf : τ'₀.WellFormed D Δ.toBC)
+    {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime} (hm : m.IsShared)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
-    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ) σ :=
-  h.borrow_views_aux hD rfl hwf hsub (.refl rfl)
+    (h : SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
+    SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ τ'₀ α τ) σ :=
+  h.borrow_views_aux hm rfl hsub (.refl rfl)
 
 /-- Current-view refinement leaves the initial view available to shared typing;
     compatibility-only typing rules transport through the refined BC image. -/
 theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' σ : BC.Value} {α : Option Lifetime}
-    (hD : D.WellFormed) (hwf₀ : τ₀.WellFormed D Δ.toBC)
-    (hwf' : τ'.WellFormed D Δ.toBC)
+    {Γ : LftCtx} {m : BC.ExtSubtypeMode} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ₀ τ τ' σ : BC.Value} {α : Option Lifetime} (hm : m.IsShared)
+    (hD : D.WellFormed) (hwf' : τ'.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
-    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ') σ :=
-  h.borrow_views_aux hD rfl hwf₀ (.refl rfl) (hsub.toCompat hD hwf')
+    (h : SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
+    SharedSubtypeVT D Δ Γ m (.shrBorrow ℓ α₀ τ₀ α τ') σ :=
+  h.borrow_views_aux hm rfl (.refl rfl) (hsub.toCompat hD hwf')
 
 end BorrowCheck.LLBCA
 

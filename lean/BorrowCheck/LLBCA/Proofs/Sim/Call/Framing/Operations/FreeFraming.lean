@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- The payload type read by a namespaced free operation is well formed in
 the original declaration and type-variable contexts, and closed. -/
 theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -32,7 +32,7 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
                 hlook₀, Option.map_some, Option.some.injEq] using hlook
             obtain ⟨j, v, hfind_v, hlook_v, hto⟩ := Env.toBC_resolve hfind₀ hlook₀
             obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_v
-            have hv := (hwf.bindingsWf (b, v) hmem).toBC
+            have hv := (hwf.bindingsWf (b, v) hmem).toBC (hD := hwf.declsWf)
             have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hv
             have hrawc : raw.Closed :=
               hto ▸ ((hwf.bindingsWf (b, v) hmem).weak hwf.declsWf).toBC_closed
@@ -42,7 +42,7 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
-theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ τ_b : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -56,7 +56,7 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
-theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -73,7 +73,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, -, -⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -92,8 +92,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
         · exact hr.not_plain hwf_box hal_box trivial)
   have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
-  have hforget_v : Forgettable D Δ Γ ∅ false v :=
-    Forgettable.of_toBC hD hwf_v hal_box hto_v hdrop
+  have hforget_v : Forgettable₀ D Δ (.ext Γ) ∅ false v :=
+    Forgettable.of_toBC hD hwf_v hal_box hto_v hdrop.toExt
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
@@ -124,9 +124,16 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
-      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, ?_, ?_⟩,
     ?_, hout, hv⟩
-  simpa using hΩ₁
+  · -- TODO(exadt-w3): `hidden_wf` preservation by Eval-Free: the ADT values and hidden lists
+    -- of the output are those of `hinv₀.hiddenWf` (the box payload is pushed as an anonymous
+    -- binding, the freed place holds a bottom).
+    exact sorry
+  · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by Eval-Free: the justifying
+    -- shared loans are kept (moved with the box payload).
+    exact sorry
+  · simpa using hΩ₁
 
 /-- Pull back the access and bottom write of a namespaced free operation.
     Bottom layouts are not renamed. Forward write determinism recovers the
@@ -159,14 +166,14 @@ theorem free_access_write_of_namespace {Γ : BC.LftCtx} {Ω : Env}
 /-- A namespaced free executes on the original runtime environment, retaining
     its physical namespace, caller frames, and frozen opaque payloads. -/
 theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
-    (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (haccBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
+    (hdropBC : BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ))
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
@@ -174,6 +181,14 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  have hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π :=
+    hinv.envAccess_of_toBC (Or.inl rfl) haccBC
+  have hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ := by
+    -- TODO(exadt-w3): the BC premise `Forgettable(toBC(Γ), ∅, τ)` read in `Γ` (as for
+    -- Eval-Assign): by `hinv.hiddenWf` the freed named binding mentions no hidden lifetime,
+    -- and on such types `toBC(Γ)` and `Γ` agree on the side conditions of the
+    -- forgettability rules.
+    exact sorry
   obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
     free_access_write_of_namespace hinj hacc hwr
   have hwf := hinv.core.wellFormedAndLive

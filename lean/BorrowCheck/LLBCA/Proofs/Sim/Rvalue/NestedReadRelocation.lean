@@ -17,7 +17,7 @@ theorem MutRead.ancestor_head {root current witness : Value} {P Q : PathElems}
     (hp : Q <+: P) (hne : Q ≠ P) : witness.mutableSpineHead = true := by
   rcases ancestor_descendable hcut hr hp hne with
     ⟨c, rfl⟩ | ⟨ℓ, a₀, a, p₀, p, c, rfl⟩ | ⟨c, t, rfl⟩ | ⟨cs, rfl⟩ |
-    ⟨T, n, cons, as, ts, cs, rfl⟩ | ⟨a, c, rfl⟩ |
+    ⟨T, n, cons, as, ts, cs, ηs, rfl⟩ | ⟨a, c, rfl⟩ |
     ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
   · rfl
   · rfl
@@ -576,7 +576,7 @@ theorem EnvWrite.nest_resLoan_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
 
 /-- Shared-link transport needs actual matching lookup endpoints, not a
 globally append-preserving function on every physical path. -/
-theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem PlaceEval.mapEnvExists {Γ : LftCtx} {Ω Ω' : Env}
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → ∃ ρ, EnvRead Ω' ρ (.shrLoan vis ℓ α v))
     (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}

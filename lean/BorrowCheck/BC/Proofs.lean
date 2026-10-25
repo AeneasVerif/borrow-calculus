@@ -67,6 +67,15 @@ public import BorrowCheck.BC.Proofs.SubstDeclOpen
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.FnPtrSame
 
+public import BorrowCheck.BC.Proofs.ExtSubtyping
+public import BorrowCheck.BC.Proofs.ExtLftCtx
+public import BorrowCheck.BC.Proofs.ExtEndLifetimes
+public import BorrowCheck.BC.Proofs.ExtExpand
+public import BorrowCheck.BC.Proofs.ExtCopy
+public import BorrowCheck.BC.Proofs.ExtModes
+public import BorrowCheck.BC.Proofs.ExtScalarView
+public import BorrowCheck.BC.Proofs.ExistsFields
+
 @[expose] public section
 
 end

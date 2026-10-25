@@ -10,20 +10,21 @@ namespace BorrowCheck.LLBCA
 /-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
     source invariant. -/
 theorem PlaceEval.shared_link_suffix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
+    {ηs : List Lifetime}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ α₀ initial α current)
-      (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
+      (.deref :: Q) .immut (.adt T c cons αs τs values ηs) π) :
     ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ loan initial ∧
+      SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) loan initial ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
-        (.adt T c cons αs τs values) π := by
+        (.adt T c cons αs τs values ηs) π := by
   obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
   cases hp with
   | ifThenElse hv => cases hv
@@ -41,7 +42,7 @@ theorem PlaceEval.shared_link_suffix
   | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
 
 theorem MatchPreparation.read_placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre v) (hp : PlaceEval Γ Ω pre v P k out π) :
@@ -63,7 +64,7 @@ theorem MatchPreparation.read_placeEval
     but only bounds the initial and current TYPES. Current equality requires
     the separate accessible-spine argument. -/
 theorem MatchPreparation.read_sharedBorrow
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -89,7 +90,7 @@ theorem MatchPreparation.read_sharedBorrow
         BC.SubtypeM.transRule hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π_l π_p : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
     {loan child w : Value} {P : Projs} {k : Capa}
     (h : MatchPreparation D Δ Γ Ω Ω')

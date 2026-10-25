@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Store the already-selected held result at the actual caller destination.
 No rvalue evaluation or reorganization is inserted into this runtime step. -/
 theorem store_held_result
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
@@ -22,7 +22,7 @@ theorem store_held_result
     (hcompat : BC.Compat D τ τ_dest)
     (hwr : BC.EnvWrite Ω.toBC π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
-      Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
+      Place Γ Ω p .mut old π ∧ Forgettable₀ D Δ (.ext Γ) ∅ false old ∧
       old.toBC = τ_dest ∧ Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBC = Ω_r' ∧ (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
@@ -48,8 +48,8 @@ theorem store_held_result
           exact Or.inr (List.mem_of_getElem? hq))
         rw [hvalue] at hroot
         exact hroot.mutRead hread
-      have hforget : Forgettable D Δ Γ ∅ false old :=
-        Forgettable.of_toBC hD hw_old hal_old hto_old hdrop
+      have hforget : Forgettable₀ D Δ (.ext Γ) ∅ false old :=
+        Forgettable.of_toBC hD hw_old hal_old hto_old hdrop.toExt
       have hc : Compat D v old := by
         simpa only [Compat, hto, hto_old] using hcompat
       have hp : Place Γ Ω p .mut old ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=
@@ -105,14 +105,22 @@ theorem store_held_result
                 have hcons : Env.ClosedCycles (Env.consAnon old (Ω.update i_l new)) :=
                   Env.ClosedCycles.consAnon hclosedUpdated hclosedOld
                 simpa only [Env.pushAnon, Env.consAnon] using hcons
-              have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
-                ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
+              have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) := by
+                refine ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   Env.AnonDroppable.pushAnon
                     (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
                       hclosed.tail_consAnon hwrite) hforget,
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
                     hclosed.tail_consAnon hwrite) _⟩,
-                  hclosedOut, hacyc⟩
+                  hclosedOut, hacyc, ?_, ?_⟩
+                · -- TODO(exadt-w3): `hidden_wf` preservation by the destination write of
+                  -- Eval-Call-Body-Return (as for Eval-Assign in
+                  -- `assign_sim_realization_of_namespace`): the ADT values and hidden lists of
+                  -- the output are those of `hinv.hiddenWf`.
+                  exact sorry
+                · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by the destination
+                  -- write (as for Eval-Assign): the justifying shared loans are kept.
+                  exact sorry
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩

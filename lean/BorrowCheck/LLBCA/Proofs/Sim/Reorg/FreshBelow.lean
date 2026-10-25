@@ -363,52 +363,213 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
       rw [← hlast]
       exact hvalid _ (by omega)
 
+/-- Only `γ` itself (or a dead lifetime) is below the fresh lifetime, when `γ` is
+    placed below a set of live lifetimes. -/
+theorem LftLe.freshBelowOn_to_fresh {Γ : LftCtx} {γ : Lifetime} {S : Finset Lifetime}
+    (hγ : γ ∉ Γ.live) (hS : S ⊆ Γ.live)
+    {a b : Option Lifetime} (hle : LftLe (Γ.freshBelowOn γ S) a b) (hb : b = some γ) :
+    a = some γ ∨ LftDead (Γ.freshBelowOn γ S) a := by
+  induction hle with
+  | refl h => exact Or.inl (h.trans hb)
+  | assum hc =>
+      exfalso
+      cases hb
+      rcases Finset.mem_union.mp hc with hc | hc
+      · exact hγ (Γ.liveValid _ hc).2
+      · obtain ⟨l, hl, heq⟩ := Finset.mem_image.mp hc
+        injection heq with _ hl'
+        subst hl'
+        exact hγ (hS hl)
+  | trans _ _ ih₁ ih₂ =>
+      rcases ih₂ hb with hc | hc
+      · exact ih₁ hc
+      · exact Or.inr (hc.leDead (by assumption))
+  | deadLe hd => exact Or.inr hd
+
+theorem LftCtx.killSet_freshBelowOn {Γ : LftCtx} {γ : Lifetime} {S : Finset Lifetime}
+    (hγ : γ ∉ Γ.live) (hS : S ⊆ Γ.live) :
+    (Γ.freshBelowOn γ S).killSet {γ} = Γ := by
+  have hbelow : ∀ β ∈ Γ.live,
+      ¬ LftLe (Γ.freshBelowOn γ S) (some β) (some γ) := by
+    intro β hβ hle
+    rcases LftLe.freshBelowOn_to_fresh hγ hS hle rfl with h | h
+    · cases h
+      exact hγ hβ
+    · cases h with
+      | mem hn => exact hn (Finset.mem_insert_of_mem (Finset.mem_union_left _ hβ))
+  ext x
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_insert,
+      Finset.mem_union, Finset.mem_singleton, exists_eq_left]
+    constructor
+    · rintro ⟨rfl | hx | hx, hn⟩
+      · exact absurd (.refl rfl) hn
+      · exact hx
+      · exact hS hx
+    · intro hx
+      exact ⟨Or.inr (Or.inl hx), hbelow x hx⟩
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_singleton,
+      exists_eq_left]
+    exact ⟨fun h => h.1, fun hx => ⟨hx, hbelow x (Γ.frozenLive hx)⟩⟩
+  · simp only [LftCtx.killSet, LftCtx.freshBelowOn, Finset.mem_filter, Finset.mem_union,
+      Finset.mem_image, Finset.mem_singleton, exists_eq_left]
+    constructor
+    · rintro ⟨hx | ⟨l, _, rfl⟩, hn⟩
+      · exact hx
+      · exact absurd (Or.inl (.refl rfl)) hn
+    · intro hx
+      exact ⟨Or.inl hx, fun h => h.elim (hbelow _ (Γ.liveValid x hx).1)
+        (hbelow _ (Γ.liveValid x hx).2)⟩
+
+theorem LftCtx.endableLifetimeCtx_freshBelowOn {Γ : LftCtx} {γ : Lifetime}
+    {S : Finset Lifetime} (hγ : γ ∉ Γ.live) (hS : S ⊆ Γ.live) :
+    EndableLifetimeCtx (Γ.freshBelowOn γ S) {γ} := by
+  rintro ⟨α, hα, hdead⟩
+  have hα' : α ∈ ((Γ.freshBelowOn γ S).killSet {γ}).live := by
+    rw [LftCtx.killSet_freshBelowOn hγ hS]
+    exact Γ.frozenLive hα
+  cases hdead with
+  | mem hn => exact hn hα'
+
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- Two LLBC^α lifetime contexts with the same lifetime context and hidden
+    lifetimes are equal. -/
+theorem LftCtx.eq_of_toLftCtx {Γ Γ' : LftCtx} (h : Γ.toLftCtx = Γ'.toLftCtx)
+    (hh : Γ.hidden = Γ'.hidden) : Γ = Γ' := by
+  cases Γ
+  cases Γ'
+  cases h
+  cases hh
+  rfl
+
+/-- `Γ` with a fresh lifetime `γ` placed below the lifetimes of `S` (a Lean-only
+    proof-side context, see `BC.LftCtx.freshBelowOn`), keeping the hidden
+    lifetimes; `γ` must not be hidden. -/
+noncomputable def LftCtx.freshBelowOn (Γ : LftCtx) (γ : Lifetime) (S : Finset Lifetime)
+    (hγ : γ ∉ Γ.hidden) : LftCtx where
+  toLftCtx := Γ.toLftCtx.freshBelowOn γ S
+  hidden := Γ.hidden
+  hiddenLive := fun _ h =>
+    Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.hiddenLive h))
+  hiddenFrozen := Γ.hiddenFrozen
+  hiddenConstraints := by
+    intro c hc hs
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact Γ.hiddenConstraints c hc hs
+    · obtain ⟨l, _, rfl⟩ := Finset.mem_image.mp hc
+      exact absurd hs hγ
+
+/-- The context `Eval-CallPtr` runs the callee in (proof side): `γ` below every
+    live lifetime which is not hidden (Reorg-AddConstraint relates non-hidden
+    lifetimes only). -/
+noncomputable def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) (hγ : γ ∉ Γ.hidden) : LftCtx :=
+  Γ.freshBelowOn γ (Γ.live \ Γ.hidden) hγ
+
+theorem LftCtx.freshBelowOn_empty' (Γ : LftCtx) (γ : Lifetime) (hγ : γ ∉ Γ.hidden) :
+    Γ.freshBelowOn γ ∅ hγ = Γ.addLive γ :=
+  LftCtx.eq_of_toLftCtx (BC.LftCtx.freshBelowOn_empty _ _) rfl
+
+theorem LftCtx.freshBelowOn_insert' {Γ : LftCtx} {γ l : Lifetime} {S : Finset Lifetime}
+    (hγ : γ ∉ Γ.hidden) (hl : l ∈ Γ.live) (hS : S ⊆ Γ.live) :
+    Γ.freshBelowOn γ (insert l S) hγ =
+      (Γ.freshBelowOn γ S hγ).addConstraint ⟨γ, l⟩ (Finset.mem_insert_self _ _)
+        (Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)) hγ :=
+  LftCtx.eq_of_toLftCtx (BC.LftCtx.freshBelowOn_insert hl hS) rfl
+
+/-- The BC view of `freshBelow(Γ, γ)` is the BC `freshBelow` of the BC view. -/
+theorem LftCtx.toBC_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.hidden) :
+    (Γ.freshBelow γ hγ).toBC = Γ.toBC.freshBelow γ := by
+  apply BC.LftCtx.ext
+  · simp only [LftCtx.toBC, LftCtx.freshBelow, LftCtx.freshBelowOn, BC.LftCtx.freshBelowOn,
+      BC.LftCtx.freshBelow]
+    ext x
+    simp only [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_union]
+    constructor
+    · rintro ⟨rfl | hx | ⟨hx, -⟩, hn⟩
+      · exact Or.inl rfl
+      · exact Or.inr ⟨hx, hn⟩
+      · exact Or.inr ⟨hx, hn⟩
+    · rintro (rfl | ⟨hx, hn⟩)
+      · exact ⟨Or.inl rfl, hγ⟩
+      · exact ⟨Or.inr (Or.inl hx), hn⟩
+  · rfl
+  · ext c
+    change c ∈ (Γ.constraints ∪ (Γ.live \ Γ.hidden).image
+        (fun l => (⟨γ, l⟩ : BC.LftConstraint))).filter
+        (fun c => c.shorter ∉ Γ.hidden ∧ c.longer ∉ Γ.hidden) ↔
+      c ∈ Γ.toBC.constraints ∪ Γ.toBC.live.image (fun l => (⟨γ, l⟩ : BC.LftConstraint))
+    constructor
+    · intro h
+      obtain ⟨hmem, hs, hlo⟩ := Finset.mem_filter.mp h
+      rcases Finset.mem_union.mp hmem with hc | hc
+      · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hc, hs, hlo⟩)
+      · exact Finset.mem_union_right _ hc
+    · intro h
+      rcases Finset.mem_union.mp h with hc | hc
+      · obtain ⟨hc, hs, hlo⟩ := Finset.mem_filter.mp hc
+        exact Finset.mem_filter.mpr ⟨Finset.mem_union_left _ hc, hs, hlo⟩
+      · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
+        exact Finset.mem_filter.mpr ⟨Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hl, rfl⟩),
+          hγ, (Finset.mem_sdiff.mp hl).2⟩
+
+theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγl : γ ∉ Γ.live)
+    (hγ : γ ∉ Γ.hidden) : (Γ.freshBelow γ hγ).killSet {γ} = Γ := by
+  apply LftCtx.eq_of_toLftCtx
+  · exact BC.LftCtx.killSet_freshBelowOn hγl Finset.sdiff_subset
+  · change Γ.hidden ∩ ((Γ.toLftCtx.freshBelowOn γ (Γ.live \ Γ.hidden)).killSet {γ}).live =
+      Γ.hidden
+    rw [BC.LftCtx.killSet_freshBelowOn hγl Finset.sdiff_subset]
+    exact Finset.inter_eq_left.mpr Γ.hiddenLive
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
-    and place it below every live lifetime. The environment is unchanged. -/
-theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    and place it below every live lifetime which is not hidden. The environment is
+    unchanged. -/
+theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.toLftCtx.fresh γ) (hγ : γ ∉ Γ.hidden)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
-  have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
-      Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧
-        Env.SimInvariant D Δ (Γ.freshBelowOn γ S) [] Ω := by
+    Reorg D Δ Γ Ω (Γ.freshBelow γ hγ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ hγ) [] Ω := by
+  have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live \ Γ.hidden →
+      Reorg D Δ Γ Ω (Γ.freshBelowOn γ S hγ) Ω ∧
+        Env.SimInvariant D Δ (Γ.freshBelowOn γ S hγ) [] Ω := by
     intro S
     induction S using Finset.induction_on with
     | empty =>
         intro _
-        rw [BC.LftCtx.freshBelowOn_empty]
+        rw [LftCtx.freshBelowOn_empty']
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
           Env.SimInvariant.addLive hfresh hinv⟩
     | insert l S _ ih =>
         intro hsub
-        have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
-        have hS : S ⊆ Γ.live := fun x hx => hsub (Finset.mem_insert_of_mem hx)
+        have hl : l ∈ Γ.live \ Γ.hidden := hsub (Finset.mem_insert_self _ _)
+        have hS : S ⊆ Γ.live \ Γ.hidden := fun x hx => hsub (Finset.mem_insert_of_mem hx)
         obtain ⟨hr, hi⟩ := ih hS
-        rw [BC.LftCtx.freshBelowOn_insert hl hS]
-        have hγ : BC.LftLive (Γ.freshBelowOn γ S) γ := Finset.mem_insert_self _ _
-        have hl' : BC.LftLive (Γ.freshBelowOn γ S) l :=
-          Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)
-        exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
-          hi.addConstraint hγ hl'⟩
-  have h := hstep Γ.live (subset_refl _)
-  rwa [BC.LftCtx.freshBelowOn_live] at h
+        rw [LftCtx.freshBelowOn_insert' hγ (Finset.mem_sdiff.mp hl).1
+          (fun x hx => (Finset.mem_sdiff.mp (hS hx)).1)]
+        have hγ' : BC.LftLive (Γ.freshBelowOn γ S hγ).toBC γ :=
+          Finset.mem_sdiff.mpr ⟨Finset.mem_insert_self _ _, hγ⟩
+        have hl' : BC.LftLive (Γ.freshBelowOn γ S hγ).toBC l :=
+          Finset.mem_sdiff.mpr ⟨Finset.mem_insert_of_mem
+            (Finset.mem_union_left _ (Finset.mem_sdiff.mp hl).1), (Finset.mem_sdiff.mp hl).2⟩
+        exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ' hl' rfl rfl)),
+          hi.addConstraint hγ' hl'⟩
+  exact hstep _ (subset_refl _)
 
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image
     does not mention `γ`, so it is its own end point, and the named bindings
     satisfy the relaxed endability of the pipeline. -/
-theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {Ω : Env}
-    (hγ : γ ∉ Γ.live)
-    (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
+    (hγl : γ ∉ Γ.live) (hγ : γ ∉ Γ.hidden)
+    (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ hγ) [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
-    ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
+    ∃ Ω', Reorg D Δ (Γ.freshBelow γ hγ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  have hk := BC.LftCtx.killSet_freshBelow hγ
+  have hk := LftCtx.killSet_freshBelow hγl hγ
+  have hkBC : ((Γ.freshBelow γ hγ).killSet {γ}).toLftCtx = Γ.toLftCtx := by rw [hk]
+  have hD := hinv.core.wellFormedAndLive.declsWf
   have hwfBC : ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
     intro p hp
     obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
@@ -419,13 +580,19 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     | named x =>
         simp only [Option.some.injEq] at he
         exact he ▸ hv
+  have hhid : {γ} ∩ (Γ.freshBelow γ hγ).hidden = ∅ := by
+    apply Finset.eq_empty_of_forall_notMem
+    intro x hx
+    obtain ⟨hx, hxh⟩ := Finset.mem_inter.mp hx
+    rw [Finset.mem_singleton.mp hx] at hxh
+    exact hγ hxh
   obtain ⟨Ω', hreorg, hinv', hto⟩ :=
-    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.endableLifetimeCtx_freshBelow hγ)
+    reorganization_endLifetimes_sim_of hinv
+      (BC.LftCtx.endableLifetimeCtx_freshBelowOn hγl Finset.sdiff_subset) hhid
       (by rw [hk]; exact hendable)
-      (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
-        hwfBC)
-  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
-  rw [hctx] at hreorg hinv'
+      (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf
+        (by rw [hkBC]; exact hnone) hwfBC)
+  rw [hk] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩
 
 end BorrowCheck.LLBCA

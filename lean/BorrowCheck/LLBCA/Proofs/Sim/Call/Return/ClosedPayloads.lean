@@ -12,7 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 
 namespace BorrowCheck.LLBCA
 
-theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hclosed : Ω.ClosedCycles)
     {π : Path} {name : String} {payload : Value}
@@ -55,7 +55,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
@@ -80,10 +80,10 @@ theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
       apply List.cons_prefix_cons.mpr
       exact ⟨rfl, (List.prefix_append _ _).trans hp⟩
 
-theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (hw : Env.WellFormed D Δ Γ Ω ad)
     {ρ : Path} {name : String} {payload : Value}
-    (hr : EnvRead Ω ρ (.var name payload)) : payload.Frozen Γ := by
+    (hr : EnvRead Ω ρ (.var name payload)) : payload.FrozenValue Γ := by
   obtain ⟨Α, τ, ht, hp, htype, hf, hτ, hforget⟩ := hw.wellFormed_read hr
   exact hf
 
@@ -126,13 +126,13 @@ theorem Value.ClosedCycles.hiddenShrLoanEnd {v v' : Value} {Q : PathElems}
     (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.ClosedCycles :=
   hc.write_sameShape hr hw shrLoan_sameShape.1 shrLoan_sameShape.2
 
-private theorem frozen_not_dead {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hd : BC.LftDead Γ α) (hf : BC.LftFrozenOpt Γ α) : False := by
+private theorem frozen_not_dead {Γ : LftCtx} {α : Option Lifetime}
+    (hd : BC.LftDead Γ α) (hf : BC.LftFrozenOpt Γ.hiddenAsFrozen α) : False := by
   match α, hf with
-  | some α, hf => exact hd.not_live (Γ.frozenLive hf)
+  | some α, hf => exact hd.not_live (Γ.hiddenAsFrozen.frozenLive hf)
 
 theorem DirectReorgEnd.var_payload_property_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hparity : Ω.CyclicResPairsUnderVar)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
@@ -145,7 +145,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     ∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
-      (¬ old.Frozen Γ) → (∀ payload ∈ Call.varPayloads new, P payload) →
+      (¬ old.FrozenValue Γ) → (∀ payload ∈ Call.varPayloads new, P payload) →
       ∀ {ρ name payload}, EnvRead Ω' ρ (.var name payload) → P payload := by
     intro π old new hr hw hn hnew
     exact hw.var_payload_property hp (hwf.envRead_no_var_of_not_frozen hr hn) hnew
@@ -309,7 +309,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       exact hstableErase (hp hv₀) hpe hc
 
 theorem ReorgEnd.Checked.var_payload_property
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (h : ReorgEnd.Checked D Δ Γ Ω Ω')
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
