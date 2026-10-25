@@ -497,7 +497,9 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
+            -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+            -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+            ⟨hw, hτ.wellFormed hD hτw, ?_, (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp (BC.SharedSubtype.toExt (Or.inl rfl) hsub) sorry), hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl rfl) hle
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -509,7 +511,9 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
+            -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+            -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+            ⟨hw, hτ.wellFormed hD hτw, ?_, (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp (BC.SharedSubtype.toExt (Or.inl rfl) hsub) sorry), hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl rfl)
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans

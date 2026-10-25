@@ -5049,11 +5049,15 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
       crlToCrb := by
         intro π vis ℓ A b₀ b f ts c hr
         obtain ⟨ρ, β, f₀', f', p, ts', hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨ρ, β, f₀', f', p, ts', hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+        -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+        -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+        exact ⟨ρ, β, f₀', f', p, ts', hb, (ht.mono hΓΓ' sorry sorry), hf.mono hΓΓ'⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨ρ, vis, b, f', ts', c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+        -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+        -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+        exact ⟨ρ, vis, b, f', ts', c, hl, (ht.mono hΓΓ' sorry sorry), hf.mono hΓΓ'⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -5080,10 +5084,14 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
       hloan, hrel.mono hΓΓ'⟩
   · intro π_l vis ℓ A α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, (htype.mono hΓΓ' sorry sorry)⟩
   · intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, htype.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, (htype.mono hΓΓ' sorry sorry)⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩

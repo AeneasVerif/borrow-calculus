@@ -24,10 +24,10 @@ theorem namespace_image_of_layout
     _ = w := BC.Value.substSymbols_id _
 
 theorem return_bound_pullback_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γi : LftCtx} {Ω : Env}
     {ν₀ ν : SymbolId → SymbolId} {support : Finset SymbolId}
     {x : String} {τ τ_out : BC.Value}
-    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γi [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support ν₀ ν)
     (hs : τ_out.symbols ⊆ support) (hcout : τ_out.Closed)
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
@@ -171,7 +171,7 @@ theorem return_bottom_lookup_namespace
 /-- The bindings of the BC image of a simulated environment with held values are well
     formed. -/
 theorem held_namespace_wellFormedV
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedV D Δ.toBC := by
   intro p hp
@@ -179,6 +179,7 @@ theorem held_namespace_wellFormedV
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hv := (hi.core.wellFormedAndLive.bindingsWf
     (b, v) (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))).toBC_V
+    (hD := hi.core.wellFormedAndLive.declsWf)
   cases b with
   | anon => simp at he
   | named x =>
@@ -187,7 +188,7 @@ theorem held_namespace_wellFormedV
       exact hv.substSymbols ν
 
 theorem held_namespace_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -195,7 +196,7 @@ theorem held_namespace_wellFormed
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hwv := hi.core.wellFormedAndLive.bindingsWf
     (b, v) (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))
-  have hv := hwv.toBC
+  have hv := hwv.toBC (hD := hi.core.wellFormedAndLive.declsWf)
   have hvc : v.toBC.LCv [] :=
     BC.Value.ClosedIn.toLCv (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_closed
   cases b with
@@ -206,7 +207,7 @@ theorem held_namespace_wellFormed
       exact hv.substSymbols hvc ν
 
 theorem store_held_result_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
@@ -214,12 +215,12 @@ theorem store_held_result_namespace
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
-    (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
+    (haccBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
+    (hdropBC : BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
-      Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
+      Place Γ Ω p .mut old π ∧ Forgettable₀ D Δ (.ext Γ) ∅ false old ∧
       Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
@@ -230,6 +231,13 @@ theorem store_held_result_namespace
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
   have hD := hinv.core.wellFormedAndLive.declsWf
+  have hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest :=
+    hinv.envAccess_of_toBC (Or.inl rfl) haccBC
+  have hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest := by
+    -- TODO(exadt-w3): the BC premise `Forgettable(toBC(Γ), ∅, τ_dest)` read in `Γ` (as for
+    -- Eval-Assign): by `hinv.hiddenWf` the destination mentions no hidden lifetime, and on
+    -- such types `toBC(Γ)` and `Γ` agree on the side conditions of the forgettability rules.
+    exact sorry
   have hwτ : τ.WellFormedL D Δ.toBC := by
     rw [← hto]
     exact (held_value_wellFormed hinv (List.mem_singleton_self _)).toBC.substSymbols
@@ -253,7 +261,7 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hvars rfl (by simpa only [hnew] using hm) hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback

@@ -40,7 +40,9 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | ifThenElse s b child τ_i_0 other =>
       exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2.1,
         h.2.2.1,
-        (let ⟨_, hX, hv⟩ := h.2.2.2.1; BC.ExtSubtype.mono_pinned hΓ hX hv), h.2.2.2.2⟩
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (let ⟨_, hX, hv⟩ := h.2.2.2.1; BC.ExtSubtype.mono_pinned hΓ hX sorry sorry hv), h.2.2.2.2⟩
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
@@ -49,7 +51,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         hcp, hpf, hseq.mono_ext hΓ, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono hΓ⟩
+      exact ⟨hΓ.lftDead hd, ht.mono_equiv hΓ hΓ', hforget.mono hΓ⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
@@ -67,17 +69,17 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | activatedResLoan α p c β f current =>
       exact ⟨hΓ.lftDead h.1, h.2.1,
         value_wf_restore hD hΓ hΓ' (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
-        h.2.2.2.mono hΓ⟩
+        h.2.2.2.mono_equiv hΓ hΓ'⟩
   | activatedResBorrow α p β f current =>
       exact ⟨h.1,
         value_wf_restore hD hΓ hΓ' (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
-        h.2.2.mono hΓ⟩
+        h.2.2.mono_equiv hΓ hΓ'⟩
   | lit q l => trivial
   | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono_equiv hΓ hΓ' h
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hD hΓ hΓ' (fun hr => hvars (.var rfl rfl hr)) hw
-      exact ⟨τ, ht, hw', htype.mono hΓ, hvars (.base rfl rfl), hwt,
+      exact ⟨τ, ht, hw', htype.mono_equiv hΓ hΓ', hvars (.base rfl rfl), hwt,
         fun hi => (hforget hi).mono hΓ⟩
   | tuple vs =>
       apply values_wf_of_get
@@ -94,20 +96,25 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
           h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono_ext hΓ,
-        (by obtain ⟨X, hX, hs⟩ := h.2.2.2.2.2.1; exact BC.ExtSubtype.mono_pinned hΓ hX hs),
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (by obtain ⟨X, hX, hs⟩ := h.2.2.2.2.2.1; exact BC.ExtSubtype.mono_pinned hΓ hX sorry sorry hs),
         h.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono_ext hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
+      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono_equiv hΓ hΓ',
         value_wf_restore hD hΓ hΓ' (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono_ext hΓ,
-        (by obtain ⟨X, hX, hs⟩ := h.2.2.2.2.2.2.2.1; exact BC.ExtSubtype.mono_pinned hΓ hX hs),
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (by obtain ⟨X, hX, hs⟩ := h.2.2.2.2.2.2.2.1; exact BC.ExtSubtype.mono_pinned hΓ hX sorry sorry hs),
         h.2.2.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τ_f τs =>
       exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
-        hΓ.lftLe h.2.1, h.2.2.1.mono (LftCtx.ctxLe_kill hΓ _), h.2.2.2.1.mono_ext hΓ,
+        hΓ.lftLe h.2.1, h.2.2.1.mono_equiv (LftCtx.ctxLe_kill hΓ _)
+          (LftCtx.ctxLe_kill hΓ' _), h.2.2.2.1.mono_ext hΓ,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
       change v.WellFormed D Δ Γ Α allowDead at h
@@ -133,7 +140,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
         exact ⟨hlen, hc, fun hcons => ⟨(ht hcons).1, (ht hcons).2.1,
-          fun i hi hi' => ((ht hcons).2.2 i hi hi').mono hΓ⟩⟩
+          fun i hi hi' => ((ht hcons).2.2 i hi hi').mono_equiv hΓ hΓ'⟩⟩
       · apply values_wf_of_get
         intro i hi
         exact value_wf_restore hD hΓ hΓ'
@@ -197,11 +204,11 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       crlToCrb := by
         intro π vis ℓ A b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono hΓ, hf.mono hΓ⟩
+        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono_equiv hΓ hΓ', hf.mono hΓ⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ, hf.mono hΓ⟩
+        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono_equiv hΓ hΓ', hf.mono hΓ⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
@@ -214,10 +221,10 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.mono hΓ⟩
   · intro π vis ℓ A α τ_f τs hr
     obtain ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
-    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.mono hΓ⟩
+    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.mono_equiv hΓ hΓ'⟩
   · intro π ℓ A β τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
-    exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
+    exact ⟨π', vis, α, τ_f, τs, hr', ht.mono_equiv hΓ hΓ'⟩
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
     exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, hs.mono hΓ⟩

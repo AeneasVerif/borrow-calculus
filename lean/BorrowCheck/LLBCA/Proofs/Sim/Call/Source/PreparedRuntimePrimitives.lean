@@ -283,11 +283,34 @@ theorem runtime_end_framed
     (he : BC.Env.EndLifetimes D (Γb.killSet Alpha) (E.toBCWithSymbols ν) E_r) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.endLifetimes Alpha) E_r ν S := by
   subst hΓb
-  -- TODO(exadt-w3): Reorg-EndLifetimes with hidden lifetimes (as in `reorganization_step_sim`):
-  -- end `Alpha' = Alpha ∖ Γ.hidden` in `Γ` (`toBC(Γ.killSet Alpha') = toBC(Γ).killSet Alpha`,
-  -- the endability and the BC ending judgement transported from `toBC(Γ).killSet Alpha` to
-  -- `Γ.killSet Alpha'`), then as before the migration: permute the namespace
-  -- (`runtime_namespace_permutation`) and apply `reorganization_endLifetimes_frameTransport`.
-  sorry
+  -- Ended in `Γ` with `Alpha ∖ Γ.hidden`, as in `reorganization_step_sim`.
+  have hhid : (Alpha \ Γ.hidden) ∩ Γ.hidden = ∅ := Finset.sdiff_inter_self _ _
+  have hkill : (Γ.killSet (Alpha \ Γ.hidden)).toBC = Γ.toBC.endLifetimes Alpha := by
+    -- TODO(exadt-w3): `toBC(Γ.killSet (Alpha ∖ Γ.hidden)) = toBC(Γ).killSet Alpha`, as in
+    -- `reorganization_step_sim` (same orderings on non-hidden lifetimes).
+    sorry
+  have hg' : BC.EndableLifetimeCtx Γ (Alpha \ Γ.hidden) := by
+    -- TODO(exadt-w3): `EndableLifetimeCtx` transported from `toBC(Γ)` with `Alpha` to `Γ`
+    -- with `Alpha ∖ Γ.hidden`, as in `reorganization_step_sim`.
+    sorry
+  have hl' : BC.Endable D Δ.toBC (Γ.killSet (Alpha \ Γ.hidden)) (E.toBCWithSymbols ν) := by
+    -- TODO(exadt-w3): `Endable` transported from `toBC(Γ).killSet Alpha` to the BC view of
+    -- `Γ.killSet (Alpha ∖ Γ.hidden)`, as in `reorganization_step_sim`.
+    sorry
+  have he' : BC.Env.EndLifetimes D (Γ.killSet (Alpha \ Γ.hidden)) (E.toBCWithSymbols ν) E_r := by
+    -- TODO(exadt-w3): `Env.EndLifetimes` transported as `hl'`.
+    sorry
+  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
+  rw [← hinput] at hl' he'
+  have hD := hi.core.wellFormedAndLive.declsWf
+  have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
+  have hl₀ := hl'.substSymbolsRec hD hw
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) η.symm
+  have he₀ := he'.substSymbols η.symm
+  rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
+  obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=
+    reorganization_endLifetimes_frameTransport hf hi hg' hhid hl₀ he₀ hv
+  exact ⟨Γ.killSet (Alpha \ Γ.hidden), E', η, hkill, hr, hi', η.injective, hagree,
+    (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..), hv', hframe⟩
 
 end BorrowCheck.LLBCA.Call

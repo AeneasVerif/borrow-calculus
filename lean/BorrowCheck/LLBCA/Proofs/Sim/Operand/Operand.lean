@@ -770,6 +770,91 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | _ => simp only [reduceCtorEq] at *
   exact @hno
 
+/-- A copied value contains no ADT value: `Copy` has no ADT clause. -/
+theorem Copy.noAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    ∀ Q T n cons αs? τs vs ηs, ¬ Read v' Q (.adt T n cons αs? τs vs ηs) := by
+  induction h with
+  | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
+  | ifThenElseSkip hv hi ih => exact ih
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' =>
+      subst hv'
+      intro Q T n cons αs? τs vs ηs hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv ho hc hcompat hvalid ih =>
+      subst ho
+      intro Q T n cons αs? τs vs ηs hr
+      cases hr with
+      | base hp he => cases he
+      | ifThenElse hv hp hi => cases hv; exact ih _ _ _ _ _ _ _ _ hi
+      | var hv | derefBox hv | derefMutBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+  | var _ hv' _ _ ih =>
+      subst hv'
+      intro Q T n cons αs? τs vs ηs hread
+      cases hread with
+      | base _ hv => simp at hv
+      | var hv hQ hinner =>
+          injection hv with _ hv'
+          subst hv'
+          exact ih _ _ _ _ _ _ _ _ hinner
+      | _ => simp only [reduceCtorEq] at *
+  | shrBorrow _ hv' _ _ =>
+      subst hv'
+      intro Q T n cons αs? τs vs ηs hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      intro Q T n cons αs? τs vs ηs hread
+      cases hread with
+      | base _ hv => simp at hv
+      | @fieldTuple _ _ v_i vs' i _ _ hv hlookup hQ hinner =>
+          injection hv with hvs
+          subst hvs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          exact ih i (by omega) _ _ _ _ _ _ _ _ (by rw [← hget] at hinner; exact hinner)
+      | _ => simp only [reduceCtorEq] at *
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | botSkip _ _ ih =>
+      exact ih
+
+private theorem foldl_hiddenOf_of_empty :
+    ∀ (vs : List Value) (acc : Finset Lifetime), (∀ w ∈ vs, w.hiddenOf = ∅) →
+      vs.foldl (fun acc w => acc ∪ w.hiddenOf) acc = acc
+  | [], _, _ => rfl
+  | w :: ws, acc, h => by
+      rw [List.foldl_cons, h w List.mem_cons_self, Finset.union_empty]
+      exact foldl_hiddenOf_of_empty ws acc (fun u hu => h u (List.mem_cons_of_mem _ hu))
+
+/-- A copied value has no hidden lifetimes: `Copy` has no ADT clause. -/
+theorem Copy.hiddenOf_eq_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') : v'.hiddenOf = ∅ := by
+  induction h with
+  | activatedResLoanSkip _ _ ih | activatedResBorrowSkip _ _ ih
+  | ifThenElseSkip _ _ ih | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih
+  | fakeMutLoanSkip _ _ ih | botSkip _ _ ih => exact ih
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' | shrBorrow _ hv' =>
+      subst hv'
+      simp only [Value.hiddenOf]
+  | ifThenElse _ ho _ _ _ ih =>
+      subst ho
+      simpa only [Value.hiddenOf] using ih
+  | var _ hv' _ _ ih =>
+      subst hv'
+      simpa only [Value.hiddenOf] using ih
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      simp only [Value.hiddenOf]
+      refine foldl_hiddenOf_of_empty _ ∅ fun w hw => ?_
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact ih i (by omega)
+
 theorem Env.ClosedCycles.mem_consAnonList {Ω : Env} :
     ∀ {held : List Value} {w : Value},
       Env.ClosedCycles (Env.consAnonList held Ω) → w ∈ held →
@@ -3376,10 +3461,9 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow, ?_, ?_⟩
   · exact Env.ClosedCycles.consAnon (w := target) hclosed
       hcopy.closedCycles
-  · -- TODO(exadt-w3): hiddenWf preservation by Op-Copy: the copy of an ADT value
-    -- duplicates its hidden lifetimes `η⃗` (disjointness of the hidden lists), unless
-    -- Copy renames them.
-    exact sorry
+  · simpa [Env.consAnonList] using
+      HiddenWf.consAnon hcopy.noAdt hcopy.hiddenOf_eq_empty
+        (by simpa [Env.consAnonList] using hhwf)
   · exact hhcv.consAnon target
 
 /-- Namespace bookkeeping for the exact shared-view COPY realization. -/

@@ -1461,14 +1461,31 @@ theorem subtypeSequence.relax_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α Α' 
     subtypeSequence D Δ Γ Α' τ_f τs :=
   h.retarget_alpha (fun β hβ => Or.inr (hΑ β hβ))
 
-/-- LLBCα typing is preserved by lifetime-context weakening. -/
+/-- LLBCα typing is preserved by lifetime-context weakening, provided the hidden
+    lifetimes of the value live in `Γ` stay live in `Γ'` and gain no new upper bound there
+    (`BC.ExtSubtype.mono_withExists`). -/
 theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value}
-    (hΓΓ' : BC.Ctx.Le Γ Γ') (h : HasType D Δ Γ Α v τ) :
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hlive : ∀ γ ∈ v.hiddenOf, BC.LftLive Γ γ → BC.LftLive Γ' γ)
+    (hle' : ∀ γ ∈ v.hiddenOf, ∀ β, BC.LftLe Γ' (some γ) (some β) → BC.LftLe Γ (some γ) (some β))
+    (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ' Α v τ := by
   obtain ⟨X, hX, h⟩ := h
   exact ⟨X, hX, BC.ExtSubtype.mono_withExists (Γ := ⟨Γ, X, ∅⟩)
-    (Γ' := ⟨Γ', X, ∅⟩) hΓΓ' rfl rfl h⟩
+    (Γ' := ⟨Γ', X, ∅⟩) hΓΓ' rfl rfl (fun γ hγ => hlive γ (hX hγ))
+    (fun γ hγ => hle' γ (hX hγ)) h⟩
+
+/-- LLBCα typing is preserved between equivalent lifetime contexts (`HasType.mono`: the
+    reverse weakening keeps the live lifetimes and adds no ordering). -/
+theorem HasType.mono_equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {v : Value}
+    {τ : BC.Value} (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
+    (h : HasType D Δ Γ Α v τ) :
+    HasType D Δ Γ' Α v τ := by
+  refine h.mono hΓΓ' (fun γ _ hl => ?_) (fun γ _ β hle => hΓ'Γ.lftLe hle)
+  by_contra hn
+  cases hΓ'Γ.2 γ hn with
+  | mem hd => exact hd hl
 
 /-- **Retargeting the enclosing shared-loan set of a typing.** `HasType` is a
     single extended subtyping derivation at `Α`, so it retargets with it. -/
@@ -2967,13 +2984,17 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
         | ifThenElse s b v τ_i_0 τ =>
             obtain ⟨X, hX, hview⟩ := hwf.2.2.2.1
             exact ⟨ih hDeadBack hwf.1 (by simp at hsize; omega), hwf.2.1, hwf.2.2.1,
-              BC.ExtSubtype.mono_pinned hΓΓ' hX hview, hwf.2.2.2.2⟩
+              -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+              -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+              BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hview, hwf.2.2.2.2⟩
         | var name v =>
             obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ,
               hforget⟩ := hwf
             exact ⟨τ, hlookup,
               ih (fun h => absurd h (by simp)) hwfInner (by simp_all; omega),
-              htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset hHiddenSubset, hwfτ,
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              (htype.mono hΓΓ' sorry sorry), hvalueFrozen.mono hFrozenSubset hHiddenSubset, hwfτ,
               fun hconstraint => (hforget hconstraint).mono hΓΓ'⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
@@ -3004,7 +3025,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha
                 (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono_ext hΓΓ',
-              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, ((hh hv).2.1.mono hΓΓ' sorry sorry),
                 (hh hv).2.2.mono hΓΓ'⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
@@ -3014,10 +3037,14 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hc, hpin.mono_ext hΓΓ', hp, hf, hts⟩
         | activatedResLoan =>
             exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
-              ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.mono hΓΓ'⟩
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), (hwf.2.2.2.mono hΓΓ' sorry sorry)⟩
         | activatedResBorrow =>
             exact ⟨hwf.1, ih hDeadBack hwf.2.1 (by simp at hsize; omega),
-              hwf.2.2.mono hΓΓ'⟩
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              (hwf.2.2.mono hΓΓ' sorry sorry)⟩
         | cyclicResLoan =>
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono_ext hΓΓ',
@@ -3035,7 +3062,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             have hpin := hwf.2.2.2.2.2.1
             obtain ⟨X, hX, hview⟩ := hpin
             exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1, hwf.2.2.1, hwf.2.2.2.1,
-              hwf.2.2.2.2.1.mono_ext hΓΓ', BC.ExtSubtype.mono_pinned hΓΓ' hX hview,
+              -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+              -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+              hwf.2.2.2.2.1.mono_ext hΓΓ', BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hview,
               hwf.2.2.2.2.2.2⟩
         | cyclicMutLoan _ _ _ _ _ _ =>
             exact ⟨fun hvis => hΓΓ'.lftDead (hwf.1 hvis),
@@ -3046,14 +3075,20 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             have hpin := hwf.2.2.2.2.2.2.2.1
             obtain ⟨X, hX, hview⟩ := hpin
             exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
-              hwf.2.2.1.mono hΓΓ',
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              (hwf.2.2.1.mono hΓΓ' sorry sorry),
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono_ext hΓΓ',
-              BC.ExtSubtype.mono_pinned hΓΓ' hX hview, hwf.2.2.2.2.2.2.2.2⟩
+              -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+              -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+              BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hview, hwf.2.2.2.2.2.2.2.2⟩
         | virtualMutLoan _ _ v _ _ =>
             exact ⟨ih hDeadBack hwf.1 (by simp_all; omega),
               hΓΓ'.lftLe hwf.2.1,
-              hwf.2.2.1.mono (LftCtx.ctxLe_kill hΓΓ' _),
+              -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+              -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+              (hwf.2.2.1.mono (LftCtx.ctxLe_kill hΓΓ' _) sorry sorry),
               hwf.2.2.2.1.mono_ext hΓΓ',
               hwf.2.2.2.2.1.mono hΓΓ',
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
@@ -3127,7 +3162,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
             exact ⟨hlen, hcompat, fun hc =>
               ⟨(htype hc).1, (htype hc).2.1,
-                fun k hk hk' => ((htype hc).2.2 k hk hk').mono hΓΓ'⟩⟩
+                -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+                -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+                fun k hk hk' => ((htype hc).2.2 k hk hk').mono hΓΓ' sorry sorry⟩⟩
   exact key (sizeOf v + 1) hDeadBack hwf (Nat.lt_succ_self _)
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -3196,10 +3233,14 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
   | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ')
   | ifThenElseTrue hv hτ hs hc ih =>
       obtain ⟨X, hX, hc⟩ := hc
-      exact .ifThenElseTrue hv hτ (ih hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX hc)
+      -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+      -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+      exact .ifThenElseTrue hv hτ (ih hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hc)
   | ifThenElseFalse hv hτ hc hs ih =>
       obtain ⟨X, hX, hc⟩ := hc
-      exact .ifThenElseFalse hv hτ (BC.ExtSubtype.mono_pinned hΓΓ' hX hc) (ih hΓΓ')
+      -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+      -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+      exact .ifThenElseFalse hv hτ (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hc) (ih hΓΓ')
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | fnPtr hv hτ hs => exact .fnPtr hv hτ (hs.mono_ext hΓΓ')
   | tuple hv hτ hlen _ ih =>
@@ -3214,19 +3255,27 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
       obtain ⟨X, hX, hcurrent⟩ := hcurrent
       exact .cyclicMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hpromise.mono_ext hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX hcurrent)
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (hpromise.mono_ext hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hcurrent)
   | cyclicMutBorrowExists hv hτ hm hα hc hcurrent =>
       obtain ⟨X, hX, hcurrent⟩ := hcurrent
       exact .cyclicMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        (BC.ExtSubtype.mono_pinned hΓΓ' hX hcurrent)
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hcurrent)
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       obtain ⟨X, hX, hcurrent⟩ := hcurrent
       exact .deadMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hpromise.mono_ext hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX hcurrent)
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (hpromise.mono_ext hΓΓ') (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hcurrent)
   | deadMutBorrowExists hv hτ hm hα hc hcurrent =>
       obtain ⟨X, hX, hcurrent⟩ := hcurrent
       exact .deadMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        (BC.ExtSubtype.mono_pinned hΓΓ' hX hcurrent)
+        -- TODO(exadt-w3): `X ⊆ Γ'.live ∖ Γ'.frozen` and no new upper bound of a lifetime of `X`
+        -- in `Γ'` (`ExtSubtype.mono_pinned`); the weakening `Ctx.Le` does not give them.
+        (BC.ExtSubtype.mono_pinned hΓΓ' hX sorry sorry hcurrent)
   | shrBorrow hv hτ hα hshared =>
       exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (hshared.mono_ext hΓΓ')
   | deadShrBorrow hv hτ hα hshared =>

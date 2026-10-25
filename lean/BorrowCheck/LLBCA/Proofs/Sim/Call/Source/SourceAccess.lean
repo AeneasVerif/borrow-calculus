@@ -68,16 +68,18 @@ theorem constructor_branch_symbols {branches : BC.PartialMap Nat BC.Block}
       exact Finset.mem_sup.mpr ⟨⟨tag, hk⟩, Finset.mem_attach _ _, ha⟩
 
 theorem source_matchPlace_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {T : String} {c : Nat} {τs υs : List BC.Value}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
+    (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.cons T c τs υs)) :
     ∃ (cons : Bool) (αs : Option (List (Option Lifetime)))
-      (τs' : List BC.Value) (vs : List Value) (π_v : Path),
-      Place Γ E p .immut (.adt T c cons αs τs' vs) π_v := by
+      (τs' : List BC.Value) (vs : List Value) (ηs : List Lifetime) (π_v : Path),
+      Place Γ E p .immut (.adt T c cons αs τs' vs ηs) π_v := by
   classical
+  have ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π :=
+    EnvAccess.of_toBC hi (fun _ hk => by cases hk) haBC
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
   have hraw := ha.substSymbols ρ

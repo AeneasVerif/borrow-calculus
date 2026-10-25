@@ -689,15 +689,15 @@ theorem substSymbols_wf_ok
 
 theorem unfold_cons_rename_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
+    {αs γs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).Closed) :
     BC.Value.LayoutEquivalent D
       (.cons T n (ts.map (BC.Value.substSymbols ρ))
-        (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) []))
-      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts [])).substSymbols ρ) := by
+        (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) γs))
+      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts γs)).substSymbols ρ) := by
   obtain ⟨⟨U_d, hu, -, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
   have hU := hd.unique hu
   subst U_d
@@ -712,7 +712,7 @@ theorem unfold_cons_rename_layout
         (BC.Value.ClosedIn.toLCv (hcl.2 _ (List.getElem_mem hi))) ρ).symm
   · simp only [BC.TypeDecl.fieldTypes, List.length_map]
   · intro k hk
-    have hk' : k < (T_d.fieldTypes n αs ts []).length := by
+    have hk' : k < (T_d.fieldTypes n αs ts γs).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
     simpa only [List.getElem_map] using
       (BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk').symm

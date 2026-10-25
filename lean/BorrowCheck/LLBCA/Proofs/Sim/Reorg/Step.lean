@@ -292,6 +292,33 @@ private theorem env_symbols_lifetimes_commute (σ : SymbolId → SymbolId)
   intro p hp
   exact congrArg (fun v => (p.1, v)) (symbols_lifetimes_commute σ ρ p.2)
 
+/-- `reorganization_endLifetimes_sim` for a BC environment read through an injective
+    symbol namespace `σ`. -/
+theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
+    (hinjective : Function.Injective σ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) (hhid : Alpha ∩ Γ.hidden = ∅)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) (Ω.toBCWithSymbols σ))
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) (Ω.toBCWithSymbols σ) Ω_r')
+    (hD : D.WellFormed) :
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
+  have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+    Ω.toBCWithSymbols_congr_of_symbols hη
+  rw [← hinput] at hall hend
+  have hw := bindings_toBCWithSymbols_wellFormed hinv.core.wellFormedAndLive η
+  have hall₀ := hall.substSymbolsRec hD hw
+    (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) η.symm
+  have hend₀ := hend.substSymbols η.symm
+  rw [toBCWithSymbols_perm_pullback] at hall₀ hend₀
+  obtain ⟨Ω', hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hhid hall₀ hend₀
+  exact ⟨Ω', hr, hi, η, η.injective,
+    (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
+
 /-- One BC reorganization step in `toBC(Γ)`, simulated in LLBCα: the step concludes
     with an LLBC^α context `Γ'` whose BC view is the BC result. -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCtx} {Ω : Env}
@@ -379,12 +406,34 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       -- BC image by `Env.toBC_substLifetimes` and `env_symbols_lifetimes_commute`.
       sorry
   | endLifetimes hgroup hall hend hΓ =>
-      -- TODO(exadt-w3): simulate in `Γ` with `Alpha' = Alpha ∖ Γ.hidden` (the hidden
-      -- lifetimes of `Alpha` are dead in `toBC(Γ)`): `toBC(Γ.killSet Alpha') =
-      -- toBC(Γ).killSet Alpha`, the endability and the BC end-lifetimes judgement transport
-      -- from `toBC(Γ).killSet Alpha` to `Γ.killSet Alpha'` (as `EnvAccess.of_toBC`), and
-      -- `reorganization_endLifetimes_sim` (`Alpha' ∩ Γ.hidden = ∅`) concludes.
-      sorry
+      -- Simulated in `Γ` with `Alpha ∖ Γ.hidden`: the hidden lifetimes of `Alpha` are dead
+      -- in `toBC(Γ)`.
+      subst hΓ
+      rename_i Alpha
+      have hhid : (Alpha \ Γ.hidden) ∩ Γ.hidden = ∅ := Finset.sdiff_inter_self _ _
+      have hkill : (Γ.killSet (Alpha \ Γ.hidden)).toBC = Γ.toBC.killSet Alpha := by
+        -- TODO(exadt-w3): `toBC(Γ.killSet (Alpha ∖ Γ.hidden)) = toBC(Γ).killSet Alpha`:
+        -- on non-hidden lifetimes `Γ` and `toBC(Γ)` derive the same orderings
+        -- (`LftCtx.hidden_of_le`), the hidden lifetimes of `Alpha` kill only themselves in
+        -- `toBC(Γ)`, and the hidden lifetimes killed in `Γ` leave the hidden set.
+        sorry
+      have hgroup' : BC.EndableLifetimeCtx Γ (Alpha \ Γ.hidden) := by
+        -- TODO(exadt-w3): `EndableLifetimeCtx` transported from `toBC(Γ)` with `Alpha` to
+        -- `Γ` with `Alpha ∖ Γ.hidden` (same orderings on non-hidden lifetimes).
+        sorry
+      have hall' : BC.Endable D Δ.toBC (Γ.killSet (Alpha \ Γ.hidden)) (Ω.toBCWithSymbols σ) := by
+        -- TODO(exadt-w3): `Endable` transported from `toBC(Γ).killSet Alpha` to the BC view
+        -- `Γ.killSet (Alpha ∖ Γ.hidden)` (hidden lifetimes live there): the BC image of `Ω`
+        -- mentions no hidden lifetime (`hidden_wf`, and decision D3 for anonymous bindings),
+        -- and the two contexts agree on non-hidden lifetimes (as `EnvAccess.of_toBC`).
+        sorry
+      have hend' : BC.Env.EndLifetimes D (Γ.killSet (Alpha \ Γ.hidden)) (Ω.toBCWithSymbols σ)
+          Ω_r' := by
+        -- TODO(exadt-w3): `Env.EndLifetimes` transported as `hall'`.
+        sorry
+      obtain ⟨Ω', hr, hi, σ', hσ', he⟩ :=
+        reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup' hhid hall' hend' hD
+      exact ⟨Γ.killSet (Alpha \ Γ.hidden), Ω', hkill, hr, hi, σ', hσ', he⟩
 
 /-- Closure threads the selected namespace from each actual reorganization
 step into the next; it does not require an identity output image. -/

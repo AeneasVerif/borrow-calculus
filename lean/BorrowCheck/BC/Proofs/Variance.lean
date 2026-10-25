@@ -974,7 +974,16 @@ private theorem WfVariance.substDeclM_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {N : N
         (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
     rw [TypeDecl.tyArg_map_ext, TypeDecl.tyArg_map_ext, Option.getD_map_mapOpt,
       Option.getD_map_mapOpt]
-    exact h₀.fnptr_replaceDead hok.decls hγ
+    have hwj : ∀ us : List Value, T_d.typeVars.length = us.length →
+        (∀ v ∈ us, v.WellFormed D Δ) →
+        ((T_d.tyArg us (T_d.typeVars[j]).name).getD
+          (.var (T_d.typeVars[j]).name)).WellFormedLayout D Δ := by
+      intro us hl hus
+      rw [TypeDecl.tyArg_getElem hok.nodup hj', List.getElem?_eq_getElem (hl ▸ hj'),
+        Option.getD_some]
+      exact (hus _ (List.getElem_mem _)).toLayout
+    exact h₀.fnptr_replaceDead hok.decls (hwj τs hok.len hok.argsWF)
+      (hwj τs' hok.len' hok.argsWF') hγ
   have hγL : ∀ {γ : Lifetime} {A B : Finset Lifetime}, γ ∉ L' ∪ Γ.lifetimes ∪ A ∪ B →
       γ ∉ L' ∪ Γ.lifetimes := fun h hm => h (by
     simp only [Finset.mem_union] at hm ⊢

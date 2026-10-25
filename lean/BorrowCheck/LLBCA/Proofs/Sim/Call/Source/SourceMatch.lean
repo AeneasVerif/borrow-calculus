@@ -21,7 +21,7 @@ theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
 /-- The type accessed in the namespace-renamed image of a well-formed environment
     is closed. -/
 private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    {Γ : LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (η : Equiv.Perm SymbolId) (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (ha : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p k τ π) : τ.Closed := by
   have ha₀ : BC.EnvAccess Γ Ω.toBC p k (τ.substSymbols η.symm) π := by
@@ -41,45 +41,42 @@ private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Observe a folded constructor on the original physical input and refine
     its checked branch under a namespace agreeing on the caller support. -/
 theorem source_match_folded
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
+    (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
+      (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
-      (τs' : List BC.Value) (vs : List Value) (π_v : Path),
+      (τs' : List BC.Value) (vs : List Value) (ηs : List Lifetime) (π_v : Path),
       c < T_d.constructors.length ∧
-      Place Γ E p .immut (.adt T c cons αs' τs' vs) π_v ∧
-      ∀ Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
-        (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_r →
+      Place Γ E p .immut (.adt T c cons αs' τs' vs ηs) π_v ∧
+      ∀ γs Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
+        (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
           FrameTransport E.outFrames E'.outFrames := by
+  have ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut
+      (.adt T (αs.map BC.LftVar.ofOpt) τs) π :=
+    EnvAccess.of_toBC hi (fun _ hk => by cases hk) haBC
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha
   have ha₀ := ha.substSymbols η.symm
   simp only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] at ha₀
-  have hco : (do let a ← αs; pure (BC.LftVar.ofOpt a)) = αs.map BC.LftVar.ofOpt := by
-    clear ha ha₀
-    induction αs with
-    | nil => rfl
-    | cons a l ih =>
-        simp only [List.map_cons, ← ih]
-        rfl
-  rw [← hco] at ha₀
-  obtain ⟨c, cons, αs', τs', vs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
-  refine ⟨c, cons, αs', τs', vs, π_v, hc, hp, ?_⟩
-  intro Ω_r hw
+  rw [← coeLft_eq_map αs] at ha₀
+  obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
+  refine ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp, ?_⟩
+  intro γs Ω_r hw
   rw [← hinput] at hw
   have hw₀ := hw.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hw₀
-  have hnew := unfold_cons_rename_layout η.symm hD hd hc
+  have hnew := unfold_cons_rename_layout (γs := γs) η.symm hD hd hc
     (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha)
     (access_toBCWithSymbols_closed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
@@ -89,5 +86,44 @@ theorem source_match_folded
   rw [env_substSymbols_perm_symm] at hout
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩
   simpa only [Env.toBCWithSymbols, hb'] using hout
+
+/-- **Eval-Match-Adt with existential constructors**: the observed folded constructor `c`
+    at `π_v` instantiates its existential lifetimes as BC does (`BC.InstExists` with `γs`,
+    reaching `Γc`): LLBCα `InstExists` reaches `Γ_l` with `toBC(Γ_l) = Γc`, after which the
+    constructor is unfolded and the checked branch refined, as in `source_match_folded`. -/
+theorem source_match_instExists
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {E : Env}
+    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
+    {T : String} {T_d : BC.TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (S : Finset SymbolId) (hD : D.WellFormed)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
+      (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
+    (hd : D.HasTypeDecl T T_d)
+    {c : Nat} {cons : Bool} {αs' : Option (List (Option Lifetime))} {τs' : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime} {π_v : Path}
+    (hc : c < T_d.constructors.length)
+    (hplace : Place Γ E p .immut (.adt T c cons αs' τs' vs ηs) π_v)
+    {γs : List (Option Lifetime)} {Γc : BC.LftCtx} {Ω_r : BC.Env}
+    (hinst : BC.InstExists Γ.toBC (E.toBCWithSymbols ν) π (T_d.ctorExists c).length γs Γc)
+    (hwrite : BC.EnvWrite (E.toBCWithSymbols ν) π
+      (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_r) :
+    ∃ Γ_l E₁ E' η, InstExists Γ E π_v Γ_l E₁ ∧ Γ_l.toBC = Γc ∧
+      RawRefine D Δ Γ_l E₁ E' ∧ Env.SimInvariant D Δ Γ_l [] E' ∧
+      Function.Injective η ∧ NamespaceAgrees S ν η ∧
+      BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
+      (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  -- TODO(exadt-w3): (WP30) realize BC `InstExists` (`hinst`) by LLBCα `InstExists` on the
+  -- observed value: InstExists-Reveal when BC reveals (its fresh `γs` become the hidden
+  -- lifetimes `ηs` of the value, renamed by Reorg-RenameHidden if needed; the constraints
+  -- `C` towards the shared loans are those of BC), InstExists-View when BC views (`γs` are
+  -- the hidden lifetimes `ηs` with the view constraints `C_H`), so that
+  -- `toBC(Γ_l) = Γc`; then the invariant at `Γ_l` (`hidden_wf` loses `ηs` on reveal,
+  -- `hidden_constraints_valid` keeps the remaining hidden constraints) and the unfolding
+  -- and refinement of `source_match_folded` at `Γ_l`, with the field types instantiated at
+  -- `γs` (`hwrite`).
+  sorry
 
 end BorrowCheck.LLBCA.Call

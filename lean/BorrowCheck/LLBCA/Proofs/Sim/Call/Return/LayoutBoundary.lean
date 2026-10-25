@@ -57,7 +57,7 @@ theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : S
           · simpa [BC.Env.substSymbols, BC.Env.lookupVar, hxy] using ih
 
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
+    {Γ : LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -65,7 +65,7 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hwv := hi.core.wellFormedAndLive.bindingsWf
     (b, v) (Env.mem_bindings_of_mem_curFrame hm)
-  have hv := hwv.toBC
+  have hv := hwv.toBC (hD := hi.core.wellFormedAndLive.declsWf)
   have hvc : v.toBC.LCv [] :=
     BC.Value.ClosedIn.toLCv (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_closed
   cases b with
@@ -76,7 +76,7 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hv.substSymbols hvc ν
 
 theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
+    {Γ : LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.Closed := by
   intro p hp

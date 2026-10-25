@@ -553,16 +553,19 @@ private theorem closedRL {α β : Option Lifetime} {p c f : BC.Value} :
   simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.LC_ofOpt, true_and]
 
-/-- A pinned view composed with a step in `ext(Γ)`. -/
+/-- A pinned view composed with a step in `ext(Γ)` whose target avoids the bindable
+    lifetimes of the view (`BC.ExtSubtype.trans_exists`).
+
+    The hypothesis `hc` is needed: with `a = C⟨…⟩` a constructor binding `γ ∈ X`,
+    `b = T⟨δ⟩` and `c = T⟨γ⟩` (`γ ≤ δ`), the step `b ≤ c` holds in `ext(Γ)` but `a ≤ c`
+    does not hold in `⟨Γ, X, ∅⟩`, where `γ` is forbidden in the target. -/
 theorem pinned_trans {Δ : BC.TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
-    {a b c : BC.Value}
-    (h₁ : ∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a b)
-    (h₂ : BC.ExtSubtype D Δ (.ext Γ) ∅ m b c) :
-    ∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a c := by
-  -- TODO(exadt-w3): ExtSubtype metatheory: ExtSubtype-Trans seals its premises, so
-  -- composing a derivation that binds lifetimes of `X` with a step in `ext(Γ)` (which
-  -- binds nothing) needs admissibility of this composition for extended subtyping.
-  sorry
+    {a b c : BC.Value} {X : Finset Lifetime} (hX : X ⊆ Γ.live \ Γ.frozen)
+    (h₁ : BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a b)
+    (h₂ : BC.ExtSubtype D Δ (.ext Γ) ∅ m b c)
+    (hc : (⟨Γ.toLftCtx, X, ∅⟩ : BC.ExtLftCtx).NoForbidden c) :
+    ∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a c :=
+  ⟨X, hX, BC.ExtSubtype.trans_exists h₁ h₂ hc⟩
 
 private theorem killLe {Γ : LftCtx} {α β : Option Lifetime} (h : LftLe Γ α β) :
     BC.Ctx.Le (Γ.kill α) (Γ.kill β) := by
@@ -691,12 +694,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact pinned_trans hpin hc
+                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                exact (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hc sorry)
           | cyclicMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
+                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                (hp₀.trans hpc.symm) (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
           | deadMutBorrow hβ hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -705,12 +712,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                exact pinned_trans hpin hc
+                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                exact (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hc sorry)
           | deadMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .deadMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
+                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                (hp₀.trans hpc.symm) (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
           | cyclicResBorrow hβ hb hmem hf hc₀ =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -1153,9 +1164,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 exact .ifThenElseTrue rfl rfl
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (hok.view hΓ hs₀))
-                  (pinned_trans hs (hok.view hΓ hs₁))
+                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                  (let ⟨_, hXp, hpp⟩ := hs; pinned_trans hXp hpp (hok.view hΓ hs₁) sorry)
             | ifThenElseFalse hs hi =>
-                exact .ifThenElseFalse rfl rfl (pinned_trans hs (hok.view hΓ hs₀))
+                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                exact .ifThenElseFalse rfl rfl (let ⟨_, hXp, hpp⟩ := hs; pinned_trans hXp hpp (hok.view hΓ hs₀) sorry)
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (hok.view hΓ hs₁))
         | sharedShrLoanLeft h₀ h₁ hm hs ih =>
@@ -1248,12 +1263,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (pinned_trans hpin hstep)
+                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                  (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
             | deadMutBorrowExists hβ hm₀ hα hp₀ hpin =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .deadMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  (pinned_trans hpin hstep)
+                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+                  (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
             | cyclicResBorrowExists hβ hm₀ hb hmem hf hs =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ

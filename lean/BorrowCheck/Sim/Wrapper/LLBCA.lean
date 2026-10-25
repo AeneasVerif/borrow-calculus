@@ -38,7 +38,7 @@ theorem wrapperLLBCAEnv_read {π : Path} {v : Value}
 
 /-- The LLBCα wrapper environment is well formed and live. -/
 theorem wrapperLLBCAEnv_wellFormedAndLive {D : BC.DeclCtx} (hD : D.WellFormed) :
-    Env.WellFormedAndLive D TyVarCtx.empty BC.LftCtx.empty wrapperLLBCAEnv where
+    Env.WellFormedAndLive D TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) wrapperLLBCAEnv where
   declsWf := hD
   tyVarsWf := TyVarCtx.WellFormed.empty D BC.LftCtx.empty
   bindingsWf := by

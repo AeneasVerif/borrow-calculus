@@ -172,7 +172,9 @@ private theorem deadMutBorrowExists_compat {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       (.mutBorrow γ τ''_p τ''_c) (.mutBorrow β τ'_p τ'_c)) :
     BC.Compat D τ_p_0 τ'_p := by
   obtain ⟨X', _, hpin⟩ :=
-    pinned_trans ⟨X, hX, deadMutBorrowExists_step hcompat hγdead hX hcoreLe⟩ hsub
+    -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+    -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+    pinned_trans hX (deadMutBorrowExists_step hcompat hγdead hX hcoreLe) hsub sorry
   have hwfP := hsourceWf.2.2.2.2
   have hwfP0 : BC.Value.WellFormed D Δ.toBC τ_p_0 := hsourceWf.2.2.1.wf_fwd hD hwfP
   have hcPP0 : BC.Compat D τ_p τ_p_0 := hsourceWf.2.2.1.wf_compat hD hwfP
@@ -276,7 +278,9 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       exact .deadMutBorrowExists rfl rfl rfl
         (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
         (deadMutBorrowExists_compat hD hsourceWf htargetWf hcompat hγdead hX hcoreLe hsub)
-        (pinned_trans ⟨X, hX, deadMutBorrowExists_step hcompat hγdead hX hcoreLe⟩ hsub)
+        -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
+        -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
+        (pinned_trans hX (deadMutBorrowExists_step hcompat hγdead hX hcoreLe) hsub sorry)
   | lit hv | var hv   | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv
   | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv | mutLoan hv | mutLoanExists hv

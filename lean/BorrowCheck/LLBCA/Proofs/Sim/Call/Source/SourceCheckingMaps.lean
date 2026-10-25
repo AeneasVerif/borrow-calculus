@@ -313,7 +313,6 @@ theorem SourceResult.recheck
         | state r_s Ξ_s Ω_s =>
             obtain ⟨hr, hΞ, hΩ⟩ := hr
             subst r_s
-            subst Ξ
             obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
             obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
               hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbols
@@ -344,7 +343,7 @@ theorem SourceResult.recheck
               obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
               exact hρ'.2.2 t hf
             refine ⟨η ∘ μ, η.injective.comp hμ, ?_, .state r Ξ_s Ω_s,
-              hm, ⟨rfl, rfl, ?_⟩, ?_⟩
+              hm, ⟨rfl, hΞ, ?_⟩, ?_⟩
             · intro s hs
               change η (μ s) = ν₀ s
               rw [ha s hs]

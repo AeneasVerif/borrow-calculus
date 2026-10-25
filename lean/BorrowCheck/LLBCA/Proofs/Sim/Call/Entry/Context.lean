@@ -23,13 +23,13 @@ theorem lftSubst_eq_lftArg (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifeti
 /-- The actual fresh substitution transports all semantic lifetime ordering
     and deadness, including unbound body names, into the frozen caller context. -/
 theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : LftCtx} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {Γ : BC.LftCtx} {αs : List Lifetime}
     {σ : BC.Subst} (hwf : f_d.WellFormed D)
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
       αs[i]? = some (σ.applyLft α))
     (hconstraints : ∀ c ∈ f_d.lifetimeConstraints,
       BC.LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω) :
+    (hfresh : ∀ β, β ∉ f_d.lifetimes → ¬ BC.LftLive Γ (σ.applyLft β)) :
     FrozenForget.LftMorphism (Option.map σ.applyLft)
       (f_d.lftCtx hwf.validLftCtx) Γ.freeze := by
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
@@ -41,7 +41,7 @@ theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
     | @mem b hb =>
         have hbound : b ∉ f_d.lifetimes := by
           simpa [BC.LftLive, BC.FunDecl.lftCtx] using hb
-        exact .mem (hfresh.2 b hbound).1
+        exact .mem (hfresh b hbound)
     | empty => exact .empty
   have hsubst : ∀ x ∈ f_d.lifetimes, f_d.lftSubst αs x = some (σ.applyLft x) := by
     intro x hx

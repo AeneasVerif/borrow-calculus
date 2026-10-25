@@ -546,7 +546,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       refine ⟨⟨lfts, he⟩, hη, fun k hk hk' => ?_⟩
       subst αs'
       simp only [Option.getD_some] at hτf'
-      exact ((hhas τf' hτf' k hk hk').mono hΓΓ').retarget_alpha hret
+      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+      exact ((hhas τf' hτf' k hk hk').mono hΓΓ' sorry sorry).retarget_alpha hret
   case lit => intros; trivial
   case resLoan =>
     intro _ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
@@ -563,7 +565,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hb), hwf.2.2.1,
       ih rfl _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓΓ' hret) hwf.2.2.2.1, hstatic.2.1,
       hstatic.2.2.1, (hs.mono_ext hΓΓ').retarget_alpha hret,
-      fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ', (hf hv).mono hΓΓ'⟩,
+      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+      fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ' sorry sorry, (hf hv).mono hΓΓ'⟩,
       fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case resBorrow =>
@@ -610,12 +614,16 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst hΓx
     subst v; subst v'
     exact ⟨hΓΓ'.lftDead hd, hs.wf_fwd hD hwf.2.1,
-      ih rfl Αw hret hwf.2.2.1, (ht.mono hΓΓ').retarget_alpha hret⟩
+      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+      ih rfl Αw hret hwf.2.2.1, (ht.mono hΓΓ' sorry sorry).retarget_alpha hret⟩
   case activatedResBorrow =>
     intro _ Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih hΓx Αw hret hwf
     subst hΓx
     subst v; subst v'
-    exact ⟨hs.wf_fwd hD hwf.1, ih rfl Αw hret hwf.2.1, (ht.mono hΓΓ').retarget_alpha hret⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨hs.wf_fwd hD hwf.1, ih rfl Αw hret hwf.2.1, (ht.mono hΓΓ' sorry sorry).retarget_alpha hret⟩
   case activatedResLoanLeft =>
     intro _ Α Λ v v' l α β p c f hv hf hd hi ht ih hΓx Αw hret hwf
     subst hΓx
@@ -633,7 +641,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResLoan α p c β f v) :=
       .activatedResLoanRight rfl hd hpc hcf ht
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, (ht.mono hΓΓ').retarget_alpha hret⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, (ht.mono hΓΓ' sorry sorry).retarget_alpha hret⟩
   case activatedResBorrowRight =>
     intro _ Α Λ v v' α β p f hv ht hΓx Αw hret hwf
     subst hΓx
@@ -641,7 +651,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResBorrow α p β f v) :=
       .activatedResBorrowRight rfl ht
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    exact ⟨hstatic.1, hwf, (ht.mono hΓΓ').retarget_alpha hret⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨hstatic.1, hwf, (ht.mono hΓΓ' sorry sorry).retarget_alpha hret⟩
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case activatedResLoan => intros; trivial

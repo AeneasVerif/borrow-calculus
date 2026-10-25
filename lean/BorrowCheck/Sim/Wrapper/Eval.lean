@@ -224,7 +224,7 @@ theorem single_mem_bindings {pre post : List LLBCA.EnvElem} {x : String}
 
 /-- A value read at a `cycle`-free path, well formed and live, whose BC image is
     a plain literal type is a literal. -/
-theorem literal_of_image {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : BC.LftCtx}
+theorem literal_of_image {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : LLBCA.Env} {π : LLBCA.Path} {v : LLBCA.Value} {τ : BC.Literal.Ty}
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hc : Ω.ClosedCycles) (hnc : LLBCA.PathElem.cycle ∉ π.projs)

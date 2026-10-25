@@ -101,11 +101,15 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty⟩ :=
       h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, (hty.mono hΓΓ' sorry sorry)⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, (hty.mono hΓΓ' sorry sorry)⟩
   · intro π res vis ℓ α₀ β₀ β α p f ts c hr
     obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
     exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
@@ -114,10 +118,14 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
   · intro π vis ℓ Α_c β₀ β f ts c hr
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, (ht.mono hΓΓ' sorry sorry), hf.mono hΓΓ'⟩
   · intro π ℓ Α_c β₀ β f₀ f p ts hr
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
+    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, (ht.mono hΓΓ' sorry sorry), hf.mono hΓΓ'⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩

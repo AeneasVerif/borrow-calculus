@@ -43,7 +43,7 @@ theorem symbolic_switch_branch_state {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     Env.SimInvariant D Δ Γ [] (Ω.expandFn s c) ∧
       (Ω.expandFn s c).toBCWithSymbols ν = (Ω.toBCWithSymbols ν).expandFn (ν s) c ∧
       Ω.GuardsAgree s c ∧
-      ∀ Γ₀ : LftCtx,
+      ∀ Γ₀ : BC.LftCtx,
         (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ q ∈ (Ω.expandFn s c).bindings, ∀ {P name w},
           Read q.2 P (.var name w) → w.Frozen Γ₀ := by
