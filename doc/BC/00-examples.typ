@@ -83,7 +83,7 @@ let pp1 = &p;
 // x   -> mut_loan 'a u32
 // p   -> shared_loan 'b (&'a mut (u32|u32))
 // pp1 -> &'b (&'a mut (u32|u32))
-let pp2 = &**p1;
+let pp2 = &**pp1;
 // x   -> mut_loan 'a u32
 // p   -> shared_loan 'b (&'a mut (u32|u32))
 // pp1 -> &'b (&'a mut (u32|u32))
@@ -212,18 +212,18 @@ struct S<'a>(u32, shared_loan 'a u32)
 
 // s -> S<'a>
 let p = &mut s;
-let x = move *s;
+let x = move *p;
 // s -> mut_loan 'b S<'a>
-// p -> &mut 'b (S<'a>|⊥)
+// p -> &'b mut (S<'a>|⊥)
 // x -> S<'a>
 
-// Note that S is contravariant is 'a: we can lengthen it whenever S appears in a
+// Note that S is contravariant in 'a: we can lengthen it whenever S appears in a
 // covariant position, as 'a is used in a loan (see the subtyping section below:
 // we can always shorten a borrow's lifetime and dually lengthen a loan's lifetime).
 // In particular, we can subtype `s` to `mut_loan 'b S<'c>`:
 //
 // s -> mut_loan 'b S<'c>
-// p -> &mut 'b (S<'a>|⊥)
+// p -> &'b mut (S<'a>|⊥)
 // x -> S<'a>
 // 'c >= 'a
 
@@ -239,7 +239,7 @@ let x = move *s;
 // while s expects a valid value of type S<'c>: unsound!
 // By introducing the Ø lifetime we make it work nicely:
 // s -> mut_loan 'b S<'c>
-// p -> &mut 'b (S<Ø>|⊥)
+// p -> &'b mut (S<Ø>|⊥)
 // x -> S<Ø>
 // 'c >= 'a
 ```
@@ -268,10 +268,10 @@ But this is more problematic:
 ```rust
 let mut x = 0;
 let p1 = &mut x;
-let p2 = &mut *p;
+let p2 = &mut *p1;
 // x  -> mut_loan 'a u32
-// p  -> &'a mut u32 (u32|mut_loan 'b)
-// pp -> &'b mut u32 (u32|u32)
+// p1 -> &'a mut (u32|mut_loan 'b u32)
+// p2 -> &'b mut (u32|u32)
 
 // When ending 'a we must make sure we require ending 'b as well.
 assert!(x == 0);
@@ -290,31 +290,31 @@ let p = &mut x;
 let pp = &mut p;
 // x  -> mut_loan 'a u32
 // p  -> mut_loan 'b (&'a mut u32)
-// pp -> &'b mut u32 (&'a mut u32|&'a mut u32)
+// pp -> &'b mut (&'a mut u32|&'a mut u32)
 
 // End 'a:
 // x  -> u32
-// p  -> mut_loan 'b ⊥
-// pp -> &'b mut u32 (⊥|⊥)
+// p  -> mut_loan 'b (&Ø mut u32)
+// pp -> &'b mut (&Ø mut u32|&Ø mut u32)
 assert!(x == 0);
 
 *pp = &mut x;
 // x  -> mut_loan 'c u32
-// p  -> mut_loan 'b ⊥
-// pp -> &'b mut u32 (⊥|&'c mut u32)
+// p  -> mut_loan 'b (&Ø mut u32)
+// pp -> &'b mut (&Ø mut u32|&'c mut u32)
 //
-// We can use mutable-borrow subtyping together with Subtype-Bot:
-// 'a >= b
+// We can use mutable-borrow subtyping:
+// 'a >= 'b
 // tau_p >= tau'_p
 // tau_c <= tau'_c
 // ================================================
 // &'a mut (tau_p|tau_c) <= &'b mut (tau'_p|tau'_c)
 //
-// As &'c mut u32 is a subtype of ⊥, we can turn
+// As &'c mut u32 is a subtype of &Ø mut u32 ('c >= Ø), we can turn
 // the environment into:
 // x  -> mut_loan 'c u32
-// p  -> mut_loan 'b ⊥
-// pp -> &'b mut u32 (&'c mut u32|&'c mut u32)
+// p  -> mut_loan 'b (&Ø mut u32)
+// pp -> &'b mut (&'c mut u32|&'c mut u32)
 //
 // And now pp is fully defined again! The following succeeds:
 consume_nested_borrow(move pp);
@@ -363,8 +363,8 @@ fn foo<'a, 'b>(x: &'a mut &'a u32, y: &'b u32) {
     // y -> &'b u32
 
     // We need to check all values are forgettable.
-    // When checking the forgettability of x, we need to check that the current type
-    // (&'b u32) is a subtype of the promised type.
+    // When checking the forgettability of x, we need to check that the current
+    // type (&'b u32) is a subtype of the promised type.
     return
 }
 ```
@@ -395,7 +395,7 @@ For bottom values we actually implicitly keep track of the original type of the 
 let mut x = 0;
 let mut y = 1;
 let mut p = &mut x;
-// x -> mul_loan 'a u32
+// x -> mut_loan 'a u32
 // y -> u32
 // p -> &'a mut (u32|u32)
 
@@ -412,6 +412,11 @@ p = &mut y;
 // x -> mut_loan 'a u32
 // y -> mut_loan 'b u32
 // p -> &'b mut (u32|u32)
+
+// The borrows can be ended independently: reading x only ends 'a.
+assert!(x == 0);
+*p = 2;
+assert!(y == 2);
 ```
 
 *Example (bottom):*
@@ -669,7 +674,7 @@ let mut x = 0;
 let mut p0 = &mut x;
 // x  -> mut_loan 'a u32
 // p0 -> &'a mut u32
-let p1 = &mut *px;
+let p1 = &mut *p0;
 // x  -> mut_loan 'a u32
 // p0 -> &'a mut (u32|mut_loan 'b u32)
 // p1 -> &'b mut u32
@@ -709,8 +714,8 @@ let p = &x.0;
 
 // Here we do not *have to* end the shared loan.
 // In practice, in an implementation, we'll probably need to make
-// it explicit that we want to borrow `p` while preserving the loan.
-let pp = &p;
+// it explicit that we want to borrow `x` while preserving the loan.
+let pp = &x;
 // x  -> shared_loan 'b (shared_loan 'a u32, u32)
 // p  -> &'a u32
 // pp -> &'b (shared_loan 'a u32, u32)
@@ -759,12 +764,16 @@ let p1 = &x;
 // p0 -> reserved_borrow 'a u32 'b u32
 // p1 -> &'c u32
 
-// We activate the borrow: we need to have (we kill 'c): shared_loan 'c u32 <= u32
+f(move p1);
+// x  -> reserved_loan 'a (u32|shared_loan 'c u32) 'b u32
+// p0 -> reserved_borrow 'a u32 'b u32
+// p1 -> bot
+
+// We activate the borrow to use p0: we need to have (we kill 'c): shared_loan 'c u32 <= u32
 // We get:
 // x  -> mut_loan 'b u32
-// p0 -> &mut 'b (u32|u32)
-// p1 -> bot
-f(move p1);
+// p0 -> &'b mut (u32|u32)
+*p0 = 1;
 ```
 
 == ADTs with lifetimes
@@ -823,21 +832,20 @@ rest of the array.
 Our type system is too permissive for Rust.
 For instance, it allows the following, which is not compatible with stack/tree borrows:
 ```rust
-fn f<T>(x : Box<T>) {
-  let px : &T = &x; // problem because of retag
-  drop(x) // automatically introduced
+fn f<'a, 'b>(x : &'a mut (shared_loan 'b u32)) {
+  let px : &u32 = &*x; // problem because of retag
 }
 
 let mut b = Box::new(42);
-let pb = &mut *b;
-f(move b);
-*pb = 0;
+let pb = &*b;
+f(&mut *b);
+assert!(*pb == 42);
 ```
 
 The retag is not a problem for the proof that our type system implies memory safety, but we have to
 constrain the implementation of the borrow-checker for Rust.
 
-Also, our function signatures keep track of the types that are *moveable* or *forgettable*:
+Also, our function signatures keep track of the types that are _moveable_ or _forgettable_:
 in Rust, all types are moveable and forgettable, but we make this fact explicit.
 A type variable is moveable or droppable if it is explicitly declared as such.
 `Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable.
@@ -845,8 +853,8 @@ On the other hand `mut_loan 'a T` and `shared_loan 'a T` are not moveable nor dr
 
 This solves the following `drop` issue:
 ```rust
-fn f<T : Drop>(x : Box<T>) {
-  drop(x);
+fn f<T : Forget>(x : Box<T>) {
+  // forget x
 }
 
 let mut b = Box::new(42);
@@ -855,35 +863,13 @@ f(move b); // NOT LEGAL because loans are not droppable
 *pb = 0;
 ```
 
-Note that the following is legal:
-```rust
-fn f<T>(x : Box<T>) {
-  let _ = x.leak();
-}
-
-let mut b = Box::new(42);
-let pb = &mut *b;
-f(move b); // LEGAL!
-*pb = 0;
-```
-
-As well as the following:
-```rust
-fn f<T : Move>(x : T) -> T { x }
-
-// Note that here x must actually be moveable because otherwise there is no way
-// of calling g, though that doesn't prevent us from defining g and type-checking it.
-fn g<T : Drop>(x : T) {
-  let p = &x;
-  // we need `T : Drop` because otherwise we can't drop x here
-}
-```
-
 *Example: Swap*
 
-One cannot swap loans because loans are not moveable:
+We can implement the `swap` function without unsafe code, but it requires its
+input types to be both moveable and forgettable. A consequence is that we
+cannot swap loans because loans are not moveable (nor forgettable):
 ```rust
-fn swap<'a, T : Moveable>(x : &'a mut T, y : &'a mut T) {
+fn swap<'a, T : Move + Forget>(x : &'a mut T, y : &'a mut T) {
   // We need T to be moveable to do any of the following operations,
   // and loans are not moveable.
   let tmp = move *x;
@@ -903,10 +889,10 @@ let x = Box::new(0);
 let p = &mut *x;
 let v = Vec::new();
 v.push(move x); // let's say we keep the loan
-// v -> Vec<mut_loan 'a u32>
+// v -> Vec<Box<mut_loan 'a u32>>
 let y = v.get_mut(0);
 // We're allowed to wait until this point to end the loan.
-// When ending it, it changes the type of v from Vec<mut_loan 'a u32> to Vec<u32>.
+// When ending it, it changes the type of v from Vec<Box<mut_loan 'a u32>> to Vec<Box<u32>>.
 // It's actually fine.
 **y = 1;
 ```
@@ -918,12 +904,12 @@ struct Wrapper<T>(T);
 
 let mut x = 0;
 let mut w = Wrapper((&x, 0)); // use lifetime 'a
-// w -> Wrapper<'a>
+// w -> Wrapper((&'a u32, u32))
 x = 0; // ends 'a
-// w -> Wrapper<empty>
+// w -> Wrapper((&Ø u32, u32))
 assert!(w.0.1 == 0);
 w.0.0 = &x;
-// w -> Wrapper(&'b u32, u32) <= Wrapper<'b>
+// w -> Wrapper((&'b u32, u32)) <= Wrapper<(&'b u32, u32)>
 drop(w);
 ```
 
@@ -950,13 +936,13 @@ else {
 // Join:
 // x -> join (mut_loan 'a u32) u32 ~> mut_loan 'a u32
 // y -> join u32 (mut_loan 'b u32) ~> mut_loan 'b u32
-// p -> join (&'a mut u32) ('b mut u32) ~> 'c mut u32, 'a >= 'c, 'b >= 'c
+// p -> join (&'a mut u32) (&'b mut u32) ~> &'c mut u32, 'a >= 'c, 'b >= 'c
 
 // Result:
 // 'c <= 'a, 'c <= 'b
 // x -> mut_loan 'a u32
 // y -> mut_loan 'b u32
-// z -> mut_borrow 'c u32
+// p -> &'c mut u32
 ```
 
 === Joins (overlapping selection) <sec-joins-overlapping-selection>
@@ -1060,14 +1046,14 @@ let mut p = &x;
 // y -> u32
 // p -> &'a u32
 if b {
-  p = &mut y;
+  p = &y;
   // x -> shared_loan 'a u32
   // y -> shared_loan 'b u32
   // p -> &'b u32
 }
 else {
   drop(y);
-  // x -> mut_loan 'a u32
+  // x -> shared_loan 'a u32
   // y -> bot
   // p -> &'a u32
 }
@@ -1099,7 +1085,7 @@ else {
   e = E::Right(&mut y);
   // x -> u32
   // y -> mut_loan 'b u32
-  // e -> Right(&'a mut u32)
+  // e -> Right(&'b mut u32)
 }
 // Join:
 // x -> mut_loan 'a u32
@@ -1236,24 +1222,24 @@ enum List<T> {
 // l -> &'a mut List<T>
 
 loop {
-  match l {
+  match *l {
     Nil => {
       panic!()
     }
     Cons => {
-      let hd = &mut (l as Cons).0;
-      let tl = &mut (l as Cons).1;
+      let hd = &mut (*l as Cons).0;
+      let tl = &mut (*l as Cons).1;
       // i -> usize
-      // l -> &'a mut (List<T> | Cons(mut_loan 'b, mut_loan 'c)
+      // l -> &'a mut (List<T> | Cons(mut_loan 'b T, mut_loan 'c List<T>))
       // hd -> &'b mut T
       // tl -> &'c mut List<T>
-      if i = 0 {
+      if i == 0 {
         out = move hd;
         // The break is not the interesting part but we keep it here.
         // Note that if there are several breaks we need to join the environments at the
         // various breaks.
         // i -> usize
-        // l -> &'a mut (List<T> | Cons(mut_loan 'b, mut_loan 'c)
+        // l -> &'a mut (List<T> | Cons(mut_loan 'b T, mut_loan 'c List<T>))
         // hd -> bot
         // tl -> &'c mut List<T>
         // out -> &'b mut T
@@ -1273,7 +1259,7 @@ loop {
         // tl -> bot
         continue;
         // Joining with the loop entry:
-        // 'b <= 'a, 'c <= 'a, 'd >= 'c, 'd >= 'a
+        // 'b <= 'a, 'c <= 'a, 'd <= 'c, 'd <= 'a
         // i -> usize
         // l -> &'d mut List<T>
         // hd -> bot
@@ -1281,21 +1267,21 @@ loop {
         //
         // Lifetimes 'b and 'c are not useful anymore: we can remove them.
         // We get (1):
-        // 'd >= 'a
+        // 'd <= 'a
         // i -> usize
         // l -> &'d mut List<T>
         // hd -> bot
         // tl -> bot
         //
         // If we do one more iteration, we get:
-        // 'e >= 'd >= 'a
+        // 'e <= 'd <= 'a
         // i -> usize
         // l -> &'e mut List<T>
         // hd -> bot
         // tl -> bot
         //
         // As 'd is now useless, we can simplify to (2):
-        // 'e >= 'a
+        // 'e <= 'a
         // i -> usize
         // l -> &'e mut List<T>
         // hd -> bot
@@ -1371,7 +1357,7 @@ struct S {
 
 fn new() -> S {
   let alloc = Box::new([0; 4]);
-  let (s1, s2) = (*s.alloc).split_at_mut(2);
+  let (s1, s2) = (*alloc).split_at_mut(2);
   // alloc -> Box<[u32]>
   // s1 -> &'a mut [u32]
   // s2 -> &'a mut [u32]

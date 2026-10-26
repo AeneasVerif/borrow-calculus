@@ -25,6 +25,25 @@ Not a default target, so a bare `lake build` still builds everything. -/
 lean_lib «LLBCA» where
   roots := #[`BorrowCheck.LLBCA]
 
+/-- The concrete syntax of BC crates (`crate X begin … end`), its printer, and their
+regression tests (`BorrowCheck/BC/Syntax/Tests`). -/
+@[default_target]
+lean_lib «BCSyntax» where
+  globs := #[.submodules `BorrowCheck.BC.Syntax]
+
+/-- The borrow-checking tactics and their regression tests
+(`BorrowCheck/BC/Tactics/Tests`). The checkers and their soundness theorems are
+under `BorrowCheck/BC/Proofs/Tactics`. -/
+@[default_target]
+lean_lib «BCTactics» where
+  globs := #[.submodules `BorrowCheck.BC.Tactics]
+
+/-- The examples of `doc/BC/00-examples.typ`, ported as crates proved
+well-formed and borrow-checking (`BorrowCheck/Examples/Sec<C>_<S>_<Section>/Ex<MM>_<Name>/`). -/
+@[default_target]
+lean_lib «Examples» where
+  globs := #[.submodules `BorrowCheck.Examples]
+
 @[default_target]
 lean_exe «borrowcheck» where
   root := `Main

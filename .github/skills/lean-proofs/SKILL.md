@@ -113,7 +113,10 @@ and identifier unless the user explicitly approves a rename. A moved private
 declaration must remain private, retain its source identifier, and have every
 caller either co-moved into the destination module or explicitly rewritten.
 Move every anonymous `example` declaration under the corresponding
-`Proofs/Tests/` subtree by default.
+`Proofs/Tests/` subtree by default. Exception: the regression tests of the
+crate syntax and of the borrow-checking tactics live in `BC/Syntax/Tests/` and
+`BC/Tactics/Tests/` (see "Crates, examples and tests" in the
+`mechanizing-in-lean` skill).
 
 ## Address Lean linter warnings
 

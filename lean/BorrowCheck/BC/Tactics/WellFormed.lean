@@ -1,0 +1,46 @@
+/-
+  BorrowCheck.BC.Tactics.WellFormed — `bc_wf`: prove `𝒟.WellFormed`
+
+  Every type and function declaration is checked conjunct by conjunct with
+  `bc_solve`; the callability conditions go through `wfCall_of_tyvars`, the
+  names are checked distinct by the kernel.
+
+  Nothing here is trusted: the proofs are checked by the kernel.
+-/
+import BorrowCheck.BC.Tactics.Driver
+
+namespace BorrowCheck.BC.Tactics
+
+open Lean Meta Elab Tactic
+open BorrowCheck.BC
+
+/-- Prove `T_d.WellFormed 𝒟`. -/
+def wfType (g : MVarId) : TacticM Unit := do
+  match ← runOn g (← `(tactic|
+      (unfold BorrowCheck.BC.TypeDecl.WellFormed
+       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩))) with
+  | [c, ctors, var, mv, cp, call, fg] =>
+    let [c] ← runOn c (← `(tactic| unfold BorrowCheck.BC.TypeDecl.Consistent)) | throwError "bc_wf"
+    solveTop c
+    for h in [ctors, var, mv, cp, fg] do solveTop h
+    let [call] ← runOn call (← `(tactic| apply wfCall_of_tyvars)) | throwError "bc_wf"
+    solveTop call
+  | _ => throwError "bc_wf: unexpected goals for a type declaration"
+
+/-- Prove `f_d.WellFormed 𝒟`. -/
+def wfFun (g : MVarId) : TacticM Unit := do
+  let gs ← runOn g (← `(tactic| (unfold BorrowCheck.BC.FunDecl.WellFormed; refine ⟨?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)))
+  for h in gs do solveTop h
+
+/-- `bc_wf`: prove `𝒟.WellFormed` for a declaration context built by `crate`. -/
+elab "bc_wf" : tactic => do
+  match ← runOn (← getMainGoal) (← `(tactic|
+      (unfold BorrowCheck.BC.DeclCtx.WellFormed
+       refine ⟨?_, ?_, by decide +kernel, by decide +kernel⟩))) with
+  | [types, funs] =>
+    for g in ← splitMem types do wfType g
+    for g in ← splitMem funs do wfFun g
+  | _ => throwError "bc_wf: unexpected goals"
+
+end BorrowCheck.BC.Tactics

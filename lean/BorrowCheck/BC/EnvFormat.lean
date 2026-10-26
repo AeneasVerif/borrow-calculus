@@ -34,7 +34,10 @@ open scoped BorrowCheck.BC
 
 macro_rules
   | `($lhs ↦ $rhs) => `(($lhs, $rhs))
-  | `(⟪$[$entries],*⟫) => `({ bindings := [$[$entries],*] })
+  -- the entries are listed in declaration order: the last binding first
+  | `(⟪$[$entries],*⟫) => do
+    let es := entries.reverse
+    `({ bindings := [$es,*] })
 
 private def identTerm (s : String) : Term :=
   ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩
@@ -64,7 +67,8 @@ private def delabOptionalLifetimeArg (i : Nat) : DelabM Term := do
   if e.isAppOfArity ``Option.some 2 then
     delabExpr (stripLftVarCoe e.getAppArgs[1]!)
   else if e.isAppOfArity ``Option.none 1 then
-    pure <| identTerm "none"
+    -- the empty lifetime, displayed verbatim
+    pure ⟨Syntax.node .none strLitKind #[.atom .none "∅"]⟩
   else
     withNaryArg i delab
 
@@ -178,7 +182,10 @@ private def delabEnvEntry (e : Expr) : DelabM Term := do
   let args := e.getAppArgs
   let binder : Term ←
     match args[2]! with
-    | .lit (.strVal s) => pure (identTerm s)
+    | .lit (.strVal s) =>
+      -- a name that is not an identifier (`@out`) is displayed verbatim
+      if (Name.mkSimple s).toString == s then pure (identTerm s)
+      else pure ⟨Syntax.node .none strLitKind #[.atom .none s]⟩
     | be => delabExpr be
   let value ← delabExpr args[3]!
   `($binder ↦ $value)
@@ -193,10 +200,13 @@ private partial def delabEnvEntries (e : Expr) : DelabM (Array Term) := do
     let tail ← delabEnvEntries args[2]!
     pure <| #[head] ++ tail
 
+/-- `⟪x₀ ↦ τ₀, …, xₙ ↦ τₙ⟫`: the bindings in declaration order, that is the list
+    `Env.bindings` (most recent binding first) reversed. -/
 @[app_delab BorrowCheck.BC.Env.mk]
 def delabEnv : Delab := do
   let bindingsExpr ← withNaryArg 0 getExpr
   let entries ← delabEnvEntries bindingsExpr
+  let entries := entries.reverse
   `(⟪$[$entries],*⟫)
 
 -- ── Binder formatting ───────────────────────────────────────────────────────
@@ -503,9 +513,9 @@ info:   x ↦ u32
 /--
 info: private def BorrowCheck.BC.testEnv0 : Env :=
 ⟪
-  x ↦ u32,
+  q ↦ bool,
   p ↦ &α mut (u32 | ⌊β mut u32⌋),
-  q ↦ bool
+  x ↦ u32
 ⟫
 -/
 #guard_msgs in #print testEnv0
@@ -520,9 +530,9 @@ private def testEnv1 (α β : Lifetime) : Env := ⟨[
 info: private def BorrowCheck.BC.testEnv1 : Lifetime → Lifetime → Env :=
 fun α β =>
   ⟪
-    x ↦ u32,
+    q ↦ bool,
     p ↦ &α mut (u32 | ⌊β mut u32⌋),
-    q ↦ bool
+    x ↦ u32
   ⟫
 -/
 #guard_msgs in #print testEnv1

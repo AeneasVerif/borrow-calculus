@@ -1,6 +1,6 @@
 ---
 name: mechanizing-in-lean
-description: Use for borrow-calculus Lean definitions/proofs, formal reference edits, DocGen or generated-document changes, PDF regeneration, rule explanations, and Typst-to-Lean notation mapping
+description: Use for borrow-calculus Lean definitions/proofs, formal reference edits, DocGen or generated-document changes, PDF regeneration, rule explanations, Typst-to-Lean notation mapping, and the BC crate syntax, borrow-checking tactics and ported examples
 ---
 
 # Mechanizing in Lean — Style Conventions
@@ -96,7 +96,10 @@ and identifier unless the user explicitly approves a rename. A moved private
 declaration must remain private, retain its source identifier, and have every
 caller either co-moved into the destination module or explicitly rewritten.
 Move every anonymous `example` declaration under the corresponding
-`Proofs/Tests/` subtree by default.
+`Proofs/Tests/` subtree by default. Exception: the regression tests of the
+crate syntax and of the borrow-checking tactics live in `BC/Syntax/Tests/` and
+`BC/Tactics/Tests/` (see "Crates, examples and tests" in the
+`mechanizing-in-lean` skill).
 
 ## Syntactic correspondence with the reference
 
@@ -394,6 +397,71 @@ Lean names may be mentioned only when needed to locate the mechanization
 corresponding to the reference statement. Introduce them after the reference
 name and qualify them explicitly as Lean names; never substitute them for the
 reference names in the explanation.
+
+## Crates, examples and tests
+
+These rules apply to the BC concrete syntax (`lean/BorrowCheck/BC/Syntax/`), the
+borrow-checking tactics (`lean/BorrowCheck/BC/Tactics/`, lemmas under
+`lean/BorrowCheck/BC/Proofs/Tactics/`) and the ported examples
+(`lean/BorrowCheck/Examples/`).
+
+**Trusted code.** `BC/Syntax/Grammar.lean` and `BC/Syntax/Elab.lean` are part of
+the TCB: keep them a direct syntax-to-constructor translation, keep the mapping
+table in the header of `Elab.lean` in sync with the code, and get every change
+reviewed. Everything else (term-level syntax `BC/Syntax/Term.lean`, printer
+`Delab.lean`, tactics) is untrusted: the kernel checks its proofs.
+
+**Test locations.**
+- `BC/Syntax/Tests/` and `BC/Tactics/Tests/` hold regression tests. They are
+  built by the default targets (lake libraries `BCSyntax` and `BCTactics`) and
+  committed. Add a test there for every new syntax construct, elaborator error
+  and tactic feature.
+- `*/Proofs/Tests/` hold counterexamples: not imported by any aggregator and
+  never committed (owner policy).
+
+**Crate layout in Lean files.** In every `crate X begin … end` block:
+- separate consecutive items (`enum`, `struct`, `fn`, `external …`, including
+  their attributes) by one blank line;
+- in a function body, put one blank line between the `let` declarations of the
+  locals and the first statement;
+- write a Rust `assert!(e)` as the evaluation of `e` into a `bool` local
+  followed by `assert_abort!(b);` (BC aborts where Rust panics); never as
+  `if b { } else { abort; }`.
+
+**Clauses.** The crate syntax has no default clauses: a type declaration is
+moveable (resp. copyable) only with a clause `has Move if T: Move and …` (resp.
+`has Copy if T: Copy and …`; `has Move` alone: unconditionally), written after
+the `where` clause; its parameters have only the bounds written
+(`+T: Forget + Call`), and a function type parameter has only the bounds
+written (`T: Move + Copy + Forget`). Lifetime constraints are written
+`'b <= 'a`. Write the clauses explicitly in every crate. Declarations translated
+from Rust (extractor output) spell out Rust's implicit clauses: every ADT
+`has Move if T: Move and …` (all its type parameters), every type parameter is
+`Forget + Call` (types) or `Move + Forget` (functions), also at contravariant
+parameters; `Copy` only from a Rust `T: Copy` bound or `#[derive(Copy)]`
+(written `has Copy if T: Copy and …`).
+
+**Examples.** Each example of `doc/BC/00-examples.typ` that is ported lives in
+`lean/BorrowCheck/Examples/Sec<C>_<S>_<Section>/Ex<MM>_<Name>/` (lake library
+`Examples`, default target): one folder per section of the document, `<C>_<S>`
+being its number `C.S` in the rendered reference (two digits each, e.g.
+`Sec01_03_MutableReborrows` for section 1.3), and `<MM>` numbering the examples
+globally in the order the document introduces them (e.g. `Ex01_MutReborrow`;
+renumber when examples are added or removed). Below, `<Name>` stands for
+`Sec<C>_<S>_<Section>.Ex<MM>_<Name>`.
+- `Crate.lean`: only the crate `crate BorrowCheck.Examples.<Name> begin … end`,
+  importing only `BorrowCheck.BC.Syntax.Elab`, with a header comment naming the
+  section of `doc/BC/00-examples.typ` it ports;
+- `Proofs.lean`: `theorem wellFormed' : decls.WellFormed` and
+  `theorem borrowChecks' : decls.BorrowChecks` in namespace
+  `BorrowCheck.Examples.<Name>`, proved with the tactics, with short comments on
+  the BC steps (lifetimes created, constrained, ended);
+- `BorrowChecks.lean`: `wellFormed` and `borrowChecks` restated by reference to
+  `Proofs.lean`, followed by `#guard_msgs (whitespace := lax) in #print axioms
+  wellFormed` and the same for `borrowChecks`, whose expected messages list
+  exactly what `#print axioms` prints.
+Only port programs that borrow-check. A program that BC rejects is not ported
+(no well-formedness-only example), unless `¬ decls.BorrowChecks` is proved.
 
 ## Present theorem examples and counterexamples inline
 
