@@ -833,7 +833,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           hw (hu _ hl) hn hflag hcompat hlive hτ
   refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
     Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_,
-    ?_, ?_⟩
+    ?_, ?_, ?_⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -852,6 +852,11 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact sorry
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Reorg-AddIfThenElse: the
     -- justifying reads through the cut gain an `ifThenElse` step.
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Reorg-AddIfThenElse: the value `v`
+    -- at the cut is wrapped in a conditional; the pairs and the anchor walks through the cut
+    -- gain an `ifThenElse` step (OuterLoans-IfThenElse, the walk sets are unchanged) and the
+    -- others are untouched; needs the relocation of the walks along the wrapped place.
     exact sorry
 
 theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}

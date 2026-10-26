@@ -476,7 +476,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           rw [hto] at hexact
           exact SharedSubtypeVT.trans hm'' hD hwf
             (.mutLoanRight rfl
-              (hexact.mono (LftCtx.kill_toLftCtx Γ'' _ ▸
+              (hexact.mono_of_wf hD hwf (LftCtx.kill_toLftCtx Γ'' _ ▸
                 BC.Ctx.Le.trans hΓΓ'' (BC.Ctx.Le.kill_self _ _))))
             hbc)
     cases vis_l with

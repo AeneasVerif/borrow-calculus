@@ -99,7 +99,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
       SharedSubtypeVT D Δ Γ' m
         (vl.get ⟨i + 1, by rw [hlen]; omega⟩) τ)
     (hΓwf : BC.Ctx.Le Γ Γwf)
-    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ)
+    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf₀ : v₀.WellFormed D Δ Γwf Αw allowDead)
     (hmem : τ_view ∈ views)
     (hanchor : ∀ {w : Value} {ad : Bool}, w.WellFormed D Δ Γwf Αw ad →
@@ -173,14 +173,14 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
       w.toBC = τ_view → SharedSubtypeVT D Δ Γ' m w τ) :
     SharedSubtypeVT D Δ Γ' m v_f τ :=
   SharedSubtypeVT.chain_from_stored_view_retarget hD hlen hfirst hlast hsubs htos
-    hsteps hΓwf (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf₀ hmem hanchor
+    hsteps hΓwf (fun _ hβ => Or.inr hβ) hwf₀ hmem hanchor
 /-- `CompatType.subtype` specialised to the shape used throughout the
     structural lemma below: the target's well-formedness and the source's
     deep constructor-indexing are both derivable from the source's. -/
 private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} (hD : D.WellFormed)
     (hΓwf : BC.Ctx.Le Γ Γwf)
-    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ)
+    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v')
@@ -915,7 +915,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
-    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ)
+    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf : v.WellFormed D Δ Γwf Αw true)
     (hshared : SharedSubtypeVT D Δ Γ' m v τ)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
@@ -934,7 +934,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
     exact ⟨h.1.trans hk, h.2.trans hk⟩
   have lift : ∀ {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       (t : Subtype D Δ (.ext Γ) Α Λ v v') (Αw : BC.LftSet),
-      (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
+      (∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γwf Αw true →
       (∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
         BC.Ctx.Le Γ Γ' ∧ BC.Ctx.Le Γwf Γ' → m.IsShared →
@@ -948,7 +948,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         (fun hc => hc.subtype_of_le hD hΓwf hret t hwf) hcore hP hm h
   have key : ∀ {Γx : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       Subtype D Δ Γx Α Λ v v' → Γx = .ext Γ →
-      ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
+      ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γwf Αw true →
       ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' ∧ BC.Ctx.Le Γwf Γ' → m.IsShared →
@@ -956,7 +956,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
     intro Γx Α Λ v v' hsub
     apply Subtype.rec (t := hsub)
       (motive_1 := fun Γx Α _ v v' _ => Γx = .ext Γ →
-        ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
+        ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw) →
         v.WellFormed D Δ Γwf Αw true →
         ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
         BC.Ctx.Le Γ Γ' ∧ BC.Ctx.Le Γwf Γ' → m.IsShared →
@@ -1020,7 +1020,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       intro _ Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
         hv hv' hα hpromise hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
-      have hretC := BC.LftSet.filterLe_ctxLe_retarget_to (μ := some α₀) hΓwf hret
+      have hretC := BC.LftSet.filterLe_ctxLe_kept_to (μ := some α₀) hΓwf hret
       cases hc with
       | mutBorrow hτ hge hcompat hinner =>
           exact .mutBorrow rfl hτ hge hcompat
@@ -1150,13 +1150,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           subst hτ
           exact .mutLoanRight rfl (.fakeMutLoanSkip rfl
             (hinnerLift (hPkill _ _ hP) BC.ExtSubtypeMode.isShared_sharedStrict
-              ((hm.strict_eq ▸ hinner).mono
+              ((hm.strict_eq ▸ hinner).mono_of_wf hD hwf
                 (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _))))
       | fakeMutLoanExists hτ hmρ hge hinner =>
           subst hτ
           exact .mutLoanRight rfl (.fakeMutLoanSkip rfl
             (hinnerLift (hPkill _ _ hP) BC.ExtSubtypeMode.isShared_sharedStrict
-              (hinner.mono (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _))))
+              (hinner.mono_of_wf hD hwf
+                (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _))))
       | fakeMutLoanSkip hinner =>
           exact .fakeMutLoanSkip rfl (hinnerLift hP hm hinner)
     case virtualMutLoanDeadLeft =>
@@ -1190,7 +1191,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         have hexact := hwfa.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
         rw [htoa] at hexact
         exact SharedSubtypeVT.trans hm hD hwfa
-          (.mutLoanRight rfl (hexact.mono (hPkill Γ' β hP).2)) hview
+          (.mutLoanRight rfl (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2)) hview
       cases hc with
       | virtualMutLoan hge hmem hview =>
           exact SharedSubtypeVT.chain_from_stored_view_retarget hD
@@ -1225,64 +1226,44 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           subst hτ
           exact .mutLoanRight rfl
             (hinnerLift (hPkill _ _ hP) BC.ExtSubtypeMode.isShared_sharedStrict
-              ((hm.strict_eq ▸ hinner).mono
+              ((hm.strict_eq ▸ hinner).mono_of_wf hD hwf
                 (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _)))
       | fakeMutLoanExists hτ hmρ hge hinner =>
           subst hτ
           exact .mutLoanRight rfl
             (hinnerLift (hPkill _ _ hP) BC.ExtSubtypeMode.isShared_sharedStrict
-              (hinner.mono (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _)))
+              (hinner.mono_of_wf hD hwf
+                (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _)))
       | fakeMutLoanSkip hinner => exact hinnerLift hP hm hinner
     case shrLoan =>
-      intro _ Α Λ v v' v_inner v'_inner vis vis' ℓ α β hv hv' hα hguard
+      intro _ Α Λ v v' v_inner v'_inner vis vis' ℓ α β hv hv' _ _ _
         hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
-      have hα' := hα
-      have hguard' := hguard
       /- The payload's well-formedness index is the *source*'s
          (`if vis then insert α Α else Α`), while the sub-derivation runs at the
-         *target*'s (`if vis' then insert β Α else Α`). Moving between the
-         two is exactly what `Subtype-SharedLoan`'s side condition pays for: at
-         `vis' = true` the target's `β` dominates `α` (`hα`), and at
-         `vis' = false` `hguard` justifies dropping `α` outright. -/
-      have hwfInner :
-          v_inner.WellFormed D Δ Γwf (if vis' = true then insert β Αw else Αw)
-            true := by
+         *target*'s (`if vis' then insert β Α else Α`). Both are kept in
+         `α :: β :: Αw`, at which the source payload is well formed too. -/
+      have hwfInner : v_inner.WellFormed D Δ Γwf (insert α (insert β Αw)) true := by
         obtain ⟨-, hwfSrc⟩ := hwf
         cases vis with
         | true =>
-            cases vis' with
-            | true =>
-                refine hwfSrc.relax_alpha (fun γ hγ => ?_)
-                rcases Finset.mem_insert.mp hγ with rfl | hγ
-                · exact ⟨β, Finset.mem_insert_self _ _, hΓwf.lftLe hα'⟩
-                · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl rfl⟩
-            | false =>
-                refine hwfSrc.change_alpha (fun γ hγ => ?_)
-                rcases Finset.mem_insert.mp hγ with rfl | hγ
-                · rcases hguard' rfl with hdead | ⟨γ₀, hγ₀, hle₀⟩
-                  · exact Or.inl (hΓwf.lftDead (hdead.leDead hα'))
-                  · rcases hret γ₀ hγ₀ with hd₀ | ⟨δ, hδ, hle₁⟩
-                    · exact Or.inl (hd₀.leDead (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)))
-                    · exact Or.inr ⟨δ, hδ,
-                        BC.LftLe.trans (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)) hle₁⟩
-                · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            exact hwfSrc.mono_alpha
+              (Finset.insert_subset_insert _ (Finset.subset_insert _ _))
         | false =>
-            cases vis' with
-            | true => exact hwfSrc.mono_alpha (Finset.subset_insert _ _)
-            | false => exact hwfSrc
+            exact hwfSrc.mono_alpha
+              ((Finset.subset_insert _ _).trans (Finset.subset_insert _ _))
       have hretInner : ∀ γ ∈ (if vis' = true then insert β Α else Α),
-          BC.LftDead Γwf γ ∨
-            ∃ δ ∈ (if vis' = true then insert β Αw else Αw), BC.LftLe Γwf γ δ := by
+          BC.LftDead Γwf γ ∨ γ ∈ insert α (insert β Αw) := by
         intro γ hγ
         cases vis' with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
-            · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
-              · exact Or.inl hd
-              · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
-        | false => exact hret γ hγ
+            · exact Or.inr (Finset.mem_insert_of_mem (Finset.mem_insert_self _ _))
+            · exact (hret γ hγ).imp_right
+                (fun h => Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
+        | false =>
+            exact (hret γ hγ).imp_right
+              (fun h => Finset.mem_insert_of_mem (Finset.mem_insert_of_mem h))
       have hinnerLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
           BC.Ctx.Le Γ Γ'' ∧ BC.Ctx.Le Γwf Γ'' → m''.IsShared →
           SharedSubtypeVT D Δ Γ'' m'' _ τ'' → SharedSubtypeVT D Δ Γ'' m'' _ τ'' :=
@@ -1302,11 +1283,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         cases vis with
         | false => exact hwfSrc
         | true =>
-            refine hwfSrc.change_alpha (fun γ hγ => ?_)
+            refine hwfSrc.change_alpha_core (.of_kept fun γ hγ => ?_)
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact Or.inl (hΓwf.lftDead
                 (by simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.ExtLftCtx.ext_ctx] using hdead))
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inr hγ
       have hinnerLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
           BC.Ctx.Le Γ Γ'' ∧ BC.Ctx.Le Γwf Γ'' → m''.IsShared →
           SharedSubtypeVT D Δ Γ'' m'' _ τ'' → SharedSubtypeVT D Δ Γ'' m'' _ τ'' :=
@@ -1327,16 +1308,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         | true => exact hwf.mono_alpha (Finset.subset_insert _ _)
         | false => exact hwf
       have hretInner : ∀ γ ∈ (if vis = true then insert α Α else Α),
-          BC.LftDead Γwf γ ∨
-            ∃ δ ∈ (if vis = true then insert α Αw else Αw), BC.LftLe Γwf γ δ := by
+          BC.LftDead Γwf γ ∨ γ ∈ (if vis = true then insert α Αw else Αw) := by
         intro γ hγ
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
-            · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
-              · exact Or.inl hd
-              · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
+            · exact Or.inr (Finset.mem_insert_self _ _)
+            · exact (hret γ hγ).imp_right Finset.mem_insert_of_mem
         | false => exact hret γ hγ
       exact .shrLoanLeft rfl
         (lift hsubInner _ hretInner hwfInner (ih rfl _ hretInner hwfInner) hP hm hc.toVT)
@@ -1421,7 +1399,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       intro _ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
         hv hv' ha hb hp hi hpre hs hd hf ht hvis ih ihf hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
-      have hretC := BC.LftSet.filterLe_ctxLe_retarget_to (μ := some α₀) hΓwf hret
+      have hretC := BC.LftSet.filterLe_ctxLe_kept_to (μ := some α₀) hΓwf hret
       have hcLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
           BC.Ctx.Le Γ Γ'' ∧ BC.Ctx.Le Γwf Γ'' → m''.IsShared →
           SharedSubtypeVT D Δ Γ'' m'' _ τ'' → SharedSubtypeVT D Δ Γ'' m'' _ τ'' :=
@@ -1540,7 +1518,7 @@ theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtype
     SharedSubtypeVT D Δ Γ m v' τ :=
   SharedSubtypeVT.subtype_structural (Γ := Γ.toLftCtx) hD hm
     (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
-    (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf.to_allowDead hshared hsub
+    (fun _ hβ => Or.inr hβ) hwf.to_allowDead hshared hsub
 
 theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {m : BC.ExtSubtypeMode}
@@ -1555,7 +1533,7 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     SharedSubtypeVT D Δ Γ' m v' τ :=
   SharedSubtypeVT.subtype_structural hD hm
-    hΓΓ' hΓwf hWfΓ' (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
+    hΓΓ' hΓwf hWfΓ' (fun _ hβ => Or.inr hβ)
     hwf.to_allowDead hshared hsub
 
 /-- `SharedSubtypeVT.subtype_of_le` with the value well formed at a set `Αw`
@@ -1568,7 +1546,7 @@ theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
-    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ)
+    (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf : v.WellFormed D Δ Γwf Αw allowDead)
     (hshared : SharedSubtypeVT D Δ Γ' m v τ)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :

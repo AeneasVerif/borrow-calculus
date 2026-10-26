@@ -94,6 +94,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   obtain ⟨returned, hs, ht, hw, hl, hclean⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
+      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow)
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   let loanNew := if res then
     Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
@@ -305,7 +306,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
           ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
         (fun _ _ => Or.inl rfl)
     · exact (hd.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfr.1)).elim
-    · have hn := (hmk hb).change_alpha hret
+    · have hn := (hmk hb).change_alpha_core (.of_kept hret)
       exact transportForgettableBackward hD hn hnv rfl
         (BC.ExtForgettable.of_extSubtype_mu hD (hn.weak hD).toBCWF (BC.Subtype.toExt hsub)
           (hforget.toBC hb))
@@ -546,8 +547,8 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfn := transportForgettableBackward hD hn hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha (fun _ _ => .inl rfl)
     · exact (hnotFrozen hfrozen).elim
-    · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
-      have hn' := hn.change_alpha (fun a ha => hretarget a ha)
+    · have ho' := ho.change_alpha_core (.of_kept hretarget)
+      have hn' := hn.change_alpha_core (.of_kept hretarget)
       exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he

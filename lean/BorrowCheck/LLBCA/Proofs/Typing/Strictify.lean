@@ -301,13 +301,13 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     · exact (hd.2.not_live hl.1).elim
                     · exact hb
                   exact ⟨⟨fun _ => Or.inr hhidden, hc⟩,
-                    fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl)
-                      (fun _ => Or.inr ⟨hhidden.choose, hhidden.choose_spec.1,
-                        hhidden.choose_spec.2.1⟩) (hs _)⟩
+                    fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) (fun h => nomatch h)
+                      (fun _ => Or.inl ⟨rfl, rfl⟩) (hs _)⟩
           | true =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 hl.2 hi rfl
               exact ⟨⟨by simp, hc⟩,
-                fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) (by simp) (hs _)⟩
+                fun Λ => .shrLoan rfl rfl (BC.LftLe.refl rfl) (fun _ => Or.inl rfl) (by simp)
+                  (hs _)⟩
       | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl

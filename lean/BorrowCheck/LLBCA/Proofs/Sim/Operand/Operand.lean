@@ -25,6 +25,8 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Regroup
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 
 @[expose] public section
 
@@ -255,13 +257,14 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = lv.toType := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
   refine ⟨Ω, .lit none ⟨false, lv⟩, EvalOp.lit rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Literal.Val.toType, BC.Value.substSymbols])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf]), hhcv.consAnon _⟩
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf]), hhcv.consAnon _,
+    hcsc.consAnon Read.lit_not_cyclic⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
   · exact Env.ClosedCycles.consAnon (w := .lit none ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
@@ -283,7 +286,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = .lit (.val lv) := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
   refine ⟨Ω, .lit none ⟨true, lv⟩, EvalOp.literalValue rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Value.substSymbols])⟩
@@ -291,7 +294,8 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf]), hhcv.consAnon _⟩
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf]), hhcv.consAnon _,
+    hcsc.consAnon Read.lit_not_cyclic⟩
 
 theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val}
@@ -330,7 +334,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
         ((Ω_r'.substSymbols ρ).substSymbols ν) := by
       simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hwr₀.substSymbols ν
     exact hw.det hwr
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
   have hD := hwf.declsWf
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
@@ -373,14 +377,24 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
       hanon.write_place hpl_base hclosed.tail_consAnonList hwl_base,
       hfrozen.write_place hpl_base hclosed.tail_consAnonList hwl_base⟩, ?_,
-      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl, ?_, ?_⟩
+      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl, ?_, ?_, ?_⟩
     · exact Env.ClosedCycles.movePlace hclosed hpl hwl
         (Value.ClosedCycles.bot (by simp))
-    · -- TODO(exadt-w3): hiddenWf preservation by Op-Move: the moved value is relocated to a
-      -- fresh anonymous binding and `⊥` (no ADT, no hidden lifetime) is written at its place.
-      exact sorry
-    · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Op-Move: every justifying shared
-      -- loan is still read in the relocated environment.
+    · simpa [Env.consAnonList] using HiddenWf.moveOut (place_envRead hpl) (.base rfl rfl) hwl hhwf
+    · cases place_envRead hpl with
+      | base hlr _ =>
+          simpa [Env.consAnonList] using
+            HiddenConstraintsValid.moveOut hlr (hmut.consAnonList (held := held) _ hlr)
+              (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩) hwl hhcv
+    · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Op-Move: the moved value `v` is
+      -- relocated to a fresh anonymous binding and `⊥` is written at its place; every cyclic
+      -- pair of the new environment is a pair of the old one at the relocated places (closed
+      -- cycles: both partners move together or neither does), and an anchor walk relocates
+      -- with them (`OuterSharedLoans.relocate`), except a walk that started outside `v` and
+      -- entered it: it must be restarted at the new root, and the members it accumulated
+      -- outside `v` (visible shared loans above the moved place, reachable by a mutable path
+      -- only through `filter_{Γ,α₀}` of a dereferenced mutable borrow) must be shown dead or
+      -- not needed by the cover.
       exact sorry
   · change Ω'.toBC.substSymbols ν = Ω_r'
     have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
@@ -444,51 +458,66 @@ private theorem read_shrBorrow_self {v u : Value}
   | fieldTuple hu _ _ _ => simp at hu
   | fieldAdt hu _ _ _ => simp at hu
 
-/-- **The content of a shared-borrow step.** An extended subtyping step in a
-    shared mode between two shared borrows relates their contents in the mode
-    `shared-exists` of the target lifetime (ExtSubtype-SharedBorrow). -/
-theorem _root_.BorrowCheck.BC.ExtSubtype.shrBorrow_inner {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} (hm : m.IsShared) {α₀ δ : Lifetime} {τ₀ τ : BC.Value}
-    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m (.shrBorrow (some (.free α₀)) τ₀)
-      (.shrBorrow (some (.free δ)) τ)) :
-    BC.ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists (some δ)) τ₀ τ := by
-  -- TODO(exadt-w3): mode lowering of extended subtyping. Induction on `h`: an
-  -- ExtSubtype-SharedBorrow step relates the contents in `share(m, β)`; a chain of
-  -- such steps through intermediate lifetimes `α₀ ≥ γ ≥ δ` composes in
-  -- `shared-exists(δ)` (the `-View` rules re-instantiate existential lifetimes at the
-  -- shorter lifetime).
-  exact sorry
-
 /-- **Function-pointer views are plain shared subtyping.** An extended subtyping step
     in a shared mode in `ext(Γ)` from a pinned function-pointer type to a
     function-pointer type is a plain BC shared subtyping (function-pointer types bind
-    no existential lifetime). -/
+    no existential lifetime), provided the lifetime of a `shared-exists(ρ^?)` mode is not
+    dead.
+
+    The liveness hypothesis is needed: in `shared-exists(ρ^?)` with `ρ^?` dead (e.g. `∅`),
+    `fn(&α u32) ≤ mut_loan α fn(&δ u32)` (Shared-MutableLoan-Right, the pointers compared
+    in `kill(Γ, α)`), `≤ mut_loan β fn(&δ u32)` (Shared-MutableLoan-Exists, `Γ ⊢ ρ^? ≤ β`,
+    `β` dead) and `≤ fn(&δ u32)` (MutableLoan-Dead-Left) relate the pointers for a live
+    `α` and an unrelated live `δ`, which plain shared subtyping does not. -/
 theorem _root_.BorrowCheck.BC.ExtSubtype.fnPtr_toShared {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} (hm : m.IsShared) {τ_fn : BC.Value} {n : Nat}
+    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
+    (hρ : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ) {n₀ : Nat}
+    {C₀ : List BC.LftVarConstraint}
+    {τs₀ : List BC.Value} {τ₀ : BC.Value} {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value}
-    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m τ_fn (.fnPtr n C τs τ)) :
-    BC.SharedSubtype D Δ Γ τ_fn (.fnPtr n C τs τ) := by
-  -- TODO(exadt-w3): ExtSubtype metatheory. Induction on `h`: in `ext(Γ)` nothing is
-  -- bindable, the components of ExtSubtype-FnPtr are compared in mode `fnptr` (no
-  -- `-View` rule applies), and the other rules reaching a function-pointer type have
-  -- plain counterparts in shared-strict.
+    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ)) :
+    BC.SharedSubtype D Δ Γ (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ) := by
+  -- TODO(exadt-w3): ExtSubtype metatheory. Induction on `h`, generalized to sources and
+  -- targets that are function-pointer types under loan wrappers: in `ext(Γ)` nothing is
+  -- bindable, the components of ExtSubtype-FnPtr are compared in mode `fnptr` (no `-View`
+  -- rule applies; needs "ExtSubtype in `ext` and mode `fnptr` is plain `SubtypeM .fnptr`"),
+  -- a mutable loan added by (Shared-)MutableLoan-Right in `kill(Γ, α)` is only removed by
+  -- MutableLoan-Dead-Left at a lifetime `≥ α` (so `α` is dead and `kill(Γ, α)` agrees with
+  -- `Γ`), Shared-MutableLoan-Exists cannot occur on such a chain (`ρ^? ≤ β` with `β` dead
+  -- contradicts `hρ`), and the other rules have plain counterparts in shared-strict.
   exact sorry
 
-/-- **Shared typing composes with a step in a shorter `shared-exists` mode.** A view
-    in `shared-exists(ρ)` followed by a BC step in `shared-exists(ρ')`, `ρ' ≤ ρ`, is a
-    view in `shared-exists(ρ')` (Copy-SharedBorrow re-anchors the initial view of the
-    copy at the shorter lifetime). -/
+/-- The view `τ₀ ≤ τ` in `shared-exists(α)` stored in a live shared borrow `&α₀ τ₀`
+    (`Γ ⊢ α ≤ α₀`) relates the whole borrows `&α₀ τ₀ ≤ &α τ` in `shared-strict`
+    (ExtSubtype-SharedBorrow): the premise of Copy-SharedBorrow for an exact copy. -/
+theorem shrBorrow_whole_of_view {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {α₀ α : Lifetime} {τ₀ τ : BC.Value}
+    (hle : BC.LftLe Γ (some α) (some α₀))
+    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists (some α)) τ₀ τ) :
+    BC.ExtSubtype D Δ (.ext Γ) ∅ .sharedStrict
+      (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α) τ) := by
+  refine .shrBorrow rfl rfl hle
+    ⟨BC.ExtLftCtx.notForbidden_ext Γ _, BC.ExtLftCtx.notForbidden_ext Γ _⟩ ?_
+  rw [BC.ExtLftCtx.seal_ext]
+  exact h
+
+/-- **Shared typing composes with a shared-borrow step to a shorter lifetime.** A view
+    of a loan content in `shared-exists(ρ)` followed by a BC step `&ρ τ₀ ≤ &ρ' τ` of the
+    whole borrow (in some shared mode, `ρ' ≤ ρ`) is a view in `shared-exists(ρ')`
+    (Copy-SharedBorrow re-anchors the initial view of the copy at the shorter lifetime). -/
 theorem SharedSubtypeVT.trans_lower {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
     {allowDead : Bool} {v : Value} {τ₀ τ : BC.Value} {ρ ρ' : Lifetime}
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     (hle : BC.LftLe Γ (some ρ') (some ρ))
     (h : SharedSubtypeVT D Δ Γ (.sharedExists (some ρ)) v τ₀)
-    (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists (some ρ')) τ₀ τ) :
+    (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow ρ τ₀) (.shrBorrow ρ' τ)) :
     SharedSubtypeVT D Δ Γ (.sharedExists (some ρ')) v τ := by
-  -- TODO(exadt-w3): mode lowering of shared typing. Induction on `h`: the `-View`
-  -- rules instantiate existential lifetimes with `ρ`, which the step in
-  -- `shared-exists(ρ')` re-instantiates at `ρ'` (`Γ ⊢ ρ' ≤ ρ`); the other rules compose
-  -- as in `SharedSubtypeVT.trans`.
+  -- TODO(exadt-w3): mode lowering of shared typing. Invert `h'` (ExtSubtype-SharedBorrow
+  -- steps chained by ExtSubtype-Trans, contents in `shared-exists` of the intermediate
+  -- borrow lifetimes), then induction on `h`: the `-View` rules instantiate existential
+  -- lifetimes with `ρ`, which a content step in `shared-exists(ρ')` re-instantiates at
+  -- `ρ'` (`Γ ⊢ ρ' ≤ ρ`); the other rules compose as in `SharedSubtypeVT.trans`.
   exact sorry
 
 theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
@@ -704,7 +733,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hv'
           exact ih hinner
       | _ => simp only [reduceCtorEq] at *
-  | shrBorrow _ hv' _ _ =>
+  | shrBorrow _ hv' _ _ _ =>
       subst hv'
       intro Q vis ℓ A α τ_f τs hread
       cases hread with
@@ -803,7 +832,7 @@ theorem Copy.noAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hv'
           exact ih _ _ _ _ _ _ _ _ hinner
       | _ => simp only [reduceCtorEq] at *
-  | shrBorrow _ hv' _ _ =>
+  | shrBorrow _ hv' _ _ _ =>
       subst hv'
       intro Q T n cons αs? τs vs ηs hread
       cases hread with
@@ -854,6 +883,62 @@ theorem Copy.hiddenOf_eq_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine foldl_hiddenOf_of_empty _ ∅ fun w hw => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega)
+
+/-- A copied value contains no cyclic value: `Copy` has no cyclic clause. -/
+theorem Copy.noCyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    ∀ Q r, Read v' Q r → ¬ r.IsCyclic := by
+  induction h with
+  | activatedResLoanSkip _ _ ih | activatedResBorrowSkip _ _ ih
+  | ifThenElseSkip _ _ ih | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih
+  | fakeMutLoanSkip _ _ ih | botSkip _ _ ih => exact ih
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' | shrBorrow _ hv' =>
+      subst hv'
+      intro Q r hread hc
+      cases hread with
+      | base _ hv =>
+          subst hv
+          exact hc
+      | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv ho hc hcompat hvalid ih =>
+      subst ho
+      intro Q r hr hcy
+      cases hr with
+      | base hp he =>
+          subst he
+          exact hcy
+      | ifThenElse hv hp hi =>
+          cases hv
+          exact ih _ _ hi hcy
+      | var hv | derefBox hv | derefMutBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+  | var _ hv' _ _ ih =>
+      subst hv'
+      intro Q r hread hc
+      cases hread with
+      | base _ hv =>
+          subst hv
+          exact hc
+      | var hv hQ hinner =>
+          injection hv with _ hv'
+          subst hv'
+          exact ih _ _ hinner hc
+      | _ => simp only [reduceCtorEq] at *
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      intro Q r hread hc
+      cases hread with
+      | base _ hv =>
+          subst hv
+          exact hc
+      | @fieldTuple _ _ v_i vs' i _ _ hv hlookup hQ hinner =>
+          injection hv with hvs
+          subst hvs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          exact ih i (by omega) _ _ (by rw [← hget] at hinner; exact hinner) hc
+      | _ => simp only [reduceCtorEq] at *
 
 theorem Env.ClosedCycles.mem_consAnonList {Ω : Env} :
     ∀ {held : List Value} {w : Value},
@@ -2529,7 +2614,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           Value.shrBorrow ℓ α τ (some α) τ
         have hcopy : Copy D Δ Γ
             v copied :=
-          .shrBorrow hvalue rfl hwt.2.1 hwt.1
+          .shrBorrow hvalue rfl BC.ExtSubtypeMode.isShared_sharedStrict
+            (shrBorrow_whole_of_view hwt.1 hwt.2.1) hwt.1
         have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
           ⟨.refl rfl, BC.ExtSubtype.refl_ext _, hwt.2.2.2, hwt.2.2.2⟩
         have halCopied : copied.AllValidLifetimes Γ :=
@@ -2540,7 +2626,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         obtain ⟨Α_o, hwfOut⟩ :=
           hwf.wellFormed_of_envRead hrootLoan
         have hsharedCopied : SharedSubtypeVT D Δ Γ (.sharedExists (some α)) v_l τ :=
-          SharedSubtypeVT.trans_lower hwf.declsWf hwfOut hwt.1 hshared hwt.2.1
+          SharedSubtypeVT.trans_lower hwf.declsWf hwfOut BC.ExtSubtypeMode.isShared_sharedStrict
+            hwt.1 hshared (shrBorrow_whole_of_view hwt.1 hwt.2.1)
         exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             fun _ hfrozen => by
               rw [hvalue] at hfrozen
@@ -3043,9 +3130,10 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
          `Copy-FnPtr` re-annotates with it. -/
       subst hv
       subst hτv
-      obtain ⟨f_d, hf, -⟩ := id hsourceWf
+      obtain ⟨f_d, hf, -, n₀, C₀, τs₀, τ₀, hpin, -⟩ := id hsourceWf
       obtain ⟨⟨_, _, _, _, hτ'⟩, hsub⟩ :=
-        hcp.fnSubView (φ := τ_fn_0) (BC.ExtSubtype.fnPtr_toShared hm.1 hs)
+        hcp.fnSubView (φ := τ_fn_0)
+          (hpin ▸ BC.ExtSubtype.fnPtr_toShared hm.1 hm.2 (hpin ▸ hs))
       have hvalid := (bcCopy_live_frozen hcp).1 Γ halτ
       have hwτ' := hsub.wf_fwd hD hsourceWf.fnPtr_pin_wf
       refine ⟨.fnPtr f τs _ τ_fn_0, .fnPtr rfl rfl hτ' hsub hvalid,
@@ -3188,14 +3276,15 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           subst_vars
           let copied :=
             Value.shrBorrow ℓ δ τ (some δ) τ
-          have hinner := BC.ExtSubtype.shrBorrow_inner hm.1 hshared
           have hcopy : Copy D Δ Γ
               (.shrBorrow ℓ α₀ τ₀ α τ_b) copied :=
-            .shrBorrow rfl rfl hinner hge
+            .shrBorrow rfl rfl hm.1 hshared hge
           have hwfτb :
               BC.Value.WellFormed D Δ.toBC τ := by
             obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
-            exact hinner.wf_fwd hD hwfv.2.2.1
+            have hwfB := hshared.wf_fwd hD
+              (BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hwfv.2.2.1, by simp⟩)
+            exact (BC.Value.WellFormed.shrBorrow_iff.mp hwfB).1
           have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
             ⟨.refl rfl, BC.ExtSubtype.refl_ext _, hwfτb, hwfτb⟩
           have halCopied : copied.AllValidLifetimes Γ :=
@@ -3212,7 +3301,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           obtain ⟨Α_o, hwfOut⟩ :=
             hwf.wellFormed_of_envRead hrootLoan
           have hrel' : SharedSubtypeVT D Δ Γ (.sharedExists (some δ)) v_l τ :=
-            SharedSubtypeVT.trans_lower hwf.declsWf hwfOut hge hrel₀ hinner
+            SharedSubtypeVT.trans_lower hwf.declsWf hwfOut hm.1 hge hrel₀ hshared
           exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
@@ -3442,7 +3531,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
         p .immut τ π := by
@@ -3458,7 +3547,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     EvalOp.copy rfl hpl hcopy rfl,
     ?_, rfl, htoTarget⟩
   refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_,
-    hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow, ?_, ?_⟩
+    hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow, ?_, ?_,
+    hcsc.consAnon hcopy.noCyclic⟩
   · exact Env.ClosedCycles.consAnon (w := target) hclosed
       hcopy.closedCycles
   · simpa [Env.consAnonList] using
@@ -3682,7 +3772,8 @@ theorem operand_sim_held_realization_of_namespace
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack,
+        hcscStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -3705,18 +3796,28 @@ theorem operand_sim_held_realization_of_namespace
       refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · exact hclosedTuple
         · exact Env.BorrowDepAcyclic.tuple_of_stack
             (by rw [← consAnonList_append]; exact hacycFinal)
-        · -- TODO(exadt-w3): hiddenWf preservation by Op-Tuple: the field values are
-          -- regrouped from their anonymous bindings into one tuple (same reads up to
-          -- the field projection, same hidden lists and named bindings).
-          exact sorry
-        · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Op-Tuple (the
-          -- justifying shared loans are read at the regrouped paths).
-          exact sorry
+        · rw [consAnonList_append] at hhwfStack
+          simpa using HiddenWf.regroup (W := Value.tuple vals) (fun _ _ h => h)
+            (fun _ _ h => Value.childAt_tuple_inv h)
+            (fun _ _ _ _ _ _ _ h => by cases h)
+            (fun x hx => by
+              simp only [Value.hiddenOf] at hx
+              rcases mem_foldl_union_cases (fun v : Value => v.hiddenOf) vals ∅ hx with
+                hx | hx
+              case inl => exact absurd hx (Finset.notMem_empty _)
+              case inr => exact hx)
+            hhwfStack
+        · rw [consAnonList_append] at hhcvStack
+          simpa using HiddenConstraintsValid.regroup (W := Value.tuple vals) (fun _ _ h => h)
+            hhcvStack
+        · rw [consAnonList_append] at hcscStack
+          simpa using CyclicSetsCovered.regroup (W := Value.tuple vals) (fun _ _ h => h)
+            (fun _ _ h => Value.childAt_tuple_inv h) (by simp [Value.IsCyclic]) hcscStack
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -3880,7 +3981,8 @@ theorem operand_sim_held_realization_of_namespace
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack,
+        hcscStack⟩ := hinvFinal
       have hD := hwfStack.declsWf
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
@@ -3933,17 +4035,31 @@ theorem operand_sim_held_realization_of_namespace
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt
         · exact Env.BorrowDepAcyclic.cons_of_stack
             (by rw [← consAnonList_append]; exact hacycFinal)
-        · -- TODO(exadt-w3): hiddenWf preservation by Op-Cons: the field values are
-          -- regrouped into a constructor application hiding no lifetime (`η⃗ = []`).
-          exact sorry
-        · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Op-Cons (the
-          -- justifying shared loans are read at the regrouped paths).
-          exact sorry
+        · rw [consAnonList_append] at hhwfStack
+          simpa using HiddenWf.regroup (W := Value.adt T n true none τargs vals [])
+            (fun _ _ h => h) (fun _ _ h => Value.childAt_adt_inv h)
+            (fun _ _ _ _ _ _ _ h => by
+              cases h
+              exact ⟨rfl, rfl, _, hd⟩)
+            (fun x hx => by
+              simp only [Value.hiddenOf, List.toFinset_nil, Finset.union_empty] at hx
+              rcases mem_foldl_union_cases (fun v : Value => v.hiddenOf) vals ∅ hx with
+                hx | hx
+              case inl => exact absurd hx (Finset.notMem_empty _)
+              case inr => exact hx)
+            hhwfStack
+        · rw [consAnonList_append] at hhcvStack
+          simpa using HiddenConstraintsValid.regroup
+            (W := Value.adt T n true none τargs vals []) (fun _ _ h => h) hhcvStack
+        · rw [consAnonList_append] at hcscStack
+          simpa using CyclicSetsCovered.regroup (W := Value.adt T n true none τargs vals [])
+            (fun _ _ h => h) (fun _ _ h => Value.childAt_adt_inv h) (by simp [Value.IsCyclic])
+            hcscStack
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ

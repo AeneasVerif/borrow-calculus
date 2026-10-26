@@ -272,7 +272,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : Option Lifet
       subst hvis
       subst hβ
       subst hv
-      exact ⟨hallow, hinner.of_shrLoan_alpha hallow⟩
+      exact ⟨hallow, hinner.of_shrLoan_alpha_of_notForbidden hallow⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -389,13 +389,13 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : O
     anywhere, which is what the `.var` clause of `Value.WellFormed` — the one
     clause that states its forgettability obligation at the fixed index `∅` —
     needs in order to descend at all. Failing both, every lifetime the descent
-    accumulated must be retargetable into `Α'`, which is exactly
-    `Forgettable.change_alpha`'s premise. -/
+    accumulated must be dead or kept in `Α'`, so that `Value.WellFormed.change_alpha_core`
+    moves the written value's well-formedness to `Α'` without any witness (a mere
+    retargeting `β ≤ γ ∈ Α'` would need `γ` not hidden in the written value). -/
 def ForgetSide (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Α Α' : BC.LftSet) (inside : Bool) (source : Value) : Prop :=
   inside = true ∨ source.FrozenValue (Γ.killSet Alpha) ∨
-    ∀ β ∈ Α, BC.LftDead (Γ.killSet Alpha) β ∨
-      ∃ γ ∈ Α', BC.LftLe (Γ.killSet Alpha) β γ
+    ∀ β ∈ Α, BC.LftDead (Γ.killSet Alpha) β ∨ β ∈ Α'
 
 theorem ForgetSide.inside {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Α Α' : BC.LftSet} {source : Value} :
@@ -425,27 +425,23 @@ theorem ForgetSide.descend {Γ : LftCtx} {Alpha : Finset Lifetime}
   · exact Or.inr (Or.inl (hfrozen h))
   · exact Or.inr (Or.inr h)
 
-/-- Descent through a *visible* shared loan, which grows the well-formedness
-    index by the loan's lifetime. The extra fact is exactly the side condition
-    `Forgettable-SharedLoan` already carries for that loan. -/
+/-- Descent through a *visible* shared loan, which grows both the well-formedness
+    index and the forgettability index (`Forgettable-SharedLoan`) by the loan's
+    lifetime. -/
 theorem ForgetSide.descend_insert {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Α Α' : BC.LftSet} {inside : Bool} {source child : Value}
     {α : Option Lifetime}
     (h : ForgetSide Γ Alpha Α Α' inside source)
     (hfrozen :
-      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha))
-    (hα : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α ∨
-      ∃ γ ∈ Α', BC.LftLe (Γ.killSet Alpha) α γ) :
-    ForgetSide Γ Alpha (insert α Α) Α' inside child := by
-  rcases hα with hins | hα
-  · exact Or.inl hins
+      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
+    ForgetSide Γ Alpha (insert α Α) (insert α Α') inside child := by
   rcases h with h | h | h
   · exact Or.inl h
   · exact Or.inr (Or.inl (hfrozen h))
   · refine Or.inr (Or.inr (fun β hβ => ?_))
     rcases Finset.mem_insert.mp hβ with rfl | hβ
-    · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα
-    · exact h β hβ
+    · exact Or.inr (Finset.mem_insert_self _ _)
+    · exact (h β hβ).imp_right Finset.mem_insert_of_mem
 
 /-- `Α` is the enclosing target-side shared-loan index **at the write
     position's root**: `Value.endWrite_preserves` descends the write path, and
@@ -1758,12 +1754,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (by simpa only [Bool.false_eq_true, if_false] using
                 hside.descend (fun h => h.2)) hinner_cf
         | true =>
-            have hout := hpres.forgettable
-              (by simpa only [if_true] using
-                hside.descend_insert (fun h => h.2) (hallow_cf rfl)) hinner_cf
-            rw [if_pos rfl]
-            exact hout.change_alpha
-              (fun b hb => Or.inr (Or.inr ⟨b, Finset.mem_insert_of_mem hb, BC.LftLe.refl rfl⟩))
+            simp only [if_true] at hpres ⊢
+            exact hpres.forgettable (hside.descend_insert (fun h => h.2))
+              (hinner_cf.change_alpha
+                (fun b hb => Or.inr (Or.inr ⟨b, Finset.mem_insert_of_mem hb, BC.LftLe.refl rfl⟩)))
       cases vis with
       | false =>
           simp only [Bool.false_eq_true, if_false] at hpres

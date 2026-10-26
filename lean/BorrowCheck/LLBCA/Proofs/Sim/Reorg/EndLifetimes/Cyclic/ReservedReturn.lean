@@ -9,6 +9,103 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 
 namespace BorrowCheck.LLBCA
 
+private theorem lifetimes_toBC_set_subset {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (acc : Finset Lifetime) :
+    ((vs.set i new).map Value.toBC).foldl (fun acc τ => acc ∪ τ.lifetimes) acc ⊆
+      (vs.map Value.toBC).foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
+  intro x hx
+  rcases BC.Values.mem_foldl_lifetimes_iff.mp hx with hx | ⟨τ, hτ, hxτ⟩
+  · exact BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inl hx)
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hτ
+    refine BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ?_)
+    rcases List.mem_or_eq_of_mem_set ha with ha | rfl
+    · exact ⟨a.toBC, List.mem_map_of_mem ha, hxτ⟩
+    · exact ⟨old.toBC, List.mem_map_of_mem (List.mem_of_getElem? hget), h hxτ⟩
+
+/-- Replacing a physical subvalue by one whose BC image mentions fewer lifetimes can
+    only shrink the lifetimes of the complete BC image. -/
+theorem Write.toBC_lifetimes_subset {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hsub : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    target.toBC.lifetimes ⊆ source.toBC.lifetimes := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact hsub
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.toBC, subset_refl]
+  | derefBox hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC, BC.Value.lifetimes] using ih (hread.after_child rfl) hsub
+  | derefMutBorrow hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union subset_rfl hb
+  | @ifThenElse source new target inner inner' s b τ_i_0 τ P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      cases b with
+      | false =>
+          simp only [Value.toBC, BC.Value.lifetimes, Bool.false_eq_true, if_false]
+          exact Finset.union_subset_union subset_rfl hb
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes, if_true]
+          exact Finset.union_subset_union hb subset_rfl
+  | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      cases vis with
+      | false => simpa only [Value.toBC] using hb
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes]
+          exact Finset.union_subset_union subset_rfl hb
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.toBC, subset_refl]
+          | true => simp only [Value.toBC, subset_refl]
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes]
+          exact Finset.union_subset_union
+            (Finset.union_subset_union (Finset.union_subset_union subset_rfl hb) subset_rfl)
+            subset_rfl
+  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      cases vis with
+      | false => simp only [Value.toBC, subset_refl]
+      | true => simp only [Value.toBC, subset_refl]
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact lifetimes_toBC_set_subset hget hb ∅
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      cases cons with
+      | false =>
+          cases αs with
+          | none => simp only [Value.toBC, subset_refl]
+          | some αs => simp only [Value.toBC, subset_refl]
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes]
+          exact lifetimes_toBC_set_subset hget hb ∅
+
 private theorem twoLinkChain {R : Value → Value → Prop} {source middle target : Value}
     (h₀ : R source middle) (h₁ : R middle target) :
     ∀ i, i < 2 → R ([source, middle, target][i]?.getD default)
@@ -130,7 +227,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
        of `Α_c` is dead: by the coverage conjunct of the cyclic reserved borrow it
        is dead or below a live member of `filterLe (some β₀) _`, and that filter
        has no live member once `β₀` is dead. -/
-    refine hwLoan.2.2.2.1.change_alpha (fun γ hγ => .inl ?_)
+    refine hwLoan.2.2.2.1.change_alpha_core (fun γ hγ => .inl ?_)
     cases γ with
     | none => exact .empty
     | some g =>
@@ -158,9 +255,24 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2 t ht
-  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp⟩ := transportSubtypeSequenceBackward hD
+  have hfreeCur := hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hrBorrow
+  have hhidCut : cut.hiddenOf = current.hiddenOf :=
+    Write.hiddenOf_congr hwrite hborrow (by simp only [Value.hiddenOf])
+  have hltCut : cut.toBC.lifetimes ⊆ current.toBC.lifetimes :=
+    Write.toBC_lifetimes_subset hwrite hborrow (by
+      simp only [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+          subset_rfl) subset_rfl)
+  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hhp⟩ := transportSubtypeSequenceBackwardHidden hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
+      (by
+        intro σ hσ
+        rw [hhidCut]
+        rcases List.mem_cons.mp hσ with rfl | hσ
+        · exact Disjoint.mono_left hltCut (hfreeCur _ List.mem_cons_self)
+        · exact hfreeCur σ (List.mem_cons_of_mem _ hσ))
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
   have htypeF : BC.Subtype D Δ.toBC (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC f_l := by
     rw [htp']
@@ -172,9 +284,18 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlLoan.2.2.2.2.1
     · exact hlLoan.2.2.2.2.2 t ht
+  have hfreeFut := hinv.hiddenInv.transportFree.2.2.2.2.2 hloan
+  have hhidP : v_p.hiddenOf ⊆ current.hiddenOf := hhidCut ▸ hhp
   obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
     Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha rfl hlp hlF hseqF
+      (by
+        intro σ hσ
+        refine Disjoint.mono_right hhidP ?_
+        rcases List.mem_cons.mp hσ with rfl | hσ
+        · rw [htp']
+          exact hfreeCur _ (List.mem_cons_of_mem _ (latestFuture_mem p ts_b))
+        · exact hfreeFut σ hσ)
   have htf' : v_f.toBC = latestFuture f_l ts_l := by simpa [latestFuture] using htf
   have hmass : v_f.hardCountIn (Γ.killSet Alpha) ≤ cut.hardCountIn (Γ.killSet Alpha) :=
     le_trans (Value.hardCountIn_le_of_forall hcf) (Value.hardCountIn_le_of_forall hcp)
@@ -399,7 +520,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         exact h₀.change_alpha (fun _ _ => .inl rfl)
       · exact (hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · exact transportForgettableBackward hD
-          (hwf.change_alpha (fun a ha => hretarget a ha)) hlF hto hinner
+          (hwf.change_alpha_core (.of_kept hretarget)) hlF hto hinner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) β'_l := by
       rcases hallow with hi | hd
       · exact .inl hi

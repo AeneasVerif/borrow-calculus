@@ -1025,12 +1025,11 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         rw [ToLLBC.cases_iff] at he
         obtain ⟨w', hc', he'⟩ := htransfer he
         exact ⟨w', hc', .var rfl he'⟩
-  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' hv hv' hsub hle =>
+  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' m hv hv' hm hsub hle =>
       intro ht hw
       subst hv; subst hv'
       obtain ⟨hw₀, hcurrent⟩ := ht.root.copyView rfl
-      have hnew := hsub.toCompatRec hD hw₀.toL
-      have hw' := hsub.wf_fwd hD hw₀
+      obtain ⟨hnew, hw'⟩ := hsub.shrBorrow_content hD hw₀
       have hs₀ := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hcurrent
       have hs' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hnew
       have hs := hs₀.symm.trans hs'

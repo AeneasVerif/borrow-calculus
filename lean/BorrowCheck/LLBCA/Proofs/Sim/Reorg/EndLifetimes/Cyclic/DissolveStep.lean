@@ -223,7 +223,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.reserved_resolution
         hinv.cyclicResPairsUnderVar hinv.wellFormed hw₂
         hloan hborrow hdisj hwLoan hwBorrow hsequence hto hlinks
-      borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic },
+      borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
+      hiddenInv := (by
+          -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+          -- resolving a cyclic reservation (ReorgEnd-CyclicReservedBorrow):
+          -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+          -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+          -- pairs (`Env.TransportHiddenFree`).
+          exact sorry) },
     hn₂, hhard, hcount, hmass,
     (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written,
     hwBorrow.read_written, hto⟩

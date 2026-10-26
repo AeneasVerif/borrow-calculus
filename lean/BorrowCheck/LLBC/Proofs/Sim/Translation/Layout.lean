@@ -8,6 +8,19 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 
 namespace BorrowCheck.LLBCA
 
+/-- The contents of two shared borrows related by extended subtyping are compatible, and
+    the target content is well formed (well-formed source content). -/
+theorem _root_.BorrowCheck.BC.ExtSubtype.shrBorrow_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {α β : Lifetime} {τ τ' : BC.Value}
+    (h : BC.ExtSubtype D Δ Γ Α m (.shrBorrow α τ) (.shrBorrow β τ')) (hD : D.WellFormed)
+    (hw : τ.WellFormed D Δ) : BC.Compat D τ τ' ∧ τ'.WellFormed D Δ := by
+  have hwB : (BC.Value.shrBorrow α τ).WellFormed D Δ :=
+    BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw, by simp⟩
+  have hw' := (BC.Value.WellFormed.shrBorrow_iff.mp (h.wf_fwd hD hwB)).1
+  have hs := h.toShape
+  simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at hs
+  exact ⟨BC.Compat.ofShapeRec hw.toL hw'.toL (BC.Value.WellFormed.closed _ hw) (BC.Value.WellFormed.closed _ hw') hs, hw'⟩
+
 /-- Declaration field instantiation commutes with the ordinary operand substitution. -/
 theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
     {T_d : BC.TypeDecl} {n : Nat} {αs : List Lifetime} {τs : List BC.Value}

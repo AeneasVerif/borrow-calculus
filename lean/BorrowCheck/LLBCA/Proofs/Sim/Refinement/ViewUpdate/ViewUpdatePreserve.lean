@@ -519,12 +519,9 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hinnerRead : Read (.shrLoan vis ℓ α inner) [.loan] inner :=
             .shrLoan rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv.2
-          refine .shrLoan rfl rfl (.refl rfl) ?_ ?_
-          · intro hhidden
-            rcases hwf.1 hhidden with ⟨hfalse, hdead⟩ | ⟨β, hβ, hle, hlive⟩
-            · cases hfalse
-            · exact Or.inr ⟨β, hβ, hle⟩
-          · simpa only [Finset.insert_eq_of_mem hid] using hs
+          refine .shrLoan rfl rfl (.refl rfl) (fun _ => Or.inl rfl)
+            (fun hhidden => Or.inl ⟨hhidden, rfl⟩) ?_
+          simpa only [Finset.insert_eq_of_mem hid] using hs
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot

@@ -147,6 +147,184 @@ theorem Env.CurrentViews.closedCycles
     rw [hloan.invert] at hl'
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl', hprefix⟩
 
+/-- A current-view refinement keeps every `OuterSharedLoans` walk: it keeps the runtime
+    constructors and the metadata the walk inspects, relates the children, and leaves the
+    cyclic values unchanged. -/
+theorem OuterSharedLoans.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω')
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v P Α' π') :
+    ∀ {w : Value}, CurrentViews D Γ_s v w → OuterSharedLoans Γ Ω' Α π w P Α' π' := by
+  induction h with
+  | base hP =>
+      intro w _
+      exact .base hP
+  | ifThenElse hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .ifThenElse rfl (ih (CurrentViews.refl _))
+  | derefBox hv hP _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨d, rfl, hd⟩ := hw.invert
+      exact .derefBox rfl hP (ih hd)
+  | derefMutBorrow hv hP _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨d, rfl, hd⟩ := hw.invert
+      exact .derefMutBorrow rfl hP (ih hd)
+  | enterSharedLoan hv _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨d, rfl, hd⟩ := hw.invert
+      exact .enterSharedLoan rfl (ih hd)
+  | enterVirtualMutLoan hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterVirtualMutLoan rfl (ih (CurrentViews.refl _))
+  | enterFakeMutLoan hv _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨d, rfl, hd⟩ := hw.invert
+      exact .enterFakeMutLoan rfl (ih hd)
+  | cyclicMutLoan hv hb _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      obtain ⟨b', hb', hrel⟩ := henv.read hb
+      have hb'' := hrel.invert
+      rw [hb''] at hb'
+      exact .cyclicMutLoan rfl hb' (ih (CurrentViews.refl _))
+  | cyclicResBorrow hv hP hl _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      obtain ⟨l', hl', hrel⟩ := henv.read hl
+      have hl'' := hrel.invert
+      rw [hl''] at hl'
+      exact .cyclicResBorrow rfl hP hl' (ih (CurrentViews.refl _))
+  | enterVirtualBottom hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterVirtualBottom rfl (ih (CurrentViews.refl _))
+  | enterActivatedResBorrow hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterActivatedResBorrow rfl (ih (CurrentViews.refl _))
+  | enterResLoan hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterResLoan rfl (ih (CurrentViews.refl _))
+  | enterActivatedResLoan hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterActivatedResLoan rfl (ih (CurrentViews.refl _))
+  | @fieldTuple _ _ _ _ _ _ _ i _ _ hv hget hP _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨ds, rfl, hds⟩ := hw.invert
+      have hi := hds.getElem? i
+      rw [hget] at hi
+      cases hd : ds[i]? with
+      | none =>
+          rw [hd] at hi
+          cases hi
+      | some d =>
+          rw [hd] at hi
+          cases hi with
+          | some hrel => exact .fieldTuple rfl hd hP (ih hrel)
+  | @fieldAdt _ _ _ _ _ _ _ _ cons _ _ _ _ f _ _ hv hget hP _ ih =>
+      intro w hw
+      subst hv
+      cases cons with
+      | false =>
+          have hw' := hw.invert
+          rw [hw']
+          exact .fieldAdt rfl hget hP (ih (CurrentViews.refl _))
+      | true =>
+          obtain ⟨ds, rfl, hds⟩ := hw.invert
+          have hi := hds.getElem? f
+          rw [hget] at hi
+          cases hd : ds[f]? with
+          | none =>
+              rw [hd] at hi
+              cases hi
+          | some d =>
+              rw [hd] at hi
+              cases hi with
+              | some hrel => exact .fieldAdt rfl hd hP (ih hrel)
+
+/-- A current-view refinement keeps `cyclic_sets_covered`: its cyclic values are those of
+    the source at the same places, and the anchor walks carry over
+    (`OuterSharedLoans.currentViews`). -/
+theorem CyclicSetsCovered.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') (h : CyclicSetsCovered Γ Ω) :
+    CyclicSetsCovered Γ Ω' := by
+  have hback : ∀ {π : Path} {w : Value}, w.IsCyclic → EnvRead Ω' π w → EnvRead Ω π w := by
+    intro π w hc hw
+    obtain ⟨v, hv, hrel⟩ := henv.read_back hw
+    have he := hrel.symm.invert
+    cases w with
+    | cyclicMutBorrow => rw [he] at hv; exact hv
+    | cyclicMutLoan => rw [he] at hv; exact hv
+    | cyclicResLoan => rw [he] at hv; exact hv
+    | cyclicResBorrow => rw [he] at hv; exact hv
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan | fakeMutLoan
+    | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | resLoan
+    | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => exact hc.elim
+  constructor
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs (hback trivial hb)
+        (hback trivial hl)
+    obtain ⟨w_src, hw_src, hrel⟩ := henv.read hsrc
+    exact ⟨π_src, w_src, P_src, Α_l, hw_src, hwalk.currentViews henv hrel, hcov⟩
+  · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' (hback trivial hl)
+        (hback trivial hb)
+    obtain ⟨w_src, hw_src, hrel⟩ := henv.read hsrc
+    exact ⟨π_src, w_src, P_src, Α_b, hw_src, hwalk.currentViews henv hrel, hcov⟩
+
+/-- A current-view refinement keeps `hidden_constraints_valid`: the justifying shared loan,
+    the ADT value below it and the mutable borrows / reserved loans on the way are read at
+    the same places with the same lifetimes. -/
+theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') (h : HiddenConstraintsValid Γ Ω) :
+    HiddenConstraintsValid Γ Ω' := by
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
+    hmb, hrl⟩ := h c hc
+  obtain ⟨w, hw, hrel⟩ := henv.read hr
+  obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
+  obtain ⟨u, hu, hrel_u⟩ := hrel_l.read hread
+  obtain ⟨ws, rfl, -⟩ := hrel_u.adt
+  refine ⟨π_l, vis, ℓ, ρ, w_l, P, _, hw, hle, hu, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩,
+    ?_, ?_⟩
+  · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
+    obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
+    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
+  · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
+    have he := hrel_b.symm.invert
+    rw [he] at hb₀
+    exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
+
 end BorrowCheck.LLBCA
 
 end

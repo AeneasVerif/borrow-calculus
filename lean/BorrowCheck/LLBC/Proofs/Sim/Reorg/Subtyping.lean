@@ -989,11 +989,11 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     rw [ToLLBC.cases_iff] at hr
     exact ih hi hr hweak
   case shrLoan =>
-    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hα hhidden hsub ih hm w hr hweak
+    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hα hvisible hhidden hsub ih hm w hr hweak
     subst v; subst v'
     have hi := hm.read (.shrLoan rfl rfl (.base rfl rfl))
     have hparent : Subtype D Δ Γ Α Λ (.shrLoan vis ℓ α vi) (.shrLoan vis' ℓ β vi') :=
-      .shrLoan rfl rfl hα hhidden hsub
+      .shrLoan rfl rfl hα hvisible hhidden hsub
     rw [ToLLBC.cases_iff] at hr
     obtain ⟨wi, rfl, hri⟩ := hr
     obtain ⟨wi', hr', hc, hm'⟩ := ih hi hri hweak

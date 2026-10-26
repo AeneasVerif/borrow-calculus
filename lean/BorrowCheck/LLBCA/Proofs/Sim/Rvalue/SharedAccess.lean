@@ -824,8 +824,10 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst hPi
           injection hv
           subst_free
+          obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
           have hinnerΓ :=
-            hinner.mono (LftCtx.kill_toLftCtx _ _ ▸ BC.Ctx.Le.kill_dead hdead)
+            hinner.mono_of_wf hwf.declsWf hwfv
+              (LftCtx.kill_toLftCtx _ _ ▸ BC.Ctx.Le.kill_dead hdead)
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty haccInner hcap _ (.of_strict hinnerΓ)
             P₀ rfl targetInner rfl pre ρ

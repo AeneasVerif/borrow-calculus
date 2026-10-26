@@ -369,6 +369,11 @@ def Value.hiddenOf : Value → Finset Lifetime
   | .fnPtr .. => ∅
   | .ifThenElse _ _ v _ _ => v.hiddenOf
 
+/-- `α^? ∉ hidden(v)`: the optional lifetime `α^?` is not hidden in `v` (`∅` never is). -/
+@[typst "pnothidden" [true, true] false]
+def Value.NotHidden (v : Value) (α : Option Lifetime) : Prop :=
+  ∀ a, α = some a → a ∉ v.hiddenOf
+
 /-- Symbols in all concrete payloads and non-layout BC annotations. -/
 @[typst "symbof" [true] false]
 def Value.symbols : Value → Finset SymbolId

@@ -486,7 +486,7 @@ theorem Env.activateReserved_wellFormed
     intro Γ' m b t f' hmI hΓ hge hm hc
     refine .mutBorrow rfl rfl hge hc ?_
     rw [hmI.strict_eq]
-    exact (hreturnedViews t hm).mono hΓ
+    exact (hreturnedViews t hm).mono_of_wf hD hwReturned hΓ
   have hlocalBorrow := Value.SharedTransform.activate_resBorrow hD hwB hnB @hborrowViews
   have hreserved :=
     Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf

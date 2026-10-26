@@ -44,6 +44,11 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
+        (by
+          -- TODO(exadt-w3): the BC types of the transport (source type and targets) are
+          -- free of the hidden lifetimes of the transported value (`hidden_wf`: hidden
+          -- lifetimes are invisible to BC; not recorded by the invariants available here).
+          exact sorry)
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

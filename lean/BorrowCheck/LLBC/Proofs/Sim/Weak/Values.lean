@@ -86,14 +86,13 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · exact hc'.symm.trans (compat_view hcompat)
       · simp only [Value.toBC]
         exact .refl rfl
-  | shrBorrow hv hv' hs hl =>
+  | shrBorrow hv hv' hm hs hl =>
       subst hv; subst hv'
-      rename_i _ _ _ _ _ _ τ'
-      have hτ : BC.Value.WellFormed D Δ.toBC τ' := by
-        exact hs.wf_fwd hD hw.2.1
+      rename_i _ _ _ _ _ _ τ' _
+      obtain ⟨hcs, hτ⟩ := hs.shrBorrow_content hD hw.2.1
       refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompatRec hD hw.2.1.toL))
+      exact .shrBorrow rfl rfl (hw.1.symm.trans hcs)
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       subst hv; subst hv'
       simp only [Value.WeakWellFormed] at hw

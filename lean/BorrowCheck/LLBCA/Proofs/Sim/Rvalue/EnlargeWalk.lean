@@ -11,10 +11,11 @@ The rules SharedBorrow-Borrow and SharedBorrow-Loan start with a prefix
 `Γ ⊢ Ω ≈_cyclic Ω₁`. This module builds that prefix for a walk at `.deref β`
 started at a `HiddenWrapSite`: every cyclic pair whose jump
 (PlaceProj-CyclicMutableLoan / PlaceProj-CyclicReservedBorrow) the walk takes
-gets `β` added to its stored set, in walk order. Each added `β` is covered at
-the pair's anchor because the walk prefix up to the anchor is a site, so the
-simulation invariant is preserved; in the enlarged environment the end of the
-walk is again a site. -/
+gets added to its stored set, in walk order, the anchor witness `x` of the site
+(a live member of the pair's anchor index with `β ≤ x`), rather than `β` itself:
+`x` is *kept* at the anchor, so it is covered there without any further witness,
+and the simulation invariant is preserved; in the enlarged environment the end of
+the walk is again a site, `β ≤ x` with `x` in the jumped set. -/
 
 namespace BorrowCheck.LLBCA
 
@@ -44,56 +45,55 @@ private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ �
     simpa [BC.LftLiveOpt] using hβ
   · exact hΑ γ h
 
-private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
-    (hcov : ∃ x ∈ X, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
-    ∀ γ, some γ ∈ insert (some β) Α → some γ ∉ Α →
-      ∃ x ∈ X, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x := by
+/-- The added anchor witness `a` is a live member kept at the anchor index `X`. -/
+private theorem insert_cover {Γ : LftCtx} {a : Lifetime} {Α X : BC.LftSet}
+    (ha : some a ∈ X) (hlive : BC.LftLive Γ a) :
+    ∀ γ, some γ ∈ insert (some a) Α → some γ ∉ Α → some γ ∈ X ∧ BC.LftLive Γ γ := by
   intro γ hγ hn
   rcases Finset.mem_insert.mp hγ with h | h
   · cases h
-    exact hcov
+    exact ⟨ha, hlive⟩
   · exact (hn h).elim
 
-private theorem insert_site {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
-    {Α : BC.LftSet} :
-    ∃ γ ∈ insert (some β) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
-  ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl,
-    hiddenWrap_notDead (BC.LftLe.refl rfl) hβ⟩
+private theorem insert_site {Γ : LftCtx} {β a : Lifetime} (hle : BC.LftLe Γ (some β) (some a))
+    (hlive : BC.LftLive Γ a) {Α : BC.LftSet} :
+    ∃ γ ∈ insert (some a) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
+  ⟨some a, Finset.mem_insert_self _ _, hle, hiddenWrap_notDead (BC.LftLe.refl rfl) hlive⟩
 
-private theorem Values.getElem?_eraseCyclicSets' {us vs : List Value}
-    (h : Values.eraseCyclicSets us = Values.eraseCyclicSets vs) {i : Nat} {v : Value}
-    (hv : vs[i]? = some v) :
-    ∃ u, us[i]? = some u ∧ v.eraseCyclicSets = u.eraseCyclicSets := by
-  rw [Values.eraseCyclicSets_eq_map, Values.eraseCyclicSets_eq_map] at h
-  have hi := congrArg (fun l => l[i]?) h
-  simp only [List.getElem?_map, hv, Option.map_some] at hi
-  obtain ⟨u, hu, he⟩ := Option.map_eq_some_iff.mp hi
-  exact ⟨u, hu, he.symm⟩
+/-- The anchor witness of a site is a nonempty live lifetime. -/
+private theorem witness_live {Γ : LftCtx} {x : Option Lifetime} (hx : ¬ BC.LftDead Γ x) :
+    ∃ a, x = some a ∧ BC.LftLive Γ a := by
+  cases x with
+  | none => exact (hx .empty).elim
+  | some a =>
+      refine ⟨a, rfl, ?_⟩
+      by_contra hn
+      exact hx (.mem hn)
 
-/-- EnlargeCyclicSets-Mutable adding `β` to a pair whose cyclic mutable loan is
-    covered by `β`: the invariant is preserved and the borrow now stores the
-    enlarged set. -/
+/-- EnlargeCyclicSets-Mutable adding a live member `a` of the anchor index of the
+    pair's cyclic mutable loan: the invariant is preserved and the borrow now stores
+    the enlarged set. -/
 theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {β : Lifetime} (hβ : BC.LftLive Γ β) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {a : Lifetime} (hlive : BC.LftLive Γ a) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
     {τ_s : List BC.Value} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (hcov : ∃ x ∈ Ω.alphaAt Γ π_l, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
+    (ha : some a ∈ Ω.alphaAt Γ π_l) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some a) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
   have hwf := hinv.wellFormedAndLive
-  have hvalid := insert_live hβ (hwf.allLive_of_envRead hl).2.1
-  have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
+  have hvalid := insert_live hlive (hwf.allLive_of_envRead hl).2.1
+  have hsub : Α_c ⊆ insert (some a) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwb⟩ := hb.write_exists
-    (new := .cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (new := .cyclicMutBorrow ℓ (insert (some a) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
   have hl₁ := hwb.enlargeMut_loan_read hb hl
   obtain ⟨Ω', hwl⟩ := hl₁.write_exists
-    (new := .cyclicMutLoan vis ℓ (insert (some β) Α_c) α τ_f τ_s)
+    (new := .cyclicMutLoan vis ℓ (insert (some a) Α_c) α τ_f τ_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.mutable_preserves_simInvariant
-    hb hl hsub hvalid hwb hwl hinv (insert_cover hcov)
+    hb hl hsub hvalid hwb hwl hinv (insert_cover ha hlive)
   have hd := DirectEnlargeCyclicSets.mutable hb hl hsub hvalid hwb hwl
   obtain ⟨x, hx, hxe⟩ := hb.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hxe.symm
@@ -102,31 +102,32 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
   simp only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq] at hxe
   exact ⟨Ω', u, hd, hinv', hx, hxe.2.2.2.2.2.2.2⟩
 
-/-- EnlargeCyclicSets-Reserved adding `β` to a pair whose cyclic reserved borrow
-    is covered by `β` under `filterLe β₀`: the invariant is preserved and the
-    loan now stores the enlarged set. -/
+/-- EnlargeCyclicSets-Reserved adding a live member `a` of the anchor index
+    `filterLe β₀` of the pair's cyclic reserved borrow: the invariant is preserved and
+    the loan now stores the enlarged set. -/
 theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {β : Lifetime} (hβ : BC.LftLive Γ β) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {a : Lifetime} (hlive : BC.LftLive Γ a) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ βl : Lifetime} {β_b : Option Lifetime}
     {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hcov : ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b),
-      BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
+    (ha : some a ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
+    (hnv : PathElem.var ∉ π_b.projs) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v'_c) ∧
+      EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some a) Α_c) β₀ βl τ_f τ_s v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
   have hwf := hinv.wellFormedAndLive
-  have hvalid := insert_live hβ (hwf.allLive_of_envRead hb).2.2.1
-  have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
+  have hvalid := insert_live hlive (hwf.allLive_of_envRead hb).2.2.1
+  have hsub : Α_c ⊆ insert (some a) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwl⟩ := hl.write_exists
-    (new := .cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v_c)
+    (new := .cyclicResLoan vis ℓ (insert (some a) Α_c) β₀ βl τ_f τ_s v_c)
   have hb₁ := hwl.enlargeRes_borrow_read hl hb
   obtain ⟨Ω', hwb⟩ := hb₁.write_exists
-    (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
+    (new := .cyclicResBorrow ℓ (insert (some a) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariant
-    hl hb hsub hvalid hwl hwb hinv (insert_cover hcov)
+    hl hb hsub hvalid hwl hwb hinv (fun γ hγ hn =>
+      ⟨(insert_cover ha hlive γ hγ hn).1, (insert_cover ha hlive γ hγ hn).2, hnv⟩)
   have hd := DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb
   obtain ⟨x, hx, hxe⟩ := hl.cyclicSetsEq hd.cyclicSetsEq
   obtain ⟨Α₂, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hxe.symm
@@ -238,11 +239,13 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       have hA := hinv.wellFormedAndLive.toWellFormed.cyclicSetsAgree.1 hs.envRead hx
       subst hA
       simp only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq] at hxe
+      obtain ⟨y, hy, hβy, hyd⟩ := hs.alphaAt
+      obtain ⟨a, rfl, hlive⟩ := witness_live hyd
       obtain ⟨Ω₁, u₁, hd, hinv₁, hb₁, hu₁⟩ :=
-        enlargeWalk_mutStep hβ hinv hs.envRead hx hs.alphaAt
+        enlargeWalk_mutStep hlive hinv hs.envRead hx hy
       obtain ⟨Ω_f, w₁, hen, hinv_f, hΩ_f, hs_f, hw⟩ :=
         ih hk (hΩ.trans hd.cyclicSetsEq) hinv₁ (hxe.2.2.2.2.2.2.2.trans hu₁)
-          (hiddenWrapSite_cyclicMutBorrow hb₁ (insert_site hβ))
+          (hiddenWrapSite_cyclicMutBorrow hb₁ (insert_site hβy hlive))
       exact ⟨Ω_f, w₁, (EnlargeCyclicSets.single hd).trans hen, hinv_f, hΩ_f, hs_f, hw⟩
   | enterVirtualBottom hsrc _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
@@ -275,11 +278,22 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       have hA := hinv.wellFormedAndLive.toWellFormed.cyclicSetsAgree.2 hx hs.envRead
       subst hA
       simp only [Value.eraseCyclicSets, Value.cyclicResLoan.injEq] at hxe
+      obtain ⟨y, hy, hβy, hyd⟩ := hiddenWrap_mem_filterLe hβ hle hs.alphaAt
+      obtain ⟨a, rfl, hlive⟩ := witness_live hyd
+      have hnv : PathElem.var ∉ π₀.projs := by
+        -- TODO(exadt-w3): a `.deref β` place walk never reaches a cyclic reserved borrow inside
+        -- a type-variable payload. Places do not project through `.var`, so `π₀.projs` can only
+        -- contain `.var` after a jump (SharedBorrow deref to its loan, cyclic mutable loan to
+        -- its borrow, cyclic reserved borrow to its loan) from outside a payload into one.
+        -- Missing: an invariant excluding such cross-payload links (it is what lets
+        -- `Env.outerSharedLoans_alphaAt_of_noVar` realize the anchor index of the enlarged
+        -- pair by a walk, as `cyclic_sets_covered` requires).
+        exact sorry
       obtain ⟨Ω₁, u₁, hd, hinv₁, hl₁, hu₁⟩ :=
-        enlargeWalk_resStep hβ hinv hx hs.envRead (hiddenWrap_mem_filterLe hβ hle hs.alphaAt)
+        enlargeWalk_resStep hlive hinv hx hs.envRead hy hnv
       obtain ⟨Ω_f, w₁, hen, hinv_f, hΩ_f, hs_f, hw⟩ :=
         ih rfl (hΩ.trans hd.cyclicSetsEq) hinv₁ (hxe.2.2.2.2.2.2.2.trans hu₁)
-          (hiddenWrapSite_cyclicResLoan hl₁ (insert_site hβ))
+          (hiddenWrapSite_cyclicResLoan hl₁ (insert_site hβy hlive))
       exact ⟨Ω_f, w₁, (EnlargeCyclicSets.single hd).trans hen, hinv_f, hΩ_f, hs_f, hw⟩
   | @enterReservedLoan π₀ π₂ v₀ v_c v₂ res vis ℓ α₀ β₀ α βr τ_p τ_f τs P k₀
       hsrc hk' _ ih =>
@@ -307,7 +321,7 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       subst hsrc
       subst hP
       obtain ⟨us, rfl, hus⟩ := Value.eq_tuple_of_eraseCyclicSets he.symm
-      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets' hus hget
+      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets hus hget
       exact ih hk hΩ hinv hue (hs.step (.tuple hu .base) (fun _ h => by
         simpa [Value.alphaAt, hu] using h))
   | fieldAdt hsrc hget hP _ ih =>
@@ -315,7 +329,7 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       subst hsrc
       subst hP
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he.symm
-      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets' hus hget
+      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets hus hget
       exact ih hk hΩ hinv hue (hs.step (.adt hu .base) (fun _ h => by
         simpa [Value.alphaAt, hu] using h))
 

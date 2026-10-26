@@ -24,13 +24,13 @@ namespace BorrowCheck.LLBCA
     inserted loan, or a read of the source at the corresponding path, possibly
     with the wrap applied strictly below it. -/
 theorem Write.hwrap_origin {root out cur w : Value} {P R : PathElems}
-    {ℓ : LoanId} {β : Option Lifetime}
-    (hcur : Read root P cur) (hwrite : Write root P (.shrLoan false ℓ β cur) out)
+    {ℓ : LoanId} {β : Option Lifetime} {vw : Bool}
+    (hcur : Read root P cur) (hwrite : Write root P (.shrLoan vw ℓ β cur) out)
     (hr : Read out R w) :
-    (R = P ∧ w = .shrLoan false ℓ β cur) ∨
+    (R = P ∧ w = .shrLoan vw ℓ β cur) ∨
     ∃ Q w₀, NestedPath P Q R ∧ Read root Q w₀ ∧
       (w = w₀ ∨ ∃ S, S ≠ [] ∧ Read w₀ S cur ∧
-        Write w₀ S (.shrLoan false ℓ β cur) w) := by
+        Write w₀ S (.shrLoan vw ℓ β cur) w) := by
   rcases write_read_cases hwrite hr with ⟨hdisj, hold⟩ |
     ⟨S, rfl, hnew⟩ | ⟨S, hp, hS, old, hold, hw⟩
   · exact .inr ⟨R, w, .outside hdisj.1 rfl, hold, .inl rfl⟩
@@ -58,12 +58,12 @@ theorem Write.hwrap_origin {root out cur w : Value} {P R : PathElems}
 
 /-- Forward transport of a read through the wrap. -/
 theorem Write.hwrap_forward {root out cur w : Value} {P Q : PathElems}
-    {ℓ : LoanId} {β : Option Lifetime}
-    (hcur : Read root P cur) (hwrite : Write root P (.shrLoan false ℓ β cur) out)
+    {ℓ : LoanId} {β : Option Lifetime} {vw : Bool}
+    (hcur : Read root P cur) (hwrite : Write root P (.shrLoan vw ℓ β cur) out)
     (hr : Read root Q w) :
     ∃ R w', NestedPath P Q R ∧ Read out R w' ∧
       (w' = w ∨ ∃ S, S ≠ [] ∧ Read w S cur ∧
-        Write w S (.shrLoan false ℓ β cur) w') := by
+        Write w S (.shrLoan vw ℓ β cur) w') := by
   classical
   by_cases hp : P <+: Q
   · obtain ⟨S, rfl⟩ := hp
@@ -130,10 +130,11 @@ theorem Write.hwrap_mutBorrowId {w w' new : Value} {S : PathElems}
 section Inversions
 
 variable {S : PathElems} {cur w w' c c' : Value} {ℓ' : LoanId} {βw : Option Lifetime}
+  {vw : Bool}
 
 theorem Write.hwrap_mutBorrow_source {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Value}
-    (hw : Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) S (.shrLoan false ℓ' βw cur) w')
+    (hw : Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) S (.shrLoan vw ℓ' βw cur) w')
     (hS : S ≠ []) : ∃ c', w' = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
@@ -144,7 +145,7 @@ theorem Write.hwrap_mutBorrow_source {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
 
 theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.mutBorrow ℓ α₀ α τ_p_0 τ_p c'))
+    (hw : Write w S (.shrLoan vw ℓ' βw cur) (.mutBorrow ℓ α₀ α τ_p_0 τ_p c'))
     (hS : S ≠ []) : ∃ c, w = .mutBorrow ℓ α₀ α τ_p_0 τ_p c := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
@@ -186,7 +187,7 @@ theorem Write.hwrap_cyclicMutBorrow_target {ℓ : LoanId} {β : Option Lifetime}
 theorem Write.hwrap_resLoan_source {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
     (hw : Write (.resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs) S
-      (.shrLoan false ℓ' βw cur) w')
+      (.shrLoan vw ℓ' βw cur) w')
     (hS : S ≠ []) : ∃ c', w' = .resLoan res ℓ α₀ α τ_p c' vis β₀ β τ_f τs := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
@@ -197,7 +198,7 @@ theorem Write.hwrap_resLoan_source {res vis : Bool} {ℓ : LoanId} {α₀ β₀ 
 
 theorem Write.hwrap_resLoan_target {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur)
+    (hw : Write w S (.shrLoan vw ℓ' βw cur)
       (.resLoan res ℓ α₀ α τ_p c' vis β₀ β τ_f τs))
     (hS : S ≠ []) : ∃ c, w = .resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs := by
   cases hw with
@@ -238,10 +239,10 @@ theorem Write.hwrap_cyclicResLoan_target {vis : Bool} {ℓ : LoanId} {β₀ β :
   | _ => simp_all
 
 theorem Write.hwrap_shrLoan_source {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    (hw : Write (.shrLoan vis ℓ α c) S (.shrLoan false ℓ' βw cur) w')
+    (hw : Write (.shrLoan vis ℓ α c) S (.shrLoan vw ℓ' βw cur) w')
     (hr : Read (.shrLoan vis ℓ α c) S cur) (hS : S ≠ []) :
     ∃ S' c', w' = .shrLoan vis ℓ α c' ∧ Read c S' cur ∧
-      Write c S' (.shrLoan false ℓ' βw cur) c' := by
+      Write c S' (.shrLoan vw ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | shrLoan hv hp hout hi =>
@@ -251,10 +252,10 @@ theorem Write.hwrap_shrLoan_source {vis : Bool} {ℓ : LoanId} {α : Option Life
   | _ => simp_all
 
 theorem Write.hwrap_shrLoan_target {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.shrLoan vis ℓ α c'))
+    (hw : Write w S (.shrLoan vw ℓ' βw cur) (.shrLoan vis ℓ α c'))
     (hr : Read w S cur) (hS : S ≠ []) :
     ∃ S' c, w = .shrLoan vis ℓ α c ∧ Read c S' cur ∧
-      Write c S' (.shrLoan false ℓ' βw cur) c' := by
+      Write c S' (.shrLoan vw ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | shrLoan hv hp hout hi =>
@@ -264,7 +265,7 @@ theorem Write.hwrap_shrLoan_target {vis : Bool} {ℓ : LoanId} {α : Option Life
   | _ => simp_all
 
 theorem Write.hwrap_ifThenElse_target {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.ifThenElse s b c' τ_i_0 τ))
+    (hw : Write w S (.shrLoan vw ℓ' βw cur) (.ifThenElse s b c' τ_i_0 τ))
     (hS : S ≠ []) : ∃ c, w = .ifThenElse s b c τ_i_0 τ := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
@@ -780,16 +781,16 @@ end SharedSubtype
 section EnvLevel
 
 variable {Ω : Env} {i : Nat} {P : PathElems} {root cur out : Value} {ℓ' : LoanId}
-  {βw : Option Lifetime}
+  {βw : Option Lifetime} {vw : Bool}
 
 /-- Backward transport of an environment read through the wrap. -/
 theorem Env.hwrap_origin (hl : Ω.lookup i = some root) (hcur : Read root P cur)
-    (hwrite : Write root P (.shrLoan false ℓ' βw cur) out) {ρ : Path} {w : Value}
+    (hwrite : Write root P (.shrLoan vw ℓ' βw cur) out) {ρ : Path} {w : Value}
     (hr : EnvRead (Ω.update i out) ρ w) :
-    (ρ = ⟨i, P⟩ ∧ w = .shrLoan false ℓ' βw cur) ∨
+    (ρ = ⟨i, P⟩ ∧ w = .shrLoan vw ℓ' βw cur) ∨
     ∃ π w₀, Env.NestedPath i P π ρ ∧ EnvRead Ω π w₀ ∧
       (w = w₀ ∨ ∃ S, S ≠ [] ∧ Read w₀ S cur ∧
-        Write w₀ S (.shrLoan false ℓ' βw cur) w) := by
+        Write w₀ S (.shrLoan vw ℓ' βw cur) w) := by
   cases hr with
   | @base r hlook' hread =>
       by_cases hi : ρ.pos = i
@@ -808,11 +809,11 @@ theorem Env.hwrap_origin (hl : Ω.lookup i = some root) (hcur : Read root P cur)
 
 /-- Forward transport of an environment read through the wrap. -/
 theorem Env.hwrap_forward (hl : Ω.lookup i = some root) (hcur : Read root P cur)
-    (hwrite : Write root P (.shrLoan false ℓ' βw cur) out) {π : Path} {w : Value}
+    (hwrite : Write root P (.shrLoan vw ℓ' βw cur) out) {π : Path} {w : Value}
     (hr : EnvRead Ω π w) :
     ∃ ρ w', Env.NestedPath i P π ρ ∧ EnvRead (Ω.update i out) ρ w' ∧
       (w' = w ∨ ∃ S, S ≠ [] ∧ Read w S cur ∧
-        Write w S (.shrLoan false ℓ' βw cur) w') := by
+        Write w S (.shrLoan vw ℓ' βw cur) w') := by
   cases hr with
   | @base r hlook' hread =>
       by_cases hi : π.pos = i
@@ -825,7 +826,7 @@ theorem Env.hwrap_forward (hl : Ω.lookup i = some root) (hcur : Read root P cur
         simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
 
 variable (hl : Ω.lookup i = some root) (hcur : Read root P cur)
-  (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
+  (hwrite : Write root P (.shrLoan vw ℓ' βw cur) out)
 include hl hcur hwrite
 
 /-- A childless node of the result is a node of the source. -/
@@ -872,8 +873,10 @@ theorem Env.hwrap_mutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime
 
 theorem Env.hwrap_cyclicMutBorrow_origin {ρ : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c' : Value}
+    (hvw : vw = false)
     (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c')) :
     ∃ π c, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧ c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+  subst hvw
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, hrS, hw⟩⟩
   · cases h
@@ -884,9 +887,11 @@ theorem Env.hwrap_cyclicMutBorrow_origin {ρ : Path} {ℓ : LoanId} {β : Option
 
 theorem Env.hwrap_cyclicMutBorrow_forward {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    (hvw : vw = false)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c)) :
     ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c') ∧
       c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+  subst hvw
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr', rfl, rfl⟩
   · obtain ⟨c', rfl, heq, hhid⟩ := hw.hwrap_cyclicMutBorrow_source hrS hS
@@ -917,8 +922,10 @@ theorem Env.hwrap_resLoan_forward {π : Path} {res vis : Bool} {ℓ : LoanId}
 
 theorem Env.hwrap_cyclicResLoan_origin {ρ : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c' : Value}
+    (hvw : vw = false)
     (hr : EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c')) :
     ∃ π c, EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) ∧ c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+  subst hvw
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, hrS, hw⟩⟩
   · cases h
@@ -929,9 +936,11 @@ theorem Env.hwrap_cyclicResLoan_origin {ρ : Path} {vis : Bool} {ℓ : LoanId}
 
 theorem Env.hwrap_cyclicResLoan_forward {π : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+    (hvw : vw = false)
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)) :
     ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c') ∧
       c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+  subst hvw
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr', rfl, rfl⟩
   · obtain ⟨c', rfl, heq, hhid⟩ := hw.hwrap_cyclicResLoan_source hrS hS
@@ -941,7 +950,7 @@ theorem Env.hwrap_shrLoan_forward {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {c : Value}
     (hr : EnvRead Ω π (.shrLoan vis ℓ α c)) :
     ∃ ρ c', EnvRead (Ω.update i out) ρ (.shrLoan vis ℓ α c') ∧
-      (c' = c ∨ ∃ S, Read c S cur ∧ Write c S (.shrLoan false ℓ' βw cur) c') := by
+      (c' = c ∨ ∃ S, Read c S cur ∧ Write c S (.shrLoan vw ℓ' βw cur) c') := by
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr', .inl rfl⟩
   · obtain ⟨S', c', rfl, hrc, hwc⟩ := hw.hwrap_shrLoan_source hrS hS
@@ -1046,7 +1055,7 @@ end HwCorr
 section HwWalk
 
 variable {Ω : Env} {i : Nat} {P : PathElems} {root cur out : Value} {ℓ' : LoanId}
-  {βw : Option Lifetime}
+  {βw : Option Lifetime} {vw : Bool}
 
 theorem EnvRead.hw_child {Ω₀ : Env} {π : Path} {v c : Value} {e : PathElem}
     (hr : EnvRead Ω₀ π v) (hc : v.childAt e = some c) : EnvRead Ω₀ (π ++ [e]) c :=
@@ -1054,11 +1063,11 @@ theorem EnvRead.hw_child {Ω₀ : Env} {π : Path} {v c : Value} {e : PathElem}
 
 theorem HwCorr.fwd_elim {Γ : LftCtx} {Ω₁ : Env} {π π_e ρ : Path} {v v₁ : Value}
     {Ps : Projs} {k : Capa} (hk : k ≠ .mut)
-    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁)
+    (hc : HwCorr i P cur (.shrLoan vw ℓ' βw cur) π v ρ v₁)
     (hsame : ∀ {ρ : Path}, Env.NestedPath i P π ρ → Env.NotAboveCut i P π →
       ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ ρ v Ps k w₁ ρ_e)
     (habove : ∀ {Q S : PathElems}, π = ⟨i, Q⟩ → S ≠ [] → P = Q ++ S →
-      Write v S (.shrLoan false ℓ' βw cur) v₁ → Read v S cur →
+      Write v S (.shrLoan vw ℓ' βw cur) v₁ → Read v S cur →
       ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ π v₁ Ps k w₁ ρ_e) :
     ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ ρ v₁ Ps k w₁ ρ_e := by
   cases hc with
@@ -1073,10 +1082,10 @@ theorem HwCorr.fwd_elim {Γ : LftCtx} {Ω₁ : Env} {π π_e ρ : Path} {v v₁ 
 
 theorem HwCorr.shrLoan_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : LoanId}
     {β : Option Lifetime} {vl u₁ : Value}
-    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π (.shrLoan vis ℓ β vl) ρ u₁)
+    (hc : HwCorr i P cur (.shrLoan vw ℓ' βw cur) π (.shrLoan vis ℓ β vl) ρ u₁)
     (hr : EnvRead Ω₁ ρ u₁) :
     ∃ ρ'' vl₁, EnvRead Ω₁ ρ'' (.shrLoan vis ℓ β vl₁) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.loan]) vl (ρ'' ++ [PathElem.loan]) vl₁ := by
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (π ++ [PathElem.loan]) vl (ρ'' ++ [PathElem.loan]) vl₁ := by
   cases hc with
   | same hn hna => exact ⟨ρ, vl, hr, HwCorr.same_child hn hna _⟩
   | atCut hπ hρ hv hv₁ =>
@@ -1095,11 +1104,11 @@ theorem HwCorr.shrLoan_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : Loan
 
 theorem HwCorr.cmb_fwd {Ω₁ : Env} {π ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
     {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vc u₁ : Value}
-    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π
+    (hc : HwCorr i P cur (.shrLoan vw ℓ' βw cur) π
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc) ρ u₁)
     (hr : EnvRead Ω₁ ρ u₁) :
     ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc₁) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.cycle]) vc
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (π ++ [PathElem.cycle]) vc
         (ρ'' ++ [PathElem.cycle]) vc₁ := by
   cases hc with
   | same hn hna => exact ⟨ρ, vc, hr, HwCorr.same_child hn hna _⟩
@@ -1120,11 +1129,11 @@ theorem HwCorr.cmb_fwd {Ω₁ : Env} {π ρ : Path} {ℓ : LoanId} {Α_c : BC.Lf
 theorem HwCorr.crl_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     {vc u₁ : Value}
-    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π
+    (hc : HwCorr i P cur (.shrLoan vw ℓ' βw cur) π
       (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc) ρ u₁)
     (hr : EnvRead Ω₁ ρ u₁) :
     ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc₁) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.loan]) vc
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (π ++ [PathElem.loan]) vc
         (ρ'' ++ [PathElem.loan]) vc₁ := by
   cases hc with
   | same hn hna => exact ⟨ρ, vc, hr, HwCorr.same_child hn hna _⟩
@@ -1143,11 +1152,11 @@ theorem HwCorr.crl_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : LoanId}
       | _ => contradiction
 
 variable (hl : Ω.lookup i = some root) (hcur : Read root P cur)
-  (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
+  (hwrite : Write root P (.shrLoan vw ℓ' βw cur) out)
 include hl hcur hwrite
 
 theorem Env.hwrap_corr_fwd {π : Path} {w : Value} (hr : EnvRead Ω π w) :
-    ∃ ρ w', HwCorr i P cur (.shrLoan false ℓ' βw cur) π w ρ w' ∧
+    ∃ ρ w', HwCorr i P cur (.shrLoan vw ℓ' βw cur) π w ρ w' ∧
       EnvRead (Ω.update i out) ρ w' := by
   classical
   obtain ⟨j, Q⟩ := π
@@ -1187,7 +1196,7 @@ theorem Env.hwrap_corr_fwd {π : Path} {w : Value} (hr : EnvRead Ω π w) :
         simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
 
 theorem Env.hwrap_corr_back {ρ : Path} {w' : Value} (hr : EnvRead (Ω.update i out) ρ w') :
-    ∃ π w, HwCorr i P cur (.shrLoan false ℓ' βw cur) π w ρ w' ∧ EnvRead Ω π w := by
+    ∃ π w, HwCorr i P cur (.shrLoan vw ℓ' βw cur) π w ρ w' ∧ EnvRead Ω π w := by
   obtain ⟨j, R⟩ := ρ
   cases hr with
   | @base r hlook' hread =>
@@ -1228,18 +1237,15 @@ theorem Env.hwrap_corr_back {ρ : Path} {w' : Value} (hr : EnvRead (Ω.update i 
 
 theorem Env.hwrap_shrLoan_back {ρ : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
     {vl₁ : Value} (hr : EnvRead (Ω.update i out) ρ (.shrLoan vis ℓ β vl₁))
-    (hnx : vis = true ∨ ℓ ≠ ℓ') :
+    (hnx : ℓ ≠ ℓ') :
     ∃ σ vl, EnvRead Ω σ (.shrLoan vis ℓ β vl) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.loan]) vl (ρ ++ [PathElem.loan]) vl₁ := by
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (σ ++ [PathElem.loan]) vl (ρ ++ [PathElem.loan]) vl₁ := by
   obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
   cases hc with
   | same hn hna => exact ⟨σ, vl₁, hr₀, HwCorr.same_child hn hna _⟩
   | atCut _ _ _ hv₁ =>
       injection hv₁ with h1 h2
-      rcases hnx with h | h
-      · subst h
-        cases h1
-      · exact (h h2).elim
+      exact (hnx h2).elim
   | above hπ hρ hS hP hw hr' =>
       subst hπ hρ
       cases hw with
@@ -1254,7 +1260,7 @@ theorem Env.hwrap_cmb_back {ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
     {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vc₁ : Value}
     (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc₁)) :
     ∃ σ vc, EnvRead Ω σ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.cycle]) vc (ρ ++ [PathElem.cycle]) vc₁ := by
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (σ ++ [PathElem.cycle]) vc (ρ ++ [PathElem.cycle]) vc₁ := by
   obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
   cases hc with
   | same hn hna => exact ⟨σ, vc₁, hr₀, HwCorr.same_child hn hna _⟩
@@ -1274,7 +1280,7 @@ theorem Env.hwrap_crl_back {ρ : Path} {vis : Bool} {ℓ : LoanId}
     {vc₁ : Value}
     (hr : EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc₁)) :
     ∃ σ vc, EnvRead Ω σ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc) ∧
-      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.loan]) vc (ρ ++ [PathElem.loan]) vc₁ := by
+      HwCorr i P cur (.shrLoan vw ℓ' βw cur) (σ ++ [PathElem.loan]) vc (ρ ++ [PathElem.loan]) vc₁ := by
   obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
   cases hc with
   | same hn hna => exact ⟨σ, vc₁, hr₀, HwCorr.same_child hn hna _⟩
@@ -1293,7 +1299,7 @@ theorem Env.hwrap_crl_back {ρ : Path} {vis : Bool} {ℓ : LoanId}
     the inserted hidden loan with `enterSharedLoan`. -/
 theorem PlaceEval.hwrap_fwd {Γ : LftCtx} {π π_e : Path} {v w : Value} {Ps : Projs}
     {k : Capa} (h : PlaceEval Γ Ω π v Ps k w π_e) :
-    k ≠ .mut → ∀ {ρ : Path} {v₁ : Value}, HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁ →
+    k ≠ .mut → ∀ {ρ : Path} {v₁ : Value}, HwCorr i P cur (.shrLoan vw ℓ' βw cur) π v ρ v₁ →
       ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧
         PlaceEval Γ (Ω.update i out) ρ v₁ Ps k w₁ ρ_e := by
   induction h with
@@ -1561,7 +1567,7 @@ theorem PlaceEval.hwrap_back {Γ : LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} 
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) → ℓ ≠ ℓ')
     (h : PlaceEval Γ (Ω.update i out) ρ v₁ Ps k w₁ ρ_e) :
-    ∀ {π : Path} {v : Value}, HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁ → EnvRead Ω π v →
+    ∀ {π : Path} {v : Value}, HwCorr i P cur (.shrLoan vw ℓ' βw cur) π v ρ v₁ → EnvRead Ω π v →
       ∃ w π_e, (Env.NestedPath i P π_e ρ_e ∨ (π_e = ⟨i, P⟩ ∧ ρ_e = ⟨i, P⟩)) ∧
         PlaceEval Γ Ω π v Ps k w π_e := by
   induction h with
@@ -1580,7 +1586,7 @@ theorem PlaceEval.hwrap_back {Γ : LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} 
       cases hc with
       | same _ _ =>
           obtain ⟨σ, vl, hrl0, hcc⟩ :=
-            Env.hwrap_shrLoan_back hl hcur hwrite hrl (.inr (hfreshB hrd))
+            Env.hwrap_shrLoan_back hl hcur hwrite hrl (hfreshB hrd)
           obtain ⟨w, π_e, hne, hp⟩ := ih hcc (EnvRead.hw_child hrl0 rfl)
           exact ⟨w, π_e, hne, .derefShrBorrow rfl hrl0 hk' hp⟩
       | atCut _ _ _ h => cases h
@@ -1974,10 +1980,10 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
-    obtain ⟨ρ, c', hb', heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite hb
+    obtain ⟨ρ, c', hb', heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite rfl hb
     exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty.hwrap_congr heq hhid⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
-    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite hr
+    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite rfl hr
     obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCml hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
       (fun e => by cases e with | _ => rfl)
@@ -1996,7 +2002,7 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     obtain ⟨ρ, c', hl''⟩ := Env.hwrap_resLoan_forward hl hcur hwrite hl'
     exact ⟨ρ, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, c', hl'', h₁, h₂⟩
   · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
-    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite hr
+    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite rfl hr
     obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrb hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
@@ -2005,7 +2011,7 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀
-    obtain ⟨ρ, c', hl'', heq, hhid⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite hl'
+    obtain ⟨ρ, c', hl'', heq, hhid⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite rfl hl'
     exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', hty.hwrap_congr heq hhid, hsub⟩
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →

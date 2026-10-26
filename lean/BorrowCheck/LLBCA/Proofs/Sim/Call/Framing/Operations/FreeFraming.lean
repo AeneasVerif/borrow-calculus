@@ -124,14 +124,24 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
-      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, ?_, ?_⟩,
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, ?_, ?_, ?_⟩,
     ?_, hout, hv⟩
-  · -- TODO(exadt-w3): `hidden_wf` preservation by Eval-Free: the ADT values and hidden lists
-    -- of the output are those of `hinv₀.hiddenWf` (the box payload is pushed as an anonymous
-    -- binding, the freed place holds a bottom).
-    exact sorry
-  · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by Eval-Free: the justifying
-    -- shared loans are kept (moved with the box payload).
+  · have hh : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hinv₀.hiddenWf
+    simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
+      HiddenWf.moveOut (Q := [.deref]) (place_envRead hpl) (.derefBox rfl rfl (.base rfl rfl))
+        hwl hh
+  · have hh : HiddenConstraintsValid Γ Ω := by
+      simpa [Env.consAnonList] using hinv₀.hiddenConstraintsValid
+    cases place_envRead hpl with
+    | base hlr _ =>
+        simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
+          HiddenConstraintsValid.moveOut (Q := [.deref]) hlr (hmut _ hlr)
+            (.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ h => Read.box_shrLoan_prefix h)
+            hwl hh
+  · -- TODO(exadt-w3): `cyclic_sets_covered` preservation by Eval-Free: the box payload `v`
+    -- moves from the freed place to a pushed anonymous binding (a `⊥` is written at the place);
+    -- its pairs and the walks inside it relocate, and a walk entering it from above must be
+    -- restarted at the new root (as for Op-Move).
     exact sorry
   · simpa using hΩ₁
 

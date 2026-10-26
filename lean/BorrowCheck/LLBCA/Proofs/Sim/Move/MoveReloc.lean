@@ -161,26 +161,38 @@ theorem Env.OuterFramesFrozen.envWrite {Γ : LftCtx} {Ω Ω' : Env}
             (hnew (Value.AllValidLifetimes.read (Γ := LftCtx.ofBC Γ.frozenOrHidden) hfrozenRoot
               hreadValue.eraseHidden.eraseCyclicSets))
 
-/-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
-    shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
-    some index works, it preserves the ambient one. The mutable-borrow step
-    resets the index to `∅`, which is below every index. -/
-theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {v r : Value} {P : PathElems}
+private theorem alpha_retarget_trans {Γ : BC.LftCtx} {Α₀ Α₁ Α₂ : BC.LftSet}
+    (h₀ : ∀ β ∈ Α₀, BC.LftDead Γ β ∨ ∃ γ ∈ Α₁, BC.LftLe Γ β γ)
+    (h₁ : ∀ β ∈ Α₁, BC.LftDead Γ β ∨ ∃ γ ∈ Α₂, BC.LftLe Γ β γ) :
+    ∀ β ∈ Α₀, BC.LftDead Γ β ∨ ∃ γ ∈ Α₂, BC.LftLe Γ β γ := by
+  intro β hβ
+  rcases h₀ β hβ with hdead | ⟨γ, hγ, hle⟩
+  · exact Or.inl hdead
+  · rcases h₁ γ hγ with hdeadγ | ⟨δ, hδ, hle'⟩
+    · exact Or.inl (hdeadγ.leDead hle)
+    · exact Or.inr ⟨δ, hδ, hle.trans hle'⟩
+
+private theorem Value.WellFormed.mutRead_retarget {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {v r : Value} {P : PathElems}
     (hwf : v.WellFormed D Δ Γ Α) (hread : MutRead v P r) :
-    r.WellFormed D Δ Γ Α := by
+    ∃ Α_r, r.WellFormed D Δ Γ Α_r ∧
+      ∀ β ∈ Α_r, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ := by
   induction hread generalizing Α with
-  | base _ hv => subst hv; exact hwf
+  | base _ hv =>
+      subst hv
+      exact ⟨Α, hwf, fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩⟩
   | derefBox hv _ _ ih =>
       subst hv
       exact ih hwf
   | derefMutBorrow hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed] at hwf
-      exact (ih hwf.2.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
+      obtain ⟨Α_r, hw, hret⟩ := ih hwf.2.2.2.1
+      exact ⟨Α_r, hw, alpha_retarget_trans hret BC.LftSet.filterLe_retarget_self⟩
   | resLoan hv _ _ ih =>
       subst hv
-      exact (ih hwf.2.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
+      obtain ⟨Α_r, hw, hret⟩ := ih hwf.2.2.2.1
+      exact ⟨Α_r, hw, alpha_retarget_trans hret BC.LftSet.filterLe_retarget_self⟩
   | fakeMutLoan hv _ _ ih =>
       subst hv
       exact ih hwf
@@ -197,6 +209,19 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       simp only [Value.WellFormed] at hwf
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       exact ih (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
+
+/-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
+    shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
+    some index works, it preserves the ambient one, provided no lifetime of the ambient
+    index is hidden in the value read (vacuous at the index `∅`). -/
+theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {v r : Value} {P : PathElems}
+    (hwf : v.WellFormed D Δ Γ Α) (hread : MutRead v P r)
+    (hnf : ∀ γ ∈ Α, ∀ a, γ = some a → a ∉ r.hiddenOf := by
+      intro γ hγ; exact absurd hγ (Finset.notMem_empty γ)) :
+    r.WellFormed D Δ Γ Α := by
+  obtain ⟨Α_r, hw, hret⟩ := hwf.mutRead_retarget hread
+  exact hw.change_alpha hret hnf
 
 theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v : Value}

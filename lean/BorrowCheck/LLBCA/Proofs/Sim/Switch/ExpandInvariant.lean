@@ -1692,7 +1692,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD := hwal.declsWf
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp
@@ -1727,6 +1727,12 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · -- TODO(exadt-w3): `hidden_constraints_valid(Γ, Ω)` is preserved by simplification:
     -- the witnessing shared loans, reads and ADT values survive `expandFn`
     -- (`EnvRead.expandFn`, `Read.expandFn`).
+    sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω.expandFn s c)`: the cyclic pairs of the
+    -- simplified environment are those of `Ω` (`EnvRead.of_expand`), with the same `Α_c`;
+    -- an anchor walk of `Ω` (`OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l`) maps to one
+    -- of `Ω.expandFn s c` along `Env.trPath s Ω` (the selected conditionals are skipped, the
+    -- accumulated set is unchanged), ending at the translated partner's place.
     sorry
 
 end BorrowCheck.LLBCA

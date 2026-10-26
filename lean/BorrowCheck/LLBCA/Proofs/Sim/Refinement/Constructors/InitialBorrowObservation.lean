@@ -72,12 +72,10 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       cases ht
   | resBorrow he ha hb hmem hf hs =>
       subst v
-      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv
-        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)).elim
+      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv).elim
   | resBorrowExists he hρ ha hb hmem hc hs =>
       subst v
-      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv
-        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)).elim
+      exact (hold.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv).elim
   | resBorrowRight he hs =>
       obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
       exact hs

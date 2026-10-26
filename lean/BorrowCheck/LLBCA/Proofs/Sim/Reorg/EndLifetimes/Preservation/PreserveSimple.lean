@@ -315,7 +315,14 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hinv.wellFormed hwf' hwrite,
     hstep.cyclicResPairsUnderVar hinv.cyclicResPairsUnderVar hinv.wellFormed hwf',
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
-      hinv.borrowDepAcyclic⟩,
+      hinv.borrowDepAcyclic,
+    (by
+      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+      -- a simple single-write ending step:
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+      -- pairs (`Env.TransportHiddenFree`).
+      exact sorry)⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
@@ -760,12 +767,11 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         cases vis with
         | false => simpa using hpayload
         | true =>
-            refine hpayload.change_alpha ?_
+            refine hpayload.change_alpha_core (.of_kept ?_)
             intro β hβ
             rcases Finset.mem_insert.mp hβ with rfl | hβ
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
-            · exact Or.inr ⟨β, Finset.mem_insert_of_mem hβ,
-                BC.LftLe.refl rfl⟩
+            · exact Or.inr (Finset.mem_insert_of_mem hβ)
       have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α inside
               (.shrLoan vis ℓ α inner) →
@@ -791,8 +797,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Subtype D Δ (.ext (Γ.killSet Alpha)) Α Ω.loanSet
               (.shrLoan vis ℓ α inner) (.shrLoan vis ℓ none inner) :=
         fun _ =>
-          .shrLoan rfl rfl (.deadLe hdead)
-            (fun _ => Or.inl BC.LftDead.empty) (.refl rfl)
+          .shrLoan rfl rfl (.deadLe hdead) (fun _ => Or.inr (fun _ h => nomatch h))
+            (fun _ => Or.inr (Or.inl BC.LftDead.empty)) (.refl rfl)
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (Value.shrLoan vis ℓ none inner).toBC

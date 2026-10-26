@@ -890,7 +890,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrLoan hr hd hw =>
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := .ext Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.shrLoan rfl rfl (.deadLe hd) (fun _ => Or.inl .empty) (.refl rfl))
+        (.shrLoan rfl rfl (.deadLe hd) (fun _ => Or.inr (fun _ h => nomatch h))
+          (fun _ => Or.inr (Or.inl .empty)) (.refl rfl))
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨wi, rfl, hv⟩ := hv

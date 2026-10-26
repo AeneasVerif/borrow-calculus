@@ -151,7 +151,10 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       sorry), hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    hwfBorrow.2.2.2.1.change_alpha (hinv.cyclicMutBorrow_set_alphaAt hborrow hloan)
+    hwfBorrow.2.2.2.1.change_alpha_core
+      ((hinv.hiddenInv.cyclicCover.1 hborrow hloan).retargetHidden
+        ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenOf_subset.trans
+          hinv.hiddenInv.hiddenSub))
   have hvalueValid :=
     (hinv.allValid.read hborrow).2.2.2.2.2.2
   have hroot :=
@@ -195,6 +198,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         · exact hloanFrozen.2.2.1
         · exact hloanFrozen.2.2.2 t ht)
       hseq
+      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     v_f, hsequence, by simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
@@ -249,9 +253,11 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
-  have hwCurrent := hwLoan.2.2.2.1.change_alpha
+  have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-    (hinv.cyclicResLoan_set_replay hloan hborrow)
+    ((hinv.hiddenInv.cyclicCover.2 hloan hborrow).retargetHidden
+      ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset.trans
+        hinv.hiddenInv.hiddenSub))
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
@@ -285,6 +291,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       · exact hfb.2.2.2.2.2.1
       · exact hfb.2.2.2.2.2.2 t ht)
     hseq
+      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
 
@@ -319,7 +326,10 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   obtain ⟨_, hwBorrow⟩ := hinv.wellFormed.wellFormed_read hborrow
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    hwBorrow.2.2.2.1.change_alpha (hinv.cyclicMutBorrow_set_alphaAt hborrow hloan)
+    hwBorrow.2.2.2.1.change_alpha_core
+      ((hinv.hiddenInv.cyclicCover.1 hborrow hloan).retargetHidden
+        ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenOf_subset.trans
+          hinv.hiddenInv.hiddenSub))
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) := ⟨(by
       -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
@@ -352,6 +362,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfLoan.2.2.1
       · exact hfLoan.2.2.2 τ hτ)
     hseq
+      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
@@ -382,9 +393,11 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
-  have hwCurrent := hwLoan.2.2.2.1.change_alpha
+  have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-    (hinv.cyclicResLoan_set_replay hloan hborrow)
+    ((hinv.hiddenInv.cyclicCover.2 hloan hborrow).retargetHidden
+      ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset.trans
+        hinv.hiddenInv.hiddenSub))
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
@@ -418,6 +431,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfBorrow.2.2.2.2.2.1
       · exact hfBorrow.2.2.2.2.2.2 τ hτ)
     hseq
+      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
 

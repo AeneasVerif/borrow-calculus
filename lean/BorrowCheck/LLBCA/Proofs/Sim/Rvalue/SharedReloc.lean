@@ -864,11 +864,8 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           injection hPi' with _ hrest
           subst hrest
           rename_i current visL k β headEq
-          /- §2.4: the loan on the write path may be *hidden*. Its own
-             `Value.WellFormed` clause is exactly `Subtype-SharedLoan`'s
-             target-side side condition at the ambient index, so rebuilding the
-             loan is possible either way. -/
-          have hcond := hwfRoot.1
+          /- §2.4: the loan on the write path may be *hidden*; it is rebuilt
+             unchanged, which `Subtype-SharedLoan` accepts either way. -/
           have hinnerWf := hwfRoot.2
           have hk : k ∈ Λ := by
             exact hvalid (by
@@ -885,12 +882,9 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (by simpa using hnoVar) (hpath.tail rfl)
               (hsupport.tail rfl)
               hinnerWf rfl
-          refine Subtype.shrLoan rfl rfl (BC.LftLe.refl rfl) ?_
+          exact Subtype.shrLoan rfl rfl (BC.LftLe.refl rfl) (fun _ => Or.inl rfl)
+            (fun hhidden => Or.inl ⟨hhidden, rfl⟩)
             (by simpa [Finset.insert_eq_of_mem hk] using hinnerSub)
-          intro hhidden
-          rcases hcond hhidden with ⟨hbad, -⟩ | ⟨γ, hγ, hle, -⟩
-          · exact absurd hbad (by simp)
-          · exact Or.inr ⟨γ, hγ, hle⟩
       | _ => simp_all
   | @fieldTuple _ _ _ component target vs index _ _
       hroot hlookup hPi hout hwriteInner ih =>

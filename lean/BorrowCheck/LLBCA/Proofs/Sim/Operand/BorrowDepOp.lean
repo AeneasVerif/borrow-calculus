@@ -104,7 +104,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
-  | shrBorrow hv hout _ _ =>
+  | shrBorrow hv hout _ _ _ =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread

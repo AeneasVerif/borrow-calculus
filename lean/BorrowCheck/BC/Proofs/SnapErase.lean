@@ -2801,6 +2801,102 @@ theorem SnapErasure.allValidLifetimes {D : DeclCtx} (hD : D.WellFormed) {Γ : Lf
       rw [Value.AllValidLifetimes_ifThenElse] at hv ⊢
       exact ⟨ih₀ Γ' hv.1, ih₁ Γ' hv.2⟩
 
+/-- An erasure mentions no free lifetime the erased value does not (the lifetimes of an
+    unfolded ADT come from its lifetime and type arguments). -/
+theorem SnapErasure.lifetimes_subset {D : DeclCtx} {Γ : LftCtx}
+    {F : LftSet} {x x' : Value} (h : SnapErasure D Γ F x x') :
+    x'.lifetimes ⊆ x.lifetimes := by
+  induction h with
+  | refl => exact subset_rfl
+  | tuple hlen _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+        false_or] at ha ⊢
+      obtain ⟨y, hy, hay⟩ := ha
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hy
+      exact ⟨_, List.getElem_mem (hlen ▸ hi), ih i (hlen ▸ hi) hay⟩
+  | mutBorrow _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with ha | ha
+      · exact Or.inl ha
+      · exact Or.inr (ih ha)
+  | mutLoan _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with ha | ha
+      · exact Or.inl ha
+      · exact Or.inr (ih ha)
+  | shrLoanKeep _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with ha | ha
+      · exact Or.inl ha
+      · exact Or.inr (ih ha)
+  | shrLoanDrop _ _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union]
+      exact Or.inr (ih ha)
+  | resBorrow _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with ((ha | ha) | ha) | ha
+      · exact Or.inl (Or.inl (Or.inl ha))
+      · exact Or.inl (Or.inl (Or.inr (ih ha)))
+      · exact Or.inl (Or.inr ha)
+      · exact Or.inr ha
+  | resLoan _ _ ihc ihf =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with (((ha | ha) | ha) | ha) | ha
+      · exact Or.inl (Or.inl (Or.inl (Or.inl ha)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr ha)))
+      · exact Or.inl (Or.inl (Or.inr (ihc ha)))
+      · exact Or.inl (Or.inr ha)
+      · exact Or.inr (ihf ha)
+  | box _ ih =>
+      intro a ha
+      simp only [Value.lifetimes] at ha ⊢
+      exact ih ha
+  | @unfold F T T_d αs τs υs _ _ _ _ hlen _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+        false_or] at ha
+      obtain ⟨y, hy, hay⟩ := ha
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
+      have hfield := ih k (by omega) hay
+      simp only [TypeDecl.fieldTypes, List.getElem_map] at hfield
+      rcases Value.mem_substDecl_lifetimes _ hfield with hα | ⟨v, hv, hav⟩
+      · simp only [List.append_nil, List.mem_map, List.mem_mapIdx] at hα
+        obtain ⟨o, ⟨i, hi, rfl⟩, ho⟩ := hα
+        have hsome : αs[i]? = some (some a) := by
+          cases hαi : αs[i]? with
+          | none => simp [hαi, LftVar.ofOpt] at ho
+          | some o' =>
+              cases o' with
+              | none => simp [hαi, LftVar.ofOpt] at ho
+              | some b => simp [hαi, LftVar.ofOpt] at ho; rw [ho]
+        simp only [Value.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
+          List.mem_map]
+        refine Or.inl ⟨_, ⟨some a, List.mem_of_getElem? hsome, rfl⟩, ?_⟩
+        simp [LftVar.ofOpt, LftVar.toFree?]
+      · simp only [Value.lifetimes, Finset.mem_union, Values.mem_foldl_lifetimes_iff,
+          Finset.notMem_empty, false_or]
+        exact Or.inr ⟨v, hv, hav⟩
+  | cons hlen _ ih =>
+      intro a ha
+      simp only [Value.lifetimes, Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+        false_or] at ha ⊢
+      obtain ⟨y, hy, hay⟩ := ha
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hy
+      exact ⟨_, List.getElem_mem (hlen ▸ hi), ih i (hlen ▸ hi) hay⟩
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha ⊢
+      rcases ha with ha | ha
+      · exact Or.inl (ih₀ ha)
+      · exact Or.inr (ih₁ ha)
+
 /-! ### The common form of L and GL, and its two readings -/
 
 /-- **Guided erasure.** A subtyping at `A` factors, for any split of `A` between an
@@ -2837,9 +2933,10 @@ theorem Subtype.guidedErase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : Lft
     {τ σ : Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
     (h : Subtype D Δ Γ F τ σ) :
     ∃ e, Subtype D Δ Γ F τ e ∧ Subtype D Δ Γ ∅ e σ ∧
-      ∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ' := by
+      (∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ') ∧
+      e.lifetimes ⊆ τ.lifetimes := by
   obtain ⟨e, he, hs⟩ := h.guidedErasure_self hD hw
-  exact ⟨e, he.sound hD hw, hs, he.allValidLifetimes hD⟩
+  exact ⟨e, he.sound hD hw, hs, he.allValidLifetimes hD, he.lifetimes_subset⟩
 
 /-- **Erasure oracle.** One function erasing, at any index, any source towards any
     target: its result is always an erasure of the source, and lies below the

@@ -1510,7 +1510,14 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       subst sourceBorrow
       exact hinv.cyclicResPairsUnderVar hloan hborrow),
     (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
-      (Ξ := Γ.killSet Alpha) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic⟩
+      (Ξ := Γ.killSet Alpha) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic,
+    (by
+      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+      -- ending the hard shared borrows (`Env.endHardShrBorrows`):
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+      -- pairs (`Env.TransportHiddenFree`).
+      exact sorry)⟩
 end BorrowCheck.LLBCA
 
 end

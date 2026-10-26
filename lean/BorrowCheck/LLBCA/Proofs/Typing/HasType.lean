@@ -111,7 +111,7 @@ theorem pinned_wellFormedL_iff (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ₀ : B
 theorem HasType.mono_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {v : Value}
     {τ : BC.Value} (h : HasType D Δ Γ Α v τ) (hsub : Α ⊆ Α') : HasType D Δ Γ Α' v τ := by
   obtain ⟨X, hX, h⟩ := h
-  exact ⟨X, hX, BC.ExtSubtype.retarget_alpha h (fun β hβ => Or.inr ⟨β, hsub hβ, BC.LftLe.refl rfl⟩)⟩
+  exact ⟨X, hX, BC.ExtSubtype.retarget_alpha h (fun _ hβ => Or.inr (Or.inl (hsub hβ)))⟩
 
 /-- The reflexive pinned view (with no bound lifetime). -/
 theorem pinned_refl {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {S : Finset Lifetime}
@@ -125,7 +125,7 @@ theorem HasType.copyableD {Δ : TyVarCtx} {Δ' : BC.TyVarCtx} {Γ : BC.LftCtx} {
     (∀ α : Option Lifetime, BC.LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → v.toBC.CopyableD Γ Δ' := by
   obtain ⟨X, -, h⟩ := h
-  exact h.copyableD
+  exact h.copyableD (fun _ => nofun)
 
 /-- The target of a pinned view of a well-formed type is well formed. -/
 theorem pinned_wf_fwd {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx}

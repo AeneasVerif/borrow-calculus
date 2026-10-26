@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ReservedBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.EnlargeWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrapWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowGraphCut
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
@@ -158,8 +159,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {q : Option (SymbolId × Bool)} {lv : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_⟩
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := h
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_, ?_⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit q lv]) hclosed
@@ -168,6 +169,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · simpa [Env.consAnonList] using HiddenConstraintsValid.of_consAnon (v := .lit q lv)
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
       (by simpa [Env.consAnonList] using hhcv)
+  · simpa [Env.consAnonList] using CyclicSetsCovered.of_consAnon (v := .lit q lv)
+      Read.lit_not_cyclic (by simpa [Env.consAnonList] using hcsc)
 
 private theorem simInvariant_cons_opaque_lit {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (lv : BC.Literal.Val) (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -411,24 +414,27 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
       v.toBCWithSymbols ν = .box τ := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
     operand_sim_of_namespace hinj ho hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -, -, -⟩ := hinv'
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -, hhwf', hhcv', hcsc'⟩ := hinv'
   have hwfResult := wf_consAnon_box hwf
+  have hcscBox : CyclicSetsCovered Γ (Env.consAnonList [.box v] Ω') := by
+    have h : CyclicSetsCovered Γ (Env.consAnon v Ω') := by
+      simpa [Env.consAnonList] using hcsc'
+    simpa [Env.consAnonList] using h.consAnon_box
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwfResult, hanon, hfrozen⟩, ?_,
       EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
-        hwfResult.toWellFormed, ?_, ?_⟩,
+        hwfResult.toWellFormed, ?_, ?_, hcscBox⟩,
     hΩ, (by simpa only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] using
       congrArg BC.Value.box hto)⟩
   · exact Env.ClosedCycles.consAnon (w := Value.box v)
       hclosed'.tail_consAnonList
       (Value.ClosedCycles.box hclosed'.head_consAnon)
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-New: the operand's result `v` (with
-    -- `hidden_wf` for `[v] ++ Ω'`) is boxed; the ADT values of `box v` are those of `v`
-    -- read one `deref` deeper, with the same hidden lists, and `box v` is anonymous.
-    exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-New: every justifying shared
-    -- loan read in `v` is read in `box v` one `deref` deeper, with the same projections below.
-    exact sorry
+  · have h : HiddenWf D Γ (Env.consAnon v Ω') := by
+      simpa [Env.consAnonList] using hhwf'
+    simpa [Env.consAnonList] using h.consAnon_box
+  · have h : HiddenConstraintsValid Γ (Env.consAnon v Ω') := by
+      simpa [Env.consAnonList] using hhcv'
+    simpa [Env.consAnonList] using h.consAnon_box
 
 theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
@@ -576,9 +582,11 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hcompat : BC.Compat D τ_p τ_c)
     (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden) (hpbc : BC.Value.AllValidLifetimes Γ.toBC τ_p)
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan (some α) τ_p) Ω_r') :
     RvSim D Δ Γ Ω (.mutBorrow p)
       (.mutBorrow (some β) τ_p τ_c) Ω_r' := by
+  have hhwfΩ := hinv.hiddenWf
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
@@ -620,7 +628,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         (BC.PathElems.bot_not_mem_toLLBCA Pi)
   refine ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
     hfrozen.write_place hpl hclosed hwrite⟩, ?_,
-    hacyc.borrow_mutable hpl.read_at_output hfresh hwrite hwfResult.toWellFormed, ?_, ?_⟩
+    hacyc.borrow_mutable hpl.read_at_output hfresh hwrite hwfResult.toWellFormed, ?_, ?_, ?_⟩
   · have hmove :
           Env.ClosedCycles (Env.consAnon v_c Ω') :=
         Env.ClosedCycles.movePlace hclosed hpl hwrite
@@ -628,13 +636,44 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     exact Env.ClosedCycles.consAnon (w := target)
       hmove.tail_consAnon
       (Value.ClosedCycles.mutBorrow hmove.head_consAnon)
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-MutableBorrow: the borrowed value `v_c`
-    -- moves from its place (now a mutable loan, no ADT) into the fresh anonymous borrow,
-    -- keeping its ADT values and hidden lists, at new pairwise distinct paths.
-    exact sorry
+  · have hhwf₀ : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hhwfΩ
+    have hph : ∀ a ∈ τ_p.lifetimes, a ∉ Γ.hidden := fun a ha =>
+      LftCtx.not_hidden_of_toBC_live (BC.Value.lifetimes_allLive hpbc a ha)
+    have hloanLeaf : ∀ e, (Value.mutLoan true ℓ α α τ_p []).childAt e = none := by
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+    have h₁ : HiddenWf D Γ (Env.consAnon v_c Ω') := by
+      refine HiddenWf.swap (Q := []) hpl.read_at_output (.base rfl rfl) hwrite ?_
+        (hhwf₀.consAnon (fun _ _ _ _ _ _ _ _ hr => by cases Read.leaf_eq hloanLeaf hr)
+          (by simp [Value.hiddenOf]))
+      apply Finset.eq_empty_of_forall_notMem
+      intro a ha
+      obtain ⟨ha, hah⟩ := Finset.mem_inter.mp ha
+      simp [Value.toBC, BC.Value.lifetimes] at ha
+      rcases ha with rfl | ha
+      · exact hαh hah
+      · exact hph a ha hah
+    have hch : ∀ e' c, target.childAt e' = some c → e' = .deref ∧ c = v_c := by
+      intro e' c hc
+      cases e' with
+      | deref =>
+          simp only [target, Value.childAt, Option.some.injEq] at hc
+          exact ⟨rfl, hc.symm⟩
+      | var | loan | cycle | bot | field | ifThenElse => simp [target, Value.childAt] at hc
+    simpa [Env.consAnonList] using
+      HiddenWf.wrapHead (e := .deref)
+        (fun S r hr hadt => Read.adt_of_oneChild (by intros; simp [target]) hch hr hadt)
+        (by simp [target, Value.hiddenOf]) h₁
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-MutableBorrow: the
     -- justifying shared loans inside `v_c` are read through the new borrow (with the extra
     -- `deref`, whose initial lifetime `α` must be `≥` the constraint's shorter lifetime).
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Rv-MutableBorrow: `v_c` moves from
+    -- its place (now a mutable loan) into the pushed borrow, one `deref` deeper; its pairs move
+    -- with it, an anchor walk inside `v_c` relocates, and one entering `v_c` from above must be
+    -- restarted at the borrow, crossing `filter_{Γ,α}` (the members it collected above the
+    -- place that are not below `α` must be shown dead or not needed by the cover).
     exact sorry
 
 theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -644,8 +683,11 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
     (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
     (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
+    (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden) (hpbc : τ_p.AllValidLifetimes Γ.toBC)
+    (hfbc : τ_f.AllValidLifetimes Γ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
     RvSim D Δ Γ Ω (.resBorrow p) (.resBorrow (some α) τ_p (some β) τ_f) Ω_r' := by
+  have hhwfΩ := hinv.hiddenWf
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwfHeld
@@ -697,14 +739,56 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
       hfrozen.write_place hpl hclosed hwrite⟩,
       hclosed'.consAnon Value.ClosedCycles.resBorrow,
-      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_⟩,
+      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩,
     ?_, ?_⟩
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-ReservedBorrow: the current value is
-    -- wrapped in a reserved loan at its place (same ADT values, paths one `loan` deeper) and
-    -- the pushed reserved borrow contains no ADT value.
-    exact sorry
+  · have hhwf₀ : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hhwfΩ
+    have hph : ∀ a ∈ τ_p.lifetimes, a ∉ Γ.hidden := fun a ha =>
+      LftCtx.not_hidden_of_toBC_live (BC.Value.lifetimes_allLive hpbc a ha)
+    have hfh : ∀ a ∈ τ_f.lifetimes, a ∉ Γ.hidden := fun a ha =>
+      LftCtx.not_hidden_of_toBC_live (BC.Value.lifetimes_allLive hfbc a ha)
+    have htLeaf : ∀ e, target.childAt e = none := by
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+    have hch : ∀ e' c, loan.childAt e' = some c → e' = .loan ∧ c = current := by
+      intro e' c hc
+      cases e' with
+      | loan =>
+          simp only [loan, Value.childAt, Option.some.injEq] at hc
+          exact ⟨rfl, hc.symm⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [loan, Value.childAt] at hc
+    have hwl : loan.toBC.lifetimes ⊆
+        current.toBC.lifetimes ∪ ({α, β} ∪ τ_p.lifetimes ∪ τ_f.lifetimes) := by
+      intro a ha
+      simp [loan, Value.toBC, BC.Value.lifetimes, latestFuture] at ha ⊢
+      rcases ha with h | h | h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
+    have h₁ : HiddenWf D Γ Ω' :=
+      HiddenWf.wrapAt (e := .loan) hpl.read_at_output hwrite
+        (fun S r hr hadt => Read.adt_of_oneChild (by intros; simp [loan]) hch hr hadt)
+        (by simp [loan, Value.hiddenOf]) hwl
+        (fun _ _ _ a ha => by
+          simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton] at ha
+          rcases ha with ((rfl | rfl) | ha) | ha
+          · exact hαh
+          · exact hβh
+          · exact hph a ha
+          · exact hfh a ha) hhwf₀
+    simpa [Env.consAnonList] using
+      h₁.consAnon (fun _ _ _ _ _ _ _ _ hr => absurd (Read.leaf_eq htLeaf hr) (by simp [target]))
+        (by simp [target, Value.hiddenOf])
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-ReservedBorrow: a justifying
     -- read through the new reserved loan needs the constraint's shorter lifetime below `α`.
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Rv-ReservedBorrow: the current value
+    -- is wrapped in a reserved loan at its place (paths one `loan` deeper) and the pushed
+    -- reserved borrow holds no cyclic value; an anchor walk crossing the new loan passes
+    -- `filter_{Γ,α}` (Path-OuterLoans enters a reserved loan through the filter), so the members
+    -- it collected above the place that are not below `α` must be shown dead or not needed.
     exact sorry
   · exact envWrite_toBC hpl hacc hwrite hwr
       (by simp only [loan, Value.toBC, latestFuture, hto]; rfl) hclosed hmut hup
@@ -716,12 +800,15 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ_a π)
-    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β)) (hαh : α ∉ Γ.hidden)
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
     (hal_c : BC.Value.AllValidLifetimes Γ τ_c)
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan (some α) τ_a) Ω_r')
     (hD : D.WellFormed) :
     RvSim D Δ Γ Ω (.shrBorrow p) (.shrBorrow (some β) τ_c) Ω_r' := by
+  have hhwfΩ := hinv.hiddenWf
+  have hhcvΩ := hinv.hiddenConstraintsValid
+  have hcscΩ := hinv.cyclicSetsCovered
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
@@ -803,7 +890,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     simpa [Env.consAnonList, target] using hwfResult,
     hanon.write_place_shared hclosed hpl hwrite,
     Env.OuterFramesFrozen.write_place_shared hfrozen hclosed hpl hwrite⟩, ?_,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_⟩
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
   · have hreadPl : EnvRead Ω ⟨i_l, Pi_l⟩ v_a :=
       place_noShrDeref_envRead hclosed hpl
     have hccA : Value.ClosedCycles v_a :=
@@ -815,13 +902,41 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         (hpl.noShrDeref_cycleFreePath hclosed)
     exact Env.ClosedCycles.consAnon (w := target) hclosed'
       Value.ClosedCycles.shrBorrow
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-SharedBorrow-Fresh: `v_a` is wrapped in
-    -- the fresh shared loan at its place (same ADT values and hidden lists, paths one `loan`
-    -- deeper) and the pushed shared borrow contains no ADT value.
-    exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-SharedBorrow-Fresh: the
-    -- justifying reads are re-rooted through the new shared loan (`P` gains a `loan` step).
-    exact sorry
+  · have hhwf₀ : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hhwfΩ
+    obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
+      cases place_noShrDeref_envRead hclosed hpl with
+      | base hl hr => exact ⟨_, hl, hr⟩
+    cases hwrite with
+    | base hlk' hW hΩeq =>
+        obtain rfl := Option.some.inj (hlk.symm.trans hlk')
+        subst hΩeq
+        simpa [Env.consAnonList] using
+          HiddenWf.consAnon (v := target)
+            (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
+            (by simp [target, Value.hiddenOf])
+            (HiddenWf.hwrap hlk hcur hW (.inr (fun a ha => by cases ha; exact hαh)) hhwf₀)
+  · have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
+    obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
+      cases place_noShrDeref_envRead hclosed hpl with
+      | base hl hr => exact ⟨_, hl, hr⟩
+    cases hwrite with
+    | base hlk' hW hΩeq =>
+        obtain rfl := Option.some.inj (hlk.symm.trans hlk')
+        subst hΩeq
+        simpa [Env.consAnonList] using
+          HiddenConstraintsValid.consAnon target (HiddenConstraintsValid.hwrap hlk hcur hW hhcv₀)
+  · have hcsc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hcscΩ
+    obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
+      cases place_noShrDeref_envRead hclosed hpl with
+      | base hl hr => exact ⟨_, hl, hr⟩
+    cases hwrite with
+    | base hlk' hW hΩeq =>
+        obtain rfl := Option.some.inj (hlk.symm.trans hlk')
+        subst hΩeq
+        simpa [Env.consAnonList] using
+          CyclicSetsCovered.consAnon (v := target)
+            (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
+            (CyclicSetsCovered.hwrap hlk hcur hW hcsc₀)
 
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -884,7 +999,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       (hiddenWrapSite_enterLoan_read hwf hβ hloan hγβ)
   have hwf₁ := hinv₁.wellFormedAndLive
   have hagree₁ := hwf₁.toWellFormed.cyclicSetsAgree
-  obtain ⟨⟨-, hanon₁, hfrozen₁⟩, hclosed₁, -, -, -⟩ := hinv₁
+  obtain ⟨⟨-, hanon₁, hfrozen₁⟩, hclosed₁, -, hhwf₁, hhcv₁, hcsc₁⟩ := hinv₁
   obtain ⟨b₁, hpl₁, hb₁⟩ := hpl.cyclicSetsEq hΩ₁ hagree₁
   have hb₁' := Value.eq_shrBorrow_of_eraseCyclicSets hb₁.symm
   subst hb₁'
@@ -927,14 +1042,21 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     (by simp only [target, Value.toBC]; rfl)⟩
   refine ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_⟩
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-SharedBorrow-Borrow: the enlargement keeps
-    -- the hidden lists, the reached value is wrapped in a hidden shared loan (same ADT values,
-    -- paths one `loan` deeper) and the pushed shared borrow contains no ADT value.
-    exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-SharedBorrow-Borrow: the
-    -- justifying reads are re-rooted through the new hidden shared loan.
-    exact sorry
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
+  · have hhwf₁' : HiddenWf D Γ Ω₁ := by simpa [Env.consAnonList] using hhwf₁
+    simpa [Env.consAnonList] using
+      HiddenWf.consAnon (v := target)
+        (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
+        (by simp [target, Value.hiddenOf]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
+  · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    simpa [Env.consAnonList] using
+      HiddenConstraintsValid.consAnon target
+        (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+  · have hcsc₁' : CyclicSetsCovered Γ Ω₁ := by simpa [Env.consAnonList] using hcsc₁
+    simpa [Env.consAnonList] using
+      CyclicSetsCovered.consAnon (v := target)
+        (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
+        (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -1007,7 +1129,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (hiddenWrapSite_enterLoan_read hwf hβ hEl hαβ)
   have hwf₁ := hinv₁.wellFormedAndLive
   have hagree₁ := hwf₁.toWellFormed.cyclicSetsAgree
-  obtain ⟨⟨-, hanon₁, hfrozen₁⟩, hclosed₁, -, -, -⟩ := hinv₁
+  obtain ⟨⟨-, hanon₁, hfrozen₁⟩, hclosed₁, -, hhwf₁, hhcv₁, hcsc₁⟩ := hinv₁
   obtain ⟨x, hpl₁, hxe⟩ := hpl.cyclicSetsEq hΩ₁ hagree₁
   obtain ⟨u_l, rfl, hu_l⟩ := Value.eq_shrLoan_of_eraseCyclicSets hxe.symm
   have hclosed₁' : Env.ClosedCycles Ω₁ := by
@@ -1048,14 +1170,21 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     (by simp only [target, Value.toBC]; rfl)⟩
   refine ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_⟩
-  · -- TODO(exadt-w3): hiddenWf preservation by Rv-SharedBorrow-Loan: the enlargement keeps
-    -- the hidden lists, the reached value is wrapped in a hidden shared loan (same ADT values,
-    -- paths one `loan` deeper) and the pushed shared borrow contains no ADT value.
-    exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-SharedBorrow-Loan: the
-    -- justifying reads are re-rooted through the new hidden shared loan.
-    exact sorry
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
+  · have hhwf₁' : HiddenWf D Γ Ω₁ := by simpa [Env.consAnonList] using hhwf₁
+    simpa [Env.consAnonList] using
+      HiddenWf.consAnon (v := target)
+        (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
+        (by simp [target, Value.hiddenOf]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
+  · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    simpa [Env.consAnonList] using
+      HiddenConstraintsValid.consAnon target
+        (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+  · have hcsc₁' : CyclicSetsCovered Γ Ω₁ := by simpa [Env.consAnonList] using hcsc₁
+    simpa [Env.consAnonList] using
+      CyclicSetsCovered.consAnon (v := target)
+        (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
+        (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')
 
 theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {τ_p τ_c : BC.Value} {π : BC.Path}
@@ -1065,6 +1194,7 @@ theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hcompat : BC.Compat D τ_p τ_c)
     (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden) (hpbc : BC.Value.AllValidLifetimes Γ.toBC τ_p)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π (.mutLoan (some α) τ_p) Ω_r') :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.mutBorrow p) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols η = Ω_r' ∧
@@ -1083,7 +1213,8 @@ theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ_p).mpr hwfτ
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvMutBorrow_sim hinv ha₀
     (hcompat.substSymbolsRec hwp hwc hwfτ.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv
-      η.symm) hl₀ hβ hαβ hwr₀
+      η.symm) hl₀ hβ hαβ hαh hβh ((allValidLifetimes_substSymbols η.symm Γ.toBC τ_p).mpr hpbc)
+    hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
@@ -1097,6 +1228,8 @@ theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
     (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
     (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
+    (hαh : α ∉ Γ.hidden) (hβh : β ∉ Γ.hidden) (hpbc : τ_p.AllValidLifetimes Γ.toBC)
+    (hfbc : τ_f.AllValidLifetimes Γ.toBC)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π
       (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.resBorrow p) v Ω' ∧
@@ -1119,7 +1252,9 @@ theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     (hpc.substSymbolsRec hwp hwc halp.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv η.symm)
     (hpf.substSymbolsRec hwp hwf halp.toLCv half.toLCv η.symm)
     ((allValidLifetimes_substSymbols η.symm Γ τ_p).mpr halp)
-    ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half) hwr₀
+    ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half) hαh hβh
+    ((allValidLifetimes_substSymbols η.symm Γ.toBC τ_p).mpr hpbc)
+    ((allValidLifetimes_substSymbols η.symm Γ.toBC τ_f).mpr hfbc) hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
@@ -1130,7 +1265,7 @@ theorem rvShrBorrowFresh_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {α β : Lifetime} {Ω_r' : BC.Env} (η : Equiv.Perm SymbolId)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .noShrDeref τ_a π)
-    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β)) (hαh : α ∉ Γ.hidden)
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
     (hal_c : τ_c.AllValidLifetimes Γ)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π (.shrLoan (some α) τ_a) Ω_r') :
@@ -1149,7 +1284,7 @@ theorem rvShrBorrowFresh_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := hca) (hcw := (hss.closed_iff hw.declsWf).mp hca))
     hw.declsWf (fun hw hl => compat_substSymbols_wellFormedL η.symm hw hl)
-  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowFresh_sim hinv ha₀ hβ hαβ hs₀
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowFresh_sim hinv ha₀ hβ hαβ hαh hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c) hwr₀ hw.declsWf
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
@@ -1576,7 +1711,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
       Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = τ_fn := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
   have hwf₀ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwf
   obtain ⟨hwt, hal⟩ := Value.WellFormed.of_rvFnPtr hwf₀.declsWf hf hlκ hlτ hfresh hsig hshape
@@ -1603,13 +1738,17 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
   refine ⟨Ω, _, EvalRv.fnPtr rfl hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget
     hτsym rfl rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwf', hanon, hfrozen⟩, hclosed.consAnon hcc,
-      hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_⟩, rfl, ?_⟩
+      hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_, ?_⟩, rfl, ?_⟩
   · simpa [Env.consAnonList] using
       HiddenWf.consAnon (fun _ _ _ _ _ _ _ _ hr => absurd (leaf hr) (by simp))
         (by simp [Value.hiddenOf]) (by simpa [Env.consAnonList] using hhwf)
   · simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon (Value.fnPtr f τs τ_fn τ_fn)
         (by simpa [Env.consAnonList] using hhcv)
+  · simpa [Env.consAnonList] using
+      CyclicSetsCovered.consAnon (v := Value.fnPtr f τs τ_fn τ_fn)
+        (fun _ _ hr hc => by rw [leaf hr] at hc; exact hc)
+        (by simpa [Env.consAnonList] using hcsc)
   · simpa only [Value.toBCWithSymbols, Value.toBC] using hsigSymb
 
 /-- An outlives judgement of `toBC(Γ)` whose shorter lifetime is not dead there
@@ -1670,7 +1809,8 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       exact rvResBorrow_sim_of_permutation η hinv (hinv.envAccess_of_toBC_any hacc)
         (LftCtx.live_of_toBC_live hα) (LftCtx.live_of_toBC_live hβ)
         (lftLe_of_toBC hab (notDead hα)) hpc hpf (allValid_of_toBC halp)
-        (allValid_of_toBC half) hwr
+        (allValid_of_toBC half) (LftCtx.not_hidden_of_toBC_live hα)
+        (LftCtx.not_hidden_of_toBC_live hβ) halp half hwr
   | op hrv ho =>
       refine Or.inl ?_
       subst hrv
@@ -1680,12 +1820,15 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       refine Or.inl ?_
       subst hrv; subst hτ
       exact rvMutBorrow_sim_of_permutation η hinv (hinv.envAccess_of_toBC_any hacc) hcompat
-        (allValid_of_toBC hwfτ) (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ) hwr
+        (allValid_of_toBC hwfτ) (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ)
+        (LftCtx.not_hidden_of_toBC_live (hαβ.live hβ)) (LftCtx.not_hidden_of_toBC_live hβ) hwfτ
+        hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv; subst hτ
       refine rvShrBorrowFresh_sim_of_permutation η hinv (hinv.envAccess_of_toBC_any hacc)
-        (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ) ?_ (allValid_of_toBC hal_c) hwr
+        (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ)
+        (LftCtx.not_hidden_of_toBC_live (hαβ.live hβ)) ?_ (allValid_of_toBC hal_c) hwr
       -- TODO(exadt-w3): hidden-lifetime clash in Rv-SharedBorrow-Fresh. The BC shared
       -- subtyping `hss` holds in `toBC(Γ)`, where the hidden lifetimes are dead; when the
       -- lifetimes of the chosen view `τ_c` avoid `Γ.hidden` it holds in `Γ` (the accessed type,

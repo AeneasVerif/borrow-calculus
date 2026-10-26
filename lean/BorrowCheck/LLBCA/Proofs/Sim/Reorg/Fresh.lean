@@ -1349,6 +1349,20 @@ private theorem BC.LftSet.filterLe_addLive_retarget {Γ : BC.LftCtx} {α : Lifet
   exact Or.inr ⟨β, BC.LftSet.mem_filterLe.mpr ⟨hv', BC.LftLe.addLive_of_ne hfresh hne hle,
     γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hβγ⟩, BC.LftLe.refl rfl⟩
 
+private theorem filterLe_addLive_retargetHidden {Γ : BC.LftCtx} {α : Lifetime}
+    {μ : Option Lifetime} {Α : BC.LftSet} {S : Finset Lifetime} (hfresh : Γ.fresh α) :
+    AlphaRetargetHidden (Γ.addLive α) S (BC.LftSet.filterLe Γ μ Α)
+      (BC.LftSet.filterLe (Γ.addLive α) μ Α) := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  have hne := BC.LftLiveOpt.ne_fresh hfresh hv.valid
+  have hv' : BC.LftLiveNonempty (Γ.addLive α) β := by
+    rcases β with _ | b
+    · exact hv.elim
+    · exact BC.LftLive.addLive hv
+  exact Or.inr (Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hv', BC.LftLe.addLive_of_ne hfresh hne hle,
+    γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hβγ⟩))
+
 /-- Adding a fresh live lifetime preserves the coverage conjunct of the cyclic
     clauses, as for the hidden shared loan's justification. -/
 private theorem CyclicCover.addLive {Γ : LftCtx} {α : Lifetime}
@@ -1620,7 +1634,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlb₀) hb,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla) hab,
               (ih c _ _ (by simp at hsize; omega) (BC.LftSet.filterLe_ne_fresh hfresh)
-                hlc hc).change_alpha (BC.LftSet.filterLe_addLive_retarget hfresh),
+                hlc hc).change_alpha_core (filterLe_addLive_retargetHidden hfresh),
               hcp, hpf, subtypeSequence.addLive hD hfresh hΑ hf hs hlf hls hseq, ?_,
               (fun hv => (((hvis hv).leDead hb).not_live hlb₀).elim), hp, hf, hs⟩
             intro hvis
@@ -1769,8 +1783,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hal.2.2.2.1
                 hal.2.2.1 h.2.2.1,
               (ih v _ _ (by simp_all; omega) (BC.LftSet.filterLe_ne_fresh hfresh)
-                hal.2.2.2.2 h.2.2.2.1).change_alpha
-                  (BC.LftSet.filterLe_addLive_retarget hfresh),
+                hal.2.2.2.2 h.2.2.2.1).change_alpha_core
+                  (filterLe_addLive_retargetHidden hfresh),
               h.2.2.2.2⟩
         | deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c =>
             exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
@@ -2187,6 +2201,51 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
   · intro p hp
     exact Value.AllValidLifetimes.addLive (h.allLive p hp)
 
+/-- `cyclic_sets_covered` survives adding a fresh live lifetime: the anchor walks keep (or
+    grow) their sets, since every filter member and every bound of `Ω` is live, hence not the
+    fresh `α`; and the members of the stored sets are valid, hence not `α` either. -/
+private theorem CyclicSetsCovered.addLive {Γ : LftCtx} {Ω : Env} {α : Lifetime}
+    (hfresh : Γ.fresh α)
+    (hval : ∀ {π : Path} {v : Value}, EnvRead Ω π v → Value.AllValidLifetimes Γ v)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered (Γ.addLive α) Ω := by
+  have hfilter : ∀ (μ : Option Lifetime) (A B : BC.LftSet), A ⊆ B →
+      BC.LftSet.filterLe Γ μ A ⊆ BC.LftSet.filterLe (Γ.addLive α) μ B := by
+    intro μ A B hAB β hβ
+    obtain ⟨hl, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+    obtain ⟨b, rfl, hb⟩ := BC.LftLiveNonempty.iff_exists.mp hl
+    have hne : (some b : Option Lifetime) ≠ some α :=
+      BC.LftLiveOpt.ne_fresh hfresh (β := some b) hb
+    exact BC.LftSet.mem_filterLe.mpr ⟨Finset.mem_insert_of_mem hb,
+      BC.LftLe.addLive_of_ne hfresh hne hle, γ, hAB hγ, BC.LftLe.addLive_of_ne hfresh hne hβγ⟩
+  have hcover : ∀ {Α_c Α_l Α_l' : BC.LftSet}, (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) → Α_l ⊆ Α_l' →
+      (∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
+        ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live) →
+      ∀ γ ∈ Α_c, BC.LftDead (Γ.addLive α) γ ∨ γ ∈ Α_l' ∨
+        ∃ x, some x ∈ Α_l' ∧ BC.LftLe (Γ.addLive α) γ (some x) ∧
+          x ∈ (Γ.addLive α).toBC.live := by
+    intro Α_c Α_l Α_l' hvalid hsub hcov γ hγ
+    have hne := BC.LftLiveOpt.ne_fresh hfresh (hvalid γ hγ)
+    rcases hcov γ hγ with hdead | hmem | ⟨x, hx, hle, hxl⟩
+    · exact Or.inl (BC.LftDead.addLive_of_ne hfresh hne hdead)
+    · exact Or.inr (Or.inl (hsub hmem))
+    · refine Or.inr (Or.inr ⟨x, hsub hx, BC.LftLe.addLive_of_ne hfresh hne hle, ?_⟩)
+      have hxl' : x ∈ Γ.live ∧ x ∉ Γ.hidden := by
+        simpa only [LftCtx.toBC, Finset.mem_sdiff] using hxl
+      simp only [LftCtx.toBC, Finset.mem_sdiff]
+      exact ⟨Finset.mem_insert_of_mem hxl'.1, hxl'.2⟩
+  constructor
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α' τ_f τs hb hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α' τ_f τs hb hl
+    obtain ⟨B', hw, hs⟩ := hwalk.mono_ctx hfilter (subset_refl _)
+    exact ⟨π_src, v_src, P_src, B', hsrc, hw, hcover (hval hb).2.1 hs hcov⟩
+  · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨B', hw, hs⟩ := hwalk.mono_ctx hfilter (subset_refl _)
+    exact ⟨π_src, v_src, P_src, B', hsrc, hw,
+      hcover (hval hl).2.2.1 (hfilter _ _ _ hs) hcov⟩
+
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -2200,7 +2259,10 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
        alone and only grows `Γ`). -/
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα)
       h.core.outerFrozen⟩,
-    h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, ?_⟩
+    h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, ?_, ?cyclic⟩
+  case cyclic =>
+    exact CyclicSetsCovered.addLive hfresh
+      (fun hr => h.core.wellFormedAndLive.allLive_read hr) h.cyclicSetsCovered
   -- `Γ.addLive α` keeps the hidden lifetimes and the constraints; the justifying
   -- orderings transport since the shorter lifetime of a constraint is not `α`.
   intro c hc

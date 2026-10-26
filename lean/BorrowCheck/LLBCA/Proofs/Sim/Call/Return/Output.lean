@@ -230,20 +230,82 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
+  have hfwd : ∀ {π : Path} {w : Value}, EnvRead Ω π w →
+      EnvRead (Env.consAnon out (Ω.update i (.bot none τ)))
+        (if π.pos = i then (⟨0, π.projs⟩ : Path) else ⟨π.pos + 1, π.projs⟩) w := by
+    intro π w hr
+    obtain ⟨pos, P⟩ := π
+    cases hr with
+    | base hl hrd =>
+        by_cases h : pos = i
+        · subst h
+          rw [if_pos rfl]
+          rw [hlook] at hl
+          cases hl
+          exact consAnon_envRead_zero.mpr hrd
+        · rw [if_neg h]
+          exact consAnon_envRead_succ.mpr
+            (.base (by rw [Env.lookup_update_ne (Ne.symm h)]; exact hl) hrd)
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, ?_, ?_⟩
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, ?_, ?_, ?_⟩
     · exact Env.ClosedCycles.movePlace hclosed hpl hwr
         (Value.ClosedCycles.bot (by simp))
-    · -- TODO(exadt-w3): `hidden_wf` preservation by moving the named root `x` into the
-      -- held list: the moved value keeps its ADT values and hidden lists (now in the
-      -- anonymous held binding), and the bottom written at `x` mentions no lifetime.
-      sorry
-    · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by the same move: the
-      -- justifying shared loans of `hinv.hiddenConstraintsValid` move with the value.
-      sorry
+    · have hh : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+      simpa [Env.consAnonList] using HiddenWf.moveOut hr (.base rfl rfl) hwr hh
+    · intro c hc
+      obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := hinv.hiddenConstraintsValid c hc
+      exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hrest⟩
+    · have hcsc : CyclicSetsCovered Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+      have hcsc' : CyclicSetsCovered Γ (Env.consAnon out (Ω.update i (.bot none τ))) := by
+        refine hcsc.relocate
+          (fun π => if π.pos = i then (⟨0, π.projs⟩ : Path) else ⟨π.pos + 1, π.projs⟩)
+          ?_ ?_ ?_
+        · intro π Q
+          by_cases h : π.pos = i
+          · rw [if_pos (show (π ++ Q).pos = i from h), if_pos h]
+            rfl
+          · rw [if_neg (show ¬ (π ++ Q).pos = i from h), if_neg h]
+            rfl
+        · exact fun hr => hfwd hr
+        · intro π w hw hr
+          obtain ⟨pos, P⟩ := π
+          cases pos with
+          | zero =>
+              exact ⟨⟨i, P⟩, .base hlook (consAnon_envRead_zero.mp hr), by rw [if_pos rfl]⟩
+          | succ k =>
+              have hr' := consAnon_envRead_succ.mp hr
+              by_cases hk : k = i
+              · subst hk
+                cases hr' with
+                | base hl hrd =>
+                    rw [Env.lookup_update_self hlook] at hl
+                    cases hl
+                    cases hrd with
+                    | base _ he =>
+                        subst he
+                        exact hw.elim
+                    | var he0 _ _ => simp at he0
+                    | derefBox he0 _ _ => simp at he0
+                    | derefMutBorrow he0 _ _ => simp at he0
+                    | cyclicMutBorrow he0 _ _ => simp at he0
+                    | virtualMutLoan he0 _ _ => simp at he0
+                    | fakeMutLoan he0 _ _ => simp at he0
+                    | bot he0 _ _ => simp at he0
+                    | shrLoan he0 _ _ => simp at he0
+                    | fieldTuple he0 _ _ _ => simp at he0
+                    | fieldAdt he0 _ _ _ => simp at he0
+                    | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0
+                    | cyclicResLoan he0 => cases he0
+                    | ifThenElse he0 => cases he0
+              · refine ⟨⟨k, P⟩, ?_, by rw [if_neg hk]⟩
+                cases hr' with
+                | base hl hrd =>
+                    exact .base (by rw [Env.lookup_update_ne (Ne.symm hk)] at hl; exact hl) hrd
+      simpa [Env.consAnonList] using hcsc'
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
 
 theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

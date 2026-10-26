@@ -638,7 +638,7 @@ private theorem Env.dissolve_occ_of_read {allowDead : Bool}
   rw [hpath] at hread'
   have hvalue := EnvRead.det hloan hread'
   injection hvalue with hvis hℓ hA hα hτf hτs
-  refine ⟨hτf.symm, hτs.symm, fun β hβ => Or.inr ⟨β, ?_, BC.LftLe.refl rfl⟩⟩
+  refine ⟨hτf.symm, hτs.symm, fun β hβ => Or.inr ?_⟩
   rw [hindex]
   exact hβ
 

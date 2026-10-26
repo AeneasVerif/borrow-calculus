@@ -448,12 +448,13 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), counted borrow-dependency acyclicity, and the
-    well-formedness of the hidden lifetimes and validity of the hidden
-    constraints, over the environment together with its held intermediate
-    values. With no held values, this is the reference's `sim_inv`
-    (`doc/Proofs/llbca.typ`, § Simulation of BC), which the reference names
-    without stating, apart from its conjuncts `hidden_wf(Γ, Ω)` and
-    `hidden_constraints_valid(Γ, Ω)`. -/
+    well-formedness of the hidden lifetimes, validity of the hidden
+    constraints and coverage of the cyclic sets, over the environment together
+    with its held intermediate values. With no held values, this is the
+    reference's `sim_inv` (`doc/Proofs/llbca.typ`, § Simulation of BC), which
+    the reference names without stating, apart from its conjuncts
+    `hidden_wf(Γ, Ω)`, `hidden_constraints_valid(Γ, Ω)` and
+    `cyclic_sets_covered(Γ, Ω)`. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/
@@ -468,6 +469,9 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The hidden constraints are valid: `hidden_constraints_valid(Γ, Ω)`
       (`doc/Proofs/llbca.typ`, § Lifetime contexts). -/
   hiddenConstraintsValid : HiddenConstraintsValid Γ (Env.consAnonList held Ω)
+  /-- The sets of the cyclic pairs are covered: `cyclic_sets_covered(Γ, Ω)`
+      (`doc/Proofs/llbca.typ`, § Lifetime contexts). -/
+  cyclicSetsCovered : CyclicSetsCovered Γ (Env.consAnonList held Ω)
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**
@@ -807,10 +811,562 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
   fun hmem => Or.inl (h hmem)
 
+/-- Lean-only: the stored set `Α_c` of a cyclic pair is *covered* by the anchor index
+    `Α_l`: every member is dead, kept in `Α_l`, or below a member of `Α_l` that BC sees
+    (`reports/exadt-cyclic-pair.md` §3, the clause of `cyclic_sets_covered(Γ, Ω)` at one
+    anchor set). -/
+def CyclicSetCoveredBy (Γ : LftCtx) (Α_c Α_l : BC.LftSet) : Prop :=
+  ∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
+    ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live
+
+/-- Lean-only: the cyclic sets are covered at the anchor index the well-formedness descent
+    reaches (`Env.alphaAt`): the cyclic loan's own place for a cyclic mutable pair, the
+    `filter_{Γ,β₀}` of the cyclic borrow's place for a cyclic reserved pair. It is the form
+    of `cyclic_sets_covered(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Lifetime contexts) at the
+    canonical anchor sets, the ones the cyclic restorations write at. -/
+def Env.CyclicSetsCoveredAt (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ ⦃π_b π_l : Path⦄ {ℓ : LoanId} {Α_c : BC.LftSet} {β α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    CyclicSetCoveredBy Γ Α_c (Ω.alphaAt Γ π_l)) ∧
+  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {β_b : Option Lifetime} {τ_f τ_b_0 τ_b τ_p : BC.Value} {τs τs' : List BC.Value}
+      {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs') →
+    CyclicSetCoveredBy Γ Α_c (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b)))
+
+/-- Lean-only: the BC types of every backward sequence transport the lifetime-ending phase
+    runs (the transported value's own BC view and the stored target views of its partner)
+    do not mention the hidden lifetimes of the transported value. The pairs are those of
+    the restorations: a mutable borrow's retained value with its loan's future views, a
+    virtual mutable loan's value with its own future views, a cyclic mutable borrow's
+    retained value with its loan's future views, the current value of a reserved (resp.
+    cyclic reserved) loan with its borrow's promised views, and the current value of a
+    cyclic reserved loan with its own future views (the second transport of the nested
+    reserved return). -/
+def Env.TransportHiddenFree (Ω : Env) : Prop :=
+  (∀ ⦃π_b π_l : Path⦄ {ℓ : LoanId} {α₀ α₀' α_l : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) →
+    EnvRead Ω π_l (.mutLoan vis ℓ α₀' α_l τ_f τs) →
+    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenOf) ∧
+  (∀ ⦃π : Path⦄ {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value},
+    EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
+    ∀ σ ∈ v.toBC :: τ_f :: τs, Disjoint σ.lifetimes v.hiddenOf) ∧
+  (∀ ⦃π_b π_l : Path⦄ {ℓ : LoanId} {Α_c Α_c' : BC.LftSet} {β α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c' α τ_f τs) →
+    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenOf) ∧
+  (∀ ⦃π_l π_b : Path⦄ {res res_b vis : Bool} {ℓ : LoanId} {α₀ α₀' β₀ β₀' α_b : Lifetime}
+      {α β β_b : Option Lifetime} {τ_p τ_f p f_0 f : BC.Value} {τs ts : List BC.Value}
+      {current : Value},
+    EnvRead Ω π_l (.resLoan res ℓ α₀ α τ_p current vis β₀ β τ_f τs) →
+    EnvRead Ω π_b (.resBorrow res_b ℓ α₀' α_b p ts β₀' β_b f_0 f) →
+    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenOf) ∧
+  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c Α_c' : BC.LftSet} {β₀ β₀' β : Lifetime}
+      {β_b : Option Lifetime} {τ_f f_0 f p : BC.Value} {τs ts : List BC.Value}
+      {current : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs current) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c' β₀' β_b f_0 f p ts) →
+    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenOf) ∧
+  (∀ ⦃π : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {current : Value},
+    EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs current) →
+    ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenOf)
+
+/-- Lean-only conjuncts of the reorganization invariant about the hidden lifetimes and the
+    cyclic sets (main-agent decisions in `reports/exadt-proof-progress.md`, "cyclic-pair (P)
+    sites" items 2–3 and "after transport session" item 1). -/
+structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
+  /-- `hidden(Ω) ⊆ hidden(Γ)` (a conjunct of `hidden_wf`). -/
+  hiddenSub : Ω.hiddenOf ⊆ Γ.hidden
+  /-- The cyclic sets are covered at their canonical anchor indices. -/
+  cyclicCover : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω
+  /-- The BC types of the restorations' transports are free of the transported value's
+      hidden lifetimes. -/
+  transportFree : Env.TransportHiddenFree Ω
+
+private theorem subset_foldl_union {α : Type} (f : α → Finset Lifetime) (l : List α)
+    (s : Finset Lifetime) : s ⊆ l.foldl (fun acc a => acc ∪ f a) s := by
+  induction l generalizing s with
+  | nil => exact subset_refl _
+  | cons u us ih => exact Finset.subset_union_left.trans (ih _)
+
+private theorem mem_subset_foldl_union {α : Type} (f : α → Finset Lifetime) {l : List α}
+    {a : α} (ha : a ∈ l) (s : Finset Lifetime) : f a ⊆ l.foldl (fun acc a => acc ∪ f a) s := by
+  induction l generalizing s with
+  | nil => cases ha
+  | cons u us ih =>
+      simp only [List.foldl_cons]
+      rcases List.mem_cons.mp ha with rfl | ha
+      · exact Finset.subset_union_right.trans (subset_foldl_union f _ _)
+      · exact ih ha _
+
+/-- The hidden lifetimes of a value read inside `v` are hidden in `v`. -/
+theorem Read.hiddenOf_subset {v w : Value} {P : PathElems} (h : Read v P w) :
+    w.hiddenOf ⊆ v.hiddenOf := by
+  induction h with
+  | base _ hv => subst hv; exact subset_refl _
+  | var hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | derefBox hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | derefMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | cyclicMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | virtualMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | fakeMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | bot hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | shrLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | activatedResBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | resLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | activatedResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | cyclicResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | fieldTuple hv hi _ _ ih =>
+      subst hv
+      simp only [Value.hiddenOf]
+      exact ih.trans (mem_subset_foldl_union Value.hiddenOf (List.mem_of_getElem? hi) _)
+  | fieldAdt hv hi _ _ ih =>
+      subst hv
+      simp only [Value.hiddenOf]
+      exact ih.trans ((mem_subset_foldl_union Value.hiddenOf (List.mem_of_getElem? hi) _).trans
+        Finset.subset_union_left)
+  | ifThenElse hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+
+/-- The hidden lifetimes of a value read in `Ω` are hidden in `Ω`. -/
+theorem EnvRead.hiddenOf_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead Ω π w) :
+    w.hiddenOf ⊆ Ω.hiddenOf := by
+  cases h with
+  | base hlook hread =>
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      exact hread.hiddenOf_subset.trans
+        (mem_subset_foldl_union (fun bv : Binder × Value => bv.2.hiddenOf) hmem ∅)
+
+/-- A lifetime BC sees after killing is not hidden before. -/
+theorem LftCtx.not_hidden_of_mem_killSet_toBC_live {Γ : LftCtx} {A : Finset Lifetime}
+    {x : Lifetime} (hx : x ∈ (Γ.killSet A).toBC.live) : x ∉ Γ.hidden := by
+  intro hh
+  simp only [LftCtx.toBC, LftCtx.killSet, Finset.mem_sdiff, Finset.mem_inter] at hx
+  exact hx.2 ⟨hh, hx.1⟩
+
+/-- A covered cyclic set retargets to its anchor index, the cover being hidden in no value
+    whose hidden lifetimes are hidden in `Γ`. -/
+theorem CyclicSetCoveredBy.retargetHidden {Γ : LftCtx} {A : Finset Lifetime}
+    {Α_c Α_l : BC.LftSet} {S : Finset Lifetime}
+    (h : CyclicSetCoveredBy (Γ.killSet A) Α_c Α_l) (hS : S ⊆ Γ.hidden) :
+    AlphaRetargetHidden (Γ.killSet A) S Α_c Α_l := by
+  intro γ hγ
+  rcases h γ hγ with hdead | hmem | ⟨x, hx, hle, hlive⟩
+  · exact Or.inl hdead
+  · exact Or.inr (Or.inl hmem)
+  · refine Or.inr (Or.inr ⟨some x, hx, ?_, hle⟩)
+    intro a ha haS
+    cases ha
+    exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive (hS haS)
+
+/-- One more projection of an environment read. -/
+theorem EnvRead.snoc {Ω : Env} {π : Path} {v w : Value} {e : PathElem}
+    (h : EnvRead Ω π v) (hr : Read v [e] w) : EnvRead Ω (π ++ [e]) w := by
+  cases π with
+  | mk pos projs => exact EnvRead.append h hr
+
+/-- Lean-only: the index an `OuterSharedLoans` walk accumulates in `Γ` is kept in the anchor
+    index `Env.alphaAt` of the walk's end in any weaker context `Γ'`, up to members dead in
+    `Γ'`, provided its starting index is kept in the anchor index of its start. -/
+theorem OuterSharedLoans.kept_alphaAt {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    {Ω : Env} {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (hwalk : OuterSharedLoans Γ Ω Α π v P Α' π') :
+    EnvRead Ω π v →
+    (∀ β ∈ Α, β ∈ Ω.alphaAt Γ' π ∨ BC.LftDead Γ' β) →
+    ∀ β ∈ Α', β ∈ Ω.alphaAt Γ' π' ∨ BC.LftDead Γ' β := by
+  induction hwalk with
+  | base hP =>
+      intro _ hΑ
+      exact hΑ
+  | ifThenElse hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.ifThenElse rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | derefBox hv _ _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.derefBox rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | @derefMutBorrow Α _ π _ _ _ _ α₀ _ _ _ _ _ hv _ _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simp only [Value.alphaAt]
+      intro β hβ
+      rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hmem | hdead
+      · obtain ⟨hlv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hmem
+        rcases hΑ γ hγ with hγ' | hγd
+        · exact Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hlv, hle, γ, hγ', hβγ⟩)
+        · exact Or.inr (hγd.leDead hβγ)
+      · exact Or.inr hdead
+  | enterSharedLoan hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.shrLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simp only [Value.alphaAt]
+      intro β hβ
+      split
+      · next hvis =>
+        rw [if_pos hvis] at hβ
+        rcases Finset.mem_insert.mp hβ with rfl | hβ'
+        · exact Or.inl (Finset.mem_insert_self _ _)
+        · rcases hΑ β hβ' with hmem | hdead
+          · exact Or.inl (Finset.mem_insert_of_mem hmem)
+          · exact Or.inr hdead
+      · next hvis =>
+        rw [if_neg hvis] at hβ
+        exact hΑ β hβ
+  | enterVirtualMutLoan hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | enterFakeMutLoan hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | cyclicMutLoan hv hb _ ih =>
+      intro _ _
+      refine ih (hb.snoc (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hb]
+      simp only [Value.alphaAt]
+      intro β hβ
+      exact Or.inl hβ
+  | cyclicResBorrow hv _ hl _ ih =>
+      intro _ _
+      refine ih (hl.snoc (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hl]
+      simp only [Value.alphaAt]
+      intro β hβ
+      exact Or.inl hβ
+  | enterVirtualBottom hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.bot rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | enterActivatedResBorrow hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.activatedResBorrow rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | @enterResLoan Α _ π _ _ _ _ _ _ α₀ _ _ _ _ _ _ _ hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.resLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simp only [Value.alphaAt]
+      intro β hβ
+      rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hmem | hdead
+      · obtain ⟨hlv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hmem
+        rcases hΑ γ hγ with hγ' | hγd
+        · exact Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hlv, hle, γ, hγ', hβγ⟩)
+        · exact Or.inr (hγd.leDead hβγ)
+      · exact Or.inr hdead
+  | enterActivatedResLoan hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.activatedResLoan rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
+  | fieldTuple hv hi _ _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.fieldTuple rfl hi rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt, hi] using hΑ
+  | fieldAdt hv hf _ _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.fieldAdt rfl hf rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt, hf] using hΑ
+
+/-- Lean-only: `cyclic_sets_covered(Γ, Ω)` at some anchor set yields the coverage at the
+    canonical anchor indices `Env.alphaAt`, in the context in which the lifetimes `A` are
+    killed (the entry of the lifetime-ending phase). -/
+theorem CyclicSetsCovered.coveredAt_killSet {Γ : LftCtx} {Ω : Env} (A : Finset Lifetime)
+    (h : CyclicSetsCovered Γ Ω) : Env.CyclicSetsCoveredAt (Γ.killSet A) Ω := by
+  have hΓ : BC.Ctx.Le Γ.toLftCtx (Γ.killSet A).toLftCtx := by
+    simpa only [LftCtx.killSet_toLftCtx] using BC.Ctx.Le.killSet_self Γ.toLftCtx A
+  have hcover : ∀ {Α_c Α_l Α_k : BC.LftSet},
+      (∀ β ∈ Α_l, β ∈ Α_k ∨ BC.LftDead (Γ.killSet A) β) →
+      (∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
+        ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live) →
+      CyclicSetCoveredBy (Γ.killSet A) Α_c Α_k := by
+    intro Α_c Α_l Α_k hkept hcov γ hγ
+    rcases hcov γ hγ with hdead | hmem | ⟨x, hx, hle, hlive⟩
+    · exact Or.inl (hΓ.lftDead hdead)
+    · rcases hkept γ hmem with hk | hd
+      · exact Or.inr (Or.inl hk)
+      · exact Or.inl hd
+    · have hle' : BC.LftLe (Γ.killSet A) γ (some x) := hΓ.lftLe hle
+      rcases hkept (some x) hx with hk | hd
+      · by_cases hxk : x ∈ (Γ.killSet A).live
+        · refine Or.inr (Or.inr ⟨x, hk, hle', ?_⟩)
+          have hxh : x ∉ Γ.hidden := LftCtx.not_hidden_of_toBC_live hlive
+          simp only [LftCtx.toBC, LftCtx.killSet, Finset.mem_sdiff, Finset.mem_inter]
+          exact ⟨hxk, fun hh => hxh hh.1⟩
+        · exact Or.inl ((BC.LftDead.mem hxk).leDead hle')
+      · exact Or.inl (hd.leDead hle')
+  constructor
+  · intro π_b π_l ℓ Α_c β α τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c vis hb hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ := h.1 π_b ℓ Α_c β τ_p_0 τ_p τ_c_0
+      τ_c v_c π_l vis α τ_f τs hb hl
+    exact hcover (hwalk.kept_alphaAt hΓ hsrc (fun _ hβ => absurd hβ (Finset.notMem_empty _)))
+      hcov
+  · intro π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c hl hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ := h.2 π_l vis ℓ Α_c β₀ β τ_f τs v_c
+      π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    have hkept := hwalk.kept_alphaAt hΓ hsrc (fun _ hβ => absurd hβ (Finset.notMem_empty _))
+    refine hcover ?_ hcov
+    intro δ hδ
+    rcases BC.LftSet.filterLe_ctxLe hΓ δ hδ with hmem | hdead
+    · obtain ⟨hlv, hle, γ, hγ, hδγ⟩ := BC.LftSet.mem_filterLe.mp hmem
+      rcases hkept γ hγ with hγ' | hγd
+      · exact Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hlv, hle, γ, hγ', hδγ⟩)
+      · exact Or.inr (hγd.leDead hδγ)
+    · exact Or.inr hdead
+
+/-- The cyclic values: cyclic mutable borrows and loans, cyclic reserved loans and borrows. -/
+def Value.IsCyclic : Value → Prop
+  | .cyclicMutBorrow .. | .cyclicMutLoan .. | .cyclicResLoan .. | .cyclicResBorrow .. => True
+  | _ => False
+
+/-- A cyclic value holds its loan. -/
+theorem Value.IsCyclic.loans_ne {v : Value} (h : v.IsCyclic) : v.loans ≠ [] := by
+  cases v with
+  | cyclicMutBorrow => simp [Value.loans]
+  | cyclicMutLoan => simp [Value.loans]
+  | cyclicResLoan => simp [Value.loans]
+  | cyclicResBorrow => simp [Value.loans]
+  | _ => exact h.elim
+
+/-- An `OuterSharedLoans` walk relocates along a path map that commutes with projections
+    and transports the reads of the cyclic values of the environment (the only reads of a
+    walk). -/
+theorem OuterSharedLoans.relocate {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Path)
+    (hf : ∀ (π : Path) (Q : PathElems), f (π ++ Q) = f π ++ Q)
+    (hr : ∀ {π : Path} {v : Value}, v.IsCyclic → EnvRead Ω π v → EnvRead Ω' (f π) v)
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v P Α' π') :
+    OuterSharedLoans Γ Ω' Α (f π) v P Α' (f π') := by
+  induction h with
+  | base hP => exact .base hP
+  | ifThenElse hv _ ih =>
+      rw [hf] at ih
+      exact .ifThenElse hv ih
+  | derefBox hv hP _ ih =>
+      rw [hf] at ih
+      exact .derefBox hv hP ih
+  | derefMutBorrow hv hP _ ih =>
+      rw [hf] at ih
+      exact .derefMutBorrow hv hP ih
+  | enterSharedLoan hv _ ih =>
+      rw [hf] at ih
+      exact .enterSharedLoan hv ih
+  | enterVirtualMutLoan hv _ ih =>
+      rw [hf] at ih
+      exact .enterVirtualMutLoan hv ih
+  | enterFakeMutLoan hv _ ih =>
+      rw [hf] at ih
+      exact .enterFakeMutLoan hv ih
+  | cyclicMutLoan hv hb _ ih =>
+      rw [hf] at ih
+      exact .cyclicMutLoan hv (hr trivial hb) ih
+  | cyclicResBorrow hv hP hl _ ih =>
+      rw [hf] at ih
+      exact .cyclicResBorrow hv hP (hr trivial hl) ih
+  | enterVirtualBottom hv _ ih =>
+      rw [hf] at ih
+      exact .enterVirtualBottom hv ih
+  | enterActivatedResBorrow hv _ ih =>
+      rw [hf] at ih
+      exact .enterActivatedResBorrow hv ih
+  | enterResLoan hv _ ih =>
+      rw [hf] at ih
+      exact .enterResLoan hv ih
+  | enterActivatedResLoan hv _ ih =>
+      rw [hf] at ih
+      exact .enterActivatedResLoan hv ih
+  | fieldTuple hv hi hP _ ih =>
+      rw [hf] at ih
+      exact .fieldTuple hv hi hP ih
+  | fieldAdt hv hf' hP _ ih =>
+      rw [hf] at ih
+      exact .fieldAdt hv hf' hP ih
+
+/-- `cyclic_sets_covered(Γ, Ω)` depends only on the reads of the environment. -/
+theorem CyclicSetsCovered.of_envRead_iff {Γ : LftCtx} {Ω Ω' : Env}
+    (hr : ∀ {π : Path} {v : Value}, EnvRead Ω' π v ↔ EnvRead Ω π v)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ Ω' := by
+  constructor
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs (hr.mp hb) (hr.mp hl)
+    exact ⟨π_src, v_src, P_src, Α_l, hr.mpr hsrc, hwalk.relocate id (fun _ _ => rfl) (fun _ h => hr.mpr h), hcov⟩
+  · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' (hr.mp hl) (hr.mp hb)
+    exact ⟨π_src, v_src, P_src, Α_b, hr.mpr hsrc, hwalk.relocate id (fun _ _ => rfl) (fun _ h => hr.mpr h), hcov⟩
+
+
+/-- `cyclic_sets_covered` transports along a relocation of the environment: a path map
+    commuting with projections that carries every read forward and along which every read of
+    a cyclic value comes from the source. -/
+theorem CyclicSetsCovered.relocate {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Path)
+    (hf : ∀ (π : Path) (Q : PathElems), f (π ++ Q) = f π ++ Q)
+    (hfwd : ∀ {π : Path} {v : Value}, EnvRead Ω π v → EnvRead Ω' (f π) v)
+    (hback : ∀ {π : Path} {v : Value}, v.IsCyclic → EnvRead Ω' π v →
+      ∃ π₀, EnvRead Ω π₀ v ∧ f π₀ = π)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ Ω' := by
+  constructor
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨π_b₀, hb₀, -⟩ := hback (by trivial) hb
+    obtain ⟨π_l₀, hl₀, rfl⟩ := hback (by trivial) hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b₀ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l₀ vis α τ_f τs hb₀ hl₀
+    exact ⟨f π_src, v_src, P_src, Α_l, hfwd hsrc, hwalk.relocate f hf (fun _ h => hfwd h), hcov⟩
+  · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_l₀, hl₀, -⟩ := hback (by trivial) hl
+    obtain ⟨π_b₀, hb₀, rfl⟩ := hback (by trivial) hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l₀ vis ℓ Α_c β₀ β τ_f τs v_c π_b₀ β_b τ_b_0 τ_b τ_p τs' hl₀ hb₀
+    exact ⟨f π_src, v_src, P_src, Α_b, hfwd hsrc, hwalk.relocate f hf (fun _ h => hfwd h), hcov⟩
+
+/-- An `OuterSharedLoans` walk of `Γ` from `Α` is matched, along the same path, by a walk of
+    `Γ'` from any `B ⊇ Α` accumulating a superset, when the filters of `Γ'` contain those
+    of `Γ`. -/
+theorem OuterSharedLoans.mono_ctx {Γ Γ' : LftCtx} {Ω : Env}
+    (hfilter : ∀ (μ : Option Lifetime) (A B : BC.LftSet), A ⊆ B →
+      BC.LftSet.filterLe Γ μ A ⊆ BC.LftSet.filterLe Γ' μ B)
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v P Α' π') :
+    ∀ {B : BC.LftSet}, Α ⊆ B → ∃ B', OuterSharedLoans Γ' Ω B π v P B' π' ∧ Α' ⊆ B' := by
+  induction h with
+  | base hP =>
+      intro B hAB
+      exact ⟨B, .base hP, hAB⟩
+  | ifThenElse hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .ifThenElse hv hw, hs⟩
+  | derefBox hv hP _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .derefBox hv hP hw, hs⟩
+  | derefMutBorrow hv hP _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih (hfilter _ _ _ hAB)
+      exact ⟨B', .derefMutBorrow hv hP hw, hs⟩
+  | @enterSharedLoan Α Α' π π' v v₀ vis ℓ α P hv _ ih =>
+      intro B hAB
+      have hsub : (if vis then insert α Α else Α) ⊆ (if vis then insert α B else B) := by
+        cases vis with
+        | true => exact Finset.insert_subset_insert _ hAB
+        | false => exact hAB
+      obtain ⟨B', hw, hs⟩ := ih hsub
+      exact ⟨B', .enterSharedLoan hv hw, hs⟩
+  | enterVirtualMutLoan hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterVirtualMutLoan hv hw, hs⟩
+  | enterFakeMutLoan hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterFakeMutLoan hv hw, hs⟩
+  | cyclicMutLoan hv hb _ ih =>
+      intro B _
+      obtain ⟨B', hw, hs⟩ := ih (subset_refl _)
+      exact ⟨B', .cyclicMutLoan hv hb hw, hs⟩
+  | cyclicResBorrow hv hP hl _ ih =>
+      intro B _
+      obtain ⟨B', hw, hs⟩ := ih (subset_refl _)
+      exact ⟨B', .cyclicResBorrow hv hP hl hw, hs⟩
+  | enterVirtualBottom hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterVirtualBottom hv hw, hs⟩
+  | enterActivatedResBorrow hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterActivatedResBorrow hv hw, hs⟩
+  | enterResLoan hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih (hfilter _ _ _ hAB)
+      exact ⟨B', .enterResLoan hv hw, hs⟩
+  | enterActivatedResLoan hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterActivatedResLoan hv hw, hs⟩
+  | fieldTuple hv hi hP _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .fieldTuple hv hi hP hw, hs⟩
+  | fieldAdt hv hf hP _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .fieldAdt hv hf hP hw, hs⟩
+
+/-- `cyclic_sets_covered` transports to a weaker context with the same hidden lifetimes that
+    kills no lifetime. -/
+theorem CyclicSetsCovered.mono {Γ Γ' : LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hhidden : Γ'.hidden = Γ.hidden)
+    (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ' Ω := by
+  have hfilter : ∀ (μ : Option Lifetime) (A B : BC.LftSet), A ⊆ B →
+      BC.LftSet.filterLe Γ μ A ⊆ BC.LftSet.filterLe Γ' μ B := by
+    intro μ A B hAB β hβ
+    rcases BC.LftSet.filterLe_ctxLe hΓΓ' β hβ with hmem | hdead
+    · exact BC.LftSet.filterLe_mono hAB hmem
+    · exact absurd (hDeadBack β hdead)
+        (BC.LftSet.mem_filterLe.mp hβ).1.not_dead
+  have hcover : ∀ {Α_c Α_l Α_l' : BC.LftSet}, Α_l ⊆ Α_l' →
+      (∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
+        ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live) →
+      ∀ γ ∈ Α_c, BC.LftDead Γ' γ ∨ γ ∈ Α_l' ∨
+        ∃ x, some x ∈ Α_l' ∧ BC.LftLe Γ' γ (some x) ∧ x ∈ Γ'.toBC.live := by
+    intro Α_c Α_l Α_l' hsub hcov γ hγ
+    rcases hcov γ hγ with hdead | hmem | ⟨x, hx, hle, hxl⟩
+    · exact Or.inl (hΓΓ'.lftDead hdead)
+    · exact Or.inr (Or.inl (hsub hmem))
+    · refine Or.inr (Or.inr ⟨x, hsub hx, hΓΓ'.lftLe hle, ?_⟩)
+      have hxl' : x ∈ Γ.live ∧ x ∉ Γ.hidden := by
+        simpa only [LftCtx.toBC, Finset.mem_sdiff] using hxl
+      have hlive' : BC.LftLive Γ' x := hlive x hxl'.1
+      simp only [LftCtx.toBC, Finset.mem_sdiff, hhidden]
+      exact ⟨hlive', hxl'.2⟩
+  constructor
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨B', hw, hs⟩ := hwalk.mono_ctx hfilter (subset_refl _)
+    exact ⟨π_src, v_src, P_src, B', hsrc, hw, hcover hs hcov⟩
+  · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨B', hw, hs⟩ := hwalk.mono_ctx hfilter (subset_refl _)
+    exact ⟨π_src, v_src, P_src, B', hsrc, hw, hcover (hfilter _ _ _ hs) hcov⟩
+
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The ten conditions are carried as **named fields**, in the order below.
+    The eleven conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
@@ -851,6 +1407,8 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : Ω.BorrowDepAcyclic
+  /-- Lean-only: hidden lifetimes and cyclic sets (`Env.ReorgHiddenInv`). -/
+  hiddenInv : Env.ReorgHiddenInv Γ Alpha Ω
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}

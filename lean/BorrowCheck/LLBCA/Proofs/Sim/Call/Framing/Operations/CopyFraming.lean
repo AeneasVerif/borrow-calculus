@@ -73,29 +73,85 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ, ht, hf⟩ := h.forget hc
       exact ⟨τ, ht, hf.mono hfr⟩)
 
-/-- Copy depends on semantic lifetime order, not on the frozen-set field. -/
+/-- Copy depends on semantic lifetime order, not on the frozen-set field (for a
+    well-formed copied value). -/
 theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
+    {v v' : Value} (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
+    (hwf : ∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad)
     (h : Copy D Δ Γ v v') :
     Copy D Δ Γ' v v' := by
+  revert hwf
   induction h with
-  | lit hs ht => exact .lit hs ht
-  | literalValue hs ht htags => exact .literalValue hs ht htags
-  | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
-  | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
+  | lit hs ht =>
+      intro _
+      exact .lit hs ht
+  | literalValue hs ht htags =>
+      intro _
+      exact .literalValue hs ht htags
+  | symbolicElim hs ht hc ih =>
+      intro _
+      exact .symbolicElim hs ht (ih ⟨Γ, ∅, false, trivial⟩)
+  | ifThenElseSkip hs hc ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .ifThenElseSkip rfl (ih ⟨_, _, _, hw.1⟩)
   | ifThenElse hs ht hc hcompat hvalid ih =>
-      exact .ifThenElse hs ht ih hcompat
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .ifThenElse rfl ht (ih ⟨_, _, _, hw.1⟩) hcompat
         (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
-  | var hs ht hc h ih => exact .var hs ht hc ih
-  | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono_ext hΓ) (hΓ.lftLe hle)
-  | tuple hs ht hl h ih => exact .tuple hs ht hl ih
-  | shrLoan hs h ih => exact .shrLoan hs ih
-  | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
-  | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih
-  | botSkip hs h ih => exact .botSkip hs ih
-  | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
-  | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
+  | var hs ht hc h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      obtain ⟨_, _, hin, _⟩ := hw
+      exact .var rfl ht hc (ih ⟨_, _, _, hin⟩)
+  | shrBorrow hs ht hm hsub hle =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .shrBorrow rfl ht hm
+        (hsub.mono_ext hD hΓ (BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw.2.2.1, by simp⟩))
+        (hΓ.lftLe hle)
+  | tuple hs ht hl h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .tuple rfl ht hl (fun i hi => ih i hi ⟨_, _, _, Values.WellFormed.get hw i hi⟩)
+  | shrLoan hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .shrLoan rfl (ih ⟨_, _, _, hw.2⟩)
+  | virtualMutLoanSkip hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .virtualMutLoanSkip rfl (ih ⟨_, _, _, hw.1⟩)
+  | fakeMutLoanSkip hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .fakeMutLoanSkip rfl (ih ⟨_, _, _, hw⟩)
+  | botSkip hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .botSkip rfl (ih ⟨_, _, _, hw.2.2.1⟩)
+  | activatedResBorrowSkip hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .activatedResBorrowSkip rfl (ih ⟨_, _, _, hw.2.1⟩)
+  | activatedResLoanSkip hs h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .activatedResLoanSkip rfl (ih ⟨_, _, _, hw.2.2.1⟩)
   | fnPtr hs ht hshape hsub hvalid =>
+      intro _
       exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
 
 /-- Select the actual shared-access copy with original opaque-payload
@@ -133,7 +189,8 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tyVars_copyContext hf hcs hty) hvarsΞ hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha hr
-      (hwΞ.allLive_of_envRead hr) (hrel.mono hforward)
+      (hwΞ.allLive_of_envRead hr)
+      (hrel.mono_of_wf hw.declsWf (hw.wellFormed_of_envRead hr).choose_spec hforward)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by
@@ -149,7 +206,8 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
     wellFormedAndLive_restore hback hforward
       hw.tyVarsWf houtVarsΓ hout
-  exact ⟨out, copy_mono hback (fun _ ha => ha) hcopied, hto, houtAmbient, houtVars⟩
+  exact ⟨out, copy_mono hw.declsWf hback (fun _ ha => ha)
+    ⟨_, _, _, (hw.wellFormed_of_envRead hr).choose_spec⟩ hcopied, hto, houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/
@@ -170,7 +228,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, -, hhcv⟩ := hinv
+  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, ⟨m, hm, hrel⟩, hr, hal⟩ := access_shared hw ha haccHeld
@@ -180,11 +238,11 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := by
     refine ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
-      ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow, ?_, hhcv.consAnon out⟩
-    -- TODO(exadt-w3): hiddenWf preservation by Op-Copy (as in `opCopy_sim_held`): the
-    -- copy of an ADT value duplicates its hidden lifetimes `η⃗` (disjointness of the
-    -- hidden lists), unless Copy renames them.
-    exact sorry
+      ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow, ?_, hhcv.consAnon out,
+      hcsc.consAnon hcopied.noCyclic⟩
+    simpa [Env.consAnonList] using
+      HiddenWf.consAnon hcopied.noAdt hcopied.hiddenOf_eq_empty
+        (by simpa [Env.consAnonList] using hhwf)
   exact ⟨out, .copy rfl hp hcopied rfl,
     houtInv, hto, houtVars⟩
 

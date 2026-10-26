@@ -37,17 +37,6 @@ theorem latestFuture_LCv {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value
     (latestFuture τ_f τs).LCv [] :=
   (BC.Value.AllValidLifetimes.latestFuture hf hs).toLCv
 
-/-- `latestFuture` of well-formed types is well formed. -/
-theorem BC.Value.WellFormed.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {τ_f : BC.Value} {τs : List BC.Value}
-    (hf : τ_f.WellFormed D Δ.toBC)
-    (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) :
-    (latestFuture τ_f τs).WellFormed D Δ.toBC := by
-  induction τs generalizing τ_f with
-  | nil => exact hf
-  | cons τ τs ih =>
-      exact ih (hs τ (by simp)) (fun τ' hτ' => hs τ' (by simp [hτ']))
-
 /-- `latestFuture` of structurally well-formed types is structurally well formed. -/
 theorem BC.Value.WellFormedL.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_f : BC.Value} {τs : List BC.Value}

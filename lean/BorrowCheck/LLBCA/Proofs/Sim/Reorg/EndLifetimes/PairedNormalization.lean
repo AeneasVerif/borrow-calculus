@@ -135,7 +135,14 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
         (by simp only [Call.varPayloads])
         (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
               using Call.sequence_varPayloads hs)
-      borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }, hnosb₂, ?_⟩
+      borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
+      hiddenInv := (by
+          -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+          -- activating a reserved pair (two writes):
+          -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+          -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+          -- pairs (`Env.TransportHiddenFree`).
+          exact sorry) }, hnosb₂, ?_⟩
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
   have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h
@@ -241,6 +248,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hlBorrow.2.2.2.2.1
       · exact hlBorrow.2.2.2.2.2.2.2 τ hτ) hseq
+      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow)
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   obtain ⟨Ω₁, hwL⟩ := hloan.write_exists
     (new := if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)

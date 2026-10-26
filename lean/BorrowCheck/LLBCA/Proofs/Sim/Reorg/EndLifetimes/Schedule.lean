@@ -2085,7 +2085,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (by simpa [Value.toBC] using hsource)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
-          hwf.2.2.2.1 (hwf.2.2.1.relax_alpha (fun _ h => absurd h (by simp)))
+          hwf.2.2.2.1 (hwf.2.2.1.mono_alpha (Finset.empty_subset _))
           (BC.SubtypeM.refl rfl) hcurrentSource
           ((hwf.2.2.2.1.weak hinv.wellFormed.declsWf).toBC_closed))
   | virtualMutLoan hvalue hP hinner ih =>
@@ -2861,7 +2861,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   (by simp only [Call.varPayloads])
                   (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
                         using Call.sequence_varPayloads hseq)
-                borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+                borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
+                hiddenInv := (by
+                  -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+                  -- activating a disjoint reserved pair (two writes):
+                  -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+                  -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+                  -- pairs (`Env.TransportHiddenFree`).
+                  exact sorry) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
             hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
@@ -2909,7 +2916,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (by simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self])
                   simpa only [Value.activationCyclicResLoan, Value.reservedFutureView,
                     apply_ite Call.varPayloads, Call.varPayloads, ite_self] using he)
-              borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+              borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
+              hiddenInv := (by
+                -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+                -- cutting a cyclic reservation inside its loan:
+                -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+                -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+                -- pairs (`Env.TransportHiddenFree`).
+                exact sorry) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hlCut
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
@@ -2981,7 +2995,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   cases vis with
                   | false | true =>
                       simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using hs)
-              borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+              borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
+              hiddenInv := (by
+                -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+                -- a reserved-borrow ending step:
+                -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+                -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+                -- pairs (`Env.TransportHiddenFree`).
+                exact sorry) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1

@@ -427,7 +427,7 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC :=
-    hsubVc.copyableD hkill (hsubτ.copyableD hkill hcpD)
+    hsubVc.copyableD hkill (hsubτ.copyableD (fun _ => nofun) hkill hcpD)
   -- so the retained value has nothing behind an indirection
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
@@ -466,8 +466,16 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable
-  have hviewD : τ_view.CopyableD Γ Δ.toBC :=
-    (hshared.copyableD hkill hcpD).2
+  have hviewD : τ_view.CopyableD Γ Δ.toBC := by
+    by_cases hm : ∀ ρ, m ≠ .sharedExists ρ
+    case pos =>
+      exact (hshared.copyableD hm hkill hcpD).2
+    case neg =>
+      -- TODO(exadt-w3): `m = shared-exists(ρ^?)`: `τ_view` is relaxed-copyable when
+      -- `mut_loan β τ_view ≤ τ` in `shared-exists(ρ^?)` and `τ` is relaxed-copyable.
+      -- `BC.ExtSubtype.copyableD` excludes this mode (Shared-MutableLoan-Exists does not
+      -- relate the loan lifetimes), so this needs its own induction.
+      sorry
   obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   have hsubVc : HasType D Δ Γ ∅ v_c τ_f := hty
@@ -476,7 +484,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hsubτ : BC.ExtSubtype D Δ.toBC (.ext Γ) Α_l .regular τ_f τ_view :=
     subtypeSequence.mem_subtype hwfLoan.2.2.1 hmem
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC :=
-    hsubVc.copyableD hkill (hsubτ.copyableD hkill hviewD)
+    hsubVc.copyableD hkill (hsubτ.copyableD (fun _ => nofun) hkill hviewD)
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
       (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c)

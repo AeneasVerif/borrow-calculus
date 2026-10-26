@@ -180,9 +180,9 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     subst v
     exact .fakeMutLoanDeadLeft rfl hd ih
   case shrLoan =>
-    intro Γx Α Λ v w vc vc' vis vis' ℓ α β hv hw hα hh hs ih
+    intro Γx Α Λ v w vc vc' vis vis' ℓ α β hv hw hα hvisible hh hs ih
     subst v; subst w
-    apply Subtype.shrLoan rfl rfl hα hh
+    apply Subtype.shrLoan rfl rfl hα hvisible hh
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case shrLoanDeadLeft =>
     intro Γx Α Λ v w vc vis ℓ α hv hd hs ih

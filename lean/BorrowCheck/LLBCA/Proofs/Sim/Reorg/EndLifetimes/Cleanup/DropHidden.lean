@@ -763,12 +763,11 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} :
   | .shrLoan false _ none w, Α, Λ, h =>
       .shrLoanDeadLeft rfl .empty (Subtype.dropDeadHidden w h.2)
   | .shrLoan false _ (some a) w, Α, Λ, h =>
-      .shrLoan rfl rfl (.refl rfl)
-        (fun _ => ((h.1 rfl).imp And.right
-          (fun hj => ⟨hj.choose, hj.choose_spec.1, hj.choose_spec.2.1⟩)))
+      .shrLoan rfl rfl (.refl rfl) (fun h => nomatch h)
+        (fun _ => Or.inl ⟨rfl, rfl⟩)
         (Subtype.dropDeadHidden w h.2)
   | .shrLoan true _ _ w, Α, Λ, h =>
-      .shrLoan rfl rfl (.refl rfl) (by simp)
+      .shrLoan rfl rfl (.refl rfl) (fun _ => Or.inl rfl) (by simp)
         (Subtype.dropDeadHidden w h.2)
   | .bot (some w) _, Α, Λ, h =>
       .botBotValue rfl rfl (.refl rfl) (Subtype.dropDeadHidden w h.2.2.1)

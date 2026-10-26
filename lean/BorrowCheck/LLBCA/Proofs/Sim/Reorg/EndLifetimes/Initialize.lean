@@ -91,13 +91,15 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
+    obtain ⟨_, hwb⟩ := h.readValue hborrow
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel.mono hΓΓ'⟩
+      hborrow, hrel.mono h.declsWf hΓΓ' hwb.2.2.2.2⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := h.mbToMl hread
+    obtain ⟨_, hwb⟩ := h.readValue hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel.mono hΓΓ'⟩
+      hloan, hrel.mono h.declsWf hΓΓ' hwb.2.2.2.2⟩
   · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty⟩ :=
       h.cmlToCmb hread
@@ -128,7 +130,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, (ht.mono hΓΓ' sorry sorry), hf.mono hΓΓ'⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
+    obtain ⟨_, hwb⟩ := h.readValue hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono h.declsWf hΓΓ' hwb.2.2.1⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -241,11 +244,23 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed.mono_allowDead,
-    Env.AnonDroppable.mono
-      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
+    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf
+      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.bindings_wf hinv.core.anonDroppable,
     hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
-    hinv.borrowDepAcyclic⟩
+    hinv.borrowDepAcyclic,
+    ⟨by simpa only [Env.consAnonList_nil] using hinv.hiddenWf.2.1.2.2,
+      CyclicSetsCovered.coveredAt_killSet Alpha
+        (by simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered),
+      by
+        -- TODO(exadt-w3): `Env.TransportHiddenFree Ω` at phase entry: for every mutable,
+        -- virtual mutable, cyclic mutable, reserved and cyclic reserved pair, the retained or
+        -- current value's own BC view and its partner's stored future (resp. promised) views are
+        -- disjoint from the value's hidden lifetimes, and so are a cyclic reserved loan's own
+        -- future views with its current value's hidden lifetimes. `hidden_wf` gives it only for the BC views
+        -- of named bindings; the stored views recorded before a lifetime became hidden are the
+        -- open "check item" of `reports/exadt-retarget-hidden.md`.
+        exact sorry⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

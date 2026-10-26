@@ -120,7 +120,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case shrLoan =>
     intros
     subst_vars
-    exact .shrLoan rfl rfl (by assumption) (by assumption) (by aesop)
+    exact .shrLoan rfl rfl (by assumption) (by assumption) (by assumption) (by aesop)
   case shrLoanDeadLeft =>
     intros
     subst_vars

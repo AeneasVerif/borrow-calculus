@@ -396,7 +396,7 @@ theorem assign_sim_realization_of_namespace
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
-                      (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_⟩
+                      (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_⟩
                   · -- TODO(exadt-w3): `hidden_wf` preservation by Eval-Assign: the ADT values
                     -- and hidden lists of the output are those of `hinv₁.hiddenWf` (the moved
                     -- rvalue and the old value pushed as an anonymous binding), and the
@@ -406,6 +406,14 @@ theorem assign_sim_realization_of_namespace
                   · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by Eval-Assign:
                     -- the justifying shared loans of `hinv₁.hiddenConstraintsValid` are kept
                     -- (moved with the rvalue or pushed with the old value).
+                    exact sorry
+                  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Eval-Assign: the
+                    -- cyclic pairs of the output are those of `hinv₁.cyclicSetsCovered` (the
+                    -- rvalue's value moved from the head anonymous binding into the written
+                    -- place, the old value pushed as an anonymous binding); the anchor walks
+                    -- relocate along that move, and a walk reaching the written place from above
+                    -- now crosses its ancestors (its set may change by the visible shared loans
+                    -- and `filter_{Γ,α₀}` of mutable borrows above the place).
                     exact sorry
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/

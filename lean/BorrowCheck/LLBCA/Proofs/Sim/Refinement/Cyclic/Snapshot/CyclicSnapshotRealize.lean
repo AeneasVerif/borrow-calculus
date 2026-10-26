@@ -485,6 +485,11 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             refine ⟨.shrLoan false ℓ α d, .shrLoan rfl rfl (Or.inr rfl) hr, ?_, ?_⟩
             · simpa only [Value.toBC] using hle
             · refine Value.WellFormed.hideSubsumed ?_ (HiddenJustified.of_subsumed hsub hFA)
+                -- TODO(exadt-w3): the loan lifetime `α` is dead or covered by a lifetime of `Α`
+                -- not hidden in the realized payload `d` (`∃ γ ∈ Α, α ≤ γ ∧ γ ∉ hidden(d)`): the
+                -- BC subsumption's witness is not forbidden in BC, but its retargeting into `Α`
+                -- (`hFA`) may pick a lifetime hidden in `d`.
+                sorry
               simp only [Value.WellFormed, ↓reduceIte]
               exact ⟨(by intro h; cases h), hw⟩
   | ifThenElse σ b c τ_i_0 τ =>

@@ -425,7 +425,7 @@ private theorem EnvRead.child {Ω : Env} {π : Path} {v c : Value} {e : PathElem
     (h : EnvRead Ω π v) (hc : v.childAt e = some c) : EnvRead Ω (π ++ [e]) c :=
   EnvRead.append h (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
 
-private theorem Values.getElem?_eraseCyclicSets {us vs : List Value}
+theorem Values.getElem?_eraseCyclicSets {us vs : List Value}
     (h : Values.eraseCyclicSets us = Values.eraseCyclicSets vs) {i : Nat} {v : Value}
     (hv : vs[i]? = some v) :
     ∃ u, us[i]? = some u ∧ v.eraseCyclicSets = u.eraseCyclicSets := by

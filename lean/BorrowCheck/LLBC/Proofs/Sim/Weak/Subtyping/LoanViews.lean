@@ -304,7 +304,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v
     simpa only [Value.mutLoanView] using ih Q
   case shrLoan =>
-    intro Γ Α Λ v v' vc vc' vis vis' ℓ α β hv hv' hα hh hs ih Q
+    intro Γ Α Λ v v' vc vc' vis vis' ℓ α β hv hv' hα hvis hh hs ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case shrLoanDeadLeft =>

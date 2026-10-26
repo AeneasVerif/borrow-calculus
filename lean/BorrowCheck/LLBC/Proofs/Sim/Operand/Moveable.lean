@@ -373,15 +373,15 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.StructMoveable] at hsm
       have hdead : BC.LftDead Γ β := hsm.1 ▸ BC.LftDead.empty
       have hwv : v_inner.WellFormed D Δ Γ ∅ true := by
-        apply hw.2.change_alpha
+        apply hw.2.change_alpha_core (.of_kept _)
         intro γ hγ
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha hd)⟩
+            · exact Or.inr hγ
+        | false => exact Or.inr hγ
+      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha_of_notForbidden hd)⟩
   | shrBorrow hv => subst hv; simp only [moveShape]
   | deadShrBorrow hv =>
       rename_i β τ ov
@@ -442,14 +442,14 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [wrapperSafe]
       intro hα
       have hwv : v.WellFormed D Δ Γ ∅ true := by
-        apply hw.2.change_alpha
+        apply hw.2.change_alpha_core (.of_kept _)
         intro γ hγ
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
             · exact Or.inl (hα ▸ BC.LftDead.empty)
-            · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
-        | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
+            · exact Or.inr hγ
+        | false => exact Or.inr hγ
       exact safe_of_wf hD hwv hal.2
   | shrBorrow ℓ α₀ τ₀ α τ => simp only [wrapperSafe]
   | deadShrBorrow α τ₀ τ => simp only [wrapperSafe]
@@ -2072,7 +2072,7 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           | cycle => simp [Value.childAt] at hg
           | field i => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
-  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' hv hv' hsub hle =>
+  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' m hv hv' hm hsub hle =>
       intro Q ℓ' α₀' τ₀' α' τ'' hr
       subst hv; subst hv'
       have he := (read_leaf_self (by intro e; simp [Value.childAt]) hr).2

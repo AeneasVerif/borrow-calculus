@@ -2687,7 +2687,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hconsΩ']
     exact hbindings.wellFormedAndLive hD hwf
   · rw [hconsΩ']
@@ -2702,6 +2702,10 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     exact sorry
   · -- TODO(exadt-w3): hiddenConstraintsValid of the retargeted environment (the
     -- justifying shared loans are kept by retargeting); needs it for `Ω`.
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` of the retargeted environment; needs
+    -- `cyclic_sets_covered(Γ, Ω)` as a hypothesis of this helper, then as in
+    -- `RetargetedBindings.simInvariant`.
     exact sorry
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -2722,7 +2726,7 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     BindingRetargets.anonDroppable
       hpointwise hinv.core.anonDroppable, hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
-      hinv.borrowDepAcyclic, ?_, ?_⟩
+      hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
   · have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
     have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
     have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles
@@ -2733,6 +2737,13 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     exact sorry
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Reorg-Subtype (the
     -- justifying shared loans are kept by retargeting).
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` preserved by Reorg-Subtype: the cyclic
+    -- pairs of `Ω'` are those of `Ω` with the same `Α_c` (cyclic values are only retargeted
+    -- in their types); an anchor walk of `Ω` maps to one of `Ω'` whose set retargets the old
+    -- one (a visible shared loan made invisible is replaced by its justifier, an enlarged one
+    -- by the larger lifetime). Needs every such replacement to be kept or in `toBC(Γ).live`
+    -- (`reports/exadt-cyclic-pair.md` §4.2–4.3: the tracked-witness invariant).
     exact sorry
 
 private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}

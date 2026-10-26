@@ -2569,16 +2569,6 @@ private theorem BC.endLifetime_ofOpt_eq_self
     BC.LftCtx.endLft Ξ α = α :=
   BorrowCheck.BC.LftCtx.endLft_eq_self h
 
-private theorem BC.LftSet.dead_or_le_validIn' (Γ : BC.LftCtx) {Α : BC.LftSet} :
-    ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.validIn Γ Α, BC.LftLe Γ β γ := by
-  intro β hβ
-  by_cases hl : BC.LftLiveOpt Γ β
-  case pos => exact .inr ⟨β, BC.LftSet.mem_validIn.mpr ⟨hβ, hl⟩, BC.LftLe.refl rfl⟩
-  case neg =>
-    rcases β with _ | b
-    · exact absurd trivial hl
-    · exact .inl (.mem hl)
-
 /-- `BC.TypeDecl.fieldTypes_endLifetimes` with the ended existential
     instantiation given by an equation. -/
 private theorem fieldTypes_endLifetimes_eq {Δ : BC.TyVarCtx} {T_d : BC.TypeDecl}
@@ -2628,8 +2618,13 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
       (∀ γ ∈ Α', BC.LftLiveOpt Γ₀ γ) →
       w.WellFormed D Δ (Γ.killSet Alpha) Α' ad →
       w.WellFormed D Δ (Γ.killSet Alpha) (BC.LftSet.validIn (Γ.killSet Alpha) Α') ad :=
-    fun hl h => h.change_alpha
-      (BC.LftSet.dead_or_le_validIn' _)
+    fun hl h => h.change_alpha_core (.of_kept fun β hβ => by
+      by_cases hlβ : BC.LftLiveOpt (Γ.killSet Alpha) β
+      case pos => exact .inr (BC.LftSet.mem_validIn.mpr ⟨hβ, hlβ⟩)
+      case neg =>
+        rcases β with _ | b
+        · exact absurd trivial hlβ
+        · exact .inl (.mem hlβ))
   induction hend generalizing Α allowDead with
     | ifThenElse hs ht hi hi₀ ho ih =>
         subst_vars
@@ -4656,7 +4651,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
       (fun α ha _ => (hfrozen α ha).elim (Finset.mem_union_left _)
         (Finset.mem_union_right _)) hnone hend
   refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, ?_⟩,
-    ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
   · intro p hp
@@ -4674,6 +4669,12 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by the metadata ending:
     -- needs `hidden_constraints_valid(Γ, Ω)` among the hypotheses and its transport by
     -- `Env.EndLifetimes` into `killSet(Γ, Α)`.
+    sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ.killSet Alpha, Ω')` after the metadata ending:
+    -- needs `cyclic_sets_covered` of the source among the hypotheses and its transport by
+    -- `Env.EndLifetimes` (which rewrites only lifetimes of the dying set to dead ones and
+    -- keeps the cyclic sets, the places of the pairs and the visible shared loans of the
+    -- anchor walks).
     sorry
 
 /-- Ending preserves a payload's original frozen context whenever those

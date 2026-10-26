@@ -425,7 +425,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       sorry), hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    (Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
+    (Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha_core
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   have hvalueValid :=
     (hinv.allValid.read hborrow).2.2.2.2
@@ -448,6 +448,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
         · exact hloanValid.2.2.1
         · exact hloanValid.2.2.2 t ht)
       hseq
+      (hinv.hiddenInv.transportFree.1 hborrow hloan)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
@@ -521,6 +522,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
         · exact hvalid.2.2.2.1
         · exact hvalid.2.2.2.2 t ht)
       hseq
+      (hinv.hiddenInv.transportFree.2.1 hread)
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
@@ -603,7 +605,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   subst α_l₀
   have hwLoan := Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hloan
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    (Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
+    (Env.wellFormed_read_at (hD := hinv.wellFormed.declsWf) hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha_core
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) :=
@@ -625,6 +627,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hlLoan.2.2.1
       · exact hlLoan.2.2.2 τ hτ) hseq
+      (hinv.hiddenInv.transportFree.1 hborrow hloan)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan,
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
@@ -662,6 +665,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hl.2.2.2.1
       · exact hl.2.2.2.2 τ hτ) hseq
+      (hinv.hiddenInv.transportFree.2.1 hread)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw', hl', hc,
     hs.links hinv.wellFormed.declsWf hw.1⟩
 

@@ -75,6 +75,7 @@ public import BorrowCheck.BC.Proofs.ExtCopy
 public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.BC.Proofs.ExtScalarView
 public import BorrowCheck.BC.Proofs.ExistsFields
+public import BorrowCheck.BC.Proofs.ExtModeChange
 
 @[expose] public section
 

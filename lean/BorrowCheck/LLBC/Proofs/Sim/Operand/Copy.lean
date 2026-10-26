@@ -61,7 +61,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨τ, ht, hτ, htype, hwv⟩ := hw
       obtain ⟨w', hc', he'⟩ := ih hD hwv he
       exact ⟨w', hc', .var rfl he'⟩
-  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' hv hv' hsub hl =>
+  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' m hv hv' hm hsub hl =>
       intro hD w hw he
       subst hv; subst hv'
       rw [ToLLBC.cases_iff] at he
@@ -70,7 +70,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hc := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
         hcurrent
       have hc' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
-        (hsub.toCompatRec hD hw₀.toL)
+        (hsub.shrBorrow_content hD hw₀).1
       exact ⟨.shrBorrow ℓ τ_w, .shrBorrow rfl rfl (.refl rfl),
         .shrBorrow rfl (hc'.symm.trans (hc.trans hAnn)) rfl⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>

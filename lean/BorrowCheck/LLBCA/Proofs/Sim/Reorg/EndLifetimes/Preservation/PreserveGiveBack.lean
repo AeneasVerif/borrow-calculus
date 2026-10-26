@@ -294,8 +294,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward hinv.wellFormed.declsWf
-          (hrestoredWf.change_alpha
-            (fun β hβ => hretarget β hβ)) hrestoredVal
+          (hrestoredWf.change_alpha_core (.of_kept hretarget)) hrestoredVal
           htoRestored hbcInner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α'_l :=
       hallow.imp id (fun h => h.leDead hα_l)
@@ -450,7 +449,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis)
       hinv.wellFormed.declsWf
       hloanWf
-      (hsourceWf.2.2.2.1.change_alpha
+      (hsourceWf.2.2.2.1.change_alpha_core
         fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)) hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},
@@ -606,7 +605,14 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
           | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
               using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
-      hwrite_b hsequence hwrite_l⟩,
+      hwrite_b hsequence hwrite_l,
+    (by
+      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+      -- a give-back (ReorgEnd-MutableBorrow-Kill):
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+      -- pairs (`Env.TransportHiddenFree`).
+      exact sorry)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry

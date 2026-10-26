@@ -353,7 +353,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   case shrLoan =>
-    intro Γ Α Λ v v' inner inner' vis vis' ℓ α β hv hv' ha hh hi ih hw
+    intro Γ Α Λ v v' inner inner' vis vis' ℓ α β hv hv' ha _ hh hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC

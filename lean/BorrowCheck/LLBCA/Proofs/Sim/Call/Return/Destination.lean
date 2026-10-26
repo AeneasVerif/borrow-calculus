@@ -112,7 +112,7 @@ theorem store_held_result
                       hclosed.tail_consAnon hwrite) hforget,
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
                     hclosed.tail_consAnon hwrite) _⟩,
-                  hclosedOut, hacyc, ?_, ?_⟩
+                  hclosedOut, hacyc, ?_, ?_, ?_⟩
                 · -- TODO(exadt-w3): `hidden_wf` preservation by the destination write of
                   -- Eval-Call-Body-Return (as for Eval-Assign in
                   -- `assign_sim_realization_of_namespace`): the ADT values and hidden lists of
@@ -120,6 +120,12 @@ theorem store_held_result
                   exact sorry
                 · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by the destination
                   -- write (as for Eval-Assign): the justifying shared loans are kept.
+                  exact sorry
+                · -- TODO(exadt-w3): `cyclic_sets_covered` preservation by the destination
+                  -- write (as for Eval-Assign in `assign_sim_realization_of_namespace`): the
+                  -- written value's pairs and walks relocate into the destination place, the
+                  -- old value is pushed as an anonymous binding, and a walk reaching the
+                  -- destination from above now crosses its ancestors.
                   exact sorry
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,

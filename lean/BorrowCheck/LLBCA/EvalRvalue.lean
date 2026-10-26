@@ -191,10 +191,11 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {ℓ : LoanId} {α₀ β : Lifetime}
-      {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
+      {α : Option Lifetime} {τ₀ τ τ' : BC.Value} {m : BC.ExtSubtypeMode},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       v' = .shrBorrow ℓ β τ' (some β) τ' →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists (some β)) τ₀ τ' →
+      m.IsShared →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow α₀ τ₀) (.shrBorrow β τ') →
       LftGe Γ α₀ β →
       Copy D Δ Γ v v'
   /-- Copy-Tuple -/

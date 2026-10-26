@@ -163,7 +163,7 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       injection he with h₁ h₂ h₃ h₄
       rw [BC.LftVar.some_free_eq_monadLift] at h₃
       subst h₂ h₃ h₄
-      exact (hi.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv hγ).elim
+      exact (hi.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv).elim
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he

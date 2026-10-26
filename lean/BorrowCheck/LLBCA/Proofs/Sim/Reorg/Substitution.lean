@@ -555,6 +555,15 @@ private theorem BC.LftSet.filterLe_image_subst_retarget (σ : Lifetime → Lifet
   · exact Or.inr ⟨β, hmem, BC.LftLe.refl rfl⟩
   · exact Or.inl hdead
 
+private theorem filterLe_image_subst_retargetHidden (σ : Lifetime → Lifetime)
+    {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ] {μ : Option Lifetime} {Α : BC.LftSet}
+    {S : Finset Lifetime} :
+    AlphaRetargetHidden (BC.LftCtx.substLifetimesTight σ Γ) S
+      ((BC.LftSet.filterLe Γ μ Α).image (Option.map σ))
+      (BC.LftSet.filterLe (BC.LftCtx.substLifetimesTight σ Γ) (μ.map σ)
+        (Α.image (Option.map σ))) :=
+  .of_kept fun β hβ => (BC.LftSet.filterLe_image_subst σ β hβ).symm
+
 /-- `replace_dead(Γ, γ, ·)` followed by a compatible collapse `σγ` of `Γ'` equals `σ` followed by
     `{dead_σ(Γ) ↦ γ'}`, when `σγ` sends `γ ↦ γ'` and agrees with `σ` on the lifetimes of `v`. -/
 private theorem BC.Value.substLifetimes_mapOpt_substDead_compat {σ σγ : Lifetime → Lifetime}
@@ -2463,8 +2472,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               (fun hv => BC.LftDead.substLifetimesTight σ (h.2.2.2.2.2.2.2.2.1 hv)),
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.2.1, ?_⟩
-            · exact (ih c _ allowDead (by simp at hsize; omega) hval.2.2.2.2.1 h.2.2.2.1).change_alpha
-                (BC.LftSet.filterLe_image_subst_retarget σ)
+            · exact (ih c _ allowDead (by simp at hsize; omega) hval.2.2.2.2.1 h.2.2.2.1).change_alpha_core
+                (filterLe_image_subst_retargetHidden σ)
             · intro he
               obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 he
               refine ⟨BC.LftDead.substLifetimesTight σ hd, ?_, ?_⟩
@@ -2610,8 +2619,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
             simp only [Value.substLifetimes, Value.WellFormed,
               ] at h ⊢
-            have hinner := (ih v _ _ (by simp_all; omega) hval.2.2.2.2 h.2.2.2.1).change_alpha
-              (BC.LftSet.filterLe_image_subst_retarget σ)
+            have hinner := (ih v _ _ (by simp_all; omega) hval.2.2.2.2 h.2.2.2.1).change_alpha_core
+              (filterLe_image_subst_retargetHidden σ)
             exact ⟨BC.LftLe.substLifetimesTight σ h.1,
               CompatType.substLifetimes σ h.2.1,
               by simpa only [Finset.image_empty, ExtSubtypeMode.rename] using
@@ -5075,13 +5084,15 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
+    obtain ⟨_, hwb⟩ := h.readValue hborrow
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel.mono hΓΓ'⟩
+      hborrow, hrel.mono h.declsWf hΓΓ' hwb.2.2.2.2⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := h.mbToMl hread
+    obtain ⟨_, hwb⟩ := h.readValue hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel.mono hΓΓ'⟩
+      hloan, hrel.mono h.declsWf hΓΓ' hwb.2.2.2.2⟩
   · intro π_l vis ℓ A α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hread
     -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
@@ -5094,7 +5105,8 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
     exact ⟨π_l, vis, α, τ_f, τs, hloan, (htype.mono hΓΓ' sorry sorry)⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
+    obtain ⟨_, hwb⟩ := h.readValue hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono h.declsWf hΓΓ' hwb.2.2.1⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
@@ -5195,9 +5207,11 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     Env.SimInvariant D Δ Γ' [] Ω := by
   refine ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hhidden.symm.subset hDeadBack hlive
       htyVarsFrozen htyVarsForget,
-    Env.AnonDroppable.mono hΓΓ' h.core.anonDroppable,
+    Env.AnonDroppable.mono h.core.wellFormedAndLive.declsWf hΓΓ' h.core.bindings_wf
+      h.core.anonDroppable,
     Env.OuterFramesFrozen.mono hfrozen hhidden.symm.subset h.core.outerFrozen⟩, h.closedCycles,
-    h.borrowDepAcyclic, ?_, hhcv⟩
+    h.borrowDepAcyclic, ?_, hhcv,
+    h.cyclicSetsCovered.mono hΓΓ' hhidden hDeadBack hlive⟩
   have hw := h.hiddenWf
   unfold HiddenWf at hw ⊢
   rw [hhidden]
@@ -5302,7 +5316,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     Env.AnonDroppable.substLifetimes σ hT hinv.core.anonDroppable,
     hfrozen⟩,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
-    hbound.acyclic_of_origin hinv.borrowDepAcyclic, ?_, ?_⟩
+    hbound.acyclic_of_origin hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
   · -- TODO(exadt-w3): `hidden_wf` preservation by the renaming: the hidden lists `η⃗` of
     -- the ADT values are renamed with them (`Value.substLifetimes`), `Γ'.hidden = σ(Γ.hidden)`;
     -- needed: `σ` injective on the hidden lifetimes (`Nodup`, pairwise disjointness of the
@@ -5314,6 +5328,13 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     -- constraint of `Γ'` is the image of one of `Γ` (`Γ'.toLftCtx = σ(Γ)`, `σ(Γ.hidden)`),
     -- justified by the renamed shared loan, ADT value and borrow/loan lifetimes
     -- (`BC.LftLe.substLifetimesTight`, `Read.substLifetimes`).
+    exact sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered` preservation by the renaming: a cyclic pair of
+    -- `Ω.substLifetimes σ` is the image of one of `Ω` (`EnvRead.substLifetimes_inv`) with
+    -- `Α_c` renamed, and an anchor walk renames with it (`filter_{Γ',σ α₀}(σ Α)` contains
+    -- `σ(filter_{Γ,α₀}(Α))`, `BC.LftLe.substLifetimesTight`); the cover transports when `σ`
+    -- maps `toBC(Γ).live` into `toBC(Γ').live` (i.e. does not collapse a BC-visible lifetime
+    -- onto a hidden one) and dead lifetimes to dead ones.
     exact sorry
 
 

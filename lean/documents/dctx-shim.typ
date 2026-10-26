@@ -108,6 +108,8 @@
 #let lxctximplicit(g) = g
 #let lxwithexists(g, v) = helpers.lxwith(g, "exists", v)
 #let pnotforbidden(g, a) = $#a in.not #helpers.lforbidden(g)$
+// LLBCα Subtype-SharedLoan: the reference writes `α^? ∉ hidden(v)` inline.
+#let pnothidden(v, a) = $#a in.not #helpers.phiddenof(v)$
 #let lconstrsle(a, gs) = ${#a <= gamma | gamma in #gs}$
 #let dexistsargs(td, n, r) = helpers.ov(r)
 // `BC.LftCtx.mk`: a lifetime context written as a record, as in Reorg-Subtype-Exists.

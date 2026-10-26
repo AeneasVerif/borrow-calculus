@@ -296,7 +296,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     intro Γ Α Λ v v' vi α hv hd hs ih h
     subst v; simp only [Value.CyclicBaseShape] at h; exact ih h
   case shrLoan =>
-    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hl hd hs ih h
+    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hl hvis hd hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case shrLoanDeadLeft =>
     intro Γ Α Λ v v' vi vis ℓ α hv hd hs ih h

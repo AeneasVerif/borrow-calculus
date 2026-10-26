@@ -4,8 +4,8 @@
   See `doc/Proofs/llbca.typ` (§ Lifetime contexts): the hidden lifetimes of an
   LLBC^α lifetime context and the hidden lists of the ADT values of an
   environment, `hidden_wf(Γ, Ω)`, the validity of the hidden constraints,
-  `hidden_constraints_valid(Γ, Ω)`, and the replacement of hidden lists,
-  `Ω ≈_hidden Ω'`.
+  `hidden_constraints_valid(Γ, Ω)`, the coverage of the sets of the cyclic pairs,
+  `cyclic_sets_covered(Γ, Ω)`, and the replacement of hidden lists, `Ω ≈_hidden Ω'`.
 -/
 module
 
@@ -108,6 +108,37 @@ def HiddenConstraintsValid (Γ : LftCtx) (Ω : Env) : Prop :=
       (∀ P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, P = P₁ ++ PathElem.loan :: P₂ →
         Read v_l P₁ (.resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) →
         BC.LftLe Γ (some c.shorter) (some α₀))
+
+/-- `cyclic_sets_covered(Γ, Ω)`: the sets `Α_c` of the cyclic pairs are covered by
+    lifetimes BC sees (`doc/Proofs/llbca.typ`, § Lifetime contexts): every cyclic pair has
+    an anchor set `Α_l` such that every `γ^? ∈ Α_c` is dead, belongs to `Α_l`, or is below
+    some `x ∈ Α_l` with `x ∈ toBC(Γ).live`. An anchor set of a cyclic mutable pair
+    is the set of a walk of the outer shared loans (`OuterSharedLoans`) from `∅` ending at
+    the cyclic loan's place; for a cyclic reserved pair it is `filter_{Γ,β₀}` of such a set
+    ending at the cyclic borrow's place. -/
+@[typst "pcyccovered" [true, true] false]
+def CyclicSetsCovered (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ (π_b : Path) (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime)
+      (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value) (π_l : Path) (vis : Bool)
+      (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ (π_src : Path) (v_src : Value) (P_src : BC.Projs) (Α_l : BC.LftSet),
+      EnvRead Ω π_src v_src ∧
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l ∧
+      ∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
+        ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live) ∧
+  (∀ (π_l : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime)
+      (τ_f : BC.Value) (τs : List BC.Value) (v_c : Value) (π_b : Path)
+      (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value) (τs' : List BC.Value),
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs') →
+    ∃ (π_src : Path) (v_src : Value) (P_src : BC.Projs) (Α_b : BC.LftSet),
+      EnvRead Ω π_src v_src ∧
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b ∧
+      ∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ BC.LftSet.filterLe Γ (some β₀) Α_b ∨
+        ∃ x, some x ∈ BC.LftSet.filterLe Γ (some β₀) Α_b ∧ BC.LftLe Γ γ (some x) ∧
+          x ∈ Γ.toBC.live)
 
 end BorrowCheck.LLBCA
 

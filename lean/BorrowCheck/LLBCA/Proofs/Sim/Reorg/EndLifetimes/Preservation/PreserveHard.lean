@@ -104,7 +104,14 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed hwf' hwrite,
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
-    hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
+    hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
+    (by
+      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+      -- a hard single-write ending step:
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+      -- pairs (`Env.TransportHiddenFree`).
+      exact sorry)⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

@@ -5268,11 +5268,14 @@
     ) $,
   )
   #v(1.4em)
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-SharedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$)$, $not ("vis"') arrow.r.double #jlftdead($#lxctximplicit($Gamma$)$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $gamma^?$))$, $#jsubv($D$, $Delta$, $Gamma$, $#kw("if") thin "vis"' thin #kw("then") thin #fsetinsert($beta^?$, $Α$) thin #kw("else") thin Α$, $#fsetinsert($ell$, $Λ$)$, $v_("inner")$, $v'_("inner")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad "vis"' arrow.r.double beta^? = alpha^? or #pnothidden($v'_("inner")$, $beta^?$)$, $& not ("vis"') \
+  & quad arrow.r.double not ("vis") \
+  & quad and beta^? = alpha^? \
+  & quad or (#jlftdead($#lxctximplicit($Gamma$)$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $gamma^?$) and #pnothidden($v'_("inner")$, $gamma^?$)))$, $#jsubv($D$, $Delta$, $Gamma$, $#kw("if") thin "vis"' thin #kw("then") thin #fsetinsert($beta^?$, $Α$) thin #kw("else") thin Α$, $#fsetinsert($ell$, $Λ$)$, $v_("inner")$, $v'_("inner")$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_("inner")$)$, $(#avsl($"vis"'$, $ell$, $beta^?$, $v'_("inner")$))$)$,
-    ) $)
+    ) $))
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-ReservedBorrow],
@@ -5788,7 +5791,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Copy-SharedBorrow],
-      $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedexists($beta$)$, $tau_(0)$, $tau'$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $beta$)$,
+      $#pisshared($m$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $m$, $#tshrb($alpha_(0)$, $tau_(0)$)$, $#tshrb($beta$, $tau'$)$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $beta$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $#avsb($ell$, $beta$, $tau'$, $beta$, $tau'$)$)$,
     ) $)
   #v(1.4em)

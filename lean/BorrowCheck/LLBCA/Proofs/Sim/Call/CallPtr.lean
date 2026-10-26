@@ -63,14 +63,17 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_⟩
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := h
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_, ?_⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
   · exact HiddenWf.of_consAnon (by simpa [Env.consAnonList] using hhwf)
   · exact HiddenConstraintsValid.of_consAnon (v := .fnPtr f τs τ_fn τ_fn_0)
       (fun _ _ _ _ _ hr => by cases Read.fnPtr_eq hr) (by simpa [Env.consAnonList] using hhcv)
+  · exact CyclicSetsCovered.of_consAnon (v := .fnPtr f τs τ_fn τ_fn_0)
+      (fun _ _ hr hc => by rw [Read.fnPtr_eq hr] at hc; exact hc)
+      (by simpa [Env.consAnonList] using hcsc)
 
 /-- The BC image of an environment satisfying the invariant has valid lifetimes. -/
 theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

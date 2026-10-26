@@ -165,7 +165,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases he
     · cases he
     · cases he
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   rotate_left 4
   · unfold HiddenWf
     refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
@@ -178,6 +178,20 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
           Env.bindings, Value.hiddenOf, LftCtx.ofBC]
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
+  · rw [Env.consAnonList_nil]
+    constructor
+    · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+      rcases conditionalFixture_read hb with he | he | he | he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+    · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+      rcases conditionalFixture_read hl with he | he | he | he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,

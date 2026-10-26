@@ -64,23 +64,26 @@ open BorrowCheck.BC (LftCtx)
     `Value.WellFormed.change_alpha`, restated with `BC.AlphaRetarget`. -/
 theorem Value.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
     v.WellFormed D Δ Γ Α' allowDead :=
-  h.change_alpha hΑ
+  h.change_alpha hΑ hnf
 
 /-- The list counterpart of `Value.WellFormed.retarget`. -/
 theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {vs : List Value}
-    (h : Values.WellFormed D Δ Γ Α vs allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : Values.WellFormed D Δ Γ Α vs allowDead) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → ∀ w ∈ vs, a ∉ w.hiddenOf) :
     Values.WellFormed D Δ Γ Α' vs allowDead :=
-  h.change_alpha hΑ
+  h.change_alpha hΑ hnf
 
 /-- LLBCα typing is monotone along the cover preorder. -/
 theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {v : Value} {τ : BC.Value}
-    (h : HasType D Δ Γ Α v τ) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : HasType D Δ Γ Α v τ) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
     HasType D Δ Γ Α' v τ :=
-  h.retarget_alpha hΑ
+  h.retarget_alpha hΑ hnf
 
 /-- Future-view sequences are monotone along the cover preorder. -/
 theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -118,18 +121,25 @@ theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
 /-- **Hiding a subsumed shared loan.** A visible shared loan whose lifetime is
     justified by the index (in the sense of the hidden-loan clause) may be
     hidden: the payload's index shrinks from `insert α Α` to `Α`, a step of the
-    cover preorder. -/
+    cover preorder. The loan's lifetime must be dead or covered by a lifetime of `Α`
+    that is not hidden in the payload (`hcov`): the payload's `has_type` premises may
+    bind its hidden lifetimes, which can then not take over from `α`. -/
 theorem Value.WellFormed.hideSubsumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : (Value.shrLoan true ℓ α v).WellFormed D Δ Γ Α allowDead)
-    (hα : HiddenJustified Γ Α allowDead α) :
+    (hα : HiddenJustified Γ Α allowDead α)
+    (hcov : BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ v.NotHidden γ) :
     (Value.shrLoan false ℓ α v).WellFormed D Δ Γ Α allowDead := by
   refine ⟨fun _ => hα, ?_⟩
   have hv : v.WellFormed D Δ Γ (insert α Α) allowDead := by
     simpa only [Value.WellFormed, if_true] using h.2
   simpa only [if_false, Bool.false_eq_true] using
-    hv.retarget (BC.AlphaRetarget.insert_covered (by
-      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered))
+    hv.change_alpha_core (fun β hβ => by
+      rcases Finset.mem_insert.mp hβ with rfl | hβ
+      · rcases hcov with hdead | ⟨γ, hγ, hle, hnotHidden⟩
+        · exact Or.inl hdead
+        · exact Or.inr (Or.inr ⟨γ, hγ, hnotHidden, hle⟩)
+      · exact Or.inr (Or.inl hβ))
 
 /-- Revealing a hidden shared loan always preserves well-formedness: the payload's
     index grows from `Α` to `insert α Α`. -/
@@ -180,12 +190,14 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {v : Value}
-    (h : Forgettable D Δ Γ μ Α inside (.shrLoan true ℓ α v)) :
+    (h : Forgettable D Δ Γ μ Α inside (.shrLoan true ℓ α v))
+    (hnf : ∀ γ ∈ Α, Γ.NotForbidden γ := by
+      exact fun γ _ => BC.ExtLftCtx.notForbidden_ext _ γ) :
     Forgettable D Δ Γ μ Α inside (.shrLoan false ℓ α v) := by
   cases h with
   | shrLoan hv hguard hi =>
       cases hv
-      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha hguard)
+      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha_of_notForbidden hguard hnf)
   | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv
@@ -249,7 +261,9 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      exact hf.hide
+      -- TODO(exadt-w3): the lifetimes of `Α` are not forbidden in `Γ` (the guard witness of the
+      -- hidden loan must be a legal witness of the BC ExtForgettable-SharedLoan premises).
+      exact hf.hide sorry
   | var hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -456,7 +470,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target)
     (hsource : source.WellFormed D Δ Γ Α allow)
-    (hcov : ∃ γ ∈ Value.alphaAt Γ Α source P, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) :
+    (hcov : ∃ γ ∈ Value.alphaAt Γ Α source P,
+      BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ ∧ u.NotHidden γ) :
     target.WellFormed D Δ Γ Α allow := by
   generalize heq : Value.shrLoan false ℓ α u = replacement at hwrite
   induction hwrite generalizing Α allow with
@@ -464,8 +479,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      obtain ⟨γ, hγ, hle, hlive⟩ := hcov
-      exact hsource.hideSubsumed (.of_live hγ hle hlive)
+      obtain ⟨γ, hγ, hle, hlive, hnotHidden⟩ := hcov
+      exact hsource.hideSubsumed (.of_live hγ hle hlive) (Or.inr ⟨γ, hγ, hle, hnotHidden⟩)
   | derefBox hv hp hout hw ih | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsource (by simpa only [Value.alphaAt] using hcov) rfl

@@ -121,8 +121,17 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', ?_, ?_⟩
+    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf hΓ hinv.core.bindings_wf
+      hinv.core.anonDroppable
+  have hcyc : CyclicSetsCovered Γ.freeze target := by
+    have hsrc : CyclicSetsCovered Γ source := hinv.cyclicSetsCovered
+    refine (hsrc.mono hΓ rfl ?_ (fun _ hα => hα)).relocate _ (fun _ _ => rfl) hfwd
+      (fun hc hr => hback hc.loans_ne hr)
+    intro α hd
+    cases hd with
+    | mem hn => exact .mem hn
+    | empty => exact .empty
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', ?_, ?_, by rw [Env.consAnonList_nil]; exact hcyc⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb
@@ -148,10 +157,14 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     -- bindings) — from the BC argument types checked in `toBC(Γ)` — and the hidden lists
     -- stay pairwise disjoint (moves only).
     exact sorry
-  · -- TODO(exadt-w3): `hidden_constraints_valid` of the callee entry environment: the
-    -- justifying shared loans of the caller's hidden constraints are relocated with the
-    -- environment (`hfwd`), the freeze only adds frozen lifetimes.
-    exact sorry
+  · rw [Env.consAnonList_nil]
+    intro c hc
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hle, hread, hadt, hmb, hrl⟩ :=
+      hinv.hiddenConstraintsValid c hc
+    exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hΓ.lftLe hle, hread, hadt,
+      fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb => hΓ.lftLe (hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb),
+      fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb =>
+        hΓ.lftLe (hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
 
 end BorrowCheck.LLBCA.Call
 

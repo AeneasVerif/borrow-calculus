@@ -935,6 +935,15 @@ theorem SharedSubtypeVT.closed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m : BC.ExtSub
     τ.Closed :=
   (h.wellFormed_closed hD hwf).2
 
+/-- `SharedSubtypeVT.mono` for a well-formed value (in any context): its target is
+    then well formed. -/
+theorem SharedSubtypeVT.mono_of_wf {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx} {m : BC.ExtSubtypeMode}
+    {Αwf : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (h : SharedSubtypeVT D Δ Γ m v τ) :
+    SharedSubtypeVT D Δ Γ' m v τ :=
+  h.mono hD hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
+
 /-- Every shared BC view of a well-formed LLBCα value is well formed. -/
 theorem SharedSubtypeVT.wellFormedWF {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet}
     {allowDead : Bool}

@@ -72,7 +72,9 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
     ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
-    acyclic_relocate id hi.borrowDepAcyclic hback, ?_, ?_⟩
+    acyclic_relocate id hi.borrowDepAcyclic hback, ?_, ?_,
+    hi.cyclicSetsCovered.relocate (rootPath id) (fun _ _ => rfl) hfwd
+      (fun hc hr => hback hc.loans_ne hr)⟩
   case refine_2 =>
     -- TODO(exadt-w3): `hidden_wf` of the auxiliary environment, where the held anonymous
     -- binding of `v` becomes the named root `x`: the ADT values and hidden lists are read

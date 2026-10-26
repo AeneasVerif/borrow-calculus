@@ -156,21 +156,21 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
-  · -- TODO(exadt-w3): hiddenWf preservation by a checked root refinement: the refined
-    -- root keeps the ADT values (headers and hidden lists) and the named bindings' BC
-    -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
-    -- relation.
-    sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
-    -- the shared loans, the ADT values below them and the mutable borrows / reserved
-    -- loans on the way keep their lifetimes.
-    sorry
+  · have hhwf : HiddenWf D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    simpa only [Env.consAnonList_nil] using hhwf.initialViews henv
+  · have hhcv : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    simpa only [Env.consAnonList_nil] using hhcv.initialViews henv
+  · have hcsc : CyclicSetsCovered Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+    simpa only [Env.consAnonList_nil] using hcsc.initialViews henv
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -220,7 +220,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -231,10 +231,12 @@ theorem DirectRefine.current_preserves
     -- lifetimes of the hidden set; needs a hidden-list transport for the refinement
     -- relation.
     sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
-    -- the shared loans, the ADT values below them and the mutable borrows / reserved
-    -- loans on the way keep their lifetimes.
-    sorry
+  · have hhcv : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    simpa only [Env.consAnonList_nil] using hhcv.currentViews henv
+  · have hcsc : CyclicSetsCovered Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+    simpa only [Env.consAnonList_nil] using hcsc.currentViews henv
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -276,7 +278,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -290,6 +292,13 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by a checked root refinement:
     -- the shared loans, the ADT values below them and the mutable borrows / reserved
     -- loans on the way keep their lifetimes.
+    sorry
+  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω.update i v')` preserved by a checked root
+    -- refinement (`Env.CyclicRepr`): the cyclic pairs of the refined root are those of `v` at the
+    -- same places with the same `Α_c` (cyclic values keep their stored set), but a visible
+    -- shared loan on an anchor walk may be hidden, so the walk of the refined environment
+    -- loses its lifetime: a member kept or used as a cover through it must be re-covered by
+    -- a BC-visible lifetime (`reports/exadt-cyclic-pair.md` §4.2, tracked witnesses).
     sorry
 
 /-- Every checked cyclic generator preserves the full invariant and counted

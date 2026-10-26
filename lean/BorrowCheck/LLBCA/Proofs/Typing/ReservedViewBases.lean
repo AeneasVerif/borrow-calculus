@@ -7,8 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
 
 namespace BorrowCheck.LLBCA
 
-/-- A pending reserved borrow with a live initial lifetime is not seen as a live
-    mutable borrow. In `shared-exists(ρ^?)` the reserved-borrow view is anchored at
+/-- A pending reserved borrow with a live initial lifetime is not seen as a mutable
+    borrow. In `shared-exists(ρ^?)` the reserved-borrow view is anchored at
     `ρ^?` (SharedSubtype-ReservedBorrow-Exists), which must then not be dead. -/
 theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -16,16 +16,15 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
     (hm : m.IsShared) (hρ : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
     (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)
-    (hγ : BC.LftLive Γ γ)
     (h : SharedSubtypeVT D Δ Γ m (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (.mutBorrow (some γ) promise current)) : False := by
   cases h with
   | resBorrow he hα hβ hmem hf hs =>
       cases he
-      exact ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hs hγ).leDead hα).not_live hv.1
+      exact ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα).not_live hv.1
   | resBorrowExists he hmρ hα hβ hmem hf hs =>
       cases he
-      exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hs hγ).leDead hα)
+      exact hρ _ hmρ ((BC.ExtSubtype.resBorrow_mutBorrow_dead hm hρ hs).leDead hα)
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he

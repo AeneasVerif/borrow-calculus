@@ -821,7 +821,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       v = .shrLoan vis ℓ α v_inner →
       v' = .shrLoan vis' ℓ β v'_inner →
       LftLe Γ.ctx α β →
-      (vis' = false → LftDead Γ.ctx β ∨ ∃ γ ∈ Α, LftLe Γ.ctx β γ) →
+      (vis' = true → β = α ∨ v'_inner.NotHidden β) →
+      (vis' = false →
+        (vis = false ∧ β = α) ∨ LftDead Γ.ctx β ∨
+          ∃ γ ∈ Α, LftLe Γ.ctx β γ ∧ v'_inner.NotHidden γ) →
       Subtype D Δ Γ (if vis' then insert β Α else Α) (insert ℓ Λ) v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}

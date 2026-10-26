@@ -399,12 +399,12 @@ def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Value)
 /-- What the descent of `Value.dissolveAt_bundle` needs to know about the
     occurrences of the dissolved loan inside `v`: they carry the dissolved
     loan's stored future sequence — that is `Value.DissolveUnique` — **and** the
-    index the descent reaches at each of them subsumes `Α_l`, the index at which
-    `Value.DissolveData.restoredWf` and `-.sequence` hold.
+    index the descent reaches at each of them keeps every live lifetime of `Α_l`,
+    the index at which `Value.DissolveData.restoredWf` and `-.sequence` hold.
 
     `Value.alphaAt Γ Α v Q` is exactly the index `Value.WellFormed` threads down to
     the occurrence — resetting behind a borrow indirection, growing at a visible
-    shared loan — so the subsumption clause is `Value.WellFormed.change_alpha`'s
+    shared loan — so the clause is `Value.WellFormed.change_alpha_core`'s kept
     premise stated at the right place. The predicate descends for free, because
     `Read` and `Value.alphaAt` are defined by the same recursion: the child's
     instance *is* the parent's instance at the extended path. At the call site
@@ -416,8 +416,7 @@ def Value.DissolveOcc (Γ : LftCtx) (ℓ₀ : LoanId) (τ_f : BC.Value)
     {τ'_f : BC.Value} {τ's : List BC.Value},
     Read v Q (.cyclicMutLoan vis ℓ₀ Α_c α τ'_f τ's) →
     τ'_f = τ_f ∧ τ's = τs ∧
-      ∀ β ∈ Α_l, BC.LftDead Γ β ∨
-        ∃ γ ∈ Value.alphaAt Γ Α v Q, BC.LftLe Γ β γ
+      ∀ β ∈ Α_l, BC.LftDead Γ β ∨ β ∈ Value.alphaAt Γ Α v Q
 
 theorem Value.DissolveOcc.toUnique {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
     {τs : List BC.Value} {Α_l Α : BC.LftSet} {v : Value}
@@ -468,15 +467,15 @@ theorem Value.Frozen.dissolveAbsent {Γ : BC.LftCtx} {ℓ₀ : LoanId} {v : Valu
     The three disjuncts are the three ways the restored value's forgettability
     can be obtained at the ambient forgettability index: `inside = true` makes
     the index inert; an *absent* loan makes the obligation vacuous; otherwise
-    `Α_l` is subsumed by `Α`, which is `Value.WellFormed.change_alpha`'s
-    premise. The forgettable descent preserves it: `Forgettable-MutableBorrow`
+    every live lifetime of `Α_l` is kept in `Α`, which is
+    `Value.WellFormed.change_alpha_core`'s premise with no hidden witness. The forgettable descent preserves it: `Forgettable-MutableBorrow`
     and `Forgettable-Box` move the index to `inside = true`;
     `Forgettable-SharedLoan` only enlarges `Α`; every other recursive value
     premise keeps `(Α, inside)`. -/
 def Value.DissolveSide (Γ : LftCtx) (ℓ₀ : LoanId) (Α_l Α : BC.LftSet)
     (inside : Bool) (v : Value) : Prop :=
   inside = true ∨ Value.DissolveAbsent ℓ₀ v ∨
-    ∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ
+    ∀ β ∈ Α_l, BC.LftDead Γ β ∨ β ∈ Α
 
 theorem Value.DissolveSide.inside {Γ : LftCtx} {ℓ₀ : LoanId}
     {Α_l Α : BC.LftSet} {inside : Bool} {v : Value} (h : inside = true) :
@@ -513,8 +512,7 @@ theorem Value.DissolveSide.mono_alpha {Γ : LftCtx} {ℓ₀ : LoanId}
   rcases h with h | h | h
   · exact Or.inl h
   · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr (fun β hβ =>
-      (h β hβ).imp_right (fun ⟨γ, hγ, hle⟩ => ⟨γ, hsub hγ, hle⟩)))
+  · exact Or.inr (Or.inr (fun β hβ => (h β hβ).imp_right (fun hmem => hsub hmem)))
 
 /-! ## 4 — the rewriting preserves frozenness
 
@@ -1040,7 +1038,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
               hbcInner.change_alpha_inside).change_alpha (fun _ _ => Or.inl rfl)
           · exact (habs (Q := []) (.base rfl (by rw [hℓ]))).elim
           · exact transportForgettableBackward hD
-              (hdata.restoredWf.change_alpha hle) hvf hdata.restoredToBC hbcInner
+              (hdata.restoredWf.change_alpha_core (.of_kept hle)) hvf hdata.restoredToBC
+              hbcInner
         simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         cases vis with
         | false => exact hrestored
@@ -1362,7 +1361,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           · obtain ⟨hτ_f, hτs, hle⟩ :=
               hunique (Q := []) (.base rfl (by rw [hℓ]))
             have hrestoredWf : v_f.WellFormed D Δ Γ Α mode :=
-              (hdata.mono_mode hmode).restoredWf.change_alpha hle
+              (hdata.mono_mode hmode).restoredWf.change_alpha_core (.of_kept hle)
             have hto : v_f.toBC = latestFuture τ'_f τ's := by
               rw [hτ_f, hτs]
               exact hdata.restoredToBC
@@ -1833,8 +1832,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
           subtypedValSequence.exists_chain hdata.sequence
         obtain ⟨Α_r, hretained⟩ := hdata.retainedWf
-        have hret : ∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Α_r ∪ Α_l, BC.LftLe Γ β γ :=
-          fun β hβ => Or.inr ⟨β, Finset.mem_union_right _ hβ, BC.LftLe.refl rfl⟩
+        have hret : ∀ β ∈ Α_l, BC.LftDead Γ β ∨ β ∈ Α_r ∪ Α_l :=
+          fun _ hβ => Or.inr (Finset.mem_union_right _ hβ)
         have hsharedInner :=
           SharedSubtypeVT.chain_from_stored_view_retarget hD
             hlen hfirst hlast hsubs htos
@@ -1848,7 +1847,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
               rw [htoView] at hexact
               exact SharedSubtypeVT.trans hm hD hwfw
                 (.mutLoanRight rfl
-                  (hexact.mono (by
+                  (hexact.mono_of_wf hD hwfw (by
                     rw [LftCtx.kill_toLftCtx]
                     exact BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _))))
                 hshared)

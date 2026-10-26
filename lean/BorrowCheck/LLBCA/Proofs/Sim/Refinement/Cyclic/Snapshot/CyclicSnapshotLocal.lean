@@ -295,7 +295,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
           rcases hvis with rfl | rfl
           · exact .shrLoan rfl hi (ih hwd.2 hvd.2 hws hc)
           · exact .shrLoan rfl (fun h => by cases h)
-              (ih hwd.2 hvd.2 hws (hc.of_shrLoan_alpha hi))
+              (ih hwd.2 hvd.2 hws (hc.of_shrLoan_alpha_of_notForbidden hi))
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
       intro Γf μ Α Α' allow inside Γv hwd hvd hws hf

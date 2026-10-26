@@ -236,7 +236,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       · exact hfrozen.elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward hinv.wellFormed.declsWf
-          (hrestoredWf.change_alpha (fun β hβ => hretarget β hβ)) hrestoredVal
+          (hrestoredWf.change_alpha_core (.of_kept hretarget)) hrestoredVal
           htoRestored hbcInner
     cases vis with
     | true => exact .fakeMutLoan rfl hallow hrestoredForget
@@ -542,7 +542,14 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
           | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
               using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
-      hwrite_b hsequence hwrite_l⟩,
+      hwrite_b hsequence hwrite_l,
+    (by
+      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
+      -- ReorgEnd-CyclicMutableBorrow (dissolving a cyclic pair):
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
+      -- pairs (`Env.TransportHiddenFree`).
+      exact sorry)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

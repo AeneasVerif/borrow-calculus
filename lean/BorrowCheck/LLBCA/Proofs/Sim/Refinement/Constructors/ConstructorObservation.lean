@@ -397,7 +397,7 @@ theorem SharedSubtypeVT.cml_constructor_base
       refine BC.ExtSubtype.trans_ext ?_ hs
       refine .sharedMutLoanRight rfl rfl hm.1 (BC.ExtLftCtx.notForbidden_ext _ _) ?_
       rw [BC.ExtLftCtx.seal_kill_ext]
-      exact hb.mono_ext (BC.Ctx.Le.kill_self _ _)
+      exact hb.mono_ext hD (BC.Ctx.Le.kill_self _ _) hw.2.2.2.1
   | mutLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow hm he hw hD hl hh
       cases ht
