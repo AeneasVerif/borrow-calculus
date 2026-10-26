@@ -864,35 +864,6 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
           simpa only [Value.dissolveAt, Value.toBC, if_true] using
             BC.SubtypeM.ifThenElse (s := s) rfl rfl (hi Α) (.refl rfl)
 
-/-- Inversion of `BC.Forgettable-MutableLoan`: the two facts the dissolved
-    cyclic mutable loan hands to the restored value. -/
-private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | resLoan hv | resBorrow hv => cases hv
-  | mutLoan htarget hinner hallow =>
-      injection htarget with hβ hτ
-      rw [BC.LftVar.monadLift_inj] at hβ
-      subst hβ
-      subst hτ
-      exact ⟨hinner, hallow⟩
-  | var htarget _ => simp at htarget
-  | box htarget _ => simp at htarget
-  | tuple htarget _ => simp at htarget
-  | lit htarget => simp at htarget
-  | fnPtr htarget => simp at htarget
-  | mutBorrow htarget _ _ => simp at htarget
-  | shrBorrow htarget => simp at htarget
-  | shrLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ => simp at htarget
-  | cons htarget _ _ _ _ _ => simp at htarget
-  | struct htarget _ _ _ _ _ => simp at htarget
-  | bot htarget => simp at htarget
-
 /-- **The structural forgettability transport, one step.** Forgettability is a
     judgement on the value alone, and `Value.WellFormed`'s `.var` clause states
     its forgettability obligation at the *fixed* index `∅` while the ambient
@@ -1034,13 +1005,14 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       by_cases hℓ : ℓ = ℓ₀
       · obtain ⟨rfl, rfl, _⟩ :=
           hunique (Q := []) (.base rfl (by rw [hℓ]))
-        obtain ⟨hbcInner, hallow⟩ := BC.Forgettable.mutLoan_inv hbc
+        obtain ⟨hbcInner, hallow⟩ :=
+          bcForgettable_mutLoanLatest_inside_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc
         have hrestored : Forgettable D Δ Γ Α inside v_f := by
           rcases hside with hins | habs | hle
           · subst hins
             exact (transportForgettableBackward hD hdata.restoredWf hvf
               hdata.restoredToBC
-              hbcInner.change_alpha_inside).change_alpha (fun _ _ => Or.inl rfl)
+              hbcInner.change_alpha_inside).change_alpha_inside
           · exact (habs (Q := []) (.base rfl (by rw [hℓ]))).elim
           · exact transportForgettableBackward hD
               (hdata.restoredWf.change_alpha hle) hvf hdata.restoredToBC hbcInner
@@ -1489,8 +1461,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                     (Value.dissolveAt ℓ₀ v_f inner) :=
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
                 transportForgettableBackward hD hinner.1 hdv rfl
-                  (hinner.2.forgettable_leftRecCS hD hinner.1.toBC
-                    hinner.1.toBC_closed
+                  (hinner.2.forgettable_leftRecCS
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
                   CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1

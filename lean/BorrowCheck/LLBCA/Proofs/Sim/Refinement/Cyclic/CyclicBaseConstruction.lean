@@ -201,34 +201,6 @@ theorem Write.rebase_cyclicBase_image
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
   | cons head tail => exact .refl rfl
 
-/-- Inversion of `Forgettable-MutableBorrow`. -/
-private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {β : Option BC.Lifetime} {p c : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutBorrow β p c)) :
-    BC.Subtype D Δ (Γ.kill β) ∅ c p ∧ BC.Forgettable D Δ Γ ∅ true c := by
-  cases h with
-  | mutBorrow he hs hf =>
-      injection he with h₁ h₂ h₃
-      rw [BC.LftVar.monadLift_inj] at h₁
-      subst h₁ h₂ h₃
-      exact ⟨hs, hf.change_alpha_inside⟩
-  | ifThenElse he => cases he
-  | var he => cases he
-  | box he => cases he
-  | tuple he => cases he
-  | lit he => cases he
-  | shrBorrow he => cases he
-  | mutLoan he => cases he
-  | shrLoan he => cases he
-  | resBorrow he => cases he
-  | resLoan he => cases he
-  | adt he => cases he
-  | cons he => cases he
-  | struct he => cases he
-  | bot he => cases he
-  | fnPtr he => cases he
-  | symbolic he => cases he
-
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
@@ -257,9 +229,8 @@ theorem Write.rebase_cyclicBase_forgettable
           cases suffix with
           | cons head tail => exact hfb
           | nil =>
-              obtain ⟨hsub, hi⟩ := forgettable_mutBorrow_inv hfb
-              exact .mutBorrow rfl ((hs.mono (BC.Ctx.Le.kill_self Γ _)).trans hsub)
-                (BC.Forgettable.of_subtype hD htarget.2.2.2.2.2.2.1 hs hi).change_alpha_inside
+              exact .subtype (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+                (hs.mono_alpha (Finset.empty_subset _))) hfb
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv

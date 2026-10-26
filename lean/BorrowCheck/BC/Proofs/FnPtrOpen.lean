@@ -744,12 +744,12 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse Γ Α m a b h rfl
   case covariant | contravariant | invariant =>
       intros; trivial
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
+  case fSubtype | fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
     | fResBorrow | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic
     | fIfThenElse =>
       intros; trivial

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Compatibility
 
@@ -441,14 +442,33 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
-/-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
-    forgettable supertype, forgettable at `inside = true` as in the premise of
-    `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+/-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
+    declaration, at lifetime arguments that are not dead and with endable
+    forget-selected arguments (`doc/Proofs/llbca.typ`, § Reorganizations). The
+    declaration's lifetime context `lifetimes ∪ lifetimeConstraints` is
+    `T_d.lftCtx hc`, which needs the consistency proof `hc`. -/
+@[typst "pinstforgettable" [true, true, true, true] false]
+def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Value) : Prop :=
+  ∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Value) (Α_d : BC.LftSet) (inside : Bool)
+    (αs : List (Option Lifetime)) (τs : List BC.Value),
+    D.HasTypeDecl T T_d ∧
+    T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    (∃ hc : T_d.Consistent,
+      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d) ∧
+    (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+    (∀ j (hj : j < τs.length), T_d.forget[j]? = some true →
+      BC.Value.Endable D Δ.toBC Γ τs[j]) ∧
+    τ = τ_d.substDecl T_d (αs.map BC.LftVar.ofOpt) τs
+
+/-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable, forgettable or
+    instantiated forgettable supertype, forgettable at `inside = true` as in the
+    premise of `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendablesource" [true, true, true, true, true] false]
 def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=
-  ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
-    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')
+  (∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
+    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')) ∨
+  (∃ Α' τ', BC.Subtype D Δ.toBC Γ Α' τ τ' ∧ InstForgettable D Δ Γ τ')
 
 mutual
 /-- `endable_dying(𝒟, Δ, Γ, Α, v)`: every borrow of `v` whose concrete

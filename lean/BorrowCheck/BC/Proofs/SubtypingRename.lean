@@ -401,14 +401,10 @@ theorem AdtLftForgettable.substLifetimes
     (h : AdtLftForgettable D Γ T αs) :
     AdtLftForgettable D (LftCtx.substLifetimes σ Γ) T
       (αs.map (Option.map σ)) := by
-  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, αs'.map (Option.map σ), by simpa only [List.length_map],
-    fun i hi => ?_, fun c hc => ?_⟩
-  · simp only [List.length_map] at hi
-    simpa only [List.getElem_map] using
-      LftComp.substLifetimesR σ (hcomp i hi)
-  · simpa only [← TypeDecl.lftArg_map (f := Option.map σ) rfl] using
-      LftLe.substLifetimesR σ (hcons c hc)
+  obtain ⟨T_d, hd, hcons⟩ := h
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  simpa only [← TypeDecl.lftArg_map (f := Option.map σ) rfl] using
+    LftLe.substLifetimesR σ (hcons c hc)
 
 theorem LftSet.filterLe_image_subst (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [hσ : LftRenaming σ] {μ : Option Lifetime} {Α : LftSet} :
@@ -489,7 +485,7 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse,
     @Forgettable.recAll D Δ
@@ -512,7 +508,7 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse⟩
   case literalValue =>
@@ -785,6 +781,10 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       intros
       rename_i ih ih' σ hσ
       exact .invariant ih ih'
+  case fsubtype =>
+      intros
+      rename_i ihs ihf σ hσ
+      exact .subtype ihs ihf
   case fvar =>
       intros
       rename_i hτ hconstraint σ hσ
@@ -819,10 +819,9 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       rw [LftCtx.kill_substLifetimesR σ] at ihsub
       simp only [Finset.image_empty] at ihsub
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      -- the inner premise is at `inside = true`, where `Α` is irrelevant
       exact .mutBorrow rfl ihsub
-        (Forgettable.change_alpha (ihinner (σ := σ) (hσ := inferInstance))
-          (fun _ _ => Or.inl rfl))
+        ((ihinner (σ := σ) (hσ := inferInstance)).mono_alpha
+          (LftSet.filterLe_image_subset σ))
   case fshrBorrow =>
       intros
       rename_i hτ σ hσ

@@ -170,7 +170,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     exact .virtualMutLoan hsource htarget hle hprefix
       (ih Α' hΑ) (hseq.relax_alpha (alpha_le_of_subset hΑ))
       (hbase.mono_alpha hΑ)
-      (hforget.change_alpha (fun _ _ => Or.inl rfl))
+      (hforget.change_alpha_inside)
   case fakeMutLoan =>
     intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih Α' hΑ
@@ -241,7 +241,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Α Λ source target inner inner' α τ_f τs
       hsource htarget hlive hinner hforget hbase hseq ih _ Α' hΑ
     exact .virtualMutLoanRight hsource htarget hlive (ih Α' hΑ)
-      (hforget.change_alpha (fun _ _ => Or.inl rfl))
+      (hforget.change_alpha_inside)
       (hbase.mono_alpha hΑ)
       (hseq.relax_alpha (alpha_le_of_subset hΑ))
   case fakeMutLoanRight =>

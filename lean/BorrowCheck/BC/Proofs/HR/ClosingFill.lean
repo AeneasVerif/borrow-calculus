@@ -1276,7 +1276,7 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse,
     @Forgettable.recAll D Δ
@@ -1292,7 +1292,7 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse⟩
   case literalValue =>
@@ -1528,6 +1528,9 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       have hs₀ := ih₀ (δ := δ)
       have hs₁ := ih₁ (δ := δ)
       exact .invariant hs₀ hs₁
+  case fSubtype =>
+      intros; rename_i ihs ihf δ
+      exact .subtype (ihs (δ := δ)) (ihf (δ := δ))
   case fVar =>
       intros; rename_i hv htv δ
       subst hv

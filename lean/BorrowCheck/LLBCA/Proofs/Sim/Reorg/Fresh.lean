@@ -1365,7 +1365,11 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (hαlft (hτv τ_j hτj)) (hwfs τ_j hτj).toL (hτc τ_j hτj) hF₁⟩
     simp only [Finset.mem_union, Finset.mem_singleton, BC.LftCtx.mem_lifetimes_iff_live,
       hliveA] at hx ⊢
-    tauto
+    rcases hx with (rfl | hx) | hx | hx
+    · exact Or.inr rfl
+    · exact Or.inl (Or.inl hx)
+    · exact Or.inl (Or.inr (Or.inl hx))
+    · exact Or.inl (Or.inr (Or.inr hx))
   · -- the (*) conditions in the larger context
     rw [FnPtrStar.ofValid hτv']
     obtain ⟨-, hγcl⟩ := hstar

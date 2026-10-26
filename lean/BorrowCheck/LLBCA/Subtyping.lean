@@ -851,7 +851,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ source target
 
 /-- Forgettability of an LLBC^α value, `Γ, Α ⊢_inside v ≤ ⊥`. The structural judgement
-    mirrors BC forgettability: `inside` records whether the current position is inside a
+    follows BC forgettability: `inside` records whether the current position is inside a
     mutable borrow, and `Α` is the same set of enclosing target-side shared-loan lifetimes
     that subtyping carries. It has no environment parameter and performs no loan lookup.
 

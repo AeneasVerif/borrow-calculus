@@ -333,11 +333,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           have hf' : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
             (transportForgettableBackward hD hcurrent.wellFormed
               (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
-              (BC.Subtype.forgettable_leftRecCS hD hcurrent.wellFormed.toBC
-                hcurrent.wellFormed.toBC_closed
+              (BC.Subtype.forgettable_leftRecCS
                 hcurrent.subtypeBack.of_empty_alpha
-                (hf.toBC hc).change_alpha_inside)).change_alpha
-              (fun _ _ => Or.inl rfl)
+                (hf.toBC hc).change_alpha_inside)).change_alpha_inside
           exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack ht, hf'⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
           (.loan res ℓ α₀ α p vis β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
@@ -356,11 +354,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hforget : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
           (transportForgettableBackward hD hcurrent.wellFormed
             (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
-          (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
-            hcurrent.wellFormed.toBC
-            hcurrent.wellFormed.toBC_closed
-            (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha
-          (fun _ _ => Or.inl rfl)
+          (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRecCS
+            (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha_inside
         have htarget :
             (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts (current.endHardShrBorrows Ξ)).WellFormed
               D Δ Γ Α allowDead :=
@@ -516,14 +511,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           transportForgettableBackward hD
             hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1)
               rfl
-            (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
-              hinner.wellFormed.toBC
-              hinner.wellFormed.toBC_closed
+            (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS
               (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside)
         have hforget :
             Forgettable D Δ Γ ∅ true
               (inner.endHardShrBorrows Ξ) :=
-          hforgetΑ.change_alpha (fun _ _ => Or.inl rfl)
+          hforgetΑ.change_alpha_inside
         have htargetWf :
             (Value.virtualMutLoan α₀ α
               (inner.endHardShrBorrows Ξ) τ_f τs).WellFormed
@@ -620,9 +613,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               transportForgettableBackward hD
                 hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval)
                   rfl
-                (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS hD
-                  hinner.wellFormed.toBC
-                  hinner.wellFormed.toBC_closed
+                (hinner.subtypeBack.of_empty_alpha.forgettable_leftRecCS
                   (hwf.1.toBC hwf.2.2.1))
             have htargetWf :
                 (Value.bot

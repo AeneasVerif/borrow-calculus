@@ -57,29 +57,14 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
   | .invariant, α, β => LftEq Γ α β
 
 /-- `adt_lft_forgettable(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails every
-    lifetime constraint declared by `T` — not necessarily at the instantiated
-    arguments themselves, but at arguments `α'?⃗` they may first be weakened to
-    along the declared variances.
-
-    The existential is what makes `Forgettable-Adt` stable under subtyping of the
-    ADT header: since `LftComp` is transitive at each variance, an entailment at
-    the target arguments transports to the source ones by composing with the
-    header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
-    (`AdtLftForgettable.of_direct`).
-
-    Regular and strong endability use this witness-based condition through
-    whole-ADT forgettability. -/
+    lifetime constraint declared by `T`, at the instantiated lifetime arguments. -/
 @[typst "padtlftforgettable" [true, true, true, true] false]
 def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
   ∃ T_d : TypeDecl, D.HasTypeDecl T T_d ∧
-  ∃ αs' : List (Option Lifetime),
-    ∃ _ : αs.length = αs'.length,
-    (∀ i (hi : i < αs.length),
-      LftComp Γ (T_d.lftVariance i) αs[i] (αs'[i]'(by omega))) ∧
     ∀ c ∈ T_d.lifetimeConstraints,
-      LftLe Γ (T_d.lftArg αs' c.shorter)
-        (T_d.lftArg αs' c.longer)
+      LftLe Γ (T_d.lftArg αs c.shorter)
+        (T_d.lftArg αs c.longer)
 /-- The mode `m ∈ {regular, shared, fnptr}` of the subtyping judgement
     (`doc/BC/06-subtyping.typ`). The shared mode compares the types seen through a
     shared borrow and admits the additional rules Subtype-Shared-*. The `fnptr`
@@ -510,6 +495,12 @@ inductive SubtypeMV :
 @[rules "Forgettable rules", "Forgettable", typst "jforgetbc" [true, true, true, true, true, true]]
 inductive Forgettable :
     DeclCtx → TyVarCtx → LftCtx → LftSet → Bool → Value → Prop where
+  /-- Forgettable-Subtype -/
+  | subtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {inside : Bool} {τ τ' : Value},
+      SubtypeM D Δ Γ Α .regular τ τ' →
+      Forgettable D Δ Γ Α inside τ' →
+      Forgettable D Δ Γ Α inside τ
   /-- Forgettable-Var -/
   | var : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {inside : Bool} {v : Value} {name : String},
@@ -561,9 +552,7 @@ inductive Forgettable :
       A shared loan is forgettable when we are inside a mutable borrow or a box, when its
       lifetime is dead, or when it is *subsumed* by an enclosing target-side
       shared loan recorded in `Α` — the same side condition as
-      `Subtype-SharedLoan-Subsumed`. Without the third disjunct
-      `Forgettable.of_subtype` is false at a nonempty `Α`, and BC subtyping
-      loses cut elimination. -/
+      `Subtype-SharedLoan-Subsumed`. -/
   | shrLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {inside : Bool} {v : Value} {β : Option Lifetime} {τ : Value},
       v = .shrLoan β τ →
@@ -591,8 +580,7 @@ inductive Forgettable :
       D.HasTypeDecl T T_d →
       /- The value is applied at the declared arity. Substitution into a
          declared field type is positional, so without this the clause premise
-         below would say nothing about the type variables left unsubstituted,
-         and `Subtype.forgettable_left` would fail. -/
+         below would say nothing about the type variables left unsubstituted. -/
       (hlenα : T_d.lifetimes.length = αs.length) →
       (hlenτ : T_d.typeVars.length = τs.length) →
       AdtLftForgettable D Γ T αs →
@@ -951,6 +939,7 @@ attribute [docRule "Shared-ReservedLoan-Activate"] SubtypeM.sharedResLoanActivat
 attribute [docRule "Covariant"] SubtypeMV.covariant
 attribute [docRule "Contravariant"] SubtypeMV.contravariant
 attribute [docRule "Invariant"] SubtypeMV.invariant
+attribute [docRule "Subtype"] Forgettable.subtype
 attribute [docRule "Box"] Forgettable.box
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple

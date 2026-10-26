@@ -6,31 +6,15 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 
 namespace BorrowCheck.LLBCA
 
-/-- Inverting BC's `Forgettable-MutableLoan`: no other BC forgettability rule
-    concludes about a BC mutable loan, so the wrapped view is itself forgettable.
-    Needed because `toBC`'s hidden-ML case erases the loan wrapper, leaving only
-    that view in the BC image. -/
+/-- A forgettable BC mutable loan has a forgettable view: the view is below the
+    loan by Subtype-MutableLoan-Same. Needed because `toBC`'s hidden-ML case
+    erases the loan wrapper, leaving only that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option BC.LftVar}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
     {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | var hv => simp at hv
-  | box hv => simp at hv
-  | tuple hv => simp at hv
-  | lit hv => simp at hv
-  | mutBorrow hv => simp at hv
-  | shrBorrow hv => simp at hv
-  | mutLoan hv hinner => injection hv with _ hτ; subst hτ; exact hinner
-  | shrLoan hv => simp at hv
-  | adt hv => simp at hv
-  | cons hv => simp at hv
-  | struct hv => simp at hv
-  | bot hv => simp at hv
-  | fnPtr hv => simp at hv
-  | resLoan hv | resBorrow hv => cases hv
+    BC.Forgettable D Δ Γ Α inside τ :=
+  .subtype (.mutLoanSame rfl rfl (.refl rfl)) h
 
 /-- For a consistent source, annotated forgettability implies BC-image
     forgettability. A hidden mutable view exposes the forgettable future payload.
@@ -160,7 +144,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
              is the latest future view alone; strip the wrapper by inverting BC's
              Forgettable-MutableLoan. -/
           simp only [Value.toBC]
-          exact bcForgettable_mutLoan_inv hbc
+          exact bcForgettable_mutLoan_inv (β := some _) hbc
   case cyclicMutLoan =>
       intros
       subst_vars
@@ -261,7 +245,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst v
       cases vis with
       | true => simpa only [Value.toBC] using hbc
-      | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv hbc
+      | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv (β := some _) hbc
   case cyclicResBorrow =>
       intros
       subst_vars
@@ -315,6 +299,35 @@ theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
   | none => trivial
   | some _ => trivial
 
+/-- A BC mutable loan of a latest future view that is forgettable outside an
+    indirection has a dead lifetime and a forgettable view. -/
+theorem bcForgettable_mutLoanLatest_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
+    (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (h : BC.Forgettable D Δ Γ Α false
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
+    BC.LftDead Γ α ∧ BC.Forgettable D Δ Γ Α false (latestFuture τ_f τs) := by
+  have hh := h.forgetHead hD (BC.Value.WellFormed.mutLoan_iff.mpr
+    ⟨latestFuture_bcWellFormed hf hτs, lftVar_LC_bind _ _⟩)
+  simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hh
+  exact ⟨hh.1, hh.2.1⟩
+
+/-- `bcForgettable_mutLoanLatest_inv` at any position: the view is forgettable
+    (Subtype-MutableLoan-Same) and the lifetime is dead outside an indirection. -/
+theorem bcForgettable_mutLoanLatest_inside_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {α : Option Lifetime} {τ_f : BC.Value}
+    {τs : List BC.Value} (hD : D.WellFormed) (hf : τ_f.WellFormed D Δ)
+    (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (h : BC.Forgettable D Δ Γ Α inside
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) (latestFuture τ_f τs))) :
+    BC.Forgettable D Δ Γ Α inside (latestFuture τ_f τs) ∧
+      (inside = true ∨ BC.LftDead Γ α) := by
+  refine ⟨.subtype (.mutLoanSame rfl rfl (.refl rfl)) h, ?_⟩
+  cases inside with
+  | true => exact Or.inl rfl
+  | false => exact Or.inr (bcForgettable_mutLoanLatest_inv hD hf hτs h).1
+
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
@@ -338,7 +351,7 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
     Forgettable D Δ Γ Α true v :=
   (transportForgettableBackward hD hwf hval hto
-    (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
+    hforget.change_alpha_inside).change_alpha_inside
 
 
 end BorrowCheck.LLBCA

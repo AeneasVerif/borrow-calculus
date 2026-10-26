@@ -499,7 +499,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse
   case refl =>
@@ -730,6 +730,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     intros
     rename_i _ _ ih₀ ih₁ hm γ hγ
     exact .invariant (ih₀ hm γ hγ ∅) (ih₁ hm γ hγ ∅)
+  case fsubtype => intros; trivial
   case fvar => intros; trivial
   case fbox => intros; trivial
   case ftuple => intros; trivial

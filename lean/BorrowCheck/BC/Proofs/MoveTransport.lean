@@ -27,6 +27,7 @@ public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.Moveable
+public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
@@ -79,35 +80,6 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
     subst hij
     exact hsel i hj' hC'
-
-/-- Inverting `Forgettable-Cons`: every field of a forgettable constructor
-    application is forgettable. -/
-private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {ins : Bool} {T : String} {n : Nat}
-    {τs υs : List Value}
-    (h : Forgettable D Δ Γ Α ins (.cons T n τs υs)) :
-    ∀ k (hk : k < υs.length), Forgettable D Δ Γ Α ins υs[k] := by
-  cases h with
-  | cons hv _ _ _ _ hfields =>
-      injection hv with hT hn hτs hυ
-      subst hT; subst hn; subst hτs; subst hυ
-      exact hfields
-  | var hv _ => simp at hv
-  | box hv _ => simp at hv
-  | tuple hv _ => simp at hv
-  | lit hv => simp at hv
-  | mutBorrow hv _ _ => simp at hv
-  | shrBorrow hv => simp at hv
-  | mutLoan hv _ _ => simp at hv
-  | shrLoan hv _ _ => simp at hv
-  | resLoan hv _ _ => simp at hv
-  | resBorrow hv _ => simp at hv
-  | adt hv => simp at hv
-  | struct hv => simp at hv
-  | bot hv => simp at hv
-  | fnPtr hv => simp at hv
-  | symbolic hv => cases hv
-  | ifThenElse hv => cases hv
 
 /-! ### Inverting `SubtypeTF` for moveability, by source head -/
 
@@ -385,24 +357,17 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             rw [hmv.2.1] at hb
             have hd := LftDead.leDead LftDead.empty hb
             exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl (by decide) hd hf.toSubtype, hmv.2.2⟩
-        | resLoanLeft he hpc hcf hcs hce hforget hsub =>
+        | resLoanLeft he hpc hcf hcs hce hforget' hsub =>
             injection he
             subst_free
             have hwitness : ∃ ρ, Subtype D Δ Γ Α _ ρ ∧ ρ.isMoveable D Δ :=
               ⟨_, hsub.toSubtype, hmv⟩
             rcases Subtype.isMoveable_inv_mutLoan hsub hmv with hforget | ⟨hd, ht⟩
-            · cases hforget with
-              | mutLoan he hi hallow =>
-                  injection he
-                  subst_free
-                  rcases hallow with hfalse | hd
-                  · cases hfalse
-                  · exact Or.inr ⟨hd, hwitness⟩
-              | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
-              | resLoan he | resBorrow he | box he | adt he | struct he | cons he | bot he
-              | fnPtr he => cases he
-              | symbolic he => cases he
-              | ifThenElse he => cases he
+            · /- The guard of the activated loan is below the reserved one's own
+                 mutable borrow, so the reserved loan is forgettable. -/
+              refine Or.inl (.resLoan rfl ?_ hforget)
+              exact .subtype (.mutBorrow (β := none) rfl rfl (.deadLe .empty) (.refl rfl) hcs)
+                hforget'.of_empty_alpha
             · rcases hd with rfl | hd
               · exact Or.inr ⟨.empty, hwitness⟩
               · exact Or.inr ⟨hd, hwitness⟩
@@ -573,9 +538,11 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             simp only [Value.isMoveable_cons] at hmv
             exact fun k hk =>
               Or.inl ⟨μs[k], .refl rfl, hmv _ (List.getElem_mem hk)⟩
-        | bot he _ hf _ =>
+        | bot he _ hf hcompat hwb =>
             subst he
-            exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
+            have hcl := (Compat.closed_iff hD hcompat).mp hwb.closed
+            have hwc := ((Compat.wellFormedL_iff hD hcompat hwb.closed).mp hwb.toL).toWF hcl
+            exact fun k hk => Or.inr (Forgettable.cons_inv hD hwc hf k hk)
         | cons he₀ he₁ _ _ hlenυ hfields =>
             injection he₀ with _ _ _ heμ
             subst heμ; subst he₁

@@ -74,15 +74,10 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     {Ξ : LftCtx} {T : String} {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Ξ) :
     AdtLftForgettable D Γ' T (endLftArgs Ξ αs) := by
-  obtain ⟨T_d, hd, αs', _, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, endLftArgs Ξ αs',
-    by simpa only [endLftArgs_eq_map, List.length_map],
-    fun i hi => ?_, fun c hc => ?_⟩
-  · simp only [endLftArgs_eq_map, List.getElem_map]
-    simp only [endLftArgs_eq_map, List.length_map] at hi
-    exact hctx.lftComp (hcomp i hi)
-  · rw [← TypeDecl.lftArg_endLftArgs, ← TypeDecl.lftArg_endLftArgs]
-    exact hctx.lftLe (hcons c hc)
+  obtain ⟨T_d, hd, hcons⟩ := h
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  rw [← TypeDecl.lftArg_endLftArgs, ← TypeDecl.lftArg_endLftArgs]
+  exact hctx.lftLe (hcons c hc)
 
 /-- Instantiating a declared type commutes with normalization in `Γ`, for every
     instantiation (`αs`, `τs`) and every ending `τs'` of the type arguments. The

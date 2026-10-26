@@ -193,9 +193,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
       have hcm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).Closed :=
         ⟨hc.1, hc.2.1, hc.2.2.1⟩
-      have hwfm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).WellFormed D Δ :=
-        hwm.toWF hcm
-      have hf := Forgettable.of_subtype (inside := false) hD hwfm (hd hdead) (.bot rfl)
+      have hf := Forgettable.of_subtype (inside := false) (hd hdead) (.bot rfl)
       have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm
       simp only [Value.substSymbols] at hf'
       exact .bot rfl rfl hf' (.refl rfl) nofun

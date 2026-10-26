@@ -294,15 +294,12 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     · subst hin
       have hn := hmk hb
       exact (transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRecCS hD hn.toBC
-          hn.toBC_closed hsub.of_empty_alpha
-          ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
-        (fun _ _ => Or.inl rfl)
+        (BC.Subtype.forgettable_leftRecCS hsub.of_empty_alpha
+          ((hforget.change_alpha_inside).toBC hb))).change_alpha_inside
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
     · have hn := (hmk hb).change_alpha hret
       exact transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRecCS hD hn.toBC
-          hn.toBC_closed hsub.of_empty_alpha (hforget.toBC hb))
+        (BC.Subtype.forgettable_leftRecCS hsub.of_empty_alpha (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -536,9 +533,9 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     rcases hside with hins | hfrozen | hretarget
     · subst hins
       have hfo : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
-        hf.change_alpha (fun _ _ => .inl rfl)
+        hf.change_alpha_inside
       have hfn := transportForgettableBackward hD hn hnewVal hto (hfo.toBC ho)
-      exact hfn.change_alpha (fun _ _ => .inl rfl)
+      exact hfn.change_alpha_inside
     · exact (hnotFrozen hfrozen).elim
     · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
       have hn' := hn.change_alpha (fun a ha => hretarget a ha)

@@ -78,20 +78,6 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hbc
   | _ => simp_all
 
-/-- Inversion of BC's `Forgettable-MutableLoan`. -/
-private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
-  cases h with
-  | mutLoan htarget hinner hallow =>
-      injection htarget with hβ hτ
-      rw [BC.LftVar.monadLift_inj] at hβ
-      subst hβ hτ
-      exact ⟨hinner, hallow⟩
-  | _ => simp_all
-
 /-- The local half of `preserve_dissolve`: the two writes preserve
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
     `EndWriteData` bundles that the invariant transports consume. -/
@@ -204,8 +190,11 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
     intro Α' A inside hside hf
+    have hloanWf :=
+      Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
     obtain ⟨hbcInner, hallow⟩ :=
-      BC.Forgettable.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
+      bcForgettable_mutLoanLatest_inside_inv hinv.wellFormed.declsWf hloanWf.2.2.2.1 hloanWf.2.2.2.2
+        (Forgettable.cyclicMutLoan_inv hf)
     have hrestoredForget :
         Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
@@ -214,7 +203,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
           transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
             htoRestored hbcInner.change_alpha_inside
-        exact h₀.change_alpha (fun _ _ => Or.inl rfl)
+        exact h₀.change_alpha_inside
       · exact hfrozen.elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward hinv.wellFormed.declsWf
@@ -596,18 +585,14 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>
         cases hv
-        cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
-        | mutBorrow hv hs hc =>
-            injection hv with hβ hp hc'
-            rw [BC.LftVar.monadLift_inj] at hβ
-            subst hβ hp hc'
-            apply Forgettable.mutBorrow rfl
-            · simpa only [HasType, hto] using hs
-            · exact (transportForgettableBackward hD hwout houtVal hto
-                (hc.change_alpha (fun _ _ => .inl rfl))).change_alpha (fun _ _ => .inl rfl)
-        | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | struct hv | bot hv
-        | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv | fnPtr hv => cases hv
+        have hbw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hD
+        have hbw' := hbw.toBC.toWF hbw.toBC_closed
+        simp only [Value.toBC] at hbw'
+        obtain ⟨hs, hc⟩ := hf.mutBorrow_inv hD hbw'
+        apply Forgettable.mutBorrow rfl
+        · simpa only [HasType, hto] using hs
+        · exact (transportForgettableBackward hD hwout houtVal hto
+            hc.change_alpha_inside).change_alpha_inside
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv

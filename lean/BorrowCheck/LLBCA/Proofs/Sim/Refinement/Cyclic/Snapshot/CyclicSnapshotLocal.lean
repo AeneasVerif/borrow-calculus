@@ -53,7 +53,7 @@ theorem CyclicRepr.forgettable_lower
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   exact transportForgettableBackward hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecCS hD hw.toBC hw.toBC_closed (h.toBC_subtype hb (hv.weak hD))
+    (BC.Forgettable.of_subtypeRecCS (h.toBC_subtype hb (hv.weak hD))
       (hf.toBC hv))
 
 /-- `CyclicRepr.forgettable_lower` at `inside = true`, where the forgettability
@@ -68,9 +68,8 @@ theorem CyclicRepr.forgettable_lower_inside
     (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
   (transportForgettableBackward hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecCS (Α := Α_w) hD hw.toBC hw.toBC_closed
-      (h.toBC_subtype hb (hv.weak hD)) (hf.toBC hv).change_alpha_inside)).change_alpha
-    (fun _ _ => Or.inl rfl)
+    (BC.Forgettable.of_subtypeRecCS (Α := Α_w)
+      (h.toBC_subtype hb (hv.weak hD)) (hf.toBC hv).change_alpha_inside)).change_alpha_inside
 
 theorem Values.Frozen.of_forall_get {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].Frozen Γ) : Values.Frozen Γ vs := by
@@ -283,7 +282,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | ifThenElse he hc ht =>
           cases he
           refine .ifThenElse rfl (ih hwd.1 hvd.1 hws.1 hc)
-            (BC.Forgettable.of_subtype hD hwd.2.1
+            (BC.Forgettable.of_subtype
               (hτ.le Δ.toBC hD hws.2.1 _ _) ht)
   | mutLoan hv hw hs =>
       subst hv hw
@@ -297,11 +296,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | mutLoan he hb =>
           cases he
-          refine .mutLoan rfl (BC.Forgettable.of_subtype hD ?_
+          exact .mutLoan rfl (BC.Forgettable.of_subtype
             (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
               (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.1 hws.2) _ _)) hb)
-          exact BC.Value.WellFormed.mutLoan_iff.mpr
-            ⟨latestFuture_bcWellFormed hwd.2.2.2.1 hwd.2.2.2.2, trivial⟩
   | virtualMutLoan hv hw hs =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -314,11 +311,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | virtualMutLoan he hb hc =>
           cases he
-          refine .virtualMutLoan rfl (BC.Forgettable.of_subtype hD ?_
+          exact .virtualMutLoan rfl (BC.Forgettable.of_subtype
             (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
               (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.2.1 hws.2.2.2) _ _)) hb) hc
-          exact BC.Value.WellFormed.mutLoan_iff.mpr
-            ⟨latestFuture_bcWellFormed hwd.2.2.2.2.2.1 hwd.2.2.2.2.2.2, trivial⟩
   | cyclicMutLoan hv hw hs =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -331,11 +326,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | cyclicMutLoan he hb =>
           cases he
-          refine .cyclicMutLoan rfl (BC.Forgettable.of_subtype hD ?_
+          exact .cyclicMutLoan rfl (BC.Forgettable.of_subtype
             (.mutLoan rfl rfl (.refl rfl)
               (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.1 hws.2) _ _)) hb)
-          exact BC.Value.WellFormed.mutLoan_iff.mpr
-            ⟨latestFuture_bcWellFormed hwd.2.2.2.1 hwd.2.2.2.2, lftVar_LC_bind _ _⟩
   | resLoan hv hw hr hs ih =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -349,13 +342,11 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | resLoan he hsub hc hb =>
           cases he
           obtain ⟨-, -, -, hcw, -, -, -, -, -, -, hfw, hτs⟩ := id hwd
-          refine .resLoan rfl ((hr.toBC_le Δ.toBC hD hws.1.toBCWF _ ∅).trans hsub)
+          exact .resLoan rfl ((hr.toBC_le Δ.toBC hD hws.1.toBCWF _ ∅).trans hsub)
             (ih hcw hvd.2.2.2.2.1 hws.1 hc)
-            (BC.Forgettable.of_subtype hD ?_
+            (BC.Forgettable.of_subtype
               (.mutLoan rfl rfl (.refl rfl)
                 (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.2.2.2.1 hws.2.2.2.2.2) _ _)) hb)
-          exact BC.Value.WellFormed.mutLoan_iff.mpr
-            ⟨latestFuture_bcWellFormed hfw hτs, lftVar_LC_bind _ _⟩
   | cyclicResLoan hv hw hs =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -368,11 +359,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | cyclicResLoan he hb =>
           cases he
-          refine .cyclicResLoan rfl (BC.Forgettable.of_subtype hD ?_
+          exact .cyclicResLoan rfl (BC.Forgettable.of_subtype
             (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
               (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.1 hws.2.2) _ _)) hb)
-          exact BC.Value.WellFormed.mutLoan_iff.mpr
-            ⟨latestFuture_bcWellFormed hwd.2.2.2.2.2.1 hwd.2.2.2.2.2.2, trivial⟩
   | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hs =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -385,20 +374,9 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | resBorrow he hb =>
           cases he
-          have hwb := hwd.toBC
-          refine .resBorrow rfl (BC.Forgettable.of_subtype hD
-            (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨?_, hwd.2.2.2.2.2.2.2.2.1,
-              latestFuture_bcWellFormed hwd.2.2.2.2.2.2.2.1 hwd.2.2.2.2.2.2.2.2.2,
-              lftVar_LC_bind _ _⟩)
+          exact .resBorrow rfl (BC.Forgettable.of_subtype
             (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
               (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.1 hws.2.2.2.2.2) _ _)) hb)
-          cases res with
-          | false =>
-              simp only [Value.toBC] at hwb
-              exact (BC.Value.WellFormedL.mutBorrow_iff.mp hwb).1
-          | true =>
-              simp only [Value.toBC, BC.Value.WellFormedL] at hwb
-              exact hwb.1.symm
   | cyclicResBorrow hv hw hs =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf
@@ -411,10 +389,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | cyclicResBorrow he hb =>
           cases he
-          have hwF : (Value.cyclicResBorrow _ _ _ _ _ _ _ _).toBC.WellFormed D Δ.toBC :=
-            (hwd.weak hD).toBCWF
-          simp only [Value.toBC] at hwF
-          exact .cyclicResBorrow rfl (BC.Forgettable.of_subtype hD hwF
+          exact .cyclicResBorrow rfl (BC.Forgettable.of_subtype
             (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
                 (hs.le Δ.toBC hD (latestFuture_bcWellFormed_and hws.2.2.2.2.1 hws.2.2.2.2.2) _ _)) hb)
   | activatedResLoan hv hw hf' =>
@@ -429,7 +404,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | activatedResLoan he hb hc =>
           cases he
-          exact .activatedResLoan rfl (BC.Forgettable.of_subtype hD hwd.2.1
+          exact .activatedResLoan rfl (BC.Forgettable.of_subtype
             (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
               (.refl rfl)
               (hf'.le Δ.toBC hD (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1 _ _)) hb) hc
@@ -445,7 +420,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
           cases he
       | activatedResBorrow he hb hc =>
           cases he
-          exact .activatedResBorrow rfl (BC.Forgettable.of_subtype hD hwd.1
+          exact .activatedResBorrow rfl (BC.Forgettable.of_subtype
             (.resBorrow rfl rfl (.refl rfl) (.refl rfl)
               (hp.le Δ.toBC hD (BC.Value.WellFormed.resBorrow_iff.mp hws.1).2.1 _ _) (.refl rfl))
               hb) hc
@@ -937,7 +912,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
               ⟨hw.2.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.2.1,
                 latestFuture_bcWellFormed hw.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2,
                 lftVar_LC_bind _ _⟩
-          exact BC.Forgettable.of_subtype hD hwbc hsub hf
+          exact BC.Forgettable.of_subtype hsub hf
   | cyclicResLoan he hf =>
       subst v
       exact .cyclicResLoan (by rw [Value.cyclicSnapshot]) hf
@@ -960,7 +935,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
               (latestFuture p (List.replicate ts.length (bases.bview ℓ)))).WellFormed
                 D Δ.toBC := by
             simpa only [Value.toBC] using (hw.weak hD).toBCWF
-          exact BC.Forgettable.of_subtype hD hwbc hsub hf
+          exact BC.Forgettable.of_subtype hsub hf
   | @activatedResLoan Α_f inside v l α β p c f he htype hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -974,19 +949,15 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           cases β with
           | some β => exact htype
           | none =>
-              cases htype with
-              | resLoan he hc hf =>
-                  injection he with hα hp hc' hβ hf'
-                  rw [BC.LftVar.monadLift_inj] at hα hβ
-                  subst hα hp hc' hβ hf'
-                  have he := hb.erase Α (l.cyclicSnapshot bases true Α).toBC f
-                  have hlw := (hw.2.2.1.weak hD).toBCWF
-                  have hfe := BC.Forgettable.of_subtype hD (he.wellFormed hD hlw)
-                    (he.le hD hlw _ _) (hfl.toBC hw.2.2.1)
-                  exact .resLoan rfl hc (.mutLoan rfl hfe (.inr .empty))
-              | var he | lit he | box he | tuple he | mutBorrow he | shrBorrow he
-              | mutLoan he | shrLoan he | resBorrow he | adt he | cons he | struct he
-              | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+              have hbw := hv.toBC.toWF hv.toBC_closed
+              simp only [Value.toBC] at hbw
+              have hh := htype.forgetHead hD hbw
+              simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hh
+              have he := hb.erase Α (l.cyclicSnapshot bases true Α).toBC f
+              have hlw := (hw.2.2.1.weak hD).toBCWF
+              have hfe := BC.Forgettable.of_subtype
+                (he.le hD hlw _ _) (hfl.toBC hw.2.2.1)
+              exact .resLoan rfl (.mutBorrow rfl hh.1.1 hh.1.2) (.mutLoan rfl hfe (.inr .empty))
   | activatedResBorrow he htype hf =>
       subst v
       rename_i u α β p f
@@ -1002,7 +973,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           hbc (hs.mono hlt) hfr.2.2.1 hf)
       have hwbc := (hw.weak hD).toBCWF
       simp only [Value.toBC] at hwbc
-      exact BC.Forgettable.of_subtype hD hwbc
+      exact BC.Forgettable.of_subtype
         (.resBorrow rfl rfl (.refl rfl) (.refl rfl) (BC.Subtype.of_empty_alpha hrep.2.1)
           (.refl rfl)) htype
   | var heq hx =>
@@ -1167,7 +1138,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
       exact ⟨hd, (hr.toBC_subtype_empty ho (hv.2.2.2.1.weak hD)).trans ht,
         (hr.forgettable_lower hD ho hv.2.2.2.1 hc (hbc.snapshot_allValid hD _ _)
-          (hf.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)⟩
+          (hf.change_alpha_inside)).change_alpha_inside⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       cases hidden with
       | false => exact hv
@@ -1337,10 +1308,10 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have ht := hr.hasType_lower (BC.Ctx.Le.kill_self bases.ctx (some α₀)) ho (hv.1.weak hD)
         hv.2.2.1
       have hf : Forgettable D Δ bases.ctx Α true c :=
-        hv.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)
+        hv.2.2.2.2.1.change_alpha_inside
       have hf' := hr.forgettable_lower hD ho hv.1 hc (hbc.snapshot_allValid hD _ _) hf
       exact ⟨hc, hv.2.1, ht, hv.2.2.2.1,
-        hf'.change_alpha (fun _ _ => Or.inl rfl), hv.2.2.2.2.2⟩
+        hf'.change_alpha_inside, hv.2.2.2.2.2⟩
   | fakeMutLoan α c =>
       exact c.cyclicSnapshot_wellFormed_of hidden hD hv
         (hb.subread (Read.fakeMutLoan rfl rfl (.base rfl rfl))) hallow

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.Transitivity
+public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.WeakenExcept
@@ -13,12 +14,11 @@ public import BorrowCheck.Tactics.SubstFree
 
 namespace BorrowCheck.BC
 
-theorem Subtype.selfBot_iff_forgettable {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ) :
+theorem Subtype.selfBot_iff_forgettable {v : Value} :
     Subtype D Δ Γ Α v (.bot v) ↔ Forgettable D Δ Γ Α false v := by
   constructor
   · intro hs
-    exact Forgettable.of_subtype hD hw hs (.bot rfl)
+    exact .subtype hs (.bot rfl)
   · intro hf
     exact .bot rfl rfl hf (.refl rfl) nofun
 
@@ -26,16 +26,9 @@ theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
     (hD : D.WellFormed) (hw : (Value.mutBorrow α p c).WellFormed D Δ)
     (hs : Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c))) :
     Subtype D Δ (Γ.kill α) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
-  have hf := (Subtype.selfBot_iff_forgettable hD hw).mp hs
-  cases hf with
-  | mutBorrow he ht hc =>
-    injection he
-    subst_free
-    exact ⟨ht, hc.change_alpha_inside⟩
-  | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
-  | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
-  | symbolic he => cases he
-  | ifThenElse he => cases he
+  have hinv := Forgettable.mutBorrow_inv hD hw (Subtype.selfBot_iff_forgettable.mp hs)
+  rw [LftSet.filterLe_empty] at hinv
+  exact hinv
 
 /-- `Subtype.mutBorrow_selfBot_current` under structural well-formedness only. -/
 theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value}
@@ -43,28 +36,18 @@ theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value
     (hlc : (Value.mutBorrow α p c).Closed)
     (hs : Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c))) :
     Subtype D Δ (Γ.kill α) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
-  have hf := Subtype.forgettable_leftRecCS (inside := false) hD hw hlc hs (.bot rfl)
-  cases hf with
-  | mutBorrow he ht hc =>
-    injection he
-    subst_free
-    exact ⟨ht, hc.change_alpha_inside⟩
-  | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
-  | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
-  | symbolic he => cases he
-  | ifThenElse he => cases he
+  exact Subtype.mutBorrow_selfBot_current hD (hw.toWF hlc) hs
 
 theorem Subtype.mutBorrow_selfBot {α : Option Lifetime} {p c : Value}
     (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) :=
-  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf.change_alpha_inside)
+  .bot rfl rfl (.mutBorrow rfl (ht.mono (Ctx.Le.kill_self Γ α)) hf.of_empty_alpha)
     (.refl rfl) nofun
 
 theorem Subtype.selfBot_of_subtype {a b : Value}
-    (hD : D.WellFormed) (hw : a.WellFormed D Δ)
     (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b)) :
     Subtype D Δ Γ Α a (.bot a) :=
-  .bot rfl rfl (Forgettable.of_subtype hD hw (.transRule hs hg) (.bot rfl)) (.refl rfl) nofun
+  .bot rfl rfl (.subtype (.transRule hs hg) (.bot rfl)) (.refl rfl) nofun
 
 /-- The obligation `Endable-ReservedLoan` puts on a dead reserved loan. -/
 theorem Value.Endable.resLoan_bot {α β : Option Lifetime} {p c f : Value}

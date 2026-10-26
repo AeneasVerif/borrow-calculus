@@ -543,21 +543,12 @@ def TypeDecl.WfCall (D : DeclCtx) (T_d : TypeDecl) : Prop :=
           (T_d.typeVars[j]).name = a ∧ T_d.call[j]? = some true }
 
 /-- All declared field types must be forgettable outside an indirection
-    under the mandatory forget constraints, and every type
-    parameter the clause selects must be declared covariant or invariant.
-
-    The variance condition is what gives `Subtype.forgettable_left` — if a
-    supertype may be forgotten then so may the type itself. At a contravariant
-    selected parameter the clause premise of `Forgettable-Adt` would have to
-    travel the *wrong* way along `Subtype-Adt`. -/
+    under the mandatory forget constraints. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  (∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
+  ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.types,
       Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
-        ∅ false τ) ∧
-  (∀ j (hj : j < T_d.typeVars.length),
-      T_d.forget[j]? = some true →
-      (T_d.typeVars[j]).variance ≠ .contravariant)
+        ∅ false τ
 
 /-! ### Well-formed constructors -/
 

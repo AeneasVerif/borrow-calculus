@@ -119,18 +119,15 @@ theorem LftMorphism.adtLftForgettable
     (hfixed : ∀ α ∈ αs, σ α = α)
     (h : BC.AdtLftForgettable D Γ T αs) :
     BC.AdtLftForgettable D Γ' T αs := by
-  obtain ⟨T_d, hd, βs, hlen, hcomp, hconstraints⟩ := h
-  refine ⟨T_d, hd, βs.map σ, by simpa using hlen, ?_, ?_⟩
-  · intro i hi
-    have hc := hm.comp (hcomp i hi)
-    rw [hfixed _ (List.getElem_mem hi)] at hc
-    simpa only [List.getElem_map] using hc
-  · intro c hc
-    rw [← BC.TypeDecl.lftArg_map hm.empty, ← BC.TypeDecl.lftArg_map hm.empty]
-    exact hm.le (hconstraints c hc)
+  obtain ⟨T_d, hd, hconstraints⟩ := h
+  have hmap : αs.map σ = αs := (List.map_congr_left hfixed).trans (List.map_id αs)
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  have hle := hm.le (hconstraints c hc)
+  rw [BC.TypeDecl.lftArg_map hm.empty, BC.TypeDecl.lftArg_map hm.empty, hmap] at hle
+  exact hle
 
-/-- Existential ADT lifetime witnesses may use names outside the old frozen
-    set. Lower those witnesses, not the original frozen header arguments. -/
+/-- The ADT lifetime condition at frozen arguments survives lowering to a
+    weaker frozen-only context. -/
 theorem adtLftForgettable
     {D : BC.DeclCtx} {Γ Γ_f : BC.LftCtx} {T : String}
     {αs : List (Option Lifetime)}
@@ -417,164 +414,6 @@ theorem fields_allFrozen
   have hnone := (hD.consistent hd).2.1 _ (BC.TypeDecl.ctor_mem hn) _ hυ
   exact allFrozen_substDecl hnone
     (fun a ha => hfrozen.1 _ (T_d.lftArg_mem (hbound ha) (by simpa using hlen))) hfrozen.2
-
-/-- A sufficient subtyping transport obligation. All outer forget
-    constructors, including structurally unfolded ADTs, reduce to it.
-    It is quantified over checking contexts because nested reserved loans
-    recursively kill frozen lifetimes before checking their future guards.
-    This predicate does not assert that the obligation has been proved. -/
-def SubtypeTransport (D : BC.DeclCtx) (Γ : BC.LftCtx) : Prop :=
-  ∀ {K K' : BC.LftCtx}, LftMorphism (keepFrozen Γ) K K' →
-  ∀ {α : Option Lifetime} {τ_c τ_p : BC.Value},
-    BC.LftFrozenOpt Γ α →
-    τ_c.AllFrozen Γ → τ_p.AllFrozen Γ →
-    BC.Forgettable D BC.TyVarCtx.empty K ∅ true τ_c →
-    BC.Forgettable D BC.TyVarCtx.empty K' ∅ true τ_c →
-    BC.Subtype D BC.TyVarCtx.empty (K.kill α) ∅ τ_c τ_p →
-    BC.Subtype D BC.TyVarCtx.empty (K'.kill α) ∅ τ_c τ_p
-
-/-- Constructor-by-constructor reduction to the precise mutable-borrow
-    subtype obligation. This is a conditional support theorem, not the
-    completed loop transport theorem. -/
-theorem forget_of_subtypeTransport
-    {D : BC.DeclCtx} {Γ Γ_f : BC.LftCtx} {τ : BC.Value} {inside : Bool}
-    (hD : D.WellFormed) (hle : Γ.Le Γ_f)
-    (hsub : SubtypeTransport D Γ)
-    (h : BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ)
-    (hfrozen : τ.AllFrozen Γ) :
-    BC.Forgettable D BC.TyVarCtx.empty Γ_f.frozenOnly ∅ inside τ := by
-  /- The index is either irrelevant (`inside = true`) or made of lifetimes that
-     `keepFrozen Γ` fixes. -/
-  have key : ∀ {K : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
-      BC.Forgettable D BC.TyVarCtx.empty K Α inside τ →
-      ∀ K', LftMorphism (keepFrozen Γ) K K' →
-        (inside = true ∨ ∀ a ∈ Α, keepFrozen Γ a = a) → τ.AllFrozen Γ →
-        BC.Forgettable D BC.TyVarCtx.empty K' Α inside τ := by
-    intro K Α inside τ h
-    apply BC.Forgettable.recSub (t := h)
-      (motive_1 := fun _ _ _ _ _ => True)
-      (motive_2 := fun _ _ _ _ _ => True)
-      (motive_3 := fun Γ₀ Α inside τ _ =>
-        ∀ K', LftMorphism (keepFrozen Γ) Γ₀ K' →
-          (inside = true ∨ ∀ a ∈ Α, keepFrozen Γ a = a) → τ.AllFrozen Γ →
-          BC.Forgettable D BC.TyVarCtx.empty K' Α inside τ)
-    case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
-      | shrLoanSubsumed | box | tuple | bot
-      | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
-      | adt | cons | consAdt | adtStruct | resLoan | resBorrow | resLoanActivate
-      | resBorrowActivate | resLoanDeadRight | resBorrowRight | covariant | contravariant | invariant
-      | literalValue | symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
-        intros; trivial
-    case fFnPtr =>
-        intros
-        exact .fnPtr (by assumption)
-    case fVar =>
-        intros
-        rename_i hc K' hm hΑ hf
-        exact hc.elim
-    case fBox =>
-        intro K Α inside v τ hv ht ih K' hm hΑ hf
-        subst v
-        simp only [BC.Value.AllFrozen] at hf
-        exact .box rfl (ih K' hm (.inl rfl) hf)
-    case fTuple =>
-        intro K Α inside v ts hv ht ih K' hm hΑ hf
-        subst v
-        simp only [BC.Value.AllFrozen] at hf
-        exact .tuple rfl (fun i hi => ih i hi K' hm hΑ (hf _ (List.getElem_mem hi)))
-    case fLit =>
-        intros
-        exact .lit (by assumption)
-    case fMutBorrow =>
-        intro K Α inside v α p c hv hc hf ihc ihf K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftFrozenOptOrBound_ofOpt] at hall
-        have hfc := (ihf K' hm (.inl rfl) hall.2.2).change_alpha_inside (Α' := ∅)
-        exact .mutBorrow rfl (hsub hm hall.1 hall.2.2 hall.2.1 hf.change_alpha_inside hfc hc)
-          hfc.change_alpha_inside
-    case fShrBorrow =>
-        intros
-        exact .shrBorrow (by assumption)
-    case fMutLoan =>
-        intro K Α inside v α τ hv hf ha ih K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftFrozenOptOrBound_ofOpt] at hall
-        refine .mutLoan rfl (ih K' hm hΑ hall.2) ?_
-        rcases ha with hi | hd
-        · exact .inl hi
-        · exact .inr (by simpa only [keepFrozen_fixed hall.1] using hm.dead hd)
-    case fShrLoan =>
-        intro K Α inside v α τ hv hf ha ih K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftFrozenOptOrBound_ofOpt] at hall
-        have hΑ' : inside = true ∨ ∀ a ∈ insert α Α, keepFrozen Γ a = a := by
-          refine hΑ.imp_right fun hfix a ha => ?_
-          rcases Finset.mem_insert.mp ha with rfl | ha
-          · exact keepFrozen_fixed hall.1
-          · exact hfix a ha
-        refine .shrLoan rfl (ih K' hm hΑ' hall.2) ?_
-        rcases ha with hi | hd | ⟨β, hβ, hleβ⟩
-        · exact .inl hi
-        · exact .inr (.inl (by simpa only [keepFrozen_fixed hall.1] using hm.dead hd))
-        · rcases hΑ with hi | hfix
-          · exact .inl hi
-          · exact .inr (.inr ⟨β, hβ, by
-              simpa only [keepFrozen_fixed hall.1, hfix β hβ] using hm.le hleβ⟩)
-    case fResLoan =>
-        intro K Α inside v α β p c f hv hmb hfl ihmb ihfl K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen] at hall
-        exact .resLoan rfl
-          (ihmb K' hm hΑ (by
-            simp only [BC.Value.AllFrozen]
-            exact ⟨hall.1, hall.2.2.1, hall.2.2.2.1⟩))
-          (ihfl K' hm hΑ (by
-            simp only [BC.Value.AllFrozen]
-            exact ⟨hall.2.1, hall.2.2.2.2⟩))
-    case fResBorrow =>
-        intro K Α inside v α β p f hv hf ih K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen] at hall
-        exact .resBorrow rfl (ih K' hm hΑ (by
-          simp only [BC.Value.AllFrozen]
-          exact ⟨hall.2.1, hall.2.2.2, hall.2.2.1⟩))
-    case fAdt =>
-        intro K Α inside v T Td as ts hv hd hlenA hlenT hlft hargs ih K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen] at hall
-        have hlf : BC.AdtLftForgettable D K' T as :=
-          hm.adtLftForgettable (fun α hα => keepFrozen_fixed (by
-            simpa using hall.1 _ (List.mem_map_of_mem hα))) hlft
-        exact .adt rfl hd hlenA hlenT hlf
-          (fun j hj hs => ih j hj hs K' hm (.inr fun a ha => absurd ha (Finset.notMem_empty a))
-            (hall.2 _ (List.getElem_mem hj)))
-    case fCons =>
-        intro K Α inside v T Td n ts vs hv hd hlenT hn hlenV hf ih K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen] at hall
-        exact .cons rfl hd hlenT hn hlenV
-          (fun i hi => ih i hi K' hm hΑ (hall _ (List.getElem_mem hi)))
-    case fStruct =>
-        intro K Α inside v T Td as ts fs hv hd hlenA hlenT hn hfs hf ih K' hm hΑ hall
-        subst v; subst fs
-        exact .struct rfl hd hlenA hlenT hn rfl (fun i hi =>
-          ih i hi K' hm hΑ (fields_allFrozen hD hd (by omega) hlenA hall (List.getElem_mem hi)))
-    case fBot =>
-        intros
-        exact .bot (by assumption)
-    case fSymbolic =>
-        intros
-        exact .symbolic (by assumption)
-    case fIfThenElse =>
-        intro K Α inside v τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ K' hm hΑ hall
-        subst v
-        simp only [BC.Value.AllFrozen] at hall
-        exact .ifThenElse rfl (ih₀ K' hm hΑ hall.1) (ih₁ K' hm hΑ hall.2)
-  exact key h Γ_f.frozenOnly (keepFrozen_morphism hle)
-    (.inr fun a ha => absurd ha (Finset.notMem_empty a)) hfrozen
 
 end BorrowCheck.LLBCA.FrozenForget
 

@@ -17,9 +17,8 @@ theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     cases inside with
     | false => exact (h.toBC hw).inside_true
     | true => exact h.toBC hw
-  have hb' : BC.Forgettable D Δ.toBC Γ Α_w true v.toBC :=
-    hb.change_alpha (fun _ _ => Or.inl rfl)
-  exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha (fun _ _ => Or.inl rfl)
+  have hb' : BC.Forgettable D Δ.toBC Γ Α_w true v.toBC := hb.change_alpha_inside
+  exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha_inside
 
 theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
@@ -85,8 +84,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow hv hs hc =>
           cases hv
           have hvc := (hval.read henv).2.2.2.2.2.2
-          have hbc := BC.Forgettable.of_subtypeRecCS hwf.declsWf hlocal.2.2.2.1.toBC
-            hlocal.2.2.2.1.toBC_closed hlocal.2.2.1 hc.change_alpha_inside
+          have hbc := BC.Forgettable.of_subtypeRecCS hlocal.2.2.1 hc.change_alpha_inside
           exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
             (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 hvc rfl hbc)
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
@@ -198,16 +196,11 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
   | ifThenElse hv => cases hv
   | cyclicResBorrow hv hf =>
       cases hv
-      cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
-      | mutBorrow hv hs hc =>
-          injection hv
-          subst_free
-          have hp := hw.2.2.2.2.1.baseToLatest
-          exact (BC.Forgettable.of_subtype hwf.declsWf hw.2.2.2.2.2.2.1 hp
-            (hc.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
-      | var hv | lit hv | tuple hv | mutLoan hv | shrLoan hv | shrBorrow hv | box hv
-      | adt hv | cons hv | struct hv | bot hv | resLoan hv | resBorrow hv | fnPtr hv => cases hv
+      have hbw := hw.toBC.toWF hw.toBC_closed
+      simp only [Value.toBC] at hbw
+      obtain ⟨-, hc⟩ := hf.mutBorrow_inv hwf.declsWf hbw
+      have hp := hw.2.2.2.2.1.baseToLatest
+      exact (BC.Forgettable.of_subtype hp hc.change_alpha_inside).change_alpha_inside
   | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
   | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
   | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv

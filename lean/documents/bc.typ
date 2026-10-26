@@ -648,6 +648,11 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [Forgettable-Subtype],
+      $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $tau$, $tau'$) quad #jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $tau'$)$,
+      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $tau$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-Box],
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $tau$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tbox($tau$)$)$,

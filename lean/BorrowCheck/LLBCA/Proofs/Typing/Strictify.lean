@@ -26,8 +26,7 @@ private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
   (transportForgettableBackward hD hw₁ hval he
-    (((hf.change_alpha (Α' := Α₀) (fun _ _ => Or.inl rfl)).toBC hw₀).change_alpha
-      (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
+    (((hf.change_alpha_inside (Α' := Α₀)).toBC hw₀).change_alpha_inside)).change_alpha_inside
 
 mutual
 /-- Remove only strict-mode hidden empty shared wrappers. Bodies whose model
@@ -228,7 +227,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             hw.1 hl.2.2.1 hi rfl
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
-            hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
+            hw.2.2.2.2.1.of_empty_alpha).change_alpha_inside
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,

@@ -762,6 +762,13 @@ recursive.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-Subtype],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)
+        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau'$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$)$,
@@ -899,19 +906,29 @@ recursive.
 )
 
 where $#box[#raw("adt_lft_forgettable")]$ checks that the ambient lifetime context
-entails every lifetime constraint declared by the ADT --- not necessarily at the
-instantiated lifetime arguments themselves, but at arguments they may first be
-weakened to along the declared variances (essentially we allow leveraging this:
-$tau <= bot <-> exists tau', tau <= tau' and tau' <= bot$):
+entails every lifetime constraint declared by the ADT:
 $
 &#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?_i$)$) ::= \
 &quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-&quad exists #ov($alpha'^?_i$). thin #ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length") and\
-&quad quad (forall i. thin #vlftcomp($Gamma$, dlftvariance($T_d$, $i$), $alpha^?_i$, $alpha'^?_i$)) and \
-&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i} thin #kw("in") \
+&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
 &quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),
   thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
+
+#info[
+We need `Forgettable-Subtype` because of ADTs: it may be possible that an ADT
+is forgettable only after subtyping. It happens either because its lifetime
+constraints are satisfied only after subtyping, or because of contravariant
+type parameters that are not forgettable (because they contain a loan) but
+can be made forgettable (subtyping in the contravariant direction typically
+allows eliminating loans).
+
+Example: $#kw("Contra<")T^−#kw(">") := C$ is declared a contravariant in $T^-$
+(though it doesn't use its type parameter).
+We can then do: $#tadt[#kw("Contra")][][#tmutl($alpha$, $#kw("u32")$)] <= #tadt[#kw("Contra")][][$#kw("u32")$]$.
+We have that $#tadt[#kw("Contra")][][$#kw("u32")$]$ is forgettable, but $#tadt[#kw("Contra")][][#tmutl($alpha$, $#kw("u32")$)]$
+is not.
+]
 
 *Environment subtyping:*
 #metadata(none) <sec-env-subtyping>

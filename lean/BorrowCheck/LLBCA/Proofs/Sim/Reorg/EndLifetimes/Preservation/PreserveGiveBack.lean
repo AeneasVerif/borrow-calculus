@@ -77,34 +77,6 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | bot htarget => simp at htarget
 
 
-/-- Inversion of BC's `Forgettable-MutableLoan`. -/
-private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | resLoan hv | resBorrow hv => cases hv
-  | mutLoan htarget hinner hallow =>
-      injection htarget with hβ hτ
-      rw [BC.LftVar.monadLift_inj] at hβ
-      subst hβ
-      subst hτ
-      exact ⟨hinner, hallow⟩
-  | var htarget hconstraint => simp at htarget
-  | box htarget hinner => simp at htarget
-  | tuple htarget hcomponents => simp at htarget
-  | lit htarget => simp at htarget
-  | mutBorrow htarget hsub hinner => simp at htarget
-  | shrBorrow htarget => simp at htarget
-  | shrLoan htarget hinner hallow => simp at htarget
-  | adt htarget hd hlenα hlenτ hlft hvars => simp at htarget
-  | cons htarget hlenα hlenτ hn hlenυ hfields => simp at htarget
-  | struct htarget hlenα hlenτ hone hfields hfieldsF => simp at htarget
-  | bot htarget => simp at htarget
-  | fnPtr htarget => simp at htarget
-
 private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
@@ -289,8 +261,11 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
     intro Α' inside hside hf
+    have hloanWf :=
+      Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
     obtain ⟨hbcInner, hallow⟩ :=
-      BC.Forgettable.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hf)
+      bcForgettable_mutLoanLatest_inside_inv (α := some α_l) hinv.wellFormed.declsWf
+        hloanWf.2.2.2.1 hloanWf.2.2.2.2 (Forgettable.mutLoan_inv hf)
     have hrestoredForget :
         Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
@@ -299,7 +274,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
           transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
             htoRestored hbcInner.change_alpha_inside
-        exact h₀.change_alpha (fun _ _ => Or.inl rfl)
+        exact h₀.change_alpha_inside
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget

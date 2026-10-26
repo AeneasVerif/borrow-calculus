@@ -442,7 +442,7 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse,
     @Forgettable.recAll D Δ
@@ -465,7 +465,7 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse⟩
   case literalValue =>
@@ -742,6 +742,10 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       intros
       rename_i ih ih' σ Ξ' hσ
       exact .invariant ih ih'
+  case fsubtype =>
+      intros
+      rename_i ihs ihf σ Ξ' hσ
+      exact .subtype ihs ihf
   case fvar =>
       intros
       rename_i hτ hconstraint σ Ξ' hσ
@@ -776,8 +780,8 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       have ihinner := ihinner (σ := σ) (Ξ' := Ξ') (hσ := hσ)
       simp only [Finset.image_empty] at ihsub
       simp only [Value.substLifetimes, LftVar.map_rename_bind]
-      -- the inner premise is at `inside = true`, where `Α` is irrelevant
-      exact .mutBorrow rfl ihsub (Forgettable.change_alpha ihinner (fun _ _ => Or.inl rfl))
+      exact .mutBorrow rfl ihsub
+        (ihinner.change_alpha (LftSet.Retarget.of_mem_or_dead hσ.out.filterLe_image))
   case fshrBorrow =>
       intros
       rename_i hτ σ Ξ' hσ

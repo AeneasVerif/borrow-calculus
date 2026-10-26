@@ -431,12 +431,9 @@ theorem adtLftForgettable {D : DeclCtx} {σ : Lifetime → Lifetime}
     (h : LftMorph (Option.map σ) Ξ Ξ') {T : String} {αs : List (Option Lifetime)}
     (hf : AdtLftForgettable D Ξ T αs) :
     AdtLftForgettable D Ξ' T (αs.map (Option.map σ)) := by
-  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := hf
-  refine ⟨T_d, hd, αs'.map (Option.map σ), by simpa only [List.length_map],
-    fun i hi => ?_, fun c hc => ?_⟩
-  · simp only [List.length_map] at hi
-    simpa only [List.getElem_map] using h.lftComp (hcomp i hi)
-  · simpa only [← TypeDecl.lftArg_map (f := Option.map σ) rfl] using h.lftLe (hcons c hc)
+  obtain ⟨T_d, hd, hcons⟩ := hf
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  simpa only [← TypeDecl.lftArg_map (f := Option.map σ) rfl] using h.lftLe (hcons c hc)
 
 end LftMorph
 

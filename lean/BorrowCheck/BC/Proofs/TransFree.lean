@@ -42,8 +42,8 @@
   theorem is not a trans-free cut-elimination precedent. That primitive rule
   cannot be used to establish `SubtypeTF.trans`. `Forgettable` is not mirrored —
   it appears only in premises, never
-  recursed into here, and `Forgettable.of_subtype` is proved independently at an
-  arbitrary `Α` — so plain `Forgettable` is used as-is, at the ambient index.
+  recursed into here, and moving it backwards along subtyping is the rule
+  Forgettable-Subtype — so plain `Forgettable` is used as-is, at the ambient index.
 -/
 module
 
@@ -782,10 +782,10 @@ theorem AlphaRetarget.insert_right {Γ : LftCtx} {Α Α' : LftSet}
   · exact Or.inr ⟨ε, Finset.mem_insert_of_mem hmem, hle⟩
 
 /-- The side condition of `Forgettable.change_alpha` is weaker. -/
-theorem AlphaRetarget.forgettable {Γ : LftCtx} {Α Α' : LftSet} {inside : Bool}
+theorem AlphaRetarget.forgettable {Γ : LftCtx} {Α Α' : LftSet}
     (h : AlphaRetarget Γ Α Α') :
-    ∀ β ∈ Α, inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ :=
-  fun β hβ => Or.inr (h β hβ)
+    ∀ β ∈ Α, LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ :=
+  h
 
 /-- Every member kept or dead retargets. -/
 theorem AlphaRetarget.of_mem_or_dead {Γ : LftCtx} {Α Α' : LftSet}
@@ -913,7 +913,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .shrLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
   case mutLoanRight =>
       intro _ _ _ _ α _ _ he₀ he₁ _ hf ih Α'' hΑ''
-      exact .mutLoanRight he₀ he₁ (ih Α'' (hΑ''.kill α)) hf.change_alpha_inside
+      exact .mutLoanRight he₀ he₁ (ih Α'' (hΑ''.kill α)) (hf.change_alpha hΑ'')
   case mutLoanSame =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih Α'' hΑ''
       exact .mutLoanSame he₀ he₁ (ih Α'' hΑ'')
@@ -1331,7 +1331,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ _ hf ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .mutLoanRight he₀ he₁ (ih (by omega) (hΓ.kill _) (hΑ.kill _))
-      (hf.mono hΓ).change_alpha_inside
+      ((hf.mono hΓ).change_alpha hΑ)
   case mutLoanSame =>
     intros; rename_i he₀ he₁ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -2597,13 +2597,8 @@ theorem LftVar.monadLift_some (x : Lifetime) :
 theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p p' e : Value} (hg : Forgettable D Δ Γ ∅ false (.mutBorrow none p' e))
     (hp : Subtype D Δ Γ ∅ p' p) :
-    Forgettable D Δ Γ ∅ false (.mutBorrow none p e) := by
-  cases hg with
-  | mutBorrow he hs hf =>
-      injection he
-      subst_free
-      exact .mutBorrow (β := none) rfl (Subtype.trans hs (by simpa [LftCtx.kill] using hp)) hf
-  | _ => rename_i he; cases he
+    Forgettable D Δ Γ ∅ false (.mutBorrow none p e) :=
+  .subtype (.mutBorrow (α := none) (β := none) rfl rfl (LftLe.refl rfl) hp (.refl rfl)) hg
 
 theorem WfVariance.staticHead {D : DeclCtx} {p : Variance}
     {T_d : TypeDecl} {f : Value} (h : WfVariance D p T_d f) :
@@ -3566,11 +3561,11 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .bot rfl rfl
-          (Forgettable.of_subtype hD (hdr.shared.wf.wfInst hf.wf)
+          (Forgettable.of_subtype
             ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans (he ▸ hcompat) ((hdr.compat hf.wf).symm)) hwb,
         fun hp he hlv hlw => .bot rfl rfl
-          (Forgettable.of_subtype hD (hdr.shared.wf.wfInst' hf.wf)
+          (Forgettable.of_subtype
             ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans (he ▸ hcompat) (hdr.compat hf.wf)) hwb⟩
       · intro hp he hlv hlw
@@ -3668,10 +3663,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       have hkill : Ctx.Le Γ (Γ'.kill α) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' α)
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .mutLoanRight rfl rfl ((ih hkill hf).2.2.1 hp he (by lcv_close) (by lcv_close))
-          (Forgettable.of_subtype hD (hdr.shared.wf.wfInst hf.wf)
+          (Forgettable.of_subtype
             ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)),
         fun hp he hlv hlw => .mutLoanRight rfl rfl ((ih hkill hf).2.2.2 hp he (by lcv_close) (by lcv_close))
-          (Forgettable.of_subtype hD (hdr.shared.wf.wfInst' hf.wf)
+          (Forgettable.of_subtype
             ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))⟩
       · intro hp he hlv hlw
         cases f with
@@ -5711,7 +5706,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .fnPtr rfl he₁ (SubtypeM.transRule h' h)
   | bot he₀ he₁ hf hc hwb =>
       subst he₀
-      exact .bot rfl he₁ (Forgettable.of_subtypeRecCS hD hw hlA h₀.erase.toSubtype hf)
+      exact .bot rfl he₁ (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
         (hc.trans (h₀.erase.toCompat hD hw).symm) hwb
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
@@ -5841,7 +5836,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
         (SubtypeTFHeight.cut hD
           (h₀.transport (Nat.le_refl _) (Ctx.Le.kill_self Γ _) AlphaRetarget.same)
           h hw focus)
-        (Forgettable.of_subtypeRecCS hD hw hlA h₀.erase.toSubtype hf)
+        (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
   | mutLoanSame he₀ he₁ h =>
       subst he₀
       exact .mutLoanSame rfl he₁ (SubtypeTFHeight.cut hD h₀ h hw focus)
@@ -6327,7 +6322,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame ?fnShrLoanRight ?fnAdt
       ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
       ?fnInvariant
-      ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
       ?fIfThenElse).2.1 h hw₀ hw₁ hc₀ hc₁
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
@@ -6337,7 +6332,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
       intros; intros; trivial
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
+  case fSubtype | fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
     | fResBorrow | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic
     | fIfThenElse =>
       intros; intros; trivial
@@ -6394,15 +6389,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       have hr := Value.WellFormedL.resLoan_iff.mp hw
       have hwp := (Value.WellFormed.resLoan_iff.mp hW).2.2.1
       refine .resLoanLeft rfl hr.1 hcf (.refl rfl) (Compat.refl rfl) ?_ (.refl rfl) hwp
-      cases hf with
-      | mutBorrow he hs hfc =>
-        injection he
-        subst_free
-        exact .mutBorrow (β := none) rfl (hs.mono (Ctx.Le.kill_dead hd))
-          hfc.change_alpha_inside
-      | var he | box he | tuple he | lit he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
-      | symbolic he | ifThenElse he => cases he
+      exact .subtype (.mutBorrow (α := none) rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)) hf
   case resBorrowActivate =>
       intros; intros; rename_i he₀ he₁ hd _ _ _ _ _
       subst he₁

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.BC.Proofs.ForgetInversion
 
 @[expose] public section
 
@@ -39,16 +40,6 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
   subst hv
   exact .cyclicMutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.1 rfl)))
 
-private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {τ₀ τ₁ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.ifThenElse s τ₀ τ₁)) :
-    BC.Forgettable D Δ Γ Α inside τ₀ ∧ BC.Forgettable D Δ Γ Α inside τ₁ := by
-  cases h with
-  | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
-  | var he | lit he | tuple he | box he | mutBorrow he | shrBorrow he | mutLoan he
-  | shrLoan he | resBorrow he | resLoan he | adt he | cons he | struct he | bot he
-  | symbolic he | fnPtr he => cases he
-
 /-- BC forgettability of the exact functional image of a well-formed value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -64,48 +55,31 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
       generalizing v τ Α inside with
   | h n ih =>
       subst τ
+      have hH := hforget.forgetHead hD (hwf.toBC.toWF hwf.toBC_closed)
       cases v with
       | lit q lv => exact .lit rfl
       | fnPtr f τs τ_fn => exact .fnPtr rfl
       | ifThenElse s b inner τ_i_0 τ =>
           cases b with
           | false =>
-              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hforget
-              have hp := forgettableConditionalParts hforget
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.ForgetHead] at hH
               exact .ifThenElse rfl
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hp.2 rfl) hp.1
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hH.2 rfl) hH.1
           | true =>
-              simp only [Value.toBC, ↓reduceIte] at hforget
-              have hp := forgettableConditionalParts hforget
+              simp only [Value.toBC, ↓reduceIte, BC.ForgetHead] at hH
               exact .ifThenElse rfl
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hp.1 rfl) hp.2
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hH.1 rfl) hH.2
       | var name inner =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case var hconstraint he =>
-              cases BC.Value.var.inj he
-              exact .var rfl hconstraint
-          case lit | tuple | box | mutBorrow | shrBorrow | mutLoan
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          exact .var rfl hH
       | tuple vs =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case tuple hfields he =>
-              cases BC.Value.tuple.inj he
-              refine .tuple rfl (fun i hi => ?_)
-              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi)
-                (Values.AllValidLifetimes.get hval i hi) rfl ?_ rfl
-              · have hlt := Value.getElem_size_lt vs i hi
-                omega
-              · have hi' : i < (vs.map Value.toBC).length := by
-                  simpa only [List.length_map] using hi
-                exact (List.getElem_map Value.toBC (h := hi')) ▸ hfields i hi'
-          case lit | var | box | mutBorrow | shrBorrow | mutLoan
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          refine .tuple rfl (fun i hi => ?_)
+          apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi)
+            (Values.AllValidLifetimes.get hval i hi) rfl ?_ rfl
+          · have hlt := Value.getElem_size_lt vs i hi
+            omega
+          · exact hH _ (List.mem_map_of_mem (List.getElem_mem hi))
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | false =>
@@ -115,22 +89,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               exact .mutLoan rfl hforget
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case mutBorrow hsub hinner he =>
-              obtain ⟨hl, rfl, rfl⟩ := BC.Value.mutBorrow.inj he
-              simp only [BC.LftVar.monadLift_inj] at hl
-              subst hl
-              refine .mutBorrow rfl hsub ?_
-              -- at `inside = true` the index is inert: run the IH at the content's WF index
-              have hc := ih (sizeOf inner) (by
-                simp only [Value.mutBorrow.sizeOf_spec] at hsize
-                omega) hwf.2.2.2.1 hval.2.2.2.2 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
-              exact hc.change_alpha (fun _ _ => Or.inl rfl)
-          case lit | var | tuple | box | shrBorrow | mutLoan
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+          simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          refine .mutBorrow rfl hH.1 ?_
+          -- inside an indirection the index is inert: run the IH at the content's WF index
+          have hc := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.2.2.1 hval.2.2.2.2 rfl hH.2.change_alpha_inside rfl
+          exact hc.change_alpha_inside
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           exact .deadMutBorrow rfl (by simpa only [Value.toBC] using hforget)
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
@@ -141,70 +106,42 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               exact .cyclicMutLoan rfl (by simpa only [Value.toBC] using hforget)
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case mutBorrow hsub hinner he =>
-              obtain ⟨hl, rfl, rfl⟩ := BC.Value.mutBorrow.inj he
-              simp only [BC.LftVar.monadLift_inj] at hl
-              subst hl
-              exact .cyclicMutBorrow rfl
-                (hsub.mono (BC.Ctx.Le.kill_dead hwf.2.1))
-                hinner.change_alpha_inside
-          case lit | var | tuple | box | shrBorrow | mutLoan
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+          simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          exact .cyclicMutBorrow rfl
+            (hH.1.mono (BC.Ctx.Le.kill_dead hwf.2.1))
+            hH.2.change_alpha_inside
       | virtualMutLoan α₀ α inner τ_f τs =>
-          simp only [Value.toBC] at hforget
-          have hwhole := hforget
-          cases hforget
-          case mutLoan hdead hinner he =>
-              obtain ⟨hl, rfl⟩ := BC.Value.mutLoan.inj he
-              simp only [BC.LftVar.some_free_eq_monadLift] at hl
-              subst hl
-              cases inside with
-              | true =>
-                  exact .virtualMutLoan rfl hwhole hwf.2.2.2.2.1.of_empty_alpha
-              | false =>
-                  have hcurrentDead : BC.LftDead Γ (some α) := by
-                    rcases hdead with he | hd
-                    · cases he
-                    · exact hd
-                  have hfixedDead : BC.LftDead Γ (some α₀) :=
-                    .leDead hcurrentDead hwf.2.1
-                  have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
-                    (hwf.2.2.2.1.baseToLatest).forgettable_left
-                      hD hwf.2.2.2.2.2.1 hinner
-                  have hkillForget :
-                      BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
-                    hwf.2.2.1.forgettable_leftRecCS hD hwf.1.toBC
-                      (hwf.1.weak hD).toBC_closed
-                      (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
-                  have hcurrentForget :=
-                    hkillForget.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                  refine .virtualMutLoan rfl hwhole ?_
-                  exact ih (sizeOf inner) (by
-                    simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
-                    omega) hwf.1 hval.2.2.1 rfl hcurrentForget rfl
-          case lit | var | tuple | box | mutBorrow | shrBorrow
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
-      | fakeMutLoan α inner =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case mutLoan hdead hinner he =>
-              obtain ⟨hl, rfl⟩ := BC.Value.mutLoan.inj he
-              simp only [BC.LftVar.monadLift_inj] at hl
-              subst hl
-              refine .fakeMutLoan rfl hdead ?_
+          simp only [Value.toBC] at hforget hH
+          simp only [BC.ForgetHead] at hH
+          obtain ⟨hdead, hinner, -⟩ := hH
+          cases inside with
+          | true =>
+              exact .virtualMutLoan rfl hforget hwf.2.2.2.2.1.of_empty_alpha
+          | false =>
+              have hcurrentDead : BC.LftDead Γ (some α) := by
+                rcases hdead with he | hd
+                · cases he
+                · exact hd
+              have hfixedDead : BC.LftDead Γ (some α₀) :=
+                .leDead hcurrentDead hwf.2.1
+              have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
+                (hwf.2.2.2.1.baseToLatest).forgettable_left hinner
+              have hkillForget :
+                  BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
+                hwf.2.2.1.forgettable_leftRecCS
+                  (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
+              have hcurrentForget :=
+                hkillForget.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
+              refine .virtualMutLoan rfl hforget ?_
               exact ih (sizeOf inner) (by
-                simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-                omega) hwf hval.2 rfl hinner rfl
-          case lit | var | tuple | box | mutBorrow | shrBorrow
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+                simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
+                omega) hwf.1 hval.2.2.1 rfl hcurrentForget rfl
+      | fakeMutLoan α inner =>
+          simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          refine .fakeMutLoan rfl hH.1 ?_
+          exact ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hwf hval.2 rfl hH.2.1 rfl
       | shrLoan vis ℓ α inner =>
           cases vis with
           | false =>
@@ -214,21 +151,12 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
                 omega) hwf.2 hval.2 rfl hforget rfl
           | true =>
-              simp only [Value.toBC] at hforget
-              cases hforget
-              case shrLoan hinner hdead he =>
-                  obtain ⟨hl, rfl⟩ := BC.Value.shrLoan.inj he
-                  simp only [BC.LftVar.monadLift_inj] at hl
-                  subst hl
-                  refine .shrLoan rfl (fun _ => hdead) ?_
-                  rw [if_pos rfl]
-                  exact ih (sizeOf inner) (by
-                    simp only [Value.shrLoan.sizeOf_spec] at hsize
-                    omega) hwf.2 hval.2 rfl hinner rfl
-              case lit | var | tuple | box | mutBorrow | shrBorrow
-                  | mutLoan | bot | adt | struct | cons => contradiction
-              case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse | fnPtr => contradiction
+              simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+              refine .shrLoan rfl (fun _ => hH.1) ?_
+              rw [if_pos rfl]
+              exact ih (sizeOf inner) (by
+                simp only [Value.shrLoan.sizeOf_spec] at hsize
+                omega) hwf.2 hval.2 rfl hH.2.1 rfl
       | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
@@ -245,72 +173,33 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact .resLoan rfl
                 (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf.change_alpha_inside hfuture
           | true =>
-              simp only [Value.toBC] at hforget
-              cases hforget with
-              | symbolic | ifThenElse | fnPtr => contradiction
-              | resLoan he hborrow hfuture =>
-                  obtain ⟨h₁, rfl, rfl, h₂, rfl⟩ := BC.Value.resLoan.inj he
-                  simp only [BC.LftVar.monadLift_inj] at h₁ h₂
-                  subst h₁ h₂
-                  cases hborrow with
-                  | symbolic | ifThenElse | fnPtr => contradiction
-                  | mutBorrow he hsub hcurrent =>
-                      obtain ⟨h₁, rfl, rfl⟩ := BC.Value.mutBorrow.inj he
-                      simp only [BC.LftVar.monadLift_inj] at h₁
-                      subst h₁
-                      have hc := ih (sizeOf inner) (by
-                        simp only [Value.resLoan.sizeOf_spec] at hsize
-                        omega) hwf.2.2.2.1 hval.2.2.2.2.1 rfl
-                        (hcurrent.change_alpha (fun _ _ => Or.inl rfl)) rfl
-                      exact .resLoan rfl hsub (hc.change_alpha (fun _ _ => Or.inl rfl)) hfuture
-                  | var | lit | tuple | shrBorrow | mutLoan | shrLoan | resLoan
-                  | resBorrow | box | bot | adt | struct | cons => contradiction
-              | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
-              | resBorrow | box | bot | adt | struct | cons => contradiction
+              simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+              obtain ⟨⟨hsub, hcurrent⟩, hdead, hfi, -⟩ := hH
+              have hc := ih (sizeOf inner) (by
+                simp only [Value.resLoan.sizeOf_spec] at hsize
+                omega) hwf.2.2.2.1 hval.2.2.2.2.1 rfl hcurrent.change_alpha_inside rfl
+              exact .resLoan rfl hsub (hc.change_alpha_inside)
+                (.mutLoan rfl hfi hdead)
       | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
           cases res_b with
           | false => exact .resBorrow rfl (by simpa only [Value.toBC] using hforget)
           | true =>
               simp only [Value.toBC] at hforget
-              cases hforget with
-              | symbolic | ifThenElse | fnPtr => contradiction
-              | resBorrow he hf =>
-                  obtain ⟨h₁, rfl, h₂, rfl⟩ := BC.Value.resBorrow.inj he
-                  simp only [BC.LftVar.monadLift_inj, BC.LftVar.some_free_eq_monadLift] at h₁ h₂
-                  subst h₁ h₂
-                  exact .resBorrow rfl hf
-              | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
-              | box | bot | adt | struct | cons => contradiction
+              exact .resBorrow rfl (.subtype (.resBorrowRight (α := some α) rfl rfl) hforget)
       | activatedResLoan α τ_p τ_c β τ_f inner =>
-          simp only [Value.toBC] at hforget
-          have hwhole := hforget
-          cases hforget with
-          | symbolic | ifThenElse | fnPtr => contradiction
-          | resLoan he hborrow hfuture =>
-              obtain ⟨h₁, rfl, rfl, h₂, rfl⟩ := BC.Value.resLoan.inj he
-              simp only [BC.LftVar.monadLift_inj] at h₁ h₂
-              subst h₁ h₂
-              have hi := hwf.2.2.2.forgettable_leftRecCS hD hwf.2.2.1.toBC
-                (hwf.2.2.1.weak hD).toBC_closed hfuture
-              exact .activatedResLoan rfl hwhole
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
-          | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
-          | resBorrow | box | bot | adt | struct | cons => contradiction
+          simp only [Value.toBC] at hforget hH
+          simp only [BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
+          obtain ⟨-, hdead, hfi, -⟩ := hH
+          have hi := hwf.2.2.2.forgettable_leftRecCS
+            (BC.Forgettable.mutLoan rfl hfi hdead)
+          exact .activatedResLoan rfl hforget
+            (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
       | activatedResBorrow α τ_p β τ_f inner =>
           simp only [Value.toBC] at hforget
-          have hwhole := hforget
-          cases hforget with
-          | symbolic | ifThenElse | fnPtr => contradiction
-          | resBorrow he hf =>
-              obtain ⟨h₁, rfl, h₂, rfl⟩ := BC.Value.resBorrow.inj he
-              simp only [BC.LftVar.monadLift_inj] at h₁ h₂
-              subst h₁ h₂
-              have hi := hwf.2.2.forgettable_leftRecCS hD hwf.2.1.toBC
-                (hwf.2.1.weak hD).toBC_closed hf
-              exact .activatedResBorrow rfl hwhole
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
-          | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
-          | box | bot | adt | struct | cons => contradiction
+          have hi := hwf.2.2.forgettable_leftRecCS
+            (BC.Forgettable.subtype (.resBorrowRight rfl rfl) hforget)
+          exact .activatedResBorrow rfl hforget
+            (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
           cases vis with
           | false =>
@@ -324,18 +213,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC] at hforget
           exact .cyclicResBorrow rfl hforget
       | box inner =>
-          simp only [Value.toBC] at hforget
-          cases hforget
-          case box hinner he =>
-              cases BC.Value.box.inj he
-              refine .box rfl ?_
-              exact ih (sizeOf inner) (by
-                simp only [Value.box.sizeOf_spec] at hsize
-                omega) hwf hval rfl hinner rfl
-          case lit | var | tuple | mutBorrow | shrBorrow | mutLoan
-              | shrLoan | bot | adt | struct | cons => contradiction
-          case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse | fnPtr => contradiction
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          refine .box rfl ?_
+          exact ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hwf hval rfl hH rfl
       | adt T m cons αs τs vs =>
           obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
@@ -345,28 +227,17 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases αs with
             | none => exact hval
             | some _ => exact hval.2.2
-          have hlcvs : ∀ k (hk : k < vs.length), vs[k].toBC.Closed := fun k hk =>
-            ((Values.WellFormed.get hwf.2.1 k hk).weak hD).toBC_closed
           cases cons with
           | true =>
-              simp only [Value.toBC] at hforget
-              cases hforget
-              case cons hdB hlenτB hmB hlenB hfields he =>
-                  obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj he
-                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                    (by simp) (fun k hk => ?_)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
-                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
-                  · have hlt := Values.getElem_sizeOf_lt vs k hk
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega
-                  · have hk' : k < (vs.map Value.toBC).length := by
-                      simpa only [List.length_map] using hk
-                    exact (List.getElem_map Value.toBC (h := hk')) ▸ hfields k hk'
-              case lit | var | tuple | box | mutBorrow | shrBorrow
-                  | mutLoan | shrLoan | bot | adt | struct => contradiction
-              case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse | fnPtr => contradiction
+              simp only [Value.toBC, BC.ForgetHead] at hH
+              refine .adt rfl hd hshape hlenτ.symm hm hlenvs
+                (by simp) (fun k hk => ?_)
+              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
+              · have hlt := Values.getElem_sizeOf_lt vs k hk
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              · exact hH _ (List.mem_map_of_mem (List.getElem_mem hk))
           | false =>
               have hsome : ∃ lfts, αs = some lfts := by
                 cases αs with
@@ -374,54 +245,21 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 | some lfts => exact ⟨lfts, rfl⟩
               obtain ⟨lfts, rfl⟩ := hsome
               simp only [Option.getD_some] at hrest
-              simp only [Value.toBC] at hforget
-              have hwhole := hforget
-              cases hforget
-              case adt hdB hlenαB hlenτB hlft hvars he =>
-                  obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
-                  rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
-                  subst hl
-                  obtain rfl := hdB.unique hd
-                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                    (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, coeLft_eq_map lfts ▸ hwhole⟩) (fun k hk => ?_)
-                  obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
-                  have hsub := htype trivial k hk (hlenf ▸ hk)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
-                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
-                  · have hlt := Values.getElem_sizeOf_lt vs k hk
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega
-                  · exact hsub.forgettable_leftRecCS hD
-                      (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                        (BC.TypeDecl.fieldTypes_forgettableLC hD hd hlenτ
-                          (fun _x _hx => (hwf.2.2 _x _hx).toL)
-                          (fun τ hτ => (hwf.2.2 τ hτ).closed)
-                          hlft hvars
-                          m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
-              case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
-                  obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
-                  rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
-                  subst hl
-                  subst hfieldsEq
-                  obtain rfl := hdB.unique hd
-                  have hm0 : m = 0 := by omega
-                  subst m
-                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                    (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, coeLft_eq_map lfts ▸ hwhole⟩) (fun k hk => ?_)
-                  obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
-                  have hsub := htype trivial k hk (hlenf ▸ hk)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
-                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
-                  · have hlt := Values.getElem_sizeOf_lt vs k hk
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega
-                  · exact hsub.forgettable_leftRecCS hD
-                      (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                      (hfields k (hlenf ▸ hk))
-              case lit | var | tuple | box | mutBorrow | shrBorrow
-                  | mutLoan | shrLoan | bot | cons => contradiction
-              case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse | fnPtr => contradiction
+              simp only [Value.toBC] at hforget hH
+              rw [coeLft_eq_map] at hforget hH
+              simp only [BC.ForgetHead, List.map_map, Function.comp_def,
+                BC.LftVar.toFree?_ofOpt, List.map_id'] at hH
+              refine .adt rfl hd hshape hlenτ.symm hm hlenvs
+                (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hforget⟩) (fun k hk => ?_)
+              obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
+              have hsub := htype trivial k hk (hlenf ▸ hk)
+              apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
+              · have hlt := Values.getElem_sizeOf_lt vs k hk
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              · exact hsub.forgettable_leftRecCS
+                  (hH T_d hd m _ (List.getElem_mem (hlenf ▸ hk)))
       | bot inner τ => exact .bot rfl
 
 end BorrowCheck.LLBCA

@@ -676,7 +676,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame ?fnShrLoanRight ?fnAdt
       ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
       ?fnInvariant
-      ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
       ?fIfThenElse
   case sRefl =>
@@ -1589,10 +1589,12 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     have hfieldWf := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw.toLayout hc) i hk
     have hren := ih i hk hfieldWf.toL hfieldWf.closed
     have hbridge := namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α
-    have hv := hfieldWf.substSymbols ρ
-    have hwv : ((T_d.fieldTypes 0 αs ts)[i].substSymbols ρ).WellFormed D Δ :=
-      hv.toL.toWF hv.closed
-    exact Forgettable.of_subtype hD (hbridge.1.wf_fwd hD hwv) hbridge.2 hren
+    exact Forgettable.of_subtype hbridge.2 hren
+  case fSubtype =>
+    intro Γ Α inside τ τ' ht _ iht ihf hw hc
+    have hc' := (ht.closed_iff hD).mp hc
+    have hw' := (ht.wellFormedL_iff hD hc).mp hw
+    exact .subtype (iht hw hw' hc hc') (ihf hw' hc')
   case fBot =>
     intro Γ Α inside v τ he hw hc
     subst he

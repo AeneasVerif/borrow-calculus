@@ -3454,15 +3454,37 @@ the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation;
 every value premise retains the supplied target $Gamma$.
 
+*Definition ($#box[#raw("inst_forgettable")]$):* a BC type is an *instantiated
+forgettable* type if it instantiates a type that is forgettable in a type declaration,
+at lifetime arguments that are not dead and with endable forget-selected arguments:
+$
+  #pinstforgettable($cal(D)$, $Delta$, $Gamma$, $tau$) ::= &
+    exists Tau, T_d, tau_d, Alpha_d, #kw("inside"), #ov($alpha^?_i$), #ov($tau_j$). thin
+    #dlookup($cal(D)$, $Tau$) = T_d \
+  & quad and #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
+    and #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") \
+  & quad and #jforgetbc($cal(D)$, $#dtyvarctx($T_d$)$,
+    $#dfield($T_d$, "lifetimes") union #dfield($T_d$, "lifetimeConstraints")$,
+    $Alpha_d$, $#kw("inside")$, $tau_d$) \
+  & quad and (forall i. thin not (Gamma tack.r #ldead($alpha^?_i$)))
+    and (forall j. thin #dat($T_d$, "forget", $j$) arrow.r.double
+      #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau_j$)) \
+  & quad and tau = tsubst(sigma, tau_d) "with" sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+    #dat($T_d$, "typeVars", $j$) |-> tau_j}
+$
+
 *Definition ($#box[#raw("endable_source")]$):* a BC type, located where the
-enclosing shared loans are $Alpha$, is an *endable source* if it has an endable or
-forgettable supertype (forgettable at $#kw("inside") = #kw("true")$, as in the premise of
+enclosing shared loans are $Alpha$, is an *endable source* if it has an endable,
+forgettable or instantiated forgettable supertype (forgettable at
+$#kw("inside") = #kw("true")$, as in the premise of
 `Subtype-MutableLoan-Right`):
 $
   #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$) ::= &
-    exists tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
+    (exists tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
     and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$) \
-  & quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
+  & quad quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))) \
+  & quad or (exists Alpha', tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha'$, $tau$, $tau'$)
+    and #pinstforgettable($cal(D)$, $Delta$, $Gamma$, $tau'$))
 $
 
 *Definition ($#box[#raw("endable_dying")]$):* every borrow that dies can give

@@ -1891,8 +1891,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             obtain ⟨τ_f, hlookupF, hforgetC⟩ := hwf.tyVarsWf.forget hforget
             obtain rfl : τ_f = τ_c := Option.some.inj (hlookupF.symm.trans hlookup)
             exact Forgettable.of_toBC hD houtWf houtLive htoOut
-              (BC.Subtype.forgettable_leftRecCS hD (htoOut ▸ houtWf.toBC)
-                (htoOut ▸ houtWf.toBC_closed) hback
+              (BC.Subtype.forgettable_leftRecCS hback
                 (forget_of_frozenOnly hD (hwf.tyVarsWf.typesWf hlookup) hfrozenC hforgetC))
           have htargetWf : (Value.var name out).WellFormed D Δ Γ ∅ :=
             ⟨τ_c, hlookup, houtWf.to_allowDead, houtType, houtFrozen, hwfτc, houtForget, hcopyC⟩

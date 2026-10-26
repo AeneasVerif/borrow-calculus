@@ -409,7 +409,7 @@ theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   have he := Value.layoutEquivalent_keepIn hD hw hc hτ
   have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw hc
     (Value.LC_mapOptLifetimes _ τ hc))).mp hw
-  exact Forgettable.of_subtypeRecCS hD hw hc
+  exact Forgettable.of_subtypeRecCS
     (he.subtypeRecCS hD .regular Δ Γ' Α hc (by lcv_close) hw hw').1 hs
 
 end BorrowCheck.BC

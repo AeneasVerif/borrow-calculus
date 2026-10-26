@@ -619,7 +619,7 @@
 #let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
 
 /// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
-/// lifetime constraint declared by T, read at variance-compatible witness arguments.
+/// lifetime constraint declared by T, at the instantiated lifetime arguments.
 #let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
 /// endable_lifetime_ctx(Γ, A): killing the seeds A leaves every frozen lifetime live
@@ -1052,8 +1052,11 @@
 
 #let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
-/// endable_source(𝒟, Δ, Γ, Α, τ): τ has an endable or forgettable BC supertype
+/// endable_source(𝒟, Δ, Γ, Α, τ): τ has an endable, forgettable or instantiated forgettable BC supertype
 #let pendablesource(dctx, delta, gamma, alpha, tau) = $#box[#raw("endable_source")] thin (#dctx, #delta, #gamma, #alpha, #tau)$
+
+/// inst_forgettable(𝒟, Δ, Γ, τ): τ instantiates a type forgettable in a type declaration
+#let pinstforgettable(dctx, delta, gamma, tau) = $#box[#raw("inst_forgettable")] thin (#dctx, #delta, #gamma, #tau)$
 
 /// endable_dying(𝒟, Δ, Γ, Α, v): every borrow of v that dies in Γ can give back
 #let pendabledying(dctx, delta, gamma, alpha, v) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #alpha, #v)$

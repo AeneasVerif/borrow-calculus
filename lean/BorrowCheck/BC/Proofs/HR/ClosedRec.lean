@@ -188,7 +188,8 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     m_contravariant m_invariant m_fnRefl m_fnLiteralValue m_fnMutBorrow m_fnShrBorrow m_fnMutLoan
         m_fnShrLoan m_fnResBorrow m_fnResBorrowRight m_fnResLoan m_fnBox m_fnTuple m_fnBot
         m_fnMutLoanSame m_fnShrLoanRight m_fnAdt m_fnCons m_fnConsAdt m_fnAdtStruct m_fnFnPtr
-        m_fnIfThenElse m_fnCovariant m_fnContravariant m_fnInvariant m_fVar m_fBox m_fTuple m_fLit
+        m_fnIfThenElse m_fnCovariant m_fnContravariant m_fnInvariant m_fSubtype m_fVar m_fBox
+        m_fTuple m_fLit
         m_fMutBorrow m_fShrBorrow m_fMutLoan
     m_fShrLoan m_fResBorrow m_fResLoan m_fAdt m_fCons m_fStruct m_fBot m_fFnPtr m_fSymbolic
     m_fIfThenElse
@@ -222,7 +223,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?fnResBorrow ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame
       ?fnShrLoanRight ?fnAdt ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant
       ?fnContravariant ?fnInvariant
-      ?fVar ?fBox ?fTuple
+      ?fSubtype ?fVar ?fBox ?fTuple
       ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons
       ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse)
     (@SubtypeBlock.recF D Δ
@@ -255,7 +256,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?fnResBorrow ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame
       ?fnShrLoanRight ?fnAdt ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant
       ?fnContravariant ?fnInvariant
-      ?fVar ?fBox ?fTuple
+      ?fSubtype ?fVar ?fBox ?fTuple
       ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons
       ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse)
   refine ⟨fun h => key.1 h, fun h => key.1 h, fun h => key.1 h, fun h => key.2 h⟩
@@ -1155,6 +1156,15 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     obtain ⟨hws, hws', hls, hls'⟩ := fin₂ hD hw hw'
     exact m_fnInvariant (fnsan hD h₀ hw hw') (fnsan hD h₁ hw' hw) (fun _ _ _ _ => ih₀')
       (fun _ _ _ _ => ih₁') hws hws' hls hls'
+  case fSubtype =>
+    intro Γ Α inside τ τ' ht hf iht ihf hw hcl₀
+    have hcl₁ := (ht.closed_iff hD).mp hcl₀
+    have hw' := (ht.wellFormedL_iff hD hcl₀).mp hw
+    have iht' := iht hw hw' hcl₀ hcl₁
+    have ihf' := ihf hw' hcl₁
+    obtain ⟨hws, hls⟩ := fin₁ hD hw
+    exact m_fSubtype (tsan hD ht hw hw') (fsan hD hf hw') (fun _ _ _ _ => iht')
+      (fun _ _ => ihf') hws hls
   case fVar =>
     intro Γ Α inside v name he hf hw hcl₀
     subst he

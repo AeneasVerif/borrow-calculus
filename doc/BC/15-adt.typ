@@ -358,7 +358,7 @@ declared as requiring copyability are copyable).
 
 == Well-formed forgettability conditions
 
-Let $C = #dfield($T_d$, "forget")$. Posing
+Posing
 $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
 $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
@@ -368,32 +368,6 @@ $
 (all the fields of all the constructors are forgettable,
 assuming that the selected type variables are themselves forgettable, and
 assuming the lifetime constraints declared in the type declaration).
-
-We additionally require that every type parameter selected by the forget clause
-be declared covariant or invariant --- never contravariant:
-$
-forall j. quad C[j] arrow.r.double
-  #dtyvariance($T_d$, $j$) != vcontra
-$
-
-#info[
-This last condition is what gives us the property
-$
-cal(D), Delta, Gamma, Alpha tack.r tau <= tau' quad and quad
-  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau'$)
-  quad arrow.r.double quad
-  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)
-$
-(if we may forget a supertype, we may forget the type itself), which is a good
-property to have, and which the proofs need.
-
-Otherwise we can do something like this: $#kw("Contra<")T^−#kw(">") := C_0() | C_1()$ (contravariant in $T^-$).
-We can then do: $#tadt[#kw("Contra"))][][#tmutl($alpha$, $#kw("u32")$)] <= #tadt[#kw("Contra")][][$#kw("u32")$]$.
-We have that $#tadt[#kw("Contra")][][$#kw("u32")$]$ is forgettable, but $#tadt[#kw("Contra")][][#tmutl($alpha$, $#kw("u32")$)]$
-is not. Of course we could solve it by baking the above property directly into the rules,
-but we prefer not to, especially as we should never need a contravariant type to be forgettable
-(a definition is contravariant in a type parameter if this type is used in a promised type).
-]
 
 == Well-formed callability conditions
 

@@ -201,14 +201,6 @@ theorem HiddenJustified.of_subsumed {Γ : LftCtx} {F Α : BC.LftSet} {α : Optio
     · exact Or.inl ⟨rfl, hxd.leDead (hle.trans hγx)⟩
     · exact Or.inr ⟨x, hx, hle.trans hγx, hxd⟩
 
-/-- The latest view of a well-formed view sequence is well formed. -/
-theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}
-    {τs : List BC.Value} (hb : b.WellFormed D Δ) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
-    (latestFuture b τs).WellFormed D Δ := by
-  rcases List.mem_cons.mp (latestFuture_mem b τs) with h | h
-  · rw [h]; exact hb
-  · exact hτs _ h
-
 /-- `latestFuture_bcWellFormed` for a suffix whose entries are well formed alongside
     another fact (as in the weak invariant of loans and reserved borrows). -/
 theorem latestFuture_bcWellFormed_and {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}

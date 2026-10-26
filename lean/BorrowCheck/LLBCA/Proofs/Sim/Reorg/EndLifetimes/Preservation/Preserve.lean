@@ -1317,9 +1317,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         refine ⟨hcurrent.endable rfl, ?_⟩
         intro hd
         have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
-        exact BC.Subtype.selfBot_of_subtype hD
-          (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1,
-            (hpres.wellFormed.weak hD).toBCWF, lftVar_LC_bind α []⟩)
+        exact BC.Subtype.selfBot_of_subtype
           (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
       · cases res with
@@ -1587,10 +1585,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) ∅ true out :=
         (transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_leftRecCS hD hpres.wellFormed.toBC
-            hpres.wellFormed.toBC_closed
-            (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha
-          (fun _ _ => Or.inl rfl)
+          (hpres.subtype.forgettable_leftRecCS
+            (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha_inside
       refine
         ⟨⟨hpres.wellFormed, hsourceWf.2.1, houtTyped,
             hsourceWf.2.2.2.1, houtForget,
@@ -1652,8 +1648,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) Α false out :=
         transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_leftRecCS hD hpres.wellFormed.toBC
-            hpres.wellFormed.toBC_closed
+          (hpres.subtype.forgettable_leftRecCS
             (hsourceWf.1.toBC hsourceWf.2.2.1))
       refine
         ⟨⟨houtForget, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
@@ -2022,8 +2017,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (fun {Α'} {_} _ hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_leftRecCS hD hnewWf.toBC
-          hnewWf.toBC_closed
+        (BC.Subtype.forgettable_leftRecCS
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (hsourceWf.read_at hread))))
     hnewEndable hnewFrozen hnewSubtype hsrcVal hnewVal
 
@@ -2142,9 +2136,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
                   hpres.wellFormed houtVal rfl
-                  (hpres.subtype.forgettable_leftRecCS hD
-                    hpres.wellFormed.toBC
-                    hpres.wellFormed.toBC_closed
+                  (hpres.subtype.forgettable_leftRecCS
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
           · have hpres :=
               Value.endWrite_preserves_transport_var (hidden := true) hD
@@ -2193,9 +2185,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
                   hpres.wellFormed houtVal rfl
-                  (hpres.subtype.forgettable_leftRecCS hD
-                    hpres.wellFormed.toBC
-                    hpres.wellFormed.toBC_closed
+                  (hpres.subtype.forgettable_leftRecCS
                     (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
 
 /-- Preserve the existing unconditional-Frozen environment interface. -/
@@ -2332,8 +2322,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (fun {Α'} {_} hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_leftRecCS hD hnewWf.toBC
-          hnewWf.toBC_closed
+        (BC.Subtype.forgettable_leftRecCS
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread))))
     hnewEndable hnewNoHard hnewCovered hnewFrozen hnewSubtype hval hnewVal
 

@@ -1743,6 +1743,10 @@ macro_rules
           have hs₁ := ih₁ T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)
           rw [Finset.image_empty] at hs₀ hs₁
           exact .invariant hs₀ hs₁
+      case fSubtype =>
+          intros; rename_i hsub _ ihs ihf T_d αs ρs Γ hΓ h₀
+          have h₁ := (Subtype.wellFormedLayout_iff hD hsub).mp h₀
+          exact .subtype (ihs T_d αs ρs Γ hΓ h₀ h₁) (ihf T_d αs ρs Γ hΓ h₁)
       case fVar =>
           intros; rename_i _ ins _ nm hv htv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
@@ -1782,12 +1786,12 @@ macro_rules
           replace h₀ := hw₀.arityOk
           subst hv
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, TypeDecl.map_substLftVar_ofOpt, Value.ArityOk] at h₀ ⊢
-          /- The subtyping premise sits at `∅`, which the renaming fixes; the
-             inner premise is at `inside = true`, where `Α` is irrelevant. -/
+          /- The subtyping premise sits at `∅`, which the renaming fixes. -/
           have hsub := ihsub T_d αs ρs _ (hΓ.kill _) (by wf_sub) (by wf_sub)
           have hfc := ihf T_d αs ρs Γ hΓ (by wf_sub)
           rw [Finset.image_empty] at hsub
-          exact .mutBorrow rfl hsub hfc.change_alpha_inside
+          exact .mutBorrow rfl hsub
+            (hfc.change_alpha (LftSet.Retarget.of_mem_or_dead (LftSet.filterLe_image hΓ.lft.1)))
       case fShrBorrow =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           have hw₀ := h₀
@@ -1825,16 +1829,11 @@ macro_rules
           refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) ?_
             (fun j hj hcj => ?_)
-          · obtain ⟨T_dβ, hdβ, βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
-            refine ⟨T_dβ, hdβ,
-              βs'.map (·.bind (T_d.lftArg αs)),
-              by simpa only [List.length_map], fun i hi => ?_, fun c hc => ?_⟩
-            · simp only [List.length_map] at hi
-              simpa only [List.getElem_map] using
-                LftComp.substDecl hΓ.lft (hcompβ i hi)
-            · have hle := hΓ.lft.1 (hconsβ c hc)
-              simpa only [TypeDecl.lftArg_map
-                (f := (·.bind (T_d.lftArg αs))) rfl] using hle
+          · obtain ⟨T_dβ, hdβ, hconsβ⟩ := hlftE
+            refine ⟨T_dβ, hdβ, fun c hc => ?_⟩
+            have hle := hΓ.lft.1 (hconsβ c hc)
+            simpa only [TypeDecl.lftArg_map
+              (f := (·.bind (T_d.lftArg αs))) rfl] using hle
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
             /- `Forgettable-Adt`'s clause premises sit at `∅`. -/
@@ -1931,7 +1930,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse h hm
   case refl =>
@@ -2173,6 +2172,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   case invariant =>
       intros; rename_i _ _ ih₀ ih₁ hm T_d αs ρs Γ hΓ h₀ h₁
       exact .invariant (ih₀ hm T_d αs ρs Γ hΓ h₀ h₁) (ih₁ hm T_d αs ρs Γ hΓ h₁ h₀)
+  case fSubtype => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
   case fTuple => intros; trivial
@@ -2632,7 +2632,7 @@ private theorem Subtype.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse (t := h)
   substDeclCasesR
@@ -2680,7 +2680,7 @@ private theorem Forgettable.substDeclAux {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse (t := h)
   substDeclCasesR
@@ -2789,22 +2789,11 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D T_d.tyVarCtx
       (T_d.lftCtx (hD.typeDecl hd).1) ∅ false f :=
-    (hD.typeDecl hd).2.2.2.2.2.2.1 _ hctor f hf
-  /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
-     the arguments may be weakened to, so forgettability is obtained there first
-     and pulled back along the resulting subtyping. -/
-  obtain ⟨T_dl, hdl, αs', hlenα, hcompα, hcons⟩ := hlft
-  rw [hdl.unique hd] at hcompα hcons
+    (hD.typeDecl hd).2.2.2.2.2.2 _ hctor f hf
+  obtain ⟨T_dl, hdl, hcons⟩ := hlft
+  rw [hdl.unique hd] at hcons
   have hwτ : ∀ v ∈ τs, v.WellFormed D Δ := fun v hv =>
     Value.WellFormed.iff_closed_L.mpr ⟨hτlc v hv, hargs v hv⟩
-  refine (Forgettable.substDeclTrans (Δ := Δ) hD
-    (SubstHdrT.ofLft (τs := τs)
-      ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl,
-        fun v hv => hτlc v hv, fun v hv => hτlc v hv⟩ hwτ (hD.typeDecl hd).1.2.2.2.2.1
-      (TypeDecl.lftArg_bridge (hD.typeDecl hd).1.2.2.2.1 hlenα hcompα))
-    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := false) (g₀ := f.substDecl T_d (αs'.map LftVar.ofOpt) τs) ?_
-    (Ctx.Le.refl Γ)
-    (hD.ctor_wfDeclTy hd n hf)).1 Variance.le_refl rfl
   have hfw : f.WellFormed D T_d.tyVarCtx := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
     exact (hD.wellFormedCtors hd).types hctor i hi

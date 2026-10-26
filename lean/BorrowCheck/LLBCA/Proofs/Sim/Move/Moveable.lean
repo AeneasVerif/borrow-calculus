@@ -42,37 +42,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
 
-/-- A BC mutable loan that is forgettable outside a mutable borrow or box has a dead
-    lifetime, and its inner type is itself forgettable. -/
-private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ.toBC Γ Α false
-      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
-    LftDead Γ α ∧ BC.Forgettable D Δ.toBC Γ Α false τ := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | resLoan hv | resBorrow hv => cases hv
-  | mutLoan hv hinner hd =>
-      injection hv with hα hτ
-      rw [BC.LftVar.monadLift_inj] at hα
-      subst hα
-      subst hτ
-      rcases hd with hin | hdead
-      · simp at hin
-      · exact ⟨hdead, hinner⟩
-  | var hv _ => simp at hv
-  | box hv _ => simp at hv
-  | tuple hv _ => simp at hv
-  | lit hv => simp at hv
-  | mutBorrow hv _ _ => simp at hv
-  | shrBorrow hv => simp at hv
-  | shrLoan hv _ _ => simp at hv
-  | adt hv _ _ _ _ _ => simp at hv
-  | cons hv _ _ _ _ _ => simp at hv
-  | struct hv _ _ _ _ _ => simp at hv
-  | bot hv => simp at hv
-  | fnPtr hv => simp at hv
-
 /-- The two ways `BC.Subtype.isMoveable_inv_*` certifies a loan's lifetime — it
     is empty, or it is dead — are both deadness, `∅` being dead. -/
 private theorem lftDead_of_none_or_dead {Γ : LftCtx} {α : Option Lifetime}
@@ -203,13 +172,14 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
         | resLoan hv hf ht hc =>
             subst hv
-            exact absurd hal.2.2.1 ((bcForgettable_mutLoan_inv hc).1.leDead hwf.2.1).not_live
+            exact absurd hal.2.2.1 ((bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2 hc).1.leDead hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicResLoan hv hf =>
             subst hv
-            exact absurd hal.2.1 (bcForgettable_mutLoan_inv hf).1.not_live
+            exact absurd hal.2.1
+              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hf).1.not_live
         | activatedResLoan hv hf hi =>
             subst hv
             simp only [Value.StructMoveable]
@@ -268,11 +238,11 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | mutLoan hv hbc =>
             subst hv
             exact absurd hal.2.1
-              (bcForgettable_mutLoan_inv hbc).1.not_live
+              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc).1.not_live
         | virtualMutLoan hv hbc _ =>
             subst hv
             exact absurd hal.2.1
-              (bcForgettable_mutLoan_inv hbc).1.not_live
+              (bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hbc).1.not_live
         | cyclicMutBorrow hv _ =>
             subst hv
             simp only [Value.StructMoveable]
@@ -284,11 +254,12 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                `τ_f` is below the latest future, which the BC premise makes
                forgettable. -/
             subst hv
-            obtain ⟨hdead, hforgetLatest⟩ := bcForgettable_mutLoan_inv hbc
+            obtain ⟨hdead, hforgetLatest⟩ :=
+              bcForgettable_mutLoanLatest_inv hD hwf.2.2.2.1 hwf.2.2.2.2 hbc
             simp only [Value.StructMoveable]
             refine ⟨lft_eq_none_of_dead hdead hal.1,
               BC.Value.SubMoveable.of_forgettable
-                (BC.Subtype.forgettable_left hD hwf.2.2.2.1
+                (BC.Subtype.forgettable_left
                   (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest)⟩
         | fakeMutLoan hv hd hinner =>
             subst hv

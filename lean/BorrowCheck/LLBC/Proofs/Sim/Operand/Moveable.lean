@@ -282,28 +282,18 @@ private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | _ => True
 
 private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ : BC.Value}
+    {α : Option Lifetime} {τ : BC.Value} (hD : D.WellFormed)
+    (hw : τ.WellFormed D Δ.toBC)
     (h : BC.Forgettable D Δ.toBC Γ ∅ false (.mutLoan α τ)) :
     BC.Forgettable D Δ.toBC Γ ∅ false τ := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | mutLoan hv hi hd =>
-      injection hv with _ hτ
-      subst hτ
-      exact hi
-  | var hv => cases hv
-  | box hv => cases hv
-  | tuple hv => cases hv
-  | lit hv => cases hv
-  | mutBorrow hv => cases hv
-  | shrBorrow hv => cases hv
-  | shrLoan hv => cases hv
-  | adt hv => cases hv
-  | cons hv => cases hv
-  | struct hv => cases hv
-  | bot hv => cases hv
-  | resBorrow hv | resLoan hv => cases hv
-  | fnPtr hv => cases hv
+  have hwl : (BC.Value.mutLoan α τ).WellFormed D Δ.toBC := by
+    refine BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw, ?_⟩
+    cases α with
+    | none => simp [BC.LftVar.ClosedIn]
+    | some a => simp [BC.LftVar.ClosedIn]
+  have hh := h.forgetHead hD hwl
+  simp only [BC.ForgetHead] at hh
+  exact hh.2.1
 
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed)
@@ -342,8 +332,8 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
       refine ⟨hsm.1, ?_⟩
-      exact BC.Subtype.forgettable_left hD hw.2.2.2.1
-        (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)
+      exact BC.Subtype.forgettable_left (subtypeSequence.baseToLatest hw.2.2.1)
+        (bc_forget_loan_inner hD (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2) hbc)
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
   | activatedResBorrow hv hbc hi =>

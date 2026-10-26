@@ -42,7 +42,7 @@ theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormedV D Δ) (hw : w.WellFormedV D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
-  Forgettable.of_subtype hD hw.toWF (h.subtypeV hD Δ Γ Α hv hw).2 hf
+  Forgettable.of_subtype (h.subtypeV hD Δ Γ Α hv hw).2 hf
 
 /-- A layout-related actual input can enter a canonical subtyping derivation. -/
 theorem Env.LayoutEquivalent.subtype_left

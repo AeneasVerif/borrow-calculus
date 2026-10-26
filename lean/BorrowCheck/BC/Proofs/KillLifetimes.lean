@@ -731,17 +731,11 @@ theorem AdtLftForgettable.killOutside {D : DeclCtx} {Γ Γ' : LftCtx} {T : Strin
     (hclosed : LftCtx.UpClosed Γ Γ') {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) :
     AdtLftForgettable D Γ T (αs.map Γ'.endLft) := by
-  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, αs'.map Γ'.endLft,
-    by simp only [List.length_map]; exact hlen, ?_, ?_⟩
-  · intro i hi
-    simp only [List.length_map] at hi
-    simp only [List.getElem_map]
-    exact LftComp.killOutside hclosed (hcomp i hi)
-  · intro c hc
-    rw [← TypeDecl.lftArg_map (LftCtx.endLft_none Γ'),
-      ← TypeDecl.lftArg_map (LftCtx.endLft_none Γ')]
-    exact LftLe.killOutside hclosed (hcons c hc)
+  obtain ⟨T_d, hd, hcons⟩ := h
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  rw [← TypeDecl.lftArg_map (LftCtx.endLft_none Γ'),
+    ← TypeDecl.lftArg_map (LftCtx.endLft_none Γ')]
+  exact LftLe.killOutside hclosed (hcons c hc)
 
 end BorrowCheck.BC
 

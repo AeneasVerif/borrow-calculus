@@ -1398,16 +1398,12 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               rename_i α β p c f e
               have hcurrent : BC.Subtype D Δ.toBC Γ ∅ e p ∧
                   BC.Forgettable D Δ.toBC Γ ∅ true e := by
-                cases hforget with
-                | mutBorrow he hs hf =>
-                    injection he with h1 h2 h3
-                    subst_free
-                    exact ⟨hs, hf⟩
-                | lit he | var he | tuple he | box he | shrBorrow he
-                    | mutLoan he | shrLoan he | resBorrow he | resLoan he
-                    | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
-                    | fnPtr he =>
-                    cases he
+                have hwc : c.WellFormed D Δ.toBC := by
+                  have hw := hwf.toBC.toWF hwf.toBC_closed
+                  rw [hto] at hw
+                  exact (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
+                exact hforget.mutBorrow_inv (β := none) hD (BC.Value.WellFormed.mutBorrow_iff.mpr
+                  ⟨hpc.trans hce, hwpR, hcs.wf_fwd hD hwc, trivial⟩)
               apply Value.toBC_cases hto
               case fnPtr =>
                   intro _ _ _ _ hv he
@@ -1451,7 +1447,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hce₀c : e₀.Closed := (hce₀.closed_iff hD).mp hcc
                   have he₀p : BC.Subtype D Δ.toBC Γ ∅ e₀ p := BC.Subtype.trans he₀e hcurrent.1
                   have hfe₀ : BC.Forgettable D Δ.toBC Γ ∅ true e₀ :=
-                    BC.Subtype.forgettable_leftRecCS hD hwe₀ hce₀c he₀e hcurrent.2
+                    BC.Subtype.forgettable_leftRecCS he₀e hcurrent.2
                   have hΛc : current.loanSet ⊆ insert ℓ Λ := by
                     intro l hl
                     exact Finset.mem_insert_of_mem (hΛ (by
@@ -1470,8 +1466,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (Nat.lt_succ_self _) (Nat.le_refl _)
                   have hfc : Forgettable D Δ Γ ∅ true current' :=
                     (transportForgettableBackward hD hw' (Value.AllValidLifetimesH.toValid hl hl') he'
-                      (hfe₀.change_alpha (fun _ _ => Or.inl rfl))).change_alpha
-                      (fun _ _ => Or.inl rfl)
+                      (hfe₀.change_alpha_inside)).change_alpha_inside
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.resLoan true ℓ α₀ a p current vis β₀ b f₀ ts)
                       (.resLoan false ℓ α₀ none p current' true β₀ b f₀ ts) :=
@@ -1538,9 +1533,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (by
                         simpa only [BC.LftCtx.kill_eq_of_dead hwf.1] using
                           BC.Subtype.trans hce₀ hcurrent.1)
-                      (BC.Subtype.forgettable_leftRecCS hD
-                        (BC.Value.WellFormedL.resLoan_iff.mp hwfτ).2.2.2.1
-                        hcLCv hce₀ hcurrent.2).change_alpha_inside
+                      (BC.Subtype.forgettable_leftRecCS hce₀ hcurrent.2).change_alpha_inside
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner) middle :=
                     .activatedResLoanLeft rfl hforgetα hwf.1 hs he'
@@ -1771,7 +1764,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (by simp only [Value.toBC, latestFuture]; rfl),
                     ⟨hwf, BC.LftLe.refl rfl,
                       (by simpa only [HasType, hto] using hinner.toSubtype), trivial,
-                      hforgetV.change_alpha (fun _ _ => Or.inl rfl),
+                      hforgetV.change_alpha_inside,
                       (BC.Value.WellFormed.mutLoan_iff.mp hwfτ'C).1,
                       by simp⟩,
                     by
@@ -2551,7 +2544,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           .virtualMutLoan rfl rfl hα
                             ⟨[τ'_inner], rfl⟩
                             (.refl rfl) hseq hbase
-                            (hwf.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)),
+                            (hwf.2.2.2.2.1.change_alpha_inside),
                           (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
                               BC.LftVar.ofOpt_some, latestFuture_append_one]),
                           ⟨hwf.1, BC.LftLe.trans hwf.2.1 hα,

@@ -782,7 +782,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanSame ?fnShrLoanRight ?fnAdt
       ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
       ?fnInvariant
-      ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
+      ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
       ?fIfThenElse
   case sLiteralValue =>
@@ -1712,6 +1712,14 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       exact .invariant (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx h₀ h₁)
         (ih' ((hsub.wellFormedL_iff hD).mp hw) (by wfr_close) (by lcv_close) (by lcv_close) hctx h₁
             h₀)
+  case fSubtype =>
+      intros; intros
+      rename_i ht _ iht ihf hw hlS Ξ _ _ _ hctx hend heq
+      subst heq
+      have hlT := (ht.closed_iff hD).mp hlS
+      have hwT := (ht.wellFormedL_iff hD hlS).mp hw
+      obtain ⟨m, hm⟩ := Value.exists_endLifetimes hD Ξ _ (hwT.toWF hlT)
+      exact .subtype (iht hw hwT hlS hlT hctx hend hm) (ihf hwT hlT hctx hm rfl)
   case fVar =>
       intros; intros
       rename_i hv hconstraint hw hlS Ξ _ _ _ hctx hend heq
@@ -1757,7 +1765,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       have hwb := Value.WellFormedL.mutBorrow_iff.mp hw
       exact .mutBorrow rfl
         (ihsub hwb.2.2 hwb.2.1 (by lcv_close) (by lcv_close) (hctx.kill _) hc hp)
-        (ihcurrent hwb.2.2 (by lcv_close) hctx hc rfl).change_alpha_inside
+        ((ihcurrent hwb.2.2 (by lcv_close) hctx hc rfl).change_alpha
+          (LftSet.Retarget.of_mem_or_dead hctx.filterLe))
   case fShrBorrow =>
       intros; intros
       rename_i hv hw hlS Ξ _ _ _ hctx hend heq

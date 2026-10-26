@@ -1517,7 +1517,7 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
       intros; rename_i he hv ht ih Α' hΑ
-      exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha hΑ)
+      exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha_of_inside hΑ)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -1572,15 +1572,15 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case deadMutBorrow =>
     intros
     rename_i hv hbc _ hΑ''
-    exact .deadMutBorrow hv (hbc.change_alpha hΑ'')
+    exact .deadMutBorrow hv (hbc.change_alpha_of_inside hΑ'')
   case mutLoan =>
     intros
     rename_i hv hbc _ hΑ''
-    exact .mutLoan hv (hbc.change_alpha hΑ'')
+    exact .mutLoan hv (hbc.change_alpha_of_inside hΑ'')
   case cyclicMutLoan =>
     intros
     rename_i hv hbc _ hΑ''
-    exact .cyclicMutLoan hv (hbc.change_alpha hΑ'')
+    exact .cyclicMutLoan hv (hbc.change_alpha_of_inside hΑ'')
   case cyclicMutBorrow =>
     -- the BC premise sits at `inside = true`, where the index is inert
     intros
@@ -1589,7 +1589,7 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih Α'' hΑ''
-    exact .virtualMutLoan hv (hbc.change_alpha hΑ'') (ih Α'' hΑ'')
+    exact .virtualMutLoan hv (hbc.change_alpha_of_inside hΑ'') (ih Α'' hΑ'')
   case fakeMutLoan =>
     intros
     rename_i hv hallow _ ih Α'' hΑ''
@@ -1629,27 +1629,27 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoan =>
     intros
     rename_i hv ht _ hbc ih Α'' hΑ''
-    exact .resLoan hv ht (ih _ (fun _ _ => Or.inl rfl)) (hbc.change_alpha hΑ'')
+    exact .resLoan hv ht (ih _ (fun _ _ => Or.inl rfl)) (hbc.change_alpha_of_inside hΑ'')
   case resBorrow =>
     intros
     rename_i hv hf Α'' hΑ''
-    exact .resBorrow hv (hf.change_alpha hΑ'')
+    exact .resBorrow hv (hf.change_alpha_of_inside hΑ'')
   case activatedResLoan =>
     intros
     rename_i hv hf hi ih Α'' hΑ''
-    exact .activatedResLoan hv (hf.change_alpha hΑ'') (ih Α'' hΑ'')
+    exact .activatedResLoan hv (hf.change_alpha_of_inside hΑ'') (ih Α'' hΑ'')
   case activatedResBorrow =>
     intros
     rename_i hv hf hi ih Α'' hΑ''
-    exact .activatedResBorrow hv (hf.change_alpha hΑ'') (ih Α'' hΑ'')
+    exact .activatedResBorrow hv (hf.change_alpha_of_inside hΑ'') (ih Α'' hΑ'')
   case cyclicResLoan =>
     intros
     rename_i hv hf Α'' hΑ''
-    exact .cyclicResLoan hv (hf.change_alpha hΑ'')
+    exact .cyclicResLoan hv (hf.change_alpha_of_inside hΑ'')
   case cyclicResBorrow =>
     intros
     rename_i hv hf Α'' hΑ''
-    exact .cyclicResBorrow hv (hf.change_alpha hΑ'')
+    exact .cyclicResBorrow hv (hf.change_alpha_of_inside hΑ'')
   case box =>
     intros
     rename_i hv _ ih Α'' _
@@ -1660,7 +1660,7 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .adt hv hd hshape hlenτ hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.change_alpha hΑ''⟩)
+        exact ⟨αs, hsome, hlenα, hforget.change_alpha_of_inside hΑ''⟩)
       (fun k hk => ih k hk Α'' hΑ'')
   case bot =>
     intros
@@ -2638,8 +2638,7 @@ theorem forgettable_mapOpt_agree {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.T
         (Or.inl h0)
     · exact BC.Value.layoutEquivalent_mapOptLifetimes_agree hD τ k₁ k₂ Ξ' hw.toL hw.closed hlft
         (Or.inr hΞ')
-  exact BC.Forgettable.of_subtypeRecCS hD hw₂.toL hw₂.closed
-    (he.subtype hD Δ Ξ ∅ hw₁ hw₂).2 h
+  exact BC.Forgettable.of_subtypeRecCS (he.subtype hD Δ Ξ ∅ hw₁ hw₂).2 h
 
 /-- Context weakening preserves the well-formedness of a function pointer, in both
     modes. In the strict mode no lifetime dies (`hDeadBack`), which the signature
@@ -3408,6 +3407,14 @@ theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
   | cons τ τs ih =>
       simp only [latestFuture]
       exact List.mem_cons_of_mem τ_f (ih τ)
+
+/-- The latest view of a well-formed view sequence is well formed. -/
+theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}
+    {τs : List BC.Value} (hb : b.WellFormed D Δ) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    (latestFuture b τs).WellFormed D Δ := by
+  rcases List.mem_cons.mp (latestFuture_mem b τs) with h | h
+  · rw [h]; exact hb
+  · exact hτs _ h
 
 /-- **The BC conversion of a well-formed LLBCα value is a well-formed BC type.**
 This is exactly what the `BC.Value.WellFormed` conjuncts of `Value.WellFormed`

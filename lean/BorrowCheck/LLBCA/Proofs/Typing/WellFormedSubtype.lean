@@ -253,7 +253,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨ih Αw hret hwf.1,
       BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hα),
       (hbase.mono (hΓΓ'.kill (some α₀))).retarget_alpha (retarget_kill hret),
-      (hseq.mono hΓΓ').retarget_alpha hret, (hforget.mono hΓΓ').change_alpha (fun _ _ => Or.inl rfl),
+      (hseq.mono hΓΓ').retarget_alpha hret, (hforget.mono hΓΓ').change_alpha_inside,
       hwf.2.2.2.2.2.1,
       subtypeSequence.wellFormed hD hseq hwf.2.2.2.2.2.1⟩
   case fakeMutLoan =>
@@ -360,7 +360,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         ((ih Αw hret hwf).weak hD).toBCWF
     exact ⟨ih Αw hret hwf, BC.LftLe.refl rfl,
       (hbase.mono (hΓΓ'.kill (some α))).retarget_alpha (retarget_kill hret),
-      (hseq.mono hΓΓ').retarget_alpha hret, (hforget.mono hΓΓ').change_alpha (fun _ _ => Or.inl rfl),
+      (hseq.mono hΓΓ').retarget_alpha hret, (hforget.mono hΓΓ').change_alpha_inside,
       hwfF,
       subtypeSequence.wellFormed hD hseq hwfF⟩
   case fakeMutLoanRight =>

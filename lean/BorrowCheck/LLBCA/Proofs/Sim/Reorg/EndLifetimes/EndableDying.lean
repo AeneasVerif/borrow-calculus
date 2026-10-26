@@ -34,12 +34,16 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     {Alpha : Finset Lifetime} {Α : BC.LftSet} {τ : BC.Value}
     (hs : BCValueEndableSource D Δ Γ Alpha τ) :
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
-  rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩
+  rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩ | ⟨Α', T, hsub, hinst⟩
   · obtain ⟨T', hsub', hend'⟩ := BC.Subtype.wrapShrLoans Α' hsub hend
-    exact ⟨T', hsub'.mono_alpha (Finset.empty_subset Α), Or.inl hend'⟩
+    exact Or.inl ⟨T', hsub'.mono_alpha (Finset.empty_subset Α), Or.inl hend'⟩
   · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
-    exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
+    exact Or.inl ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
+  · obtain ⟨T, T_d, hc, αs, τs, Α_d, inside, f, hd, hargs, hforget, -, -, -, rfl⟩ := hinst
+    exact Or.inr ⟨Α', _, hsub,
+      ⟨T, T_d, f, Α_d, inside, αs, τs, hd, hargs.1, hargs.2.1, ⟨hc, hforget⟩, hargs.2.2.1,
+        hargs.2.2.2.1, rfl⟩⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
     (hr : ∃ π, EnvRead Ω π v) (hstep : Read v [e] w) : ∃ π, EnvRead Ω π w := by

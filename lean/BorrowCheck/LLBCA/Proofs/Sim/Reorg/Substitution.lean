@@ -516,14 +516,10 @@ private theorem BC.AdtLftForgettable.substLifetimes
     (h : BC.AdtLftForgettable D Γ T αs) :
     BC.AdtLftForgettable D (BC.LftCtx.substLifetimesTight σ Γ) T
       (αs.map (Option.map σ)) := by
-  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, αs'.map (Option.map σ), by simpa only [List.length_map],
-    fun i hi => ?_, fun c hc => ?_⟩
-  · simp only [List.length_map] at hi
-    simpa only [List.getElem_map] using
-      BC.LftComp.substLifetimesTight σ (hcomp i hi)
-  · simpa only [← BC.TypeDecl.lftArg_map (f := Option.map σ) rfl] using
-      BC.LftLe.substLifetimesTight σ (hcons c hc)
+  obtain ⟨T_d, hd, hcons⟩ := h
+  refine ⟨T_d, hd, fun c hc => ?_⟩
+  simpa only [← BC.TypeDecl.lftArg_map (f := Option.map σ) rfl] using
+    BC.LftLe.substLifetimesTight σ (hcons c hc)
 
 private theorem BC.LftSet.filterLe_image_subst (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} [hc : LftSubstCompat σ Γ] {μ : Option Lifetime} {Α : BC.LftSet} :
@@ -630,19 +626,29 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       ∀ {σ : Lifetime → Lifetime} [LftSubstCompat σ Γ],
       BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
         (Α.image (Option.map σ))
-        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α τ τ' h) := by
-  suffices key : ∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {m : BC.SubtypeMode} {τ τ' : BC.Value}
+        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α τ τ' h) ∧
+    (∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+      (h : BC.Forgettable D Δ.toBC Γ Α inside τ), (fun Γ Α inside τ _ =>
+      ∀ {σ : Lifetime → Lifetime} [LftSubstCompat σ Γ],
+      BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
+        (Α.image (Option.map σ)) inside (τ.substLifetimes σ)) Γ Α inside τ h) := by
+  suffices key : (∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {m : BC.SubtypeMode} {τ τ' : BC.Value}
       (h : BC.SubtypeM D Δ.toBC Γ Α m τ τ'), (fun Γ Α m τ τ' _ =>
       ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
       BC.SubtypeM D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
         (Α.image (Option.map σ)) m
-        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α m τ τ' h from by
-    refine ⟨?_, fun h => key h⟩
+        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α m τ τ' h) ∧
+    (∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+      (h : BC.Forgettable D Δ.toBC Γ Α inside τ), (fun Γ Α inside τ _ =>
+      ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
+      BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
+        (Α.image (Option.map σ)) inside (τ.substLifetimes σ)) Γ Α inside τ h) from by
+    refine ⟨?_, fun h => key.1 h, fun h => key.2 h⟩
     intro Γ τ τ' h σ _
-    have h' := key h (σ := σ)
+    have h' := key.1 h (σ := σ)
     simp only [Finset.image_empty] at h'
     exact h'
-  refine @BC.SubtypeM.recAll D Δ.toBC
+  refine ⟨@BC.SubtypeM.recAll D Δ.toBC
       (fun Γ Α m τ τ' _ =>
       ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
       BC.SubtypeM D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
@@ -662,9 +668,35 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
       ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
-      ?covariant ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
-      ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
-      ?fsymbolic ?fifThenElse
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow
+      ?fshrBorrow ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
+      ?fsymbolic ?fifThenElse,
+    @BC.Forgettable.recAll D Δ.toBC
+      (fun Γ Α m τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
+      BC.SubtypeM D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
+        (Α.image (Option.map σ)) m
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ m p τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
+      BC.SubtypeMV D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ) m p
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ Α inside τ _ =>
+      ∀ {σ : Lifetime → Lifetime} [hcompat : LftSubstCompat σ Γ],
+      BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
+        (Α.image (Option.map σ)) inside (τ.substLifetimes σ))
+      ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow
+      ?fshrBorrow ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
+      ?fsymbolic ?fifThenElse⟩
+  case fsubtype =>
+      intro Γ Α inside τ τ' hs hf ihs ihf σ hcompat
+      exact .subtype ihs ihf
   case literalValue =>
       intro Γ Α _ v₀ v₁ lit hs ht σ hcompat
       subst hs; subst ht
@@ -1239,7 +1271,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
       (Α.image (Option.map σ))
       (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
-  (BC.substLifetimesBlock (Δ := Δ)).2 h (σ := σ)
+  (BC.substLifetimesBlock (Δ := Δ)).2.1 h (σ := σ)
 
 private theorem BC.Subtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -1257,165 +1289,8 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     [hcompat : LftSubstCompat σ Γ]
     {τ : BC.Value} (h : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
-      (Α.image (Option.map σ)) inside (τ.substLifetimes σ) := by
-  refine BC.Forgettable.recSub
-    (motive_1 := fun _ _ _ _ _ => True)
-    (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun Γ Α inside τ _ =>
-      ∀ [hcompat : LftSubstCompat σ Γ],
-      BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
-        (Α.image (Option.map σ)) inside (τ.substLifetimes σ))
-    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
-    ?shrLoanSubsumed
-    ?box ?tuple ?bot
-    ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
-    ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr ?fsymbolic ?fifThenElse h
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
-      intros; trivial
-  case ffnPtr =>
-      intros
-      rename_i hv hcompat
-      subst hv
-      simp only [BC.Value.substLifetimes]
-      exact .fnPtr rfl
-  case fsymbolic =>
-      intros
-      rename_i hs hcompat
-      subst hs
-      simp only [BC.Value.substLifetimes]
-      exact .symbolic rfl
-  case fifThenElse =>
-      intros
-      rename_i hs h₀ h₁ ih₀ ih₁ hcompat
-      subst hs
-      simp only [BC.Value.substLifetimes]
-      exact .ifThenElse rfl ih₀ ih₁
-  case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
-  | resLoan | resBorrow | resLoanActivate | resBorrowActivate | resLoanDeadRight | resBorrowRight
-  | shrLoanSubsumed
-  | box | tuple | bot
-  | mutLoanDeadLeft
-  | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
-  | adt | cons | consAdt | adtStruct
-  | covariant | contravariant | invariant => intros; trivial
-  case fresLoan =>
-      intro Γ Α inside v α β p c f hv hc hf ihc ihf hcompat
-      subst hv
-      have hfuture := ihf (hcompat := inferInstance)
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hfuture ihc ⊢
-      exact .resLoan rfl ihc hfuture
-  case fresBorrow =>
-      intro Γ Α inside v α β p f hv hf ih hcompat
-      subst hv
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at ih ⊢
-      exact .resBorrow rfl ih
-  case fvar =>
-      intros
-      rename_i hτ hconstraint hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .var rfl hconstraint
-  case fbox =>
-      intros
-      rename_i hτ _ ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .box rfl ih
-  case ftuple =>
-      intros
-      rename_i hτ _ ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .tuple rfl (fun i hi => by
-        have hcomponent := ih i (by simpa using hi)
-        simpa only [List.getElem_map] using hcomponent)
-  case flit =>
-      intros
-      rename_i hτ hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .lit rfl
-  case fmutBorrow =>
-      intros
-      rename_i hτ hsub _ _ ihinner hcompat
-      subst hτ
-      have hsub' := BC.Subtype.substLifetimes σ hsub
-      rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
-      simp only [Finset.image_empty] at hsub'
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutBorrow rfl hsub' ihinner.change_alpha_inside
-  case fshrBorrow =>
-      intros
-      rename_i hτ hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .shrBorrow rfl
-  case fmutLoan =>
-      intros
-      rename_i hτ _ hallow ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoan rfl ih
-        (hallow.imp_right (BC.LftDead.substLifetimesTight σ))
-  case fshrLoan =>
-      /- Forgettable-SharedLoan's third disjunct travels with the index: the
-         subsuming lifetime `γ ∈ Α` becomes `γ.map σ ∈ Α.image (Option.map σ)`. -/
-      intros
-      rename_i hτ _ hallow ih hcompat
-      subst hτ
-      rw [Finset.image_insert] at ih
-      simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      refine .shrLoan rfl ih ?_
-      rcases hallow with hin | hdead | ⟨γ, hγ, hle⟩
-      · exact Or.inl hin
-      · exact Or.inr (Or.inl (BC.LftDead.substLifetimesTight σ hdead))
-      · exact Or.inr (Or.inr
-          ⟨γ.map σ,
-            Finset.mem_image_of_mem (Option.map σ) hγ,
-            BC.LftLe.substLifetimesTight σ hle⟩)
-  case fadt =>
-      intros
-      rename_i hτ hd hlenα hlenτ hlft _ ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ)
-        (BC.AdtLftForgettable.substLifetimes σ hlft)
-        (fun j hj hC => ?_)
-      have harg := ih j (by simpa using hj) hC
-      simp only [Finset.image_empty] at harg
-      simpa only [List.getElem_map] using harg
-  case fstruct =>
-      intros
-      rename_i hτ hd hlenα hlenτ hone hτf _ ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes, map_rename_map_ofOpt]
-      refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ) hone
-        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
-      have hfield := ih k (by simpa using hk)
-      simpa only [List.getElem_map] using hfield
-  case fcons =>
-      intros
-      rename_i hτ hd hlenτ hn hlenυ hfields ih hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      refine .cons rfl hd (by simpa only [List.length_map] using hlenτ) hn
-        (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
-      have hfield := ih k (by simpa using hk)
-      simpa only [List.getElem_map] using hfield
-  case fbot =>
-      intros
-      rename_i hτ hcompat
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .bot rfl
-
+      (Α.image (Option.map σ)) inside (τ.substLifetimes σ) :=
+  (BC.substLifetimesBlock (Δ := Δ)).2.2 h (σ := σ)
 
 private theorem subtypeSequence.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)

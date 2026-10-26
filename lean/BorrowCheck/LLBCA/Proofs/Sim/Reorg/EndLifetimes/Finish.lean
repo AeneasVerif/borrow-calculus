@@ -3257,11 +3257,11 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           Forgettable.endLifetimesTerminal hD
             hΑ
             hwf.1.bcWellFormed ((hwf.1).weak hD) hnone.2.2
-            (hwf.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)) hcurrent hvalid.2.2.1
+            (hwf.2.2.2.2.1.change_alpha_inside) hcurrent hvalid.2.2.1
         exact ⟨hcurrentWf, hle', htype',
           subtypeSequence.endLifetimesCtx hD
             hctx hΑ hwf.2.2.2.1 hwf.2.2.2.2.2.1 hf (List.Forall₂.of_get hlen hs),
-          hforget.change_alpha (fun _ _ => Or.inl rfl),
+          hforget.change_alpha_inside,
           hf.wf_fwd hD hwf.2.2.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
             (List.Forall₂.of_get hlen hs) hwf.2.2.2.2.2.2⟩
