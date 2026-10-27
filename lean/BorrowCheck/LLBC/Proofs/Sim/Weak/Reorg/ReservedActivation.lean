@@ -51,7 +51,7 @@ theorem Env.activateReserved_identity_weak
     (hcurrent : BC.Compat D current.toBC (latestFuture p_b ts_b))
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b
       (if res_b then
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -70,8 +70,8 @@ theorem Env.activateReserved_identity_weak
     Value.activationMutLoan_weakWellFormed hlwf.2.2.2.2
   have hseqf := (weak_latestFuture hlwf.2.2.2.2.1.toL (fun _x _hx => ⟨(hlwf.2.2.2.2.2 _x _hx).1.toL, (hlwf.2.2.2.2.2 _x _hx).2⟩)).2
   have hroot : (if res then Value.activatedResLoan α_l p_l current.toBC β_l
-      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
-      else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ := by
+      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).WeakWellFormed D Δ := by
     cases res with
     | false => exact hnewLoan
     | true =>
@@ -87,8 +87,8 @@ theorem Env.activateReserved_identity_weak
   have hrootCompat : BC.Compat D
       (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l
-      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
-      else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
+      (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).toBC := by
     cases res with
     | false =>
         cases vis with
@@ -137,9 +137,10 @@ theorem Env.activateReserved_identity_weak
     rcases hwLoan.weak_heads_back_or_new hs.declsWf hs.tyVarsWf hs.bindingsWf
         hloan hrootCompat hr with hbefore | ⟨Q, hread⟩
     · exact hbefore
-    · obtain ⟨R, hQ, hi⟩ := Read.reservedLoanActivation_payload
+    · obtain ⟨R, hQ, hi⟩ := Read.reservedLoanGhostActivation_payload
         (inner := .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l)
         hread
+        (by intro he; subst v; simp [WeakHeads.loan, WeakHeads.borrow] at hptr)
         (by intro he; subst v; simp [WeakHeads.loan, WeakHeads.borrow] at hptr)
         (by intro he; subst v; simp [WeakHeads.loan, WeakHeads.borrow] at hptr)
       have he := hi.weakActivation_leaf (by
@@ -276,7 +277,7 @@ theorem Env.activateReserved_weak
     (hseq : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p_b :: ts_b) returned)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b
       (if res_b then
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b

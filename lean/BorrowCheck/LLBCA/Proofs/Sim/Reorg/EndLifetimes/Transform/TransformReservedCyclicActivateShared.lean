@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedCyclicActivate
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
@@ -30,14 +31,14 @@ private theorem Read.activationRb_not_prefix {source v : Value} {P Q : PathElems
 
 private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
     {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
-    {cut v : Value} {Q : PathElems}
+    {ηs : List Lifetime} {cut v : Value} {Q : PathElems}
     (hr : Read (if res then
       .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) ηs
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) Q v)
     (hnl : v ≠ .cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut)
     (hnw : v ≠ .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut))
+      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) ηs)
     (hnf : v ≠ .fakeMutLoan none
       (.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut)) :
     ∃ R, Read cut R v := by
@@ -60,6 +61,7 @@ private theorem Value.alphaAt_write_self {Γ : LftCtx} {Α : BC.LftSet}
   | ifThenElse hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
   | resLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
   | activatedResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | ghost hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
   | activatedResBorrow hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
   | cyclicResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
   | var hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
@@ -101,7 +103,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   (hto : cut.toBC = current.toBC)
   (hwrite : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
     else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) Ω')
   (hwCut : cut.WellFormed D Δ Γ ∅ true)
   (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ ∅ true)
@@ -114,7 +116,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   (hlocalRoot : Value.SharedTransform D Δ Γ
     (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
     (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
     else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut))
 
 include hwf hloan hborrow hcut hwrite hwCut hbindings hlocalCut hlocalRoot in
@@ -170,7 +172,7 @@ private theorem cyclicActivation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | fieldTuple hv | fieldAdt hv | ghost hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · exact (hw.shrBorrow_not_ancestor hn).elim
 
@@ -180,8 +182,7 @@ theorem Env.activateCyclic_wellFormed
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
     (hforget : Forgettable₀ D Δ (.ext Γ) ∅ true current)
-    (hnosb : Ω.NoHardShrBorrow Γ)
-    {Γv : LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
+    (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
@@ -209,11 +210,24 @@ theorem Env.activateCyclic_wellFormed
           · exact HasType.of_subtype (.refl (by simp only [Value.toBC]))
     · intro Γ' m b t f' hmI hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (BC.ExtSubtype.refl_ext _)
-  have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
+  have hforgetCut : Forgettable₀ D Δ (.ext Γ) ∅ true cut := by
+    cases res_b with
+    | false =>
+        exact Forgettable.of_hiddenOf_eq (w := current)
+          (Forgettable.write hcut hborrow (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC])
+            (by simp [Value.hiddenAdt]) (by simp [Value.retained])
+            (fun hf => hf.resBorrow_makeCyclic) hforget)
+          (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
+    | true =>
+        exact Forgettable.of_hiddenOf_eq (w := current)
+          (Forgettable.write hcut hborrow (by simp only [↓reduceIte, Value.toBC]; rfl)
+            (by simp [Value.hiddenAdt]) (by simp [Value.retained])
+            (fun hf => hf.resBorrow_makeCyclic) hforget)
+          (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).toBC =
         (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
     cases res with
@@ -225,7 +239,7 @@ theorem Env.activateCyclic_wellFormed
   have hlocalRoot : Value.SharedTransform D Δ Γ
       (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
       (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
     apply Value.SharedTransform.activate_resLoan hD hwLoan hnRoot hrootImage hdead
     intro Γ' m b t hmI hΓ hle hm

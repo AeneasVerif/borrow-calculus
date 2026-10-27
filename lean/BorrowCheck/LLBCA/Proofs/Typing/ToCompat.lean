@@ -27,13 +27,6 @@ theorem Value.literal_toBC_compat (D : BC.DeclCtx)
       | false => simpa only [Value.toBC] using lv.toBC_compat D
       | true => exact .symbolic (s := s) (by simp only [Value.toBC]) (lv.toBC_compat D)
 
-/-- The shape relation carried by a view pinned in some bindable set. -/
-private theorem exShape {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {S : Finset Lifetime}
-    {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (h : ∃ X ⊆ S, BC.ExtSubtype D Δ ⟨Γ, X, ∅⟩ ∅ m a b) : a.shape = b.shape := by
-  obtain ⟨X, -, h⟩ := h
-  exact h.toShape
-
 /-- Every raw ADT converts to a BC value whose `Shape` is
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
@@ -195,14 +188,14 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow
         (hwf.2.2.2.2.1.toShape.trans hpromise.toShape.symm)
-        ((exShape hwf.2.2.2.2.2.1).symm.trans (exShape hcurrent))
+        ((pinned_toShape hwf.2.2.2.2.2.1).symm.trans (pinned_toShape hcurrent))
   | cyclicMutBorrow hv hτ hdead hpromise hcurrent =>
       intro hwf
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow
         (hwf.2.2.2.2.2.2.1.toShape.trans hpromise.toShape.symm)
-        ((exShape hwf.2.2.2.2.2.2.2.1).symm.trans (exShape hcurrent))
+        ((pinned_toShape hwf.2.2.2.2.2.2.2.1).symm.trans (pinned_toShape hcurrent))
   | shrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
@@ -307,6 +300,10 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       simp only [BC.Value.shape] at ht
       simpa only [Value.toBC, BC.Value.shape] using
         he.trans (ht.symm.trans (ih hwf.2.2.1))
+  | ghost hv hi ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC] using ih hwf
   | activatedResBorrowSkip hv hi ih =>
       intro hwf
       subst_vars
@@ -419,13 +416,104 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
         compatArgs_shape hlenτ hcompat
-  | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
-  | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | adtView =>
-      -- TODO(exadt-w3): shape preservation for the `-Exists`/`-View` shared-typing
-      -- rules (same argument as the base rule, with the premises in
-      -- `shared-exists(ρ^?)` / `existsArgs n ρ^?` instead).
-      sorry
+  | mutBorrowExists hv hτ hm hγ hβ hcp hcur hs ih =>
+      intro hwf
+      subst_vars
+      have ht := hs.toShape
+      simp only [BC.Value.shape] at ht
+      simp only [Value.toBC, BC.Value.shape]
+      exact (congrArg₂ BC.Shape.mutBorrow (hwf.2.2.1.toShape.trans hcp.toShape)
+        (ih hwf.2.2.2.1)).trans ht
+  | cyclicMutBorrowExists hv hτ hm hβ hcp hX =>
+      intro hwf
+      subst_vars
+      have ht := pinned_toShape hX
+      simp only [BC.Value.shape, BC.Shape.mutBorrow.injEq] at ht
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.2.2.2.1.toShape.trans ht.1)
+        ((pinned_toShape hwf.2.2.2.2.2.2.2.1).symm.trans ht.2)
+  | deadMutBorrowExists hv hτ hm hβ hcp hX =>
+      intro hwf
+      subst_vars
+      have ht := pinned_toShape hX
+      simp only [BC.Value.shape, BC.Shape.mutBorrow.injEq] at ht
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.2.1.toShape.trans ht.1)
+        ((pinned_toShape hwf.2.2.2.2.2.1).symm.trans ht.2)
+  | mutLoanExists hv hm hle hmem hshared =>
+      intro hwf
+      subst_vars
+      have hlatest := (subtypeSequence.mem_shape hwf.2.2.1 (latestFuture_mem _ _)).symm.trans
+        (subtypeSequence.mem_shape hwf.2.2.1 hmem)
+      have htarget := hshared.toShape
+      simp only [BC.Value.shape] at htarget
+      simp only [Value.mutLoan_toBC_shape]
+      exact hlatest.trans htarget
+  | virtualMutLoanExists hv hm hle hmem hshared =>
+      intro hwf
+      subst_vars
+      have hlatest := (subtypeSequence.mem_shape hwf.2.2.2.1 (latestFuture_mem _ _)).symm.trans
+        (subtypeSequence.mem_shape hwf.2.2.2.1 hmem)
+      have htarget := hshared.toShape
+      simp only [BC.Value.shape] at htarget
+      simpa [Value.toBC, BC.Value.shape] using hlatest.trans htarget
+  | fakeMutLoanExists hv hτ hm hle hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | resBorrowExists hv hm ha hb hmem hcf hshared =>
+      intro hwf
+      subst_vars
+      have hs := hwf.2.2.2.2.1
+      have hc := hs.latestFuture_shape.trans (subtypeSequence.mem_shape hs hmem)
+      have ht := hshared.toShape
+      simp only [BC.Value.shape] at ht
+      simp only [Value.resBorrow_toBC_shape]
+      exact (congrArg₂ BC.Shape.mutBorrow
+        (hwf.2.2.2.2.2.2.1.toShape.trans hcf.toShape) hc).trans ht
+  | cyclicResBorrowExists hv hτ hm hb hmem hcf hs' =>
+      intro hwf
+      subst_vars
+      have ht := hs'.toShape
+      simp only [BC.Value.shape, BC.Shape.mutBorrow.injEq] at ht
+      have hs := hwf.2.2.2.2.1
+      have he := hs.latestFuture_shape.trans ((subtypeSequence.mem_shape hs hmem).trans ht.2)
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.1.toShape.trans ht.1) he
+  | resLoanExists hv hm ha hb hp hcurrent hmem hshared ih =>
+      rename_i res vis ℓ α₀ β₀ α α' β β'
+      intro hwf
+      subst_vars
+      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
+      have ht := hshared.toShape
+      simp only [BC.Value.shape] at ht
+      cases res with
+      | false =>
+          have he := hs.latestFuture_shape.trans
+            (hpf.toShape.symm.trans (hcp.toShape.symm.trans ((ih hc).trans ht)))
+          cases vis with
+          | false => simpa only [Value.toBC] using he
+          | true => simpa only [Value.toBC, BC.Value.shape] using he
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact (ih hc).trans ht
+  | cyclicResLoanExists hv hm hb hmem hshared =>
+      rename_i vis ℓ Α_c β₀ β β'
+      intro hwf
+      subst_vars
+      have hs := hwf.2.2.1
+      have he := hs.latestFuture_shape.trans (subtypeSequence.mem_shape hs hmem)
+      have ht := hshared.toShape
+      simp only [BC.Value.shape] at ht
+      cases vis with
+      | false => simpa only [Value.toBC] using he.trans ht
+      | true => simpa only [Value.toBC, BC.Value.shape] using he.trans ht
+  | adtView hv hτ hm hd hlenα hlenτ hcompat hn hfieldTypes hlen hfields ih =>
+      intro hwf
+      subst_vars
+      rw [Value.adt_toBC_shape]
+      simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+        compatArgs_shape hlenτ hcompat
 
 /-! ### Closedness of the BC views -/
 
@@ -495,13 +583,13 @@ private theorem sharedFwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.ExtLft
   ⟨(hs.wellFormedL_iff hD h.2).mp h.1, (hs.closed_iff hD).mp h.2⟩
 
 /-- `sharedFwd` for a pinned view. -/
-private theorem sharedFwdPinned (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx}
-    {S : Finset Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (hs : ∃ X ⊆ S, BC.ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ Α m a b)
-    (h : a.WellFormedL D Δ ∧ a.Closed) :
-    b.WellFormedL D Δ ∧ b.Closed := by
-  obtain ⟨X, -, hs⟩ := hs
-  exact sharedFwd hD hs h
+private theorem sharedFwdPinned (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (hs : Pin D Δ Γ Α m a b)
+    (h : a.WellFormedL D Δ.toBC ∧ a.Closed) :
+    b.WellFormedL D Δ.toBC ∧ b.Closed :=
+  hs.induction (fun c => c.WellFormedL D Δ.toBC ∧ c.Closed) h
+    (fun _ _ _ hab hwa => sharedFwd hD hab hwa)
 
 /-- Shared subtyping transports structural well-formedness and closedness backward. -/
 theorem sharedBwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -607,12 +695,11 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
-      obtain ⟨Xc, -, hcur⟩ := hcurrent
-      have hc := sharedFwd hD hcur (wfc hwfc₀)
+      have hc := sharedFwdPinned hD hcurrent (wfc hwfc₀)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
           (hpromise.toShape.trans (hsub.toShape.symm.trans (hpc.toShape.trans
-            ((exShape hshr).symm.trans hcur.toShape)))), hp.1, hc.1⟩,
+            ((pinned_toShape hshr).symm.trans hcurrent.toShape)))), hp.1, hc.1⟩,
         closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
       intro hwf
@@ -624,12 +711,11 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
-      obtain ⟨Xc, -, hcur⟩ := hcurrent
-      have hc := sharedFwd hD hcur (wfc hwfc₀)
+      have hc := sharedFwdPinned hD hcurrent (wfc hwfc₀)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
           (hpromise.toShape.trans (hsub.toShape.symm.trans (hpc.toShape.trans
-            ((exShape hshr).symm.trans hcur.toShape)))), hp.1, hc.1⟩,
+            ((pinned_toShape hshr).symm.trans hcurrent.toShape)))), hp.1, hc.1⟩,
         closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
       rename_i Γ₀ m₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ α α' β β'
@@ -730,6 +816,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
+  | ghost hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf
   | activatedResBorrowSkip hv hinner ih =>
       intro hwf
       subst_vars
@@ -909,13 +999,144 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have h₂ := closed_mutBorrow.mp hB.2
       exact ⟨BC.Value.WellFormedL.resBorrow_iff.mpr ⟨h₁.1.symm, h₁.2.2, h₁.2.1⟩,
         closed_resBorrow.mpr ⟨h₂.2, h₂.1⟩⟩
-  | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
-  | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | adtView =>
-      -- TODO(exadt-w3): well-formedness and closedness of the view for the
-      -- `-Exists`/`-View` shared-typing rules (same argument as the base rule, with
-      -- the premises in `shared-exists(ρ^?)` / `existsArgs n ρ^?` instead).
-      sorry
+  | mutBorrowExists hv hτ hm hγ hβ hcp hcur hs ih =>
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨_, hvc, hsub, hwfv, hwfp⟩ := hwf
+      have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2⟩
+      have hp := compatFwd hD hcp hpin
+      have hc := ih hwfv
+      exact sharedFwd hD hs ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
+          ((hcp.toShape.symm.trans hsub.toShape.symm).trans
+            (hvc.toShape.symm.trans (hcur.toBC_shape hwfv))), hp.1, hc.1⟩,
+        closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
+  | cyclicMutBorrowExists hv hτ hm hβ hcp hX =>
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨hpc, _, _, _, hwfp, _, hsub, hshr, hwfc₀⟩ := hwf
+      have hp : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.2.2.1⟩
+      have hc := wfc hwfc₀
+      exact sharedFwdPinned hD hX ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
+          (hsub.toShape.symm.trans (hpc.toShape.trans (pinned_toShape hshr).symm)), hp.1, hc.1⟩,
+        closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
+  | deadMutBorrowExists hv hτ hm hβ hcp hX =>
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨hpc, _, hwfp, _, hsub, hshr, hwfc₀⟩ := hwf
+      have hp : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
+      have hc := wfc hwfc₀
+      exact sharedFwdPinned hD hX ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
+          (hsub.toShape.symm.trans (hpc.toShape.trans (pinned_toShape hshr).symm)), hp.1, hc.1⟩,
+        closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
+  | mutLoanExists hv hm hle hmem hshared =>
+      intro hwf
+      subst_vars
+      have hview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
+        List.forall_mem_cons.mpr ⟨wfc hwf.2.2.2.1, fun t ht => wfc (hwf.2.2.2.2 t ht)⟩
+      have hv := hview _ hmem
+      exact sharedFwd hD hshared
+        ⟨BC.Value.WellFormedL.mutLoan_iff.mpr hv.1, closed_mutLoan.mpr hv.2⟩
+  | virtualMutLoanExists hv hm hle hmem hshared =>
+      intro hwf
+      subst_vars
+      have hview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
+        List.forall_mem_cons.mpr
+          ⟨wfc hwf.2.2.2.2.2.1, fun t ht => wfc (hwf.2.2.2.2.2.2 t ht)⟩
+      have hv := hview _ hmem
+      exact sharedFwd hD hshared
+        ⟨BC.Value.WellFormedL.mutLoan_iff.mpr hv.1, closed_mutLoan.mpr hv.2⟩
+  | fakeMutLoanExists hv hτ hm hle hinner ih =>
+      intro hwf
+      subst_vars
+      have h := ih hwf
+      exact ⟨BC.Value.WellFormedL.mutLoan_iff.mpr h.1, closed_mutLoan.mpr h.2⟩
+  | resBorrowExists hv hm ha hb hmem hcf hshared =>
+      rename_i τ_f₀ τ_f τ'_f τ_view τs res ℓ α₀ α β₀ α' β β'
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨ha₀, hb₀, hab, hres, hs, hc, hpin, hp, hwf, hts⟩ := hwf
+      have hwview : τ_view.WellFormedL D Δ.toBC ∧ τ_view.Closed := by
+        rcases List.mem_cons.mp hmem with rfl | hm
+        · exact wfc hp
+        · exact wfc (hts _ hm)
+      have hpin' : _ ∧ _ := ⟨(hpin.wellFormedL_iff hD).mp hwf.toL,
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
+      have hwf' := compatFwd hD hcf hpin'
+      have hguard : (BC.Value.resBorrow α' τ_view β' τ'_f).WellFormedL D Δ.toBC := by
+        rw [BC.Value.WellFormedL.resBorrow_iff]
+        exact ⟨BC.Compat.ofShapeRec hwview.1 hwf'.1 hwview.2 hwf'.2
+            ((subtypeSequence.mem_shape hs hmem).symm.trans
+              (hs.latestFuture_shape.symm.trans
+                (hc.toShape.trans (hpin.toShape.trans hcf.toShape)))),
+          hwview.1, hwf'.1⟩
+      exact sharedFwd hD hshared ⟨hguard, closed_resBorrow.mpr ⟨hwview.2, hwf'.2⟩⟩
+  | cyclicResBorrowExists hv hτ hm hb hmem hcf hs' =>
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨_, _, hcl, hsub, hseq, hwff, hwfp, hts⟩ := hwf
+      have hwview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
+        List.forall_mem_cons.mpr ⟨wfc hwfp, fun t ht => wfc (hts t ht)⟩
+      have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwff.toL,
+        BC.Value.WellFormed.closed _ hwk.2.2.2.1⟩
+      have hwc := hwview _ hmem
+      exact sharedFwd hD hs' ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShapeRec hpin.1 hwc.1 hpin.2 hwc.2
+          (hsub.toShape.symm.trans (hcl.toShape.trans (hseq.latestFuture_shape.trans
+            (subtypeSequence.mem_shape hseq hmem)))), hpin.1, hwc.1⟩,
+        closed_mutBorrow (β := some _) |>.mpr ⟨hpin.2, hwc.2⟩⟩
+  | resLoanExists hv hm ha hb hp hcurrent hmem hshared ih =>
+      rename_i τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ α α' β β'
+      intro hwf
+      subst_vars
+      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
+      have hwview : τ_view.WellFormedL D Δ.toBC ∧ τ_view.Closed := by
+        rcases List.mem_cons.mp hmem with rfl | hm
+        · exact wfc hwf
+        · exact wfc (hts _ hm)
+      have hwp' := compatFwd hD hp (wfc hwp)
+      have hwc' := ih hc
+      have hguard : (BC.Value.resLoan α' τ'_p τ'_c β' τ_view).WellFormedL D Δ.toBC := by
+        rw [BC.Value.WellFormedL.resLoan_iff]
+        exact ⟨BC.Compat.ofShapeRec hwp'.1 hwc'.1 hwp'.2 hwc'.2
+            (hp.toShape.symm.trans (hcp.toShape.symm.trans (hcurrent.toBC_shape hc))),
+          BC.Compat.ofShapeRec hwp'.1 hwview.1 hwp'.2 hwview.2
+            (hp.toShape.symm.trans (hpf.toShape.trans (subtypeSequence.mem_shape hs hmem))),
+          hwp'.1, hwc'.1, hwview.1⟩
+      exact sharedFwd hD hshared ⟨hguard, closed_resLoan.mpr ⟨hwp'.2, hwc'.2, hwview.2⟩⟩
+  | cyclicResLoanExists hv hm hb hmem hshared =>
+      intro hwf
+      subst_vars
+      have hwview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
+        List.forall_mem_cons.mpr
+          ⟨wfc hwf.2.2.2.2.2.1, fun t ht => wfc (hwf.2.2.2.2.2.2 t ht)⟩
+      have hv := hwview _ hmem
+      exact sharedFwd hD hshared
+        ⟨BC.Value.WellFormedL.mutLoan_iff.mpr hv.1, closed_mutLoan.mpr hv.2⟩
+  | adtView hv hτ hm hd hlenα hlenτ hcompat hn hfieldTypes hlen hfields ih =>
+      intro hwf
+      subst_vars
+      obtain ⟨⟨T_d, hd₀, _, _, ht, _⟩, _, hargs⟩ := hwf
+      obtain rfl := hd₀.unique hd
+      refine ⟨BC.Value.WellFormedL.adt_iff.mpr
+          ⟨⟨T_d, hd, by simpa using hlenα.symm, ht.symm.trans hlenτ⟩, fun τ hτ => ?_⟩,
+        closed_adt.mpr (fun τ hτ => ?_)⟩
+      · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        exact (compatFwd hD (hcompat j (by omega))
+          (wfc (hargs _ (List.getElem_mem (by omega))))).1
+      · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        exact (compatFwd hD (hcompat j (by omega))
+          (wfc (hargs _ (List.getElem_mem (by omega))))).2
 
 /-- Every shared BC view of a well-formed LLBCα value is itself a well-formed BC
 type. Together with `Value.WellFormed.toBC` this discharges both sides of the

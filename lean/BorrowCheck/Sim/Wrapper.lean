@@ -83,8 +83,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
           cases wrapperLLBCAEnv_read h),
         (by
           intro x hx
-          simp [LLBCA.Env.consAnonList, wrapperLLBCAEnv, LLBCA.Env.hiddenOf,
-            LLBCA.Value.hiddenOf, LLBCA.Env.bindings] at hx)⟩,
+          simp [LLBCA.Env.consAnonList, wrapperLLBCAEnv, LLBCA.Env.hiddenAdt,
+            LLBCA.Value.hiddenAdt, LLBCA.Env.bindings] at hx)⟩,
       fun x w _ => Finset.inter_empty _⟩
   · intro c hc
     simp [LLBCA.LftCtx.hconstraints, LLBCA.LftCtx.ofBC] at hc
@@ -173,9 +173,8 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       have hreadv : LLBCA.EnvRead ⟨pre' ++ .binding (.named wrapperVar) v :: post'⟩
           ⟨pre'.length, []⟩ v :=
         .base (single_lookup hpre') (.base rfl rfl)
-      obtain ⟨tag, ⟨t, lit⟩, rfl, hlv⟩ :=
-        literal_of_image hwfv halv hinvA'.closedCycles (by simp) hreadv hto
-      have hw := toLLBC_lit_inv hv
+      obtain ⟨⟨t, lit⟩, hw, hlv⟩ :=
+        literal_of_image hwfv halv hinvA'.closedCycles (by simp) hreadv hto hv
       subst hw
       have hvl := rel_lit_inv hrelv
       subst hvl

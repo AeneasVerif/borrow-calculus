@@ -97,6 +97,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | cyclicResBorrow hv hw => subst hv; subst hw; rfl
   | resLoan hv hw => subst hv; subst hw; rfl
   | activatedResLoan hv hw => subst hv; subst hw; rfl
+  | ghost hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
   | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
   | bot hv _ _ hw => subst hv; subst hw; rfl

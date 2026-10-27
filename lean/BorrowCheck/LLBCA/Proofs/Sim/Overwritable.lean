@@ -39,17 +39,17 @@ theorem Forgettable.overwritable_of_wellFormed
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead hEnv.declsWf
-  have key : ∀ n, ∀ {v : Value} {π : Path}, sizeOf v < n →
+  have key : ∀ n, ∀ {v : Value} {π : Path} {Y : LftMultiset}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
       v.ClosedCycles → EnvRead Ω π v →
-      Forgettable₀ D Δ (.ext Γ) ∅ false v → Overwritable Ω v := by
+      Forgettable D Δ (.ext Γ) none ∅ Y false v → Overwritable Ω v := by
     intro n
     induction n with
     | zero =>
-        intro v π hsize
+        intro v π Y hsize
         omega
     | succ n ih =>
-        intro v π hsize hwf hal hc hr hf
+        intro v π Y hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
         | resLoan hv hf ht hfuture =>
@@ -64,13 +64,18 @@ theorem Forgettable.overwritable_of_wellFormed
         | cyclicResLoan hv hf =>
             subst hv
             exact ((bc_forgettable_mutLoan_dead hf).not_live hal.2.1).elim
-        | @activatedResLoan _ _ _ _ source inner α β p c f hv hf hi =>
+        | @activatedResLoan _ _ _ _ _ source inner α β p c f ηs hv _ hf hi =>
             subst hv
-            have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
+            have hread : Read (.activatedResLoan α p c β f inner ηs) _ inner :=
               .activatedResLoan rfl rfl (.base rfl rfl)
             exact .activatedResLoan rfl (ih (by simp at hsize; omega)
               hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | @activatedResBorrow _ _ _ _ source inner α β p f hv hf hi =>
+        | @ghost _ _ _ _ _ source inner ηs hv hi =>
+            subst hv
+            have hread : Read (.ghost inner ηs) _ inner := .ghost rfl rfl (.base rfl rfl)
+            exact .ghost rfl (ih (by simp at hsize; omega)
+              hwf hal (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
+        | @activatedResBorrow _ _ _ _ _ source inner α β p f hv hf hi =>
             subst hv
             have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
               .activatedResBorrow rfl rfl (.base rfl rfl)
@@ -89,15 +94,15 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | @ifThenElse _ _ _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)
             exact .ifThenElse rfl (ih
               (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
               hwf.1 hal.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | tuple hv hfields =>
-            rename_i vs
+        | tuple hv hlenY _ _ hfields =>
+            rename_i vs _ _ _
             subst hv
             refine .tuple rfl ?_
             intro w hw
@@ -107,7 +112,8 @@ theorem Forgettable.overwritable_of_wellFormed
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             exact ih (by simp only [Value.tuple.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf i hi) (Values.AllValidLifetimes.get hal i hi)
-              (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
+              (hc.read_without_cycle hread (by simp)) (hr.append hread)
+              (hfields i hi (hlenY ▸ hi))
         | mutBorrow hv hsub hinner =>
             subst hv
             exact .mutBorrow rfl
@@ -182,8 +188,8 @@ theorem Forgettable.overwritable_of_wellFormed
             subst hv
             exact .deadShrBorrow rfl
         | box hv => exact .box hv
-        | adt hv hd hα hτ hn hlen hclause hΓ' hfields =>
-            rename_i Τ T_d n cons αs τs vs ηs Γ'
+        | adt hv hd hα hτ hn hlen hclause hΓ' hlenY _ _ hfields =>
+            rename_i Τ T_d n cons αs τs vs ηs Γ' _ _ _
             subst hv hΓ'
             rw [BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
             refine .adt rfl ?_
@@ -194,7 +200,8 @@ theorem Forgettable.overwritable_of_wellFormed
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
-              (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
+              (hc.read_without_cycle hread (by simp)) (hr.append hread)
+              (hfields i hi (hlenY ▸ hi))
         | bot hv =>
             rename_i ov τ
             subst hv
@@ -248,6 +255,11 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro hc
       have hread : Read (.var name v_inner) _ v_inner := .var rfl rfl (.base rfl rfl)
       exact .var rfl (ih (hc.read_without_cycle hread (by simp)))
+  | @ghost _ _ v₀ ηs hv _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.ghost v₀ ηs) _ v₀ := .ghost rfl rfl (.base rfl rfl)
+      exact .ghost rfl (ih (hc.read_without_cycle hread (by simp)))
   | @tuple _ _ vs hv _ ih =>
       subst hv
       intro hc
@@ -279,10 +291,10 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
         .activatedResBorrow rfl rfl (.base rfl rfl)
       exact .activatedResBorrow rfl (ih (hc.read_without_cycle hread (by simp)))
   | cyclicResBorrow hv => intro _; exact .cyclicResBorrow hv
-  | @activatedResLoan _ _ v_l α β τ_p τ_c τ_f hv _ ih =>
+  | @activatedResLoan _ _ v_l α β τ_p τ_c τ_f ηs hv _ ih =>
       subst hv
       intro hc
-      have hread : Read (.activatedResLoan α τ_p τ_c β τ_f v_l) _ v_l :=
+      have hread : Read (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) _ v_l :=
         .activatedResLoan rfl rfl (.base rfl rfl)
       exact .activatedResLoan rfl (ih (hc.read_without_cycle hread (by simp)))
   | box hv => intro _; exact .box hv
@@ -324,7 +336,9 @@ theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') : Moveable D Δ Ω v := by
   cases h with
-  | move _ _ hmv _ _ => exact hmv
+  | move _ _ hmv _ _ hv' =>
+      subst hv'
+      exact Value.unghost_rec hmv (fun _ _ => .lit rfl) (fun _ _ _ _ => .fnPtr rfl)
   | copy hop => cases hop
   | lit hop => cases hop
   | literalValue hop => cases hop

@@ -38,18 +38,14 @@ theorem source_loop_entry
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
     (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γf)
+    (hle : Γ.Le Γf) (hhc : Γf.hconstraints ⊆ Γ.hconstraints)
     (hsubBC : BC.EnvSubtype D Δ.toBC Γ.toBC (E.toBCWithSymbols ν) Ωf)
     (hvalid : BC.Env.AllValidLifetimes Γf.toBC Ωf) :
     ∃ E' ν', EnvSubtype D Δ (.ext Γ) E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames := by
-  have hle' : (Γ.toBC).Le Γf.toBC := by
-    -- TODO(exadt-w3): `toBC` is monotone for `LftCtx.Le` (same hidden lifetimes):
-    -- the liveness, frozenness and outlives judgements of `toBC(Γ)` only involve
-    -- non-hidden lifetimes and constraints, which `Γ ≤ Γf` preserves.
-    exact sorry
+  have hle' : (Γ.toBC).Le Γf.toBC := LftCtx.toBC_le hle
   have hliveΓ := LftCtxWellFormed.live_eq_of_le hle'
   have hvalidΓ : BC.Env.AllValidLifetimes Γ.toBC Ωf := fun p hp =>
     BC.Value.AllValidLifetimes.monoLive
@@ -62,7 +58,7 @@ theorem source_loop_entry
     (actual_source_wellFormed hi η) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
-  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀
+  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hhc hs₀
     (fun p hp => BC.Value.AllValidLifetimes.mono (fun _ h => LftCtx.live_of_toBC_live h)
       (hvalid₀ p hp))
   refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_⟩
@@ -86,19 +82,81 @@ theorem _root_.BorrowCheck.LLBCA.InstExists.self {Γ : LftCtx} {Ω : Env} {π : 
 /-- The LLBCα context of a loop: the BC loop context `Ξf` of `toBC(Γ)`, with the hidden
     lifetimes of `Γ`. -/
 theorem _root_.BorrowCheck.LLBCA.LftCtx.loop_context {Γ : LftCtx} {Ξf : BC.LftCtx}
-    (hle : Γ.toBC.Le Ξf) : ∃ Γf : LftCtx, Γ.Le Γf ∧ Γf.toBC = Ξf := by
-  -- TODO(exadt-w3): build `Γf` from `Ξf` and the hidden lifetimes and hidden constraints
-  -- of `Γ` (Eval-Loop takes `Γ ≤ Γ_f` in LLBCα, which keeps the hidden lifetimes). This
-  -- needs the hidden lifetimes of `Γ` to stay out of `Ξf` (`toBC(Γ) ≤ Ξf` has the same live
-  -- lifetimes when `toBC(Γ)` is well formed, `LftCtxWellFormed.live_eq_of_le`, and hidden
-  -- lifetimes are not live in `toBC(Γ)`), so that `Γ ≤ Γf` and `toBC(Γf) = Ξf`.
-  exact sorry
+    (hle : Γ.toBC.Le Ξf) :
+    ∃ Γf : LftCtx, Γ.Le Γf ∧ Γf.toBC = Ξf ∧ Γf.hconstraints ⊆ Γ.hconstraints := by
+  -- `Γf` is `Ξf` with the hidden lifetimes of `Γ` and the constraints of `Γ` mentioning them;
+  -- `toBC(Γ) ≤ Ξf` keeps the live lifetimes (`LftCtxWellFormed.live_eq_of_le`).
+  classical
+  have hlive : Ξf.live = Γ.live \ Γ.hidden := LftCtxWellFormed.live_eq_of_le hle
+  have hbcFree : ∀ c ∈ Ξf.constraints, c.shorter ∉ Γ.hidden ∧ c.longer ∉ Γ.hidden := by
+    intro c hc
+    have h := Ξf.liveValid c hc
+    rw [hlive] at h
+    exact ⟨(Finset.mem_sdiff.mp h.1).2, (Finset.mem_sdiff.mp h.2).2⟩
+  have hfrozenLive : ∀ {α}, α ∈ Ξf.frozen → α ∈ Γ.live \ Γ.hidden := fun hα => by
+    rw [← hlive]
+    exact Ξf.frozenLive hα
+  let HC := Γ.constraints.filter (fun c => c.shorter ∈ Γ.hidden ∨ c.longer ∈ Γ.hidden)
+  let Γf : LftCtx :=
+    { live := Γ.live
+      frozen := Ξf.frozen
+      constraints := Ξf.constraints ∪ HC
+      frozenLive := fun _ hα => (Finset.mem_sdiff.mp (hfrozenLive hα)).1
+      liveValid := by
+        intro c hc
+        rcases Finset.mem_union.mp hc with hc | hc
+        · have h := Ξf.liveValid c hc
+          rw [hlive] at h
+          exact ⟨(Finset.mem_sdiff.mp h.1).1, (Finset.mem_sdiff.mp h.2).1⟩
+        · exact Γ.liveValid c (Finset.mem_filter.mp hc).1
+      hidden := Γ.hidden
+      hiddenLive := Γ.hiddenLive
+      hiddenFrozen := by
+        apply Finset.eq_empty_of_forall_notMem
+        intro α hα
+        obtain ⟨hh, hf⟩ := Finset.mem_inter.mp hα
+        exact (Finset.mem_sdiff.mp (hfrozenLive hf)).2 hh
+      hiddenConstraints := by
+        intro c hc hs
+        rcases Finset.mem_union.mp hc with hc | hc
+        · exact absurd hs (hbcFree c hc).1
+        · exact Γ.hiddenConstraints c (Finset.mem_filter.mp hc).1 hs }
+  have htoBC : Γf.toBC = Ξf := by
+    apply BC.LftCtx.ext
+    · exact hlive.symm
+    · rfl
+    · ext c
+      constructor
+      · intro hc
+        obtain ⟨hc, hs, hl⟩ := Finset.mem_filter.mp hc
+        rcases Finset.mem_union.mp hc with hc | hc
+        · exact hc
+        · rcases (Finset.mem_filter.mp hc).2 with h | h
+          · exact absurd h hs
+          · exact absurd h hl
+      · intro hc
+        exact Finset.mem_filter.mpr ⟨Finset.mem_union_left _ hc, hbcFree c hc⟩
+  have hctx : BC.Ctx.Le Γ Γf := by
+    refine ⟨fun c hc => ?_, fun x hx => BC.LftDead.mem hx⟩
+    by_cases hh : c.shorter ∈ Γ.hidden ∨ c.longer ∈ Γ.hidden
+    · exact BC.LftLe.assum (Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hc, hh⟩))
+    · have hcb : c ∈ Γ.toBC.constraints := Finset.mem_filter.mpr ⟨hc, not_or.mp hh⟩
+      have h1 := hle.2.2 _ _ (BC.LftLe.assum hcb)
+      rw [← htoBC] at h1
+      exact LftLe.of_toBC_not_hidden (Γ := Γf) (not_or.mp hh).1 h1
+  refine ⟨Γf, ⟨⟨fun _ h => h, fun _ h => hle.2.1 _ h, fun _ _ h => hctx.lftLe h⟩, rfl⟩, htoBC,
+    fun c hc => ?_⟩
+  obtain ⟨hc, hl⟩ := Finset.mem_filter.mp hc
+  rcases Finset.mem_union.mp hc with hc | hc
+  · exact absurd hl (hbcFree c hc).2
+  · exact Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp hc).1, hl⟩
 
 /-- The LLBCα context of a callee loop. -/
 theorem liftContext_loop_context {Γ Ξ Ξf : BC.LftCtx} {σ : Lifetime → Lifetime}
     {Γc : LftCtx} (hΓc : Γc.toBC = liftContext Γ Ξ σ)
     (hle : (liftContext Γ Ξ σ).Le (liftContext Γ Ξf σ)) :
-    ∃ Γcf : LftCtx, Γc.Le Γcf ∧ Γcf.toBC = liftContext Γ Ξf σ :=
+    ∃ Γcf : LftCtx, Γc.Le Γcf ∧ Γcf.toBC = liftContext Γ Ξf σ ∧
+      Γcf.hconstraints ⊆ Γc.hconstraints :=
   LftCtx.loop_context (hΓc ▸ hle)
 
 /-- Construct source statement executions with complete caller evidence.
@@ -288,7 +346,7 @@ private theorem source_statement_step
             refine ⟨out, .switchBranch
               (branches := branches.map (BC.Block.subst σ))
               (fallback := BC.Statement.substFallback σ fallback)
-              ?_ hplace ?_ hebody, hresult.mono (houts lv b hget)⟩
+              ?_ hplace rfl ?_ hebody, hresult.mono (houts lv b hget)⟩
             · simp only [BC.Statement.subst, substLitBranches_eq_map]
             · exact BC.PartialMap.getElem?_map_of_getElem? hget
           · cases hfall : fallback with
@@ -313,7 +371,7 @@ private theorem source_statement_step
                     hsig hw hinv hΓc hb hv hsaved hbody
                 refine ⟨out, .switchFallback
                   (branches := branches.map (BC.Block.subst σ))
-                  ?_ hplace ?_ hebody, hresult.mono (hfout b hfall)⟩
+                  ?_ hplace rfl ?_ hebody, hresult.mono (hfout b hfall)⟩
                 · simp only [BC.Statement.subst, substLitBranches_eq_map,
                     substFallback_eq_map, Option.map_some]
                 · exact hbranch
@@ -421,7 +479,7 @@ private theorem source_statement_step
             ?_ ?_ ?_ ?_ (by
               have h := EnvAccess.of_toBC (σ := id) (k := .immut) hinv (fun _ hk => by cases hk)
                 (by simpa only [Env.toBCWithSymbols_id] using hrawAccess)
-              simpa only [Env.toBCWithSymbols_id] using h) hplace
+              simpa only [Env.toBCWithSymbols_id] using h) hplace rfl
             (Env.Expand.expandFn _ _ E (fun q hq =>
               (hinv.core.wellFormedAndLive.toWellFormed.bindingsWf q
                 (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
@@ -515,9 +573,9 @@ private theorem source_statement_step
               have hleActual := ht.context Ξ Ξf hsig hle
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
-              obtain ⟨Γcf, hleC, hΓcf⟩ := liftContext_loop_context hΓc hleActual
+              obtain ⟨Γcf, hleC, hΓcf, hhcC⟩ := liftContext_loop_context hΓc hleActual
               obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
-                source_loop_entry (imported ∪ ∅) hinv hinj hv hleC (hΓc ▸ hsubActual)
+                source_loop_entry (imported ∪ ∅) hinv hinj hv hleC hhcC (hΓc ▸ hsubActual)
                   (hΓcf ▸ hvalidActual)
               have hagree₁ : NamespaceAgrees (imported ∪ ∅) ν₀ ν₁ :=
                 fun s hs => (ha₁ s hs).trans (hagree s hs)

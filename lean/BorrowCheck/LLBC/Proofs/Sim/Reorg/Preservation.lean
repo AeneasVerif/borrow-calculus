@@ -202,7 +202,8 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan hv hp hout hw => subst hout; cases he
   | fakeMutLoan hv hp hout hw => subst hout; cases he
   | activatedResBorrow hv hp hout hw | activatedResLoan hv hp hout hw
-  | resLoan hv hp hout hw | cyclicResLoan hv hp hout hw => subst hout; cases he
+  | resLoan hv hp hout hw | cyclicResLoan hv hp hout hw | ghost hv hp hout hw =>
+      subst hout; cases he
   | bot hv hp hout hw => subst hout; cases he
   | shrLoan hv hp hout hw => subst hout; cases he
   | fieldTuple hv hg hp hout hw => subst hout; cases he
@@ -356,7 +357,7 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hw : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC) :
-    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).MemoryWf D Δ := by
+    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηr₁).MemoryWf D Δ := by
   have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩

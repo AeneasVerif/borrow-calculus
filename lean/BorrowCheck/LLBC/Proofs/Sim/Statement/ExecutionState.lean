@@ -48,10 +48,10 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     RefinementSimulation.State D Δ Ω' := by
   have hD := hs.1.declsWf
   cases h with
-  | move hop hp hm hc hw =>
-      rename_i p π τ'
+  | move hop hp hm hc hw hv' =>
+      rename_i u p π τ'
       have ht' := hc.wf_fwd hs.1.declsWf (hs.1.read hp.read_at_output).toBCWF
-      have hbot : BC.Compat D (Value.lit q lv).toBC (Value.bot none τ').toBC := by
+      have hbot : BC.Compat D u.toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
       exact hs.refinement.write hp.read_at_output hw (.botNone ht')
@@ -73,21 +73,27 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
   cases h with
-  | move hop hp hm hc hw =>
-      rename_i p π τ'
+  | move hop hp hm hc hw hv' =>
+      rename_i u p π τ'
       subst hop
       have hsafe : ∀ {π_l w}, Ω.pathToLLBC π = some π_l → LLBC.EnvRead Ω_l π_l w →
-          ToLLBC D Δ (.lit q lv) w → LLBC.Moveable Ω_l w := by
+          ToLLBC D Δ u w → LLBC.Moveable Ω_l w := by
         intro π_l w hπ hr hv
-        rw [ToLLBC.cases_iff] at hv
+        have hv := hv.unghost
+        rw [← hv', ToLLBC.cases_iff] at hv
         subst w
         exact .lit rfl
       obtain ⟨w, Ω'_l, he, hv, hEnv', hevol⟩ :=
         OperandSimulation.move_transfer_core hs.declsWf hEnv hp
           (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output) hsafe hc hw
-      rw [ToLLBC.cases_iff] at hv
+      have hv := hv.unghost
+      rw [← hv', ToLLBC.cases_iff] at hv
       subst w
-      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit (EnvWrite.weak_move hs hp hc hw)⟩
+      have hmv := EnvWrite.weak_move hs hp hc hw
+      have hmv' : LLBC.SimInv D Δ Γ (Env.consAnon (Value.lit q lv) Ω') := by
+        rw [hv']
+        exact ⟨hmv.1.consAnon_unghost, hmv.2.consAnon_unghost⟩
+      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit hmv'⟩
   | copy hop hp hc hΩ =>
       subst hop; subst hΩ
       obtain ⟨w, he, hv, hEnv'⟩ :=

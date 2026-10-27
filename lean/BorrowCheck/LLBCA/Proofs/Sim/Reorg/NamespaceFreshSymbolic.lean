@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 
 @[expose] public section
@@ -18,7 +19,7 @@ private theorem Read.symbols_subset {v w : Value} {P : PathElems}
   induction h with
   | base hp hv => subst hv; exact Finset.Subset.refl _
   | var hv hp hi ih | derefBox hv hp hi ih | fakeMutLoan hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih =>
+  | shrLoan hv hp hi ih | bot hv hp hi ih | ghost hv hp hi ih =>
       subst hv
       simp only [Value.symbols]
       exact ih
@@ -262,7 +263,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans])
         (by trivial))
     exact hinv.borrowDepAcyclic
-  · exact HiddenWf.replace_head Read.lit_not_adt (by simp only [Value.hiddenOf])
+  · exact HiddenWf.replace_head Read.lit_not_adt (by simp only [Value.hiddenAdt])
       (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter]) hinv.hiddenWf
   · exact HiddenConstraintsValid.replace_head
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
@@ -314,6 +315,11 @@ private theorem MutRead.replace {v old new : Value} {P : PathElems}
       subst hv; subst hp
       exact ⟨_, .resLoan rfl rfl rfl hw, .resLoan rfl rfl hr,
         .resLoan rfl rfl rfl hb⟩
+  | ghost hv hp hi ih =>
+      obtain ⟨out, hw, hr, hb⟩ := ih
+      subst hv; subst hp
+      exact ⟨_, .ghost rfl rfl rfl hw, .ghost rfl rfl hr,
+        .ghost rfl rfl rfl hb⟩
   | virtualBottom hv hp hi ih =>
       obtain ⟨out, hw, hr, hb⟩ := ih
       subst hv; subst hp
@@ -375,7 +381,8 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
       (∀ α x, r ≠ .fakeMutLoan α x) ∧
-      (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)) :
+      (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∧
+        (∀ x ηs, r ≠ .ghost x ηs)) :
     Read v Q r := by
   rcases hw.leaf_read_origin hr.toRead hleaf hread with ⟨he, hv⟩ |
     ⟨before, hb, he | ⟨S, hS, hP, hi⟩⟩
@@ -393,14 +400,15 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
     rcases write_out_descendable hi hS hdesc with
       ⟨x, he⟩ | ⟨ℓ, a₀, a, p₀, p, c, he⟩ | ⟨x, τ, he⟩ |
       ⟨vs, he⟩ | ⟨T, n, c, αs, ts, vs, ηs, he⟩ | ⟨a, x, he⟩ |
-      ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, he⟩
+      ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, he⟩ | ⟨x, ηs, he⟩
     · exact (hsimple.1 _ he).elim
     · exact (hsimple.2.1 _ _ _ _ _ _ he).elim
     · exact (hsimple.2.2.1 _ _ he).elim
     · exact (hsimple.2.2.2.1 _ he).elim
     · exact (hsimple.2.2.2.2.1 _ _ _ _ _ _ _ he).elim
     · exact (hsimple.2.2.2.2.2.1 _ _ he).elim
-    · exact (hsimple.2.2.2.2.2.2 _ _ _ _ _ _ _ _ _ _ he).elim
+    · exact (hsimple.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ _ _ he).elim
+    · exact (hsimple.2.2.2.2.2.2.2 _ _ he).elim
 
 private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p : BC.Value} {c : Value}
@@ -425,7 +433,7 @@ private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathEle
     | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
     | resLoan hs hp ho | activatedResLoan hs hp ho | activatedResBorrow hs hp ho
     | cyclicResLoan hs hp ho | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho
-    | ifThenElse hs hp ho => cases ho
+    | ifThenElse hs hp ho | ghost hs hp ho => cases ho
 
 private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
@@ -450,7 +458,8 @@ private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems
     | cyclicMutBorrow hs hp ho
     | virtualMutLoan hs hp ho | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
     | activatedResLoan hs hp ho | activatedResBorrow hs hp ho | cyclicResLoan hs hp ho
-    | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | ifThenElse hs hp ho => cases ho
+    | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | ifThenElse hs hp ho
+    | ghost hs hp ho => cases ho
 
 private theorem update_read_family {Ω : Env} {i : Nat} {v out : Value}
     {α : Type} {F : α → Value}
@@ -502,7 +511,8 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (∀ vs, r ≠ .tuple vs) ∧
         (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
         (∀ α x, r ≠ .fakeMutLoan α x) ∧
-        (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts))
+        (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∧
+        (∀ x ηs, r ≠ .ghost x ηs))
       (hr : EnvRead (Ω.update i out) π r) : EnvRead Ω π r := by
     obtain ⟨u, hu⟩ := update_read_family (F := fun () => r) hl
       (fun h => ⟨(), hw.mut_leaf_read_back hm (by intro e; simp [Value.childAt])
@@ -516,7 +526,8 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (∀ vs, r ≠ .tuple vs) ∧
         (∀ T n c αs ts vs ηs, r ≠ .adt T n c αs ts vs ηs) ∧
         (∀ α x, r ≠ .fakeMutLoan α x) ∧
-        (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts))
+        (∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∧
+        (∀ x ηs, r ≠ .ghost x ηs))
       (hr : EnvRead Ω π r) : EnvRead (Ω.update i out) π r := by
     obtain ⟨u, hu⟩ := update_read_family_forward (F := fun () => r) hl
       (fun h => ⟨(), hb.mut_leaf_read_back hm' (by intro e; simp [Value.childAt])
@@ -731,285 +742,41 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         -- through are rewritten only below the leaf's path).
         sorry
 
-private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
-    {P : PathElems} {Pi : BC.PathElems} {σ : SymbolId → SymbolId} {τ : BC.Value}
-    (hm : MutRead v P old) (hw : Write v P new out)
-    (hu : v.UnfoldedPath P) (he : P = BC.PathElems.toLLBCA Pi)
-    (hbc : BC.Write (v.toBCWithSymbols σ) Pi (new.toBCWithSymbols σ) τ) :
-    out.toBCWithSymbols σ = τ := by
-  induction hm generalizing out Pi τ with
-  | base hp hv =>
-      subst hp
-      have hPi : Pi = [] := (BC.PathElems.toLLBCA_eq_nil_iff).mp he.symm
-      subst Pi
-      have hout := hw.readback.det (.base rfl rfl)
-      subst out
-      cases hbc with
-      | base hp ho => exact ho.symm
-      | derefBox hv hp | derefMutBorrow hv hp | derefShrBorrow hv hp
-      | mutLoan hv hp | shrLoan hv hp | resLoan hv hp
-      | fieldTuple hv hg hp | fieldCons hv hg hp => cases hp
-  | derefBox hv hp hi ih =>
-      subst hv; subst hp
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | loan | field i => cases he
-          | deref =>
-              injection he with hhead hP
-              cases hw with
-              | derefBox hv hp ho hw =>
-                  cases hv; cases hp; subst out
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | derefBox hv hp ho hb =>
-                      cases hv
-                      cases hp; subst τ
-                      exact congrArg BC.Value.box (ih hw (hu.tail rfl) hP hb)
-                  | base hp ho => cases hp
-                  | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
-                  | shrLoan hv | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
-              | base hp => cases hp
-              | var hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
-  | derefMutBorrow hv hp hi ih =>
-      subst hv; subst hp
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | loan | field i => cases he
-          | deref =>
-              injection he with hhead hP
-              cases hw with
-              | derefMutBorrow hv hp ho hw =>
-                  cases hv; cases hp; subst out
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | derefMutBorrow hv hp ho hb =>
-                      injection hv with hα hτp hτc
-                      rw [BC.LftVar.monadLift_inj] at hα
-                      subst hα hτp hτc
-                      cases hp; subst τ
-                      exact congrArg (BC.Value.mutBorrow _ _) (ih hw (hu.tail rfl) hP hb)
-                  | base hp ho => cases hp
-                  | derefBox hv | derefShrBorrow hv | mutLoan hv | shrLoan hv
-                  | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
-              | base hp => cases hp
-              | var hv | derefBox hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
-  | fakeMutLoan hv hp hi ih =>
-      subst hv; subst hp
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | deref | field i => cases he
-          | loan =>
-              injection he with hhead hP
-              cases hw with
-              | fakeMutLoan hv hp ho hw =>
-                  cases hv; cases hp; subst out
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | mutLoan hv hp ho hb =>
-                      injection hv with hα hτ
-                      rw [BC.LftVar.monadLift_inj] at hα
-                      subst hα hτ
-                      cases hp; subst τ
-                      exact congrArg (BC.Value.mutLoan _) (ih hw (hu.tail rfl) hP hb)
-                  | base hp ho => cases hp
-                  | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | shrLoan hv
-                  | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
-              | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | shrLoan hv | bot hv | resLoan hv
-              | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
-  | resLoan hv hp hi ih =>
-      subst hv; subst hp
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | deref | field i => cases he
-          | loan =>
-              injection he with hhead hP
-              cases hw with
-              | resLoan hv hp ho hw =>
-                  cases hv; cases hp; subst out
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | resLoan hv hp ho hb =>
-                      injection hv with hα hτp hτc hβ hτf
-                      rw [BC.LftVar.monadLift_inj] at hα hβ
-                      subst hα hτp hτc hβ hτf
-                      cases hp; subst τ
-                      exact congrArg (fun c => BC.Value.resLoan _ _ c _ _)
-                        (ih hw (hu.tail rfl) hP hb)
-                  | base hp ho => cases hp
-                  | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
-                  | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
-              | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-              | bot hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
-  | virtualBottom hv hp hi ih =>
-      subst hp
-      exact (BC.PathElems.bot_not_mem_toLLBCA Pi (he ▸ List.mem_cons_self)).elim
-  | fieldTuple hv hg hp hi ih =>
-      subst hv; subst hp
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | deref | loan => cases he
-          | field j =>
-              injection he with hij hP
-              injection hij with hij
-              subst j
-              cases hw with
-              | fieldTuple hv hg' hp ho hw =>
-                  cases hv; cases hp; subst out
-                  have hc := Option.some.inj (hg.symm.trans hg')
-                  subst hc
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | fieldTuple hv hg' hp ho hb =>
-                      cases hv
-                      cases hp; subst τ
-                      simp only [List.getElem?_map, hg, Option.map_some,
-                        Option.some.injEq] at hg'
-                      subst hg'
-                      have hout := ih hw (hu.tail (by simpa [Value.childAt] using hg)) hP hb
-                      simp only [List.map_set]
-                      change BC.Value.tuple _ = BC.Value.tuple _
-                      rw [← hout]
-                      rfl
-                  | base hp ho => cases hp
-                  | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
-                  | shrLoan hv | resLoan hv | fieldCons hv => cases hv
-              | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
-              | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldAdt hv | ifThenElse hv => cases hv
-  | fieldAdt hv hg hp hi ih =>
-      subst hv; subst hp
-      have hcons := hu.adt_cons
-      subst hcons
-      cases Pi with
-      | nil => cases he
-      | cons e Pi =>
-          cases e with
-          | deref | loan => cases he
-          | field j =>
-              injection he with hij hP
-              injection hij with hij
-              subst j
-              cases hw with
-              | fieldAdt hv hg' hp ho hw =>
-                  cases hv; cases hp; subst out
-                  have hc := Option.some.inj (hg.symm.trans hg')
-                  subst hc
-                  simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
-                  cases hbc with
-                  | fieldCons hv hg' hp ho hb =>
-                      cases hv
-                      cases hp; subst τ
-                      simp only [List.getElem?_map, hg, Option.map_some,
-                        Option.some.injEq] at hg'
-                      subst hg'
-                      have hout := ih hw (hu.tail (by simpa [Value.childAt] using hg)) hP hb
-                      simp only [List.map_set]
-                      rw [← hout]
-                      rfl
-                  | base hp ho => cases hp
-                  | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
-                  | shrLoan hv | resLoan hv | fieldTuple hv => cases hv
-              | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv
-              | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
-              | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | ifThenElse hv => cases hv
-
+/-- The BC image of a mutable LLBCα write, read through an injective symbol
+    namespace: transported from `envWrite_toBC` along a left inverse of the
+    namespace. -/
 private theorem envWrite_toBCWithSymbols {Ω Ω' : Env} {Ω_r' : BC.Env}
     {Γ : LftCtx} {p : BC.Place} {σ : SymbolId → SymbolId}
-    {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value} {τ : BC.Value}
-    (hfind : Ω.findVarPos p.var = some i_l)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p .mut τ ⟨i_r, Pi⟩)
-    (hwl : EnvWrite Ω ⟨i_l, Pi.toLLBCA⟩ nv Ω')
+    {i_l i_r : Nat} {Pi : BC.PathElems} {Pi_l : PathElems} {v nv : Value} {τ : BC.Value}
+    (hinj : Function.Injective σ)
+    (hpl : Place Γ Ω p .mut v ⟨i_l, Pi_l⟩)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
+    (hwl : EnvWrite Ω ⟨i_l, Pi_l⟩ nv Ω')
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols σ) ⟨i_r, Pi⟩ (nv.toBCWithSymbols σ) Ω_r')
-    (hm : Ω.MutablePath ⟨i_l, Pi.toLLBCA⟩ v)
-    (hu : Ω.UnfoldedPath ⟨i_l, Pi.toLLBCA⟩) :
+    (hclosed : Ω.ClosedCycles)
+    (hm : Ω.MutablePath ⟨i_l, Pi_l⟩ v)
+    (hu : Ω.UnfoldedPath ⟨i_l, Pi_l⟩)
+    (hreal : ∀ root, Ω.lookup i_l = some root → root.RealizesPath Pi Pi_l) :
     Ω'.toBCWithSymbols σ = Ω_r' := by
-  cases hacc with
-  | base hf hl ha hpath =>
-      cases hpath
-      have hf₀ : Ω.toBC.findVarPos p.var = some i_r := by
-        simpa only [Env.toBCWithSymbols, BC.Env.findVarPos_substSymbols] using hf
-      have hl₀ := hl
-      simp only [Env.toBCWithSymbols, BC.Env.lookup_substSymbols] at hl₀
-      obtain ⟨τ₀, hlook₀, he₀⟩ := Option.map_eq_some_iff.mp hl₀
-      obtain ⟨i, root, hfind₀, hlook, hto⟩ := Ω.toBC_resolve hf₀ hlook₀
-      have hi := Option.some.inj (hfind.symm.trans hfind₀)
-      subst i
-      cases hwl with
-      | @base root' out hlook' hw hΩ =>
-          have he := Option.some.inj (hlook.symm.trans hlook')
-          subst root'; subst Ω'
-          cases hwr with
-          | base hlookr hwriter hΩr =>
-              have he := Option.some.inj (hl.symm.trans hlookr)
-              subst he; subst Ω_r'
-              have heRoot := he₀
-              rw [← hto] at heRoot
-              rw [← heRoot] at hwriter
-              have hout := (hm root hlook).write_toBCWithSymbols hw (hu root hlook) rfl hwriter
-              obtain ⟨q, hget, he⟩ := Option.map_eq_some_iff.mp hlook
-              obtain ⟨binder, root'⟩ := q
-              change root' = root at he
-              subst root'
-              obtain ⟨q_r, hgetr, he⟩ := Option.map_eq_some_iff.mp hlook₀
-              obtain ⟨name, raw⟩ := q_r
-              change raw = τ₀ at he
-              subst raw
-              have hname : name = p.var := by
-                have hh := hf₀
-                rw [BC.Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hh
-                obtain ⟨hlt, hn, hprev⟩ := hh
-                have he := Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans hgetr)
-                rw [he] at hn
-                simpa using hn
-              subst name
-              have hgetc : Ω.curFrame.bindings[i_l]? = some (binder, root) := by
-                rw [Env.curFrame_bindings_getElem?_of_findVarPos hfind]
-                exact hget
-              have hraw := bindingsToBC_update (new_l := out) rfl hfind hgetc hf₀ hgetr
-              unfold Env.toBCWithSymbols Env.toBC BC.Env.substSymbols BC.Env.update
-              rw [Env.curFrame_bindings_update Ω i_l out hgetc, hraw]
-              simp only [List.map_set]
-              change (bindingsToBC Ω.curFrame.bindings)[i_r]? = some (p.var, τ₀) at hgetr
-              have hgetr' :
-                  (List.map (fun p : String × BC.Value => (p.1, p.2.substSymbols σ))
-                    (bindingsToBC Ω.curFrame.bindings))[i_r]? =
-                    some (p.var, τ₀.substSymbols σ) := by
-                simp only [List.getElem?_map, hgetr, Option.map_some]
-              simp only [hgetr']
-              rw [← hout]
-              rfl
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ σ = id := funext hρ
+  have hwr₀ : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nv.toBC (Ω_r'.substSymbols ρ) := by
+    simpa only [Env.toBCWithSymbols, Value.toBCWithSymbols, BC.Env.substSymbols_comp,
+      BC.Value.substSymbols_comp, hid, BC.Env.substSymbols_id, BC.Value.substSymbols_id]
+      using hwr.substSymbols ρ
+  have hto := envWrite_toBC hpl hacc hwl hwr₀ rfl hclosed hm hu hreal
+  have hw : BC.EnvWrite (Ω.toBCWithSymbols σ) ⟨i_r, Pi⟩ (nv.toBCWithSymbols σ)
+      ((Ω_r'.substSymbols ρ).substSymbols σ) := by
+    simpa only [Env.toBCWithSymbols, Value.toBCWithSymbols] using hwr₀.substSymbols σ
+  rw [Env.toBCWithSymbols, hto]
+  exact hw.det hwr
 
 private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value} {τ : BC.Literal.Ty}
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hc : Ω.ClosedCycles) (hnc : PathElem.cycle ∉ π.projs)
-    (hr : EnvRead Ω π v) (hto : v.toBC = .lit τ) :
+    (hr : EnvRead Ω π v) (hng : ∀ u ηs, v ≠ .ghost u ηs) (hto : v.toBC = .lit τ) :
     ∃ tag lv, v = .lit tag lv ∧
       (tag = none ∨ ∃ s₀, tag = some (s₀, false)) ∧ lv.toBC = τ := by
   apply Value.toBC_cases hto
@@ -1048,6 +815,9 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hres : (Value.cyclicResLoan false ℓ Α_c b₀ b f fs inner).ReservedImage (.lit τ) :=
       ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
     exact (hres.not_plain hwf hal trivial).elim
+  case ghost =>
+    intro inner ηs he _
+    exact (hng inner ηs he).elim
   case var | tuple | mutLoanVisible | mutBorrow | deadMutBorrow | cyclicMutLoanVisible
     | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
     | deadShrBorrow | resLoanReserved | resLoanVisible | resBorrowReserved
@@ -1085,32 +855,32 @@ theorem freshSymbolic_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     ReorgSimWithSymbols D Δ Γ Ω Γ Ω_r' := by
   obtain ⟨i_r, Pi⟩ := π
   have hacc₀ := access_of_namespace hinj hacc
-  obtain ⟨v, i_l, hp, hto, hal, hu, hm⟩ :=
+  obtain ⟨v₀, i_l, Pi_l₀, hp₀, hto₀, hal₀, hu₀, hm₀, hreal₀⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles hacc₀
-  have hr : EnvRead Ω ⟨i_l, Pi.toLLBCA⟩ v := by
+  obtain ⟨v, Q, hp, hto', hng, hu, hm, hreal, halw⟩ := Place.peelGhost hp₀ hu₀ hm₀ hreal₀
+  have hto := hto'.trans hto₀
+  have hal := halw hal₀
+  generalize Pi_l₀ ++ Q = Pi_l at hp hu hm hreal
+  have hr : EnvRead Ω ⟨i_l, Pi_l⟩ v := by
     cases hp with
     | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
   obtain ⟨tag, lv, rfl, htag, hτ⟩ :=
     literal_of_mutable_image (hm.wellFormed hinv.core.wellFormedAndLive.bindingsWf hr)
-      hal hinv.closedCycles (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
+      hal hinv.closedCycles (Value.RealizesPath.env_cycle_not_mem hreal hr) hr hng hto
   obtain ⟨t, σ', ht, hi, he, hfix, hsource⟩ :=
     Ω.fresh_toBCWithSymbols hinj (Finset.Subset.refl _) hs
   obtain ⟨Ω', hw, hinv'⟩ :=
     freshSymbolic_place_invariant hinv hp htag hu hm
-      (BC.PathElems.bot_not_mem_toLLBCA Pi) ht
+      (Value.RealizesPath.env_bot_not_mem hreal hr) ht
   have hnew : (Value.lit (some (t, true)) lv).toBCWithSymbols σ' = .symbolic s τ := by
     simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols, he, hτ]
-  have hacc' : BC.EnvAccess Γ (Ω.toBCWithSymbols σ') p .mut (.lit τ) ⟨i_r, Pi⟩ := by
-    rw [hsource]
-    exact hacc
   have hwrite' :
       BC.EnvWrite (Ω.toBCWithSymbols σ') ⟨i_r, Pi⟩
         ((Value.lit (some (t, true)) lv).toBCWithSymbols σ') Ω_r' := by
     rw [hsource, hnew]
     exact hwrite
   exact ⟨Ω', .single (.freshSymbolic ht hp htag hw rfl), hinv', σ', hi,
-    envWrite_toBCWithSymbols (hp.findVarPos_of_closed hinv.closedCycles)
-      hacc' hw hwrite' hm hu⟩
+    envWrite_toBCWithSymbols hi hp hacc₀ hw hwrite' hinv.closedCycles hm hu hreal⟩
 
 /-- Exact identity-namespace realization when the chosen BC name is also
 fresh in full runtime support. Visible-only freshness needs preparation. -/
@@ -1124,29 +894,31 @@ theorem freshSymbolic_sim_of_runtime_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨i_r, Pi⟩ := π
-  obtain ⟨v, i_l, hp, hto, hal, hu, hm⟩ :=
+  obtain ⟨v₀, i_l, Pi_l₀, hp₀, hto₀, hal₀, hu₀, hm₀, hreal₀⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles hacc
-  have hr : EnvRead Ω ⟨i_l, Pi.toLLBCA⟩ v := by
+  obtain ⟨v, Q, hp, hto', hng, hu, hm, hreal, halw⟩ := Place.peelGhost hp₀ hu₀ hm₀ hreal₀
+  have hto := hto'.trans hto₀
+  have hal := halw hal₀
+  generalize Pi_l₀ ++ Q = Pi_l at hp hu hm hreal
+  have hr : EnvRead Ω ⟨i_l, Pi_l⟩ v := by
     cases hp with
     | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
   obtain ⟨tag, lv, rfl, htag, hτ⟩ :=
     literal_of_mutable_image (hm.wellFormed hinv.core.wellFormedAndLive.bindingsWf hr)
-      hal hinv.closedCycles (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
+      hal hinv.closedCycles (Value.RealizesPath.env_cycle_not_mem hreal hr) hr hng hto
   obtain ⟨Ω', hw, hinv'⟩ :=
     freshSymbolic_place_invariant hinv hp htag hu hm
-      (BC.PathElems.bot_not_mem_toLLBCA Pi) hs
+      (Value.RealizesPath.env_bot_not_mem hreal hr) hs
   have hnew : (Value.lit (some (s, true)) lv).toBCWithSymbols id = .symbolic s τ := by
     simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols, id_eq, hτ]
-  have hacc' : BC.EnvAccess Γ (Ω.toBCWithSymbols id) p .mut (.lit τ) ⟨i_r, Pi⟩ := by
-    simpa only [Env.toBCWithSymbols_id] using hacc
   have hwrite' : BC.EnvWrite (Ω.toBCWithSymbols id) ⟨i_r, Pi⟩
       ((Value.lit (some (s, true)) lv).toBCWithSymbols id) Ω_r' := by
     rw [Env.toBCWithSymbols_id, hnew]
     exact hwrite
   refine ⟨Ω', .single (.freshSymbolic hs hp htag hw rfl), hinv', ?_⟩
   simpa only [Env.toBCWithSymbols_id] using
-    envWrite_toBCWithSymbols (hp.findVarPos_of_closed hinv.closedCycles)
-      hacc' hw hwrite' hm hu
+    envWrite_toBCWithSymbols Function.injective_id hp hacc hw hwrite' hinv.closedCycles hm hu
+      hreal
 
 private def namespaceRegressionEnv : Env := ⟨[
   .binding (.named "x") (.box (.lit none ⟨true, .bool true⟩)),
@@ -1287,8 +1059,8 @@ private theorem namespaceRegression_invariant :
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
       fun x w _ => by simp [LftCtx.ofBC]⟩
-    simp [Env.consAnonList, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
-      Value.hiddenOf, LftCtx.ofBC]
+    simp [Env.consAnonList, Env.hiddenAdt, namespaceRegressionEnv, Env.bindings,
+      Value.hiddenAdt, LftCtx.ofBC]
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]

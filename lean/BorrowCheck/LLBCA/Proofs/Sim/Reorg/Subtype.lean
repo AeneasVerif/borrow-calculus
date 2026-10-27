@@ -24,8 +24,8 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
   | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _
-  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
-  | .cyclicResLoan _ _ _ _ _ _ _ v => v.namespaceAtoms
+  | .activatedResLoan _ _ _ _ _ v _ | .activatedResBorrow _ _ _ _ v
+  | .cyclicResLoan _ _ _ _ _ _ _ v | .ghost v _ => v.namespaceAtoms
   | .bot ov _ =>
       match ov with
       | none => []
@@ -39,7 +39,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     v'.namespaceAtoms ⊆ v.namespaceAtoms := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -55,7 +55,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
   case deadMutBorrow =>
-      intro _ Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' hv hv' hg hp hc
+      intro _ Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' ηs hv hv' hg hp hc
       subst_vars
       simp only [Value.namespaceAtoms, List.Subset.refl]
   case deadShrBorrow =>
@@ -66,7 +66,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     | botBotValue | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
     | activatedResBorrow | activatedResLoan | resLoan
     | fakeMutLoanDeadLeft | shrLoanDeadLeft
-    | activatedResBorrowLeft | activatedResLoanLeft =>
+    | activatedResBorrowLeft | activatedResLoanLeft | ghost =>
       intros
       subst_vars
       simp only [Value.namespaceAtoms]
@@ -122,7 +122,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | box | bot | tuple | mutBorrow
-    | adt | ifThenElse | fnPtr =>
+    | adt | ifThenElse | fnPtr | ghost =>
       intros
       trivial
 
@@ -202,6 +202,10 @@ private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
           exact namespaceRead_prepend (.activatedResBorrow rfl rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega)
               (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | ghost inner ηs =>
+          exact namespaceRead_prepend (.ghost rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
       | cyclicResLoan vis ℓ Α_c β₀ β f fs inner =>
           exact namespaceRead_prepend (.cyclicResLoan rfl rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega)
@@ -244,7 +248,7 @@ private theorem Read.namespaceAtoms {v w : Value} {P : PathElems}
   | cyclicMutBorrow hv hp hi ih | virtualMutLoan hv hp hi ih
   | fakeMutLoan hv hp hi ih | bot hv hp hi ih | shrLoan hv hp hi ih
   | resLoan hv hp hi ih | activatedResLoan hv hp hi ih
-  | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
+  | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih | ghost hv hp hi ih =>
       subst_vars
       simpa only [Value.namespaceAtoms] using ih
   | ifThenElse hv hp hi ih =>
@@ -340,7 +344,7 @@ private theorem Read.mutLoan_path_eq_nil
     (hread : Read (.mutLoan vis ℓ α₀ α τ_f τs) P v) :
     P = [] := by
   cases hread with
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+  | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | ghost hv => cases hv
   | base hpath _ => exact hpath
   | var hvalue _ _ => simp at hvalue
   | derefBox hvalue _ _ => simp at hvalue
@@ -1840,6 +1844,11 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
       obtain ⟨out', π', he, ht⟩ := ih
         (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π', .enterActivatedResLoan rfl he, ht⟩
+  | enterGhost hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.ghost rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
+      exact ⟨out', π', .enterGhost rfl he, ht⟩
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih
@@ -2246,7 +2255,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
     ∃ (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (w : Value),
       v = .shrLoan vis ℓ α w := by
   cases v with
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+  | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.loanKindIdx] at h
   | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow
@@ -2572,7 +2581,7 @@ private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ⟨π₀, vis₀, lv₀, hr₀, he.symm⟩
   | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow
   | cyclicResLoan | cyclicResBorrow | box | adt | bot | ifThenElse | fnPtr =>
       cases ha
 
@@ -2590,7 +2599,7 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
       exact ⟨π₀, v₀, τ₀_i_0, τ₀, hr₀⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow
   | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
       cases ha
 

@@ -117,8 +117,8 @@ theorem Value.cyclicSnapshots_bot
 theorem Value.cyclicSnapshots_activatedResLoan
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
-    ∃ f', (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden A =
-      .activatedResLoan α p c β f' (v.cyclicSnapshots tables hidden A) := by
+    ∃ f', (Value.activatedResLoan α p c β f v ηr₁).cyclicSnapshots tables hidden A =
+      .activatedResLoan α p c β f' (v.cyclicSnapshots tables hidden A) ηr₁ := by
   induction tables generalizing f v with
   | nil => exact ⟨f, rfl⟩
   | cons bases tables ih =>
@@ -221,10 +221,10 @@ theorem EnvRead.cyclicSnapshots_activatedResBorrow {Ω : Env} {π : Path}
 
 theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
     {α β : Option Lifetime} {p cur f : BC.Value} {c : Value}
-    (h : EnvRead Ω π (.activatedResLoan α p cur β f c)) (tables : List SnapTable) :
-    ∃ f' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResLoan α p cur β f' c') := by
+    (h : EnvRead Ω π (.activatedResLoan α p cur β f c ηr₃)) (tables : List SnapTable) :
+    ∃ f' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResLoan α p cur β f' c' ηr₃) := by
   obtain ⟨w, hw, f', c', rfl⟩ := h.cyclicSnapshots_shape
-    (fun r => ∃ f' c', r = .activatedResLoan α p cur β f' c')
+    (fun r => ∃ f' c', r = .activatedResLoan α p cur β f' c' _)
     (by
       intro bases mode A v r ⟨f₁, c₁, hv⟩ hstar
       subst hv
@@ -233,6 +233,19 @@ theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
       exact ⟨f₂, _, rfl⟩)
     ⟨f, c, rfl⟩ tables
   exact ⟨f', c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_ghost {Ω : Env} {π : Path} {ηs : List Lifetime} {c : Value}
+    (h : EnvRead Ω π (.ghost c ηs)) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.ghost c' ηs) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .ghost c' ηs)
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      exact ⟨_, Value.RealizedStar.inv_ghost hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
 
 theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : Value}
     (h : EnvRead Ω π (.bot (some c) τ)) (tables : List SnapTable) :

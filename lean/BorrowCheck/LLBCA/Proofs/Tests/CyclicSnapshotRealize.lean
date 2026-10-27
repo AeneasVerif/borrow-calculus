@@ -29,12 +29,12 @@ example : (Value.mutLoan true ℓ₂ γ γ (.shrLoan (some h) (.lit (.int .u32))
     `SL h u32` must lose its shared loan for the exposure at `∅`. The realization
     rewrites the future, keeping the payload. -/
 example : Value.Realized D Γ
-    (.activatedResLoan (some α) p c β (.shrLoan (some h) (.lit (.int .u32))) v_l)
-    (.activatedResLoan (some α) p c β (.lit (.int .u32)) v_l) :=
+    (.activatedResLoan (some α) p c β (.shrLoan (some h) (.lit (.int .u32))) v_l ηr₁)
+    (.activatedResLoan (some α) p c β (.lit (.int .u32)) v_l ηr₂) :=
   .activatedResLoan rfl rfl ⟨{some h},
     .shrLoanDrop ⟨some h, Finset.mem_singleton_self _, .refl rfl⟩ .refl⟩
 
-example : (Value.activatedResLoan (some α) p c β (.lit (.int .u32)) v_l).toBC =
+example : (Value.activatedResLoan (some α) p c β (.lit (.int .u32)) v_l ηr₃).toBC =
     .resLoan (some α) p c β (.lit (.int .u32)) := by
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some]
 

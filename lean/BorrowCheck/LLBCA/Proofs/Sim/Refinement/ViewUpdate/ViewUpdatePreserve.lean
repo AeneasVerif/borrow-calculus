@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 
 @[expose] public section
 
@@ -45,7 +46,8 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst_vars
       exact htarget
   | derefBox hv hP hout hinner ih
-  | fakeMutLoan hv hP hout hinner ih =>
+  | fakeMutLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih =>
       subst_vars
       exact ih hsource htarget hnew
   | derefMutBorrow hv hP hout hinner ih =>
@@ -96,7 +98,7 @@ private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
       subst_vars
       exact ⟨_, rfl⟩
   | var hv hp hout hinner
-  | resLoan hv hp hout hinner | activatedResLoan hv hp hout hinner
+  | resLoan hv hp hout hinner | activatedResLoan hv hp hout hinner | ghost hv hp hout hinner
   | activatedResBorrow hv hp hout hinner | cyclicResLoan hv hp hout hinner
   | derefBox hv hp hout hinner
   | virtualMutLoan hv hp hout hinner
@@ -116,7 +118,7 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
   | ifThenElse hv hp hout hi => cases hout
   | base hp hout => exact hP hp
   | var hv hp hout hinner
-  | resLoan hv hp hout hinner | activatedResLoan hv hp hout hinner
+  | resLoan hv hp hout hinner | activatedResLoan hv hp hout hinner | ghost hv hp hout hinner
   | activatedResBorrow hv hp hout hinner | cyclicResLoan hv hp hout hinner
   | derefBox hv hp hout hinner
   | derefMutBorrow hv hp hout hinner
@@ -171,7 +173,7 @@ private theorem Read.after_step {source child out : Value} {e : PathElem} {P : P
     Read child P out :=
   h.after_child hc
 
-private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {vs : List Value} {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
     (hsub : BC.Subtype D Δ.toBC Γ Α new.toBC old.toBC) :
@@ -190,7 +192,7 @@ private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     unchanged; actual BC children use their ordinary subtype congruences, which ask the
     unchanged promises and constructor arguments `well_formed` (the weak invariant of
     `source`). -/
-theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
     (hback : ∀ (Α : BC.LftSet),
@@ -227,6 +229,10 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases vis with
       | false => exact .refl (by simp only [Value.toBC])
       | true => exact .refl (by simp only [Value.toBC])
+  | ghost hv hP hout hi ih =>
+      subst_vars
+      intro Α
+      simpa only [Value.toBC] using ih (hread.after_step rfl) hback hsw Α
   | activatedResLoan hv hP hout hi ih | activatedResBorrow hv hP hout hi ih =>
       subst_vars
       intro Α
@@ -397,7 +403,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ghost => grind
   | @resLoan source inner old P Q res vis ℓ a₀ b₀ b a p f ts hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -419,20 +425,17 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · intro hh
             exact (hwf.2.2.2.2.2.2.2.1 hh).1
           · intro hh
-            have hfc := (hwf.2.2.2.2.2.2.2.1 hh).2.2.toBC hwf.2.2.2.1
-            have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
-            have hf := transportForgettableBackward hD hwf' hcv rfl
-              (BC.ExtForgettable.of_extSubtype hD (hwf'.weak hD).toBCWF hb.toExt
-                hfc.change_alpha_inside)
-            exact hf.change_alpha (fun _ _ => Or.inl rfl)
+            -- TODO(exadt-w3): forgettability (at `∅`, inside a borrow) of the view-updated
+            -- retained current from that of the old one `(hwf.2.2.2.2.2.2.2.1 hh).2.2`: needs an
+            -- LLBCα-native transport of forgettability along the view update (the BC round trip
+            -- is unsound: the deleted `Forgettable.toBC` was FALSE).
+            sorry
           · intro hh
             exact HasType.ofSubtypeBack_at hb
               (by
-              -- TODO(exadt-w3): the view update keeps the hidden lifetimes of the value
-              -- (`Write.hiddenOf_congr` once the written subvalue keeps them).
-              sorry) (hwf.2.2.2.2.2.2.2.1 hh).2.1
+              exact (Write.hiddenGrows hw hr.toRead (Subtype.hiddenGrows hsub)).le) (hwf.2.2.2.2.2.2.2.1 hh).2.1
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
-  | @activatedResLoan source inner old P Q a b p c f hv hP hr ih =>
+  | @activatedResLoan source inner old P Q a b p c f _ hv hP hr ih =>
       subst_vars
       cases hwrite with
       | activatedResLoan hv' hp' hout hw =>
@@ -442,12 +445,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.1.weak hD) Γ Α
-          exact .activatedResLoan rfl rfl (BC.ExtSubtype.refl_ext _) hwf.1 hs
+          exact .activatedResLoan rfl rfl (Chain.refl _) hwf.1 hs
             (HasType.ofSubtypeBack_at hb
               (by
-              -- TODO(exadt-w3): the view update keeps the hidden lifetimes of the value
-              -- (`Write.hiddenOf_congr` once the written subvalue keeps them).
-              sorry) hwf.2.2.2)
+              exact (Write.hiddenGrows hw hr.toRead (Subtype.hiddenGrows hsub)).le) hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResBorrow source inner old P Q a b p f hv hP hr ih =>
       subst_vars
@@ -462,10 +463,21 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .activatedResBorrow rfl rfl (BC.ExtSubtype.refl_ext _) hs
             (HasType.ofSubtypeBack_at hb
               (by
-              -- TODO(exadt-w3): the view update keeps the hidden lifetimes of the value
-              -- (`Write.hiddenOf_congr` once the written subvalue keeps them).
-              sorry) hwf.2.2)
+              exact (Write.hiddenGrows hw hr.toRead (Subtype.hiddenGrows hsub)).le) hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
+  | ghost hv hP hr ih =>
+      subst_vars
+      cases hwrite with
+      | ghost hv' hp' hout hw =>
+          injection hv'
+          injection hp'
+          subst_vars
+          exact .ghost rfl rfl (ih hw hwf (by simpa only [Value.loanSet, Value.loans] using hvalid)
+            hsub hback hsv)
+      | base | var | derefBox | derefMutBorrow
+      | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | base hP hv =>
       subst_vars
       cases hwrite with
@@ -475,7 +487,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt | ifThenElse => grind
+      | fieldTuple | fieldAdt | ifThenElse | ghost => grind
   | @derefBox source inner old P Q hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -488,7 +500,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt | ifThenElse => grind
+      | fieldTuple | fieldAdt | ifThenElse | ghost => grind
   | @derefMutBorrow source inner old P Q ℓ α₀ α τ_p_0 τ_p hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -507,7 +519,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt | ifThenElse => grind
+      | fieldTuple | fieldAdt | ifThenElse | ghost => grind
   | @shrLoan source inner old P Q vis ℓ α hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -525,7 +537,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot
-      | fieldTuple | fieldAdt | ifThenElse => grind
+      | fieldTuple | fieldAdt | ifThenElse | ghost => grind
   | fakeMutLoan hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -538,7 +550,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
-      | fieldAdt | ifThenElse => grind
+      | fieldAdt | ifThenElse | ghost => grind
   | @virtualBottom source inner old P Q τ hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -552,16 +564,18 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv
           have hwf' := hwf.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback (hwf.2.2.1.weak hD) Γ Α
-          have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
-          have hf := transportForgettableBackward hD hwf' hcv rfl
-            (BC.ExtForgettable.of_extSubtype hD (hwf'.weak hD).toBCWF hb.toExt
-              (hwf.1.toBC hwf.2.2.1))
+          have hf : Forgettable₀ D Δ (.ext Γ) Α false inner' := by
+            -- TODO(exadt-w3): forgettability of the view-updated bottom content `inner'` from
+            -- that of `inner` (`hwf.1`): needs an LLBCα-native transport of forgettability along
+            -- the view update (the BC round trip is unsound: the deleted `Forgettable.toBC` was
+            -- FALSE).
+            sorry
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-      | fieldTuple | fieldAdt | ifThenElse => grind
+      | fieldTuple | fieldAdt | ifThenElse | ghost => grind
   | @fieldTuple source inner old vs i P Q hv hget hP hr ih =>
       subst_vars
       cases hwrite with
@@ -583,7 +597,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldAdt | ifThenElse => grind
+      | fieldAdt | ifThenElse | ghost => grind
   | @fieldAdt source inner old T n cons αs τs vs ηs i P Q hv hget hP hr ih =>
       subst_vars
       cases hwrite with
@@ -639,14 +653,12 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               rw [hvalue] at htype
               exact HasType.ofSubtypeBack_at hb
                 (by
-                -- TODO(exadt-w3): the view update keeps the hidden lifetimes of the value
-                -- (`Write.hiddenOf_congr` once the written subvalue keeps them).
-                sorry) htype
+                exact (Write.hiddenGrows hw hr.toRead (Subtype.hiddenGrows hsub)).le) htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji), BC.ExtLftCtx.ext_ctx] using htype
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | ifThenElse => grind
+      | fieldTuple | ifThenElse | ghost => grind
 
 /-- A physical write below a named root assembles a complete binding retarget,
     retaining the chosen replacement's strict local WF and actual linkage. -/

@@ -35,7 +35,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   · simpa [Env.consAnonList] using
       HiddenWf.consAnon (v := .lit none lv')
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
-        (by simp [Value.hiddenOf])
+        (by simp [Value.hiddenAdt])
         (HiddenWf.of_consAnon (v := .lit q lv) (by simpa [Env.consAnonList] using hhwf))
   · simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon (.lit none lv')
@@ -95,7 +95,10 @@ theorem rvBoolNot_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho' hinv hvars
   have hraw := Value.toBC_lit_of_toBCWithSymbols hinj ht
   obtain ⟨q, lv, heq, htype⟩ := hi.head_lit_inv hraw
-  subst v
+  replace he := he.unghost
+  replace hi := hi.unghost_head
+  replace hraw := (Value.toBC_unghost _).trans hraw
+  rw [heq] at he hi hraw
   obtain ⟨b, rfl⟩ := literal_bool_of_type htype
   exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, .boolNot rfl he hraw rfl,
     replace_literal_invariant hi, hb,
@@ -131,7 +134,10 @@ theorem rvBinOpArith_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
   have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
-  subst v₁
+  replace he₁ := he₁.unghost
+  replace hi₁ := hi₁.unghost_head
+  replace hraw₁ := (Value.toBC_unghost _).trans hraw₁
+  rw [heq₁] at he₁ hi₁ hraw₁
   obtain ⟨n, rfl⟩ := literal_int_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
   have ho₂' : BC.EvalOp D Δ.toBC Γ.toBC (Ω₁.toBCWithSymbols ν)
@@ -142,7 +148,10 @@ theorem rvBinOpArith_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tail_var_frozen hv₁)
   have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
-  subst v₂
+  replace he₂ := he₂.unghost
+  replace hi₂ := hi₂.unghost_head
+  replace hraw₂ := (Value.toBC_unghost _).trans hraw₂
+  rw [heq₂] at he₂ hi₂ hraw₂
   obtain ⟨m, rfl⟩ := literal_int_of_type htype₂
   by_cases hab : BC.Literal.arithAbort «⊙_arith» τ_int n m
   · exact Or.inr (.binOpAbort rfl he₁ hraw₁ he₂ hraw₂ hab)
@@ -179,7 +188,10 @@ theorem rvBinOpCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
   have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
-  subst v₁
+  replace he₁ := he₁.unghost
+  replace hi₁ := hi₁.unghost_head
+  replace hraw₁ := (Value.toBC_unghost _).trans hraw₁
+  rw [heq₁] at he₁ hi₁ hraw₁
   obtain ⟨n, rfl⟩ := literal_int_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
   have ho₂' : BC.EvalOp D Δ.toBC Γ.toBC (Ω₁.toBCWithSymbols ν)
@@ -190,7 +202,10 @@ theorem rvBinOpCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tail_var_frozen hv₁)
   have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
-  subst v₂
+  replace he₂ := he₂.unghost
+  replace hi₂ := hi₂.unghost_head
+  replace hraw₂ := (Value.toBC_unghost _).trans hraw₂
+  rw [heq₂] at he₂ hi₂ hraw₂
   obtain ⟨m, rfl⟩ := literal_int_of_type htype₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmp «⊙_cmp» τ_int n m⟩,
     .binOpCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,
@@ -225,7 +240,10 @@ theorem rvBinOpBoolCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
   have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
-  subst v₁
+  replace he₁ := he₁.unghost
+  replace hi₁ := hi₁.unghost_head
+  replace hraw₁ := (Value.toBC_unghost _).trans hraw₁
+  rw [heq₁] at he₁ hi₁ hraw₁
   obtain ⟨n, rfl⟩ := literal_bool_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
   have ho₂' : BC.EvalOp D Δ.toBC Γ.toBC (Ω₁.toBCWithSymbols ν)
@@ -236,7 +254,10 @@ theorem rvBinOpBoolCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tail_var_frozen hv₁)
   have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
-  subst v₂
+  replace he₂ := he₂.unghost
+  replace hi₂ := hi₂.unghost_head
+  replace hraw₂ := (Value.toBC_unghost _).trans hraw₂
+  rw [heq₂] at he₂ hi₂ hraw₂
   obtain ⟨m, rfl⟩ := literal_bool_of_type htype₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» n m⟩,
     .binOpBoolCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,

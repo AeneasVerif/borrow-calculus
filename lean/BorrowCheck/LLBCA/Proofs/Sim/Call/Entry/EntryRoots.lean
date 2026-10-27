@@ -99,6 +99,7 @@ private theorem read_bot_none {τ : BC.Value} {P : PathElems} {v : Value}
   | activatedResBorrow hv => cases hv
   | resLoan hv => cases hv
   | activatedResLoan hv => cases hv
+  | ghost hv => cases hv
   | cyclicResLoan hv => cases hv
   | fieldTuple hv => cases hv
   | fieldAdt hv => cases hv

@@ -39,7 +39,8 @@ theorem PlaceEval.shared_link_suffix
   | derefMutBorrowDerefCapa hv hP hk hle hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
+  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp
+  | enterGhost hv hp => cases hv
 
 theorem MatchPreparation.read_placeEval
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}

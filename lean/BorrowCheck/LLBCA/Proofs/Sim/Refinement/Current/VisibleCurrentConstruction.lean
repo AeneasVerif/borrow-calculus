@@ -58,10 +58,13 @@ theorem CyclicRepr.of_write
       exact ⟨rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, .inl rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, .inl rfl, ih (hr.after_child rfl) h, rfl⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, .refl rfl, ih (hr.after_child rfl) h⟩
+  | ghost hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, ih (hr.after_child rfl) h⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       exact CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
@@ -156,7 +159,7 @@ theorem VisibleViewSpine.write_wellFormed
   | var hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih | bot hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
-  | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
+  | cyclicResLoan hv hp hout hw ih | ghost hv hp hout hw ih => subst_vars; cases hs
 
 theorem WriteRead.nonempty_not_cycle
     {v w : Value} {Pi : PathElems} (h : WriteRead v Pi w) (hn : Pi ≠ []) :
@@ -166,7 +169,7 @@ theorem WriteRead.nonempty_not_cycle
   | base hp hv => exact (hn hp).elim
   | derefBox hv hp hr | derefMutBorrow hv hp hr | shrLoan hv hp hr
   | fakeMutLoan hv hp hr | resLoan hv hp hr | activatedResLoan hv hp hr
-  | activatedResBorrow hv hp hr | virtualBottom hv hp hr
+  | activatedResBorrow hv hp hr | virtualBottom hv hp hr | ghost hv hp hr
   | fieldTuple hv hi hp hr | fieldAdt hv hi hp hr => subst hv; trivial
 
 theorem WriteRead.shared_disjoint_cycle

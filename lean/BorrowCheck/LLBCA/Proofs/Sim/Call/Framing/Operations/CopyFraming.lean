@@ -150,6 +150,11 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       obtain ⟨_, _, _, hw⟩ := hwf
       subst hs
       exact .activatedResLoanSkip rfl (ih ⟨_, _, _, hw.2.2.1⟩)
+  | ghost hs hs' h ih =>
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs hs'
+      exact .ghost rfl rfl (ih ⟨_, _, _, hw⟩)
   | fnPtr hs ht hshape hsub hvalid =>
       intro _
       exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
@@ -231,7 +236,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
-  obtain ⟨v, π', ρ, hp, ⟨m, hm, hrel⟩, hr, hal⟩ := access_shared hw ha haccHeld
+  obtain ⟨v₀, π'₀, ρ₀, hp₀, ⟨m, hm, hrel₀⟩, hr₀, hal₀⟩ := access_shared hw ha haccHeld
+  obtain ⟨v, π', ρ, hp, hrel, hr, hal, hng⟩ := shared_place_peelGhost hp₀ hrel₀ hr₀ hal₀
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hvars hr hm hrel halτ hcopy
@@ -241,9 +247,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow, ?_, hhcv.consAnon out,
       hcsc.consAnon hcopied.noCyclic⟩
     simpa [Env.consAnonList] using
-      HiddenWf.consAnon hcopied.noAdt hcopied.hiddenOf_eq_empty
+      HiddenWf.consAnon hcopied.noAdt hcopied.hiddenAdt_eq_empty
         (by simpa [Env.consAnonList] using hhwf)
-  exact ⟨out, .copy rfl hp hcopied rfl,
+  exact ⟨out, .copy rfl hp (by rw [Value.unghost_of_not_ghost hng]; exact hcopied) rfl,
     houtInv, hto, houtVars⟩
 
 end BorrowCheck.LLBCA.Call

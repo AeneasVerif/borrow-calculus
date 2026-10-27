@@ -106,6 +106,36 @@ theorem Value.allLifetimes_substSymbols (σ : SymbolId → SymbolId) (v : Value)
   | symbolic s l => simp only [Value.substSymbols, Value.allLifetimes]
   | ifThenElse s a b iha ihb => simp only [Value.substSymbols, Value.allLifetimes, iha, ihb]
 
+/-- Renaming symbols does not change the lifetimes of a value outside its layout
+    annotations. -/
+theorem Value.lifetimes_substSymbols (σ : SymbolId → SymbolId) (v : Value) :
+    (v.substSymbols σ).lifetimes = v.lifetimes := by
+  have hlist : ∀ τs : List Value,
+      (∀ τ ∈ τs, (τ.substSymbols σ).lifetimes = τ.lifetimes) →
+      (τs.map (Value.substSymbols σ)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ =
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
+    intro τs ih
+    rw [List.foldl_map]
+    exact List.foldl_ext _ _ _ (fun acc τ hτ => by rw [ih τ hτ])
+  induction v using Value.induct with
+  | lit => simp only [Value.substSymbols]
+  | var => simp only [Value.substSymbols]
+  | tuple vs ih => simp only [Value.substSymbols, Value.lifetimes, hlist vs ih]
+  | mutBorrow α p c ihp ihc => simp only [Value.substSymbols, Value.lifetimes, ihp, ihc]
+  | shrBorrow α v ih => simp only [Value.substSymbols, Value.lifetimes, ih]
+  | mutLoan α v ih => simp only [Value.substSymbols, Value.lifetimes, ih]
+  | shrLoan α v ih => simp only [Value.substSymbols, Value.lifetimes, ih]
+  | resBorrow α p β f ihp ihf => simp only [Value.substSymbols, Value.lifetimes, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [Value.substSymbols, Value.lifetimes, ihp, ihc, ihf]
+  | box v ih => simp only [Value.substSymbols, Value.lifetimes, ih]
+  | adt T αs vs ih => simp only [Value.substSymbols, Value.lifetimes, hlist vs ih]
+  | cons T n ts vs iht ihv => simp only [Value.substSymbols, Value.lifetimes, hlist vs ihv]
+  | bot v _ => simp only [Value.substSymbols]
+  | fnPtr n C τs τ ihs ih => simp only [Value.substSymbols, Value.lifetimes, hlist τs ihs, ih]
+  | symbolic s l => simp only [Value.substSymbols, Value.lifetimes]
+  | ifThenElse s a b iha ihb => simp only [Value.substSymbols, Value.lifetimes, iha, ihb]
+
 /-- Symbol interpretation preserves the layout of a value whose lifetime-insensitive
 part is well formed and whose lifetimes outside the layout annotations are not
 bound, including unchanged bottom and constructor layout annotations. -/

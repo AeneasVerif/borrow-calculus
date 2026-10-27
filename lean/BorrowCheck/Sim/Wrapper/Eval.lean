@@ -222,17 +222,6 @@ theorem single_mem_bindings {pre post : List LLBCA.EnvElem} {x : String}
 
 /-! ### Literal inversions -/
 
-/-- A value read at a `cycle`-free path, well formed and live, whose BC image is
-    a plain literal type is a literal. -/
-theorem literal_of_image {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
-    {Ω : LLBCA.Env} {π : LLBCA.Path} {v : LLBCA.Value} {τ : BC.Literal.Ty}
-    (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
-    (hc : Ω.ClosedCycles) (hnc : LLBCA.PathElem.cycle ∉ π.projs)
-    (hr : LLBCA.EnvRead Ω π v) (hto : v.toBC = .lit τ) :
-    ∃ tag lv, v = .lit tag lv ∧ lv.toBC = τ := by
-  obtain ⟨tag, lv, hv, -, hlv⟩ := LLBCA.literal_of_mutable_image hwf hal hc hnc hr hto
-  exact ⟨tag, lv, hv, hlv⟩
-
 /-- A literal converts to the LLBC literal it carries. -/
 theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLBCA.SymbolId × Bool)}
     {lv : LLBCA.Literal} {w : LLBC.Value} (h : LLBCA.ToLLBC D Δ (.lit tag lv) w) :
@@ -265,6 +254,28 @@ theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLB
   | botSome hv => cases hv
   | ifThenElse hv => cases hv
   | fnPtr hv => cases hv
+  | ghost hv => cases hv
+
+/-- A value read at a `cycle`-free path, well formed and live, whose BC image is
+    a plain literal type converts to an LLBC literal: below its ghost holders (transparent
+    for both conversions), it is a literal. -/
+theorem literal_of_image {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Ω : LLBCA.Env} {π : LLBCA.Path} {v : LLBCA.Value} {τ : BC.Literal.Ty} {w : LLBC.Value}
+    (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
+    (hc : Ω.ClosedCycles) (hnc : LLBCA.PathElem.cycle ∉ π.projs)
+    (hr : LLBCA.EnvRead Ω π v) (hto : v.toBC = .lit τ) (hw : LLBCA.ToLLBC D Δ v w) :
+    ∃ lv : LLBCA.Literal, w = .lit lv.lit ∧ lv.toBC = τ := by
+  induction hsz : sizeOf v using Nat.strong_induction_on generalizing v π with
+  | _ n ih =>
+    by_cases hg : ∃ u ηs, v = .ghost u ηs
+    · obtain ⟨u, ηs, rfl⟩ := hg
+      have hw' : LLBCA.ToLLBC D Δ u w := LLBCA.ToLLBC.cases_iff.mp hw
+      exact ih (sizeOf u) (by subst hsz; simp; omega) (v := u) hwf hal
+        (by simpa using hnc) (hr.append (.ghost rfl rfl (.base rfl rfl)))
+        (by simpa only [LLBCA.Value.toBC] using hto) hw' rfl
+    · obtain ⟨tag, lv, rfl, -, hlv⟩ := LLBCA.literal_of_mutable_image hwf hal hc hnc hr
+        (fun u ηs he => hg ⟨u, ηs, he⟩) hto
+      exact ⟨lv, toLLBC_lit_inv hw, hlv⟩
 
 /-- At a positive depth, a PL value related to an LLBC literal is that literal. -/
 theorem rel_lit_inv {D : BC.DeclCtx} {H : PL.Heap} {Ω : LLBC.Env} {σ : PL.Sim.IdSubst}

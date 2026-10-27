@@ -25,10 +25,12 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
        the index `Α` at which forgettability is asked are reconciled, which is
        what lets it move the replacement's well-formedness across with
        `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
-    (hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool},
+    (hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
-      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α inside old →
-      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α inside new)
+      LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
+      (old.hiddenOf : LftMultiset) ⊆ Y →
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside old →
+      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y' inside new)
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
@@ -48,7 +50,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
-    (hpayloads : Call.varPayloads new = Call.varPayloads old) :
+    (hpayloads : Call.varPayloads new = Call.varPayloads old)
+    (hnewHidden : Value.HiddenGrows old new)
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -64,8 +68,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
-      hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback
-      hinv.allValid hnewVal
+      hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered
+      hnewFrozen hback
+      hinv.allValid hnewVal hnewHidden hnewFresh
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -90,8 +95,11 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
-      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
+      hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl))
+      hnewForget hnewEndable hnewFrozen
+      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      hnewHidden (fun x hx hr => hnewFresh x hx
+        (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread
@@ -108,7 +116,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (by
       -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
       -- a hard single-write ending step:
-      -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+      -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
+      -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
       -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
       -- pairs (`Env.TransportHiddenFree`).
       exact sorry)⟩,

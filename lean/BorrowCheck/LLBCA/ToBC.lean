@@ -31,7 +31,7 @@ def Value.toBC : Value → BC.Value
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p_0 τ_p v_c => .mutBorrow α τ_p v_c.toBC
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs => .mutBorrow α τ_p τ_c
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow β τ_p τ_c
@@ -53,7 +53,8 @@ def Value.toBC : Value → BC.Value
       .mutLoan β (latestFuture τ_f τs)
   | .resLoan false _ _ _ _ _ false _ _ τ_f τs =>
       latestFuture τ_f τs
-  | .activatedResLoan α τ_p τ_c β τ_f _ => .resLoan α τ_p τ_c β τ_f
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs => .resLoan α τ_p τ_c β τ_f
+  | .ghost v ηs => v.toBC
   | .cyclicResLoan true _ _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
   | .cyclicResLoan false _ _ _ _ τ_f τs _ => latestFuture τ_f τs
   | .box v => .box v.toBC
@@ -88,7 +89,7 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .tuple vs => .tuple (vs.map (Value.sharedCore D))
   | .box v => .box (v.sharedCore D)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p_0 τ_c_0
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs => .mutBorrow α τ_p_0 τ_c_0
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
   | .deadShrBorrow α τ₀ τ => .shrBorrow α τ₀
@@ -104,7 +105,8 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .fakeMutLoan α v => v.sharedCore D
   | .shrLoan vis ℓ α v => v.sharedCore D
   | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
-  | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
+  | .activatedResLoan α τ_p τ_c β τ_f v ηs => v.sharedCore D
+  | .ghost v ηs => v.sharedCore D
   | .adt T n cons αs τs υs ηs => .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D

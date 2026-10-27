@@ -398,6 +398,12 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact ih hwf hcap hmd hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
         (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+  | ghost hv _ ih =>
+      subst hv
+      exact ih hwf hcap hmd hroot
+        (hpl.then_empty (.enterGhost rfl (.base rfl rfl)))
+        (by simpa only [Value.AllValidLifetimes] using hal)
+        (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) htarget
   | activatedResBorrowSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hmd hroot
@@ -588,6 +594,12 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         exact ih hwf hcap hmd hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+    | ghost hv h ih =>
+        subst hv
+        exact ih hwf hcap hmd hroot
+          (hpl.then_empty (.enterGhost rfl (.base rfl rfl)))
+          (by simpa only [Value.AllValidLifetimes] using hal)
+          (hzr.elem (Read.ghost rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResBorrowSkip hv h ih =>
         subst hv
         exact ih hwf hcap hmd hroot
@@ -1108,6 +1120,12 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | base hp ht hPi => cases ht
           | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
           | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+  | ghost child ηs =>
+      -- TODO(exadt-w3): `updateView_of_access` through a ghost holder `GH(child, η⃗)` (BC image
+      -- of `child`): lift the child's outcome with `UpdateViewOutcome.map .loan`; this needs
+      -- `VisibleViewSpine` (proof-side) to enter a ghost holder through `loan`, as the BC image
+      -- does, with the matching cases of its consumers.
+      exact sorry
   | fakeMutLoan a child =>
       simp only [Value.toBC] at ha hwrite
       cases ha with
@@ -1498,6 +1516,12 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         subst w
         obtain ⟨n, C, τs_fn, τ_ret, rfl⟩ := hwf.fnPtr_shape
         cases hτ
+    case ghost =>
+        intros
+        -- TODO(exadt-w3): the physical view selected by `updateViewPlace_of_access` is a ghost
+        -- holder `GH(inner, η⃗)` with `inner.toBC` the viewed ADT; select the peeled holder
+        -- content instead (`Place.peelGhost`), as `updateView_of_access` must do at its ghost case.
+        exact sorry
   · exact Or.inr hshared
 
 /-- A completed physical branch is a checked refinement preserving the full

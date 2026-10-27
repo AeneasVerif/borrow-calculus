@@ -145,14 +145,241 @@ private theorem ExtLiveReservedRoot.backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
     {source target : BC.Value} (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m source target)
     (ht : ExtLiveReservedRoot Γ target) : ExtLiveReservedRoot Γ source := by
-  -- TODO(exadt-w3): induction on extended subtyping, as for
-  -- `CurrentReservedRoot.backward` (`ReservedCurrent`). The classification only
-  -- inspects loan heads and the future/payload positions, whose premises are in `m`
-  -- or `shared-strict` (live modes); ExtSubtype-Shared-ReservedLoan-Exists and
-  -- ExtSubtype-Shared-MutableLoan-Exists relate a dead target future lifetime `β'`
-  -- to `ρ^? ≤ β'`, which `ExtModeLive` rules out; the remaining rules are those of
-  -- `CurrentReservedRoot.backward` read in `ext(Γ)` / `ext(Γ).seal`.
-  sorry
+  revert hm ht
+  generalize hΓx : (BC.ExtLftCtx.ext Γ) = Γx at h
+  generalize (∅ : BC.LftSet) = Α at h
+  have hseal : ∀ {Γy : BC.ExtLftCtx}, BC.ExtLftCtx.ext Γ = Γy → BC.ExtLftCtx.ext Γ = Γy.seal := by
+    intro Γy he
+    subst he
+    exact (BC.ExtLftCtx.seal_ext Γ).symm
+  have hkill : ∀ {Γy : BC.ExtLftCtx} {α : Option Lifetime}, BC.ExtLftCtx.ext Γ = Γy →
+      BC.LftDead Γ α → BC.ExtLftCtx.ext Γ = Γy.seal.kill α := by
+    intro Γy α he hd
+    subst he
+    rw [BC.ExtLftCtx.seal_ext, BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
+  induction h using BC.ExtSubtype.recSV (motive_2 := fun _ _ _ _ _ _ => True) with
+  | refl hv hw _ =>
+      intro _ ht
+      subst hv
+      subst hw
+      exact ht
+  | literalValue _ hw =>
+      intro _ ht
+      subst hw
+      simp only [BC.Literal.Val.toType, ExtLiveReservedRoot] at ht
+  | transRule _ _ ih₀₁ ih₁₂ =>
+      intro hm ht
+      exact ih₀₁ (hseal hΓx) hm (ih₁₂ (hseal hΓx) hm ht)
+  | mutBorrow _ hw _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | shrBorrow _ hw _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | mutLoan hv hw hle _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      exact ⟨ht.1.leDead hle, ih (hseal rfl) hm.strict ht.2⟩
+  | resBorrow _ hw _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | resBorrowActivate _ hw _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | resBorrowRight _ hw _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | resLoan hv hw hge hle _ _ _ _ _ _ ihf =>
+      intro hm ht
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      refine ⟨ht.1.leDead hle, ?_⟩
+      rcases ht.2 with hlive | hf
+      · exact Or.inl (fun hd => hlive (hd.leDead hge))
+      · exact Or.inr (ihf (hseal rfl) hm.strict hf)
+  | resLoanActivate hv hw _ hd _ _ _ =>
+      intro _ ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      exact ⟨ht.1, Or.inr ht.2⟩
+  | resLoanDeadRight hv hw _ hd _ _ _ _ _ =>
+      intro _ ht
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      refine ⟨ht.1, ?_⟩
+      rcases ht.2 with hlive | hf
+      · exact (hlive hd).elim
+      · exact hf
+  | shrLoan hv hw _ _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht ⊢
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm ht
+  | shrLoanSubsumed hv hw _ _ _ _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot]
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm ht
+  | box _ hw _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | bot _ hw _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | mutLoanDeadLeft hv hw _ hd _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift]
+      exact ⟨hd, ih rfl hm.strict ht⟩
+  | shrLoanDeadLeft hv hw _ _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot]
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm ht
+  | mutLoanRight hv hw _ _ _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht
+      subst hΓx
+      exact ih (hkill rfl ht.1) hm.strict ht.2
+  | mutLoanSame hv hw _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht
+      exact ih (hseal hΓx) hm.strict ht.2
+  | shrLoanRight hv hw _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm ht
+  | tuple _ hw _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | adt _ hw _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | cons _ hw _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | consAdt _ hw _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | adtStruct _ hw _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | fnPtr _ _ _ _ _ hv₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      simp only [ExtLiveReservedRoot] at ht
+  | symbolicElim _ hw _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | symbolicSubtype _ hw _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | ifThenElse _ hw _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | sharedShrLoanLeft hv hw _ _ ih =>
+      intro hm ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot]
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm ht
+  | sharedBot _ hw _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | sharedMutLoanRight hv hw _ _ _ ih =>
+      intro _ ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht
+      subst hΓx
+      exact ih (hkill rfl ht.1) (ExtModeLive.sharedStrict _) ht.2
+  | sharedResLoan hv hw _ hge hle _ _ _ _ _ ihf =>
+      intro _ ht
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      refine ⟨ht.1.leDead hle, ?_⟩
+      rcases ht.2 with hlive | hf
+      · exact Or.inl (fun hd => hlive (hd.leDead hge))
+      · exact Or.inr (ihf (hseal rfl) (ExtModeLive.sharedStrict _) hf)
+  | sharedResLoanActivate hv hw _ _ _ _ _ =>
+      intro _ ht
+      subst hv
+      subst hw
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
+      exact ⟨ht.1, Or.inr ht.2⟩
+  | mutBorrowExists _ hw _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | sharedMutLoanExists _ hw hmρ hle _ _ _ =>
+      intro hm ht
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht
+      exact (hm.2 _ hmρ (ht.1.leDead hle)).elim
+  | sharedResLoanExists _ hw hmρ _ hle _ _ _ _ _ _ =>
+      intro hm ht
+      subst hw
+      subst hΓx
+      simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht
+      exact (hm.2 _ hmρ (ht.1.leDead hle)).elim
+  | sharedResBorrowExists _ hw _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | sharedAdtStructView _ hw _ _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | sharedConsAdtView _ hw _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ ht
+      subst hw
+      simp only [ExtLiveReservedRoot] at ht
+  | covariant _ _ => trivial
+  | contravariant _ _ => trivial
+  | invariant _ _ _ _ => trivial
 
 private theorem ExtLiveReservedRoot.target {Γ : BC.LftCtx} {α : Lifetime}
     {p c f : BC.Value} (hα : BC.LftLive Γ α) :
@@ -243,6 +470,11 @@ private theorem no_live_reserved_empty_future
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+  | ghost he hi =>
+      subst v
+      exact no_live_reserved_empty_future hwf hacyc hV
+        (hr.append (.ghost rfl rfl (.base rfl rfl)))
+        (hz.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr

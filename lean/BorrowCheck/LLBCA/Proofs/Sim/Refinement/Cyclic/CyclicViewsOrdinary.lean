@@ -212,6 +212,12 @@ theorem CyclicRepr.toBC_subtype_empty
         (Read.derefBox rfl rfl (.base rfl rfl))
       simp only [Value.toBC]
       exact .box rfl rfl (hr.toBC_subtype_empty hb' hv)
+  | ghost c ηs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      have hb' := hb.subread (Read.ghost rfl rfl (.base rfl rfl))
+        (Read.ghost rfl rfl (.base rfl rfl))
+      simp only [Value.toBC]
+      exact hr.toBC_subtype_empty hb' hv
   | mutBorrow ℓ α₀ α τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hb' := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
@@ -456,6 +462,10 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .box rfl rfl (hr.toBC_sharedSubtype hD hv hw)
+  | ghost c ηs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact hr.toBC_sharedSubtype hD hv hw
   | mutBorrow ℓ α₀ α τ₀ τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1

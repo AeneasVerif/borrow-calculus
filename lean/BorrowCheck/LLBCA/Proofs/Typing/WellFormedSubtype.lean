@@ -147,6 +147,13 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
      behind a borrow the derivation filters in `Γ` while well-formedness filters
      in `Γ'`, so only keeping (up to dead lifetimes) from the former to the latter
      survives. -/
+  /- The typings `has_type` and the LLBCα forgettability premises bind lifetimes, and only
+     transport between mutually weakening contexts (`HasType.mono`, `Forgettable.mono`). -/
+  -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (for the typings of hidden payloads and
+  -- the forgettability premises carried from the derivation's context `Γ` to `Γ'`); the callers
+  -- (`SharedViewPreservation`, `SubtypeStepsPreservation`) pass one-way weakenings by killing, where
+  -- it fails: needs a transport of these premises specific to the weakening used.
+  have hΓ'Γ : BC.Ctx.Le Γ' Γ := sorry
   revert Αw
   suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ' β ∨ β ∈ Αw) →
@@ -155,7 +162,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     (motive_1 := fun Γx Α _ v v' _ => Γx = BC.ExtLftCtx.ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ' β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γ' Αw true → v'.WellFormed D Δ Γ' Αw true)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -211,7 +218,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.symm (hpromise.toCompatRec hD hwfP'.toL)),
       BC.ExtSubtype.trans_ext (hpromise.mono_ext hD hΓΓ' hwfP') hpin, hwfOut, hwfP'⟩
   case deadMutBorrow =>
-    intro _ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro _ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hv hv' hα hpromise hcurrent hΓx Αw hret hwf
     subst hΓx
     rw [BC.ExtLftCtx.seal_ext] at hpromise
@@ -319,12 +326,19 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨ih rfl Αw hret hwf.1,
       BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hα),
       (by
-        -- TODO(exadt-w3): the base premise of `Subtype-VirtualMutableLoan` now lives in
-        -- `(Γ.kill α₀).withExists (Γ.exists ∪ hidden(v'))`; transporting it to the
-        -- well-formedness context needs `ExtSubtype` weakening with bindable lifetimes.
-        sorry),
+        have hb : HasType D Δ (Γ.kill (some α₀)) Α v'_inner τ_f := .of_kill_chain hbase
+        have hb' : HasType D Δ (Γ'.kill (some α₀)).toLftCtx Α v'_inner τ_f := by
+          rw [LftCtx.kill_toLftCtx]
+          exact hb.mono (hΓΓ'.kill _) (hΓ'Γ.kill _)
+        refine hb'.retarget_alpha_hidden (fun _ hγ => Multiset.mem_toFinset.mpr hγ)
+          (AlphaRetargetHidden.of_kept fun γ hγ => ?_)
+        rcases hret γ hγ with hd | hm
+        · left
+          rw [LftCtx.kill_toLftCtx]
+          exact (BC.Ctx.Le.kill_self _ _).lftDead hd
+        · exact Or.inr hm),
       (hseq.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1).retarget_alpha (kept_weak hret),
-      (hforget.mono hD hΓΓ' ⟨_, _, _, ih rfl Αw hret hwf.1⟩).change_alpha
+      (hforget.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, ih rfl Αw hret hwf.1⟩).change_alpha
         (fun _ _ => Or.inl rfl),
       hwf.2.2.2.2.2.1,
       subtypeSequence.wellFormed hD hseq hwf.2.2.2.2.2.1⟩
@@ -371,7 +385,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
             · rw [hxα]
               rcases hvisible rfl with hβα | hnotHidden
               · exact Or.inr (Or.inl (hβα ▸ Finset.mem_insert_self _ _))
-              · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_self _ _, hnotHidden,
+              · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_self _ _,
+                  fun a ha hm => hnotHidden a ha (Multiset.mem_toFinset.mp hm),
                   hΓΓ'.lftLe hα⟩)
             · exact Or.inr (Or.inl hx)
         | false =>
@@ -394,7 +409,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
               · have hαγ : BC.LftLe Γ' α γ := BC.LftLe.trans (hΓΓ'.lftLe hα) (hΓΓ'.lftLe hle)
                 rcases hret γ hγ with hdeadγ | hγw
                 · exact Or.inl (hdeadγ.leDead hαγ)
-                · exact Or.inr (Or.inr ⟨γ, hγw, hnotHidden, hαγ⟩)
+                · exact Or.inr (Or.inr ⟨γ, hγw,
+                    fun a ha hm => hnotHidden a ha (Multiset.mem_toFinset.mp hm), hαγ⟩)
             · exact Or.inr (Or.inl hx)
     | false =>
         cases vis' with
@@ -441,7 +457,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v
     subst v'
     have hin := ih rfl Αw hret hwf
-    exact ⟨(hforget.mono hD hΓΓ' ⟨_, _, _, hin⟩).retarget_alpha (kept_weak hret), hcompat, hin,
+    exact ⟨(hforget.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hin⟩).retarget_alpha (kept_weak hret), hcompat, hin,
       BC.Compat.wf_fwd hcompat hD (hin.weak hD).toBCWF⟩
   case botBotEmpty =>
     intros
@@ -454,7 +470,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst hΓx
     subst v
     subst v'
-    exact ⟨(hforget.mono hD hΓΓ' ⟨_, _, _, ih rfl Αw hret hwf.2.2.1⟩).retarget_alpha
+    exact ⟨(hforget.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, ih rfl Αw hret hwf.2.2.1⟩).retarget_alpha
         (kept_weak hret), hinnerCompat, ih rfl Αw hret hwf.2.2.1,
       hcompat.wf_fwd hD hwf.2.2.2⟩
   case virtualMutLoanRight =>
@@ -468,12 +484,19 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         ((ih rfl Αw hret hwf).weak hD).toBCWF
     exact ⟨ih rfl Αw hret hwf, BC.LftLe.refl rfl,
       (by
-        -- TODO(exadt-w3): the base premise of `Subtype-VirtualMutableLoan` now lives in
-        -- `(Γ.kill α₀).withExists (Γ.exists ∪ hidden(v'))`; transporting it to the
-        -- well-formedness context needs `ExtSubtype` weakening with bindable lifetimes.
-        sorry),
+        have hb : HasType D Δ (Γ.kill (some α)) Α v'_inner τ_f := .of_kill_chain hbase
+        have hb' : HasType D Δ (Γ'.kill (some α)).toLftCtx Α v'_inner τ_f := by
+          rw [LftCtx.kill_toLftCtx]
+          exact hb.mono (hΓΓ'.kill _) (hΓ'Γ.kill _)
+        refine hb'.retarget_alpha_hidden (fun _ hγ => Multiset.mem_toFinset.mpr hγ)
+          (AlphaRetargetHidden.of_kept fun γ hγ => ?_)
+        rcases hret γ hγ with hd | hm
+        · left
+          rw [LftCtx.kill_toLftCtx]
+          exact (BC.Ctx.Le.kill_self _ _).lftDead hd
+        · exact Or.inr hm),
       (hseq.mono_ext hD hΓΓ' hwfF).retarget_alpha (kept_weak hret),
-      (hforget.mono hD hΓΓ' ⟨_, _, _, ih rfl Αw hret hwf⟩).change_alpha (fun _ _ => Or.inl rfl),
+      (hforget.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, ih rfl Αw hret hwf⟩).change_alpha (fun _ _ => Or.inl rfl),
       hwfF,
       subtypeSequence.wellFormed hD hseq hwfF⟩
   case fakeMutLoanRight =>
@@ -600,10 +623,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       refine ⟨⟨lfts, he⟩, hη, fun k hk hk' => ?_⟩
       subst αs'
       simp only [Option.getD_some] at hτf'
-      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-      exact ((hhas τf' hτf' k hk hk').mono hΓΓ' sorry sorry).retarget_alpha_hidden
-        (Finset.Subset.refl _) (AlphaRetargetHidden.of_kept hret)
+      exact ((hhas τf' hτf' k hk hk').mono hΓΓ' hΓ'Γ).retarget_alpha_hidden
+        (fun _ hγ => Multiset.mem_toFinset.mpr hγ) (AlphaRetargetHidden.of_kept hret)
   case lit => intros; trivial
   case resLoan =>
     intro _ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
@@ -620,10 +641,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hb), hwf.2.2.1,
       ih rfl _ (BC.LftSet.filterLe_ctxLe_kept_to hΓΓ' hret) hwf.2.2.2.1, hstatic.2.1,
       hstatic.2.2.1, (hs.mono_ext hD hΓΓ' hstatic.2.2.2.2.1).retarget_alpha (kept_weak hret),
-      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-      fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ' sorry sorry,
-        (hf hv).mono hD hΓΓ'
+      fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ' hΓ'Γ,
+        (hf hv).mono hD hΓΓ' hΓ'Γ
           ⟨_, _, _, ih rfl _ (BC.LftSet.filterLe_ctxLe_kept_to hΓΓ' hret) hwf.2.2.2.1⟩⟩,
       fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
@@ -671,43 +690,42 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (kept_weak (BC.LftSet.filterLe_ctxLe_kept_to hΓΓ' hret)),
       hstatic.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case activatedResLoan =>
-    intro _ Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs hd hi ht ih hΓx Αw hret hwf
+    intro _ Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih hΓx Αw hret hwf
     subst hΓx
     subst v; subst v'
     exact ⟨hΓΓ'.lftDead hd, hs.wf_fwd hD hwf.2.1,
-      -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-      -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-      ih rfl Αw hret hwf.2.2.1, (ht.mono hΓΓ' sorry sorry).retarget_alpha_hidden
-        (Finset.Subset.refl _) (AlphaRetargetHidden.of_kept hret)⟩
+      ih rfl Αw hret hwf.2.2.1, (ht.mono hΓΓ' hΓ'Γ).retarget_alpha_hidden
+        (fun _ hγ => Multiset.mem_toFinset.mpr hγ) (AlphaRetargetHidden.of_kept hret)⟩
   case activatedResBorrow =>
     intro _ Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih hΓx Αw hret hwf
     subst hΓx
     subst v; subst v'
-    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-    exact ⟨hs.wf_fwd hD hwf.1, ih rfl Αw hret hwf.2.1, (ht.mono hΓΓ' sorry sorry).retarget_alpha_hidden
-        (Finset.Subset.refl _) (AlphaRetargetHidden.of_kept hret)⟩
+    exact ⟨hs.wf_fwd hD hwf.1, ih rfl Αw hret hwf.2.1, (ht.mono hΓΓ' hΓ'Γ).retarget_alpha_hidden
+        (fun _ hγ => Multiset.mem_toFinset.mpr hγ) (AlphaRetargetHidden.of_kept hret)⟩
   case activatedResLoanLeft =>
-    intro _ Α Λ v v' l α β p c f hv hf hd hi ht ih hΓx Αw hret hwf
+    intro _ Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hΓx Αw hret hwf
     subst hΓx
-    subst v
+    subst v; subst v'
     exact ih rfl Αw hret hwf.2.2.1
+  case ghost =>
+    intro _ Α Λ v v' v₀ v'₀ ηs hv hv' hi ih hΓx Αw hret hwf
+    subst hΓx
+    subst v; subst v'
+    exact ih rfl Αw hret hwf
   case activatedResBorrowLeft =>
     intro _ Α Λ v v' b α β p f hv hd hi ht ih hΓx Αw hret hwf
     subst hΓx
     subst v
     exact ih rfl Αw hret hwf.2.1
   case activatedResLoanRight =>
-    intro _ Α Λ v v' α β p c f hv hd hpc hcf ht hΓx Αw hret hwf
+    intro _ Α Λ v v' α β p c f ηs hv hd hpc hcf ht hΓx Αw hret hwf
     subst hΓx
     subst v'
-    have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResLoan α p c β f v) :=
+    have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResLoan α p c β f v ηs) :=
       .activatedResLoanRight rfl hd hpc hcf ht
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-    exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, (ht.mono hΓΓ' sorry sorry).retarget_alpha_hidden
-        (Finset.Subset.refl _) (AlphaRetargetHidden.of_kept hret)⟩
+    exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, (ht.mono hΓΓ' hΓ'Γ).retarget_alpha_hidden
+        (fun _ hγ => Multiset.mem_toFinset.mpr hγ) (AlphaRetargetHidden.of_kept hret)⟩
   case activatedResBorrowRight =>
     intro _ Α Λ v v' α β p f hv ht hΓx Αw hret hwf
     subst hΓx
@@ -715,10 +733,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResBorrow α p β f v) :=
       .activatedResBorrowRight rfl ht
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    -- TODO(exadt-w3): the hidden lifetimes of the value stay live and gain no new upper bound
-    -- in the weaker context (`HasType.mono`); `Ctx.Le` does not give it.
-    exact ⟨hstatic.1, hwf, (ht.mono hΓΓ' sorry sorry).retarget_alpha_hidden
-        (Finset.Subset.refl _) (AlphaRetargetHidden.of_kept hret)⟩
+    exact ⟨hstatic.1, hwf, (ht.mono hΓΓ' hΓ'Γ).retarget_alpha_hidden
+        (fun _ hγ => Multiset.mem_toFinset.mpr hγ) (AlphaRetargetHidden.of_kept hret)⟩
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case activatedResLoan => intros; trivial
@@ -741,6 +757,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
   case bot => intros; trivial
   case adt => intros; trivial
   case ifThenElse => intros; trivial
+  case ghost => intros; trivial
 
 /-- **LLBCα subtyping preserves well-formedness, in the permissive mode.**
 

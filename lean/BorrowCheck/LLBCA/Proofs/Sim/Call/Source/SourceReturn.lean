@@ -214,7 +214,8 @@ theorem store_held_result_namespace
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
+    (hto : v.toBCWithSymbols ν = τ) (hvh : v.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hm : v.toBC.isMoveable D Δ.toBC)
     (haccBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
     (hdropBC : BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
@@ -234,10 +235,9 @@ theorem store_held_result_namespace
   have hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest :=
     hinv.envAccess_of_toBC (Or.inl rfl) haccBC
   have hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest := by
-    -- TODO(exadt-w3): the BC premise `Forgettable(toBC(Γ), ∅, τ_dest)` read in `Γ` (as for
-    -- Eval-Assign): by `hinv.hiddenWf` the destination mentions no hidden lifetime, and on
-    -- such types `toBC(Γ)` and `Γ` agree on the side conditions of the forgettability rules.
-    exact sorry
+    have hwv := envAccess_wellFormed (held_namespace_wellFormedV hinv ν) haccBC
+    exact LftCtx.forgettable_of_toBC hD (hinv.envAccess_hiddenFree haccBC) hwv.toL hwv.closed
+      hdropBC
   have hwτ : τ.WellFormedL D Δ.toBC := by
     rw [← hto]
     exact (held_value_wellFormed hinv (List.mem_singleton_self _)).toBC.substSymbols
@@ -261,7 +261,8 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl (by simpa only [hnew] using hm) hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hvars rfl hvh (by simpa only [hnew] using hm) hacc₀ hdrop₀ hcompat₀
+      hwr₀
   have hback := hwr₀.substSymbols ν
   change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
     ((Ω_r'.substSymbols ρ).substSymbols ν) at hback

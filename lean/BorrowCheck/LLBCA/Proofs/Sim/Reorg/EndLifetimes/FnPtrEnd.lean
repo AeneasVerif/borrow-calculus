@@ -648,7 +648,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       intro β hβ
       have := hfr₁.not_mem hβ
       simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, not_or,
-        LftCtx.lifetimes_eq, BC.LftCtx.mem_lifetimes_iff_live] at this
+        BC.LftCtx.mem_lifetimes_iff_live] at this
       exact ⟨this.2.2.1, this.1.1.2, this.1.1.1, this.1.2.1, this.1.2.2, this.2.1⟩
     have hagree := constraintsAgree_openFree_endLft (B := K) (K := K) (βs := βs₁) (C := C₀)
       (fun a ha hd => ⟨fun hl => BC.LftDead.some_iff.mp hd hl,

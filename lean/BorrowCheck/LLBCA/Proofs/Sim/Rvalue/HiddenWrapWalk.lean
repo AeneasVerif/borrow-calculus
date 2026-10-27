@@ -311,6 +311,22 @@ theorem OuterSharedLoans.hwrap_fwd {Γ : LftCtx} {Α Α' : BC.LftSet} {π π_e :
             exact ⟨B', ρ_e, hne, .enterActivatedResLoan rfl hp, hsub⟩
         | base h1 _ => exact (hS h1).elim
         | _ => simp only [reduceCtorEq] at *
+  | enterGhost hv _ ih =>
+      intro ρ v₁ B hAB hc
+      subst hv
+      refine HwCorr.fwd_elim_outer hAB hc (fun hB₀ hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨B', ρ_e, hne, hp, hsub⟩ := ih hB₀ (HwCorr.same_child hn hna _)
+        exact ⟨B', ρ_e, hne, .enterGhost rfl hp, hsub⟩
+      · subst hπ
+        cases hw with
+        | ghost h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨B', ρ_e, hne, hp, hsub⟩ :=
+              ih hAB (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨B', ρ_e, hne, .enterGhost rfl hp, hsub⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
   | @fieldTuple _ _ _ _ _ _ vs j _ _ hv hg hP _ ih =>
       intro ρ v₁ B hAB hc
       subst hv
@@ -463,7 +479,7 @@ private theorem not_notAboveCut {Q S : PathElems} (hS : S ≠ []) :
 /-- **The hidden wrap preserves `hidden_wf`**: the ADT values of the result are those of the
     source (`Env.hwrap_adt_origin`), at distinct paths when they are at distinct paths of the
     result; the wrap changes neither the hidden lifetimes of the written root
-    (`Write.hiddenOf_congr`) nor its BC view (`Write.toBC_congr`). -/
+    (`Write.hiddenAdt_congr`) nor its BC view (`Write.toBC_congr`). -/
 theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
     (hvw : vw = false ∨ ∀ a, βw = some a → a ∉ Γ.hidden) (h : HiddenWf D Γ Ω) :
     HiddenWf D Γ (Ω.update i out) := by
@@ -498,17 +514,17 @@ theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
       case inr => exact hρ.trans hρ'.symm
   case refine_4 =>
     intro x hx
-    obtain ⟨j, w, hl', hx'⟩ := Env.mem_hiddenOf hx
+    obtain ⟨j, w, hl', hx'⟩ := Env.mem_hiddenAdt hx
     by_cases hj : j = i
     case pos =>
       subst hj
       rw [Env.lookup_update_self hl] at hl'
       cases hl'
-      rw [hwrite.hiddenOf_congr hcur (by simp only [Value.hiddenOf])] at hx'
-      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl (.base rfl rfl)).hiddenOf_subset hx')
+      rw [hwrite.hiddenAdt_congr hcur (by simp only [Value.hiddenAdt])] at hx'
+      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
     case neg =>
       rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
-      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenOf_subset hx')
+      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenAdt_subset hx')
   case refine_5 =>
     intro x w hm
     obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm

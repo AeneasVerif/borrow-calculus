@@ -321,8 +321,13 @@ private theorem Value.endHardShrBorrows_steps
     | activatedResLoan α p c β f v =>
         have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
         simpa only [Value.endHardShrBorrows] using hv.wrap
-          (fun w => Value.activatedResLoan α p c β f w)
+          (fun w => Value.activatedResLoan α p c β f w _)
           (fun hr => .activatedResLoan rfl rfl hr) (fun hw => .activatedResLoan rfl rfl rfl hw)
+    | ghost v ηs =>
+        have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
+        simpa only [Value.endHardShrBorrows] using hv.wrap
+          (fun w => Value.ghost w ηs)
+          (fun hr => .ghost rfl rfl hr) (fun hw => .ghost rfl rfl rfl hw)
     | activatedResBorrow α p β f v =>
         have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
         simpa only [Value.endHardShrBorrows] using hv.wrap

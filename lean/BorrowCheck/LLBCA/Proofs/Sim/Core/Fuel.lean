@@ -86,16 +86,16 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .free hs hplace hforget hcompat hover hwrite hΩ' ho
   case switchBranch =>
       intros
-      rename_i hs hplace hbranch hbody ih m hle hne
-      exact .switchBranch hs hplace hbranch (ih m hle hne)
+      rename_i hs hplace hun hbranch hbody ih m hle hne
+      exact .switchBranch hs hplace hun hbranch (ih m hle hne)
   case switchFallback =>
       intros
-      rename_i hs hplace hother hbody ih m hle hne
-      exact .switchFallback hs hplace hother (ih m hle hne)
+      rename_i hs hplace hun hother hbody ih m hle hne
+      exact .switchFallback hs hplace hun hother (ih m hle hne)
   case switchSymbolic =>
       intros
-      rename_i hs hdom htrue hfalse haccess hplace hexp hbody ih m hle hne
-      exact .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih m hle hne)
+      rename_i hs hdom htrue hfalse haccess hplace hun hexp hbody ih m hle hne
+      exact .switchSymbolic hs hdom htrue hfalse haccess hplace hun hexp (ih m hle hne)
   case «match» =>
       intros
       rename_i hs hplace hbranch hinst hrefine hbody ih m hle hne

@@ -274,6 +274,9 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : LftCtx} {v : Value}
       | box w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | ghost w ηs =>
+          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
+          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
       | fakeMutLoan α w =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
@@ -345,6 +348,9 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : LftCtx} {v : Value}
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
       | box w =>
+          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
+          exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | ghost w ηs =>
           simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
           exact ih (sizeOf w) (by simp at hsize; omega) h rfl
       | fakeMutLoan α w =>

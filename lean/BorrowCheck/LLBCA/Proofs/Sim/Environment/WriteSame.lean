@@ -27,6 +27,7 @@ private theorem read_write_same {v w : Value} {P : PathElems}
   | shrLoan hv hp hr ih => exact .shrLoan hv hp hv ih
   | resLoan hv hp hr ih => exact .resLoan hv hp hv ih
   | activatedResLoan hv hp hr ih => exact .activatedResLoan hv hp hv ih
+  | ghost hv hp hr ih => exact .ghost hv hp hv ih
   | activatedResBorrow hv hp hr ih => exact .activatedResBorrow hv hp hv ih
   | cyclicResLoan hv hp hr ih => exact .cyclicResLoan hv hp hv ih
   | fieldTuple hv hg hp hr ih =>

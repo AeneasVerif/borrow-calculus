@@ -56,7 +56,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
+  | deadShrBorrow | adt | bot | ifThenElse | fnPtr | ghost => simp [Value.ReservedImage] at h
 
 /-- Plain observations cannot come from a reserved runtime origin once the
     actual source WF and liveness are available. This includes empty ML. -/
@@ -114,6 +114,11 @@ def Value.HiddenShrLoan (v : Value) (τ : BC.Value) : Prop :=
   ∃ (ℓ : LoanId) (α : Option Lifetime) (v_inner : Value),
     v = .shrLoan false ℓ α v_inner ∧ v_inner.toBC = τ
 
+/-- A ghost holder whose content has the supplied functional image (`GH` is transparent for
+    `toBC`). -/
+def Value.GhostImage (v : Value) (τ : BC.Value) : Prop :=
+  ∃ (w : Value) (ηs : List Lifetime), v = .ghost w ηs ∧ w.toBC = τ
+
 /-- A value whose top-level function pointer (if any) has a function-pointer
     shaped visible type; implied by well-formedness (`Value.WellFormed`). -/
 def Value.FnPtrShaped (v : Value) : Prop :=
@@ -151,7 +156,8 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     (∃ v', v = .box v' ∧ v'.toBC = τ) ∨
     v.HiddenMutLoan (.box τ) ∨
     v.HiddenCyclicMutLoan (.box τ) ∨
-    v.HiddenShrLoan (.box τ) ∨ v.ReservedImage (.box τ) := by
+    v.HiddenShrLoan (.box τ) ∨ v.ReservedImage (.box τ) ∨
+    v.GhostImage (.box τ) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -176,7 +182,10 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -198,7 +207,8 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
         vs[k].toBC = μs[k]) ∨
     v.HiddenMutLoan (.cons T n τs μs) ∨
     v.HiddenCyclicMutLoan (.cons T n τs μs) ∨
-    v.HiddenShrLoan (.cons T n τs μs) ∨ v.ReservedImage (.cons T n τs μs) := by
+    v.HiddenShrLoan (.cons T n τs μs) ∨ v.ReservedImage (.cons T n τs μs) ∨
+    v.GhostImage (.cons T n τs μs) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -223,7 +233,10 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -241,7 +254,8 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
         vs[i].toBC = τs[i]) ∨
     v.HiddenMutLoan (.tuple τs) ∨
     v.HiddenCyclicMutLoan (.tuple τs) ∨
-    v.HiddenShrLoan (.tuple τs) ∨ v.ReservedImage (.tuple τs) := by
+    v.HiddenShrLoan (.tuple τs) ∨ v.ReservedImage (.tuple τs) ∨
+    v.GhostImage (.tuple τs) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -266,7 +280,10 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -280,11 +297,12 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutBorrow α τ_p τ_c) :
     (∃ ℓ α₀ τ_p₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
-    (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
+    (∃ τ_p_0 τ_c_0 ηs, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) ∨
     (∃ ℓ Α_c τ_p_0 τ_c_0 v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
-    v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) := by
+    v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) ∨
+    v.GhostImage (.mutBorrow α τ_p τ_c) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -297,11 +315,11 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     subst hα
     exact Or.inl ⟨ℓ, α₀, promise₀, inner, hv, hinner⟩
   case deadMutBorrow =>
-    intro α' promise₀ promise current₀ current hv hτ
+    intro α' promise₀ promise current₀ current ηs hv hτ
     obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
     simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
     subst hα
-    exact Or.inr (Or.inl ⟨promise₀, current₀, hv⟩)
+    exact Or.inr (Or.inl ⟨promise₀, current₀, ηs, hv⟩)
   case cyclicMutBorrow =>
     intro ℓ Α_c α' promise₀ promise current₀ current inner hv hτ
     obtain ⟨hα, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
@@ -323,7 +341,10 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -348,7 +369,8 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
       v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.mutLoan α τ) ∨
     v.HiddenCyclicMutLoan (.mutLoan α τ) ∨
-    v.HiddenShrLoan (.mutLoan α τ) ∨ v.ReservedImage (.mutLoan α τ) := by
+    v.HiddenShrLoan (.mutLoan α τ) ∨ v.ReservedImage (.mutLoan α τ) ∨
+    v.GhostImage (.mutLoan α τ) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -388,7 +410,10 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩))))))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩)))))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩)))))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -402,7 +427,8 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     (∃ ℓ v_inner, v = .shrLoan true ℓ α v_inner ∧ v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.shrLoan α τ) ∨
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
-    v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) := by
+    v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) ∨
+    v.GhostImage (.shrLoan α τ) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -429,7 +455,10 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -447,7 +476,8 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
       ∃ ℓ v_inner, v = .shrLoan true ℓ α' v_inner ∧ v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.shrLoan α τ) ∨
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
-    v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) := by
+    v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) ∨
+    v.GhostImage (.shrLoan α τ) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -473,7 +503,10 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
@@ -489,7 +522,8 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     (∃ τ_b_0, v = .deadShrBorrow α τ_b_0 τ_b) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
-    v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) := by
+    v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) ∨
+    v.GhostImage (.shrBorrow α τ_b) := by
   apply Value.toBC_cases h
   case litVisible | ifThenElseTrue | ifThenElseFalse =>
     intros
@@ -522,7 +556,10 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩))))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h, trivial⟩)))))
+  case ghost =>
+    intro inner ηs hv hinner
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv, hinner⟩)))))
   case fnPtr =>
     intro f τs τ_fn τ_fn_0 hv hτ
     exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim

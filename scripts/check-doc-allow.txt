@@ -63,12 +63,13 @@ Overwritable-FakeMutableLoan
 Overwritable-FnPtr
 # Reserved and cyclic reserved borrows are true equations in both references
 # (doc/Proofs/llbc.typ and doc/Proofs/llbca.typ, "Overwritable values").
-# LLBCa's activated reserved borrow/loan equations recurse into the retained
+# LLBCa's activated reserved borrow/loan and ghost-holder equations recurse into the retained
 # value. Their equivalent Lean constructors generate these additional names.
 Overwritable-ReservedBorrow
 Overwritable-CyclicReservedBorrow
 Overwritable-ActivatedReservedBorrow
 Overwritable-ActivatedReservedLoan
+Overwritable-Ghost
 # The symbolic/conditional cases are also equations, not named rules, in
 # doc/Proofs/llbca.typ's Overwritability definition. Their Lean constructors
 # state the same clauses: symbols are overwritable, and conditionals delegate

@@ -39,10 +39,9 @@ private theorem ext_split {Γ₀ : BC.LftCtx} {Γs : List BC.ExtLftCtx}
   obtain ⟨hctx, hex, -, hcons⟩ := h
   have hX : ∀ j : Fin Γs.length, Γs[j].exists = ∅ := by
     intro j
-    have hsub : Γs[j].exists ⊆ (BC.ExtLftCtx.ext Γ₀).exists := by
-      rw [hex]
-      exact Finset.subset_biUnion_of_mem (fun j : Fin Γs.length => Γs[j].exists)
-        (Finset.mem_univ j)
+    have hsub : Γs[j].exists ⊆ (BC.ExtLftCtx.ext Γ₀).exists :=
+      (Finset.subset_biUnion_of_mem (fun j : Fin Γs.length => Γs[j].exists)
+        (Finset.mem_univ j)).trans hex
     simpa [BC.ExtLftCtx.ext] using hsub
   have hc : Γs[k].ctx = Γ₀ := hctx ⟨k, hk⟩
   have he : Γs[k].exists = ∅ := hX ⟨k, hk⟩
@@ -53,12 +52,7 @@ private theorem ext_split {Γ₀ : BC.LftCtx} {Γs : List BC.ExtLftCtx}
     have hck := hcons ⟨k, hk⟩
     simp only [Fin.getElem_fin] at hck
     rw [hck] at hx
-    simp only [BC.ExtLftCtx.ext, Finset.empty_union, Finset.mem_biUnion] at hx
-    obtain ⟨j, -, hj⟩ := hx
-    have hXj := hX j
-    simp only [Fin.getElem_fin] at hXj
-    rw [hXj] at hj
-    exact Finset.notMem_empty x hj
+    simp [BC.ExtLftCtx.ext] at hx
   cases hΓ : Γs[k] with
   | mk c x y =>
       rw [hΓ] at hc he hy
@@ -155,8 +149,7 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
       βv = (β : Option BC.LftVar) →
       LftGe Γ α β →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m.strict τ_c_0 τ'_c) →
+      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
       VTI D Δ Γ m (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) (.mutBorrow βv τ'_p τ'_c)
   | cyclicMutBorrowExists {ρ : Option Lifetime} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c : Value}
@@ -165,29 +158,26 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m
-          (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c)) →
+      Pin D Δ (.ext Γ) ∅ m
+        (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
       VTI D Δ Γ m (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) (.mutBorrow βv τ'_p τ'_c)
   | deadMutBorrow {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value}
-      {βv : Option BC.LftVar} :
+      {ηs : List Lifetime} {βv : Option BC.LftVar} :
       βv = (β : Option BC.LftVar) →
       LftGe Γ α β →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m.strict τ_c_0 τ'_c) →
-      VTI D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) (.mutBorrow βv τ'_p τ'_c)
+      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
+      VTI D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) (.mutBorrow βv τ'_p τ'_c)
   | deadMutBorrowExists {ρ : Option Lifetime} {α β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value}
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {ηs : List Lifetime}
       {βv : Option BC.LftVar} :
       βv = (β : Option BC.LftVar) →
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m
-          (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c)) →
-      VTI D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) (.mutBorrow βv τ'_p τ'_c)
+      Pin D Δ (.ext Γ) ∅ m
+        (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
+      VTI D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) (.mutBorrow βv τ'_p τ'_c)
   | shrBorrow {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α β : Option Lifetime}
       {τ_b τ' : BC.Value}
       {βv : Option BC.LftVar} :
@@ -252,14 +242,14 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
       VTI D Δ Γ m v (.resBorrow αv τ_p βv τ_f)
   | activatedResLoan {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
       {v_l : Value}
-      {αv : Option BC.LftVar} {βv : Option BC.LftVar} :
+      {αv : Option BC.LftVar} {βv : Option BC.LftVar} {ηs : List Lifetime} :
       αv = (α' : Option BC.LftVar) →
       βv = (β' : Option BC.LftVar) →
       LftDead Γ α' →
       BC.Compat D τ_p τ'_p →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ_c τ'_c →
       SharedSubtypeVT D Δ Γ m v_l (.mutLoan β' τ'_f) →
-      VTI D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l) (.resLoan αv τ'_p τ'_c βv τ'_f)
+      VTI D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) (.resLoan αv τ'_p τ'_c βv τ'_f)
   | resLoanDeadRight {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
       {αv : Option BC.LftVar} {βv : Option BC.LftVar} :
       αv = (α : Option BC.LftVar) →
@@ -353,10 +343,10 @@ private inductive VTI (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (m : BC.Ext
       VTI D Δ Γ m (.lit (some (s, vis)) v_lit) (.symbolic s τ_lit)
   | ifThenElseTrue {v : Value} {τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId} :
       SharedSubtypeVT D Δ Γ m v τ'₀ →
-      (∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m τ_i_0 τ'₁) →
+      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
       VTI D Δ Γ m (.ifThenElse s true v τ_i_0 τ) (.ifThenElse s τ'₀ τ'₁)
   | ifThenElseFalse {v : Value} {τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId} :
-      (∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m τ_i_0 τ'₀) →
+      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
       SharedSubtypeVT D Δ Γ m v τ'₁ →
       VTI D Δ Γ m (.ifThenElse s false v τ_i_0 τ) (.ifThenElse s τ'₀ τ'₁)
 
@@ -429,6 +419,10 @@ private theorem SharedSubtypeVT.toVTI {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf :
       subst hv
       exact .skip hi (by simp only [Value.activatedResLoan.sizeOf_spec]; omega) hwf.2.2.1
         (fun h => .activatedResLoanSkip rfl h)
+  | ghost hv hi =>
+      subst hv
+      exact .skip hi (by simp only [Value.ghost.sizeOf_spec]; omega) hwf
+        (fun h => .ghost rfl h)
   | resLoanDeadRight ht hd hpc hcf hi => subst ht; exact .resLoanDeadRight rfl rfl hd hpc hcf hi
   | box hv ht hi => subst hv ht; exact .box hi
   | tuple hv ht hlen hi => subst hv ht; exact .tuple hlen hi
@@ -517,6 +511,7 @@ theorem SharedSubtypeVT.liftStrict {Δ : TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSub
       subst hms
       exact .activatedResLoan hv ht hd hp (hst ▸ hc) (ih hmv hst up rfl)
   | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hmv hst up hms)
+  | ghost hv hi ih => exact .ghost hv (ih hmv hst up hms)
   | resLoanDeadRight ht hd hpc hcf hi ih =>
       exact .resLoanDeadRight ht hd hpc hcf (ih hmv hst up hms)
   | box hv ht hi ih => exact .box hv ht (ih hmv hst up hms)
@@ -539,10 +534,10 @@ theorem SharedSubtypeVT.liftStrict {Δ : TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSub
   | symbolicSubtype hv ht hi ih => exact .symbolicSubtype hv ht (ih hmv hst up hms)
   | ifThenElseTrue hv ht hi hs ih =>
       subst hms
-      exact .ifThenElseTrue hv ht (ih hmv hst up rfl) (hs.imp fun _ h => ⟨h.1, up h.2⟩)
+      exact .ifThenElseTrue hv ht (ih hmv hst up rfl) (hs.map fun _ _ _ h => up h)
   | ifThenElseFalse hv ht hs hi ih =>
       subst hms
-      exact .ifThenElseFalse hv ht (hs.imp fun _ h => ⟨h.1, up h.2⟩) (ih hmv hst up rfl)
+      exact .ifThenElseFalse hv ht (hs.map fun _ _ _ h => up h) (ih hmv hst up rfl)
 
 private theorem closedMB {β : Option Lifetime} {p c : BC.Value} :
     (BC.Value.mutBorrow β p c).Closed ↔ p.Closed ∧ c.Closed := by
@@ -554,19 +549,13 @@ private theorem closedRL {α β : Option Lifetime} {p c f : BC.Value} :
   simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.LC_ofOpt, true_and]
 
-/-- A pinned view composed with a step in `ext(Γ)` whose target avoids the bindable
-    lifetimes of the view (`BC.ExtSubtype.trans_exists`).
-
-    The hypothesis `hc` is needed: with `a = C⟨…⟩` a constructor binding `γ ∈ X`,
-    `b = T⟨δ⟩` and `c = T⟨γ⟩` (`γ ≤ δ`), the step `b ≤ c` holds in `ext(Γ)` but `a ≤ c`
-    does not hold in `⟨Γ, X, ∅⟩`, where `γ` is forbidden in the target. -/
-theorem pinned_trans {Δ : BC.TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
-    {a b c : BC.Value} {X : Finset Lifetime} (hX : X ⊆ Γ.live \ Γ.frozen)
-    (h₁ : BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a b)
-    (h₂ : BC.ExtSubtype D Δ (.ext Γ) ∅ m b c)
-    (hc : (⟨Γ.toLftCtx, X, ∅⟩ : BC.ExtLftCtx).NoForbidden c) :
-    ∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m a c :=
-  ⟨X, hX, BC.ExtSubtype.trans_exists h₁ h₂ hc⟩
+/-- A pinned view (a chain) followed by a step in `ext(Γ)` (a step binding nothing). -/
+theorem pinned_trans {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {a b c : BC.Value}
+    (h₁ : Pin D Δ (.ext Γ) ∅ m a b)
+    (h₂ : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m b c) :
+    Pin D Δ (.ext Γ) ∅ m a c :=
+  h₁.snoc h₂
 
 private theorem killLe {Γ : LftCtx} {α β : Option Lifetime} (h : LftLe Γ α β) :
     BC.Ctx.Le (Γ.kill α) (Γ.kill β) := by
@@ -700,16 +689,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                exact (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hc sorry)
+                exact pinned_trans hpin hc
           | cyclicMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .cyclicMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                (hp₀.trans hpc.symm) (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
+                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
           | deadMutBorrow hβ hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -718,16 +703,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
               · rw [hst]
                 exact BC.ExtSubtype.trans_ext hp hp₀
               · rw [hst]
-                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                exact (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hc sorry)
+                exact pinned_trans hpin hc
           | deadMutBorrowExists hβ hm hα hp₀ hpin =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
               exact .deadMutBorrowExists rfl rfl hm (BC.LftLe.trans hge hα)
-                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                (hp₀.trans hpc.symm) (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
+                (hp₀.trans hpc.symm) (pinned_trans hpin hstep)
           | cyclicResBorrow hβ hb hmem hf hc₀ =>
               rw [BC.LftVar.monadLift_inj] at hβ
               subst hβ
@@ -1182,14 +1163,9 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 exact .ifThenElseTrue rfl rfl
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (hok.view hD hw0.2.1 hΓ hs₀))
-                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                  (let ⟨_, hXp, hpp⟩ := hs; pinned_trans hXp hpp (hok.view hD hw0.2.2 hΓ hs₁) sorry)
+                  (pinned_trans hs (hok.view hD hw0.2.2 hΓ hs₁))
             | ifThenElseFalse hs hi =>
-                -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                exact .ifThenElseFalse rfl rfl (let ⟨_, hXp, hpp⟩ := hs; pinned_trans hXp hpp (hok.view hD hw0.2.1 hΓ hs₀)
-                  sorry)
+                exact .ifThenElseFalse rfl rfl (pinned_trans hs (hok.view hD hw0.2.1 hΓ hs₀))
                   (ihs' hok.1 hi (by simp only [Value.ifThenElse.sizeOf_spec]; omega) hwf.1
                     (hok.view hD hw0.2.2 hΓ hs₁))
         | sharedShrLoanLeft h₀ h₁ hm hs ih =>
@@ -1284,16 +1260,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .cyclicMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                  (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
+                  (pinned_trans hpin hstep)
             | deadMutBorrowExists hβ hm₀ hα hp₀ hpin =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
                 exact .deadMutBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hα) (hp₀.trans hpc)
-                  -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-                  -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-                  (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp hstep sorry)
+                  (pinned_trans hpin hstep)
             | cyclicResBorrowExists hβ hm₀ hb hmem hf hs =>
                 rw [BC.LftVar.monadLift_inj] at hβ
                 subst hβ
@@ -1377,16 +1349,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf h' (BC.Ctx.Le.refl _) ⟨hm, Or.inl rfl⟩ h
 
 
-/-- `SharedSubtypeVT.trans` along a typing of the BC image: the view `v ≤ τ` composed
-    with `has_type`-style extended subtyping `τ ≤ τ'` that may bind hidden lifetimes of
-    `v` (`τ = v.toBC` in the uses). -/
-theorem SharedSubtypeVT.trans_hasType {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.LftSet}
+/-- `SharedSubtypeVT.trans` along a step of a typing chain: the view `v ≤ τ` composed
+    with an extended subtyping step `τ ≤ τ'` that may bind hidden lifetimes of `v`. -/
+theorem SharedSubtypeVT.trans_hasType_step {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.LftSet}
     {m : BC.ExtSubtypeMode} {allowDead : Bool} {v : Value} {τ τ' : BC.Value}
     (hm : m.IsShared)
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
     (h : SharedSubtypeVT D Δ Γ m v τ)
-    (h' : ∃ X ⊆ v.hiddenOf, BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ Α .regular τ τ') :
+    (h' : ∃ X, (v.hiddenOf : LftMultiset).Bounds X ∧
+      BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ Α .regular τ τ') :
     SharedSubtypeVT D Δ Γ m v τ' := by
   obtain ⟨X, hX, h'⟩ := h'
   by_cases hX0 : X = ∅
@@ -1396,8 +1368,22 @@ theorem SharedSubtypeVT.trans_hasType {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf �
     -- the hidden lifetimes `η⃗` of (unfolded) ADT values of `v`, which the view
     -- instantiates directly (SharedSubtype-Adt at `η⃗`), so the composition holds by the
     -- induction of `SharedSubtypeVT.trans` with ExtSubtype-Cons-Adt / -Adt-Struct
-    -- binding `η⃗` handled by SharedSubtype-Adt.
+    -- binding `η⃗` handled by SharedSubtype-Adt; or retained lifetimes of a DMB / ARL of `v`,
+    -- whose views are pinned chains with the unrestricted budget `Lifetime`.
     sorry
+
+/-- `SharedSubtypeVT.trans` along a typing of the BC image: the view `v ≤ toBC(v)`
+    composed with the chain of `has_type`. -/
+theorem SharedSubtypeVT.trans_hasType {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {allowDead : Bool} {v : Value} {τ' : BC.Value}
+    (hm : m.IsShared)
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    (h : SharedSubtypeVT D Δ Γ m v v.toBC)
+    (h' : HasType D Δ Γ.toLftCtx Α v τ') :
+    SharedSubtypeVT D Δ Γ m v τ' :=
+  h'.induction (fun a => SharedSubtypeVT D Δ Γ m v a) h
+    (fun X hX _ _ hab ha => SharedSubtypeVT.trans_hasType_step hm hD hwf ha ⟨X, hX, hab⟩)
 
 /-- A well-formed value admits its deterministic BC conversion as a shared view.
 
@@ -1449,9 +1435,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | ifThenElse s b v τ_i_0 τ =>
             have hinner := ih hm hwf.1
               (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
-            have hview : ∃ X ⊆ Γ.live \ Γ.frozen,
-                BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m τ_i_0 τ :=
-              hwf.2.2.2.1.imp fun _ h => ⟨h.1, BC.ExtSubtype.strict_to_shared hm h.2⟩
+            have hview : Pin D Δ (.ext Γ) ∅ m τ_i_0 τ :=
+              hwf.2.2.2.1.map fun _ _ _ h => BC.ExtSubtype.strict_to_shared hm h
             cases b with
             | false =>
                 exact .ifThenElseFalse rfl (by simp [Value.toBC]) hview hinner
@@ -1581,6 +1566,12 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .activatedResLoan rfl (by simp only [Value.toBC]) hwf.1
               (.refl rfl) (BC.ExtSubtype.refl_ext _)
               (SharedSubtypeVT.trans_hasType hm hD hwf.2.2.1 hi hwf.2.2.2)
+        | ghost v_l =>
+            have hi := ih hm (v := v_l) hwf (by
+              simp only [Value.ghost.sizeOf_spec] at hsize
+              omega)
+            simp only [Value.toBC]
+            exact .ghost rfl hi
         | activatedResBorrow α τ_p β τ_f v_b =>
             have hi := ih hm hwf.2.1 (by
               simp only [Value.activatedResBorrow.sizeOf_spec] at hsize

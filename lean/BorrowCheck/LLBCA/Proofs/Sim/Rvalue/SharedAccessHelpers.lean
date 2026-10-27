@@ -43,6 +43,9 @@ theorem PlaceEval.envRead_output {Ω : Env}
   | enterActivatedResLoan hv hi ih =>
       subst hv
       exact ih (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterGhost hv hi ih =>
+      subst hv
+      exact ih (hread.append (.ghost rfl rfl (.base rfl rfl)))
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       exact ih (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))

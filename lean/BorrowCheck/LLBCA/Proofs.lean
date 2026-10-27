@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 public import BorrowCheck.LLBCA.Proofs.ToBC
+public import BorrowCheck.LLBCA.Proofs.Unghost
 public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.LLBCA.Proofs.Typing
 public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed

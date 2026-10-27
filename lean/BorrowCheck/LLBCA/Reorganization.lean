@@ -19,7 +19,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .mutLoan _ _ α_s α _ _ => LftLive Γ α_s ∧ LftLive Γ α
   | .mutBorrow _ α₀ α _ _ v =>
       LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
-  | .deadMutBorrow α _ _ _ _ => BC.LftLiveOpt Γ α
+  | .deadMutBorrow α _ _ _ _ _ => BC.LftLiveOpt Γ α
   | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
   | .cyclicMutBorrow _ _ β _ _ _ _ v =>
       BC.LftLiveOpt Γ β ∧ v.noLifetimeFor Γ
@@ -40,8 +40,9 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .resLoan _ _ α₀ α _ v_c _ β₀ β _ _ =>
       LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
         LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ v_c.noLifetimeFor Γ
-  | .activatedResLoan α _ _ β _ v_l =>
+  | .activatedResLoan α _ _ β _ v_l _ =>
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_l.noLifetimeFor Γ
+  | .ghost v _ => v.noLifetimeFor Γ
   | .cyclicResLoan _ _ _ β₀ β _ _ v_c =>
       LftLive Γ β₀ ∧ LftLive Γ β ∧ v_c.noLifetimeFor Γ
   | .box v => v.noLifetimeFor Γ
@@ -189,11 +190,16 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
       EndLifetimes D Γ v v'
   | activatedResLoan : ∀ {v v' v_l v'_l : Value} {α β : Option Lifetime}
-      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l →
+      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
+      v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l ηs →
       τ_p.EndLifetimes D Γ τ'_p → τ_c.EndLifetimes D Γ τ'_c →
       τ_f.EndLifetimes D Γ τ'_f → EndLifetimes D Γ v_l v'_l →
+      EndLifetimes D Γ v v'
+  | ghost : ∀ {v v' v₀ v'₀ : Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      v' = .ghost v'₀ ηs →
+      EndLifetimes D Γ v₀ v'₀ →
       EndLifetimes D Γ v v'
   | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
@@ -240,9 +246,9 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       EndLifetimes D Γ v_c v'_c →
       EndLifetimes D Γ v v'
   | deadMutBorrow : ∀ {v v' : Value} {α : Option Lifetime}
-      {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
-      v' = .deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c →
+      {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value} {ηs : List Lifetime},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
+      v' = .deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c ηs →
       τ_p_0.EndLifetimes D Γ τ'_p_0 →
       τ_p.EndLifetimes D Γ τ'_p →
       τ_c_0.EndLifetimes D Γ τ'_c_0 →
@@ -350,10 +356,10 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ (σ α₀) (α.map σ) (τ_p_0.substLifetimes σ)
         (τ_p.substLifetimes σ) (v.substLifetimes σ)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
       .deadMutBorrow (α.map σ)
         (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
-        (τ_c_0.substLifetimes σ) (τ_c.substLifetimes σ)
+        (τ_c_0.substLifetimes σ) (τ_c.substLifetimes σ) (ηs.map σ)
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ (Α_c.image (Option.map σ)) (α.map σ)
         (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
@@ -388,9 +394,10 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .resLoan res ℓ (σ α₀) (α.map σ) (τ_p.substLifetimes σ)
         (v_c.substLifetimes σ) vis (σ β₀) (β.map σ) (τ_f.substLifetimes σ)
         (τs.map (BC.Value.substLifetimes σ))
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
       .activatedResLoan (α.map σ) (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
-        (β.map σ) (τ_f.substLifetimes σ) (v_l.substLifetimes σ)
+        (β.map σ) (τ_f.substLifetimes σ) (v_l.substLifetimes σ) (ηs.map σ)
+  | .ghost v ηs => .ghost (v.substLifetimes σ) (ηs.map σ)
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ (Α_c.image (Option.map σ)) (σ β₀) (σ β)
         (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
@@ -469,10 +476,10 @@ def Value.substLifetimesNL (σ : Lifetime → Lifetime) : Value → Value
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ (σ α₀) (α.map σ) (BCValue.substLifetimesNL σ τ_p_0)
         (BCValue.substLifetimesNL σ τ_p) (v.substLifetimesNL σ)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
       .deadMutBorrow (α.map σ)
         (BCValue.substLifetimesNL σ τ_p_0) (BCValue.substLifetimesNL σ τ_p)
-        (BCValue.substLifetimesNL σ τ_c_0) (BCValue.substLifetimesNL σ τ_c)
+        (BCValue.substLifetimesNL σ τ_c_0) (BCValue.substLifetimesNL σ τ_c) (ηs.map σ)
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ (Α_c.image (Option.map σ)) (α.map σ)
         (BCValue.substLifetimesNL σ τ_f) (τs.map (BCValue.substLifetimesNL σ))
@@ -508,10 +515,11 @@ def Value.substLifetimesNL (σ : Lifetime → Lifetime) : Value → Value
       .resLoan res ℓ (σ α₀) (α.map σ) (BCValue.substLifetimesNL σ τ_p)
         (v_c.substLifetimesNL σ) vis (σ β₀) (β.map σ) (BCValue.substLifetimesNL σ τ_f)
         (τs.map (BCValue.substLifetimesNL σ))
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
       .activatedResLoan (α.map σ) (BCValue.substLifetimesNL σ τ_p)
         (BCValue.substLifetimesNL σ τ_c)
-        (β.map σ) (BCValue.substLifetimesNL σ τ_f) (v_l.substLifetimesNL σ)
+        (β.map σ) (BCValue.substLifetimesNL σ τ_f) (v_l.substLifetimesNL σ) (ηs.map σ)
+  | .ghost v ηs => .ghost (v.substLifetimesNL σ) (ηs.map σ)
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ (Α_c.image (Option.map σ)) (σ β₀) (σ β)
         (BCValue.substLifetimesNL σ τ_f) (τs.map (BCValue.substLifetimesNL σ))
@@ -614,7 +622,8 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
         HasType D Δ Γ ∅ v_c τ_p ∧ Forgettable₀ D Δ (.ext Γ) ∅ true v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
-  | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α
+  | .activatedResLoan _ _ _ _ _ v_l _ => v_l.EndableDying D Δ Γ Α
+  | .ghost v _ => v.EndableDying D Δ Γ Α
   | .cyclicResLoan _ _ Α_c β₀ _ τ_f τs v_c =>
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ Α_c
@@ -645,9 +654,9 @@ def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
 inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) →
-      EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω' →
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime},
+      EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) →
+      EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ₀ τ : BC.Value},
@@ -694,7 +703,8 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ (some α₀) →
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
-      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC) Ω₁ →
+      EnvWrite Ω π_b
+        (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC v_c.hiddenOf.toList) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ (.ext Γ) Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
@@ -772,7 +782,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Path.Disjoint π_b π_l →
       /- The stored types are exactly the dead borrow's, so the BC view of `π_b`
          does not move at all. -/
-      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁ →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v_c.hiddenOf.toList) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ (.ext Γ) Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
@@ -807,7 +817,8 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       v'_l = (if vis && β_l.isNone then .fakeMutLoan none v_l else v_l) →
       v''_l = (if res_l then
         .activatedResLoan α_l τ_p_l v_c.toBC β_l
-          (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
+          (latestFuture τ_f_l τ_s_l) v'_l v_c.hiddenOf.toList
+        else .ghost v'_l v_c.hiddenOf.toList) →
       EnvWrite Ω π_l v''_l Ω₁ →
       EnvWrite Ω₁ π_b v'_b Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -830,7 +841,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       v'_l = (if vis && β_l.isNone then .fakeMutLoan none v_l else v_l) →
       v''_l = (if res_l then
         .activatedResLoan α_l τ_p_l v'_c.toBC β_l
-          (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
+          (latestFuture τ_f_l τ_s_l) v'_l v_c.hiddenOf.toList else v'_l) →
       EnvWrite Ω π_l v''_l Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | cyclicResBorrow : ∀ {π_l π_b π_src : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -844,7 +855,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
       subtypedValSequence D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
         v_c (τ_p :: τs') v_p →
-      EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β τ_f τs) Ω₁ →
+      EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β τ_f τs) v_c.hiddenOf.toList) Ω₁ →
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | cyclicResBorrowMutReturn : ∀ {π_l π_src : Path} {Pi_b : PathElems}
@@ -854,7 +865,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c) →
       Read v_c Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs') →
       LftDead Γ (some β₀) →
-      Write v_c Pi_b (.deadMutBorrow none τ_b_0 τ_b τ_p (latestFuture τ_p τs')) v'_c →
+      Write v_c Pi_b (.deadMutBorrow none τ_b_0 τ_b τ_p (latestFuture τ_p τs') []) v'_c →
       subtypedValSequence D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some β₀) Α_c) Ω.loanSet
         v'_c (τ_p :: τs') v_p →
       EnvRead Ω π_src v_src →
@@ -885,11 +896,11 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | activatedResLoan : ∀ {π : Path} {α α' β β' : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {v_l : Value},
-      EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l) →
+      {τ_p τ_c τ_f : BC.Value} {v_l : Value} {ηs : List Lifetime},
+      EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) →
       α' = Γ.endLft α →
       β' = Γ.endLft β →
-      EnvWrite Ω π (.activatedResLoan α' τ_p τ_c β' τ_f v_l) Ω' →
+      EnvWrite Ω π (.activatedResLoan α' τ_p τ_c β' τ_f v_l ηs) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-EnlargeCyclicSets: enlarge the sets stored in cyclic values while
       ending lifetimes. -/
@@ -925,6 +936,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       (hfresh : Γ.fresh α) →
+      α ∉ Ω.lifetimesNL →
       Γ' = Γ.addLive α →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
@@ -956,13 +968,23 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftCtx.IsSubst σ Γ Γ' →
       Env.substLifetimes σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  /-- Reorg-RenameHidden: rename the hidden lifetime `η` to a fresh `η'`. -/
+  /-- Reorg-RenameHidden: rename the hidden (or dead) lifetime `η` to a fresh `η'`; the
+      layout annotations are left unchanged (`σ_nl`). -/
   | renameHidden : ∀ {η η' : Lifetime} {σ : Lifetime → Lifetime},
-      η ∈ Γ.hidden →
+      η ∈ Γ.hidden ∨ Γ.fresh η →
       η' ∉ Γ.lifetimes ∪ Ω.lifetimeSet →
       σ = lftSwap η η' →
       LftCtx.IsSubst σ Γ Γ' →
       Env.substLifetimesNL σ Ω = Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-UnwrapGhost: replace a ghost holder `GH(v, η⃗)` by its content `v` when no
+      lifetime of `η⃗` occurs outside layout annotations in the BC image of `v`. The context is
+      unchanged (the Lean-only premise `Γ' = Γ`, which the generated document substitutes). -/
+  | unwrapGhost : ∀ {π : Path} {v : Value} {ηs : List Lifetime},
+      Γ' = Γ →
+      EnvRead Ω π (.ghost v ηs) →
+      ηs.toFinset ∩ v.toBC.lifetimes = ∅ →
+      EnvWrite Ω π v Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | subtype :
       Γ' = Γ →
@@ -987,7 +1009,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (↑C : Set BC.LftConstraint) ⊆ {c | ∃ «λ» ∈ Γ.toBC.live \ Α, ∃ β ∈ Β, c = ⟨«λ», β⟩} →
       (↑C_H : Set BC.LftConstraint) ⊆
         {c | ∃ «λ» ∈ Γ.toBC.live \ Α, ∃ η ∈ Γ.hidden \ Β, c = ⟨«λ», η⟩} →
-      Env.Rehide Ω Ω₁ →
+      Env.Rehide (Α ∪ Β) Ω Ω₁ →
       Γ₁ = ⟨Γ.extendC (C ∪ C_H), Α ∪ Β, ∅⟩ →
       EnvSubtype D Δ Γ₁ Ω₁ Ω' →
       Γ''.IsRecord Γ.live Γ.frozen
@@ -1025,8 +1047,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
+      {w v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut w π →
+      w.unghost = .lit (some (s, vis)) ⟨transparent, .bool true⟩ →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →
@@ -1035,8 +1058,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
+      {w v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut w π →
+      w.unghost = .lit (some (s, vis)) ⟨transparent, .bool false⟩ →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →
@@ -1073,6 +1097,7 @@ attribute [docRule "ActivatedReservedBorrow"] Value.EndLifetimes.activatedResBor
 attribute [docRule "CyclicReservedBorrow"] Value.EndLifetimes.cyclicResBorrow
 attribute [docRule "ReservedLoan"] Value.EndLifetimes.resLoan
 attribute [docRule "ActivatedReservedLoan"] Value.EndLifetimes.activatedResLoan
+attribute [docRule "Ghost"] Value.EndLifetimes.ghost
 attribute [docRule "CyclicReservedLoan"] Value.EndLifetimes.cyclicResLoan
 attribute [docRule "Box"] Value.EndLifetimes.box
 attribute [docRule "Bottom-None"] Value.EndLifetimes.botNone
@@ -1117,6 +1142,7 @@ attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "RenameHidden", docKeepEqualities] DirectReorg.renameHidden
+attribute [docRule "UnwrapGhost"] DirectReorg.unwrapGhost
 attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "Subtype-Exists", docKeepEqualities] DirectReorg.subtypeExists
 attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets

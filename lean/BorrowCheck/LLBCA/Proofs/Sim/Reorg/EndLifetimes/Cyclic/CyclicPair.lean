@@ -245,7 +245,7 @@ private theorem Write.leaf_not_ancestor {source target new : Value} {P : PathEle
       cases h
   | resLoan hs hp ht hi | cyclicResLoan hs hp ht hi | activatedResLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | shrLoan hs hp ht hi | virtualMutLoan hs hp ht hi
-  | fakeMutLoan hs hp ht hi =>
+  | fakeMutLoan hs hp ht hi | ghost hs hp ht hi =>
       subst target
       have h := hleaf .loan
       cases h
@@ -330,7 +330,8 @@ private theorem Env.cyclicPair_conditionalOrigin
     | cyclicMutBorrow hv hP ht
     | virtualMutLoan hv hP ht | fakeMutLoan hv hP ht | shrLoan hv hP ht | bot hv hP ht
     | resLoan hv hP ht | cyclicResLoan hv hP ht | activatedResLoan hv hP ht
-    | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht =>
+    | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht
+    | ghost hv hP ht =>
         cases ht
 
 /-- A shared borrow of `Ω₁` is a shared borrow of `Ω`, unchanged. -/
@@ -628,6 +629,17 @@ private theorem EndWriteData.reservedCurrent_subtype
   have hread := hr.after_child (s.childAt_loan current)
   exact ⟨c', he, Value.write_subtype_back hread hwrite hd.newSubtype hcw.annotationsWf⟩
 
+private theorem Write.reservedCurrent_hiddenOf
+    {s : ReservedShell} {current out old new : Value} {P : PathElems}
+    (hadt : old.hiddenAdt ⊆ new.hiddenAdt) (hret : old.retained ≤ new.retained)
+    (hr : Read (s.wrap current) P old) (hw : Write (s.wrap current) P new out)
+    (hn : P ≠ []) :
+    ∃ c', out = s.wrap c' ∧ current.hiddenOf ≤ c'.hiddenOf := by
+  obtain ⟨Q, c', hP, he, hwrite⟩ := hw.reservedShell_target hn
+  subst P
+  have hread := hr.after_child (s.childAt_loan current)
+  exact ⟨c', he, hwrite.hiddenOf_mono hread hadt hret⟩
+
 private theorem Env.cyclicPair_cyclicResLoanTarget
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
@@ -643,21 +655,46 @@ private theorem Env.cyclicPair_cyclicResLoanTarget
     {f : BC.Value} {ts : List BC.Value} {current : Value} {Α' : BC.LftSet}
     (hr : EnvRead Ω π (.cyclicResLoan vis' ℓ' Α' β₀ β f ts current)) :
     ∃ π' c', EnvRead Ω₁ π' (.cyclicResLoan vis' ℓ' Α' β₀ β f ts c') ∧
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ c'.toBC current.toBC := by
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ c'.toBC current.toBC ∧
+      current.hiddenOf ≤ c'.hiddenOf := by
   have hcw : current.WeakWellFormed D Δ :=
     (hr.weak_value fun p hp => (hwf.bindingsWf p hp).weak hD).1
+  have hhidInner : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenAdt ⊆
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).hiddenAdt := by
+    simp only [Value.hiddenAdt, subset_refl]
+  have hhidOuter : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenAdt ⊆
+      (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).hiddenAdt := by
+    simp only [Value.hiddenAdt]
+    exact hwi.hiddenAdt_mono hri hhidInner
+  have hretInner : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).retained ≤
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).retained := by
+    simp only [Value.retained, le_refl]
+  have hretOuter : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).retained ≤
+      (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).retained := by
+    simp only [Value.retained]
+    exact hwi.retained_mono hri hretInner
   obtain ⟨π', out, hout, hp, he | ⟨S, hn, hrS, hwS⟩ | ⟨S, hn, hrS, hwS⟩⟩ :=
     Env.cyclicPair_target_cases hb hri hwi hw hr (by simp) (by simp)
   · subst out
-    exact ⟨π', current, hout, .refl rfl⟩
+    exact ⟨π', current, hout, .refl rfl, le_rfl⟩
   · obtain ⟨c', he, hs⟩ := hdi.reservedCurrent_subtype
       (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn hcw
-    rw [he] at hout
-    exact ⟨π', c', hout, hs⟩
+    obtain ⟨c'', he', hh⟩ := Write.reservedCurrent_hiddenOf
+      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hhidInner hretInner hrS hwS hn
+    rw [he] at hout he'
+    obtain rfl : c' = c'' := by
+      have h := congrArg (fun x => Value.childAt x .loan) he'
+      simpa only [ReservedShell.childAt_loan, Option.some.injEq] using h
+    exact ⟨π', _, hout, hs, hh⟩
   · obtain ⟨c', he, hs⟩ := hdo.reservedCurrent_subtype
       (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hrS hwS hn hcw
-    rw [he] at hout
-    exact ⟨π', c', hout, hs⟩
+    obtain ⟨c'', he', hh⟩ := Write.reservedCurrent_hiddenOf
+      (s := .cyclicLoan vis' ℓ' _ β₀ β f ts) hhidOuter hretOuter hrS hwS hn
+    rw [he] at hout he'
+    obtain rfl : c' = c'' := by
+      have h := congrArg (fun x => Value.childAt x .loan) he'
+      simpa only [ReservedShell.childAt_loan, Option.some.injEq] using h
+    exact ⟨π', _, hout, hs, hh⟩
 
 /-- A cyclic mutable loan is a leaf, so nothing sits strictly below it. -/
 private theorem EnvRead.cyclicMutLoan_prefix_eq_cyc
@@ -806,7 +843,13 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
     (hne_b : π ≠ π_b) :
     ∃ π' w, EnvRead Ω₁ π' (.cyclicMutBorrow ℓ' Α' β σ_p_0 σ_p σ_c_0 σ_c w) ∧
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ w.toBC w_c.toBC ∧
-      Env.CycledPath π_b π π' := by
+      Env.CycledPath π_b π π' ∧ w_c.hiddenOf ≤ w.hiddenOf := by
+  have hhidInner : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenAdt ⊆
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).hiddenAdt := by
+    simp only [Value.hiddenAdt, subset_refl]
+  have hretInner : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).retained ≤
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).retained := by
+    simp only [Value.retained, le_refl]
   by_cases hprefix : Path.IsPrefix π_b π
   · obtain ⟨Q, hπ, hreadQ⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hne_b
@@ -816,7 +859,7 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
     rcases Env.cyclicPair_inside_target hreadInner hwriteInner hwrite
         hreadQ hQ with
       h | ⟨out, S, hout, hS, hreadS, hwriteS⟩
-    · exact ⟨_, w_c, h, .refl rfl, .cycled hπ rfl⟩
+    · exact ⟨_, w_c, h, .refl rfl, .cycled hπ rfl, le_rfl⟩
     · obtain ⟨R, w, hSeq, houtEq, hinnerWrite⟩ :=
         hwriteS.cyclicMutBorrow_target hS
       subst hSeq
@@ -826,11 +869,23 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
       exact ⟨_, w, hout,
         Value.write_subtype_back hinnerRead hinnerWrite hdataInner.newSubtype
           (hread.weak_value fun p hp => (hbindingsWf p hp).weak hD).2.2.1.annotationsWf,
-        .cycled hπ rfl⟩
+        .cycled hπ rfl, hinnerWrite.hiddenOf_mono hinnerRead hhidInner hretInner⟩
   · obtain ⟨w, hout, hsub⟩ :=
       hwrite.cyclicMutBorrowTarget_subtype hD hbindingsWf hborrow
         hdataOuter.newSubtype hread hprefix
-    exact ⟨π, w, hout, hsub, .same rfl⟩
+    have hhidOuter : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).hiddenAdt ⊆
+        (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).hiddenAdt := by
+      simp only [Value.hiddenAdt]
+      exact hwriteInner.hiddenAdt_mono hreadInner hhidInner
+    have hretOuter : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).retained ≤
+        (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).retained := by
+      simp only [Value.retained]
+      exact hwriteInner.retained_mono hreadInner hretInner
+    obtain ⟨w', hout', hh⟩ :=
+      hwrite.read_hiddenOf_mono hborrow hhidOuter hretOuter hread hprefix
+    have he := EnvRead.det hout' hout
+    subst he
+    exact ⟨π, w, hout, hsub, .same rfl, by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hh⟩
 
 /-! ### The cross-value fields of `Env.WellFormed` for `Ω₁` -/
 
@@ -1072,7 +1127,8 @@ private theorem Write.shrLoan_target_inner
   cases hwrite with
   | ifThenElse hv => cases hv
   | base hQ hout => exact (hS hQ).elim
-  | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | ghost hv =>
+      cases hv
   | var hv _ _ _ => cases hv
   | derefBox hv _ _ _ => cases hv
   | derefMutBorrow hv _ _ _ => cases hv
@@ -1169,7 +1225,7 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoanExists he | cyclicResLoan he | cyclicResLoanExists he | activatedResLoan he
   | activatedResLoanSkip he | box he | tuple he | fnPtr he | botBot he | botEnter he
   | shrLoanLeft he | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he =>
+  | ifThenElseTrue he | ifThenElseFalse he | ghost he =>
       subst he
       cases hsrc
 
@@ -1204,6 +1260,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
       cases hpe with
       | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+      | enterGhost hv => cases hv
       | base hP hout =>
           subst out
           exact ⟨_, π, .base hP rfl,
@@ -1282,12 +1339,18 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
   | mutBorrowExists he hτ hmρ hγ hβ hcomp hinner hsub ih =>
       subst he
       cases hsrc
-      -- TODO(exadt-w3): SharedSubtype-CyclicMutableBorrow-Exists for the cycled borrow: from
-      -- `τ_p_0 ~ τ''_p`, the inner view `v ≤ τ''_c` in `cross(Γ', m, γ)` (bounded by the
-      -- shared core `τ_c_0`, `SharedSubtypeVT.toSharedCore_le`) and the extended step
-      -- `&mut γ τ''_p τ''_c ≤ &mut β τ'_p τ'_c` in `m`, build the pinned
-      -- `&mut ∅ τ_p_0 τ_c_0 ≤ &mut β τ'_p τ'_c` in `⟨Γ', X, ∅⟩` (the borrow's lifetime is dead).
-      exact sorry
+      subst hτ
+      subst hmρ
+      have hcoreLe :=
+        hinner.toSharedCore_le (BC.ExtSubtypeMode.IsShared.cross_isShared hm _ _) hD
+          hsourceWf.2.2.2.1 hΓΓ'
+      rw [hcore] at hcoreLe
+      have hγdead := (hΓΓ'.lftDead hfixed).leDead hγ
+      exact .cyclicMutBorrowExists rfl rfl rfl
+        (.deadLe ((hΓΓ'.lftDead hfixed).leDead hβ))
+        (mutBorrowExists_pin_compat hD hsourceWf.2.2.1 hsourceWf.2.2.2.2 htargetWf.1
+          htargetWf.2.2.2.2.2.2.2.1 htargetWf.2.2.2.2.2.2.2.2 hcomp hγdead hcoreLe hsub)
+        (pinned_trans (Chain.mutBorrowExists_lift hcomp hγdead hcoreLe) hsub)
   | lit he | var he | cyclicMutBorrow he | cyclicMutBorrowExists he | deadMutBorrow he
   | deadMutBorrowExists he | shrBorrow he | deadShrBorrow he | mutLoan he | mutLoanExists he
   | virtualMutLoan he | virtualMutLoanExists he | cyclicMutLoan he | fakeMutLoan he
@@ -1297,7 +1360,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicResLoan he | cyclicResLoanExists he | activatedResLoan he | activatedResLoanSkip he
   | box he | tuple he | fnPtr he | botBot he | botEnter he | shrLoanLeft he | adt he
   | adtView he | cons he | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
-  | ifThenElseFalse he =>
+  | ifThenElseFalse he | ghost he =>
       subst he
       cases hsrc
 
@@ -1334,6 +1397,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
       cases hpe with
       | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+      | enterGhost hv => cases hv
       | base hP hout =>
           subst out
           exact ⟨_, π, .base hP rfl,
@@ -1529,7 +1593,7 @@ private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
     {Γ' : LftCtx} {Α : BC.LftSet}
     {w w' : Value} {τ : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
-    (hhid : w'.hiddenOf ⊆ w.hiddenOf)
+    (hhid : w'.hiddenOf ≤ w.hiddenOf)
     (htype : HasType D Δ Γ' Α w' τ) :
     HasType D Δ Γ' Α w τ :=
   HasType.ofSubtypeBack_at hsub hhid htype
@@ -1573,14 +1637,11 @@ private theorem Env.cyclicPair_cmlToCmb
       intro heq
       subst π_b'
       exact absurd (EnvRead.det hborrow hcmb) (by simp)
-    obtain ⟨π', w, hcmb', hsub, _⟩ :=
+    obtain ⟨π', w, hcmb', hsub, _, hhid⟩ :=
       Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
         hreadInner hwriteInner hwrite hdataInner hdataOuter hcmb hne_b
     exact ⟨π', δ, θ_p_0, θ_p, θ_c_0, θ_c, w, hcmb',
-      Value.hasType_of_subtype_toBC_cyc hsub
-      (by
-        -- TODO(exadt-w3): the cyclic-pair write keeps the hidden lifetimes of the value.
-        sorry) htype⟩
+      Value.hasType_of_subtype_toBC_cyc hsub hhid htype⟩
 
 /-- `Env.WellFormed.cmbToCml` for `Ω₁`. -/
 private theorem Env.cyclicPair_cmbToCml
@@ -1624,7 +1685,7 @@ private theorem Env.cyclicPair_cmbToCml
       intro heq
       subst π₀
       exact absurd (EnvRead.det hborrow hsource) (by simp)
-    obtain ⟨π', w', hcmb', hsub, _⟩ :=
+    obtain ⟨π', w', hcmb', hsub, _, hhid⟩ :=
       Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
         hreadInner hwriteInner hwrite hdataInner hdataOuter hsource hne_b
     have hpath : π' = π :=
@@ -1635,10 +1696,7 @@ private theorem Env.cyclicPair_cmbToCml
     injection hvalue with _ _ _ _ _ _ _ hv
     subst hv
     exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml',
-      Value.hasType_of_subtype_toBC_cyc hsub
-      (by
-        -- TODO(exadt-w3): the cyclic-pair write keeps the hidden lifetimes of the value.
-        sorry) htype⟩
+      Value.hasType_of_subtype_toBC_cyc hsub hhid htype⟩
 
 /-! ### `ReorgEnd-MutableBorrow-Cyclic` preserves `Env.WellFormed` -/
 
@@ -1762,7 +1820,7 @@ theorem Env.cyclicPairCreated
         hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
           cases e with
           | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
-      obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
+      obtain ⟨π_rl', c', hl', hsub, hhid⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hr₀
       have hπ := Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan
         hwriteInner hwrite hr hl' rfl rfl
@@ -1770,10 +1828,7 @@ theorem Env.cyclicPairCreated
       have he := hr.det hl'
       cases he
       exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb',
-        HasType.ofSubtypeBack_at hsub
-          (by
-          -- TODO(exadt-w3): the cyclic-pair write keeps the hidden lifetimes of the value.
-          sorry) htype, hfb⟩
+        HasType.ofSubtypeBack_at hsub hhid htype, hfb⟩
     crbToCrl := by
       intro π k A b₀ b f₀ f p ts hr
       obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin
@@ -1781,13 +1836,10 @@ theorem Env.cyclicPairCreated
           cases e with
           | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hr
       obtain ⟨π_rl, vis_r, b_l, f_l, ts_l, current, hl, ht, hf⟩ := hwf.crbToCrl hr₀
-      obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
+      obtain ⟨π_rl', c', hl', hsub, hhid⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hl
       exact ⟨π_rl', vis_r, b_l, f_l, ts_l, c', hl',
-        HasType.ofSubtypeBack_at hsub
-          (by
-          -- TODO(exadt-w3): the cyclic-pair write keeps the hidden lifetimes of the value.
-          sorry) ht, hf⟩
+        HasType.ofSubtypeBack_at hsub hhid ht, hf⟩
     mlToMb :=
       Env.cyclicPair_mlToMb hwf hborrow hloan hreadInner hwriteInner hwrite
     mbToMl :=

@@ -528,7 +528,7 @@ theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγl : γ ∉ �
     unchanged. -/
 theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.toLftCtx.fresh γ) (hγ : γ ∉ Γ.hidden)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hγΩ : γ ∉ Ω.lifetimesNL) (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ hγ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ hγ) [] Ω := by
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live \ Γ.hidden →
       Reorg D Δ Γ Ω (Γ.freshBelowOn γ S hγ) Ω ∧
@@ -538,8 +538,8 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     | empty =>
         intro _
         rw [LftCtx.freshBelowOn_empty']
-        exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
-          Env.SimInvariant.addLive hfresh hinv⟩
+        exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh hγΩ rfl rfl),
+          Env.SimInvariant.addLive hfresh hγΩ hinv⟩
     | insert l S _ ih =>
         intro hsub
         have hl : l ∈ Γ.live \ Γ.hidden := hsub (Finset.mem_insert_self _ _)

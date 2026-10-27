@@ -126,19 +126,13 @@ There is no remaining CALL-specific admission. -/
     edge above the destination. Its internal edges, and those of the displaced
     value kept anonymously, already obey the held environment's relation.
     No strengthening of `RvSim` or selected-realization assumption is needed. -/
-theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
-    {v_rv v_dest : Value} {π_dest : Path}
-    (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
+theorem Env.BorrowDepAcyclic.assign_restore_of_zeroLoans {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω₁ Ω₂ : Env} {p : BC.Place} {v_rv v_dest : Value} {π_dest : Path}
+    (hzero : v_rv.zeroLoans = [])
     (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
     (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
-  have hwf := hinv₁.core.wellFormedAndLive
-  have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
-    simp [Env.consAnonList, Env.bindings_consAnon]
-  have hzero := hrv.zeroLoans ((hwf.bindingsWf _ hmem).to_allowDead hwf.declsWf)
-    (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
   have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
     hinv₁.borrowDepAcyclic
   have hb : (Env.consAnon v_rv Ω₁).BorrowBound
@@ -155,6 +149,28 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
   intro ℓ n hd
   exact (Env.BorrowDepAcyclic.pushAnon_of_consAnon
     (hout.acyclic_of_origin ha)) hd
+
+
+/-- Stripping ghost holders does not change the zero-distance loans. -/
+theorem Value.zeroLoans_unghost (v : Value) : v.unghost.zeroLoans = v.zeroLoans :=
+  Value.unghost_ghost_rec (P := fun u => u.zeroLoans = v.zeroLoans)
+    (fun _ _ h => by simpa only [Value.zeroLoans] using h) rfl
+
+/-- `Env.BorrowDepAcyclic.assign_restore_of_zeroLoans` for an evaluated rvalue. -/
+theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
+    {v_rv v_dest : Value} {π_dest : Path}
+    (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
+    (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
+    (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
+    (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
+    (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
+  have hwf := hinv₁.core.wellFormedAndLive
+  have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
+    simp [Env.consAnonList, Env.bindings_consAnon]
+  have hzero := hrv.zeroLoans ((hwf.bindingsWf _ hmem).to_allowDead hwf.declsWf)
+    (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
+  exact fun {_} {_} hd => Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hzero hinv₁ hpl hwrite hd
 
 /-- **Reorganization preserves the counted invariant.**
 

@@ -86,6 +86,9 @@ theorem Value.Expand.eq_expandFn {s : SymbolId} {b : Bool} {v v' : Value}
       subst h h'
       rw [Value.expandFn, BC.Value.Expand.eq_expandFn hp, BC.Value.Expand.eq_expandFn hc,
         BC.Value.Expand.eq_expandFn hf, ih]
+  | ghost h h' _ ih =>
+      subst h h'
+      rw [Value.expandFn, ih]
   | cyclicResLoan h h' hf hs _ ih =>
       subst h h'
       rw [Value.expandFn, BC.Value.Expand.eq_expandFn hf, BC.Values.Expand.eq_map hs, ih]
@@ -229,6 +232,9 @@ theorem Value.Expand.expandFn (s : SymbolId) (b : Bool) {D : BC.DeclCtx} {Δ : T
         (BC.Value.Expand.expandFn s b τ_c (BC.Value.ClosedIn.toLCv hc.2.2.1))
         (BC.Value.Expand.expandFn s b τ_f (BC.Value.ClosedIn.toLCv hc.2.2.2.2))
         (ih' _ (by simp only [Value.activatedResLoan.sizeOf_spec]; omega) hw.2.1)
+  | ghost v₀ =>
+      rw [Value.expandFn]
+      exact .ghost rfl rfl (ih' _ (by simp only [Value.ghost.sizeOf_spec]; omega) hw)
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v₀ =>
       rw [Value.expandFn]
       exact .cyclicResLoan rfl rfl (bc_expand s b hw.2.1) (bc_expands s b (hclosed hw.2.2))

@@ -172,6 +172,11 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | activatedResLoan =>
           simp only [Value.toBC]
           exact .resLoan rfl hal.1 hal.2.1 hal.2.2.2.1 hal.2.2.2.2.1 hal.2.2.2.2.2
+      | ghost inner ηs =>
+          simp only [Value.toBC]
+          exact ih (sizeOf inner) (by
+            simp only [Value.ghost.sizeOf_spec] at hsize
+            omega) (v := inner) hwf hal rfl
       | activatedResBorrow =>
           simp only [Value.toBC]
           exact .resBorrow rfl hal.1 hal.2.1 hal.2.2.2.1 hal.2.2.2.2

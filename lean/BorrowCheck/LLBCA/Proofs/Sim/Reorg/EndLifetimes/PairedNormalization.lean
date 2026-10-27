@@ -36,7 +36,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hmass : returned.hardCountIn (Γ.killSet Alpha) ≤ current.hardCountIn (Γ.killSet Alpha))
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b
       (if res_b then
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -69,7 +69,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
   have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
-    hwLoan hwBorrow
+    hwLoan hwBorrow hs.hiddenAdtM_eq
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
   have hlCurrentBC := toBC_allLive (hwCurrent.weak hD) hlLoan.2.2.2.2.1 rfl
@@ -90,7 +90,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf hdead hcurrent hfuture hs hw hto hnosb
   have hLoanImage :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).toBC =
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).toBC =
       (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
     cases res with
     | false =>
@@ -139,7 +139,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       hiddenInv := (by
           -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
           -- activating a reserved pair (two writes):
-          -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+          -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
+          -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
           -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
           -- pairs (`Env.TransportHiddenFree`).
           exact sorry) }, hnosb₂, ?_⟩
@@ -148,7 +149,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h
   have hcountL :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).hardCountIn
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).hardCountIn
           (Γ.killSet Alpha) =
       (if ¬ BC.LftLive (Γ.killSet Alpha) β₀ then 1 else 0) +
         (if ¬ BC.LftLive (Γ.killSet Alpha) (β_l.getD β₀) then 1 else 0) := by
@@ -209,7 +210,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current returned ∧
       EnvWrite Ω π_l
         (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-          (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
+          (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁ ∧
       EnvWrite Ω₁ π_b
         (if res_b then
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -252,7 +253,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   obtain ⟨Ω₁, hwL⟩ := hloan.write_exists
     (new := if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l)
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList)
   have hb₁ := (hwL.read_disjoint hdisj).mpr hborrow
   obtain ⟨Ω₂, hwB⟩ := hb₁.write_exists
     (new := if res_b then
@@ -311,23 +312,22 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
       Ω_n.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω_n.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       EnvRead Ω_n π_l
-        (.resLoan res ℓ α₀ α_l p_l (.activationMutLoan true k b₀ b_l f_i ts_i) vis β₀ β_l f_l ts_l) ∧
+        (.resLoan res ℓ α₀ α_l p_l
+          (.ghost (.activationMutLoan true k b₀ b_l f_i ts_i) current.hiddenOf.toList)
+          vis β₀ β_l f_l ts_l) ∧
       EnvRead Ω_n π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) := by
   have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner hinv.wellFormed.declsWf
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅ current p_ib := by
-    refine (hwInner.2.2.2.2.2.2.2.1 rfl).2.1.trans_subtype hpromise ?_
-    -- TODO(exadt-w3): the promise does not mention the hidden lifetimes of `current`
-    -- (hidden_wf: stored BC types never mention hidden lifetimes, not recorded by
-    -- `Value.WellFormed`).
-    exact sorry
+    exact (hwInner.2.2.2.2.2.2.2.1 rfl).2.1.trans_subtype hpromise
   have hdisj : Path.Disjoint (π_l ++ [PathElem.loan]) π_i :=
     Path.disjoint_of_pos_ne (by simpa using hinnerLoanPos.symm)
   obtain ⟨Ω₁, Ω_n, returned, hs, ht, hw, hl, hc, hlinks,
       hwL, hwB, hsteps, hi, hn, hm⟩ :=
     hinv.resBorrow_activate_noHard_checked hhid hnosb hinner hinnerBorrow hinnerDead
       hdisj htyped hfuture hnh
-  have hwL' : EnvWrite Ω (π_l ++ [PathElem.loan]) (.activationMutLoan true k b₀ b_l f_i ts_i) Ω₁ := by
+  have hwL' : EnvWrite Ω (π_l ++ [PathElem.loan])
+      (.ghost (.activationMutLoan true k b₀ b_l f_i ts_i) current.hiddenOf.toList) Ω₁ := by
     change EnvWrite Ω ⟨π_l.pos, π_l.projs ++ [PathElem.loan]⟩ _ _
     simpa only [Bool.false_eq_true, ↓reduceIte] using hwL
   have hrL := hwL'.resLoan_current_read hloan
@@ -377,14 +377,16 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
   obtain ⟨Ω_n, hsteps_n, hi_n, hn_n, hm_n, hl_n, hb_n⟩ :=
     hinv.normalize_hidden_resLoan_current hhid hnosb hloan hborrow hinnerBorrow hinnerDead
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos
-  have htyped : HasType D Δ (Γ.killSet Alpha) ∅ (.activationMutLoan true k b₀ b_l f_i ts_i) p_b := by
+  have htyped : HasType D Δ (Γ.killSet Alpha) ∅
+      (.ghost (.activationMutLoan true k b₀ b_l f_i ts_i) current.hiddenOf.toList) p_b := by
     -- TODO(exadt-w3): `hcurrent` may bind lifetimes of `X ⊆ hidden(current)`, which do not
     -- occur in the common BC image (a mutable-loan type) of the reserved loan and of its
     -- activation; such bindable lifetimes can be dropped (`X = ∅`), which needs an
     -- extended-subtyping strengthening lemma for unused bindable lifetimes.
     exact sorry
-  have hnh_n : (Value.activationMutLoan true k b₀ b_l f_i ts_i).NoHardPendingIn (Γ.killSet Alpha) :=
-    Value.activationMutLoan_noHard hb₀ hb_l
+  have hnh_n : (Value.ghost (.activationMutLoan true k b₀ b_l f_i ts_i)
+      current.hiddenOf.toList).NoHardPendingIn (Γ.killSet Alpha) := by
+    simpa only [Value.NoHardPendingIn] using Value.activationMutLoan_noHard hb₀ hb_l
   obtain ⟨Ω₁, Ω', returned, hs, ht, hw, hl, hc, hlinks,
       hwL, hwB, hsteps, hi, hn, hm⟩ :=
     hi_n.resBorrow_activate_noHard_checked hhid hn_n hl_n hb_n hdead

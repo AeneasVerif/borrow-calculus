@@ -24,10 +24,10 @@ theorem widen_move_named_root_framed
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
       Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
-      EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
-      Env.SimInvariant D Δ Γ [out] Ω_r ∧
+      EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out.unghost Ω_r ∧
+      Env.SimInvariant D Δ Γ [out.unghost] Ω_r ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') ∧ Ω_r.outFrames = Ω.outFrames ∧
-      (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
+      (∀ b ∈ (Env.consAnonList [out.unghost] Ω_r).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimInvariant D Δ Γ [] Ω_w ∧ Ω_w.lookup i = some out ∧
       Ω_r = Ω_w.update i (.bot none τ') := by
@@ -55,7 +55,7 @@ theorem widen_move_named_root_framed
     .base hlookBC (.base rfl rfl) rfl
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
-    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
+    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl) (fun _ _ => .nil rfl rfl)
   have hout := write_outFrames_current (mutable_place_current hw.toWellFormed hinv.closedCycles hplace)
     hfinal
   have hvout : ∀ {P name w}, Read out P (.var name w) → w.Frozen Γ₀ :=
@@ -63,7 +63,9 @@ theorem widen_move_named_root_framed
   have hvbase := write_var_frozen_no_var hvars hfinal (by simp)
     (empty_payloads_var_frozen (by simp [varPayloads]))
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
-    hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage, hout,
-    consAnon_var_frozen hvout hvbase, hinv_w, hl, (Env.update_override).symm⟩
+    hgetBC, hplace, hs, ht, hwrite, hm, hi.unghost_head, hfinalImage, hout,
+    consAnon_var_frozen (fun hr => by
+      obtain ⟨P', hr'⟩ := Read.of_unghost hr
+      exact hvout hr') hvbase, hinv_w, hl, (Env.update_override).symm⟩
 
 end BorrowCheck.LLBCA.Call

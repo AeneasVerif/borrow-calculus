@@ -51,6 +51,11 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       obtain ⟨out', π', he, ht⟩ := ih
         (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π', .enterActivatedResLoan rfl he, ht⟩
+  | enterGhost hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.ghost rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
+      exact ⟨out', π', .enterGhost rfl he, ht⟩
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih

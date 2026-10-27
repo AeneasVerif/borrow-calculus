@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.BC.Proofs.ExtEquivCtx
 
 @[expose] public section
 
@@ -21,16 +22,20 @@ structure ReservedDescriptor where
 def ReservedDescriptor.key (d : ReservedDescriptor) :=
   (d.family, d.loan, d.realLifetimes, d.base, d.fixedCurrent, d.cycleSet)
 
-def ReservedDescriptor.Rel (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+/-- Lean-only reserved pairing (decision D2): the frozen keys agree and the contracts are
+    compared by extended subtyping in `ext(Γ)` (regular mode), as LLBCα value subtyping
+    compares them (Subtype-ReservedLoan, Subtype-ReservedBorrow and
+    Subtype-CyclicReservedBorrow, in the sealed context; `BC.ExtSubtype.unseal`). -/
+def ReservedDescriptor.RelX (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (a b : ReservedDescriptor) : Prop :=
-  a.key = b.key ∧ BC.Subtype D Δ.toBC Γ ∅ b.contract a.contract
+  a.key = b.key ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular b.contract a.contract
 
-theorem ReservedDescriptor.Rel.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (d : ReservedDescriptor) : Rel D Δ Γ d d := ⟨rfl, .refl rfl⟩
+theorem ReservedDescriptor.RelX.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (d : ReservedDescriptor) : RelX D Δ Γ d d := ⟨rfl, BC.ExtSubtype.refl_ext _⟩
 
-theorem ReservedDescriptor.Rel.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {a b c : ReservedDescriptor} (h : Rel D Δ Γ a b) (h' : Rel D Δ Γ b c) :
-    Rel D Δ Γ a c := ⟨h.1.trans h'.1, .transRule h'.2 h.2⟩
+theorem ReservedDescriptor.RelX.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {a b c : ReservedDescriptor} (h : RelX D Δ Γ a b) (h' : RelX D Δ Γ b c) :
+    RelX D Δ Γ a c := ⟨h.1.trans h'.1, BC.ExtSubtype.trans_ext h'.2 h.2⟩
 
 def Value.reservedDescriptor : Value → Option ReservedDescriptor
   | .resLoan _ ℓ a₀ _ p _ _ b₀ _ f _ => some ⟨0, ℓ, [a₀, b₀], f, none, ∅, p⟩
@@ -43,7 +48,7 @@ abbrev ReservedRecord := PathElems × ReservedDescriptor
 
 def ReservedRecord.Rel (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (a b : ReservedRecord) : Prop :=
-  a.1.borrowTrace = b.1.borrowTrace ∧ ReservedDescriptor.Rel D Δ Γ a.2 b.2
+  a.1.borrowTrace = b.1.borrowTrace ∧ ReservedDescriptor.RelX D Δ Γ a.2 b.2
 
 def ReservedRecords.prefix (e : PathElem) (rs : List ReservedRecord) : List ReservedRecord :=
   rs.map (fun r => (e :: r.1, r.2))
@@ -61,7 +66,7 @@ def Value.reservedRecords : Value → List ReservedRecord
   | .box c | .mutBorrow _ _ _ _ _ c => ReservedRecords.prefix .deref c.reservedRecords
   | .cyclicMutBorrow _ _ _ _ _ _ _ c => ReservedRecords.prefix .cycle c.reservedRecords
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
-  | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
+  | .activatedResLoan _ _ _ _ _ c _ | .activatedResBorrow _ _ _ _ c | .ghost c _ =>
       ReservedRecords.prefix .loan c.reservedRecords
   | .bot (some c) _ =>
       ReservedRecords.prefix .bot c.reservedRecords
@@ -75,7 +80,7 @@ def Values.reservedRecords (offset : Nat) : List Value → List ReservedRecord
 end
 
 private theorem ReservedRecord.Rel.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (r : ReservedRecord) : Rel D Δ Γ r r := ⟨rfl, ReservedDescriptor.Rel.refl r.2⟩
+    (r : ReservedRecord) : Rel D Δ Γ r r := ⟨rfl, ReservedDescriptor.RelX.refl r.2⟩
 
 private theorem ReservedRecords.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (rs : List ReservedRecord) : List.Forall₂ (ReservedRecord.Rel D Δ Γ) rs rs := by
@@ -160,7 +165,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ =>
       List.Forall₂ (ReservedRecord.Rel D Δ Γ.ctx) v.reservedRecords w.reservedRecords)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl => intros; subst_vars; exact ReservedRecords.refl _
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
@@ -175,30 +180,20 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     intro Γ Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
-    -- TODO(exadt-w3): Subtype-ReservedLoan now compares the promised types by extended
-    -- subtyping in the sealed context (`hp`); `ReservedDescriptor.Rel` still records plain
-    -- BC subtyping, which extended subtyping does not imply in general (views of
-    -- existential ADTs). Generalize `ReservedDescriptor.Rel` to extended subtyping.
-    exact .cons ⟨rfl, rfl, sorry⟩ (ReservedRecords.prefix_both ih .loan)
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hp⟩ (ReservedRecords.prefix_both ih .loan)
   case resBorrow =>
     intro Γ Α Λ source target res res' ℓ a₀ α α' b₀ β β' p f₀ f f' ts ts' hs ht ha hb hpre hseq hf
         hres
     subst hs; subst ht
-    -- TODO(exadt-w3): Subtype-ReservedBorrow now compares the future types by extended
-    -- subtyping in the sealed context (`hf`); `ReservedDescriptor.Rel` still records plain
-    -- BC subtyping. Generalize `ReservedDescriptor.Rel` to extended subtyping.
-    exact .cons ⟨rfl, rfl, sorry⟩ .nil
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hf⟩ .nil
   case cyclicResLoan =>
     intro Γ Α Λ source target c vis vis' ℓ Α_c b₀ β β' f ts ts' hs ht hb hpre hseq hd
     subst hs; subst ht
-    exact .cons ⟨rfl, ReservedDescriptor.Rel.refl _⟩ (ReservedRecords.refl _)
+    exact .cons ⟨rfl, ReservedDescriptor.RelX.refl _⟩ (ReservedRecords.refl _)
   case cyclicResBorrow =>
     intro Γ Α Λ source target ℓ Α_c b₀ β β' f₀ f f' p ts ts' hs ht hb hpre hf hseq
     subst hs; subst ht
-    -- TODO(exadt-w3): Subtype-CyclicReservedBorrow now compares the future types by
-    -- extended subtyping in the sealed context (`hf`); `ReservedDescriptor.Rel` still
-    -- records plain BC subtyping. Generalize `ReservedDescriptor.Rel` to extended subtyping.
-    exact .cons ⟨rfl, rfl, sorry⟩ .nil
+    exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hf⟩ .nil
   case mutBorrow =>
     intros; subst_vars
     apply ReservedRecords.prefix_both
@@ -209,7 +204,8 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   case deadMutBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty
   | fnPtr =>
     intros; subst_vars; exact .nil
-  case virtualMutLoan | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow =>
+  case virtualMutLoan | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow | ghost
+  | activatedResLoanLeft =>
     intros; subst_vars
     apply ReservedRecords.prefix_both
     assumption
@@ -237,7 +233,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   case activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars
     exact ReservedRecords.prefix_right (ReservedRecords.refl _) (e := .loan) rfl
-  case fakeMutLoanDeadLeft | shrLoanDeadLeft | activatedResLoanLeft | activatedResBorrowLeft =>
+  case fakeMutLoanDeadLeft | shrLoanDeadLeft | activatedResBorrowLeft =>
     intros; subst_vars
     apply ReservedRecords.prefix_left (e := .loan) (he := rfl)
     assumption
@@ -257,7 +253,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   case lit | var | tuple | adt | mutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow
   | mutLoan | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
   | box | bot | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | fnPtr | ifThenElse => intros; trivial
+  | cyclicResBorrow | fnPtr | ifThenElse | ghost => intros; trivial
 
 theorem Subtype.cyclicResLoan_current_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vis vis' : Bool} {ℓ ℓ' : LoanId}
@@ -278,7 +274,7 @@ private theorem Value.reservedRecords_root_mem {v : Value} {d : ReservedDescript
       cases h
       exact List.mem_cons_self
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 private theorem Values.reservedRecords_mem {vs : List Value} {i : Nat} {v : Value}
@@ -311,7 +307,7 @@ theorem Read.reservedRecords_mem {v w : Value} {P : PathElems} {d : ReservedDesc
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | cyclicMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | shrLoan hv hp hi ih
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih
+  | activatedResLoan hv hp hi ih | ghost hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih
   | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       exact List.mem_map.mpr ⟨_, ih hd, rfl⟩
@@ -393,6 +389,9 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | activatedResLoan α p t β f c =>
           exact ReservedRecords.prefix_read (fun hr => .activatedResLoan rfl rfl hr)
+            (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
+      | ghost c =>
+          exact ReservedRecords.prefix_read (fun hr => .ghost rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | activatedResBorrow α p β f c =>
           exact ReservedRecords.prefix_read (fun hr => .activatedResBorrow rfl rfl hr)
@@ -499,13 +498,16 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     intro vis ℓ α c ih
     exact ih.prefix .loan
   case activatedResLoan =>
-    intro α p t β f c ih
+    intro α p t β f c _ ih
     exact ih.prefix .loan
   case activatedResBorrow =>
     intro α p β f c ih
     exact ih.prefix .loan
+  case ghost =>
+    intro c _ ih
+    exact ih.prefix .loan
   case deadMutBorrow =>
-    intro α p₀ p t₀ t
+    intro α p₀ p t₀ t _
     exact .nil
   case deadShrBorrow =>
     intro α t₀ t
@@ -556,7 +558,7 @@ theorem Value.reservedDescriptor_resLoan {v : Value} {ℓ : LoanId} {a₀ b₀ :
       exact ⟨_, _, _, _, _, _, rfl⟩
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp [Value.reservedDescriptor] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_resBorrow {v : Value} {ℓ : LoanId} {a₀ b₀ : Lifetime}
@@ -569,7 +571,7 @@ theorem Value.reservedDescriptor_resBorrow {v : Value} {ℓ : LoanId} {a₀ b₀
       exact ⟨_, _, _, _, _, rfl⟩
   | resLoan | cyclicResLoan | cyclicResBorrow => simp [Value.reservedDescriptor] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_cyclicResLoan {v : Value} {ℓ : LoanId} {b₀ : Lifetime}
@@ -582,7 +584,7 @@ theorem Value.reservedDescriptor_cyclicResLoan {v : Value} {ℓ : LoanId} {b₀ 
       exact ⟨_, _, _, rfl, rfl⟩
   | resLoan | resBorrow | cyclicResBorrow => simp [Value.reservedDescriptor] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedDescriptor_cyclicResBorrow {v : Value} {ℓ : LoanId} {b₀ : Lifetime}
@@ -595,7 +597,7 @@ theorem Value.reservedDescriptor_cyclicResBorrow {v : Value} {ℓ : LoanId} {b�
       exact ⟨_, _, _, rfl⟩
   | resLoan | resBorrow | cyclicResLoan => simp [Value.reservedDescriptor] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases h
 
 theorem Value.reservedRecords_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -604,7 +606,7 @@ theorem Value.reservedRecords_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hs : List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
     (hr : Read w P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q source d₀, Read v Q source ∧ source.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.Rel D Δ Γ d₀ d ∧ Q.borrowTrace = P.borrowTrace := by
+      ReservedDescriptor.RelX D Δ Γ d₀ d ∧ Q.borrowTrace = P.borrowTrace := by
   obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp (hr.reservedRecords_mem hd)
   have hi₀ : i < v.reservedRecords.length := by rw [hs.length_eq]; exact hi
   have hp := hs.get hi₀ hi
@@ -621,7 +623,7 @@ theorem Value.reservedRecords_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hs : List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
     (hr : Read v P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q target d₁, Read w Q target ∧ target.reservedDescriptor = some d₁ ∧
-      ReservedDescriptor.Rel D Δ Γ d d₁ ∧ P.borrowTrace = Q.borrowTrace := by
+      ReservedDescriptor.RelX D Δ Γ d d₁ ∧ P.borrowTrace = Q.borrowTrace := by
   obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp (hr.reservedRecords_mem hd)
   have hi₁ : i < w.reservedRecords.length := by rw [← hs.length_eq]; exact hi
   have hp := hs.get hi hi₁
@@ -637,7 +639,7 @@ theorem Subtype.reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ v w)
     (hr : Read w P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q source d₀, Read v Q source ∧ source.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.Rel D Δ Γ.ctx d₀ d ∧ Q.borrowTrace = P.borrowTrace :=
+      ReservedDescriptor.RelX D Δ Γ.ctx d₀ d ∧ Q.borrowTrace = P.borrowTrace :=
   Value.reservedRecords_origin h.reservedRecords hr hd
 
 theorem Subtype.reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -645,7 +647,7 @@ theorem Subtype.reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ v w)
     (hr : Read v P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q target d₁, Read w Q target ∧ target.reservedDescriptor = some d₁ ∧
-      ReservedDescriptor.Rel D Δ Γ.ctx d d₁ ∧ P.borrowTrace = Q.borrowTrace :=
+      ReservedDescriptor.RelX D Δ Γ.ctx d d₁ ∧ P.borrowTrace = Q.borrowTrace :=
   Value.reservedRecords_target h.reservedRecords hr hd
 
 /-- Lookup-wise coupling of the proof-only reserved occurrence lists. -/
@@ -686,7 +688,7 @@ theorem Env.ReservedRecordsRel.origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω') {π : Path} {v : Value}
     {d : ReservedDescriptor} (hr : EnvRead Ω' π v) (hd : v.reservedDescriptor = some d) :
     ∃ ρ source d₀, EnvRead Ω ρ source ∧ source.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.Rel D Δ Γ d₀ d ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      ReservedDescriptor.RelX D Δ Γ d₀ d ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   cases hr with
   | base hl hi =>
       obtain ⟨root, hl₀, hs⟩ := h.lookup_back hl
@@ -697,7 +699,7 @@ theorem Env.ReservedRecordsRel.target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω') {π : Path} {v : Value}
     {d : ReservedDescriptor} (hr : EnvRead Ω π v) (hd : v.reservedDescriptor = some d) :
     ∃ ρ target d₁, EnvRead Ω' ρ target ∧ target.reservedDescriptor = some d₁ ∧
-      ReservedDescriptor.Rel D Δ Γ d d₁ ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      ReservedDescriptor.RelX D Δ Γ d d₁ ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   cases hr with
   | base hl hi =>
       obtain ⟨root, hl₁, hs⟩ := h.lookup hl
@@ -710,12 +712,12 @@ def ReservedDescriptor.Side (loanSide : Bool) (d : ReservedDescriptor) : Prop :=
 def Value.reservedSideId (loanSide : Bool) (v : Value) : Option LoanId :=
   if loanSide then v.loanId else v.mutBorrowId
 
-theorem ReservedDescriptor.Rel.loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {a b : ReservedDescriptor} (h : Rel D Δ Γ a b) : a.loan = b.loan :=
+theorem ReservedDescriptor.RelX.loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {a b : ReservedDescriptor} (h : RelX D Δ Γ a b) : a.loan = b.loan :=
   congrArg (fun k => k.2.1) h.1
 
-theorem ReservedDescriptor.Rel.side {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {a b : ReservedDescriptor} (h : Rel D Δ Γ a b) {loanSide : Bool}
+theorem ReservedDescriptor.RelX.side {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {a b : ReservedDescriptor} (h : RelX D Δ Γ a b) {loanSide : Bool}
     (hb : b.Side loanSide) : a.Side loanSide := by
   have he : a.family = b.family := congrArg Prod.fst h.1
   simpa only [ReservedDescriptor.Side, ← he] using hb
@@ -730,7 +732,7 @@ theorem Value.reservedDescriptor_sideId {v : Value} {d : ReservedDescriptor} {lo
       | false | true =>
           simp [ReservedDescriptor.Side, Value.reservedSideId, Value.loanId, Value.mutBorrowId] at hs ⊢
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan | ghost
   | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => cases hd
 
 /-- Source uniqueness and order-preserving occurrence transport suffice;
@@ -791,7 +793,7 @@ theorem Env.ReservedRecordsRel.resLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₀ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan res₀ ℓ a₀ α₀ p₀ c₀ vis₀ b₀ β₀ f ts₀) ∧
-      BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.key = (0, ℓ, [a₀, b₀], f, none, ∅) := hrel.1
   rw [d.eq_of_key hk] at hd
@@ -804,7 +806,7 @@ theorem Env.ReservedRecordsRel.resLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₁ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan res₁ ℓ a₀ α₁ p₁ c₁ vis₁ b₀ β₁ f ts₁) ∧
-      BC.Subtype D Δ.toBC Γ ∅ p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.key = (0, ℓ, [a₀, b₀], f, none, ∅) := hrel.1.symm
   rw [d.eq_of_key hk] at hd
@@ -817,7 +819,7 @@ theorem Env.ReservedRecordsRel.resBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p g f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω' π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₀ α₀ ts₀ β₀ g₀ f₀, EnvRead Ω ρ (.resBorrow res₀ ℓ a₀ α₀ p ts₀ b₀ β₀ g₀ f₀) ∧
-      BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.key = (1, ℓ, [a₀, b₀], p, none, ∅) := hrel.1
   rw [d.eq_of_key hk] at hd
@@ -830,7 +832,7 @@ theorem Env.ReservedRecordsRel.resBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p g f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₁ α₁ ts₁ β₁ g₁ f₁, EnvRead Ω' ρ (.resBorrow res₁ ℓ a₀ α₁ p ts₁ b₀ β₁ g₁ f₁) ∧
-      BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.key = (1, ℓ, [a₀, b₀], p, none, ∅) := hrel.1.symm
   rw [d.eq_of_key hk] at hd
@@ -869,7 +871,7 @@ theorem Env.ReservedRecordsRel.cyclicResBorrow_origin {D : BC.DeclCtx} {Δ : TyV
     {g f p : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₀ ts₀ g₀ f₀, EnvRead Ω ρ (.cyclicResBorrow ℓ Α_c b₀ β₀ g₀ f₀ p ts₀) ∧
-      BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.key = (3, ℓ, [b₀], p, none, Α_c) := hrel.1
   rw [d.eq_of_key hk] at hd
@@ -882,7 +884,7 @@ theorem Env.ReservedRecordsRel.cyclicResBorrow_target {D : BC.DeclCtx} {Δ : TyV
     {g f p : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₁ ts₁ g₁ f₁, EnvRead Ω' ρ (.cyclicResBorrow ℓ Α_c b₀ β₁ g₁ f₁ p ts₁) ∧
-      BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.key = (3, ℓ, [b₀], p, none, Α_c) := hrel.1.symm
   rw [d.eq_of_key hk] at hd

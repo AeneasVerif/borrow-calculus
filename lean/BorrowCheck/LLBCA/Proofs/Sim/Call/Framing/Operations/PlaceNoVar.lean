@@ -31,7 +31,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | fieldAdt hs hg hp hi => cases hp
   | resLoan hs hp hi => cases hp
   | cyclicResLoan hs hp hi => cases hp
-  | activatedResLoan hs hp hi => cases hp
+  | activatedResLoan hs hp hi | ghost hs hp hi => cases hp
   | activatedResBorrow hs hp hi => cases hp
 
 theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -141,6 +141,11 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro hr hsrc himm hderef
       cases hs
       exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterGhost hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.ghost rfl rfl (.base rfl rfl)))
         (by simpa using hsrc) himm hderef
   | enterActivatedResBorrow hs h ih =>
       intro hr hsrc himm hderef

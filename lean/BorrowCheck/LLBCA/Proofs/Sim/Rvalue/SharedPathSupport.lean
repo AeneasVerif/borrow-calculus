@@ -22,6 +22,12 @@ theorem Value.ImageSupportedPath.tail {v c : Value} {e : PathElem} {P : PathElem
       simp only [Value.childAt, Option.some.injEq] at hc
       subst c
       exact ⟨_, hi⟩
+  | ghost hv hp hi =>
+      cases hp
+      subst hv
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst c
+      exact ⟨_, hi⟩
   | nil hp hq => cases hq
   | step hg hp hchild hq hi hs =>
       cases hq
@@ -31,10 +37,12 @@ theorem Value.ImageSupportedPath.tail {v c : Value} {e : PathElem} {P : PathElem
 
 theorem Value.ImageSupportedPath.imageStep {v : Value} {e : PathElem} {P : PathElems}
     (h : v.ImageSupportedPath (e :: P))
-    (hg : ∀ ℓ α c, v ≠ .shrLoan false ℓ α c) : v.ImagePathStep e := by
+    (hg : ∀ ℓ α c, v ≠ .shrLoan false ℓ α c) (hgh : ∀ c ηs, v ≠ .ghost c ηs) :
+    v.ImagePathStep e := by
   obtain ⟨Pi, h⟩ := h
   cases h with
   | hidden hv hp hi => exact (hg _ _ _ hv).elim
+  | ghost hv hp hi => exact (hgh _ _ hv).elim
   | nil hp hq => cases hq
   | step hg hp hc hq hi hs =>
       cases hq
@@ -43,8 +51,11 @@ theorem Value.ImageSupportedPath.imageStep {v : Value} {e : PathElem} {P : PathE
 theorem Value.HiddenPeel.closedCycles {v w : Value} {P : PathElems}
     (h : v.HiddenPeel P w) (hc : v.ClosedCycles) : w.ClosedCycles := by
   induction h with
-  | done hg hp hw => subst hw; exact hc
+  | done hg hgh hp hw => subst hw; exact hc
   | loan hv hp hi ih =>
+      subst hv
+      exact ih (hc.child (e := .loan) trivial rfl)
+  | ghost hv hp hi ih =>
       subst hv
       exact ih (hc.child (e := .loan) trivial rfl)
 
@@ -75,7 +86,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res with
       | false => exact (hw.2.2.2.1 rfl).not_live hal.2.1
       | true => simp [Value.ReservedImage, Value.toBC] at h
-  | activatedResLoan | activatedResBorrow =>
+  | activatedResLoan | activatedResBorrow | ghost =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -109,7 +120,7 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res with
       | false => simp [Value.ReservedImage, Value.toBC] at h
       | true => simp [Value.ReservedImage, Value.toBC] at h
-  | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+  | activatedResLoan | activatedResBorrow | cyclicResBorrow | ghost =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -121,7 +132,7 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
     {p c f : BC.Value} (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
-    (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
+    (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w) (hgh : ∀ w ηs, v ≠ .ghost w ηs)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
     ∃ a : Lifetime, α = some a ∧ ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
       v = .resLoan true ℓ a₀ (some a) p current vis b₀ b f₀ ts ∧
@@ -148,6 +159,7 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fnPtr f τs τ_fn =>
       simp only [Value.toBC] at he
       exact (Value.WellFormed.visibleFnPtr_foreign_absurd hw (by rw [he]; rfl)).elim
+  | ghost w ηs => exact (hgh w ηs rfl).elim
   | mutLoan vis =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hal.2.1).elim
@@ -239,6 +251,10 @@ theorem PlaceEval.noShrDeref_writeRead
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .loan) trivial rfl) hk
       exact ⟨.loan :: Q, by simpa [List.append_assoc] using hq, .activatedResLoan rfl rfl hr⟩
+  | enterGhost hv hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .loan) trivial rfl) hk
+      exact ⟨.loan :: Q, by simpa [List.append_assoc] using hq, .ghost rfl rfl hr⟩
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .loan) trivial rfl) hk

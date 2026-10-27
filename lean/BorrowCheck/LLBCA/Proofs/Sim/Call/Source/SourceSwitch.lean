@@ -71,6 +71,10 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hm hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
+  | ghost hv hi ih =>
+      subst hv
+      exact ih hwf hm hcap hroot
+        (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
   | resLoan hv ha hb hp hc hmem hs =>
       subst hv
       subst htarget
@@ -295,6 +299,10 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hm hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget halτ
+  | ghost hv hi ih =>
+      subst hv
+      exact ih hwf hm hcap hroot
+        (hpl.then_empty (.enterGhost rfl (.base rfl rfl))) hal htarget halτ
   | resLoan hv ha hb hp hc hmem hs =>
       subst hv
       subst htarget

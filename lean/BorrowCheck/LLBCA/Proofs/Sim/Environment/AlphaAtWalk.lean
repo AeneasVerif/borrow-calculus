@@ -137,6 +137,20 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : LftCtx}
         rw [← path_append_cons]
         exact hwalk
       · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
+  | ghost hv hP hi ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      have hchild := hbase.append (.ghost rfl rfl (.base rfl rfl))
+      rcases ih hchild hwf with
+        ⟨P_src, hwalk⟩ | ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfroz
+      · refine .inl ⟨P_src, ?_⟩
+        rw [← path_append_cons]
+        exact .enterGhost rfl hwalk
+      · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        exact hwalk
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | activatedResBorrow hv hP hi ih =>
       intro Α π hbase hwf
       subst hv

@@ -39,6 +39,24 @@ private theorem mutBorrow_ext_compat {D : BC.DeclCtx} {Δ' : BC.TyVarCtx} {Γ : 
     BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcp.symm.trans (hpc.trans hcc), hwp', hwc', ?_⟩⟩
   simp [BC.LftVar.ClosedIn]
 
+/-- `mutBorrow_ext_compat` with the current premise a chain (Subtype-DeadMutableBorrow). -/
+private theorem mutBorrow_chain_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Y : LftMultiset} {α β : Option Lifetime} {τ_p τ_c τ'_p τ'_c : BC.Value}
+    (hD : D.WellFormed)
+    (hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC)
+    (hp : BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p)
+    (hc : Chain D Δ Γ Y ∅ .regular τ_c τ'_c) :
+    BC.Compat D (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) ∧
+      (BC.Value.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC := by
+  obtain ⟨hpc, hwp, hwc, -⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hw₀
+  have hwp' := hp.wf_bwd hD hwp
+  have hwc' := hc.wf_fwd hD hwc
+  have hcp : BC.Compat D τ_p τ'_p := (hp.wf_compat hD hwp').symm
+  have hcc : BC.Compat D τ_c τ'_c := hc.wf_compat hD hwc
+  refine ⟨.mutBorrow rfl rfl hcp hcc,
+    BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hcp.symm.trans (hpc.trans hcc), hwp', hwc', ?_⟩⟩
+  simp [BC.LftVar.ClosedIn]
+
 inductive ValueContext where
   | hole
   | box (id_box : LLBC.BoxId) (inner : ValueContext)
@@ -650,7 +668,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (motive_1 := fun _ Α Λ v v' _ =>
       v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
         v.WeakWellFormed D Δ → SubtypeResult D Δ Λ v' w)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he hm w hr hweak
     subst v'
@@ -803,11 +821,11 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm.read (.cyclicResLoan rfl rfl (.base rfl rfl))
   case activatedResLoan =>
-    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f'
+    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs
       hv hv' hmeta hd hsub htarget ih hm w hr hweak
     subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.activatedResLoan α p c β f vl)
-        (.activatedResLoan α' p' c' β' f' vl') :=
+    have hs' : Subtype D Δ Γ Α Λ (.activatedResLoan α p c β f vl ηs)
+        (.activatedResLoan α' p' c' β' f' vl' ηs) :=
       .activatedResLoan rfl rfl hmeta hd hsub htarget
     have hi := hm.read (.activatedResLoan rfl rfl (.base rfl rfl))
     obtain ⟨w', hr', hc, hm'⟩ := ih hi (ToLLBC.cases_iff.mp hr) hweak.2.1
@@ -817,14 +835,23 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub htarget ih hm w hr hweak
-    subst v
-    exact ih (hm.read (.activatedResLoan rfl rfl (.base rfl rfl)))
-      (ToLLBC.cases_iff.mp hr) hweak.2.1
+    -- TODO(exadt-w3): `Subtype-ActivatedReservedLoan-Left` now targets the ghost holder
+    -- `GH(v₀, η⃗)`: from the induction hypothesis for `v_l ≤ v₀` (a `SubtypeResult` for `v₀`),
+    -- build one for `GH(v₀, η⃗)` — `ToLLBC-Ghost` is transparent, and `Value.MemoryWf` of the
+    -- holder needs `MemoryFacts` of `GH(v₀, η⃗)` itself (from its weak well-formedness).
+    intros
+    sorry
+  case ghost =>
+    -- TODO(exadt-w3): `Subtype-Ghost` congruence: from the `SubtypeResult` of the contents,
+    -- one for the holders (`ToLLBC-Ghost` transparent; `Value.MemoryWf` of `GH(v'₀, η⃗)` needs
+    -- `MemoryFacts` of the holder itself).
+    intros
+    sorry
+  case ghost => intros; trivial
   case activatedResLoanRight =>
-    intro Γ Α Λ v v' α β p c f hv' hd hpc hcf htype hm w hr hweak
+    intro Γ Α Λ v v' α β p c f ηs hv' hd hpc hcf htype hm w hr hweak
     subst v'
-    have hs' : Subtype D Δ Γ Α Λ v (.activatedResLoan α p c β f v) :=
+    have hs' : Subtype D Δ Γ Α Λ v (.activatedResLoan α p c β f v ηs) :=
       .activatedResLoanRight rfl hd hpc hcf htype
     apply subtype_result hs' hD hweak hm hr (.activatedResLoan rfl hr) (.refl D Λ _)
     intro e u he
@@ -1129,16 +1156,16 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
   case deadMutBorrow =>
-    intro Γ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα hp hc hm w hr hweak
+    intro Γ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα hp hc hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c)
-        (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c) := .deadMutBorrow rfl rfl hα hp hc
+    have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
+        (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ηs) := .deadMutBorrow rfl rfl hα hp hc
     have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
       simpa only [Value.toBC] using hm.root.layout.bcWf
-    obtain ⟨hbc, hw₁⟩ := mutBorrow_ext_compat (β := β) hD hw₀ hp hc
+    obtain ⟨hbc, hw₁⟩ := mutBorrow_chain_compat (β := β) hD hw₀ hp hc
     have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
     have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk hbc
-    have hr' : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c) w := by
+    have hr' : ToLLBC D Δ (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ηs) w := by
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
       exact .deadMutBorrow rfl (hσ.symm.trans hAnn) rfl

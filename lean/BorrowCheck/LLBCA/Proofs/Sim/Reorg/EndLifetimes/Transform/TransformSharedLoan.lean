@@ -106,7 +106,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | activatedResBorrowSkip hv | resLoan hv | resLoanExists hv | cyclicResLoan hv
   | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
   | fnPtr hv | botBot hv | botEnter hv | adt hv | adtView hv | cons hv | symbolicElim hv
-  | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+  | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv | ghost hv =>
       subst hv
       cases hsrc
 
@@ -133,6 +133,8 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       | true =>
           simpa only [Value.toBC] using
             BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hb.of_empty_alpha
+    hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
+      (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.shrLoan_sharedView hD vis ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -170,6 +172,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     cases hpe with
     | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+    | enterGhost hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,

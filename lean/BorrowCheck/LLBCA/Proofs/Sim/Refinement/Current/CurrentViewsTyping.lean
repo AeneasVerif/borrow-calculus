@@ -111,6 +111,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .activatedResBorrow rfl ht hb
+  | ghost hv hi ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .ghost rfl hi
   | activatedResLoanSkip hv hi ih =>
       rw [hv] at hrel
       rw [hrel.invert]

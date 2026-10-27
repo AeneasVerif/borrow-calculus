@@ -27,7 +27,7 @@ private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
-  | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+  | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
 private theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
@@ -482,7 +482,7 @@ private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Valu
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
-      | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+      | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,
@@ -705,6 +705,11 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', .enterActivatedResLoan hv hpe⟩
+  | enterGhost hv hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', .enterGhost hv hpe⟩
   | enterActivatedResBorrow hv hi ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
@@ -895,7 +900,7 @@ private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
-      | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+      | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,

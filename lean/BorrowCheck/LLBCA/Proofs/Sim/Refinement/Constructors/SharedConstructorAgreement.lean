@@ -312,8 +312,8 @@ theorem _root_.BorrowCheck.BC.ExtSubtype.resLoan_cons_dead
   simp only [ExtReservedRoot] at hr
 
 private def Value.consTransparentChild : Value → Option Value
-  | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
-  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
+  | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ | .ghost v _ => some v
+  | .activatedResLoan _ _ _ _ _ v _ | .activatedResBorrow _ _ _ _ v => some v
   | .bot v _ => v
   | _ => none
 
@@ -331,7 +331,7 @@ private theorem SharedSubtypeVT.cons_transparent
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
-  | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
+  | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs | ghost hv hs =>
       subst hv
       simp only [Value.consTransparentChild, Option.some.injEq] at hc
       subst child
@@ -377,7 +377,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.conditional_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -399,7 +399,7 @@ private theorem SharedSubtypeVT.conditional_cons
   | cons hv | resLoan hv | resLoanExists hv | resBorrow hv | resBorrowExists hv
   | cyclicResLoan hv | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
 
 /-- Two supported constructor views of the same actual value have the same
     index. At a cyclic loan, both observations have the actual retained image
@@ -436,7 +436,12 @@ theorem SharedSubtypeVT.cons_index_eq
       | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan
       | cyclicResLoanExists | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
       | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-      | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+      | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
+  | ghost hv hs =>
+      subst v
+      exact hs.cons_index_eq hΩ
+        (hr.append (.ghost rfl rfl (.base rfl rfl))) hlive hlive'
+        (h'.cons_transparent hlive' (hΩ.allLive_of_envRead hr) rfl)
   | activatedResLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ

@@ -85,6 +85,9 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
       exact ⟨hv.1, hchild', replace_compatible hv.2.2 hcomp⟩
+  | ghost he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      exact ih hv hn (hr.after_child rfl) hc
   | fieldTuple he hg hP hout hw ih =>
       subst he; subst hP; subst hout
       simp only [Value.WeakWellFormed] at hv ⊢
@@ -363,6 +366,16 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb, ht⟩
+  | ghost hv hv' hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv hv'
+      cases hr with
+      | ghost he hp hi =>
+          cases he
+          obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw hi
+          exact ⟨.loan :: R, β₀, σ₀, β, σ, .ghost rfl rfl hb, ht⟩
+      | base hp he => cases he
+      | _ => simp only [reduceCtorEq] at *
   | botSkip hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv

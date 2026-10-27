@@ -257,7 +257,7 @@ theorem Env.freshMutable_weak
     (new := .resLoan true ℓ α (some α) p v true α α p [])
   have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hp hp hres
   let rb : Value := .resBorrow true ℓ α α p [] α β p p
-  let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p [])
+  let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p []) v.hiddenOf.toList
   let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p p v)
   obtain ⟨Ωarl, harl⟩ := hr.write_exists (new := arl)
   have hl : EnvRead (Env.consAnon rb Ωres) (shiftPath π)

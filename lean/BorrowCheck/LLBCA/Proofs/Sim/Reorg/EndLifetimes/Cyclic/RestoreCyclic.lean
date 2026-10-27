@@ -79,6 +79,64 @@ theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
       · exact .inl hdead.2
       · exact .inr ⟨x, hx, hle⟩
 
+/-- The cover of a cyclic mutable pair retargets the borrow's retained value from the
+    stored set `Α_c` to the loan's anchor index, avoiding the hidden lifetimes of the
+    value (`hidden(v_c)`, retained lists included). -/
+theorem Env.ReorgInvariant.cyclicMutBorrow_retargetHidden {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α_l β : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs)) :
+    AlphaRetargetHidden (Γ.killSet Alpha) v_c.hiddenOf.toFinset Α_c
+      (Ω.alphaAt (Γ.killSet Alpha) π_l) := by
+  intro γ hγ
+  rcases hinv.hiddenInv.cyclicCover.1 hborrow hloan γ hγ with hdead | hmem | ⟨x, hx, hle, hlive⟩
+  · exact Or.inl hdead
+  · exact Or.inr (Or.inl hmem)
+  · refine Or.inr (Or.inr ⟨some x, hx, ?_, hle⟩)
+    intro a ha haS
+    cases ha
+    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp haS) with hadt | hret
+    · exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
+        (hinv.hiddenInv.hiddenSub
+          ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenAdt_subset
+            hadt))
+    · -- TODO(exadt-w3): a BC-live cover witness `x ∈ Ω.alphaAt π_l` of the cyclic set is not
+      -- retained in the borrow's payload: `x ∉ retained(v_c)` (no invariant constrains the
+      -- retained lists; needed because a chain step of `has_type` may bind `x ∈ hidden(v_c)`).
+      exact (sorry : x ∉ v_c.retained) hret
+
+/-- The reserved counterpart of `cyclicMutBorrow_retargetHidden`: the loan's retained
+    current is retargeted from `Α_c` to the borrow's replay index. -/
+theorem Env.ReorgInvariant.cyclicResLoan_retargetHidden {Δ : TyVarCtx}
+    {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {current : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b)) :
+    AlphaRetargetHidden (Γ.killSet Alpha) current.hiddenOf.toFinset Α_c
+      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) := by
+  intro γ hγ
+  rcases hinv.hiddenInv.cyclicCover.2 hloan hborrow γ hγ with hdead | hmem | ⟨x, hx, hle, hlive⟩
+  · exact Or.inl hdead
+  · exact Or.inr (Or.inl hmem)
+  · refine Or.inr (Or.inr ⟨some x, hx, ?_, hle⟩)
+    intro a ha haS
+    cases ha
+    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp haS) with hadt | hret
+    · exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
+        (hinv.hiddenInv.hiddenSub
+          ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenAdt_subset hadt))
+    · -- TODO(exadt-w3): a BC-live cover witness `x` of the cyclic set in the borrow's replay
+      -- index is not retained in the loan's current: `x ∉ retained(current)` (no invariant
+      -- constrains the retained lists; needed because a chain step of `has_type` may bind
+      -- `x ∈ hidden(current)`).
+      exact (sorry : x ∉ current.retained) hret
+
 /-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.
 
     The dichotomy is stated with the loan's path first
@@ -152,9 +210,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     hwfBorrow.2.2.2.1.change_alpha_core
-      ((hinv.hiddenInv.cyclicCover.1 hborrow hloan).retargetHidden
-        ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenOf_subset.trans
-          hinv.hiddenInv.hiddenSub))
+      (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
   have hvalueValid :=
     (hinv.allValid.read hborrow).2.2.2.2.2.2
   have hroot :=
@@ -255,9 +311,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-    ((hinv.hiddenInv.cyclicCover.2 hloan hborrow).retargetHidden
-      ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset.trans
-        hinv.hiddenInv.hiddenSub))
+    (hinv.cyclicResLoan_retargetHidden hloan hborrow)
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
@@ -327,9 +381,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
   obtain ⟨_, hwBorrow⟩ := hinv.wellFormed.wellFormed_read hborrow
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     hwBorrow.2.2.2.1.change_alpha_core
-      ((hinv.hiddenInv.cyclicCover.1 hborrow hloan).retargetHidden
-        ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenOf_subset.trans
-          hinv.hiddenInv.hiddenSub))
+      (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) := ⟨(by
       -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
@@ -395,9 +447,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hwCurrent := hwLoan.2.2.2.1.change_alpha_core
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
-    ((hinv.hiddenInv.cyclicCover.2 hloan hborrow).retargetHidden
-      ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset.trans
-        hinv.hiddenInv.hiddenSub))
+    (hinv.cyclicResLoan_retargetHidden hloan hborrow)
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha))
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=

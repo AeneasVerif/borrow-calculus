@@ -166,7 +166,7 @@ include hW₁ hW₂ in
 theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
     (hWadt : ∀ T n cons αs? τs vs ηs, W = .adt T n cons αs? τs vs ηs →
       ηs = [] ∧ cons = true ∧ ∃ T_d, D.HasTypeDecl T T_d)
-    (hWhid : ∀ x ∈ W.hiddenOf, ∃ c ∈ vals, x ∈ c.hiddenOf)
+    (hWhid : ∀ x ∈ W.hiddenAdt, ∃ c ∈ vals, x ∈ c.hiddenAdt)
     (h : HiddenWf D Γ (Env.consAnonList vals.reverse E)) :
     HiddenWf D Γ (Env.consAnon W E) := by
   obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
@@ -204,8 +204,8 @@ theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
   case refine_4 =>
     intro x hx
     have hread0 : ∀ {k : Nat} {w : Value}, EnvRead (Env.consAnonList vals.reverse E) ⟨k, []⟩ w →
-        x ∈ w.hiddenOf → x ∈ Γ.hidden := fun hk hxw => hsub (hk.hiddenOf_subset hxw)
-    rcases mem_foldl_union_cases (fun bv : Binder × Value => bv.2.hiddenOf) _ ∅ hx with
+        x ∈ w.hiddenAdt → x ∈ Γ.hidden := fun hk hxw => hsub (hk.hiddenAdt_subset hxw)
+    rcases mem_foldl_union_cases (fun bv : Binder × Value => bv.2.hiddenAdt) _ ∅ hx with
       hx | ⟨⟨b, w⟩, hm, hxw⟩
     case inl => exact absurd hx (Finset.notMem_empty _)
     case inr =>

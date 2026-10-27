@@ -42,6 +42,9 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enterActivatedResLoan hs h ih =>
       subst_vars
       exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) rfl
+  | enterGhost hs h ih =>
+      subst_vars
+      exact ih (hr.append (.ghost rfl rfl (.base rfl rfl))) rfl
   | enterActivatedResBorrow hs h ih =>
       subst_vars
       exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) rfl

@@ -168,6 +168,12 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         hal.2.2.1 halσ (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hmd hacc hi
       exact ⟨va, π', .enterActivatedResLoan rfl he, ht, hl⟩
+  | ghost hv hi ih =>
+      subst hv
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf _ hσ₀ (pre ++ [PathElem.loan]) _
+        hal halσ (hread.append (.ghost rfl rfl (.base rfl rfl)))
+        (hzr.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hmd hacc hi
+      exact ⟨va, π', .enterGhost rfl he, ht, hl⟩
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       obtain ⟨va, π', he, ht, hl⟩ := ih hwf _ hσ₀ (pre ++ [PathElem.loan]) _

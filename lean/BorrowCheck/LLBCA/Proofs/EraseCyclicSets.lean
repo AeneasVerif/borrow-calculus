@@ -46,6 +46,8 @@ theorem Read.eraseCyclicSets {v r : Value} {P : PathElems} (h : Read v P r) :
       subst hv; exact .resLoan rfl hp ih
   | activatedResLoan hv hp _ ih =>
       subst hv; exact .activatedResLoan rfl hp ih
+  | ghost hv hp _ ih =>
+      subst hv; exact .ghost rfl hp ih
   | cyclicResLoan hv hp _ ih =>
       subst hv; exact .cyclicResLoan rfl hp ih
   | fieldTuple hv hl hp _ ih =>
@@ -109,6 +111,10 @@ theorem Write.eraseCyclicSets {v n o : Value} {P : PathElems} (h : Write v P n o
       subst hv ho
       exact .activatedResLoan rfl hp
         rfl ih
+  | ghost hv hp ho _ ih =>
+      subst hv ho
+      exact .ghost rfl hp
+        rfl ih
   | cyclicResLoan hv hp ho _ ih =>
       subst hv ho
       exact .cyclicResLoan rfl hp
@@ -139,7 +145,7 @@ theorem Value.eraseCyclicSets_expand :
     ∀ v : Value, (v.expandFn s b).eraseCyclicSets =
       v.eraseCyclicSets.expandFn s b
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
-  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
+  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ ηr₁ | .deadShrBorrow _ _ _
   | .bot none _ | .fnPtr .. => by simp only [Value.expandFn, Value.eraseCyclicSets]
   | .var _ v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
@@ -159,7 +165,9 @@ theorem Value.eraseCyclicSets_expand :
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
-  | .activatedResLoan _ _ _ _ _ v => by
+  | .activatedResLoan _ _ _ _ _ v ηs => by
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+  | .ghost v ηs => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .cyclicResLoan _ _ _ _ _ _ _ v => by
       simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
@@ -201,8 +209,9 @@ theorem Value.AllValidLifetimes.eraseCyclicSets {Γ : BC.LftCtx} :
   | .resBorrow .., h => h
   | .cyclicResBorrow .., h =>
       ⟨h.1, h.2.1, fun _ hγ => by simp at hγ, h.2.2.2⟩
-  | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h =>
+  | .activatedResLoan _ _ _ _ _ c _, h | .activatedResBorrow _ _ _ _ c, h =>
       ⟨h.1, h.2.1, Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.1, h.2.2.2⟩
+  | .ghost c _, h => Value.AllValidLifetimes.eraseCyclicSets (v := c) h
   | .cyclicResLoan _ _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, fun _ hγ => by simp at hγ,
         Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.2.1, h.2.2.2.2⟩
@@ -211,7 +220,7 @@ theorem Value.AllValidLifetimes.eraseCyclicSets {Γ : BC.LftCtx} :
   | .mutLoan _ _ _ _ _ _, h => h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseCyclicSets (v := c) h.2.2.2.2⟩
-  | .deadMutBorrow _ _ _ _ _, h => h
+  | .deadMutBorrow _ _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => ⟨h.1, fun _ hγ => by simp at hγ, h.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, h =>
       ⟨h.1, fun _ hγ => by simp at hγ, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
@@ -279,7 +288,9 @@ theorem Value.toBC_eraseCyclicSets (v : Value) :
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
   | .ifThenElse _ _ c _ _ =>
       simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
-  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _
+  | .ghost c _ =>
+      simp only [Value.eraseCyclicSets, Value.toBC, Value.toBC_eraseCyclicSets c]
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ _
   | .cyclicMutLoan true .. | .cyclicMutLoan false ..
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .shrBorrow .. | .deadShrBorrow _ _ _
   | .resBorrow .. | .activatedResBorrow ..
@@ -306,7 +317,7 @@ mutual
 theorem Value.WeakWellFormed.eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∀ {v : Value}, v.WeakWellFormed D Δ →
       v.eraseCyclicSets.WeakWellFormed D Δ
-  | .lit .., h | .mutLoan .., h | .deadMutBorrow _ _ _ _ _, h
+  | .lit .., h | .mutLoan .., h | .deadMutBorrow _ _ _ _ _ ηr₃, h
   | .cyclicMutLoan .., h | .shrBorrow .., h | .deadShrBorrow _ _ _, h
   | .resBorrow .., h | .cyclicResBorrow .., h | .bot none _, h | .fnPtr .., h => h
   | .var _ w, h =>
@@ -325,10 +336,11 @@ theorem Value.WeakWellFormed.eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} :
       ⟨h.1, Value.WeakWellFormed.eraseCyclicSets (v := c) h.2.1, h.2.2.eraseCyclicSets⟩
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h =>
       ⟨Value.WeakWellFormed.eraseCyclicSets (v := c) h.1, h.2.1.eraseCyclicSets, h.2.2⟩
-  | .activatedResLoan _ _ _ _ _ c, h =>
+  | .activatedResLoan _ _ _ _ _ c _, h =>
       ⟨h.1, Value.WeakWellFormed.eraseCyclicSets (v := c) h.2.1, h.2.2.eraseCyclicSets⟩
   | .cyclicResLoan _ _ _ _ _ _ _ c, h =>
       ⟨Value.WeakWellFormed.eraseCyclicSets (v := c) h.1, h.2⟩
+  | .ghost w _, h => Value.WeakWellFormed.eraseCyclicSets (v := w) h
   | .box w, h => Value.WeakWellFormed.eraseCyclicSets (v := w) h
   | .bot (some w) _, h =>
       ⟨h.1.eraseCyclicSets, Value.WeakWellFormed.eraseCyclicSets (v := w) h.2.1, h.2.2⟩
@@ -377,7 +389,7 @@ theorem Value.childAt_eraseCyclicSets (v : Value) (e : PathElem) :
   | .lit .. | .var .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
   | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan .. | .shrBorrow .. | .resBorrow ..
   | .activatedResBorrow .. | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan ..
-  | .cyclicResLoan .. | .box .. | .ifThenElse .. | .deadMutBorrow _ _ _ _ _
+  | .cyclicResLoan .. | .box .. | .ifThenElse .. | .ghost .. | .deadMutBorrow _ _ _ _ _ _
   | .deadShrBorrow _ _ _
   | .bot none _ | .bot (some _) _ | .fnPtr .. =>
       cases e with
@@ -413,7 +425,7 @@ theorem Value.eq_cyclicMutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ 
   | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h
   | .bot none _, h | .bot (some _) _, h | .fnPtr .., h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h
@@ -432,7 +444,7 @@ theorem Value.eq_cyclicMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
   | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h
   | .bot none _, h | .bot (some _) _, h | .fnPtr .., h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h
@@ -452,7 +464,7 @@ theorem Value.eq_cyclicResBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId}
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h
   | .bot none _, h | .bot (some _) _, h | .fnPtr .., h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h
@@ -471,7 +483,7 @@ theorem Value.eq_cyclicResLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ 
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h
   | .bot none _, h | .bot (some _) _, h | .fnPtr .., h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h

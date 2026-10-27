@@ -191,10 +191,10 @@ private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf 
 
 private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
-    {p c f : BC.Value} {v : Value}
+    {p c f : BC.Value} {v : Value} {ηs : List Lifetime}
     (hD : D.WellFormed)
-    (hw : (Value.activatedResLoan α p c β f v).WellFormed D Δ Γ Α ad) :
-    BC.Compat D v.toBC (Value.activatedResLoan α p c β f v).toBC := by
+    (hw : (Value.activatedResLoan α p c β f v ηs).WellFormed D Δ Γ Α ad) :
+    BC.Compat D v.toBC (Value.activatedResLoan α p c β f v ηs).toBC := by
   have hr := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
   apply BC.Compat.ofShapeRec hw.2.2.1.toBC hw.toBC (hw.2.2.1.weak hD).toBC_closed
     (hw.weak hD).toBC_closed
@@ -218,13 +218,13 @@ private theorem activatedBorrow_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {m : BC.ExtSubtypeMode} {source : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ m source τ) :
-    ∀ {α β : Option Lifetime} {p c f : BC.Value} {v : Value}
+    ∀ {α β : Option Lifetime} {p c f : BC.Value} {v : Value} {ηs : List Lifetime}
       {Γwf : LftCtx} {Α : BC.LftSet} {ad : Bool},
-      source = .activatedResLoan α p c β f v →
+      source = .activatedResLoan α p c β f v ηs →
       source.WellFormed D Δ Γwf Α ad → SharedSubtypeVT D Δ Γ m v τ := by
   induction h with
   | activatedResLoan hv ht hd hp hc hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       subst hv
       cases he
       have ho := SharedSubtypeVT.wellFormedWF hD hw (.activatedResLoan rfl ht hd hp hc hi)
@@ -232,27 +232,31 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
       obtain ⟨hpc, hpf, -⟩ := BC.Value.WellFormed.resLoan_iff.mp ho
       exact .resLoanDeadRight rfl hd hpc (hpc.symm.trans hpf) hi
   | activatedResLoanSkip hv hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       subst hv
       cases he
       exact hi
+  | ghost hv hi ih =>
+      intro α β p c f v ηs Γwf Α ad he hw
+      subst hv
+      cases he
   | resLoanDeadRight ht hd hpc hcf hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       exact .resLoanDeadRight ht hd hpc hcf (ih he hw)
   | resBorrowRight ht hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       exact .resBorrowRight ht (ih he hw)
   | mutLoanRight ht hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       exact .mutLoanRight ht (ih he hw)
   | shrLoanRight ht hi ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       exact .shrLoanRight ht (ih he hw)
   | mutLoanRightExists ht hm hi hs ih =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       exact .mutLoanRightExists ht hm (ih he hw) hs
   | bot ht hc =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       rw [he] at hc hw
       exact .bot ht ((activatedLoan_payload_compat hD hw).trans hc)
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
@@ -266,7 +270,7 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | activatedResBorrow hv | activatedResBorrowSkip hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
   | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
-      intro α β p c f v Γwf Α ad he hw
+      intro α β p c f v ηs Γwf Α ad he hw
       rw [hv] at he
       cases he
 
@@ -315,7 +319,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | mutBorrowExists hv | cyclicMutBorrowExists hv | deadMutBorrowExists hv | mutLoanExists hv
   | virtualMutLoanExists hv | fakeMutLoanExists hv | resBorrowExists hv
   | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv
-  | activatedResLoan hv | activatedResLoanSkip hv | box hv | adt hv | cons hv
+  | activatedResLoan hv | activatedResLoanSkip hv | ghost hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
   | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
       intro α β p f v Γwf Α ad he hw
@@ -368,8 +372,7 @@ private inductive VTC :
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m.strict τ_c_0 τ'_c) →
+      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
       VTC D Δ Γ m (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) τ
   | cyclicMutBorrowExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {τ : BC.Value} {ρ : Option Lifetime}
@@ -379,30 +382,29 @@ private inductive VTC :
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m
-          (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c)) →
+      Pin D Δ (.ext Γ) ∅ m
+        (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
       VTC D Δ Γ m (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) τ
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {τ : BC.Value}
-      {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value},
+      {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value}
+      {ηs : List Lifetime},
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ'_p τ_p_0 →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m.strict τ_c_0 τ'_c) →
-      VTC D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) τ
+      Pin D Δ (.ext Γ) ∅ m.strict τ_c_0 τ'_c →
+      VTC D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ
   | deadMutBorrowExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {τ : BC.Value} {ρ : Option Lifetime}
-      {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value},
+      {α : Option Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value}
+      {ηs : List Lifetime},
       τ = .mutBorrow β τ'_p τ'_c →
       m = .sharedExists ρ →
       LftGe Γ α β →
       BC.Compat D τ_p_0 τ'_p →
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m
-          (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c)) →
-      VTC D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) τ
+      Pin D Δ (.ext Γ) ∅ m
+        (.mutBorrow α τ_p_0 τ_c_0) (.mutBorrow β τ'_p τ'_c) →
+      VTC D Δ Γ m (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) τ
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {τ : BC.Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -587,16 +589,20 @@ private inductive VTC :
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {v_l : Value} {τ τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
       {α : Option Lifetime} {α' : Option Lifetime}
-      {β : Option Lifetime} {β' : Option Lifetime},
+      {β : Option Lifetime} {β' : Option Lifetime} {ηs : List Lifetime},
       τ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftDead Γ α' →
       BC.Compat D τ_p τ'_p →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m.strict τ_c τ'_c →
       SharedSubtypeVT D Δ Γ m v_l (.mutLoan β' τ'_f) →
-      VTC D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l) τ
+      VTC D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) τ
   | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {m : BC.ExtSubtypeMode} {v_l : Value} {τ τ_p τ_c τ_f : BC.Value} {α β : Option Lifetime},
-      SharedSubtypeVT D Δ Γ m v_l τ → VTC D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l) τ
+      {m : BC.ExtSubtypeMode} {v_l : Value} {τ τ_p τ_c τ_f : BC.Value} {α β : Option Lifetime}
+      {ηs : List Lifetime},
+      SharedSubtypeVT D Δ Γ m v_l τ → VTC D Δ Γ m (.activatedResLoan α τ_p τ_c β τ_f v_l ηs) τ
+  | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {m : BC.ExtSubtypeMode} {v₀ : Value} {τ : BC.Value} {ηs : List Lifetime},
+      SharedSubtypeVT D Δ Γ m v₀ τ → VTC D Δ Γ m (.ghost v₀ ηs) τ
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {m : BC.ExtSubtypeMode} {τ : BC.Value}
       {v_inner : Value} {τ' : BC.Value},
@@ -696,14 +702,24 @@ private inductive VTC :
       {v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
       target = .ifThenElse s τ'₀ τ'₁ →
       SharedSubtypeVT D Δ Γ m v τ'₀ →
-      (∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m τ_i_0 τ'₁) →
+      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₁ →
       VTC D Δ Γ m (.ifThenElse s true v τ_i_0 τ) target
   | ifThenElseFalse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
       {v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
       target = .ifThenElse s τ'₀ τ'₁ →
-      (∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ m τ_i_0 τ'₀) →
+      Pin D Δ (.ext Γ) ∅ m τ_i_0 τ'₀ →
       SharedSubtypeVT D Δ Γ m v τ'₁ →
       VTC D Δ Γ m (.ifThenElse s false v τ_i_0 τ) target
+
+/-- Lowering the dead lifetime of a mutable borrow type, as a step in `ext(Γ)` of a shared
+    mode `shared-exists(ρ^?)`. -/
+private theorem deadLower_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ρ α β : Option Lifetime} {τ_p τ_c : BC.Value} (hdead : BC.LftDead Γ.toLftCtx α) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists ρ)
+      (.mutBorrow β τ_p τ_c) (.mutBorrow α τ_p τ_c) :=
+  .mutBorrowExists rfl rfl rfl (.deadLe hdead)
+    ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+    (BC.Compat.refl rfl) (BC.ExtSubtype.refl_ext _)
 
 private theorem VTC.toVT {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} (h : VTC D Δ Γ m v τ) :
@@ -741,6 +757,7 @@ private theorem VTC.toVT {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicResLoanExists h0 h1 h2 h3 => exact .cyclicResLoanExists rfl h0 h1 h2 h3
   | activatedResLoan h0 h1 h2 h3 h4 => exact .activatedResLoan rfl h0 h1 h2 h3 h4
   | activatedResLoanSkip h0 => exact .activatedResLoanSkip rfl h0
+  | ghost h0 => exact .ghost rfl h0
   | box h0 h1 => exact .box rfl h0 h1
   | tuple h0 h1 h2 => exact .tuple rfl h0 h1 h2
   | fnPtr h0 h1 => exact .fnPtr rfl h0 h1
@@ -868,6 +885,9 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | activatedResLoanSkip hv h0 _ =>
       subst hv
       exact hcore hΓ' hm (.activatedResLoanSkip h0)
+  | ghost hv h0 _ =>
+      subst hv
+      exact hcore hΓ' hm (.ghost h0)
   | box hv h0 h1 _ =>
       subst hv
       exact hcore hΓ' hm (.box h0 h1)
@@ -961,7 +981,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
         BC.Ctx.Le Γ Γ' ∧ BC.Ctx.Le Γwf Γ' → m.IsShared →
         VTC D Δ Γ' m v τ → SharedSubtypeVT D Δ Γ' m v' τ)
-      (motive_2 := fun _ _ _ _ _ _ => True)
+      (motive_2 := fun _ _ _ _ _ _ _ => True)
     case refl =>
       intro _ Α Λ v v' hv hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v'
@@ -1031,7 +1051,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (lift hsubInner _ hretC hwf.2.2.2.1 (ih rfl _ hretC hwf.2.2.2.1) hP
               (hm.cross_isShared _ _) hinner) hs
     case deadMutBorrow =>
-      intro _ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα
+      intro _ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα
         hpromise hcurrent hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
@@ -1043,13 +1063,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (BC.LftLe.deadLe (BC.LftDead.leDead (hP.2.lftDead hwf.2.1) hge))
             hpromise' hcurrent'
       | deadMutBorrowExists hτ hmρ hge hcompat hview =>
-          -- TODO(exadt-w3): SharedSubtype-DeadMutableBorrow-Exists after
-          -- Subtype-DeadMutableBorrow: the pinned premise
-          -- `⟨Γ, X, ∅⟩, ∅, m ⊢^∃ &α^? mut (τ_(p,0) | τ_(c,0)) ≤ &β'^? mut (τ'_p | τ'_c)` mentions
-          -- the value's lifetime `α^?`, which the step lowers to `β^?`; the composition
-          -- `&β^? mut … ≤ &α^? mut …` (both dead) in the pinned context needs the
-          -- non-forbiddenness of `α^?`, `β^?` there (pinned weakening).
-          sorry
+          /- The pinned chain starts at the value's lifetime `α^?`, which the step lowers
+             to `β^?`: prepend the step `&β^? mut … ≤ &α^? mut …` in `ext(Γ)` (`α^?` dead). -/
+          have hαd : BC.LftDead Γ'.toLftCtx α := hP.2.lftDead hwf.2.1
+          subst hmρ
+          exact .deadMutBorrowExists rfl hτ rfl
+            (BC.LftLe.deadLe (BC.LftDead.leDead hαd hge)) hcompat
+            (Pin.cons (deadLower_step hαd) hview)
     case cyclicMutBorrow =>
       intro _ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hv hv'
         hα hpromise hcurrent hΓx Αw hret hwf Γ' m τ hP hm hc
@@ -1061,10 +1081,12 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (BC.LftLe.deadLe (BC.LftDead.leDead (hP.2.lftDead hwf.2.1) hαB))
             hpromiseS hsharedC
       | cyclicMutBorrowExists hτ hmρ hαB hcompat hview =>
-          -- TODO(exadt-w3): SharedSubtype-CyclicMutableBorrow-Exists after
-          -- Subtype-CyclicMutableBorrow: as for the dead mutable borrow, the pinned premise
-          -- mentions the value's lifetime `α^?`, lowered to `β^?` by the step.
-          sorry
+          -- as for the dead mutable borrow
+          have hαd : BC.LftDead Γ'.toLftCtx α := hP.2.lftDead hwf.2.1
+          subst hmρ
+          exact .cyclicMutBorrowExists rfl hτ rfl
+            (BC.LftLe.deadLe (BC.LftDead.leDead hαd hαB)) hcompat
+            (Pin.cons (deadLower_step hαd) hview)
     case shrBorrow =>
       intro _ Α Λ v v' ℓ α₀ τ₀ α β τ_b τ'_b hv hv' hα hstored
         hΓx Αw hret hwf Γ' m τ hP hm hc
@@ -1451,7 +1473,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | cyclicResBorrowExists hτ hmρ hb₀ hmem hc' hview =>
           exact .cyclicResBorrowExists rfl hτ hmρ hb₀ (hmem' hmem) hc' hview
     case activatedResLoanRight =>
-      intro _ Α Λ v v' α β p c f hv hd hpc hcf ht hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro _ Α Λ v v' α β p c f ηs hv hd hpc hcf ht hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v'
       exact .activatedResLoanSkip rfl hc.toVT
     case activatedResBorrowRight =>
@@ -1459,7 +1481,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       subst v'
       exact .activatedResBorrowSkip rfl hc.toVT
     case activatedResLoan =>
-      intro _ Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs hd hi ht ih
+      intro _ Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hpayload := hc.toVT.activatedLoan_payload_aux hD rfl hwf
@@ -1473,15 +1495,21 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       exact .activatedResBorrowSkip rfl
         (lift hi Αw hret hwf.2.1 (ih rfl Αw hret hwf.2.1) hP hm hpayload)
     case activatedResLoanLeft =>
-      intro _ Α Λ v v' l α β p c f hv hf hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
-      subst hΓx; subst v
-      exact lift hi Αw hret hwf.2.2.1 (ih rfl Αw hret hwf.2.2.1) hP hm
-        (hc.toVT.activatedLoan_payload_aux hD rfl hwf)
+      intro _ Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      subst hΓx; subst v; subst v'
+      exact .ghost rfl (lift hi Αw hret hwf.2.2.1 (ih rfl Αw hret hwf.2.2.1) hP hm
+        (hc.toVT.activatedLoan_payload_aux hD rfl hwf))
     case activatedResBorrowLeft =>
       intro _ Α Λ v v' b α β p f hv hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v
       exact lift hi Αw hret hwf.2.1 (ih rfl Αw hret hwf.2.1) hP hm
         (hc.toVT.activatedBorrow_payload_aux hD rfl hwf)
+    case ghost =>
+      intro _ Α Λ v v' v₀ v'₀ ηs hv hv' hs ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      subst hΓx; subst v; subst v'
+      cases hc with
+      | ghost h0 => exact .ghost rfl (lift hs Αw hret hwf (ih rfl Αw hret hwf) hP hm h0)
+    case ghost => intros; trivial
     case resLoan => intros; trivial
     case resBorrow => intros; trivial
     case cyclicResLoan => intros; trivial

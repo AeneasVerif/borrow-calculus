@@ -53,7 +53,7 @@ theorem CyclicRepr.SpineVis.refl (v : Value) : CyclicRepr.SpineVis v v := by
       | false => simp only [CyclicRepr.SpineVis]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr => simp only [CyclicRepr.SpineVis]
+  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr | ghost => simp only [CyclicRepr.SpineVis]
 termination_by sizeOf v
 decreasing_by
   all_goals simp_wf
@@ -222,7 +222,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : Lft
   case h_8 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact .some ⟨rfl, hc⟩
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_11
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_25 | h_11
   | h_12 | h_13 | h_14 | h_15 | h_16 => exact .none
   case h_17 | h_21 =>
       obtain ⟨he, -, hc⟩ := h
@@ -230,7 +230,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : Lft
       exact .some ⟨rfl, hc⟩
   case h_18 | h_19 | h_20 | h_22 => exact .none
   case h_23 | h_24 => exact .none
-  case h_25 => cases h
+  case h_26 => cases h
 
 theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
@@ -258,13 +258,13 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCt
   split at h
   case h_5 => obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h; rfl
   case h_16 => obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h; rfl
-  case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11
+  case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 | h_25 | h_11
   | h_12 | h_13 | h_14 | h_15 => rfl
   case h_17 | h_21 => cases h.1; rfl
   case h_18 | h_19 | h_20 | h_22 => rfl
   case h_23 => rfl
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_26 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx} {Ω Ω' : Env}
@@ -323,6 +323,11 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, f', rfl, hf, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
+  | enterGhost hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterGhost rfl he, ho⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
       obtain ⟨c, p', rfl, hp, hc⟩ := hrel.invert
@@ -447,6 +452,11 @@ theorem Env.CyclicRepr.placeEval_back
       obtain ⟨c, f', rfl, hf, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterActivatedResLoan rfl he⟩
+  | enterGhost hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterGhost rfl he⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
       obtain ⟨c, p', rfl, hp, hc⟩ := hrel.invert_back

@@ -7,8 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicO
 namespace BorrowCheck.LLBCA
 
 private def Value.placeTransparentChild : Value → Option Value
-  | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
-  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
+  | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ | .ghost v _ => some v
+  | .activatedResLoan _ _ _ _ _ v _ | .activatedResBorrow _ _ _ _ v => some v
   | .bot v _ => v
   | _ => none
 
@@ -84,7 +84,7 @@ private theorem SharedSubtypeVT.adt_transparent
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
-  | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
+  | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs | ghost hv hs =>
       subst hv
       simp only [Value.placeTransparentChild, Option.some.injEq] at hc
       subst child
@@ -131,7 +131,7 @@ private theorem SharedSubtypeVT.cml_adt_future
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight | ghost => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -159,7 +159,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | cyclicResLoan | cyclicResLoanExists | cyclicResBorrow | cyclicResBorrowExists
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | bot | mutLoanRight | mutLoanRightExists | shrLoanRight
-  | resLoanDeadRight | resBorrowRight | fnPtr => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight | fnPtr | ghost => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω : Env}
@@ -193,7 +193,8 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
       | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists
       | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
-      | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
+      | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
+          simp_all only [reduceCtorEq]
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
       subst hv
@@ -208,6 +209,16 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hc := (hroot.append (Read.activatedResLoan rfl rfl (.base rfl rfl))).det hw
       subst hc
       exact ⟨tables, _, ht, hroot, .activatedResLoanSkip rfl hobs⟩
+  | enterGhost hv hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
+      subst hv
+      have hs' := hs.adt_transparent hlive (hΩ.allLive_of_envRead hr) rfl
+      obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
+        (hr.append (Read.ghost rfl rfl (.base rfl rfl))) hT hex hs'
+      obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_ghost tables
+      have hc := (hroot.append (Read.ghost rfl rfl (.base rfl rfl))).det hw
+      subst hc
+      exact ⟨tables, _, ht, hroot, .ghost rfl hobs⟩
   | enterActivatedResBorrow hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hT hex hs
       subst hv

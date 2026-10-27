@@ -85,7 +85,7 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
       exact .cyclicResBorrow rfl
-  | activatedResBorrow hv h ih | activatedResLoan hv h ih =>
+  | activatedResBorrow hv h ih | activatedResLoan hv h ih | ghost hv h ih =>
       subst hv
       exact ih (ToLLBC.cases_iff.mp he)
   | deadMutBorrow hv =>

@@ -516,6 +516,190 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
 @[simp] theorem Env.consAnonList_cons (v : Value) (vs : List Value) (env : Env) :
     Env.consAnonList (v :: vs) env = Env.consAnon v (Env.consAnonList vs env) := rfl
 
+/-! ### `unghost(v)` -/
+
+/-- `unghost(v)` is `v` itself, a literal, or a function pointer. -/
+theorem Value.unghost_cases (v : Value) :
+    v.unghost = v ∨ (∃ q l, v.unghost = .lit q l) ∨
+      ∃ f τs τ_fn τ_fn_0, v.unghost = .fnPtr f τs τ_fn τ_fn_0 := by
+  cases v with
+  | ghost w ηs =>
+      simp only [Value.unghost]
+      split
+      case h_1 q l _ => exact .inr (.inl ⟨q, l, rfl⟩)
+      case h_2 f τs τ_fn τ_fn_0 _ => exact .inr (.inr ⟨f, τs, τ_fn, τ_fn_0, rfl⟩)
+      case h_3 => exact .inl rfl
+  | lit q l => exact .inl rfl
+  | var a w => exact .inl rfl
+  | tuple vs => exact .inl rfl
+  | mutLoan => exact .inl rfl
+  | mutBorrow => exact .inl rfl
+  | deadMutBorrow => exact .inl rfl
+  | cyclicMutLoan => exact .inl rfl
+  | cyclicMutBorrow => exact .inl rfl
+  | virtualMutLoan => exact .inl rfl
+  | fakeMutLoan => exact .inl rfl
+  | shrLoan => exact .inl rfl
+  | shrBorrow => exact .inl rfl
+  | deadShrBorrow => exact .inl rfl
+  | resBorrow => exact .inl rfl
+  | activatedResBorrow => exact .inl rfl
+  | cyclicResBorrow => exact .inl rfl
+  | resLoan => exact .inl rfl
+  | activatedResLoan => exact .inl rfl
+  | cyclicResLoan => exact .inl rfl
+  | box w => exact .inl rfl
+  | adt => exact .inl rfl
+  | bot => exact .inl rfl
+  | fnPtr => exact .inl rfl
+  | ifThenElse => exact .inl rfl
+
+/-- A value which is not a ghost holder is its own `unghost`. -/
+theorem Value.unghost_of_not_ghost {v : Value} (h : ∀ w ηs, v ≠ .ghost w ηs) :
+    v.unghost = v := by
+  cases v with
+  | ghost w ηs => exact absurd rfl (h w ηs)
+  | lit => rfl
+  | var => rfl
+  | tuple => rfl
+  | mutLoan => rfl
+  | mutBorrow => rfl
+  | deadMutBorrow => rfl
+  | cyclicMutLoan => rfl
+  | cyclicMutBorrow => rfl
+  | virtualMutLoan => rfl
+  | fakeMutLoan => rfl
+  | shrLoan => rfl
+  | shrBorrow => rfl
+  | deadShrBorrow => rfl
+  | resBorrow => rfl
+  | activatedResBorrow => rfl
+  | cyclicResBorrow => rfl
+  | resLoan => rfl
+  | activatedResLoan => rfl
+  | cyclicResLoan => rfl
+  | box => rfl
+  | adt => rfl
+  | bot => rfl
+  | fnPtr => rfl
+  | ifThenElse => rfl
+
+/-- A property of `v` holding of every literal and every function pointer holds of
+    `unghost(v)`. -/
+theorem Value.unghost_rec {P : Value → Prop} {v : Value} (hv : P v)
+    (hlit : ∀ q l, P (.lit q l))
+    (hfn : ∀ f τs τ_fn τ_fn_0, P (.fnPtr f τs τ_fn τ_fn_0)) : P v.unghost := by
+  rcases Value.unghost_cases v with h | ⟨q, l, h⟩ | ⟨f, τs, τ_fn, τ_fn_0, h⟩
+  · rw [h]
+    exact hv
+  · rw [h]
+    exact hlit q l
+  · rw [h]
+    exact hfn f τs τ_fn τ_fn_0
+
+/-- A literal or a function pointer: the values `unghost` strips ghost holders around. -/
+def Value.IsScalar : Value → Prop
+  | .lit _ _ => True
+  | .fnPtr .. => True
+  | _ => False
+
+/-- `unghost(v)` is `v` itself or a scalar. -/
+theorem Value.unghost_eq_or_scalar (v : Value) : v.unghost = v ∨ v.unghost.IsScalar := by
+  rcases Value.unghost_cases v with h | ⟨q, l, h⟩ | ⟨f, τs, τ_fn, τ_fn_0, h⟩
+  · exact .inl h
+  · rw [h]
+    exact .inr trivial
+  · rw [h]
+    exact .inr trivial
+
+theorem Value.unghost_ghost_of_scalar {w : Value} {ηs : List Lifetime}
+    (h : w.unghost.IsScalar) : (Value.ghost w ηs).unghost = w.unghost := by
+  simp only [Value.unghost]
+  split
+  case h_1 q l hq => exact hq.symm
+  case h_2 f τs τ_fn τ_fn_0 hq => exact hq.symm
+  case h_3 hl hf =>
+    exfalso
+    revert h
+    cases hw : w.unghost with
+    | lit q l => exact absurd hw (hl q l)
+    | fnPtr f τs τ_fn τ_fn_0 => exact absurd hw (hf f τs τ_fn τ_fn_0)
+    | var => simp [Value.IsScalar]
+    | tuple => simp [Value.IsScalar]
+    | mutLoan => simp [Value.IsScalar]
+    | mutBorrow => simp [Value.IsScalar]
+    | deadMutBorrow => simp [Value.IsScalar]
+    | cyclicMutLoan => simp [Value.IsScalar]
+    | cyclicMutBorrow => simp [Value.IsScalar]
+    | virtualMutLoan => simp [Value.IsScalar]
+    | fakeMutLoan => simp [Value.IsScalar]
+    | shrLoan => simp [Value.IsScalar]
+    | shrBorrow => simp [Value.IsScalar]
+    | deadShrBorrow => simp [Value.IsScalar]
+    | resBorrow => simp [Value.IsScalar]
+    | activatedResBorrow => simp [Value.IsScalar]
+    | cyclicResBorrow => simp [Value.IsScalar]
+    | resLoan => simp [Value.IsScalar]
+    | activatedResLoan => simp [Value.IsScalar]
+    | cyclicResLoan => simp [Value.IsScalar]
+    | box => simp [Value.IsScalar]
+    | adt => simp [Value.IsScalar]
+    | bot => simp [Value.IsScalar]
+    | ifThenElse => simp [Value.IsScalar]
+    | ghost => simp [Value.IsScalar]
+
+theorem Value.unghost_ghost_of_not_scalar {w : Value} {ηs : List Lifetime}
+    (h : ¬ w.unghost.IsScalar) : (Value.ghost w ηs).unghost = .ghost w ηs := by
+  simp only [Value.unghost]
+  split
+  case h_1 q l hq =>
+    rw [hq] at h
+    exact absurd trivial h
+  case h_2 f τs τ_fn τ_fn_0 hq =>
+    rw [hq] at h
+    exact absurd trivial h
+  case h_3 => rfl
+
+/-- If `unghost(GH(w, η⃗))` is a scalar, so is `unghost(w)`. -/
+theorem Value.unghost_scalar_of_ghost {w : Value} {ηs : List Lifetime}
+    (h : (Value.ghost w ηs).unghost.IsScalar) : w.unghost.IsScalar := by
+  by_contra hn
+  rw [Value.unghost_ghost_of_not_scalar hn] at h
+  exact h
+
+theorem Value.IsScalar.unghost_eq {v : Value} (h : v.IsScalar) : v.unghost = v := by
+  cases v with
+  | lit => rfl
+  | fnPtr => rfl
+  | var => exact absurd h id
+  | tuple => exact absurd h id
+  | mutLoan => exact absurd h id
+  | mutBorrow => exact absurd h id
+  | deadMutBorrow => exact absurd h id
+  | cyclicMutLoan => exact absurd h id
+  | cyclicMutBorrow => exact absurd h id
+  | virtualMutLoan => exact absurd h id
+  | fakeMutLoan => exact absurd h id
+  | shrLoan => exact absurd h id
+  | shrBorrow => exact absurd h id
+  | deadShrBorrow => exact absurd h id
+  | resBorrow => exact absurd h id
+  | activatedResBorrow => exact absurd h id
+  | cyclicResBorrow => exact absurd h id
+  | resLoan => exact absurd h id
+  | activatedResLoan => exact absurd h id
+  | cyclicResLoan => exact absurd h id
+  | box => exact absurd h id
+  | adt => exact absurd h id
+  | bot => exact absurd h id
+  | ifThenElse => exact absurd h id
+  | ghost => exact absurd h id
+
+/-- `unghost` is idempotent. -/
+theorem Value.unghost_unghost (v : Value) : v.unghost.unghost = v.unghost := by
+  rcases Value.unghost_eq_or_scalar v with h | h
+  · rw [h, h]
+  · exact h.unghost_eq
 
 end BorrowCheck.LLBCA
 

@@ -18,9 +18,9 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
       | _ :: _ => none
   | .var _ u | .mutBorrow _ _ _ _ _ u | .cyclicMutBorrow _ Α_c _ _ _ _ _ u
   | .virtualMutLoan _ _ u _ _ | .fakeMutLoan _ u | .shrLoan _ _ _ u | .box u
-  | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u
+  | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u _
   | .resLoan _ _ _ _ _ u _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ u
-  | .ifThenElse _ _ u _ _ =>
+  | .ifThenElse _ _ u _ _ | .ghost u _ =>
       u.mutLoanView Q
   | .bot (some u) _ =>
       u.mutLoanView Q
@@ -30,7 +30,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
       | i :: Q =>
           if hi : i < vs.length then vs[i].mutLoanView Q else none
   | .lit .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => none
+  | .deadMutBorrow _ _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => none
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -50,7 +50,7 @@ theorem Read.mutLoanView {v : Value} {P : PathElems} {vis : Bool} {ℓ : LoanId}
   | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr | bot hv hP hr
   | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
   | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr | cyclicResLoan hv hP hr
-  | ifThenElse hv hP hr =>
+  | ifThenElse hv hP hr | ghost hv hP hr =>
       subst v; subst P
       simpa only [Value.mutLoanView, PathElems.branches, List.filterMap_cons,
         PathElem.branch?] using Read.mutLoanView hr
@@ -124,6 +124,10 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
       simp only [mutLoanView] at h
       obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
       exact ⟨.loan :: P, vis, α₀, α, ts, .shrLoan rfl rfl hr, hP⟩
+  | ghost u ηs =>
+      simp only [mutLoanView] at h
+      obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
+      exact ⟨.loan :: P, vis, α₀, α, ts, .ghost rfl rfl hr, hP⟩
   | deadMutBorrow β τ_p_0 tp τ_c_0 tc => simp [mutLoanView] at h
   | deadShrBorrow β τ₀ tb => simp [mutLoanView] at h
   | bot ov tb =>
@@ -175,7 +179,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ Q, v.mutLoanView Q = v'.mutLoanView Q := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => ∀ Q, v.mutLoanView Q = v'.mutLoanView Q)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he Q
     subst v'
@@ -236,15 +240,15 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutLoanView]
   case activatedResLoan =>
-    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih Q
+    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih Q
-    subst v
+    intro Γ Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih Q
+    subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoanRight =>
-    intro Γ Α Λ v v' α β p c f hv hd hpc hcf ht Q
+    intro Γ Α Λ v v' α β p c f ηs hv hd hpc hcf ht Q
     subst v'
     simp only [Value.mutLoanView]
   case mutBorrow =>
@@ -256,7 +260,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutLoanView]
   case deadMutBorrow =>
-    intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc Q
+    intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hv' hα hp hc Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case shrBorrow =>
@@ -362,11 +366,15 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Γ Α Λ v v' vc vc' vis ℓ α hv hv' hf hvf hh hs ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
+  case ghost =>
+    intro Γ Α Λ v v' vc vc' ηs hv hv' hs ih Q
+    subst v; subst v'
+    simpa only [Value.mutLoanView] using ih Q
   case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse =>
+  | ifThenElse | ghost =>
     intros
     trivial
 

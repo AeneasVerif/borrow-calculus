@@ -97,18 +97,17 @@ def ExtLftCtx.WellFormed (Γ : ExtLftCtx) : Prop :=
   Γ.exists ∩ Γ.consumed = ∅
 
 /-- The split `Γ = ⊎ Γ⃗_k`: the contexts `Γ⃗_k` have the lifetime context of `Γ`,
-    and distribute the lifetimes of `Γ.exists` among them, each of them seeing the
-    lifetimes given to the others as consumed:
-    `(∀ k. Γ_k.ctx = Γ.ctx) ∧ Γ.exists = ⋃_k Γ_k.exists ∧
+    and distribute some of the lifetimes of `Γ.exists` among them; the lifetimes given
+    to no context are consumed in all of them:
+    `(∀ k. Γ_k.ctx = Γ.ctx) ∧ ⋃_k Γ_k.exists ⊆ Γ.exists ∧
      (∀ k j. k ≠ j ⇒ Γ_k.exists ∩ Γ_j.exists = ∅) ∧
-     (∀ k. Γ_k.consumed = Γ.consumed ∪ ⋃_(j ≠ k) Γ_j.exists)`. -/
+     (∀ k. Γ_k.consumed = Γ.consumed ∪ (Γ.exists ∖ Γ_k.exists))`. -/
 @[typst "lxsplit" [true, true] false]
 def ExtLftCtx.Split (Γ : ExtLftCtx) (Γs : List ExtLftCtx) : Prop :=
   (∀ k : Fin Γs.length, Γs[k].ctx = Γ.ctx) ∧
-  Γ.exists = Finset.univ.biUnion (fun k : Fin Γs.length => Γs[k].exists) ∧
+  Finset.univ.biUnion (fun k : Fin Γs.length => Γs[k].exists) ⊆ Γ.exists ∧
   (∀ k j : Fin Γs.length, k ≠ j → Γs[k].exists ∩ Γs[j].exists = ∅) ∧
-  (∀ k : Fin Γs.length, Γs[k].consumed =
-    Γ.consumed ∪ (Finset.univ.filter (· ≠ k)).biUnion (fun j : Fin Γs.length => Γs[j].exists))
+  (∀ k : Fin Γs.length, Γs[k].consumed = Γ.consumed ∪ (Γ.exists \ Γs[k].exists))
 
 /-- `α^? ∉ Γ.forbidden`: the optional lifetime `α^?` is not a forbidden lifetime
     (`∅` never is). -/

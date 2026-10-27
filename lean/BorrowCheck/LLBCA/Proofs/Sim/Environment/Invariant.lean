@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
@@ -127,16 +128,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
         (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p_l τ_p_b ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) →
       ∃ (π_l : Path) (res vis : Bool) (α_l β_l : Option Lifetime)
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p_l τ_p_b ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type.
       Both halves of the pair store the same lifetime set `Α_c`. -/
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -146,7 +147,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
@@ -154,7 +155,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -398,7 +399,7 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | fnPtr => simp [Value.loanId]
   | resLoan => simp [Value.loanId, eq_comm]
   | cyclicResLoan => simp [Value.loanId, eq_comm]
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+  | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResBorrow =>
       simp [Value.loanId]
 
 theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
@@ -429,7 +430,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | fnPtr => simp [Value.mutBorrowId]
   | resBorrow => simp [Value.mutBorrowId, eq_comm]
   | cyclicResBorrow => simp [Value.mutBorrowId, eq_comm]
-  | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
+  | resLoan | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan =>
       simp [Value.mutBorrowId]
 
 /-- The structural simulation invariant, excluding cycle containment and
@@ -768,7 +769,7 @@ theorem Value.NoHardPendingIn.hardHeadLive {Γ : LftCtx} {v : Value}
       simp only [Value.NoHardPendingIn] at h
       exact ⟨h.1, h.2.1⟩
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan
-  | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
+  | deadShrBorrow | activatedResLoan | ghost | activatedResBorrow | box | adt | bot | fnPtr
   | ifThenElse =>
       trivial
 
@@ -851,38 +852,41 @@ def Env.TransportHiddenFree (Ω : Env) : Prop :=
       {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) →
     EnvRead Ω π_l (.mutLoan vis ℓ α₀' α_l τ_f τs) →
-    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenOf) ∧
+    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenAdt) ∧
   (∀ ⦃π : Path⦄ {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
-    ∀ σ ∈ v.toBC :: τ_f :: τs, Disjoint σ.lifetimes v.hiddenOf) ∧
+    ∀ σ ∈ v.toBC :: τ_f :: τs, Disjoint σ.lifetimes v.hiddenAdt) ∧
   (∀ ⦃π_b π_l : Path⦄ {ℓ : LoanId} {Α_c Α_c' : BC.LftSet} {β α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
     EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c' α τ_f τs) →
-    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenOf) ∧
+    ∀ σ ∈ v_c.toBC :: τ_f :: τs, Disjoint σ.lifetimes v_c.hiddenAdt) ∧
   (∀ ⦃π_l π_b : Path⦄ {res res_b vis : Bool} {ℓ : LoanId} {α₀ α₀' β₀ β₀' α_b : Lifetime}
       {α β β_b : Option Lifetime} {τ_p τ_f p f_0 f : BC.Value} {τs ts : List BC.Value}
       {current : Value},
     EnvRead Ω π_l (.resLoan res ℓ α₀ α τ_p current vis β₀ β τ_f τs) →
     EnvRead Ω π_b (.resBorrow res_b ℓ α₀' α_b p ts β₀' β_b f_0 f) →
-    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenOf) ∧
+    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenAdt) ∧
   (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c Α_c' : BC.LftSet} {β₀ β₀' β : Lifetime}
       {β_b : Option Lifetime} {τ_f f_0 f p : BC.Value} {τs ts : List BC.Value}
       {current : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs current) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c' β₀' β_b f_0 f p ts) →
-    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenOf) ∧
+    ∀ σ ∈ current.toBC :: p :: ts, Disjoint σ.lifetimes current.hiddenAdt) ∧
   (∀ ⦃π : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {current : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs current) →
-    ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenOf)
+    ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenAdt)
 
 /-- Lean-only conjuncts of the reorganization invariant about the hidden lifetimes and the
     cyclic sets (main-agent decisions in `reports/exadt-proof-progress.md`, "cyclic-pair (P)
     sites" items 2–3 and "after transport session" item 1). -/
 structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
   /-- `hidden(Ω) ⊆ hidden(Γ)` (a conjunct of `hidden_wf`). -/
-  hiddenSub : Ω.hiddenOf ⊆ Γ.hidden
+  hiddenSub : Ω.hiddenAdt ⊆ Γ.hidden
+  /-- The ADT hidden lists of `Ω` are pairwise distinct (the distinctness conjuncts of
+      `hidden_wf`). -/
+  hiddenDistinct : Ω.HiddenListsDistinct
   /-- The cyclic sets are covered at their canonical anchor indices. -/
   cyclicCover : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω
   /-- The BC types of the restorations' transports are free of the transported value's
@@ -906,41 +910,341 @@ private theorem mem_subset_foldl_union {α : Type} (f : α → Finset Lifetime) 
       · exact ih ha _
 
 /-- The hidden lifetimes of a value read inside `v` are hidden in `v`. -/
-theorem Read.hiddenOf_subset {v w : Value} {P : PathElems} (h : Read v P w) :
-    w.hiddenOf ⊆ v.hiddenOf := by
+theorem Read.hiddenAdt_subset {v w : Value} {P : PathElems} (h : Read v P w) :
+    w.hiddenAdt ⊆ v.hiddenAdt := by
   induction h with
   | base _ hv => subst hv; exact subset_refl _
-  | var hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | derefBox hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | derefMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | cyclicMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | virtualMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | fakeMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | bot hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | shrLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | activatedResBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | resLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | activatedResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
-  | cyclicResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | var hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | derefBox hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | derefMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | cyclicMutBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | virtualMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | fakeMutLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | bot hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | shrLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | activatedResBorrow hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | resLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | activatedResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | ghost hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
+  | cyclicResLoan hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
   | fieldTuple hv hi _ _ ih =>
       subst hv
-      simp only [Value.hiddenOf]
-      exact ih.trans (mem_subset_foldl_union Value.hiddenOf (List.mem_of_getElem? hi) _)
+      simp only [Value.hiddenAdt]
+      exact ih.trans (mem_subset_foldl_union Value.hiddenAdt (List.mem_of_getElem? hi) _)
   | fieldAdt hv hi _ _ ih =>
       subst hv
-      simp only [Value.hiddenOf]
-      exact ih.trans ((mem_subset_foldl_union Value.hiddenOf (List.mem_of_getElem? hi) _).trans
+      simp only [Value.hiddenAdt]
+      exact ih.trans ((mem_subset_foldl_union Value.hiddenAdt (List.mem_of_getElem? hi) _).trans
         Finset.subset_union_left)
-  | ifThenElse hv _ _ ih => subst hv; simpa only [Value.hiddenOf] using ih
+  | ifThenElse hv _ _ ih => subst hv; simpa only [Value.hiddenAdt] using ih
 
 /-- The hidden lifetimes of a value read in `Ω` are hidden in `Ω`. -/
-theorem EnvRead.hiddenOf_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead Ω π w) :
-    w.hiddenOf ⊆ Ω.hiddenOf := by
+theorem EnvRead.hiddenAdt_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead Ω π w) :
+    w.hiddenAdt ⊆ Ω.hiddenAdt := by
   cases h with
   | base hlook hread =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-      exact hread.hiddenOf_subset.trans
-        (mem_subset_foldl_union (fun bv : Binder × Value => bv.2.hiddenOf) hmem ∅)
+      exact hread.hiddenAdt_subset.trans
+        (mem_subset_foldl_union (fun bv : Binder × Value => bv.2.hiddenAdt) hmem ∅)
+
+/-- The non-layout lifetimes of a value read inside `v` occur in `v`. -/
+theorem Read.lifetimesNL_subset {v w : Value} {P : PathElems} (h : Read v P w) :
+    w.lifetimesNL ⊆ v.lifetimesNL := by
+  induction h with
+  | base _ hv => subst hv; exact subset_refl _
+  | var hv _ _ ih | derefBox hv _ _ ih =>
+      subst hv
+      simpa only [Value.lifetimesNL] using ih
+  | derefMutBorrow hv _ _ ih | cyclicMutBorrow hv _ _ ih | virtualMutLoan hv _ _ ih
+  | fakeMutLoan hv _ _ ih | bot hv _ _ ih | shrLoan hv _ _ ih | activatedResBorrow hv _ _ ih
+  | resLoan hv _ _ ih | activatedResLoan hv _ _ ih | ghost hv _ _ ih | cyclicResLoan hv _ _ ih
+  | ifThenElse hv _ _ ih =>
+      subst hv
+      intro x hx
+      have hx' := ih hx
+      simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton]
+      tauto
+  | fieldTuple hv hi _ _ ih =>
+      subst hv
+      simp only [Value.lifetimesNL]
+      exact ih.trans (mem_subset_foldl_union Value.lifetimesNL (List.mem_of_getElem? hi) _)
+  | fieldAdt hv hi _ _ ih =>
+      subst hv
+      simp only [Value.lifetimesNL]
+      exact ih.trans ((mem_subset_foldl_union Value.lifetimesNL (List.mem_of_getElem? hi) _).trans
+        (Finset.subset_union_right.trans Finset.subset_union_left))
+
+/-- The non-layout lifetimes of a value read in `Ω` occur in `lifetimes_nl(Ω)`. -/
+theorem EnvRead.lifetimesNL_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead Ω π w) :
+    w.lifetimesNL ⊆ Ω.lifetimesNL := by
+  cases h with
+  | base hlook hread =>
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      exact hread.lifetimesNL_subset.trans
+        (mem_subset_foldl_union (fun bv : Binder × Value => bv.2.lifetimesNL) hmem ∅)
+
+/-- The non-layout lifetimes of a binding of `Ω` occur in `lifetimes_nl(Ω)`. -/
+theorem Env.lifetimesNL_subset_lifetimesNL {Ω : Env} {p : Binder × Value}
+    (hp : p ∈ Ω.bindings) : p.2.lifetimesNL ⊆ Ω.lifetimesNL :=
+  mem_subset_foldl_union (fun bv : Binder × Value => bv.2.lifetimesNL) hp ∅
+
+mutual
+/-- The retained lifetimes of a value occur in it outside layout annotations. -/
+theorem Value.retained_subset_lifetimesNL : ∀ {v : Value}, ∀ x ∈ v.retained, x ∈ v.lifetimesNL
+  | .lit .., x, hx | .mutLoan .., x, hx | .cyclicMutLoan .., x, hx | .shrBorrow .., x, hx
+  | .deadShrBorrow .., x, hx | .resBorrow .., x, hx | .cyclicResBorrow .., x, hx
+  | .bot none _, x, hx | .fnPtr .., x, hx => by simp [Value.retained] at hx
+  | .deadMutBorrow _ _ _ _ _ ηs, x, hx => by
+      simp only [Value.retained, Multiset.mem_coe] at hx
+      simp [Value.lifetimesNL, hx]
+  | .var _ v, x, hx => by
+      simpa only [Value.lifetimesNL] using
+        Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+  | .box v, x, hx => by
+      simpa only [Value.lifetimesNL] using
+        Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+  | .mutBorrow _ _ _ _ _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .virtualMutLoan _ _ v _ _, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .fakeMutLoan _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .shrLoan _ _ _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .activatedResBorrow _ _ _ _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .cyclicResLoan _ _ _ _ _ _ _ v, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .bot (some v) _, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .ifThenElse _ _ v _ _, x, hx => by
+      have h := Value.retained_subset_lifetimesNL (v := v) x (by simpa only [Value.retained] using hx)
+      simp [Value.lifetimesNL, h]
+  | .activatedResLoan _ _ _ _ _ v ηs, x, hx => by
+      simp only [Value.retained, Multiset.mem_add, Multiset.mem_coe] at hx
+      rcases hx with hx | hx
+      · have h := Value.retained_subset_lifetimesNL (v := v) x hx
+        simp [Value.lifetimesNL, h]
+      · simp [Value.lifetimesNL, hx]
+  | .ghost v ηs, x, hx => by
+      simp only [Value.retained, Multiset.mem_add, Multiset.mem_coe] at hx
+      rcases hx with hx | hx
+      · have h := Value.retained_subset_lifetimesNL (v := v) x hx
+        simp [Value.lifetimesNL, h]
+      · simp [Value.lifetimesNL, hx]
+  | .tuple vs, x, hx => by
+      simp only [Value.lifetimesNL]
+      exact Values.retained_subset_lifetimesNL vs 0 ∅ (fun _ hy => absurd hy (Multiset.notMem_zero _))
+        x (by simpa only [Value.retained] using hx)
+  | .adt _ _ _ _ _ vs _, x, hx => by
+      have h := Values.retained_subset_lifetimesNL vs 0 ∅
+        (fun _ hy => absurd hy (Multiset.notMem_zero _)) x (by simpa only [Value.retained] using hx)
+      simp only [Value.lifetimesNL, Finset.mem_union]
+      exact Or.inl (Or.inr h)
+
+/-- `Value.retained_subset_lifetimesNL`, folded over a list of values. -/
+theorem Values.retained_subset_lifetimesNL :
+    ∀ (vs : List Value) (acc : Multiset Lifetime) (s : Finset Lifetime), (∀ x ∈ acc, x ∈ s) →
+      ∀ x ∈ vs.foldl (fun acc v => acc + v.retained) acc,
+        x ∈ vs.foldl (fun acc v => acc ∪ v.lifetimesNL) s
+  | [], _, _, hacc, x, hx => hacc x hx
+  | v :: vs, acc, s, hacc, x, hx => by
+      simp only [List.foldl_cons] at hx ⊢
+      exact Values.retained_subset_lifetimesNL vs _ _ (fun y hy => by
+        rcases Multiset.mem_add.mp hy with hy | hy
+        · exact Finset.mem_union_left _ (hacc y hy)
+        · exact Finset.mem_union_right _ (Value.retained_subset_lifetimesNL y hy)) x hx
+end
+
+private theorem foldl_union_mono {β : Type} {f g : β → Finset Lifetime} :
+    ∀ (l : List β) {s t : Finset Lifetime}, s ⊆ t → (∀ b ∈ l, f b ⊆ g b) →
+      l.foldl (fun acc b => acc ∪ f b) s ⊆ l.foldl (fun acc b => acc ∪ g b) t
+  | [], _, _, hst, _ => hst
+  | b :: l, _, _, hst, h => by
+      simp only [List.foldl_cons]
+      exact foldl_union_mono l (Finset.union_subset_union hst (h b List.mem_cons_self))
+        (fun b' hb' => h b' (List.mem_cons_of_mem _ hb'))
+
+private theorem bcFoldl_lifetimes_subset (τs : List BC.Value) :
+    τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ ⊆
+      τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.allLifetimes) ∅ :=
+  foldl_union_mono τs subset_rfl (fun τ _ => BC.Value.lifetimes_subset_allLifetimes τ)
+
+mutual
+/-- `lifetimes_nl(v) ⊆ lifetimes(v)`. -/
+theorem Value.lifetimesNL_subset_allLifetimes : ∀ v : Value, v.lifetimesNL ⊆ v.allLifetimes
+  | .lit .. => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact subset_rfl
+  | .var _ v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Value.lifetimesNL_subset_allLifetimes v
+  | .box v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Value.lifetimesNL_subset_allLifetimes v
+  | .ghost v _ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Value.lifetimesNL_subset_allLifetimes v) subset_rfl
+  | .tuple vs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Values.lifetimesNL_subset_allLifetimes vs subset_rfl
+  | .mutLoan _ _ _ _ τ_f τs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl (BC.Value.lifetimes_subset_allLifetimes τ_f))
+        (bcFoldl_lifetimes_subset τs)
+  | .mutBorrow _ _ _ τ_p_0 τ_p v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl subset_rfl)
+        (BC.Value.lifetimes_subset_allLifetimes τ_p_0))
+        (BC.Value.lifetimes_subset_allLifetimes τ_p))
+        (Value.lifetimesNL_subset_allLifetimes v)
+  | .deadMutBorrow _ τ_p_0 τ_p τ_c_0 τ_c _ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union subset_rfl
+          (BC.Value.lifetimes_subset_allLifetimes τ_p_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_p))
+          (BC.Value.lifetimes_subset_allLifetimes τ_c_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_c)) subset_rfl
+  | .cyclicMutLoan _ _ _ _ τ_f τs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl subset_rfl)
+        (BC.Value.lifetimes_subset_allLifetimes τ_f)) (bcFoldl_lifetimes_subset τs)
+  | .cyclicMutBorrow _ _ _ τ_p_0 τ_p τ_c_0 τ_c v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union
+          (Finset.union_subset_union subset_rfl subset_rfl)
+          (BC.Value.lifetimes_subset_allLifetimes τ_p_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_p))
+          (BC.Value.lifetimes_subset_allLifetimes τ_c_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_c))
+          (Value.lifetimesNL_subset_allLifetimes v)
+  | .virtualMutLoan _ _ v τ_f τs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl (Value.lifetimesNL_subset_allLifetimes v))
+        (BC.Value.lifetimes_subset_allLifetimes τ_f)) (bcFoldl_lifetimes_subset τs)
+  | .fakeMutLoan _ v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union subset_rfl (Value.lifetimesNL_subset_allLifetimes v)
+  | .shrLoan _ _ _ v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union subset_rfl (Value.lifetimesNL_subset_allLifetimes v)
+  | .shrBorrow _ _ τ₀ _ τ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl (BC.Value.lifetimes_subset_allLifetimes τ₀))
+        subset_rfl) (BC.Value.lifetimes_subset_allLifetimes τ)
+  | .adt _ _ cons _ τs vs _ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      have hτs : (if cons = true then ∅ else
+          τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅) ⊆
+          τs.foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.allLifetimes) ∅ := by
+        split_ifs
+        · exact Finset.empty_subset _
+        · exact bcFoldl_lifetimes_subset τs
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl hτs)
+        (Values.lifetimesNL_subset_allLifetimes vs subset_rfl)) subset_rfl
+  | .deadShrBorrow _ τ₀ τ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl (BC.Value.lifetimes_subset_allLifetimes τ₀))
+        (BC.Value.lifetimes_subset_allLifetimes τ)
+  | .resBorrow _ _ _ _ τ_p τs _ _ τ_f_0 τ_f => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union subset_rfl subset_rfl)
+          (BC.Value.lifetimes_subset_allLifetimes τ_p))
+          (BC.Value.lifetimes_subset_allLifetimes τ_f_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_f)) (bcFoldl_lifetimes_subset τs)
+  | .activatedResBorrow _ τ_p _ τ_f v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl subset_rfl)
+        (BC.Value.lifetimes_subset_allLifetimes τ_p))
+        (BC.Value.lifetimes_subset_allLifetimes τ_f)) (Value.lifetimesNL_subset_allLifetimes v)
+  | .cyclicResBorrow _ _ _ _ τ_f_0 τ_f τ_p τs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union
+          (Finset.union_subset_union subset_rfl subset_rfl) subset_rfl)
+          (BC.Value.lifetimes_subset_allLifetimes τ_f_0))
+          (BC.Value.lifetimes_subset_allLifetimes τ_f))
+          (BC.Value.lifetimes_subset_allLifetimes τ_p)) (bcFoldl_lifetimes_subset τs)
+  | .resLoan _ _ _ _ τ_p v _ _ _ τ_f τs => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union
+          (Finset.union_subset_union subset_rfl subset_rfl) subset_rfl)
+          (BC.Value.lifetimes_subset_allLifetimes τ_p))
+          (Value.lifetimesNL_subset_allLifetimes v))
+          (BC.Value.lifetimes_subset_allLifetimes τ_f)) (bcFoldl_lifetimes_subset τs)
+  | .activatedResLoan _ τ_p τ_c _ τ_f v _ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union
+          (Finset.union_subset_union subset_rfl subset_rfl)
+          (BC.Value.lifetimes_subset_allLifetimes τ_p))
+          (BC.Value.lifetimes_subset_allLifetimes τ_c))
+          (BC.Value.lifetimes_subset_allLifetimes τ_f))
+          (Value.lifetimesNL_subset_allLifetimes v)) subset_rfl
+  | .cyclicResLoan _ _ _ _ _ τ_f τs v => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl subset_rfl)
+        (BC.Value.lifetimes_subset_allLifetimes τ_f))
+        (Value.lifetimesNL_subset_allLifetimes v)) (bcFoldl_lifetimes_subset τs)
+  | .bot none τ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.empty_subset _
+  | .bot (some v) τ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact (Value.lifetimesNL_subset_allLifetimes v).trans Finset.subset_union_right
+  | .fnPtr _ τs τ_fn τ_fn_0 => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (bcFoldl_lifetimes_subset τs)
+        (BC.Value.lifetimes_subset_allLifetimes τ_fn))
+        (BC.Value.lifetimes_subset_allLifetimes τ_fn_0)
+  | .ifThenElse _ _ v τ_i_0 τ => by
+      simp only [Value.lifetimesNL, Value.allLifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Value.lifetimesNL_subset_allLifetimes v) (BC.Value.lifetimes_subset_allLifetimes τ_i_0))
+        (BC.Value.lifetimes_subset_allLifetimes τ)
+
+/-- `Value.lifetimesNL_subset_allLifetimes`, folded over a list of values. -/
+theorem Values.lifetimesNL_subset_allLifetimes :
+    ∀ (vs : List Value) {s t : Finset Lifetime}, s ⊆ t →
+      vs.foldl (fun acc v => acc ∪ v.lifetimesNL) s ⊆ vs.foldl (fun acc v => acc ∪ v.allLifetimes) t
+  | [], _, _, hst => hst
+  | v :: vs, _, _, hst => by
+      simp only [List.foldl_cons]
+      exact Values.lifetimesNL_subset_allLifetimes vs
+        (Finset.union_subset_union hst (Value.lifetimesNL_subset_allLifetimes v))
+end
+
+/-- `lifetimes_nl(Ω) ⊆ lifetimes(Ω)`. -/
+theorem Env.lifetimesNL_subset_lifetimeSet (Ω : Env) : Ω.lifetimesNL ⊆ Ω.lifetimeSet :=
+  foldl_union_mono Ω.bindings subset_rfl
+    (fun bv _ => Value.lifetimesNL_subset_allLifetimes bv.2)
 
 /-- A lifetime BC sees after killing is not hidden before. -/
 theorem LftCtx.not_hidden_of_mem_killSet_toBC_live {Γ : LftCtx} {A : Finset Lifetime}
@@ -1083,6 +1387,12 @@ theorem OuterSharedLoans.kept_alphaAt {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ.toLf
       refine ih (hread.snoc (Read.activatedResLoan rfl rfl (Read.base rfl rfl))) ?_
       rw [Env.alphaAt_append hread]
       simpa only [Value.alphaAt] using hΑ
+  | enterGhost hv _ ih =>
+      intro hread hΑ
+      subst hv
+      refine ih (hread.snoc (Read.ghost rfl rfl (Read.base rfl rfl))) ?_
+      rw [Env.alphaAt_append hread]
+      simpa only [Value.alphaAt] using hΑ
   | fieldTuple hv hi _ _ ih =>
       intro hread hΑ
       subst hv
@@ -1203,6 +1513,9 @@ theorem OuterSharedLoans.relocate {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Pat
   | enterActivatedResLoan hv _ ih =>
       rw [hf] at ih
       exact .enterActivatedResLoan hv ih
+  | enterGhost hv _ ih =>
+      rw [hf] at ih
+      exact .enterGhost hv ih
   | fieldTuple hv hi hP _ ih =>
       rw [hf] at ih
       exact .fieldTuple hv hi hP ih
@@ -1313,6 +1626,10 @@ theorem OuterSharedLoans.mono_ctx {Γ Γ' : LftCtx} {Ω : Env}
       intro B hAB
       obtain ⟨B', hw, hs⟩ := ih hAB
       exact ⟨B', .enterActivatedResLoan hv hw, hs⟩
+  | enterGhost hv _ ih =>
+      intro B hAB
+      obtain ⟨B', hw, hs⟩ := ih hAB
+      exact ⟨B', .enterGhost hv hw, hs⟩
   | fieldTuple hv hi hP _ ih =>
       intro B hAB
       obtain ⟨B', hw, hs⟩ := ih hAB

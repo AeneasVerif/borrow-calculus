@@ -36,8 +36,9 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
       .activatedResBorrow α τ_p β τ_f v_b.eraseHiddenLoanLifetimes
   | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α τ_p v_c.eraseHiddenLoanLifetimes vis β₀ β τ_f τs
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseHiddenLoanLifetimes
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
+      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseHiddenLoanLifetimes ηs
+  | .ghost v ηs => .ghost v.eraseHiddenLoanLifetimes ηs
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
   | .box v => .box v.eraseHiddenLoanLifetimes
@@ -73,8 +74,9 @@ def Value.eraseCyclicSets : Value → Value
       .cyclicResBorrow ℓ ∅ β₀ β τ_f_0 τ_f τ_p τs
   | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α τ_p v_c.eraseCyclicSets vis β₀ β τ_f τs
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseCyclicSets
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
+      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseCyclicSets ηs
+  | .ghost v ηs => .ghost v.eraseCyclicSets ηs
   | .cyclicResLoan vis ℓ _ β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ ∅ β₀ β τ_f τs v_c.eraseCyclicSets
   | .box v => .box v.eraseCyclicSets

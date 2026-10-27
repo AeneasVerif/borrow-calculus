@@ -97,7 +97,7 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hd : π_l.Disjoint π_b)
-    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwl : EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) Ω₂)
     {Αs : BC.LftSet} (hseq : subtypedValSequence D Δ (.ext Γ) Αs Ω.loanSet current (p :: ts_b) out)
     (hto : out.toBC = latestFuture p ts_b)

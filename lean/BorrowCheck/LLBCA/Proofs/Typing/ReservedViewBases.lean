@@ -38,7 +38,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he | mutLoanRightExists he
   | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he => cases he
 
 
 

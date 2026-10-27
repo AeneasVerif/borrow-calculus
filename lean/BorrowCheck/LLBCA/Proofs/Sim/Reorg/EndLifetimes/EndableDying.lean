@@ -200,7 +200,7 @@ private theorem Value.endableDying_of_read
             | false =>
                 simp only [Value.toBC] at hs
                 exact EndableSource.of_source hs
-  | .activatedResLoan _ _ _ _ _ w, _, hr, hwf => by
+  | .activatedResLoan _ _ _ _ _ w _, _, hr, hwf => by
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv hhid w
         (EnvRead.child hr (.activatedResLoan rfl rfl (.base rfl rfl))) hwf.2.2.1
@@ -226,6 +226,10 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       exact Value.endableDying_of_read hinv hhid w
         (EnvRead.child hr (.derefBox rfl rfl (.base rfl rfl))) hwf
+  | .ghost w _, _, hr, hwf => by
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_read hinv hhid w
+        (EnvRead.child hr (.ghost rfl rfl (.base rfl rfl))) (by simpa only [Value.WellFormed] using hwf)
   | .adt _ _ _ _ _ vs _, _, hr, hwf => by
       simp only [Value.EndableDying]
       refine Values.endableDying_of_read hinv hhid vs (fun w hw => ?_) hwf.2.1

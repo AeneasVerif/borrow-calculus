@@ -60,6 +60,9 @@ theorem Write.toBC_lifetimes_subset_union {source target old new : Value} {P : P
       subst_vars
       simp only [Value.toBC]
       exact Finset.subset_union_left
+  | ghost hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC] using ih (hread.after_child rfl) hsub
   | derefBox hv hP hout hinner ih =>
       subst_vars
       simpa only [Value.toBC, BC.Value.lifetimes] using ih (hread.after_child rfl) hsub
@@ -147,74 +150,74 @@ theorem Write.toBC_lifetimes_subset_union {source target old new : Value} {P : P
           simp only [Value.toBC, BC.Value.lifetimes]
           exact lifetimes_toBC_set_subset_union hget hb ∅
 
-private theorem mem_foldl_hiddenOf {x : Lifetime} :
+private theorem mem_foldl_hiddenAdt {x : Lifetime} :
     ∀ (l : List (Binder × Value)) (acc : Finset Lifetime),
-      x ∈ l.foldl (fun acc bv => acc ∪ bv.2.hiddenOf) acc →
-        x ∈ acc ∨ ∃ bv ∈ l, x ∈ bv.2.hiddenOf
+      x ∈ l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) acc →
+        x ∈ acc ∨ ∃ bv ∈ l, x ∈ bv.2.hiddenAdt
   | [], _, hx => Or.inl hx
   | bv :: l, acc, hx => by
-      rcases mem_foldl_hiddenOf l _ hx with hx | ⟨bv', hm, hx⟩
+      rcases mem_foldl_hiddenAdt l _ hx with hx | ⟨bv', hm, hx⟩
       · rcases Finset.mem_union.mp hx with hx | hx
         · exact Or.inl hx
         · exact Or.inr ⟨bv, List.mem_cons_self, hx⟩
       · exact Or.inr ⟨bv', List.mem_cons_of_mem _ hm, hx⟩
 
 /-- A hidden lifetime of an environment is a hidden lifetime of one of its bindings. -/
-theorem Env.mem_hiddenOf {Ω : Env} {x : Lifetime} (hx : x ∈ Ω.hiddenOf) :
-    ∃ i v, Ω.lookup i = some v ∧ x ∈ v.hiddenOf := by
-  rcases mem_foldl_hiddenOf Ω.bindings ∅ hx with hx | ⟨bv, hm, hx⟩
+theorem Env.mem_hiddenAdt {Ω : Env} {x : Lifetime} (hx : x ∈ Ω.hiddenAdt) :
+    ∃ i v, Ω.lookup i = some v ∧ x ∈ v.hiddenAdt := by
+  rcases mem_foldl_hiddenAdt Ω.bindings ∅ hx with hx | ⟨bv, hm, hx⟩
   · exact absurd hx (Finset.notMem_empty _)
   · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     exact ⟨i, bv.2, by simp only [Env.lookup, hi, Option.map_some], hx⟩
 
 
-private theorem mem_foldl_hiddenOf_values {x : Lifetime} :
+private theorem mem_foldl_hiddenAdt_values {x : Lifetime} :
     ∀ (l : List Value) (acc : Finset Lifetime),
-      x ∈ l.foldl (fun acc v => acc ∪ v.hiddenOf) acc →
-        x ∈ acc ∨ ∃ v ∈ l, x ∈ v.hiddenOf
+      x ∈ l.foldl (fun acc v => acc ∪ v.hiddenAdt) acc →
+        x ∈ acc ∨ ∃ v ∈ l, x ∈ v.hiddenAdt
   | [], _, hx => Or.inl hx
   | v :: l, acc, hx => by
-      rcases mem_foldl_hiddenOf_values l _ hx with hx | ⟨v', hm, hx⟩
+      rcases mem_foldl_hiddenAdt_values l _ hx with hx | ⟨v', hm, hx⟩
       · rcases Finset.mem_union.mp hx with hx | hx
         · exact Or.inl hx
         · exact Or.inr ⟨v, List.mem_cons_self, hx⟩
       · exact Or.inr ⟨v', List.mem_cons_of_mem _ hm, hx⟩
 
-private theorem mem_foldl_hiddenOf_values_of_mem {x : Lifetime} {v : Value} (hx : x ∈ v.hiddenOf) :
+private theorem mem_foldl_hiddenAdt_values_of_mem {x : Lifetime} {v : Value} (hx : x ∈ v.hiddenAdt) :
     ∀ (l : List Value) (acc : Finset Lifetime), v ∈ l →
-      x ∈ l.foldl (fun acc v => acc ∪ v.hiddenOf) acc
+      x ∈ l.foldl (fun acc v => acc ∪ v.hiddenAdt) acc
   | [], _, hm => absurd hm List.not_mem_nil
   | w :: l, acc, hm => by
       rcases List.mem_cons.mp hm with rfl | hm
       · simp only [List.foldl_cons]
-        exact foldl_hiddenOf_mono l (Finset.mem_union_right _ hx)
-      · exact mem_foldl_hiddenOf_values_of_mem hx l _ hm
+        exact foldl_hiddenAdt_mono l (Finset.mem_union_right _ hx)
+      · exact mem_foldl_hiddenAdt_values_of_mem hx l _ hm
 where
-  foldl_hiddenOf_mono : ∀ (l : List Value) {acc : Finset Lifetime},
-      x ∈ acc → x ∈ l.foldl (fun acc v => acc ∪ v.hiddenOf) acc
+  foldl_hiddenAdt_mono : ∀ (l : List Value) {acc : Finset Lifetime},
+      x ∈ acc → x ∈ l.foldl (fun acc v => acc ∪ v.hiddenAdt) acc
     | [], _, h => h
-    | _ :: l, _, h => foldl_hiddenOf_mono l (Finset.mem_union_left _ h)
+    | _ :: l, _, h => foldl_hiddenAdt_mono l (Finset.mem_union_left _ h)
 
-private theorem hiddenOf_set_subset_union {vs : List Value} {i : Nat} {old new w : Value}
-    (hget : vs[i]? = some old) (h : new.hiddenOf ⊆ old.hiddenOf ∪ w.hiddenOf) :
-    (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenOf) ∅ ⊆
-      vs.foldl (fun acc v => acc ∪ v.hiddenOf) ∅ ∪ w.hiddenOf := by
+private theorem hiddenAdt_set_subset_union {vs : List Value} {i : Nat} {old new w : Value}
+    (hget : vs[i]? = some old) (h : new.hiddenAdt ⊆ old.hiddenAdt ∪ w.hiddenAdt) :
+    (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ ⊆
+      vs.foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ ∪ w.hiddenAdt := by
   intro x hx
-  rcases mem_foldl_hiddenOf_values _ _ hx with h0 | ⟨v, hv, hxv⟩
+  rcases mem_foldl_hiddenAdt_values _ _ hx with h0 | ⟨v, hv, hxv⟩
   · exact absurd h0 (Finset.notMem_empty _)
   · rcases List.mem_or_eq_of_mem_set hv with hv' | heq
-    · exact Finset.mem_union_left _ (mem_foldl_hiddenOf_values_of_mem hxv _ _ hv')
+    · exact Finset.mem_union_left _ (mem_foldl_hiddenAdt_values_of_mem hxv _ _ hv')
     · subst heq
       rcases Finset.mem_union.mp (h hxv) with h1 | h1
       · exact Finset.mem_union_left _
-          (mem_foldl_hiddenOf_values_of_mem h1 _ _ (List.mem_of_getElem? hget))
+          (mem_foldl_hiddenAdt_values_of_mem h1 _ _ (List.mem_of_getElem? hget))
       · exact Finset.mem_union_right _ h1
 
 /-- Writing a subvalue adds to the hidden lifetimes of a value at most those of the written
     value. -/
-theorem Write.hiddenOf_subset_union {source target old new : Value} {P : PathElems}
+theorem Write.hiddenAdt_subset_union {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old) :
-    target.hiddenOf ⊆ source.hiddenOf ∪ new.hiddenOf := by
+    target.hiddenAdt ⊆ source.hiddenAdt ∪ new.hiddenAdt := by
   induction hwrite generalizing old with
   | base hP hout =>
       subst_vars
@@ -223,6 +226,7 @@ theorem Write.hiddenOf_subset_union {source target old new : Value} {P : PathEle
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | bot hv hP hout hinner ih
   | derefBox hv hP hout hinner ih
@@ -234,19 +238,19 @@ theorem Write.hiddenOf_subset_union {source target old new : Value} {P : PathEle
   | cyclicResLoan hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl)
-      simpa only [Value.hiddenOf] using hb
+      simpa only [Value.hiddenAdt] using hb
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget))
-      simp only [Value.hiddenOf]
-      exact hiddenOf_set_subset_union hget hb
+      simp only [Value.hiddenAdt]
+      exact hiddenAdt_set_subset_union hget hb
   | fieldAdt hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget))
-      simp only [Value.hiddenOf]
+      simp only [Value.hiddenAdt]
       intro x hx
       rcases Finset.mem_union.mp hx with hx | hx
-      · rcases Finset.mem_union.mp (hiddenOf_set_subset_union hget hb hx) with hx | hx
+      · rcases Finset.mem_union.mp (hiddenAdt_set_subset_union hget hb hx) with hx | hx
         · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
         · exact Finset.mem_union_right _ hx
       · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
@@ -271,6 +275,7 @@ theorem Write.adt_target_inv {old new : Value} {S : PathElems} {T : String} {n :
   | activatedResBorrow _ _ hout _ => cases hout
   | resLoan _ _ hout _ => cases hout
   | activatedResLoan _ _ hout _ => cases hout
+  | ghost _ _ hout _ => cases hout
   | cyclicResLoan _ _ hout _ => cases hout
   | fieldTuple _ _ _ hout _ => cases hout
   | fieldAdt hv _ _ hout _ =>
@@ -359,20 +364,20 @@ theorem HiddenWf.swap {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
           cases ho with
           | base hl' hr' => exact ⟨_, hl', hr'⟩
         obtain rfl := Option.some.inj (hl.symm.trans hlr)
-        rw [Env.hiddenOf_consAnon] at hsub
-        have hΩ : ∀ j v, Ω.lookup j = some v → v.hiddenOf ⊆ Γ.hidden := fun j v hl₀ =>
-          (EnvRead.hiddenOf_subset (EnvRead.base (π := ⟨j, []⟩) hl₀ (.base rfl rfl))).trans
+        rw [Env.hiddenAdt_consAnon] at hsub
+        have hΩ : ∀ j v, Ω.lookup j = some v → v.hiddenAdt ⊆ Γ.hidden := fun j v hl₀ =>
+          (EnvRead.hiddenAdt_subset (EnvRead.base (π := ⟨j, []⟩) hl₀ (.base rfl rfl))).trans
             (Finset.union_subset_right hsub)
         intro x hx
-        rw [Env.hiddenOf_consAnon] at hx
+        rw [Env.hiddenAdt_consAnon] at hx
         rcases Finset.mem_union.mp hx with hx | hx
-        · exact hΩ _ _ hl ((hu.hiddenOf_subset.trans hro.hiddenOf_subset) hx)
-        · obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenOf hx
+        · exact hΩ _ _ hl ((hu.hiddenAdt_subset.trans hro.hiddenAdt_subset) hx)
+        · obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenAdt hx
           by_cases hj : j = π.pos
           · subst hj
             rw [Env.lookup_update_self hl] at hl'
             cases hl'
-            rcases Finset.mem_union.mp (hW.hiddenOf_subset_union hro hx') with hx' | hx'
+            rcases Finset.mem_union.mp (hW.hiddenAdt_subset_union hro hx') with hx' | hx'
             · exact hΩ _ _ hl hx'
             · exact Finset.union_subset_left hsub hx'
           · rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
@@ -429,7 +434,7 @@ theorem Read.botNone_not_adt {τ : BC.Value} :
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
-  | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+  | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
 /-- **Moving a value out of a place keeps `hidden_wf`** (Op-Move, Eval-Free): an empty bottom is
@@ -439,7 +444,7 @@ theorem HiddenWf.moveOut {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Pat
     (ho : EnvRead Ω π old) (hu : Read old Q u) (hw : EnvWrite Ω π (.bot none τ) Ω')
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon u Ω') :=
   HiddenWf.swap ho hu hw (by simp [Value.toBC, BC.Value.lifetimes])
-    (h.consAnon Read.botNone_not_adt (by simp [Value.hiddenOf]))
+    (h.consAnon Read.botNone_not_adt (by simp [Value.hiddenAdt]))
 
 
 /-- A mutable read never crosses a shared loan: no strict prefix of its path reads one. -/
@@ -476,6 +481,18 @@ theorem MutRead.not_shrLoan_above {v v' : Value} {P : PathElems} (h : MutRead v 
           obtain ⟨rfl, hQ⟩ := hAS
           exact ih hQ hS (hr.after_child rfl)
   | fakeMutLoan hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          intro vis ℓ ρ w he
+          cases he
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | ghost hv hP _ ih =>
       intro A S r hAS hS hr
       subst hv hP
       cases A with
@@ -654,7 +671,7 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
     (ho : EnvRead Ω π old) (hw : EnvWrite Ω π w Ω')
     (hwr : ∀ S r, Read w S r → (∃ T n cons αs? τs vs ηs, r = .adt T n cons αs? τs vs ηs) →
       ∃ S', S = e :: S' ∧ Read old S' r)
-    (hwh : w.hiddenOf = old.hiddenOf)
+    (hwh : w.hiddenAdt = old.hiddenAdt)
     (hwl : w.toBC.lifetimes ⊆ old.toBC.lifetimes ∪ X)
     (hX : ∀ x r, Ω.bindings[π.pos]? = some (.named x, r) → ∀ a ∈ X, a ∉ Γ.hidden)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ Ω' := by
@@ -715,15 +732,15 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
           | base hl' hr' => exact ⟨_, hl', hr'⟩
         obtain rfl := Option.some.inj (hl.symm.trans hlr)
         intro x hx
-        obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenOf hx
+        obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenAdt hx
         by_cases hj : j = π.pos
         · subst hj
           rw [Env.lookup_update_self hl] at hl'
           cases hl'
-          rw [hW.hiddenOf_congr hro hwh] at hx'
-          exact hsub ((EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl)).hiddenOf_subset hx')
+          rw [hW.hiddenAdt_congr hro hwh] at hx'
+          exact hsub ((EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
         · rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
-          exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenOf_subset hx')
+          exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenAdt_subset hx')
   case refine_5 =>
     cases hw with
     | base hl hW hΩ' =>
@@ -769,7 +786,7 @@ theorem Read.leaf_eq {w r : Value} {S : PathElems} (hleaf : ∀ e, w.childAt e =
 theorem HiddenWf.wrapHead {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v w : Value} {e : PathElem}
     (hwr : ∀ S r, Read w S r → (∃ T n cons αs? τs vs ηs, r = .adt T n cons αs? τs vs ηs) →
       ∃ S', S = e :: S' ∧ Read v S' r)
-    (hwh : w.hiddenOf = v.hiddenOf)
+    (hwh : w.hiddenAdt = v.hiddenAdt)
     (h : HiddenWf D Γ (Env.consAnon v Ω)) : HiddenWf D Γ (Env.consAnon w Ω) := by
   have hw : EnvWrite (Env.consAnon v Ω) ⟨0, []⟩ w (Env.consAnon w Ω) :=
     .base rfl (.base rfl rfl) (by simp [Env.consAnon, Env.update, Env.updateElems])

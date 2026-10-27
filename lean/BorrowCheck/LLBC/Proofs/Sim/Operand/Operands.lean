@@ -13,9 +13,9 @@ def Value.operandNodes : Value → Nat
   | .bot none _ => 0
   | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
-  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
+  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v ηr₁
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
-  | .bot (some v) _
+  | .bot (some v) _ | .ghost v _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs _ => 1 + (vs.map Value.operandNodes).sum
@@ -35,7 +35,8 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr
+  | ghost =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
   | fakeMutLoan α v => simp [Value.operandNodes] at h
@@ -79,7 +80,7 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       simp [Value.operandNodes]
   | var hv hP hout hw ih | activatedResBorrow hv hP hout hw ih
   | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih
-  | ifThenElse hv hP hout hw ih =>
+  | ifThenElse hv hP hout hw ih | ghost hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]
@@ -366,6 +367,13 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
   ∃ w Ω'_l, LLBC.EvalOp D Ω_l op_l w Ω'_l ∧
     ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
 
+/-- Ghost holders are transparent for the conversion to LLBC. -/
+theorem OpTransfer.unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env}
+    {op : BC.Operand} {v : Value} (h : OpTransfer D Δ Ω_r Ω_l op v Ω'_r) :
+    OpTransfer D Δ Ω_r Ω_l op v.unghost Ω'_r := by
+  obtain ⟨w, Ω'_l, he, hrel, henv, hevo⟩ := h
+  exact ⟨w, Ω'_l, he, hrel.unghost, henv, hevo⟩
+
 theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
@@ -626,14 +634,16 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hw hv' =>
       intro Ω_l h hs hEnv
       subst hop
-      exact move_transfer h hEnv hp hm hc hw
+      subst hv'
+      exact (move_transfer h hEnv hp hm hc hw).unghost
   | copy hop hp hc hΩ =>
       intro Ω_l h hs hEnv
       subst hop; subst hΩ
-      exact copy_transfer h hEnv hp hc (hs.1.read hp.read_at_output)
+      obtain ⟨π', hp'⟩ := Place.unghost hp
+      exact copy_transfer h hEnv hp' hc (hs.1.read hp'.read_at_output)
   | lit hop hv hΩ =>
       intro Ω_l h hs hEnv
       subst hop; subst hv; subst hΩ
@@ -720,13 +730,15 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hw hv' =>
       intro Ω_l h hEnv
       subst hop
-      exact weak_move_transfer h hEnv hp hm hc hw
-  | copy hop hp hc hΩ =>
+      subst hv'
+      exact (weak_move_transfer h hEnv hp hm hc hw).unghost
+  | copy hop hp₀ hc hΩ =>
       intro Ω_l h hEnv
       subst hop; subst hΩ
+      obtain ⟨π', hp⟩ := Place.unghost hp₀
       obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
       obtain ⟨w', hc_l, he'⟩ := hc.toLLBC h.1.tyVarsWf.typesClosed h.1.declsWf
         (h.1.read hp.read_at_output) hrel

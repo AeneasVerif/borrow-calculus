@@ -103,6 +103,11 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       have hl := hv.read (Value.preparationChild_read rfl)
       exact (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hc hl hold' hlold hlnew
         hs).preparation_parent rfl
+  | ghost he hs =>
+      subst v
+      have hold' := hold.conditional_constructor_child (.inr ⟨_, rfl⟩) hlold trivial
+      exact .ghost rfl
+        (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hm hw hv hold' hlold hlnew hs)
   | cyclicMutLoan he hmem hs =>
       subst v
       -- TODO(exadt-w3): the retained futures of a cyclic mutable loan are related to the
@@ -192,7 +197,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | cyclicResLoanExists he | cyclicMutLoan he | mutLoan he | mutLoanExists he
       | virtualMutLoan he | virtualMutLoanExists he | activatedResLoanSkip he
       | virtualMutLoanSkip he
-      | fakeMutLoanSkip he | botEnter he | shrLoanLeft he => cases he
+      | fakeMutLoanSkip he | botEnter he | shrLoanLeft he | ghost he => cases he
       | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
       | mutLoanRightExists he => cases he
 

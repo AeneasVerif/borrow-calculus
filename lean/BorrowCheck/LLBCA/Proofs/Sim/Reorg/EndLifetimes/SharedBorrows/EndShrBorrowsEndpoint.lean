@@ -81,6 +81,10 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             exact .ifThenElse rfl ht hi hr
     | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow | fnPtr =>
         simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | ghost child ηs =>
+        simp only [Value.toBC] at hend
+        simpa only [Value.endHardShrBorrows, Value.toBC] using
+          ih (sizeOf child) (by simp at hsize ⊢; omega) (v := child) hvalid hwf hend rfl
     | cyclicResLoan vis =>
         cases vis with
         | false | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend

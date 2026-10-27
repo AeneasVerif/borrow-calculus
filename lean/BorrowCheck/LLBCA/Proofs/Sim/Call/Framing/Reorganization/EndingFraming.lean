@@ -105,7 +105,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ξ : LftCtx} {
   | resLoan hs ht hp hc hfuture hn hseq ih
   | cyclicResLoan hs ht hfuture hn hseq hc ih
   | activatedResLoan hs ht hp hc hfuture hi ih
-  | activatedResBorrow hs ht hp hfuture hc ih =>
+  | activatedResBorrow hs ht hp hfuture hc ih | ghost hs ht hc ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf

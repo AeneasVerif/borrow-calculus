@@ -20,8 +20,8 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
   | .resLoan _ _ _ _ _ child _ _ _ _ _
-  | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
-  | .bot (some child) _ => Value.PreparationFuel Ω fuel child
+  | .activatedResLoan _ _ _ _ _ child _ | .activatedResBorrow _ _ _ _ child
+  | .ghost child _ | .bot (some child) _ => Value.PreparationFuel Ω fuel child
   | _ => True
 termination_by (fuel, sizeOf v)
 decreasing_by
@@ -48,11 +48,11 @@ theorem Value.PreparationFuel.sharedChild
     child.PreparationFuel Ω fuel := by
   unfold Value.sharedPreparationChild at he
   split at he
-  case h_1 | h_2 =>
+  case h_1 | h_2 | h_3 =>
       cases he
       rw [Value.PreparationFuel] at h
       exact h
-  case h_3 => exact h.child he
+  case h_4 => exact h.child he
 
 /-- The actual finite evaluation supplies zero-entry fuel. Borrow uniqueness
     makes the bound valid for every matching retained-payload read. -/
@@ -84,6 +84,12 @@ theorem PlaceEval.preparationFuel
   | enterSharedLoan he hk hp ih | enterVirtualMutLoan he hk hp ih
   | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih
   | enterActivatedResLoan he hp ih | enterActivatedResBorrow he hp ih =>
+      subst he
+      obtain ⟨fuel, hf⟩ := ih ho
+      refine ⟨fuel, ?_⟩
+      rw [Value.PreparationFuel]
+      exact hf
+  | enterGhost he hp ih =>
       subst he
       obtain ⟨fuel, hf⟩ := ih ho
       refine ⟨fuel, ?_⟩

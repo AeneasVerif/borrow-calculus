@@ -9,13 +9,13 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.activation_loan_payload {res vis : Bool} {α β : Option Lifetime}
     {p c f : BC.Value} {inner v : Value} {Q : PathElems}
-    (hr : Read (if res then .activatedResLoan α p c β f (inner.reservedFutureView vis β)
-      else inner.reservedFutureView vis β) Q v)
-    (hn : v ≠ .activatedResLoan α p c β f (inner.reservedFutureView vis β))
+    (hr : Read (if res then .activatedResLoan α p c β f (inner.reservedFutureView vis β) ηr₁
+      else .ghost (inner.reservedFutureView vis β) ηr₁) Q v)
+    (hn : v ≠ .activatedResLoan α p c β f (inner.reservedFutureView vis β) ηr₁)
+    (hg : v ≠ .ghost (inner.reservedFutureView vis β) ηr₁)
     (hf : v ≠ .fakeMutLoan none inner) :
-    ∃ R, Q = (if res then .loan :: reservedFuturePath vis β R
-      else reservedFuturePath vis β R) ∧ Read inner R v :=
-  hr.reservedLoanActivation_payload hn hf
+    ∃ R, Q = .loan :: reservedFuturePath vis β R ∧ Read inner R v :=
+  hr.reservedLoanGhostActivation_payload hn hg hf
 
 private theorem Read.activation_borrow_payload {res_b : Bool} {α β : Option Lifetime}
     {p f : BC.Value} {inner v : Value} {Q : PathElems}
@@ -53,7 +53,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
   (hreturn : returned.toBC = latestFuture p_b ts_b)
   (hwLoan : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
   (hwBorrow : EnvWrite Ω₁ π_b
     (if res_b then
       .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -85,8 +85,8 @@ include hdisj hwLoan hwBorrow in
 theorem Env.activateReserved_ownLoan :
     ∃ π, EnvRead Ω₂ π (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l) := by
   have hr := (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written
-  exact ⟨π_l ++ (if res then .loan :: reservedFuturePath vis β_l [] else reservedFuturePath vis β_l []),
-    hr.append (Read.reservedLoanActivation (.base rfl rfl))⟩
+  exact ⟨π_l ++ .loan :: reservedFuturePath vis β_l [],
+    hr.append (Read.reservedLoanGhostActivation (.base rfl rfl))⟩
 
 include hloan hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mutLoan_origin
@@ -100,7 +100,7 @@ theorem Env.activateReserved_mutLoan_origin
   · rcases hwLoan.read_cases hs with ⟨hd, ho⟩ | ⟨R, hπ, ho⟩ | ⟨R, hπ, hn, old, ho, hw⟩
     · exact .inr ⟨π, visible, a, suffix, ho⟩
     · obtain ⟨S, hR, hi⟩ := ho.activation_loan_payload
-        (by intro he; cases he) (by intro he; cases he)
+        (by intro he; cases he) (by intro he; cases he) (by intro he; cases he)
       exact .inl (hi.activation_leaf_value (by
         intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     · exact (hw.mutLoan_not_ancestor hn).elim
@@ -169,7 +169,7 @@ private theorem Env.activateReserved_midBorrow_origin
     ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨value, hs⟩
   · obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload
-      (by intro he; cases he) (by intro he; cases he)
+      (by intro he; cases he) (by intro he; cases he) (by intro he; cases he)
     have he := (hi.activation_leaf_value (by
       intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
@@ -260,7 +260,7 @@ theorem Env.activateReserved_cml_origin
   · rcases hwLoan.read_cases hs with ⟨hd, ho⟩ | ⟨R, hπ, ho⟩ | ⟨R, hπ, hn, old, ho, hw⟩
     · exact ⟨π, visible, a, suffix, ho⟩
     · obtain ⟨S, hR, hi⟩ := ho.activation_loan_payload
-        (by intro he; cases he) (by intro he; cases he)
+        (by intro he; cases he) (by intro he; cases he) (by intro he; cases he)
       have he := (hi.activation_leaf_value (by
         intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
@@ -309,7 +309,7 @@ theorem Env.activateReserved_cml_target
 
 private theorem activation_loan_toBC :
     (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).toBC =
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).toBC =
       (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
   cases res with
   | false =>
@@ -328,6 +328,14 @@ private theorem activation_borrow_toBC :
   cases res_b with
   | false => simpa only [Bool.false_eq_true, ↓reduceIte, Value.toBC] using congrArg (BC.Value.mutBorrow β_b f_b) hreturn
   | true => simp only [↓reduceIte, Value.toBC]; rfl
+
+private theorem activation_borrow_hiddenGrows :
+    Value.HiddenGrows (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) :=
+  .of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
 
 include hloan hwLoan in
 private theorem Env.activateReserved_mid_annotationsWf (hD : D.WellFormed)
@@ -348,10 +356,12 @@ private theorem Env.activateReserved_mid_annotationsWf (hD : D.WellFormed)
     · exact hts _ h
   have hΩa : Ω.AnnotationsWf D Δ.toBC := Env.AnnotationsWf.of_weak hΩw
   have hrep : (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
-      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
-      else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).AnnotationsWf D Δ.toBC := by
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).AnnotationsWf D Δ.toBC := by
     cases res with
-    | false => exact hml
+    | false =>
+        simp only [Bool.false_eq_true, if_false, Value.AnnotationsWf]
+        exact hml
     | true =>
         simp only [if_true]
         simp only [Value.AnnotationsWf]
@@ -365,18 +375,21 @@ private theorem Env.activateReserved_midCmb_origin
     (hr : EnvRead Ω₁ π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored value))
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     ∃ old, EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored old) ∧
-      BC.Subtype D Δ.toBC Γ ∅ value.toBC old.toBC := by
+      BC.Subtype D Δ.toBC Γ ∅ value.toBC old.toBC ∧ Value.HiddenGrows old value := by
   rcases hwLoan.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
-  · exact ⟨value, hs, .refl rfl⟩
+  · exact ⟨value, hs, .refl rfl, .refl value⟩
   · obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload
-      (by intro he; cases he) (by intro he; cases he)
+      (by intro he; cases he) (by intro he; cases he) (by intro he; cases he)
     have he := (hi.activation_leaf_value (by
       intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · have hi := EnvRead.inside_from_prefix hs hloan hπ
     obtain ⟨before, rfl, htype⟩ := hw.cmb_source_typed hn hi (.refl activation_loan_toBC) ((Env.AnnotationsWf.of_weak hΩw) hs)
-    exact ⟨before, hs, htype⟩
+    obtain ⟨before', heq, hgrow⟩ := hw.cmb_source_hiddenGrows hn hi Value.resLoan_activation_hiddenGrows
+    injection heq with _ _ _ _ _ _ _ hprev
+    subst hprev
+    exact ⟨before, hs, htype, hgrow⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmb_origin
@@ -385,12 +398,12 @@ theorem Env.activateReserved_cmb_origin
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π₀ a₀ p₀₀ p₀ s₀₀ s₀ value₀,
       EnvRead Ω π₀ (.cyclicMutBorrow k Α_c a₀ p₀₀ p₀ s₀₀ s₀ value₀) ∧
-        BC.Subtype D Δ.toBC Γ ∅ value.toBC value₀.toBC := by
+        BC.Subtype D Δ.toBC Γ ∅ value.toBC value₀.toBC ∧ Value.HiddenGrows value₀ value := by
   have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := Env.activateReserved_mid_annotationsWf hloan hwLoan hD hΩw
   rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
-  · obtain ⟨before, ho, htype⟩ := Env.activateReserved_midCmb_origin hloan hwLoan hs hΩw
-    exact ⟨π, a, promise₀, promise, stored₀, stored, before, ho, htype⟩
+  · obtain ⟨before, ho, htype, hgrow⟩ := Env.activateReserved_midCmb_origin hloan hwLoan hs hΩw
+    exact ⟨π, a, promise₀, promise, stored₀, stored, before, ho, htype, hgrow⟩
   · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
@@ -398,13 +411,17 @@ theorem Env.activateReserved_cmb_origin
     · cases he
     · obtain ⟨S₀, a₀, p₀₀, p₀, s₀₀, s₀, ho, htrace⟩ := hlinks.cyclicLinks.borrowOrigin hr
       exact ⟨π_l ++ (.loan :: S₀), a₀, p₀₀, p₀, s₀₀, s₀, value,
-        hloan.append (.resLoan rfl rfl ho), .refl rfl⟩
+        hloan.append (.resLoan rfl rfl ho), .refl rfl, .refl value⟩
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
     obtain ⟨before, rfl, htype⟩ := hw.cmb_source_typed hn hi (.refl (activation_borrow_toBC hreturn))
       (hΩ₁a hs)
-    obtain ⟨original, ho, htype₀⟩ := Env.activateReserved_midCmb_origin hloan hwLoan hs hΩw
-    exact ⟨π, a, promise₀, promise, stored₀, stored, original, ho, .transRule htype htype₀⟩
+    obtain ⟨before', heq, hgrow⟩ := hw.cmb_source_hiddenGrows hn hi activation_borrow_hiddenGrows
+    injection heq with _ _ _ _ _ _ _ hprev
+    subst hprev
+    obtain ⟨original, ho, htype₀, hgrow₀⟩ := Env.activateReserved_midCmb_origin hloan hwLoan hs hΩw
+    exact ⟨π, a, promise₀, promise, stored₀, stored, original, ho, .transRule htype htype₀,
+      hgrow₀.trans hgrow⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmb_target
@@ -413,7 +430,7 @@ theorem Env.activateReserved_cmb_target
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π' a' p'₀ p' s'₀ s' value',
       EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c a' p'₀ p' s'₀ s' value') ∧
-        BC.Subtype D Δ.toBC Γ ∅ value'.toBC value.toBC := by
+        BC.Subtype D Δ.toBC Γ ∅ value'.toBC value.toBC ∧ Value.HiddenGrows value value' := by
   have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := Env.activateReserved_mid_annotationsWf hloan hwLoan hD hΩw
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
@@ -423,7 +440,7 @@ theorem Env.activateReserved_cmb_target
     obtain ⟨R, a', p'₀, p', s'₀, s', ht, htrace⟩ := hlinks.cyclicLinks.borrowTarget hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), a', p'₀, p', s'₀, s', value,
       Env.activateReserved_returned_read hwBorrow ht,
-      .refl rfl⟩
+      .refl rfl, .refl value⟩
   · obtain ⟨middle, hm, htype₀⟩ := hwLoan.cmb_target_outside (.refl activation_loan_toBC) hloan hr hp
       (Env.AnnotationsWf.of_weak hΩw)
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
@@ -434,7 +451,14 @@ theorem Env.activateReserved_cmb_target
       cases he
     obtain ⟨last, ht, htype⟩ := hwBorrow.cmb_target_outside (.refl (activation_borrow_toBC hreturn)) hb₁ hm hn
       hΩ₁a
-    exact ⟨π, a, promise₀, promise, stored₀, stored, last, ht, .transRule htype htype₀⟩
+    obtain ⟨u₁, hu₁, hgrow₁⟩ := hwLoan.read_hiddenGrows hloan Value.resLoan_activation_hiddenGrows hr hp
+    have hu₁eq := EnvRead.det hu₁ hm
+    subst hu₁eq
+    obtain ⟨u₂, hu₂, hgrow₂⟩ := hwBorrow.read_hiddenGrows hb₁ activation_borrow_hiddenGrows hm hn
+    have hu₂eq := EnvRead.det hu₂ ht
+    subst hu₂eq
+    exact ⟨π, a, promise₀, promise, stored₀, stored, last, ht, .transRule htype htype₀,
+      Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂)⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -446,13 +470,10 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
     Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
   obtain ⟨π₀b, b, promise₀, promise, stored₀, stored, value, hb, htype⟩ := hwf.cmlToCmb hs
-  obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow⟩ :=
+  obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow, hgrow⟩ :=
     Env.activateReserved_cmb_target hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hb
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
-  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, HasType.ofSubtypeBack_at hbelow (by
-    -- TODO(exadt-w3): the activation keeps the hidden lifetimes bound by the typing
-    -- (`hidden(old) ⊆ hidden(new)` for the activated value).
-    exact sorry) htype⟩
+  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, HasType.ofSubtypeBack_at hbelow hgrow.le htype⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -461,16 +482,13 @@ theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k Α_c a future suffix) ∧
         HasType D Δ Γ ∅ value future := by
   intro π k b promise₀ promise stored₀ stored value A hr
-  obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow⟩ :=
+  obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow, hgrow⟩ :=
     Env.activateReserved_cmb_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hr
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   obtain ⟨π₀l, visible, a, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π', visible', a', suffix', ht⟩ :=
     Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
-  exact ⟨π', visible', a', future, suffix', ht, HasType.ofSubtypeBack_at hbelow (by
-    -- TODO(exadt-w3): the activation keeps the hidden lifetimes bound by the typing
-    -- (`hidden(old) ⊆ hidden(new)` for the activated value).
-    exact sorry) htype⟩
+  exact ⟨π', visible', a', future, suffix', ht, HasType.ofSubtypeBack_at hbelow hgrow.le htype⟩
 
 private theorem Option.activation_types_origin {a : Option ReservedDescriptor} {d : ReservedDescriptor}
     (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some d)) :
@@ -489,11 +507,11 @@ private theorem Env.activateReserved_midReserved_origin
     ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨value, d, hs, hd, ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl (.refl d)⟩
   · have hv : value ≠ .activatedResLoan α_l p_l current.toBC β_l
-        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
+        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList := by
       intro he
       subst value
       cases hd
-    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hd)
+    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hd) (by intro he; subst value; cases hd)
     have he := (hi.activation_leaf_value (by
       intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst value
@@ -666,11 +684,11 @@ private theorem Env.activateReserved_midOwnedBorrow_origin
     ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨value, hs, hid, hd.1⟩
   · have hv : value ≠ .activatedResLoan α_l p_l current.toBC β_l
-        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
+        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList := by
       intro he
       subst value
       cases hid
-    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid)
+    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid) (by intro he; subst value; cases hid)
     have he := (hi.activation_leaf_value (by
       intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst value
@@ -796,18 +814,17 @@ include hwLoan in
 private theorem Env.activateReserved_midLoan_cases
     {π : Path} {value : Value} {k : LoanId}
     (hr : EnvRead Ω₁ π value) (hid : value.loanId = some k) :
-    (π = π_l ++ (if res then .loan :: reservedFuturePath vis β_l []
-      else reservedFuturePath vis β_l []) ∧ k = ℓ) ∨
+    (π = π_l ++ .loan :: reservedFuturePath vis β_l [] ∧ k = ℓ) ∨
     ∃ before, EnvRead Ω π before ∧ before.loanId = some k ∧ ¬ Path.IsPrefix π_l π := by
   rcases hwLoan.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
   · exact .inr ⟨value, hs, hid, hd.1⟩
   · have hv : value ≠ .activatedResLoan α_l p_l current.toBC β_l
-        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
+        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList := by
       intro he
       subst value
       cases hid
-    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid)
+    obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid) (by intro he; subst value; cases hid)
     obtain ⟨rfl, he⟩ := hi.activation_leaf_value (by
       intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     subst value
@@ -824,8 +841,7 @@ include hdisj hwLoan hwBorrow in
 private theorem Env.activateReserved_loan_cases
     {π : Path} {value : Value} {k : LoanId}
     (hr : EnvRead Ω₂ π value) (hid : value.loanId = some k) :
-    (π = π_l ++ (if res then .loan :: reservedFuturePath vis β_l []
-      else reservedFuturePath vis β_l []) ∧ k = ℓ) ∨
+    (π = π_l ++ .loan :: reservedFuturePath vis β_l [] ∧ k = ℓ) ∨
     (∃ before, EnvRead Ω π before ∧ before.loanId = some k ∧ ¬ Path.IsPrefix π_l π) ∨
     ∃ Q, π = π_b ++ (if res_b then .loan :: .deref :: Q else .deref :: Q) ∧ Read returned Q value := by
   rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
@@ -885,8 +901,7 @@ theorem Env.activateReserved_loanUnique_of_unique
       omega
     · exact hfresh hownMem
   have hown : ∀ {π value}, EnvRead Ω₂ π value → value.loanId = some ℓ →
-      π = π_l ++ (if res then .loan :: reservedFuturePath vis β_l []
-        else reservedFuturePath vis β_l []) := by
+      π = π_l ++ .loan :: reservedFuturePath vis β_l [] := by
     intro π value hr hi
     rcases Env.activateReserved_loan_cases hdisj hwLoan hwBorrow hr hi with
       ⟨he, hk⟩ | ⟨before, hs, hid, hn⟩ | ⟨Q, he, hr⟩

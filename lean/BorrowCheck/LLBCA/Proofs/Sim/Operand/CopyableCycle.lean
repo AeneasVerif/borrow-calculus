@@ -225,6 +225,12 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       intro hcp hwf hal
       subst he
       simp [Value.toBC, BC.Value.CopyableD] at hcp
+  | ghost he hp hi ih =>
+      intro hcp hwf hal
+      subst he; subst hp
+      obtain ⟨Α, hwf⟩ := hwf
+      simp only [Value.toBC] at hcp
+      simpa [PathElem.derefCount] using ih hcp ⟨Α, hwf⟩ hal
   | base hQ _ =>
       intro _ _ _
       subst hQ

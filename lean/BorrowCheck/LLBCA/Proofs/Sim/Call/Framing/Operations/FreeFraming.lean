@@ -75,28 +75,34 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
   have hinv₀ := hinv
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, -, -⟩ := hinv
   have hD := hwf.declsWf
-  have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
-    BC.PathElems.bot_not_mem_toLLBCA Pi
-  have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
-    BC.PathElems.cycle_not_mem_toLLBCA Pi
-  obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
+  obtain ⟨v_box₀, i_l, Pi_l₀, hpl₀, hto_box₀, hal_box₀, hup₀, hmut₀, hreal₀⟩ :=
     access_toBC_mut_supported hwf hclosed hacc
+  obtain ⟨v_box, Q, hpl, hto_peel, hng, hup, hmut, hreal, hal_peel⟩ :=
+    Place.peelGhost hpl₀ hup₀ hmut₀ hreal₀
+  have hto_box := hto_peel.trans hto_box₀
+  have hal_box := hal_peel hal_box₀
+  have hnb := Value.RealizesPath.env_bot_not_mem hreal (place_envRead hpl)
+  have hnc := Value.RealizesPath.env_cycle_not_mem hreal (place_envRead hpl)
   have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
     hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
   obtain ⟨v, rfl, hto_v⟩ :=
     (toBC_box_inv hwf_box.fnPtrShaped hto_box).resolve_right
       (fun h => by
-        rcases h with hm | hc | hs | hr
+        rcases h with hm | hc | hs | hr | hg
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inl hm)
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
-        · exact hr.not_plain hwf_box hal_box trivial)
+        · exact hr.not_plain hwf_box hal_box trivial
+        · obtain ⟨w, ηs, hv, -⟩ := hg
+          exact hng w ηs hv)
   have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
   have hforget_v : Forgettable₀ D Δ (.ext Γ) ∅ false v :=
-    Forgettable.of_toBC hD hwf_v hal_box hto_v hdrop.toExt
+    Forgettable.of_toBC hD hwf_v
+      (((show HiddenWf D Γ Ω by simpa [Env.consAnonList] using hinv₀.hiddenWf).hiddenDistinct
+        (place_envRead hpl)).read (.derefBox rfl rfl (.base rfl rfl))) hto_v hdrop.toExt
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
-    envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
+    envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup hreal
   have hwfMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω₁) :=
     wf_move_relocate hwf hto_box hcompat hwb hwl hup hmut hnb
   have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
@@ -194,11 +200,10 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π :=
     hinv.envAccess_of_toBC (Or.inl rfl) haccBC
   have hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ := by
-    -- TODO(exadt-w3): the BC premise `Forgettable(toBC(Γ), ∅, τ)` read in `Γ` (as for
-    -- Eval-Assign): by `hinv.hiddenWf` the freed named binding mentions no hidden lifetime,
-    -- and on such types `toBC(Γ)` and `Γ` agree on the side conditions of the
-    -- forgettability rules.
-    exact sorry
+    have hfree := hinv.envAccess_hiddenFree haccBC
+    obtain ⟨hτwf, hτc⟩ := free_payload_wellFormed_of_namespace hinv.core.wellFormedAndLive hacc
+    exact LftCtx.forgettable_of_toBC hinv.core.wellFormedAndLive.declsWf
+      (fun x hx => hfree x (by simpa only [BC.Value.lifetimes] using hx)) hτwf hτc hdropBC
   obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
     free_access_write_of_namespace hinj hacc hwr
   have hwf := hinv.core.wellFormedAndLive

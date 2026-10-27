@@ -322,7 +322,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             have hbody := hbodies lv b hget
             rw [← hbfixed] at hbody
             obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
-            exact ⟨out, .switchBranch rfl hplace hget heval,
+            exact ⟨out, .switchBranch rfl hplace rfl hget heval,
               hresult.mono (houts lv b hget)⟩
           · cases hfall : fallback with
             | none => exact (hbranch (hcover hfall lv htype)).elim
@@ -337,7 +337,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 have hbody := hfbody b hfall
                 rw [← hbfixed] at hbody
                 obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
-                exact ⟨out, .switchFallback rfl hplace hbranch heval,
+                exact ⟨out, .switchFallback rfl hplace rfl hbranch heval,
                   hresult.mono (hfout b hfall)⟩
       | switchSymbolic he hdom hget_true hget_false hacc hexp_true htrue hexp_false hfalse hout =>
           injection he with hp hbranches hfall
@@ -376,7 +376,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             have h := EnvAccess.of_toBC (σ := id) (k := .immut) hinv (fun _ hk => by cases hk)
               (by simpa only [Env.toBCWithSymbols_id] using hrawAccess)
             simpa only [Env.toBCWithSymbols_id] using h
-          exact ⟨out, .switchSymbolic rfl hdom hget_true hget_false hrawAccess' hplace
+          exact ⟨out, .switchSymbolic rfl hdom hget_true hget_false hrawAccess' hplace rfl
             (Env.Expand.expandFn _ _ Ω (fun q hq =>
               (hinv.core.wellFormedAndLive.toWellFormed.bindingsWf q
                 (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
@@ -457,9 +457,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               subst hb
               subst Out
               have hv := Call.var_payload_frozen_toBC hinv
-              obtain ⟨Γf, hleA, hΓf⟩ := LftCtx.loop_context hle
+              obtain ⟨Γf, hleA, hΓf, hhcA⟩ := LftCtx.loop_context hle
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
-                source_loop_entry (blockSymbols b) hinv hinj hv hleA hsub (hΓf ▸ hvalid)
+                source_loop_entry (blockSymbols b) hinv hinj hv hleA hhcA hsub (hΓf ▸ hvalid)
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree
               have hbody₀ := hbody

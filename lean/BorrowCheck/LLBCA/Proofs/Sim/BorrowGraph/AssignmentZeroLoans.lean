@@ -42,7 +42,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case resLoan | cyclicResLoan => intros; simp_all only [Value.StructMoveable]
   case resBorrow | cyclicResBorrow => intros; rfl
   case activatedResLoan =>
-    intro α p c β f v ih hm hwf hal hc
+    intro α p c β f v _ ih hm hwf hal hc
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.2.2.1 hal.2.2.1
       (hc.read_without_cycle (.activatedResLoan rfl rfl (.base rfl rfl)) (by simp))
@@ -51,6 +51,10 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.2.1 hal.2.2.1
       (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
+  case ghost =>
+    intro v ηs ih hm hwf hal hc
+    simp only [Value.StructMoveable] at hm
+    exact ih hm hwf hal (hc.read_without_cycle (.ghost rfl rfl (.base rfl rfl)) (by simp))
   case lit => intros; rfl
   case fnPtr => intros; rfl
   case ifThenElse =>
@@ -91,7 +95,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm.2 hw hal.2
       (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc
+    intro α τ_p_0 τ_p τ_c_0 τ_c _ hm hwf hal hc
     rfl
   case deadShrBorrow =>
     intro α τ₀ τ hm hwf hal hc
@@ -150,6 +154,9 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       exact ih hwf.2.1 hal.2.2.1
         (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
+  | ghost hv hi ih =>
+      subst hv
+      exact ih hwf hal (hc.read_without_cycle (.ghost rfl rfl (.base rfl rfl)) (by simp))
   | lit hv
   | mutBorrow hv
   | cyclicMutBorrow hv
@@ -223,6 +230,7 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | symbolicElim hv hw hi ih => subst hw; rfl
   | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
+  | ghost hv hw hi ih => subst hw; exact ih
   | ifThenElse hv hw hi hcompat hvalid ih => subst hw; exact ih
   | tuple hv hw hlen hfields ih =>
       subst hw
@@ -241,7 +249,10 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction he with
-  | move hop hp hm hcompat hw => exact hm.zeroLoans hwf hal hc
+  | move hop hp hm hcompat hw hv' =>
+      subst hv'
+      exact (Value.unghost_rec (P := Moveable D Δ _) hm (fun _ _ => .lit rfl)
+        (fun _ _ _ _ => .fnPtr rfl)).zeroLoans hwf hal hc
   | copy hop hp hcopy hout => exact hcopy.zeroLoans
   | lit hop hv hout | literalValue hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>

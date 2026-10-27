@@ -47,8 +47,9 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoan res ℓ a₀ α p c vis b₀ β f ts
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       exact ⟨rfl, ViewExt.refl, CyclicRepr.refl c⟩
-  | activatedResLoan α p t β f c =>
-      exact ⟨rfl, .inl rfl, CyclicRepr.refl c⟩
+  | activatedResLoan α p t β f c ηs =>
+      exact ⟨rfl, .inl rfl, CyclicRepr.refl c, rfl⟩
+  | ghost c ηs => exact ⟨rfl, CyclicRepr.refl c⟩
   | activatedResBorrow α p β f c =>
       exact ⟨rfl, .refl rfl, CyclicRepr.refl c⟩
   | lit q l => exact ⟨rfl, rfl⟩
@@ -61,7 +62,7 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, rfl, rfl, ViewExt.refl, CyclicRepr.refl v⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ v =>
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, CyclicRepr.refl v⟩
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   | fakeMutLoan α v => exact ⟨rfl, CyclicRepr.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨Or.inl rfl, rfl, rfl, CyclicRepr.refl v⟩
   | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, rfl, rfl, rfl, .refl rfl⟩
@@ -166,7 +167,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∃ τs', w = .mutLoan vis ℓ α₀ α τ_f τs' ∧ ViewExt D Δ Γ τ_f τs τs'
     | .mutBorrow ℓ α₀ α τ₀ τ c =>
         ∃ d, w = .mutBorrow ℓ α₀ α τ₀ τ d ∧ CyclicRepr D Δ Γ c d
-    | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => w = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+    | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs => w = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
         ∃ d, w = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d ∧ CyclicRepr D Δ Γ c d
     | .virtualMutLoan α₀ α c τ_f τs =>
@@ -195,8 +196,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
         ∃ ts', w = .resBorrow res_b ℓ a₀ α p ts' b₀ β f₀ f ∧
           ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
-    | .activatedResLoan α p c β f v =>
-        ∃ d f', w = .activatedResLoan α p c β f' d ∧
+    | .activatedResLoan α p c β f v ηs =>
+        ∃ d f', w = .activatedResLoan α p c β f' d ηs ∧
           (f' = f ∨ BC.Subtype D Δ.toBC Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v d
     | .activatedResBorrow α p β f v =>
         ∃ d p', w = .activatedResBorrow α p' β f d ∧
@@ -211,6 +212,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d τ', w = .ifThenElse s b d τ_i_0 τ' ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
           CyclicRepr D Δ Γ c d
+    | .ghost c ηs => ∃ d, w = .ghost d ηs ∧ CyclicRepr D Δ Γ c d
     | .fnPtr f τs τ_fn τ_fn_0 => w = .fnPtr f τs τ_fn τ_fn_0 := by
   unfold CyclicRepr at h
   split at h
@@ -231,12 +233,12 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       rfl
   case h_11 =>
       obtain ⟨hvis, rfl, rfl, hc⟩ := h
       exact ⟨_, _, rfl, hvis, hc⟩
-  case h_10 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
+  case h_10 | h_25 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
   case h_13 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_15 =>
       obtain ⟨rfl, rfl, rfl, rfl, hq, hc⟩ := h
@@ -248,7 +250,11 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨he, hx, hc⟩ := h
       cases he
       exact ⟨_, _, rfl, hx, hc⟩
-  case h_19 | h_20 =>
+  case h_19 =>
+      obtain ⟨he, hf, hc, rfl⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hf, hc⟩
+  case h_20 =>
       obtain ⟨he, hf, hc⟩ := h
       cases he
       exact ⟨_, _, rfl, hf, hc⟩
@@ -264,7 +270,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨rfl, rfl, rfl, hτ, hc⟩ := h
       exact ⟨_, _, rfl, hτ, hc⟩
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_26 => cases h
 
 private theorem bot_annot_weakWf {D : BC.DeclCtx} {Δ : TyVarCtx} {o : Option Value}
     {τ : BC.Value} (h : (Value.bot o τ).WeakWellFormed D Δ) :
@@ -312,6 +318,9 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rw [BC.Value.WellFormed.resBorrow_iff] at hsource htarget
       exact .activatedResBorrow rfl rfl (hp.toCompatRec_target hD hsource.2.1.toL).symm
         (.refl rfl) (hc.toRaw hD hv.2.1 hw.2.1)
+  | ghost v ηs =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact .ghost rfl rfl (hc.toRaw hD hv hw)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       obtain ⟨d, ts', rfl, -, hc⟩ := h.invert
       obtain ⟨-, -, hseq, hcw, -, hfw, htsw⟩ := hw
@@ -467,7 +476,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∃ τs, v = .mutLoan vis ℓ α₀ α τ_f τs ∧ ViewExt D Δ Γ τ_f τs σs
     | .mutBorrow ℓ α₀ α τ₀ τ d =>
         ∃ c, v = .mutBorrow ℓ α₀ α τ₀ τ c ∧ CyclicRepr D Δ Γ c d
-    | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+    | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs => v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d =>
         ∃ c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c ∧ CyclicRepr D Δ Γ c d
     | .virtualMutLoan α₀ α d τ_f σs =>
@@ -496,8 +505,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | .resBorrow res_b ℓ a₀ α p ts b₀ β fpin f =>
         ∃ ts₀, v = .resBorrow res_b ℓ a₀ α p ts₀ b₀ β fpin f ∧
           ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
-    | .activatedResLoan α p c β f w =>
-        ∃ d f₀, v = .activatedResLoan α p c β f₀ d ∧
+    | .activatedResLoan α p c β f w ηs =>
+        ∃ d f₀, v = .activatedResLoan α p c β f₀ d ηs ∧
           (f = f₀ ∨ BC.Subtype D Δ.toBC Γ ∅ f f₀) ∧ CyclicRepr D Δ Γ d w
     | .activatedResBorrow α p β f w =>
         ∃ d p₀, v = .activatedResBorrow α p₀ β f d ∧
@@ -512,6 +521,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c τ₀, v = .ifThenElse s b c τ_i_0 τ₀ ∧ (∃ F, BC.SnapErasure D Γ F τ₀ τ) ∧
           CyclicRepr D Δ Γ c d
+    | .ghost d ηs => ∃ c, v = .ghost c ηs ∧ CyclicRepr D Δ Γ c d
     | .fnPtr f τs τ_fn τ_fn_0 => v = .fnPtr f τs τ_fn τ_fn_0 := by
   unfold CyclicRepr at h
   split at h
@@ -532,12 +542,12 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       rfl
   case h_11 =>
       obtain ⟨hvis, rfl, rfl, hc⟩ := h
       exact ⟨_, _, rfl, hvis, hc⟩
-  case h_10 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
+  case h_10 | h_25 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
   case h_13 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_15 =>
       obtain ⟨rfl, rfl, rfl, rfl, hq, hc⟩ := h
@@ -549,7 +559,11 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨he, hx, hc⟩ := h
       cases he
       exact ⟨_, _, rfl, hx, hc⟩
-  case h_19 | h_20 =>
+  case h_19 =>
+      obtain ⟨he, hf, hc, rfl⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hf, hc⟩
+  case h_20 =>
       obtain ⟨he, hf, hc⟩ := h
       cases he
       exact ⟨_, _, rfl, hf, hc⟩
@@ -565,14 +579,14 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨rfl, rfl, rfl, hτ, hc⟩ := h
       exact ⟨_, _, rfl, hτ, hc⟩
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_26 => cases h
 
 theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
     (w.loanId, w.mutBorrowId) = (v.loanId, v.mutBorrowId) := by
   unfold CyclicRepr at h
   split at h
-  case h_1 | h_2 | h_3 | h_4 | h_7 | h_9 | h_10 | h_12 | h_13 | h_14 | h_15 => rfl
+  case h_1 | h_2 | h_3 | h_4 | h_7 | h_9 | h_10 | h_25 | h_12 | h_13 | h_14 | h_15 => rfl
   case h_5 => obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h; rfl
   case h_6 | h_8 => obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h; rfl
   case h_16 => obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h; rfl
@@ -581,59 +595,125 @@ theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case h_18 | h_22 => cases h.1; rfl
   case h_23 => rfl
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_26 => cases h
 
 mutual
 /-- The cyclic representation keeps the hidden lifetimes: it relates the actual
     children pointwise and keeps the hidden lists of ADT values. -/
-theorem CyclicRepr.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v w : Value} (h : CyclicRepr D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
+theorem CyclicRepr.hiddenAdt_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : CyclicRepr D Δ Γ v w) : w.hiddenAdt = v.hiddenAdt := by
   unfold CyclicRepr at h
   split at h
   case h_1 | h_5 | h_7 | h_12 | h_13 | h_16 | h_18 | h_22 | h_24 =>
-      simp only [Value.hiddenOf]
-  case h_2 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2
-  case h_3 => simp only [Value.hiddenOf]; exact CyclicReprList.hiddenOf_eq h ∅
-  case h_4 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h
-  case h_6 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2.2.2.2
-  case h_8 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2.2.2.2.2.2
-  case h_9 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2.2.2
-  case h_10 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2
-  case h_11 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2.2
+      simp only [Value.hiddenAdt]
+  case h_2 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2
+  case h_3 => simp only [Value.hiddenAdt]; exact CyclicReprList.hiddenAdt_eq h ∅
+  case h_4 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h
+  case h_6 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.2.2.2
+  case h_8 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.2.2.2.2.2
+  case h_9 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.2.2
+  case h_10 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2
+  case h_25 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2
+  case h_11 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.2
   case h_14 =>
       obtain ⟨-, hc⟩ := h
       unfold CyclicReprOpt at hc
       split at hc
-      case h_1 => simp only [Value.hiddenOf]
-      case h_2 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq hc
+      case h_1 => simp only [Value.hiddenAdt]
+      case h_2 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq hc
       case h_3 => cases hc
   case h_15 =>
       obtain ⟨-, -, -, rfl, -, hc⟩ := h
-      simp only [Value.hiddenOf]
-      rw [CyclicReprList.hiddenOf_eq hc ∅]
-  case h_17 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2
-  case h_19 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2
-  case h_20 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2
-  case h_21 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2
-  case h_23 => simp only [Value.hiddenOf]; exact CyclicRepr.hiddenOf_eq h.2.2.2.2
-  case h_25 => cases h
+      simp only [Value.hiddenAdt]
+      rw [CyclicReprList.hiddenAdt_eq hc ∅]
+  case h_17 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2
+  case h_19 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.1
+  case h_20 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2
+  case h_21 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2
+  case h_23 => simp only [Value.hiddenAdt]; exact CyclicRepr.hiddenAdt_eq h.2.2.2.2
+  case h_26 => cases h
 termination_by sizeOf v
 
-/-- `CyclicRepr.hiddenOf_eq`, pointwise along a list, from any accumulator. -/
-theorem CyclicReprList.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+/-- `CyclicRepr.hiddenAdt_eq`, pointwise along a list, from any accumulator. -/
+theorem CyclicReprList.hiddenAdt_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs ws : List Value} (h : CyclicReprList D Δ Γ vs ws) (acc : Finset Lifetime) :
-    ws.foldl (fun acc v => acc ∪ v.hiddenOf) acc =
-      vs.foldl (fun acc v => acc ∪ v.hiddenOf) acc := by
+    ws.foldl (fun acc v => acc ∪ v.hiddenAdt) acc =
+      vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc := by
   unfold CyclicReprList at h
   split at h
   case h_1 => rfl
   case h_2 =>
       simp only [List.foldl_cons]
-      rw [CyclicRepr.hiddenOf_eq h.1]
-      exact CyclicReprList.hiddenOf_eq h.2 _
+      rw [CyclicRepr.hiddenAdt_eq h.1]
+      exact CyclicReprList.hiddenAdt_eq h.2 _
   case h_3 => cases h
 termination_by sizeOf vs
 end
+
+mutual
+/-- The cyclic representation keeps the retained lists. -/
+theorem CyclicRepr.retained_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : CyclicRepr D Δ Γ v w) : w.retained = v.retained := by
+  unfold CyclicRepr at h
+  split at h
+  case h_1 | h_5 | h_12 | h_13 | h_16 | h_18 | h_22 | h_24 =>
+      simp only [Value.retained]
+  case h_7 => obtain ⟨-, -, -, -, -, rfl⟩ := h; simp only [Value.retained]
+  case h_2 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2
+  case h_3 => simp only [Value.retained]; exact CyclicReprList.retained_eq h 0
+  case h_4 => simp only [Value.retained]; exact CyclicRepr.retained_eq h
+  case h_6 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2.2.2.2
+  case h_8 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2.2.2.2.2.2
+  case h_9 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2.2.2
+  case h_10 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2
+  case h_25 =>
+    obtain ⟨rfl, hc⟩ := h
+    simp only [Value.retained]
+    rw [CyclicRepr.retained_eq hc]
+  case h_11 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2.2
+  case h_14 =>
+      obtain ⟨-, hc⟩ := h
+      unfold CyclicReprOpt at hc
+      split at hc
+      case h_1 => simp only [Value.retained]
+      case h_2 => simp only [Value.retained]; exact CyclicRepr.retained_eq hc
+      case h_3 => cases hc
+  case h_15 =>
+      obtain ⟨-, -, -, -, -, hc⟩ := h
+      simp only [Value.retained]
+      exact CyclicReprList.retained_eq hc 0
+  case h_17 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2
+  case h_19 =>
+      obtain ⟨-, -, hc, rfl⟩ := h
+      simp only [Value.retained]
+      rw [CyclicRepr.retained_eq hc]
+  case h_20 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2
+  case h_21 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2
+  case h_23 => simp only [Value.retained]; exact CyclicRepr.retained_eq h.2.2.2.2
+  case h_26 => cases h
+termination_by sizeOf v
+
+/-- `CyclicRepr.retained_eq`, pointwise along a list, from any accumulator. -/
+theorem CyclicReprList.retained_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {vs ws : List Value} (h : CyclicReprList D Δ Γ vs ws) (acc : Multiset Lifetime) :
+    ws.foldl (fun acc v => acc + v.retained) acc =
+      vs.foldl (fun acc v => acc + v.retained) acc := by
+  unfold CyclicReprList at h
+  split at h
+  case h_1 => rfl
+  case h_2 =>
+      simp only [List.foldl_cons]
+      rw [CyclicRepr.retained_eq h.1]
+      exact CyclicReprList.retained_eq h.2 _
+  case h_3 => cases h
+termination_by sizeOf vs
+end
+
+/-- The cyclic representation keeps the hidden lifetimes (ADT hidden lists and retained
+    lists). -/
+theorem CyclicRepr.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : CyclicRepr D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
+  simp only [Value.hiddenOf, h.hiddenAdt_eq, h.retained_eq]
 
 theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) (e : PathElem) :
@@ -674,6 +754,10 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases e with
       | loan => exact .some h.2
       | var | deref | cycle | bot | field | ifThenElse => exact .none
+  case h_25 =>
+      cases e with
+      | loan => exact .some h.2
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_11 =>
       cases e with
       | loan => exact .some h.2.2.2
@@ -695,7 +779,11 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases e with
       | loan => exact .some h.2.2
       | var | deref | cycle | bot | field | ifThenElse => exact .none
-  case h_19 | h_20 =>
+  case h_19 =>
+      cases e with
+      | loan => exact .some h.2.2.1
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
+  case h_20 =>
       cases e with
       | loan => exact .some h.2.2
       | var | deref | cycle | bot | field | ifThenElse => exact .none
@@ -709,7 +797,7 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case h_24 =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
-  case h_25 => cases h
+  case h_26 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w r : Value} {P : PathElems} (h : CyclicRepr D Δ Γ v w)

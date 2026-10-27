@@ -440,7 +440,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     HiddenEq Ω.outFrames Ω'.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   cases h with
-  | @deadMutBorrow π α τp₀ τp τc₀ τc hr hw =>
+  | @deadMutBorrow π α τp₀ τp τc₀ τc _ hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
@@ -634,9 +634,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.2.1 rfl
           exact congrArg (fun c => Value.resLoan res ℓ α₀ α p c vis β₀ β f ts) he
-      | activatedResLoan α p c β f v =>
+      | activatedResLoan α p c β f v ηs =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
-          exact congrArg (Value.activatedResLoan α p c β f) he
+          exact congrArg (fun w => Value.activatedResLoan α p c β f w ηs) he
       | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.1 rfl
           exact congrArg (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts) he
@@ -658,6 +658,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | box v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
+      | ghost v ηs =>
+          have he := ih _ (by simp_all; omega) v h rfl
+          exact congrArg (fun w => Value.ghost w ηs) he
       | adt T n cons αs τs vs ηs =>
           have hfields₀ : Values.AllValidLifetimes Γ
               (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by

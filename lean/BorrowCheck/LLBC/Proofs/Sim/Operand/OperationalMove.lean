@@ -101,6 +101,12 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       rw [ToLLBC.cases_iff] at he
       exact ih hc hEnv (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (by simpa using hn) he
+  | ghost hv hm ih =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hc hEnv (hr.append (.ghost rfl rfl (.base rfl rfl)))
+        (by simpa using hn) he
   | shrBorrow hv =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv

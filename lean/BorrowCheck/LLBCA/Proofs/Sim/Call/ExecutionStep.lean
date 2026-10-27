@@ -399,15 +399,6 @@ theorem call_frozen_induction_step
             fun α hα => LftCtx.live_of_toBC_live (hαs α hα)
           have hτsΓ : ∀ τ ∈ τs.map (BC.Value.substSymbols ν), BC.Value.AllLiveLifetimes Γ τ :=
             fun τ hτ => (hτs τ hτ).mono (fun _ h => LftCtx.live_of_toBC_live h)
-          have hargsΓ : ∀ k < m, ∀ x τ_k, f_d.inputs[k]? = some (x, τ_k) →
-              BC.Subtype D Δ.toBC Γ ∅ (υs k)
-                (BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) τ_k) := by
-            -- TODO(exadt-w3): `hargs` read in `Γ` (WP13 bridge, as `EnvSubtype.of_toBC`): the
-            -- argument `υs k` is the BC image of a held value (no hidden lifetime by
-            -- `hidden_wf`, D3 caveat for anonymous values) and the instantiated input type has
-            -- its lifetimes live in `toBC(Γ)`; rename the hidden lifetimes of the intermediate
-            -- types of the derivation away, then `toBC(Γ)` and `Γ` agree on it.
-            sorry
           have hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
               BC.EvalOp D Δ.toBC Γ.toBC (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbols_eq_self] using hops
@@ -449,8 +440,35 @@ theorem call_frozen_induction_step
             apply hasType_of_namespace_layout hD hinj (hwvalues k hk)
               (substFunDecl_wellFormed hD hlenτraw hwargsRaw hwτ)
               (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ).symm
-            rw [htypes k hk]
-            exact hargsΓ k (by simpa only [hmops] using hk) x τ hget
+            -- `hargs` read in `Γ`: the argument is the result of a BC operand evaluated in
+            -- `toBC(Γ)` from a valid environment, and the instantiated input type has its
+            -- lifetimes valid in `toBC(Γ)`; neither mentions a hidden lifetime.
+            have hmemIn : τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output] :=
+              List.mem_append_left _ (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩)
+            have hTvalid : (τ.substFunDecl f_d αs
+                (τs.map (BC.Value.substSymbols ν))).AllValidLifetimes Γ.toBC := by
+              have h1 := signature_subst_allValid hwf hσlft hσty hαs
+                (fun τ' hτ' => (allLiveLifetimes_of_substSymbols ν τ'
+                  (hτs _ (List.mem_map.mpr ⟨τ', hτ', rfl⟩))).allValid)
+                (fun τ' hτ' => (hwargsRaw τ' hτ').closed) hmemIn
+              rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty hmemIn] at h1
+              exact (BC.Value.LayoutEquivalent.allValid_iff
+                (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ)
+                Γ.toBC).mp ((allValidLifetimes_substSymbols ν Γ.toBC _).mpr h1)
+            obtain ⟨himg_k, hinv_k, -, -⟩ := hstages k (Nat.le_of_lt hk)
+            have hυvalid : (υs k).AllValidLifetimes Γ.toBC := by
+              have hΩk := hinv_k.image_allValid_toBC_held ν
+              rw [himg_k] at hΩk
+              exact Call.evalOp_value_allValid
+                (hsteps k hk ops[k] (List.getElem?_eq_getElem hk)) hΩk
+            have hcv := ((hwvalues k hk).weak hD).toBC_closed
+            have hcs := BC.Value.ClosedIn.substSymbols ν hcv
+            have hsub := hargs k (by simpa only [hmops] using hk) x τ hget
+            rw [← htypes k hk] at hυvalid hsub
+            exact LftCtx.subtype_of_toBC hD (LftCtx.not_hidden_of_toBC_allValid hυvalid)
+              (LftCtx.not_hidden_of_toBC_allValid hTvalid)
+              ((hwvalues k hk).toBC.substSymbols hcv.toLCv ν) hcs
+              ((hsub.closed_iff hD).mp hcs) hsub
           have hlargsLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ := by
             intro τ hτ
             exact allLiveLifetimes_of_substSymbols ν τ
@@ -530,15 +548,12 @@ theorem call_frozen_induction_step
           obtain ⟨Γc, hΓc, hcle, hcge, hi_lift⟩ : ∃ Γc : LftCtx,
               Γc.toBC = liftContext Γ.toBC (f_d.lftCtx hwf.validLftCtx) σ.applyLft ∧
               Γ.freeze.Le Γc ∧ Γc.Le Γ.freeze ∧ Env.SimInvariant D Δ Γc [] Ω_e := by
-            -- TODO(exadt-w3): the callee context of LLBCα: `Γc` with live
-            -- `liftContext(toBC Γ).live ∪ Γ.hidden`, frozen `liftContext(toBC Γ).frozen`,
-            -- constraints `liftContext(toBC Γ).constraints ∪ Γ.hconstraints` and hidden
-            -- `Γ.hidden` (well formed: the instantiated signature lifetimes are `αs`, live in
-            -- `toBC(Γ)`); `toBC(Γc)` is the lifted context, `Γ.freeze ≡ Γc` lifts `hcontextEq`
-            -- (`toBC(Γ.freeze) = toBC(Γ).freeze`, the hidden constraints are shared, hidden
-            -- lifetimes are sinks), and the invariant transports by `Env.SimInvariant.mono`
-            -- (`Γc.hconstraints = Γ.freeze.hconstraints`).
-            sorry
+            -- `Reorg-Equiv` read back in LLBCα at `freeze(Γ)`: `hcontextEq` relates
+            -- `toBC(freeze(Γ)) = freeze(toBC(Γ))` and the lifted context.
+            obtain ⟨Γc, hΓc, hcle, hcge, hi_lift⟩ := hi_e.equiv_of_toBC
+              (by rw [LftCtx.toBC_freeze]; exact hcontextEq.1)
+              (by rw [LftCtx.toBC_freeze]; exact hcontextEq.2)
+            exact ⟨Γc, hΓc, hcle, hcge, hi_lift⟩
           have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
             rw [hf_e]
             exact FrameTransport.refl _
@@ -699,20 +714,38 @@ theorem call_frozen_induction_step
               have hvalid_desiredΓ : (τ_out.substSymbols χ).AllValidLifetimes Γ_b :=
                 hvalid_desired.mono (fun _ h => LftCtx.live_of_toBC_live h)
               have hsub_desiredΓ : BC.Subtype D Δ.toBC Γ_b ∅ τ_raw (τ_out.substSymbols χ) := by
-                -- TODO(exadt-w3): `hsub_desired` read in `Γ_b` (WP13 bridge, as
-                -- `EnvSubtype.of_toBC`): `τ_raw` is the BC image of the named binding `@out`
-                -- (no hidden lifetime by `hidden_wf` of `hi_b`) and the target has its
-                -- lifetimes valid in `toBC(Γ_b)` (`hvalid_desired`); rename the hidden
-                -- lifetimes of the intermediate types of the derivation away, then `toBC(Γ_b)`
-                -- and `Γ_b` agree on it.
-                sorry
+                -- `hsub_desired` read in `Γ_b`: `τ_raw` is the BC image of the named binding
+                -- `@out` (no hidden lifetime by `hidden_wf` of `hi_b`) and the target has its
+                -- lifetimes valid in `toBC(Γ_b)` (`hvalid_desired`).
+                have hrawFree : ∀ x ∈ τ_raw.lifetimes, x ∉ Γ_b.hidden := by
+                  intro x hx hh
+                  obtain ⟨q, hq, hqe⟩ := Option.map_eq_some_iff.mp hlookup_raw
+                  obtain ⟨⟨b, v⟩, hm, hb⟩ := List.mem_filterMap.mp (List.mem_of_find?_eq_some hq)
+                  cases b with
+                  | anon => simp at hb
+                  | named y =>
+                      simp only [Option.some.injEq] at hb
+                      subst hb
+                      have h3 := hi_b.hiddenWf.2.2 y v
+                        (mem_consAnonList_of_mem (Env.mem_bindings_of_mem_curFrame hm))
+                      rw [← hqe] at hx
+                      exact (Finset.eq_empty_iff_forall_notMem.mp h3) x
+                        (Finset.mem_inter.mpr ⟨hx, hh⟩)
+                have hcout : (τ_out.substSymbols χ).Closed :=
+                  (hrawLayout.closed_iff hD).mp (BC.Value.WellFormed.closed _ hwraw)
+                have hcraw : τ_raw.Closed := (hsub_desired.closed_iff hD).mpr hcout
+                exact LftCtx.subtype_of_toBC hD hrawFree
+                  (LftCtx.not_hidden_of_toBC_allValid hvalid_desired)
+                  ((hsub_desired.wellFormedL_iff hD hcraw).mpr hwdesired) hcraw hcout hsub_desired
               obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
                 hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
                 hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
                 widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_desiredΓ
                   hvalid_desiredΓ hmove_desired
-              have hreturned : v_out.toBCWithSymbols ν = τ_out := by
-                rw [Value.toBCWithSymbols, htype_out]
+              have htype_m : v_out.unghost.toBC = τ_out.substSymbols χ :=
+                (Value.toBC_unghost v_out).trans htype_out
+              have hreturned : v_out.unghost.toBCWithSymbols ν = τ_out := by
+                rw [Value.toBCWithSymbols, htype_m]
                 exact namespace_image_of_layout hχ houtputLayout
               have hbottoms_raw : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
                   ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ') := by
@@ -723,7 +756,8 @@ theorem call_frozen_induction_step
                 return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
                   hmove_out_rt hi_r hbottoms_raw hget_out himage_r
               have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
-                hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
+                hi_w.curFrame_overwritable_of_move hlook_w
+                  (Moveable.of_unghost hmove_out_rt.moveable_of_move)
                   (by rw [← hΩ_r]; exact hd_r)
               have hle_b : Γ_b.toBC.Le Γ.toBC.freeze := by
                 rw [hcontext_b]
@@ -764,12 +798,20 @@ theorem call_frozen_induction_step
                   π_dest τ_out Ω' := by
                 rw [hcaller_image]
                 exact hwrite
-              have hmoved : v_out.toBC.isMoveable D Δ.toBC := by
-                rw [htype_out]
+              have hmoved : v_out.unghost.toBC.isMoveable D Δ.toBC := by
+                rw [htype_m]
                 exact hmove_desired
+              have hvh_out : v_out.unghost.toBC.lifetimes ∩ Γ_r.hidden = ∅ := by
+                apply Finset.eq_empty_of_forall_notMem
+                intro a ha
+                obtain ⟨hl, hh⟩ := Finset.mem_inter.mp ha
+                rw [htype_m] at hl
+                rw [hΓ_r.2.2.2] at hh
+                exact LftCtx.not_hidden_of_toBC_live
+                  (BC.Value.lifetimes_allLive hvalid_desired a hl) hh
               obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest,
                 hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-                store_held_result_namespace hinj hi_return hv_return hreturned hmoved
+                store_held_result_namespace hinj hi_return hv_return hreturned hvh_out hmoved
                   hacc_return hdrop_return hcompat hwrite_return
               have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
               have hmember : BC.Outcome.state .unit Γ_r.toBC
@@ -791,11 +833,11 @@ theorem call_frozen_induction_step
                   rw [← hlstart]
                   exact CallerTransport.of_chain (fun k hk =>
                     EvalOp.callerTransport (hchain k hk ops[k] (List.getElem?_eq_getElem hk)))
-                have hout_mem : (BC.Binder.anon, v_out) ∈
-                    (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
+                have hout_mem : (BC.Binder.anon, v_out.unghost) ∈
+                    (Env.consAnonList [v_out.unghost] Ω_r.popFrame).bindings := by
                   rw [Env.bindings_consAnonList]
                   exact List.mem_append_left _ (by simp)
-                have hPv : CallOutputValue D Δ Γ ν f αs τs v_out := by
+                have hPv : CallOutputValue D Δ Γ ν f αs τs v_out.unghost := by
                   refine ⟨Γ_r, hΓ_rBC, held_value_wellFormed hi_return (List.mem_singleton_self _),
                     hi_return.core.wellFormedAndLive.allLive _ hout_mem, ?_⟩
                   intro f_d' hdecl'

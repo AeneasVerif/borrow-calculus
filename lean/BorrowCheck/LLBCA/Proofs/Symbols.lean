@@ -85,6 +85,9 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     intros
     rename_i ih
     simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using ih
+  case ghost =>
+    intro v ηs ih
+    simpa only [Value.toBC, Value.symbols] using ih
   case shrLoan =>
     intro vis ℓ α v ih
     cases vis with

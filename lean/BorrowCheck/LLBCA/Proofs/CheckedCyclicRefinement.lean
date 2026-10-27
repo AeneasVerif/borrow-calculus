@@ -53,8 +53,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p_0 τ'_p v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c =>
-      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c ηs' =>
+      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c ∧ ηs' = ηs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v,
       .cyclicMutBorrow ℓ' Α_c' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
       ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧
@@ -87,9 +87,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .resBorrow res ℓ a₀ α p ts b₀ β f₀ f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f'₀ f' =>
       (res', k, a'₀, α', p', b'₀, β', f'₀, f') = (res, ℓ, a₀, α, p, b₀, β, f₀, f) ∧
         ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
-  | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
+  | .activatedResLoan α p c β f v ηs, .activatedResLoan α' p' c' β' f' w ηs' =>
       (α', p', c', β') = (α, p, c, β) ∧
-        (f' = f ∨ BC.Subtype D Δ.toBC Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w
+        (f' = f ∨ BC.Subtype D Δ.toBC Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w ∧ ηs' = ηs
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
       (α', β', f') = (α, β, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
@@ -105,6 +105,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         CyclicRepr D Δ Γ v v'
   | .fnPtr f τs τ_fn τ_fn_0, .fnPtr f' τs' τ'_fn τ'_fn_0 =>
       f' = f ∧ τs' = τs ∧ τ'_fn = τ_fn ∧ τ'_fn_0 = τ_fn_0
+  | .ghost v ηs, .ghost v' ηs' => ηs' = ηs ∧ CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/
@@ -140,7 +141,7 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
     ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
       (τ_s_b : List BC.Value),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
-      HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
+      HasType D Δ Γ ∅ v_c τ_p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_b τ_f)
 
 end BorrowCheck.LLBCA
 

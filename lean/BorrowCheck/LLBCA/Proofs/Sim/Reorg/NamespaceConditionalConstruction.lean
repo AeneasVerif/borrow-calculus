@@ -110,10 +110,13 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | lit hs ht hi =>
       cases hs
       cases ht
-      -- TODO(exadt-w3): scalar singletons under extended subtyping: the counterpart of
-      -- `scalarSingleton_backward` for `BC.ExtSubtype` (by induction on the extended
-      -- derivation, as for `BC.SharedSubtype`), giving `lit (val l) ≤ lit (val lit) → l = lit`.
-      exact sorry
+      rcases BC.ExtSubtype.literal_view hi with h | h
+      · cases h
+        rfl
+      · rename_i l
+        cases l with
+        | bool b => cases h
+        | int τ n => cases h
   | var hs | mutBorrow hs | mutBorrowExists hs | cyclicMutBorrow hs | cyclicMutBorrowExists hs
   | deadMutBorrow hs | deadMutBorrowExists hs | shrBorrow hs | deadShrBorrow hs
   | mutLoan hs | mutLoanExists hs | virtualMutLoan hs | virtualMutLoanExists hs
@@ -123,7 +126,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | activatedResBorrowSkip hs | resLoan hs | resLoanExists hs | cyclicResLoan hs
   | cyclicResLoanExists hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
-  | adt hs | adtView hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
+  | adt hs | adtView hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs | ghost hs =>
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht | mutLoanRightExists ht =>
@@ -177,6 +180,12 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨vis, transparent, π', hp⟩ := ih hm heq hwf
         (hread.append (.fakeMutLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
       exact ⟨vis, transparent, π', .enterFakeMutLoan rfl hp⟩
+  | ghost hs hi ih =>
+      subst hs
+      intro π
+      obtain ⟨vis, transparent, π', hp⟩ := ih hm heq hwf
+        (hread.append (.ghost rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
+      exact ⟨vis, transparent, π', .enterGhost rfl hp⟩
   | activatedResBorrowSkip hs hi ih =>
       subst hs
       intro π
@@ -476,7 +485,7 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
   | var hv | derefBox hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldAdt hv | ifThenElse hv | ghost hv => cases hv
 
 private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
     {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
@@ -491,7 +500,7 @@ private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho
   | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
+  | fieldAdt hv hg hp ho | ifThenElse hv hp ho | ghost hv hp ho => cases ho
 
 private theorem write_resLoan_target {out new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
@@ -506,7 +515,7 @@ private theorem write_resLoan_target {out new : Value} {P : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldAdt hv | ifThenElse hv | ghost hv => cases hv
 
 private theorem write_resLoan_source {old new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
@@ -522,7 +531,7 @@ private theorem write_resLoan_source {old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
+  | fieldAdt hv hg hp ho | ifThenElse hv hp ho | ghost hv hp ho => cases ho
 
 /-- The source path is not a strict ancestor of the cut. -/
 private def NotAboveCut (cut source : Path) : Prop :=
@@ -879,7 +888,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   simp only [BC.Value.substSymbols] at hg
   obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
   obtain ⟨i, Pi⟩ := π'
-  obtain ⟨v, j, hp, hto, hl, hu, hm⟩ :=
+  obtain ⟨v, j, Pi_l, hp, hto, hl, hu, hm, hreal⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha
   have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
@@ -893,19 +902,19 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     writeExists_of_place hp
       (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm) (τ'.substSymbols η.symm))
   have hi := conditional_write_preserves hinv hp hu hm
-    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
+    (Value.RealizesPath.env_bot_not_mem hreal hp.read_at_output) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
     cases b with
     | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols, hto]
     | true => simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, hto]
-  have he := envWrite_toBC hp ha hwrite₀ hw hnew hinv.closedCycles hm hu
+  have he := envWrite_toBC hp ha hwrite₀ hw hnew hinv.closedCycles hm hu hreal
   refine ⟨Ω', ?_, hi,
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
   cases b with
-  | false => exact .single (.addIfThenElseFalse hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
-  | true => exact .single (.addIfThenElseTrue hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
+  | false => exact .single (.addIfThenElseFalse hpflag rfl hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
+  | true => exact .single (.addIfThenElseTrue hpflag rfl hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
 
 theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}

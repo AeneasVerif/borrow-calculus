@@ -75,20 +75,22 @@ theorem runtime_fresh_framed
     E.toBCWithSymbols_congr (fun a ha => hfix a (Finset.mem_union_left _ ha))
   obtain ⟨i, Pi⟩ := π
   have ha₀ := access_of_namespace hν ha
-  obtain ⟨v, j, hp, hto, hal, hu, hm⟩ :=
+  obtain ⟨v₀, j, Pi_l₀, hp₀, hto₀, hal₀, hu₀, hm₀, hreal₀⟩ :=
     access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
-  have hr : EnvRead E ⟨j, Pi.toLLBCA⟩ v := by
+  obtain ⟨v, Q, hp, hto', hng, hu, hm, hreal, halw⟩ := Place.peelGhost hp₀ hu₀ hm₀ hreal₀
+  have hto := hto'.trans hto₀
+  have hal := halw hal₀
+  generalize Pi_l₀ ++ Q = Pi_l at hp hu hm hreal
+  have hr : EnvRead E ⟨j, Pi_l⟩ v := by
     cases hp with
     | base hf hl he => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) he rfl
   obtain ⟨tag, lv, rfl, htag, hl⟩ :=
     literal_of_mutable_image (hm.wellFormed hi.core.wellFormedAndLive.bindingsWf hr)
-      hal hi.closedCycles (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
+      hal hi.closedCycles (Value.RealizesPath.env_cycle_not_mem hreal hr) hr hng hto
   obtain ⟨E', hwrite, hi'⟩ := freshSymbolic_place_invariant hi hp htag hu hm
-    (BC.PathElems.bot_not_mem_toLLBCA Pi) hphysical
+    (Value.RealizesPath.env_bot_not_mem hreal hr) hphysical
   have hnew : (Value.lit (some (t, true)) lv).toBCWithSymbols ν' = .symbolic s l := by
     simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols, he, hl]
-  have ha' : BC.EnvAccess Γ (E.toBCWithSymbols ν') p .mut (.lit l) ⟨i, Pi⟩ := by
-    rw [hinput]; exact ha
   have hw' : BC.EnvWrite (E.toBCWithSymbols ν') ⟨i, Pi⟩
       ((Value.lit (some (t, true)) lv).toBCWithSymbols ν') E_r := by
     rw [hinput, hnew]; exact hw
@@ -98,7 +100,7 @@ theorem runtime_fresh_framed
     (mutable_place_current hi.core.wellFormedAndLive.toWellFormed hi.closedCycles hp) hwrite
   refine ⟨Γ, E', ν', rfl, .single (.freshSymbolic hphysical hp htag hwrite rfl), hi', hν',
     fun a ha => hfix a (Finset.mem_union_right _ ha),
-    envWrite_toBCWithSymbols (hp.findVarPos_of_closed hi.closedCycles) ha' hwrite hw' hm hu,
+    envWrite_toBCWithSymbols hν' hp ha₀ hwrite hw' hi.closedCycles hm hu hreal,
     hv', ?_⟩
   rw [hout]
   exact .refl _
@@ -167,8 +169,11 @@ theorem runtime_conditional_framed
   obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ :=
     access_symbolic_singleton_place hi hg₀
   obtain ⟨i, Pi⟩ := π'
-  obtain ⟨v, j, hp, hto, hal, hu, hm⟩ :=
+  obtain ⟨v, j, Pi_l, hp, hto, hal, hu, hm, hreal⟩ :=
     access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
+  have hr : EnvRead E ⟨j, Pi_l⟩ v := by
+    cases hp with
+    | base hf hl he => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) he rfl
   have hc₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
     exact hc.substSymbolsRec
@@ -182,17 +187,14 @@ theorem runtime_conditional_framed
     writeExists_of_place hp (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm))
   have hi' := conditional_write_preserves hi hp hu hm
-    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hc₀ hl₀ ht₀ hwrite
+    (Value.RealizesPath.env_bot_not_mem hreal hr) hrflag hc₀ hl₀ ht₀ hwrite
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
     cases b with
     | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols, hto]
     | true => simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, hto]
-  have hb := envWrite_toBC hp ha₀ hwrite hw₀ hnew hi.closedCycles hm hu
-  have hr : EnvRead E ⟨j, Pi.toLLBCA⟩ v := by
-    cases hp with
-    | base hf hl he => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) he rfl
+  have hb := envWrite_toBC hp ha₀ hwrite hw₀ hnew hi.closedCycles hm hu hreal
   have hv' := write_var_frozen_no_var hv hwrite
     (place_no_var hi.core.wellFormedAndLive.toWellFormed hi.closedCycles hp
       (by simp) (fun _ => by simp))
@@ -202,8 +204,8 @@ theorem runtime_conditional_framed
   refine ⟨Γ, E', η, rfl, ?_, hi', η.injective, hagree,
     (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..), hv', ?_⟩
   · cases b with
-    | false => exact .single (.addIfThenElseFalse hpflag hp hc₀ hl₀ ht₀ hwrite rfl)
-    | true => exact .single (.addIfThenElseTrue hpflag hp hc₀ hl₀ ht₀ hwrite rfl)
+    | false => exact .single (.addIfThenElseFalse hpflag rfl hp hc₀ hl₀ ht₀ hwrite rfl)
+    | true => exact .single (.addIfThenElseTrue hpflag rfl hp hc₀ hl₀ ht₀ hwrite rfl)
   · rw [hout]
     exact .refl _
 
@@ -216,15 +218,18 @@ theorem runtime_freshLifetime_framed
     (hfresh : Γb.fresh α) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addLive α) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
-  by_cases hα : α ∈ Γ.hidden
-  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` (as in
-    -- `reorganization_step_sim`): rename it first (Reorg-RenameHidden to a lifetime fresh
-    -- for `Γ` and `E`), then add it as below.
+  by_cases hα : α ∈ Γ.hidden ∨ α ∈ E.lifetimesNL
+  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` or occurs outside the
+    -- layout annotations of `E` (Reorg-FreshLifetime needs `α ∉ lifetimes_nl(E)`): rename it
+    -- first as in `reorganization_step_sim` (`freshLifetime_prepare` /
+    -- `freshLifetime_prepareNL`), keeping the frozen-payload and frame-transport conclusions
+    -- for the renamed `E`, then add it as below.
     sorry
-  · have hfresh' := LftCtx.fresh_of_toBC hfresh hα
-    exact ⟨Γ.addLive α, E, ν, LftCtx.toBC_addLive hα,
-      .single (.freshLifetime hfresh' rfl rfl), hi.addLive hfresh', hν, fun _ _ => rfl, rfl,
-      hv, .refl _⟩
+  · obtain ⟨hαh, hαE⟩ := not_or.mp hα
+    have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
+    exact ⟨Γ.addLive α, E, ν, LftCtx.toBC_addLive hαh,
+      .single (.freshLifetime hfresh' hαE rfl rfl), hi.addLive hfresh' hαE, hν, fun _ _ => rfl,
+      rfl, hv, .refl _⟩
 
 theorem runtime_addConstraint_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -246,10 +251,10 @@ theorem runtime_equiv_framed
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γb.Le Γ'_bc) (hge : Γ'_bc.Le Γb) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γ'_bc (E.toBCWithSymbols ν) ν S := by
-  -- TODO(exadt-w3): Reorg-Equiv with hidden lifetimes (as in `reorganization_step_sim`):
-  -- build `Γ'` from `Γ'_bc` by adding back the hidden lifetimes of `Γ` and their
-  -- constraints, prove `Γ ≤ Γ' ≤ Γ` (`LftCtx.Le`) and transport the invariant.
-  sorry
+  subst hΓb
+  obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hi.equiv_of_toBC hle hge
+  exact ⟨Γ', E, ν, hΓ', .single (.equiv hle' hge' rfl), hi', hν, fun _ _ => rfl, rfl, hv,
+    .refl _⟩
 
 theorem runtime_lifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -285,14 +290,14 @@ theorem runtime_end_framed
   subst hΓb
   -- Ended in `Γ` with `Alpha ∖ Γ.hidden`, as in `reorganization_step_sim`.
   have hhid : (Alpha \ Γ.hidden) ∩ Γ.hidden = ∅ := Finset.sdiff_inter_self _ _
-  have hkill : (Γ.killSet (Alpha \ Γ.hidden)).toBC = Γ.toBC.endLifetimes Alpha := by
-    -- TODO(exadt-w3): `toBC(Γ.killSet (Alpha ∖ Γ.hidden)) = toBC(Γ).killSet Alpha`, as in
-    -- `reorganization_step_sim` (same orderings on non-hidden lifetimes).
-    sorry
+  have hkill : (Γ.killSet (Alpha \ Γ.hidden)).toBC = Γ.toBC.endLifetimes Alpha :=
+    LftCtx.toBC_killSet_sdiff_hidden Γ Alpha
   have hg' : BC.EndableLifetimeCtx Γ (Alpha \ Γ.hidden) := by
-    -- TODO(exadt-w3): `EndableLifetimeCtx` transported from `toBC(Γ)` with `Alpha` to `Γ`
-    -- with `Alpha ∖ Γ.hidden`, as in `reorganization_step_sim`.
-    sorry
+    rintro ⟨α, hf, hd⟩
+    refine hg ⟨α, hf, ?_⟩
+    rw [← LftCtx.toBC_killSet_sdiff_hidden]
+    cases hd with
+    | mem hn => exact .mem (fun hl => hn (Finset.mem_sdiff.mp hl).1)
   have hl' : BC.Endable D Δ.toBC (Γ.killSet (Alpha \ Γ.hidden)) (E.toBCWithSymbols ν) := by
     -- TODO(exadt-w3): `Endable` transported from `toBC(Γ).killSet Alpha` to the BC view of
     -- `Γ.killSet (Alpha ∖ Γ.hidden)`, as in `reorganization_step_sim`.

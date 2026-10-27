@@ -27,9 +27,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
       .mutLoan vis ℓ α₀ α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (expandFn s b v)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
       .deadMutBorrow α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
-        (τ_c.expandFn s b)
+        (τ_c.expandFn s b) ηs
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ Α_c α (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
@@ -54,9 +54,9 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α (τ_p.expandFn s b) (expandFn s b v)
         vis β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
-  | .activatedResLoan α τ_p τ_c β τ_f v =>
+  | .activatedResLoan α τ_p τ_c β τ_f v ηs =>
       .activatedResLoan α (τ_p.expandFn s b) (τ_c.expandFn s b) β
-        (τ_f.expandFn s b) (expandFn s b v)
+        (τ_f.expandFn s b) (expandFn s b v) ηs
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
       .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Value.expandFn s b))
         (expandFn s b v)
@@ -71,6 +71,7 @@ def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
   | .ifThenElse s' b' v τ_i_0 τ =>
       if s = s' then expandFn s b v
       else .ifThenElse s' b' (expandFn s b v) (τ_i_0.expandFn s b) (τ.expandFn s b)
+  | .ghost v ηs => .ghost (expandFn s b v) ηs
 
 /-- `expand(s, b, Ω)` computed structurally (`Value.expandFn`); the frames are
     kept. -/

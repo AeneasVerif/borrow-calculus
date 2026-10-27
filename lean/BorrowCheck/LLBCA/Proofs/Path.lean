@@ -209,6 +209,8 @@ theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : R
       subst he0; subst hp; exact Read.resLoan rfl rfl (ih h₁)
   | activatedResLoan he0 hp _ ih =>
       subst he0; subst hp; exact Read.activatedResLoan rfl rfl (ih h₁)
+  | ghost he0 hp _ ih =>
+      subst he0; subst hp; exact Read.ghost rfl rfl (ih h₁)
   | activatedResBorrow he0 hp _ ih =>
       subst he0; subst hp; exact Read.activatedResBorrow rfl rfl (ih h₁)
   | cyclicResLoan he0 hp _ ih =>
@@ -268,6 +270,10 @@ theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ 
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
           exact ⟨v₁, Read.activatedResLoan he0 rfl h1, h2⟩
+      | ghost he0 hp hr =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, h1, h2⟩ := ih hr
+          exact ⟨v₁, Read.ghost he0 rfl h1, h2⟩
       | activatedResBorrow he0 hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
@@ -322,7 +328,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
       | virtualMutLoan he | fakeMutLoan he
-      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | resLoan he | activatedResLoan he | ghost he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
       subst hp; subst he
@@ -339,7 +345,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan _ hp' _ _ | activatedResLoan _ hp' _ _
+      | resLoan _ hp' _ _ | activatedResLoan _ hp' _ _ | ghost _ hp' _ _
       | activatedResBorrow _ hp' _ _ | cyclicResLoan _ hp' _ _ => simp at hp'
   | var he0 hp _ ih =>
       subst he0; subst hp
@@ -360,7 +366,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple he0' _ _ _ _ => simp at he0'
       | fieldAdt he0' _ _ _ _ => simp at he0'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | derefBox he0 hp _ ih =>
       subst he0; subst hp
@@ -379,7 +385,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | derefMutBorrow he0 hp _ ih =>
       subst he0; subst hp
@@ -398,7 +404,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | cyclicMutBorrow he0 hp _ ih =>
       subst he0; subst hp
@@ -417,7 +423,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | virtualMutLoan he0 hp _ ih =>
       subst he0; subst hp
@@ -436,7 +442,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | fakeMutLoan he0 hp _ ih =>
       subst he0; subst hp
@@ -455,7 +461,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | bot he0 hp _ ih =>
       subst he0; subst hp
@@ -475,7 +481,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | shrLoan he0 hp _ ih =>
       subst he0; subst hp
@@ -494,7 +500,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           exact Write.shrLoan rfl rfl rfl (ih hw₁ hw₀')
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | resLoan he0 hp _ ih =>
       subst he0; subst hp
@@ -509,7 +515,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
       | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-      | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
+      | activatedResLoan hv _ _ _ | ghost hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
       | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | activatedResLoan he0 hp _ ih =>
@@ -522,7 +528,23 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection hp'
           subst_vars
           exact Write.activatedResLoan rfl rfl rfl (ih hw₁ hw₀')
-      | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
+      | var hv _ _ _ | ghost hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
+      | cyclicMutBorrow hv _ _ _
+      | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
+      | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
+      | bot hv _ _ _ | shrLoan hv _ _ _
+      | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
+  | ghost he0 hp _ ih =>
+      subst he0; subst hp
+      cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
+      | base hp' _ => simp at hp'
+      | ghost he0' hp' ho hw₀' =>
+          injection he0'
+          injection hp'
+          subst_vars
+          exact Write.ghost rfl rfl rfl (ih hw₁ hw₀')
+      | var hv _ _ _ | activatedResLoan hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
       | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
       | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
@@ -541,7 +563,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
       | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-      | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | cyclicResLoan hv _ _ _
+      | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | ghost hv _ _ _ | cyclicResLoan hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
       | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | cyclicResLoan he0 hp _ ih =>
@@ -557,7 +579,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
       | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-      | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _
+      | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | ghost hv _ _ _ | activatedResBorrow hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
       | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | fieldTuple he0 hlookup hp _ ih =>
@@ -585,7 +607,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.fieldTuple rfl hlookup rfl rfl (ih hw₁ hw₀')
       | fieldAdt he0' _ _ _ _ => simp at he0'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
   | fieldAdt he0 hlookup hp _ ih =>
       subst he0
@@ -612,7 +634,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection hlookup'
           subst_vars
           exact Write.fieldAdt rfl hlookup rfl rfl (ih hw₁ hw₀')
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
       | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
 
 theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
@@ -664,6 +686,11 @@ theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
           exact ⟨v₁, v₁', Read.activatedResLoan he0 rfl hread, hw1,
             Write.activatedResLoan he0 rfl ho hw0⟩
+      | ghost he0 hp ho hw =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
+          exact ⟨v₁, v₁', Read.ghost he0 rfl hread, hw1,
+            Write.ghost he0 rfl ho hw0⟩
       | activatedResBorrow he0 hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
@@ -728,7 +755,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
       | virtualMutLoan he | fakeMutLoan he
-      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | resLoan he | activatedResLoan he | ghost he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
     subst he
@@ -745,7 +772,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan _ hp' _ | activatedResLoan _ hp' _
+    | resLoan _ hp' _ | activatedResLoan _ hp' _ | ghost _ hp' _
     | activatedResBorrow _ hp' _ | cyclicResLoan _ hp' _ => rw [hp] at hp'; simp at hp'
   | var he0 hp _ ih =>
     cases h' with
@@ -767,7 +794,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldAdt he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp _ ih =>
     cases h' with
@@ -786,7 +813,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | derefMutBorrow he0 hp _ ih =>
     cases h' with
@@ -805,7 +832,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | cyclicMutBorrow he0 hp _ ih =>
     cases h' with
@@ -824,7 +851,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | virtualMutLoan he0 hp _ ih =>
     cases h' with
@@ -843,7 +870,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | fakeMutLoan he0 hp _ ih =>
     cases h' with
@@ -862,7 +889,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | bot he0 hp _ ih =>
     cases h' with
@@ -881,7 +908,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | shrLoan he0 hp _ ih =>
     cases h' with
@@ -900,7 +927,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         exact ih hread'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | resLoan he0 hp _ ih =>
     subst he0; subst hp
@@ -915,7 +942,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
     | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
-    | activatedResLoan hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
+    | activatedResLoan hv _ _ | ghost hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
     | bot hv _ _ | shrLoan hv _ _
     | fieldTuple hv _ _ _ | fieldAdt hv _ _ _ => simp at hv
   | activatedResLoan he0 hp _ ih =>
@@ -928,7 +955,23 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         injection hp'
         subst_vars
         exact ih hr
-    | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
+    | var hv _ _ | ghost hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
+    | cyclicMutBorrow hv _ _
+    | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
+    | resLoan hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
+    | bot hv _ _ | shrLoan hv _ _
+    | fieldTuple hv _ _ _ | fieldAdt hv _ _ _ => simp at hv
+  | ghost he0 hp _ ih =>
+    subst he0; subst hp
+    cases h' with
+    | ifThenElse _ hp' _ => simp_all
+    | base hp' _ => simp at hp'
+    | ghost he0' hp' hr =>
+        injection he0'
+        injection hp'
+        subst_vars
+        exact ih hr
+    | var hv _ _ | activatedResLoan hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
     | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
     | resLoan hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
@@ -947,7 +990,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
     | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
-    | resLoan hv _ _ | activatedResLoan hv _ _ | cyclicResLoan hv _ _
+    | resLoan hv _ _ | activatedResLoan hv _ _ | ghost hv _ _ | cyclicResLoan hv _ _
     | bot hv _ _ | shrLoan hv _ _
     | fieldTuple hv _ _ _ | fieldAdt hv _ _ _ => simp at hv
   | cyclicResLoan he0 hp _ ih =>
@@ -963,7 +1006,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
     | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
-    | resLoan hv _ _ | activatedResLoan hv _ _ | activatedResBorrow hv _ _
+    | resLoan hv _ _ | activatedResLoan hv _ _ | ghost hv _ _ | activatedResBorrow hv _ _
     | bot hv _ _ | shrLoan hv _ _
     | fieldTuple hv _ _ _ | fieldAdt hv _ _ _ => simp at hv
   | fieldTuple he0 hlookup hp _ ih =>
@@ -991,7 +1034,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hread'
     | fieldAdt he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | fieldAdt he0 hlookup hp _ ih =>
     cases h' with
@@ -1019,7 +1062,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hread'
 
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
+    | resLoan he0' _ _ | activatedResLoan he0' _ _ | ghost he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
 
 theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
@@ -1035,7 +1078,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
       | virtualMutLoan he | fakeMutLoan he
-      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | resLoan he | activatedResLoan he | ghost he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp ho =>
     subst ho
@@ -1052,7 +1095,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan _ hp' _ _ | activatedResLoan _ hp' _ _
+    | resLoan _ hp' _ _ | activatedResLoan _ hp' _ _ | ghost _ hp' _ _
     | activatedResBorrow _ hp' _ _ | cyclicResLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | var he0 hp ho _ ih =>
     subst ho
@@ -1075,7 +1118,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldAdt he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp ho _ ih =>
     subst ho
@@ -1095,7 +1138,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | derefMutBorrow he0 hp ho _ ih =>
     subst ho
@@ -1115,7 +1158,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | cyclicMutBorrow he0 hp ho _ ih =>
     subst ho
@@ -1135,7 +1178,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | virtualMutLoan he0 hp ho _ ih =>
     subst ho
@@ -1155,7 +1198,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | fakeMutLoan he0 hp ho _ ih =>
     subst ho
@@ -1175,7 +1218,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | bot he0 hp ho _ ih =>
     subst ho
@@ -1196,7 +1239,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | shrLoan he0 hp ho _ ih =>
     subst ho
@@ -1216,7 +1259,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars; rw [ih hw']
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | resLoan he0 hp ho _ ih =>
     subst he0; subst hp; subst ho
@@ -1231,7 +1274,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
     | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-    | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
+    | activatedResLoan hv _ _ _ | ghost hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
     | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | activatedResLoan he0 hp ho _ ih =>
@@ -1244,7 +1287,23 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         injection hp'
         subst_vars
         rw [ih hw']
-    | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
+    | var hv _ _ _ | ghost hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
+    | cyclicMutBorrow hv _ _ _
+    | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
+    | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
+    | bot hv _ _ _ | shrLoan hv _ _ _
+    | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
+  | ghost he0 hp ho _ ih =>
+    subst he0; subst hp; subst ho
+    cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
+    | base hp' _ => simp at hp'
+    | ghost he0' hp' ho' hw' =>
+        injection he0'
+        injection hp'
+        subst_vars
+        rw [ih hw']
+    | var hv _ _ _ | activatedResLoan hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
     | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
     | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
@@ -1263,7 +1322,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
     | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-    | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | cyclicResLoan hv _ _ _
+    | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | ghost hv _ _ _ | cyclicResLoan hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
     | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | cyclicResLoan he0 hp ho _ ih =>
@@ -1279,7 +1338,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
     | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
-    | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _
+    | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | ghost hv _ _ _ | activatedResBorrow hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
     | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ => simp at hv
   | fieldTuple he0 hlookup hp ho _ ih =>
@@ -1308,7 +1367,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
     | fieldAdt he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | fieldAdt he0 hlookup hp ho _ ih =>
     subst ho
@@ -1337,7 +1396,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
 
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
+    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _ | ghost he0' _ _ _
     | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
 
 theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
@@ -1375,6 +1434,7 @@ theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt ou
   | fakeMutLoan _ hp ho _ ih => subst ho; exact Read.fakeMutLoan rfl hp ih
   | resLoan _ hp ho _ ih => subst ho; exact Read.resLoan rfl hp ih
   | activatedResLoan _ hp ho _ ih => subst ho; exact Read.activatedResLoan rfl hp ih
+  | ghost _ hp ho _ ih => subst ho; exact Read.ghost rfl hp ih
   | activatedResBorrow _ hp ho _ ih => subst ho; exact Read.activatedResBorrow rfl hp ih
   | cyclicResLoan _ hp ho _ ih => subst ho; exact Read.cyclicResLoan rfl hp ih
   | bot _ hp ho _ ih => subst ho; exact Read.bot rfl hp ih
@@ -1450,9 +1510,10 @@ def Value.childAt : Value → PathElem → Option Value
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .fakeMutLoan _ v, .loan => some v
   | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => some v
-  | .activatedResLoan _ _ _ _ _ v, .loan => some v
+  | .activatedResLoan _ _ _ _ _ v _, .loan => some v
   | .activatedResBorrow _ _ _ _ v, .loan => some v
   | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => some v
+  | .ghost v _, .loan => some v
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
@@ -1553,6 +1614,14 @@ theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = som
           simp only [Value.childAt, Option.some.injEq] at h
           subst h
           simp only [Value.cyclicResLoan.sizeOf_spec]
+          omega
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | ghost u ηs =>
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.ghost.sizeOf_spec]
           omega
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
   | ifThenElse σ b u τ_i_0 τ =>
@@ -1664,6 +1733,7 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
   | fakeMutLoan hv hP hout _ ih
   | resLoan hv hP hout _ ih
   | activatedResLoan hv hP hout _ ih
+  | ghost hv hP hout _ ih
   | activatedResBorrow hv hP hout _ ih
   | cyclicResLoan hv hP hout _ ih
   | bot hv hP hout _ ih
@@ -1736,6 +1806,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | fakeMutLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | resLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | activatedResLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
+    | ghost he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | activatedResBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | cyclicResLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | bot he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
@@ -1763,7 +1834,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
+        | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ghost =>
             simp [Value.childAt] at hc
     | var =>
         cases v with
@@ -1786,7 +1857,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
+        | cyclicResLoan | cyclicResBorrow | ghost => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
@@ -1809,7 +1880,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
+        | cyclicResLoan | cyclicResBorrow | ghost => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
@@ -1838,6 +1909,9 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | cyclicResLoan =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicResLoan rfl rfl hr
+        | ghost =>
+            simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+            exact Read.ghost rfl rfl hr
         | resBorrow | cyclicResBorrow => simp [Value.childAt] at hc
         | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
@@ -1876,7 +1950,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
+        | cyclicResLoan | cyclicResBorrow | ghost => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
     | cycle =>
@@ -1899,7 +1973,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
+        | cyclicResLoan | cyclicResBorrow | ghost => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
@@ -1922,7 +1996,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
+        | cyclicResLoan | cyclicResBorrow | ghost => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
 
@@ -2259,6 +2333,7 @@ theorem Read.comparable_of_branches_comparable
   | fakeMutLoan hvalue hpath hinner ih
   | resLoan hvalue hpath hinner ih
   | activatedResLoan hvalue hpath hinner ih
+  | ghost hvalue hpath hinner ih
   | activatedResBorrow hvalue hpath hinner ih
   | cyclicResLoan hvalue hpath hinner ih =>
       subst hvalue
@@ -2554,6 +2629,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
   | fakeMutLoan he0 hp ho hw' ih
   | resLoan he0 hp ho hw' ih
   | activatedResLoan he0 hp ho hw' ih
+  | ghost he0 hp ho hw' ih
   | activatedResBorrow he0 hp ho hw' ih
   | cyclicResLoan he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
@@ -2747,6 +2823,7 @@ theorem PlaceEval.mono {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inr (Or.inr (Or.inl h))
       · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, hΓΓ'.lftLe hle⟩))
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv ih
+  | enterGhost hv _ ih => exact .enterGhost hv ih
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hallow hr _ ih =>
       refine .cyclicResBorrow hv hP ?_ hr ih
@@ -2801,6 +2878,7 @@ theorem PlaceEval.mono_capa {Γ Γ' : LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inr (Or.inr (Or.inl h))
       · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, hΓΓ' hk hle⟩))
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hΓΓ')
+  | enterGhost hv _ ih => exact .enterGhost hv (ih hΓΓ')
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hΓΓ')
   | cyclicResBorrow hv hP hallow hr _ ih =>
       refine .cyclicResBorrow hv hP ?_ hr (ih hΓΓ')
@@ -2866,6 +2944,8 @@ private theorem PlaceEval.deref_mono_aux
           (Or.inr (Or.inr (Or.inr ⟨α, rfl, BC.LftLe.trans hle hγ⟩))) (ih hle hk)
   | enterActivatedResLoan hv _ ih =>
       exact .enterActivatedResLoan hv (ih hle hk)
+  | enterGhost hv _ ih =>
+      exact .enterGhost hv (ih hle hk)
   | enterActivatedResBorrow hv _ ih =>
       exact .enterActivatedResBorrow hv (ih hle hk)
   | cyclicResBorrow hv hP hallow hr _ ih =>
@@ -2918,6 +2998,7 @@ private theorem PlaceEval.deref_to_immut_aux
   | enterReservedLoan hv hne _ ih =>
       exact .enterReservedLoan hv (.inr (.inl rfl)) (ih hk)
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hk)
+  | enterGhost hv _ ih => exact .enterGhost hv (ih hk)
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hP hallow hr _ ih =>
       exact .cyclicResBorrow hv hP (Or.inr (Or.inl rfl)) hr (ih hk)
@@ -2970,7 +3051,7 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       subst he0
       intro ℓ hℓ
       exact ih ℓ hℓ
-  | activatedResLoan he0 _ _ ih | activatedResBorrow he0 _ _ ih =>
+  | activatedResLoan he0 _ _ ih | ghost he0 _ _ ih | activatedResBorrow he0 _ _ ih =>
       subst he0
       exact ih
   | resLoan he0 _ _ ih | cyclicResLoan he0 _ _ ih =>
@@ -3010,6 +3091,8 @@ theorem PlaceEval.read_endpoint
       exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
   | enterActivatedResLoan hv hp ih =>
       exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))
+  | enterGhost hv hp ih =>
+      exact ih (hr.append (.ghost hv rfl (.base rfl rfl)))
   | enterActivatedResBorrow hv hp ih =>
       exact ih (hr.append (.activatedResBorrow hv rfl (.base rfl rfl)))
   | cyclicResBorrow hv hP hk hl hp ih =>
@@ -3047,6 +3130,7 @@ theorem PlaceEval.then {Γ : LftCtx} {Ω : Env}
   | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
+  | enterGhost hv hi ih => exact .enterGhost hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
   | cyclicResBorrow hv hp hc hr hi ih =>
       exact .cyclicResBorrow hv (by rw [hp]; rfl) hc hr (ih hnext)
@@ -3079,10 +3163,10 @@ theorem PlaceEval.then {Γ : LftCtx} {Ω : Env}
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
 
-private theorem hiddenOf_set_eq {vs : List Value} {i : Nat} {old new : Value}
-    (hget : vs[i]? = some old) (h : new.hiddenOf = old.hiddenOf) (acc : Finset Lifetime) :
-    (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenOf) acc =
-      vs.foldl (fun acc v => acc ∪ v.hiddenOf) acc := by
+private theorem hiddenAdt_set_eq {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : new.hiddenAdt = old.hiddenAdt) (acc : Finset Lifetime) :
+    (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenAdt) acc =
+      vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc := by
   induction vs generalizing i acc with
   | nil => simp
   | cons v vs ih =>
@@ -3098,9 +3182,9 @@ private theorem hiddenOf_set_eq {vs : List Value} {i : Nat} {old new : Value}
 
 /-- Replacing a physical subvalue by one with the same hidden lifetimes preserves the
     hidden lifetimes of the whole value. -/
-theorem Write.hiddenOf_congr {source target old new : Value} {P : PathElems}
+theorem Write.hiddenAdt_congr {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
-    (heq : new.hiddenOf = old.hiddenOf) : target.hiddenOf = source.hiddenOf := by
+    (heq : new.hiddenAdt = old.hiddenAdt) : target.hiddenAdt = source.hiddenAdt := by
   induction hwrite generalizing old with
   | base hP hout =>
       subst_vars
@@ -3111,6 +3195,7 @@ theorem Write.hiddenOf_congr {source target old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | bot hv hP hout hinner ih
   | derefBox hv hP hout hinner ih
@@ -3122,15 +3207,228 @@ theorem Write.hiddenOf_congr {source target old new : Value} {P : PathElems}
   | cyclicResLoan hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) heq
-      simp only [Value.hiddenOf, hb]
+      simp only [Value.hiddenAdt, hb]
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
-      simp only [Value.hiddenOf, hiddenOf_set_eq hget hb]
+      simp only [Value.hiddenAdt, hiddenAdt_set_eq hget hb]
   | fieldAdt hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
-      simp only [Value.hiddenOf, hiddenOf_set_eq hget hb]
+      simp only [Value.hiddenAdt, hiddenAdt_set_eq hget hb]
+
+
+private theorem hiddenAdt_foldl_mono {vs : List Value} {acc acc' : Finset Lifetime}
+    (h : acc ⊆ acc') :
+    vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc ⊆
+      vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc' := by
+  induction vs generalizing acc acc' with
+  | nil => exact h
+  | cons v vs ih => exact ih (Finset.union_subset_union h subset_rfl)
+
+private theorem hiddenAdt_set_subset {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : old.hiddenAdt ⊆ new.hiddenAdt) (acc : Finset Lifetime) :
+    vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc ⊆
+      (vs.set i new).foldl (fun acc v => acc ∪ v.hiddenAdt) acc := by
+  induction vs generalizing i acc with
+  | nil => simp
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst hget
+          simp only [List.set_cons_zero, List.foldl_cons]
+          exact hiddenAdt_foldl_mono (Finset.union_subset_union subset_rfl h)
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.foldl_cons]
+          exact ih hget _
+
+/-- Replacing a physical subvalue by one with at least its hidden lifetimes keeps the hidden
+    lifetimes of the whole value. -/
+theorem Write.hiddenAdt_mono {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hsub : old.hiddenAdt ⊆ new.hiddenAdt) : source.hiddenAdt ⊆ target.hiddenAdt := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact hsub
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      simp only [Value.hiddenAdt]
+      exact hb
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      simp only [Value.hiddenAdt]
+      exact hiddenAdt_set_subset hget hb ∅
+  | fieldAdt hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      simp only [Value.hiddenAdt]
+      exact Finset.union_subset_union (hiddenAdt_set_subset hget hb ∅) subset_rfl
+
+private theorem retained_set_eq {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : new.retained = old.retained) (acc : Multiset Lifetime) :
+    (vs.set i new).foldl (fun acc v => acc + v.retained) acc =
+      vs.foldl (fun acc v => acc + v.retained) acc := by
+  induction vs generalizing i acc with
+  | nil => simp
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst hget
+          simp only [List.set_cons_zero, List.foldl_cons, h]
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.foldl_cons]
+          exact ih hget _
+
+/-- Replacing a physical subvalue by one with the same retained lists preserves the retained
+    lists of the whole value. -/
+theorem Write.retained_congr {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (heq : new.retained = old.retained) : target.retained = source.retained := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact heq
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      simp only [Value.retained, hb]
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.retained, retained_set_eq hget hb]
+  | fieldAdt hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.retained, retained_set_eq hget hb]
+
+/-- Replacing a physical subvalue by one with the same hidden lifetimes (ADT hidden lists and
+    retained lists) preserves the hidden lifetimes of the whole value. -/
+theorem Write.hiddenOf_congr {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained) :
+    target.hiddenOf = source.hiddenOf := by
+  simp only [Value.hiddenOf, hwrite.hiddenAdt_congr hread hadt,
+    hwrite.retained_congr hread hret]
+
+private theorem retained_foldl_mono {vs : List Value} {acc acc' : Multiset Lifetime}
+    (h : acc ≤ acc') :
+    vs.foldl (fun acc v => acc + v.retained) acc ≤
+      vs.foldl (fun acc v => acc + v.retained) acc' := by
+  induction vs generalizing acc acc' with
+  | nil => exact h
+  | cons v vs ih => exact ih (add_le_add_left h _)
+
+private theorem retained_set_le {vs : List Value} {i : Nat} {old new : Value}
+    (hget : vs[i]? = some old) (h : old.retained ≤ new.retained) (acc : Multiset Lifetime) :
+    vs.foldl (fun acc v => acc + v.retained) acc ≤
+      (vs.set i new).foldl (fun acc v => acc + v.retained) acc := by
+  induction vs generalizing i acc with
+  | nil => simp
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst hget
+          simp only [List.set_cons_zero, List.foldl_cons]
+          exact retained_foldl_mono (add_le_add_right h _)
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.foldl_cons]
+          exact ih hget _
+
+/-- Replacing a physical subvalue by one with at least its retained lists keeps the retained
+    lists of the whole value. -/
+theorem Write.retained_mono {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hsub : old.retained ≤ new.retained) : source.retained ≤ target.retained := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact hsub
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      simp only [Value.retained]
+      exact hb
+  | activatedResLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      simp only [Value.retained]
+      exact add_le_add_left hb _
+  | ghost hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) hsub
+      simp only [Value.retained]
+      exact add_le_add_left hb _
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      simp only [Value.retained]
+      exact retained_set_le hget hb 0
+  | fieldAdt hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      simp only [Value.retained]
+      exact retained_set_le hget hb 0
+
+/-- Replacing a physical subvalue by one with at least its hidden lifetimes (ADT hidden lists
+    and retained lists) keeps the hidden lifetimes of the whole value. -/
+theorem Write.hiddenOf_mono {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hadt : old.hiddenAdt ⊆ new.hiddenAdt) (hret : old.retained ≤ new.retained) :
+    source.hiddenOf ≤ target.hiddenOf :=
+  add_le_add (Finset.val_le_iff.mpr (hwrite.hiddenAdt_mono hread hadt))
+    (hwrite.retained_mono hread hret)
 
 end BorrowCheck.LLBCA
 

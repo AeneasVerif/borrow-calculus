@@ -196,7 +196,7 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
       | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr | ghost =>
       simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
 termination_by sizeOf v
 decreasing_by

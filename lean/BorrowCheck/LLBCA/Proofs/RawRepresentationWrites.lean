@@ -25,6 +25,8 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | activatedResLoan =>
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.1)
+  | ghost =>
+      exact .ghost rfl rfl (EqModComp.refl_weak hw)
   | activatedResBorrow =>
       exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.1)
@@ -115,6 +117,9 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hP; subst hout
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (ih hw.2.1 (hr.after_child rfl) hnew)
+  | ghost hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .ghost rfl rfl (ih hw (hr.after_child rfl) hnew)
   | activatedResBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)

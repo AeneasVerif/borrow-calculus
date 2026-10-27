@@ -178,15 +178,15 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [he]
     exact hw.allLive q hq
 
-private theorem hiddenOf_of_values_eq {Ω Ω' : Env}
+private theorem hiddenAdt_of_values_eq {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
-    Ω'.hiddenOf = Ω.hiddenOf := by
+    Ω'.hiddenAdt = Ω.hiddenAdt := by
   have key : ∀ (l : List (Binder × Value)),
-      l.foldl (fun acc bv => acc ∪ bv.2.hiddenOf) (∅ : Finset Lifetime) =
-        (l.map Prod.snd).foldl (fun acc v => acc ∪ v.hiddenOf) ∅ := by
+      l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) (∅ : Finset Lifetime) =
+        (l.map Prod.snd).foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ := by
     intro l
     rw [List.foldl_map]
-  simp only [Env.hiddenOf]
+  simp only [Env.hiddenAdt]
   rw [key, key, hv]
 
 /-- `hidden_wf` depends only on the values of the environment and on its named
@@ -203,7 +203,7 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
     fun π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs' hr hr' hne =>
       hdisj π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs'
         ((read_of_values_eq hv).mp hr) ((read_of_values_eq hv).mp hr') hne,
-    (hiddenOf_of_values_eq hv).symm ▸ hsub⟩,
+    (hiddenAdt_of_values_eq hv).symm ▸ hsub⟩,
     fun x w hm => hnamedH x w (hnamed x w hm)⟩
 
 /-- `hidden_constraints_valid` depends only on the values of the environment. -/
@@ -287,9 +287,9 @@ theorem current_droppable_of_binding_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ)
+    (hdist : ∀ p ∈ Ω.bindings, p.2.HiddenDistinct) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
@@ -297,17 +297,18 @@ theorem current_droppable_of_binding_bottoms
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC (Γv := LftCtx.ofBC Γv) hD (hw _ hm) (hval _ hm) ht (.bot rfl)
+      exact Forgettable.of_toBC hD (hw _ hm) (hdist _ hm) ht (.bot rfl)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
 theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hw : Env.WellFormed D Δ Γ Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ)
+    (hdist : ∀ p ∈ Ω.bindings, p.2.HiddenDistinct) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable₀ D Δ (.ext Γ) ∅ false p.2 := by
-  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd hb
+  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hd hb hdist
 
 end BorrowCheck.LLBCA.Call
 

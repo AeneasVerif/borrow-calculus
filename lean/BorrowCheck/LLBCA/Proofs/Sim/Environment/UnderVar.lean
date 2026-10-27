@@ -129,6 +129,10 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ih (henv.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (emptyWf_of_hasType h.declsWf hlocal.2.2.1.toBC hlocal.2.2.2
           (BC.Value.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2))
+  | ghost hv hp hi ih =>
+      subst_vars
+      simp only [Value.toBC] at hw
+      exact ih (henv.append (.ghost rfl rfl (.base rfl rfl))) hw
   | activatedResBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
@@ -182,7 +186,7 @@ theorem Read.var_ancestor {v w : Value} {P : PathElems}
       exact ⟨Q, R, name, payload, hp, hi, rfl⟩
   | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | ghost | activatedResBorrow
   | ifThenElse | fnPtr =>
       simp [Value.childAt] at hc
 
@@ -444,7 +448,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
             exact List.mem_append_right _ (List.mem_cons_self ..)
         | derefBox hs | derefMutBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
-        | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
+        | resLoan hs | cyclicResLoan hs | activatedResLoan hs | ghost hs | activatedResBorrow hs
         | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs
       exact ⟨ρ, name, (hw.read_disjoint hd).mpr hv⟩
   apply h.of_var_payloads hsource htarget
@@ -466,7 +470,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
       | derefBox hs hp ht | derefMutBorrow hs hp ht
       | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
       | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
-      | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
+      | activatedResLoan hs hp ht | ghost hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
       | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
   · exact source_transfer
 
@@ -522,7 +526,7 @@ theorem Write.varPayloads_eq_of_no_var {v w old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp ht hi ih | virtualMutLoan hv hp ht hi ih
   | fakeMutLoan hv hp ht hi ih | shrLoan hv hp ht hi ih
   | resLoan hv hp ht hi ih | cyclicResLoan hv hp ht hi ih
-  | activatedResLoan hv hp ht hi ih | activatedResBorrow hv hp ht hi ih
+  | activatedResLoan hv hp ht hi ih | ghost hv hp ht hi ih | activatedResBorrow hv hp ht hi ih
   | bot hv hp ht hi ih | ifThenElse hv hp ht hi ih =>
       subst_vars
       simp only [Call.varPayloads]
@@ -690,7 +694,7 @@ theorem EnvWrite.varPayload_mem_cases {Ω Ω' : Env} {π : Path} {new : Value}
     | derefBox hs hp ht | derefMutBorrow hs hp ht
     | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
     | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
-    | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
+    | activatedResLoan hs hp ht | ghost hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
     | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem EnvRead.varPayloads_mem {Ω : Env} {π : Path} {v payload : Value}
@@ -730,7 +734,7 @@ theorem EnvWrite.varPayloads_preserved_or_removed {Ω Ω' : Env} {π : Path}
           exact List.mem_append_right _ (List.mem_cons_self ..)
       | derefBox hs | derefMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
-      | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
+      | resLoan hs | cyclicResLoan hs | activatedResLoan hs | ghost hs | activatedResBorrow hs
       | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs
     exact .inl (((hw.read_disjoint hd).mpr hv).varPayloads_mem
       (by simp only [Call.varPayloads]; exact List.mem_cons_self ..))

@@ -31,7 +31,7 @@ private theorem nonempty_write_var {source new w : Value}
   cases h with
   | ifThenElse hs hp ht hw => cases ht
   | resLoan hs hp ht hw | cyclicResLoan hs hp ht hw
-  | activatedResLoan hs hp ht hw | activatedResBorrow hs hp ht hw => cases ht
+  | activatedResLoan hs hp ht hw | activatedResBorrow hs hp ht hw | ghost hs hp ht hw => cases ht
   | base hp ht => exact (hn hp).elim
   | var hs hp ht hw =>
       cases ht
@@ -87,7 +87,7 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
       | derefBox hs | derefMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
-      | bot hs | fieldTuple hs | fieldAdt hs => cases hs
+      | bot hs | fieldTuple hs | fieldAdt hs | ghost hs => cases hs
     exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
 
 /-- Whole-value Frozen transport implies the path-conditional write premise. -/
@@ -123,8 +123,9 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ := by
   cases h with
-  | move hop hp hm hcompat hw =>
-      rename_i p' π τ_bot
+  | move hop hp hm hcompat hw hv' =>
+      subst hv'
+      rename_i v₀ p' π τ_bot
       have hr := place_envRead hp
       have hnew : ∀ {P name w}, Read (Value.bot none τ_bot) P (.var name w) →
           w.Frozen Γ₀ := by
@@ -134,7 +135,8 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hΩ := write_var_frozen hvars hr hw hnew (fun _ => True.intro)
       apply consAnon_var_frozen
       · intro P name w hv
-        exact binding_var_frozen_iff.mp hvars (hr.append hv)
+        obtain ⟨P', hv'⟩ := Read.of_unghost hv
+        exact binding_var_frozen_iff.mp hvars (hr.append hv')
       · exact hΩ
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop

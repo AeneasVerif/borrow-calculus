@@ -36,8 +36,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases v with
   | lit q lv => trivial
   | ifThenElse s b v τ_i_0 τ =>
-      obtain ⟨X, -, hpin⟩ := h.2.2.2.1
-      exact ⟨h.1.weak hD, h.2.1, h.2.2.1, hpin.toCompatRec hD h.2.2.2.2.toL, h.2.2.2.2⟩
+      exact ⟨h.1.weak hD, h.2.1, h.2.2.1, h.2.2.2.1.toCompatRec hD h.2.2.2.2.toL, h.2.2.2.2⟩
   | var a v =>
       obtain ⟨τ, hl, hv, ht, hf, hw, hforget⟩ := h
       exact ⟨τ, hl, hw, HasType.toCompatRec hD ht hv.toBC, hv.weak hD⟩
@@ -48,13 +47,13 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
         h.2.2.1.wf_compat hD h.2.2.2.2, h.2.2.1.wf_fwd hD h.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, _, hp, hcur, hsub, ⟨X, -, hshr⟩, hc₀⟩ := h
+      obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
       exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-      obtain ⟨hc, _, hty, hv, hp, hcur, hsub, ⟨X, -, hshr⟩, hc₀⟩ := h
+      obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
       exact ⟨hc, HasType.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
@@ -83,6 +82,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         hpin.wf_fwd hD hf, strong_sequence_weak hD hs hp hts⟩
   | activatedResLoan =>
       exact ⟨h.2.1, h.2.2.1.weak hD, HasType.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
+  | ghost v ηs =>
+      exact Value.WellFormed.weak (v := v) h hD
   | activatedResBorrow =>
       exact ⟨h.1, h.2.1.weak hD, HasType.toCompatRec hD h.2.2 h.2.1.toBC⟩
   | cyclicResLoan =>
@@ -302,6 +303,11 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, lcvOf hal.2.2.2.2.1, lftVar_LC_coe _ [],
             lcvOf hal.2.2.2.2.2⟩
+      | ghost v_l =>
+          simp only [Value.toBC]
+          exact ih (v := v_l) (sizeOf v_l) (by
+            simp only [Value.ghost.sizeOf_spec] at hsize
+            omega) hwf hal rfl
       | activatedResBorrow α τ_p β τ_f v_b =>
           simp only [Value.toBC, BC.Value.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hal.2.2.2.1, lftVar_LC_coe _ [], lcvOf hal.2.2.2.2⟩

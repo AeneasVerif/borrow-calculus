@@ -144,6 +144,10 @@ theorem PlaceEval.preparationChild
       subst v
       simp only [Value.preparationChild, reduceCtorEq] at he
 
+  | enterGhost hv hp =>
+      subst v
+      simp only [Value.preparationChild, reduceCtorEq] at he
+
 /-- Rebuild an actual transparent parent after preparing its actual physical
     child. Environment-read functionality identifies the transported child. -/
 theorem MatchPreparation.rebuild_transparent
@@ -172,8 +176,9 @@ theorem MatchPreparation.rebuild_transparent
     activated wrappers keep their reserved metadata while their payload changes. -/
 def Value.sharedPreparationChild (v : Value) : Option (PathElem × Value) :=
   match v with
-  | .activatedResLoan _ _ _ _ _ child => some (.loan, child)
+  | .activatedResLoan _ _ _ _ _ child _ => some (.loan, child)
   | .activatedResBorrow _ _ _ _ child => some (.loan, child)
+  | .ghost child _ => some (.loan, child)
   | v => v.preparationChild
 
 theorem Value.sharedPreparationChild_read
@@ -183,18 +188,19 @@ theorem Value.sharedPreparationChild_read
   split at h
   case h_1 => cases h; exact .activatedResLoan rfl rfl (.base rfl rfl)
   case h_2 => cases h; exact .activatedResBorrow rfl rfl (.base rfl rfl)
-  case h_3 => exact preparationChild_read h
+  case h_3 => cases h; exact .ghost rfl rfl (.base rfl rfl)
+  case h_4 => exact preparationChild_read h
 
 theorem Value.sharedPreparationChild_size
     {v child : Value} {e : PathElem}
     (h : v.sharedPreparationChild = some (e, child)) : sizeOf child < sizeOf v := by
   unfold sharedPreparationChild at h
   split at h
-  case h_1 | h_2 =>
+  case h_1 | h_2 | h_3 =>
       cases h
       simp
       omega
-  case h_3 => exact preparationChild_size h
+  case h_4 => exact preparationChild_size h
 
 theorem SharedSubtypeVT.sharedPreparation_parent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
@@ -205,7 +211,8 @@ theorem SharedSubtypeVT.sharedPreparation_parent
   split at he
   case h_1 => cases he; exact .activatedResLoanSkip rfl h
   case h_2 => cases he; exact .activatedResBorrowSkip rfl h
-  case h_3 => exact h.preparation_parent he
+  case h_3 => cases he; exact .ghost rfl h
+  case h_4 => exact h.preparation_parent he
 
 theorem InitialViews.sharedPreparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -214,11 +221,11 @@ theorem InitialViews.sharedPreparationChild
     ∃ child', w.sharedPreparationChild = some (e, child') := by
   unfold Value.sharedPreparationChild at he
   split at he
-  case h_1 | h_2 =>
+  case h_1 | h_2 | h_3 =>
       cases he
       obtain ⟨child', rfl, hc⟩ := h.invert
       exact ⟨child', rfl⟩
-  case h_3 =>
+  case h_4 =>
       unfold Value.preparationChild at he
       split at he
       case h_1 | h_2 | h_3 | h_4 =>
@@ -243,6 +250,10 @@ theorem CyclicRepr.sharedPreparationChild
       obtain ⟨child', p', rfl, hp, hc⟩ := h.invert
       exact ⟨child', rfl⟩
   case h_3 =>
+      cases he
+      obtain ⟨child', rfl, hc⟩ := h.invert
+      exact ⟨child', rfl⟩
+  case h_4 =>
       unfold Value.preparationChild at he
       split at he
       case h_1 =>
@@ -278,6 +289,12 @@ theorem PlaceEval.sharedPreparationChild
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
   | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
+      subst v
+      simp only [Value.sharedPreparationChild, Value.preparationChild,
+        Option.some.injEq, Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact hp
+  | enterGhost hv hp =>
       subst v
       simp only [Value.sharedPreparationChild, Value.preparationChild,
         Option.some.injEq, Prod.mk.injEq] at he
@@ -343,6 +360,7 @@ theorem PlaceEval.mutBorrow_step
     PlaceEval Γ Ω (pre ++ [PathElem.deref]) child Q .immut out π := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+  | enterGhost hv => cases hv
   | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefMutBorrow hv hQ hk hp => cases hv; cases hQ; exact hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp => cases hk
@@ -361,6 +379,7 @@ theorem PlaceEval.not_cyclicMutBorrow_adt
       P .immut (.adt T n cons αs τs vs ηs) π) : False := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+  | enterGhost hv => cases hv
   | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | base hQ hout => cases hout
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
@@ -377,6 +396,7 @@ theorem PlaceEval.tuple_step
     PlaceEval Γ Ω (pre ++ [PathElem.field i]) child Q .immut out π := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+  | enterGhost hv => cases hv
   | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldTuple hv hget hQ hp =>
       cases hv
@@ -400,7 +420,7 @@ theorem SharedSubtypeVT.tuple_fields
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight =>
+  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight | ghost =>
       simp_all only [reduceCtorEq]
   | tuple hv ht hlen hs => cases hv; cases ht; exact ⟨hlen, hs⟩
   | lit | var | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -459,6 +479,7 @@ theorem PlaceEval.adt_step
     PlaceEval Γ Ω (pre ++ [PathElem.field i]) child Q .immut out π := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+  | enterGhost hv => cases hv
   | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldAdt hv hget hQ hp =>
       cases hv
@@ -485,7 +506,7 @@ theorem SharedSubtypeVT.cons_fields
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight =>
+  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight | ghost =>
       simp_all only [reduceCtorEq]
   | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hlen, hs⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -564,6 +585,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+      | enterGhost hv => cases hv
       | cyclicResBorrow hv => cases hv
   | enterReservedLoan hv hk hp ih =>
       subst_vars
@@ -579,6 +601,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
       | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+      | enterGhost hv => cases hv
   | enterActivatedResLoan hv hp ih =>
       subst_vars
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
@@ -589,6 +612,22 @@ theorem PlaceEval.adt_suffix
           cases hv
           rw [← hgen] at hrec
           exact ih hrec
+      | enterGhost hv => cases hv
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+      | enterSharedLoan hv | enterVirtualMutLoan hv
+      | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterReservedLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+  | enterGhost hv hp ih =>
+      subst_vars
+      generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
+      cases hfull with
+      | ifThenElse hv => cases hv
+      | base hP hout => cases hout
+      | enterGhost hv hrec =>
+          cases hv
+          rw [← hgen] at hrec
+          exact ih hrec
+      | enterActivatedResLoan hv => cases hv
       | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
@@ -607,6 +646,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
       | enterReservedLoan hv | enterActivatedResLoan hv | cyclicResBorrow hv => cases hv
+      | enterGhost hv => cases hv
   | cyclicResBorrow hv hP hk hloan hp ih =>
       subst_vars
       cases hfull with
@@ -623,6 +663,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
+      | enterGhost hv => cases hv
   | base hP hout =>
       subst_vars
       exact hfull
@@ -630,6 +671,7 @@ theorem PlaceEval.adt_suffix
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
       | derefBox hv hP hrec =>
@@ -647,6 +689,7 @@ theorem PlaceEval.adt_suffix
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
       | derefMutBorrow hv hP hk hrec =>
@@ -663,6 +706,7 @@ theorem PlaceEval.adt_suffix
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
       | derefShrBorrow hv hloan' hk hrec =>
@@ -682,6 +726,7 @@ theorem PlaceEval.adt_suffix
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hout
       | enterSharedLoan hv hk hrec =>
@@ -700,6 +745,7 @@ theorem PlaceEval.adt_suffix
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hout
       | enterVirtualMutLoan hv hk hrec =>
@@ -718,6 +764,7 @@ theorem PlaceEval.adt_suffix
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hout
       | enterFakeMutLoan hv hrec =>
@@ -736,6 +783,7 @@ theorem PlaceEval.adt_suffix
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hout
       | cyclicMutLoan hv hborrow' hrec =>
@@ -757,6 +805,7 @@ theorem PlaceEval.adt_suffix
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hout
       | enterVirtualBottom hv hrec =>
@@ -774,6 +823,7 @@ theorem PlaceEval.adt_suffix
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
       | fieldTuple hv hi' hP hrec =>
@@ -791,6 +841,7 @@ theorem PlaceEval.adt_suffix
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterGhost hv => cases hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
       | fieldAdt hv hi' hP hrec =>

@@ -52,7 +52,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     | derefBox hv | derefMutBorrow hv
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
-    | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+    | bot hv | fieldTuple hv | fieldAdt hv | ifThenElse hv | ghost hv => cases hv
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}

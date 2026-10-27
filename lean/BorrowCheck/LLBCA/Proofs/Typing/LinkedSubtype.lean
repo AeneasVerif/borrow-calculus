@@ -34,7 +34,7 @@ private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | shrBorrow => exact h.2 hr
     | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | deadShrBorrow | resLoan | resBorrow
-    | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
+    | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
     | ifThenElse | fnPtr => trivial
 
 private theorem child_unary {P : Value → Prop} {v c : Value} {e : PathElem}
@@ -71,7 +71,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := hs)
     (motive_1 := fun Γ' _ _ v v' _ => Γ'.seal = .ext Γ →
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω))
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hΓ h
@@ -132,7 +132,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ (h.child (e := .loan) rfl)
-  case activatedResLoan | activatedResBorrow | fakeMutLoan | shrLoan =>
+  case activatedResLoan | activatedResBorrow | fakeMutLoan | shrLoan | ghost | activatedResLoanLeft =>
     intros
     subst_vars
     rename_i ih hΓ h
@@ -150,7 +150,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ (h.child (e := .loan) rfl)
-  case activatedResLoanLeft | activatedResBorrowLeft | fakeMutLoanDeadLeft | shrLoanDeadLeft =>
+  case activatedResBorrowLeft | fakeMutLoanDeadLeft | shrLoanDeadLeft =>
     intros
     subst_vars
     rename_i ih hΓ h
@@ -255,7 +255,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ifThenElse | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

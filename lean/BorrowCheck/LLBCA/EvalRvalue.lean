@@ -74,8 +74,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → Moveable D Δ Ω v
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Moveable D Δ Ω v
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs → Moveable D Δ Ω v
   /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
@@ -102,9 +102,13 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs → Moveable D Δ Ω v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       Moveable D Δ Ω v_l → Moveable D Δ Ω v
+  /-- Moveable-Ghost -/
+  | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v₀ : Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      Moveable D Δ Ω v₀ → Moveable D Δ Ω v
   /-- Moveable-Box -/
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value},
       v = .box v_inner → Moveable D Δ Ω v
@@ -224,9 +228,15 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Copy D Δ Γ v_b v' → Copy D Δ Γ v v'
   | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       Copy D Δ Γ v_l v' → Copy D Δ Γ v v'
+  /-- Copy-Ghost -/
+  | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' v₀ v'₀ : Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      v' = .ghost v'₀ ηs →
+      Copy D Δ Γ v₀ v'₀ → Copy D Δ Γ v v'
   | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
@@ -271,18 +281,19 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω op v Ω' p π τ_bot},
+  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω op v v' Ω' p π τ_bot},
       op = .move p →
       Place Γ Ω p .mut v π →
       Moveable D Δ Ω v →
       BC.Compat D v.toBC τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
-      EvalOp D Δ Γ Ω op v Ω'
+      v' = v.unghost →
+      EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Copy (read capability) -/
   | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
-      Copy D Δ Γ v v' →
+      Copy D Δ Γ v.unghost v' →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Literal -/
@@ -570,6 +581,7 @@ attribute [docRule "ReservedBorrow"] Moveable.resBorrow
 attribute [docRule "ActivatedReservedBorrow"] Moveable.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] Moveable.cyclicResBorrow
 attribute [docRule "ActivatedReservedLoan"] Moveable.activatedResLoan
+attribute [docRule "Ghost"] Moveable.ghost
 attribute [docRule "Box"] Moveable.box
 attribute [docRule "Bottom"] Moveable.bot
 attribute [docRule "FakeMutableLoan"] Moveable.fakeMutLoan
@@ -587,6 +599,7 @@ attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
+attribute [docRule "Ghost"] Copy.ghost
 attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Symbolic-Elim"] Copy.symbolicElim
 attribute [docRule "IfThenElse-Skip"] Copy.ifThenElseSkip

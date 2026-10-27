@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Moveable
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Values
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnghostHead
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 import all BorrowCheck.LLBC.Proofs.Sim.Translation.Layout
 import all BorrowCheck.LLBC.Proofs.Sim.Operand.Moveable
@@ -33,12 +34,12 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
       .mutBorrow none (τ.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst)
   | .resLoan _ _ _ _ _ _ _ _ _ τ _ | .cyclicResLoan _ _ _ _ _ τ _ _ =>
       τ.subst Δ.layoutSubst
-  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v =>
+  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v _ | .ghost v _ =>
       v.operandLayout D Δ
   | .mutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
   | .cyclicMutBorrow _ _ α _ τ_p _ τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst
-  | .deadMutBorrow α _ τ_p _ τ_c =>
+  | .deadMutBorrow α _ τ_p _ τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst
   | .deadShrBorrow α _ τ => (BC.Value.shrBorrow α τ).subst Δ.layoutSubst
   | .bot (some v) _ => v.operandLayout D Δ
@@ -183,6 +184,11 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       simp only [Value.operandLayout]
       exact layout_of_related hD (hd.read (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hfn.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (ToLLBC.cases_iff.mp he)
+  | ghost v ηs =>
+      simp only [Value.operandLayout]
+      exact layout_of_related hD (hd.read (.ghost rfl rfl (.base rfl rfl)))
+        (hfn.read (.ghost rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
   | fnPtr f τs τ_fn τ_fn_0 =>
       rw [ToLLBC.cases_iff] at he
@@ -520,6 +526,10 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hout
       simp only [Value.toBC]
       exact .refl rfl
+  | ghost hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      simpa only [Value.toBC] using
+        ih (hr.after_child rfl) (ht.read (.ghost rfl rfl (.base rfl rfl))) hc
   | @resLoan v new out vc vc' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hc' := ih (hr.after_child rfl) (ht.read (.resLoan rfl rfl (.base rfl rfl))) hc
@@ -616,7 +626,8 @@ theorem write_operandLayout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       simpa only [Value.operandLayout] using ih (hr.after_child rfl) hc
-  | activatedResBorrow hv hP hout hw ih | activatedResLoan hv hP hout hw ih =>
+  | activatedResBorrow hv hP hout hw ih | activatedResLoan hv hP hout hw ih
+  | ghost hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       simpa only [Value.operandLayout] using ih (hr.after_child rfl) hc
   | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih =>
@@ -669,7 +680,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     | var hv hP hout | derefBox hv hP hout | derefMutBorrow hv hP hout
     | cyclicMutBorrow hv hP hout
     | virtualMutLoan hv hP hout | fakeMutLoan hv hP hout | bot hv hP hout
-    | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout
+    | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout | ghost hv hP hout
     | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
         subst hout
         cases heq
@@ -683,7 +694,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     | var hv hP hout | derefBox hv hP hout | derefMutBorrow hv hP hout
     | cyclicMutBorrow hv hP hout
     | virtualMutLoan hv hP hout | fakeMutLoan hv hP hout | bot hv hP hout
-    | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout
+    | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout | ghost hv hP hout
     | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
         subst hout
         cases heq
@@ -700,7 +711,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan hv hP hout hw => subst hout; cases heq
   | fakeMutLoan hv hP hout hw => subst hout; cases heq
   | activatedResBorrow hv hP hout hw | activatedResLoan hv hP hout hw
-  | resLoan hv hP hout hw | cyclicResLoan hv hP hout hw => subst hout; cases heq
+  | resLoan hv hP hout hw | cyclicResLoan hv hP hout hw | ghost hv hP hout hw => subst hout; cases heq
   | bot hv hP hout hw => subst hout; cases heq
   | shrLoan hv hP hout hw => subst hout; cases heq
   | fieldTuple hv hg hP hout hw => subst hout; cases heq
@@ -973,6 +984,19 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · simpa only [Value.operandLayout] using hl
       · intro w he
         exact htransfer (ToLLBC.cases_iff.mp he)
+  | ghost hv hv' hc ih =>
+      intro ht hw
+      subst hv hv'
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.ghost rfl rfl (.base rfl rfl))) (hw.read (.ghost rfl rfl (.base rfl rfl)))
+      refine ⟨?_, by simpa only [Value.operandLayout] using hl, ?_⟩
+      · -- TODO(exadt-w3): `LayoutTree` of the `Copy-Ghost` result `GH(v'₀, η⃗)` from that of
+        -- `v'₀` (`ht'`): the ghost holder is transparent for `toBC`/`ToLLBC`, so the root and
+        -- read obligations of `LayoutTree` transfer through the extra `loan` projection.
+        sorry
+      · intro w he
+        obtain ⟨w', hcw, htw⟩ := htransfer (ToLLBC.cases_iff.mp he)
+        exact ⟨w', hcw, .ghost rfl htw⟩
   | lit hv hv' =>
       intro ht hw
       subst hv; subst hv'
@@ -1277,7 +1301,7 @@ theorem relocated_cmb {Ω Ω' : Env} {π ρ : Path} {v body : Value} {τ : BC.Va
           exact ⟨⟨j + 1, Q⟩, _, ha, hK hi hk⟩
       | virtualMutLoan hv => cases hv
       | fakeMutLoan hv => cases hv
-      | activatedResBorrow hv | activatedResLoan hv | resLoan hv | cyclicResLoan hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv | resLoan hv | cyclicResLoan hv | ghost hv => cases hv
       | bot hv => cases hv
       | shrLoan hv => cases hv
       | fieldTuple hv => cases hv
@@ -1396,7 +1420,7 @@ theorem mutable_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | cyclicMutBorrow hv hp ho
       | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho
       | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
-      | shrLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho => cases ho
+      | shrLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho | ghost hv hp ho => cases ho
 
 private theorem copied_loan_tail {Ω : Env} {v u : Value} {ρ : Path} {ℓ : LoanId}
     (h : OperandSafety.Copied v) (hr : EnvRead (Env.consAnon v Ω) ρ u)
@@ -1494,6 +1518,15 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       intro e u he
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => cases he
+  | ghost hv ht hc ih =>
+      subst ht
+      refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      · rw [OperandSafety.Mutable.eq_def]
+        exact ⟨by simpa only [OperandSafety.WrapperSafe, wrapperSafe] using ih.1.wrapper, ih.1⟩
+      · intro e u he
+        cases e with
+        | loan => cases he; exact ih.2
+        | var | deref | cycle | bot | field | ifThenElse => cases he
   | var hv ht hcopy hc ih =>
       subst ht
       refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
@@ -1632,6 +1665,44 @@ theorem Context.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
   exact ⟨h.declsWf, EnvLayout.cons (EnvLayout.write h.declsWf h.layout hr hw (LayoutTree.bot hτ) hbot) ht,
     facts_relocate h.runtime hr hw, mutable_relocate h.mutable hr hw (h.mutable.place hp)⟩
+
+/-- Op-Move and Op-Copy push `unghost(v)`: the context survives dropping the ghost holders of
+    the head. -/
+theorem Context.consAnon_unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {v : Value} (h : Context D Δ Γ (Env.consAnon v Ω)) :
+    Context D Δ Γ (Env.consAnon v.unghost Ω) := by
+  obtain ⟨f, hinj, -, -, up, down⟩ := consAnon_unghost_reads v Ω
+  have back : ∀ {π r}, EnvRead (Env.consAnon v Ω) π r → (∀ w ηs, r ≠ .ghost w ηs) →
+      ∃ ρ, EnvRead (Env.consAnon v.unghost Ω) ρ r := by
+    intro π r hr hn
+    rcases down hr with ⟨w, ηs, he⟩ | ⟨ρ, -, hr'⟩
+    · exact absurd he (hn w ηs)
+    · exact ⟨ρ, hr'⟩
+  refine ⟨h.declsWf, fun hr => h.layout (up hr), ?_, ?_⟩
+  · apply OperandSafety.Facts.intro
+    · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c body hb
+      exact h.runtime.cmb_safe (up hb)
+    · intro π vis ℓ Α_c τ_f ts hl hf
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, body, hb, hs⟩ := h.runtime.cml_shape (up hl) hf
+      obtain ⟨ρ, hb'⟩ := back hb (fun _ _ he => Value.noConfusion he)
+      exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, body, hb', hs⟩
+    · intro π vis ℓ w hl π_b α₀ τ₀ α τ hb
+      exact h.runtime.no_sharedBorrow (up hl) (up hb)
+    · intro π π' ℓ u u' hr hr' hi hi'
+      exact hinj (h.runtime.loan_unique (up hr) (up hr') hi hi')
+  · refine ⟨fun {i u} hl => ?_, fun hb => h.mutable.cmb (up hb), fun hl => h.mutable.crl (up hl)⟩
+    cases i with
+    | zero =>
+        simp only [consAnon_lookup_zero, Option.some.injEq] at hl
+        subst u
+        exact Value.unghost_ghost_rec (P := OperandSafety.Mutable D Δ Γ)
+          (fun _ _ hm => by
+            rw [OperandSafety.Mutable.eq_def] at hm
+            exact hm.2)
+          (h.mutable.root (consAnon_lookup_zero v Ω))
+    | succ i =>
+        simp only [consAnon_lookup_succ] at hl
+        exact h.mutable.root (i := i + 1) (by simpa only [consAnon_lookup_succ] using hl)
 
 private theorem stackCorr_exists (n : Nat) (σ : Path) :
     ∃ ρ, TupleStackCorr n ρ σ := by

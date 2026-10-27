@@ -91,10 +91,14 @@ private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVar
       simp only [Value.EndableDying]
       exact ⟨fun hd => absurd h.1 hd.2.not_live, fun hd => absurd h.2.2.1 hd.not_live,
         Value.endableDying_of_noLifetimeFor v h.2.2.2.2⟩
-  | _, .activatedResLoan _ _ _ _ _ v, h => by
+  | _, .activatedResLoan _ _ _ _ _ v ηr₁, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2.2
+  | _, .ghost v _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h
   | _, .cyclicResLoan _ _ _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]

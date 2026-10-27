@@ -99,7 +99,8 @@ theorem InitialViews.currentViewSpine
       exact ⟨w, rfl, h⟩
   | cons e Pi ih =>
       cases v with
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ghost =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>

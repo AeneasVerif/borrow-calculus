@@ -63,7 +63,7 @@ theorem Write.initial_wellFormed
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen _ h.2.1, h.2.2⟩)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
-        fun hi => hrel.forgettable (hforget hi)⟩
+        fun hi => hrel.forgettable_root (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsrc rfl
@@ -87,19 +87,22 @@ theorem Write.initial_wellFormed
       refine ⟨ha, hb, hab, ih hr hc rfl, hrel.compatType_exact hcp, hpf, hs, ?_, hrest⟩
       intro hvis
       obtain ⟨hd, ht, hf⟩ := hh hvis
-      exact ⟨hd, hrel.hasType_exact ht, hrel.forgettable hf⟩
+      exact ⟨hd, hrel.hasType_exact ht, hrel.forgettable_root hf⟩
   | cyclicResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, hsrc.2.2.1,
-        ih hr hsrc.2.2.2.1 rfl, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
+        ih hr hsrc.2.2.2.1 rfl, hrel.forgettable_root hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | activatedResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, ih hr hsrc.2.2.1 rfl,
         hrel.hasType_exact hsrc.2.2.2⟩
+  | ghost hv hPi hout hw ih =>
+      subst_vars
+      exact ih (hread.after_child rfl) hsrc rfl
   | activatedResBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -110,7 +113,7 @@ theorem Write.initial_wellFormed
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
-        hsrc.2.2.2.1, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
+        hsrc.2.2.2.1, hrel.forgettable_root hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | shrLoan hv hPi hout hw ih =>
       subst_vars
       exact ⟨hsrc.1, ih (hread.after_child rfl) hsrc.2 rfl⟩
@@ -118,7 +121,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hrel.forgettable hsrc.1, hrel.compatType_exact hsrc.2.1,
+      exact ⟨hrel.forgettable_root hsrc.1, hrel.compatType_exact hsrc.2.1,
         ih hr hsrc.2.2.1 rfl, hsrc.2.2.2⟩
   | @fieldTuple source new target inner inner' vs i Pi Q hv hget hPi hout hw ih =>
       subst_vars
@@ -221,7 +224,7 @@ theorem EnvWrite.initialRefine
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon
-        exact hrel.forgettable (hinv.core.anonDroppable hmem hAnon)
+        exact hrel.forgettable_root (hinv.core.anonDroppable hmem hAnon)
       · intro houter
         have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? =
             some (b, root) := by

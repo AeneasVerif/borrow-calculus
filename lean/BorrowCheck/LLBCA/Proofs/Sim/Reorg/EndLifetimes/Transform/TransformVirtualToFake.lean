@@ -151,7 +151,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | cyclicResLoan hv | cyclicResLoanExists hv | activatedResLoan hv | activatedResLoanSkip hv
   | box hv | tuple hv | fnPtr hv | botBot hv | botEnter hv | shrLoanLeft hv | adt hv
   | adtView hv | cons hv | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv =>
+  | ifThenElseFalse hv | ghost hv =>
       subst hv
       cases hsrc
 
@@ -183,6 +183,8 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto]
       exact .mutLoan rfl rfl hβ (.refl rfl)
+    hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
+      (by simp only [Value.retained]) (by simp only [Value.retained]) (subtypedValSequence.hiddenGrows hseq)
     sharedView :=
       Value.virtualMutLoan_fakeMutLoan_sharedView
         hD hsourceWf htargetWf hseq hto
@@ -223,6 +225,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     cases hpe with
     | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+    | enterGhost hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan β target, π, .base hP rfl,

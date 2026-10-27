@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessExt
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnghostHead
 
 @[expose] public section
 
@@ -16,44 +17,6 @@ wrapped in. The
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
-
-theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
-    {v v' out : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval Γ Ω π v P k v' π')
-    (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
-    PlaceEval Γ Ω π v P k out π'' := by
-  induction h with
-  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
-  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
-  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
-  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
-  | cyclicResBorrow hv hp hc hr hi ih => exact .cyclicResBorrow hv hp hc hr (ih hnext)
-  | base hP hv =>
-      subst hP; subst hv
-      exact hnext
-  | derefBox hv hP _ ih =>
-      exact PlaceEval.derefBox hv hP (ih hnext)
-  | derefMutBorrow hv hP hallow _ ih =>
-      exact PlaceEval.derefMutBorrow hv hP hallow (ih hnext)
-  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
-      exact PlaceEval.derefMutBorrowDerefCapa hv hP hk hle (ih hnext)
-  | derefShrBorrow hv hread hallow _ ih =>
-      exact PlaceEval.derefShrBorrow hv hread hallow (ih hnext)
-  | enterSharedLoan hv hk _ ih =>
-      exact PlaceEval.enterSharedLoan hv hk (ih hnext)
-  | enterVirtualMutLoan hv hallow _ ih =>
-      exact PlaceEval.enterVirtualMutLoan hv hallow (ih hnext)
-  | enterFakeMutLoan hv _ ih =>
-      exact PlaceEval.enterFakeMutLoan hv (ih hnext)
-  | cyclicMutLoan hv hborrow _ ih =>
-      exact PlaceEval.cyclicMutLoan hv hborrow (ih hnext)
-  | enterVirtualBottom hv _ ih =>
-      exact PlaceEval.enterVirtualBottom hv (ih hnext)
-  | fieldTuple hv hlookup hP _ ih =>
-      exact PlaceEval.fieldTuple hv hlookup hP (ih hnext)
-
-  | fieldAdt hv hlookup hP _ ih =>
-      exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
 
 private theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : Path}
     {v v_l : Value} {P : Projs} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -113,11 +76,19 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
 
 theorem Place.enter_output_activatedResLoan {Ω : Env} {p : BC.Place} {π : Path}
     {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v : Value}
-    (h : Place Γ Ω p .immut (.activatedResLoan α τ_p τ_c β τ_f v) π) :
+    (h : Place Γ Ω p .immut (.activatedResLoan α τ_p τ_c β τ_f v ηr₁) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
   | base hf hl hp =>
       exact .base hf hl (hp.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
+
+theorem Place.enter_output_ghost {Ω : Env} {p : BC.Place} {π : Path}
+    {v : Value} {ηs : List Lifetime}
+    (h : Place Γ Ω p .immut (.ghost v ηs) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
+  cases h with
+  | base hf hl hp =>
+      exact .base hf hl (hp.then_empty (.enterGhost rfl (.base rfl rfl)))
 
 theorem Place.enter_output_activatedResBorrow {Ω : Env} {p : BC.Place} {π : Path}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
@@ -289,6 +260,10 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hmd hpl.enter_output_fakeMutLoan hal.2 hβlive
         (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+  | ghost hv hinner ih =>
+      subst hv
+      exact ih hwf hmd hpl.enter_output_ghost hal hβlive
+        (hzr.elem (Read.ghost rfl rfl (Read.base rfl rfl)) rfl) htarget
   | deadShrBorrow hv hτ hge hshared =>
       subst hv
       injection (htarget.trans hτ) with hβ
@@ -401,6 +376,118 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_l τ :=
   Place.normalize_sharedBorrow_aux Ω.loanSet.card (V := ∅) hwf hacyc
     (Finset.empty_subset _) (by simp) hmd hpl hrel hal hβlive Env.ZeroReach.empty
+
+/-! ### Op-Copy reads below the ghost holders
+
+Op-Copy copies `unghost(v)`. Copying skips shared, virtual, fake and activated loans, virtual
+bottoms and conditional values, and copies a ghost holder into a ghost holder; place evaluation
+with the read capability enters the same wrappers. So every operand evaluation can be replayed
+with its result's `unghost`. -/
+
+/-- A copy read at a place can be replayed from a deeper read of the same place so that it
+    yields the `unghost` of the copy. -/
+theorem Copy.place_unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {p : BC.Place}
+    {y v' : Value} (hc : Copy D Δ Γ y v') :
+    ∀ {π : Path}, Place Γ Ω p .immut y π →
+      ∃ y₁ π₁, Place Γ Ω p .immut y₁ π₁ ∧ Copy D Δ Γ y₁.unghost v'.unghost := by
+  induction hc with
+  | var hv hv' htv hc ih =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .var rfl rfl htv hc⟩
+  | lit hv hv' =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .lit rfl rfl⟩
+  | literalValue hv hv' hq =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .literalValue rfl rfl hq⟩
+  | shrBorrow hv hv' hm hs hge =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .shrBorrow rfl rfl hm hs hge⟩
+  | tuple hv hv' hlen hcs ih =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .tuple rfl rfl hlen hcs⟩
+  | shrLoan hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_sharedLoan hp)
+  | virtualMutLoanSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_virtualMutLoan hp)
+  | fakeMutLoanSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_fakeMutLoan hp)
+  | activatedResBorrowSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_activatedResBorrow hp)
+  | activatedResLoanSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_activatedResLoan hp)
+  | ghost hv hv' hc ih =>
+      intro π hp
+      subst hv hv'
+      rename_i y₀ v'₀ ηs
+      by_cases hs : v'₀.unghost.IsScalar
+      · rw [Value.unghost_ghost_of_scalar hs]
+        exact ih (Place.enter_output_ghost hp)
+      · have hy : ¬ y₀.unghost.IsScalar := fun h => hs (hc.unghost_scalar h)
+        refine ⟨_, π, hp, ?_⟩
+        rw [Value.unghost_ghost_of_not_scalar hs, Value.unghost_ghost_of_not_scalar hy]
+        exact .ghost rfl rfl hc
+  | botSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_virtualBottom hp)
+  | symbolicElim hv hv' hc ih =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .symbolicElim rfl rfl hc⟩
+  | ifThenElseSkip hv hc ih =>
+      intro π hp
+      subst hv
+      exact ih (Place.enter_output_ifThenElse hp)
+  | ifThenElse hv hv' hc hcompat hvalid ih =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .ifThenElse rfl rfl hc hcompat hvalid⟩
+  | fnPtr hv hv' hτ hs hvalid =>
+      intro π hp
+      subst hv hv'
+      exact ⟨_, π, hp, .fnPtr rfl rfl hτ hs hvalid⟩
+
+/-- Every operand evaluation can be replayed with the `unghost` of its result: a moved value
+    is already its own `unghost`, and a copy is replayed from a read below the ghost holders. -/
+theorem EvalOp.unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env} {op : BC.Operand}
+    {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') : EvalOp D Δ Γ Ω op v.unghost Ω' := by
+  cases h with
+  | move hop hp hm hc hw hv' =>
+      subst hv'
+      rw [Value.unghost_unghost]
+      exact .move hop hp hm hc hw rfl
+  | copy hop hp hc hΩ =>
+      obtain ⟨π', hp'⟩ := Place.unghost hp
+      obtain ⟨y₁, π₁, hp₁, hc₁⟩ := hc.place_unghost hp'
+      exact .copy hop hp₁ hc₁ hΩ
+  | lit hop hv hΩ =>
+      subst hv
+      exact .lit hop rfl hΩ
+  | literalValue hop hv hΩ =>
+      subst hv
+      exact .literalValue hop rfl hΩ
+  | tuple hop hv henvs hfirst hlast hvalues hsteps =>
+      subst hv
+      exact .tuple hop rfl henvs hfirst hlast hvalues hsteps
+  | cons hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf =>
+      subst hv
+      exact .cons hop rfl hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf
 
 end BorrowCheck.LLBCA
 

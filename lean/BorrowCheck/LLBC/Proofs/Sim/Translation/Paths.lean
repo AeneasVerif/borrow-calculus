@@ -18,7 +18,8 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .virtualMutLoan _ _ v _ _, .loan :: P => v.pathToLLBC P
   | .fakeMutLoan _ v, .loan :: P => v.pathToLLBC P
   | .activatedResBorrow _ _ _ _ v, .loan :: P
-  | .activatedResLoan _ _ _ _ _ v, .loan :: P => v.pathToLLBC P
+  | .activatedResLoan _ _ _ _ _ v _, .loan :: P => v.pathToLLBC P
+  | .ghost v _, .loan :: P => v.pathToLLBC P
   | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan :: P
   | .cyclicResLoan _ _ _ _ _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)
   | .bot (some v) _, .bot :: P => v.pathToLLBC P
@@ -70,7 +71,7 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
       simpa only [Value.pathToLLBC] using ih ht
-  | fakeMutLoan hv hP h ih | activatedResBorrow hv hP h ih | activatedResLoan hv hP h ih =>
+  | fakeMutLoan hv hP h ih | activatedResBorrow hv hP h ih | activatedResLoan hv hP h ih | ghost hv hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -188,6 +189,12 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih (ToLLBC.cases_iff.mp ht) hn
       exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi,
         hw, .activatedResLoan rfl hrel⟩
+  | ghost hv hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih (ToLLBC.cases_iff.mp ht) hn
+      exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi,
+        hw, .ghost rfl hrel⟩
   | resLoan hv hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
@@ -354,7 +361,7 @@ theorem Read.pathToLLBC_branches {v u : Value} {P : PathElems} (hr : Read v P u)
       subst hv; subst hp
       simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
         ih (by simpa only [Value.pathToLLBC] using he)
-  | fakeMutLoan hv hp hr ih | activatedResBorrow hv hp hr ih | activatedResLoan hv hp hr ih =>
+  | fakeMutLoan hv hp hr ih | activatedResBorrow hv hp hr ih | activatedResLoan hv hp hr ih | ghost hv hp hr ih =>
       intro Pi he
       subst hv; subst hp
       simpa [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
@@ -535,6 +542,18 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | field i | ifThenElse => simp [Value.pathToLLBC]
   | fakeMutLoan hv hp hout h ih | activatedResBorrow hv hp hout h ih
   | activatedResLoan hv hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | loan => simpa only [Value.pathToLLBC] using ih Q (disjoint_cons_tail hd)
+          | deref => simp [Value.pathToLLBC]
+          | var => simp [Value.pathToLLBC]
+          | bot => simp [Value.pathToLLBC]
+          | cycle => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
+  | ghost hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
       | nil => exact (hd.2 List.nil_prefix).elim

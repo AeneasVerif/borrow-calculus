@@ -42,10 +42,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .mutBorrow ℓ α₀ α τ_p_0 τ'_p v'_c →
       EqModComp D v v'
   | deadMutBorrow : ∀ {v v' : Value}
-      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      {α : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value} {ηs : List Lifetime},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
-      v' = .deadMutBorrow α τ_p_0 τ'_p τ_c_0 τ'_c →
+      v' = .deadMutBorrow α τ_p_0 τ'_p τ_c_0 τ'_c ηs →
       EqModComp D v v'
   | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
@@ -116,11 +116,15 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'
   | activatedResLoan : ∀ {v v' v_l v'_l : Value} {α β : Option Lifetime}
-      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l →
+      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
+      v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l ηs →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c → BC.Compat D τ_f τ'_f →
       EqModComp D v_l v'_l → EqModComp D v v'
+  | ghost : ∀ {v v' v₀ v'₀ : Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      v' = .ghost v'₀ ηs →
+      EqModComp D v₀ v'₀ → EqModComp D v v'
   | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
@@ -211,6 +215,7 @@ attribute [docRule "ActivatedReservedBorrow"] EqModComp.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] EqModComp.cyclicResBorrow
 attribute [docRule "ReservedLoan"] EqModComp.resLoan
 attribute [docRule "ActivatedReservedLoan"] EqModComp.activatedResLoan
+attribute [docRule "Ghost"] EqModComp.ghost
 attribute [docRule "CyclicReservedLoan"] EqModComp.cyclicResLoan
 attribute [docRule "Adt"] EqModComp.adt
 attribute [docRule "FnPtr"] EqModComp.fnPtr

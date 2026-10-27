@@ -71,7 +71,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       (Ω.AllNoHard (Γ.killSet Alpha) → Ω'.AllNoHard (Γ.killSet Alpha)) ∧
       Ω'.cmbCount < Ω.cmbCount ∧
       Ω'.hardCountIn (Γ.killSet Alpha) ≤ Ω.hardCountIn (Γ.killSet Alpha) ∧
-      EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
+      EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :=
@@ -92,8 +92,11 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       have hle := Value.hardCountIn_le_of_forall hclean
       have hz := Value.hardCountIn_eq_zero_iff_noHard.mpr hhCurrent
       omega
-    have hhNewLoan : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).NoHardPendingIn (Γ.killSet Alpha) :=
-      ⟨hhLoan.1, hhLoan.2.1⟩
+    have hhNewLoan : (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l)
+        current.hiddenOf.toList).NoHardPendingIn (Γ.killSet Alpha) := by
+      simpa only [Value.NoHardPendingIn] using
+        (show (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).NoHardPendingIn (Γ.killSet Alpha) from
+          ⟨hhLoan.1, hhLoan.2.1⟩)
     have hhNewBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b out).NoHardPendingIn (Γ.killSet Alpha) :=
       ⟨hhBorrow, hhOut⟩
     exact EnvWrite.allNoHard (EnvWrite.allNoHard hhard hloan hhNewLoan hwLoan)
@@ -103,14 +106,18 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     have h₂ := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hrBorrow hwBorrow
     have hle := Value.hardCountIn_le_of_forall hclean
     simp only [Value.hardCountIn_eq _ (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current),
+      Value.hardCountIn_eq _ (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList),
       Value.hardCountIn_mutLoan] at h₁
     simp only [Value.hardCountIn_eq _ (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b),
       Value.hardCountIn_mutBorrow] at h₂
     omega
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  have hlNewLoan : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).AllValidLifetimes Γ :=
-    ⟨hlLoan.1, hlLoan.2.1, hlLoan.2.2.2.2.1, hlLoan.2.2.2.2.2⟩
+  have hlNewLoan : (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l)
+      current.hiddenOf.toList).AllValidLifetimes Γ := by
+    simpa only [Value.AllValidLifetimes] using
+      (show (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).AllValidLifetimes Γ from
+        ⟨hlLoan.1, hlLoan.2.1, hlLoan.2.2.2.2.1, hlLoan.2.2.2.2.2⟩)
   have hlNewBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b out).AllValidLifetimes Γ :=
     ⟨hlBorrow.1, hlBorrow.2.1, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1, hlout⟩
   have hl₁ : Env.AllValidLifetimes Γ Ω₁ := hwLoan.allValid hinv.allValid hloan hlNewLoan
@@ -141,8 +148,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     have hle := Value.hardCountIn_le_of_forall hclean
     have hz := Value.hardCountIn_eq_zero_iff_noHard.mpr (hcurNoHard hβ₀)
     omega
+  have hgrowLoan : Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
+      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) :=
+    .of_retained (by simp only [Value.hiddenAdt])
+      (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Multiset.coe_toList,
+        zero_add, le_refl])
   have hlocal := hinv.preserve_cyclicResBorrow_local
-    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard hlout
+    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard hlout hgrowLoan
+    hsequence.hiddenAdtM_eq
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
@@ -190,9 +203,9 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       mbToMl := Env.resolveReserved_mbToMl hinv.wellFormed
         hloan hborrow hdisj hfuture hwLoan hwBorrow hlinks
       cmlToCmb := Env.resolveReserved_cmlToCmb hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hgrowLoan
       cmbToCml := Env.resolveReserved_cmbToCml hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hgrowLoan
       rlToRb := hreserved.rlToRb
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb
@@ -227,12 +240,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       hiddenInv := (by
           -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
           -- resolving a cyclic reservation (ReorgEnd-CyclicReservedBorrow):
-          -- `hidden(Ω') ⊆ hidden(Γ)`, the cyclic sets covered at their anchor indices
+          -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
+          -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
           -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
           -- pairs (`Env.TransportHiddenFree`).
           exact sorry) },
     hn₂, hhard, hcount, hmass,
-    (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written,
+    ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
+      (.ghost rfl rfl (.base rfl rfl)),
     hwBorrow.read_written, hto⟩
 
 /-- Resolve a disjoint cyclic reservation even while other hard obligations
@@ -256,7 +271,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       (Ω.AllNoHard (Γ.killSet Alpha) → Ω'.AllNoHard (Γ.killSet Alpha)) ∧
       Ω'.cmbCount < Ω.cmbCount ∧
       Ω'.hardCountIn (Γ.killSet Alpha) ≤ Ω.hardCountIn (Γ.killSet Alpha) ∧
-      EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
+      EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
@@ -287,7 +302,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
       (Ω.AllNoHard (Γ.killSet Alpha) → Ω'.AllNoHard (Γ.killSet Alpha)) ∧
       Ω'.cmbCount < Ω.cmbCount ∧
       Ω'.hardCountIn (Γ.killSet Alpha) ≤ Ω.hardCountIn (Γ.killSet Alpha) ∧
-      EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
+      EnvRead Ω' (π_l ++ [PathElem.loan]) (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) ∧
       out.toBC = latestFuture p ts_b := by
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
@@ -335,7 +350,8 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     cases hloan₁.det hr
     exact htyped
   rcases hinv₁.end_mutBorrow_dead_checked hhid hborrow₁ hdead hfutureAny hnosb₁ with
-    ⟨π_l', Ω₂, v, α, p₀', p', c₀', c', hsteps, hb, hl, hvalid, hlt, htarget, hinv₂, hnosb₂⟩ |
+    ⟨π_l', Ω₂, v, α, p₀', p', c₀', c', ηs, hsteps, hb, hl, hvalid, hlt, htarget, hinv₂,
+      hnosb₂⟩ |
     ⟨Ω₂, k, p₀', p', c₀', c', v, hsteps, hb, hvalid, hlt, htarget, hinv₂, hnosb₂⟩
   · exact ⟨Ω₂, hresolve.trans hsteps, hinv₂, hnosb₂, lt_of_lt_of_le hlt hmass, htarget⟩
   · exact ⟨Ω₂, hresolve.trans hsteps, hinv₂, hnosb₂, lt_of_lt_of_le hlt hmass, htarget⟩
@@ -389,7 +405,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   /- The two writes of `ReorgEnd-CyclicMutableBorrow`. -/
   obtain ⟨Ω₁, hwrite_b⟩ :=
-    hborrow.write_exists (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)
+    hborrow.write_exists (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c _)
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -421,10 +437,10 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     exact Value.Endable.of_toBC hto_r
       (fun γ hmem => by
         change γ ∈ (Γ.killSet Alpha).frozen at hmem
-        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
+        exact (Finset.mem_filter.mp hmem).1) (fun hγ => (Γ.killSet Alpha).hiddenLive hγ) hwf_r hinv.group hold hinv.wellFormed.declsWf
   /- Lifetime validity. -/
   have hdeadValid :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v_c.hiddenOf.toList).AllValidLifetimes Γ :=
     ⟨trivial, hborrowValid.2.2.1, hborrowValid.2.2.2.1, hborrowValid.2.2.2.2.1,
       hborrowValid.2.2.2.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
@@ -504,7 +520,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hdeadNoHard :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn (Γ.killSet Alpha) := trivial
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v_c.hiddenOf.toList).NoHardPendingIn (Γ.killSet Alpha) := trivial
   have hhard₁ : Ω₁.AllNoHard (Γ.killSet Alpha) :=
     EnvWrite.allNoHard hhard hborrow hdeadNoHard hwrite_b
   have hhard₂ : Ω₂.AllNoHard (Γ.killSet Alpha) := by
@@ -524,7 +540,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       (Value.cyclicMutBorrow ℓ Α₀ β τ_p_0 τ_p τ_c_0 τ_c v_c).cmbCount = 1 + v_c.cmbCount :=
     rfl
   have hdeadCount :
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).cmbCount = 0 := rfl
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v_c.hiddenOf.toList).cmbCount = 0 := rfl
   have hloanCount :
       (Value.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs).cmbCount = 0 := rfl
   have hgivenCount :

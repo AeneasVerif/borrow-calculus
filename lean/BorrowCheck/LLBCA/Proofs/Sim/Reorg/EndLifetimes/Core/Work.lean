@@ -179,6 +179,10 @@ private theorem ToBC.sizeOf_le_transportWork
           have hβs := sizeOf_coe_opt_le β
           simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec]
           omega
+      | ghost inner ηs =>
+          have hc := ih (sizeOf inner) (by simp at hsize; omega) (v := inner) rfl
+          simp only [Value.toBC, Value.transportWork]
+          omega
       | activatedResBorrow α p β f inner =>
           have hαs := sizeOf_coe_opt_le α
           have hβs := sizeOf_coe_opt_le β
@@ -345,7 +349,8 @@ private noncomputable def Value.transportWorkAt
           v.transportWorkAt P
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
       | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.transportWorkAt P
-      | .activatedResLoan _ _ _ _ _ v, .loan => v.transportWorkAt P
+      | .activatedResLoan _ _ _ _ _ v _, .loan => v.transportWorkAt P
+      | .ghost v _, .loan => v.transportWorkAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.transportWorkAt P
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.transportWorkAt P
       | .bot (some v) _, .bot => v.transportWorkAt P
@@ -396,7 +401,7 @@ private theorem Read.transportWorkAt
       subst hv
       subst hP
       exact ih
-  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih | ghost hv hP hi ih
   | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
       subst hv; subst hP
       exact ih
@@ -454,7 +459,7 @@ private theorem Write.transportWork_balance
       subst hv; subst hP; subst ho
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
-  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
+  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih | ghost hv hP ho hi ih
   | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
       subst hv; subst hP; subst ho
       simp only [Value.transportWork, Value.transportWorkAt]

@@ -378,7 +378,7 @@ theorem Value.no_opaque_observation
     | _ => True := by
   cases v with
   | ifThenElse => trivial
-  | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
+  | activatedResLoan | activatedResBorrow | cyclicResBorrow | ghost => trivial
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       cases res with
       | false =>

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnghostHead
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Fuel
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Helpers

@@ -191,7 +191,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-DeadMutableBorrow],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
-      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$, $#vbot($tau$)$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#ov($eta$)$)$, $#vbot($tau$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-CyclicMutableLoan],
@@ -264,7 +264,12 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       name: [ToLLBC-ActivatedReservedLoan],
       $#toLLBC($v_l$, $w$)$,
       $#toLLBC(
-        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, $w$)$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Ghost],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avgh($v$, $#ov($eta$)$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-CyclicReservedLoan],
@@ -286,7 +291,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
       $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-        $#ov($tau_j$)$, $#ov($v_k$)$)$,
+        $#ov($tau_j$)$, $#ov($v_k$)$, $#ov($eta$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
     ) $,
     $ #nrule(
@@ -876,7 +881,7 @@ results in anonymous bindings.
         quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)
+      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($emptyset$)$)
         quad forall k. quad cal(D) tack.r #layout($v_k$) ~ tau_k^"f"$,
       $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,

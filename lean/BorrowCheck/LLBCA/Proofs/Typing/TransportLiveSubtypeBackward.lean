@@ -36,7 +36,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .tuple vs => 2 + Values.liveTransportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
   | .mutBorrow _ α₀ α _ p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.liveTransportWork
-  | .deadMutBorrow α _ p _ c => 1 + sizeOf α + sizeOf p + sizeOf c
+  | .deadMutBorrow α _ p _ c _ => 1 + sizeOf α + sizeOf p + sizeOf c
   | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
   | .cyclicMutBorrow _ _ β _ p _ c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.liveTransportWork
   | .virtualMutLoan α₀ α v f ts =>
@@ -52,7 +52,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .resBorrow res _ α₀ α p ts β₀ β _ f =>
       (if res then 2 else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + bcListWork ts + bcValueWork f
-  | .activatedResLoan α p c β f v =>
+  | .activatedResLoan α p c β f v _ =>
       2 + sizeOf α + sizeOf p + sizeOf c + bcValueWork (.mutLoan β f) + v.liveTransportWork
   | .activatedResBorrow α p β f v =>
       2 + sizeOf α + bcValueWork (.mutBorrow β f p) + v.liveTransportWork
@@ -61,6 +61,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .cyclicResBorrow _ _ β₀ β _ f p ts =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.liveTransportWork
+  | .ghost v _ => 1 + v.liveTransportWork
   | .adt T n _ αs ts vs _ =>
       3 + sizeOf T + sizeOf n + sizeOf αs + bcListWork ts + Values.liveTransportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
@@ -78,15 +79,15 @@ mutual
     current value to an intermediate whose BC work is not bounded by the
     source's, but it consumes one pending reservation. -/
 def Value.resTrueCount : Value → Nat
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan ..
   | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ | .fnPtr .. => 0
   | .ifThenElse _ _ v _ _ | .var _ v | .mutBorrow _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
-  | .activatedResLoan _ _ _ _ _ v
+  | .activatedResLoan _ _ _ _ _ v _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
-  | .bot (some v) _ => v.resTrueCount
+  | .ghost v _ | .bot (some v) _ => v.resTrueCount
   | .tuple vs | .adt _ _ _ _ _ vs _ => Values.resTrueCount vs
   | .resLoan res _ _ _ _ v _ _ _ _ _ => (if res then 1 else 0) + v.resTrueCount
 
@@ -360,7 +361,7 @@ private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α :
       (∀ Alpha : Finset Lifetime, (∀ a ∈ Alpha, BC.LftDead Γ (some a)) →
         out.hardCount Alpha ≤ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).hardCount Alpha) ∧
       out.resTrueCount ≤ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).resTrueCount ∧
-      out.hiddenOf ⊆ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).hiddenOf := by
+      out.hiddenAdt ⊆ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).hiddenAdt := by
   subst σ
   have hseq := hw.2.2.2.2.2.2.1.snoc (toExtSeal hs)
   have hh := hw.2.2.2.2.2.2.2.1 rfl
@@ -370,7 +371,7 @@ private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α :
       (List.prefix_append _ _) hseq (fun _ => hh.1) (fun _ => hh.2.2)
       (fun _ => hh.2.1) hw.2.2.2.2.2.2.2.2.1
   refine ⟨_, hstep, ?_, hw.subtype hD hstep, ?_, ?_, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-    by simp only [Value.hiddenOf, subset_refl]⟩
+    by simp only [Value.hiddenAdt, subset_refl]⟩
   · simp only [Value.toBC, latestFuture_append_one]
   · simp only [Value.liveTransportWork, bcListWork_append_one]
     omega
@@ -397,14 +398,14 @@ private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx}
       (∀ Alpha : Finset Lifetime, (∀ a ∈ Alpha, BC.LftDead Γ (some a)) →
         out.hardCount Alpha ≤ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).hardCount Alpha) ∧
       out.resTrueCount ≤ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).resTrueCount ∧
-      out.hiddenOf ⊆ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).hiddenOf := by
+      out.hiddenAdt ⊆ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).hiddenAdt := by
   subst σ
   have hseq := hw.2.2.1.snoc (toExtSeal hs)
   have hstep : Subtype D Δ (.ext Γ) Α Λ (.cyclicResLoan false ℓ Α_c β₀ β f ts c)
       (.cyclicResLoan false ℓ Α_c β₀ β f (ts ++ [τ]) c) :=
     .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq hw.2.1
   refine ⟨_, hstep, ?_, hw.subtype hD hstep, ?_, ?_, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-    by simp only [Value.hiddenOf, subset_refl]⟩
+    by simp only [Value.hiddenAdt, subset_refl]⟩
   · simp only [Value.toBC, latestFuture_append_one]
   · simp only [Value.liveTransportWork, bcListWork_append_one]
     omega
@@ -459,6 +460,8 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
       | resBorrow => exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1⟩
       | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
           exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.1 rfl
+      | ghost w ηs =>
+          exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid rfl
       | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           exact ⟨hvalid.1, hvalid.2.1,
             ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.1 rfl⟩
@@ -505,11 +508,11 @@ local macro "avl_simp" " at " h:ident : tactic =>
     hidden lifetimes of a value). -/
 local macro "sub_comp" : tactic =>
   `(tactic| (intro x hx; first
-    | (simp only [BC.Value.lifetimes, Value.hiddenOf, Finset.mem_union, hx, or_true, true_or]; done)
-    | (simp [BC.Value.lifetimes, Value.hiddenOf, hx]; done)
+    | (simp only [BC.Value.lifetimes, Value.hiddenAdt, Finset.mem_union, hx, or_true, true_or]; done)
+    | (simp [BC.Value.lifetimes, Value.hiddenAdt, hx]; done)
     | (simp only [latestFuture] at hx
        simp only [BC.Value.lifetimes, Finset.mem_union, hx, or_true, true_or]; done)
-    | (simp at hx; simp [BC.Value.lifetimes, Value.hiddenOf, hx])))
+    | (simp at hx; simp [BC.Value.lifetimes, Value.hiddenAdt, hx])))
 
 /-- `sub_comp` for a binary union on the left (`simp only` unfolds it first). -/
 local macro "sub_comp2" : tactic =>
@@ -644,9 +647,9 @@ private theorem liveLfts_of_validOrBound {Γ : LftCtx} {βs : List (Option Lifet
     ∀ α ∈ βs, BC.LftLiveOpt Γ α :=
   fun _ hα => BC.LftLiveOptV_ofOpt.mp (h _ (List.mem_map_of_mem hα))
 
-private theorem mem_foldl_hiddenOf_iff {x : Lifetime} {vs : List Value}
+private theorem mem_foldl_hiddenAdt_iff {x : Lifetime} {vs : List Value}
     {acc : Finset Lifetime} :
-    x ∈ vs.foldl (fun acc v => acc ∪ v.hiddenOf) acc ↔ x ∈ acc ∨ ∃ v ∈ vs, x ∈ v.hiddenOf := by
+    x ∈ vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc ↔ x ∈ acc ∨ ∃ v ∈ vs, x ∈ v.hiddenAdt := by
   induction vs generalizing acc with
   | nil => simp
   | cons w ws ih =>
@@ -661,15 +664,15 @@ private theorem mem_foldl_hiddenOf_iff {x : Lifetime} {vs : List Value}
         · exact Or.inl (Or.inr hx)
         · exact Or.inr ⟨v, hv, hx⟩
 
-private theorem hiddenOf_tuple_get (vs : List Value) (i : Nat) (hi : i < vs.length) :
-    vs[i].hiddenOf ⊆ (Value.tuple vs).hiddenOf := fun x hx => by
-  simp only [Value.hiddenOf, mem_foldl_hiddenOf_iff]
+private theorem hiddenAdt_tuple_get (vs : List Value) (i : Nat) (hi : i < vs.length) :
+    vs[i].hiddenAdt ⊆ (Value.tuple vs).hiddenAdt := fun x hx => by
+  simp only [Value.hiddenAdt, mem_foldl_hiddenAdt_iff]
   exact Or.inr ⟨vs[i], List.getElem_mem hi, hx⟩
 
-private theorem hiddenOf_tuple_pointwise {vs ws : List Value} (hlen : ws.length = vs.length)
-    (h : ∀ i (hi : i < ws.length), ws[i].hiddenOf ⊆ (vs[i]'(hlen ▸ hi)).hiddenOf) :
-    (Value.tuple ws).hiddenOf ⊆ (Value.tuple vs).hiddenOf := fun x hx => by
-  simp only [Value.hiddenOf, mem_foldl_hiddenOf_iff] at hx ⊢
+private theorem hiddenAdt_tuple_pointwise {vs ws : List Value} (hlen : ws.length = vs.length)
+    (h : ∀ i (hi : i < ws.length), ws[i].hiddenAdt ⊆ (vs[i]'(hlen ▸ hi)).hiddenAdt) :
+    (Value.tuple ws).hiddenAdt ⊆ (Value.tuple vs).hiddenAdt := fun x hx => by
+  simp only [Value.hiddenAdt, mem_foldl_hiddenAdt_iff] at hx ⊢
   rcases hx with hx | ⟨w, hw, hx⟩
   · simp at hx
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -686,20 +689,20 @@ private theorem lifetimes_cons_get (T : String) (n : Nat) (τs μs : List BC.Val
   simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff]
   exact Or.inr ⟨μs[i], List.getElem_mem hi, hx⟩
 
-private theorem hiddenOf_adt_get {T : String} {n : Nat} {cons : Bool}
+private theorem hiddenAdt_adt_get {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} (vs : List Value)
     (ηs : List Lifetime) (i : Nat) (hi : i < vs.length) :
-    vs[i].hiddenOf ⊆ (Value.adt T n cons αs τs vs ηs).hiddenOf := fun x hx => by
-  simp only [Value.hiddenOf, Finset.mem_union, mem_foldl_hiddenOf_iff]
+    vs[i].hiddenAdt ⊆ (Value.adt T n cons αs τs vs ηs).hiddenAdt := fun x hx => by
+  simp only [Value.hiddenAdt, Finset.mem_union, mem_foldl_hiddenAdt_iff]
   exact Or.inl (Or.inr ⟨vs[i], List.getElem_mem hi, hx⟩)
 
-private theorem hiddenOf_adt_pointwise {T T' : String} {n n' : Nat} {cons cons' : Bool}
+private theorem hiddenAdt_adt_pointwise {T T' : String} {n n' : Nat} {cons cons' : Bool}
     {αs αs' : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
     {ηs : List Lifetime} {vs ws : List Value} (hlen : ws.length = vs.length)
-    (h : ∀ i (hi : i < ws.length), ws[i].hiddenOf ⊆ (vs[i]'(hlen ▸ hi)).hiddenOf) :
-    (Value.adt T' n' cons' αs' τs' ws ηs).hiddenOf ⊆
-      (Value.adt T n cons αs τs vs ηs).hiddenOf := fun x hx => by
-  simp only [Value.hiddenOf, Finset.mem_union, mem_foldl_hiddenOf_iff] at hx ⊢
+    (h : ∀ i (hi : i < ws.length), ws[i].hiddenAdt ⊆ (vs[i]'(hlen ▸ hi)).hiddenAdt) :
+    (Value.adt T' n' cons' αs' τs' ws ηs).hiddenAdt ⊆
+      (Value.adt T n cons αs τs vs ηs).hiddenAdt := fun x hx => by
+  simp only [Value.hiddenAdt, Finset.mem_union, mem_foldl_hiddenAdt_iff] at hx ⊢
   rcases hx with (hx | ⟨w, hw, hx⟩) | hx
   · simp at hx
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -709,9 +712,9 @@ private theorem hiddenOf_adt_pointwise {T T' : String} {n n' : Nat} {cons cons' 
 /-- A free lifetime of a type that is disjoint from the hidden lifetimes of `v` is not
     hidden in `v`. -/
 private theorem notHidden_of_disjoint {τ : BC.Value} {v : Value} {β : Option Lifetime}
-    (h : Disjoint τ.lifetimes v.hiddenOf)
+    (h : Disjoint τ.lifetimes v.hiddenOf.toFinset)
     (hβ : ∀ a, β = some a → a ∈ τ.lifetimes) : v.NotHidden β :=
-  fun a ha hmem => Finset.disjoint_left.mp h (hβ a ha) hmem
+  fun a ha hmem => Finset.disjoint_left.mp h (hβ a ha) (Multiset.mem_toFinset.mpr hmem)
 
 set_option maxHeartbeats 400000 in
 theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
@@ -725,8 +728,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
     (hto : (v.toBC = τ))
     (hallτ' : BC.Value.AllValidLifetimes Γ' τ')
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ')
-    (hnhτ₀ : Disjoint τ.lifetimes v.hiddenOf)
-    (hnhτ'₀ : Disjoint τ'.lifetimes v.hiddenOf) :
+    (hnhτ₀ : Disjoint τ.lifetimes v.hiddenAdt)
+    (hnhτ'₀ : Disjoint τ'.lifetimes v.hiddenAdt) :
     (∃ v', Subtype D Δ (.ext Γ) Α Λ v v' ∧ (v'.toBC = τ') ∧
       v'.WellFormed D Δ Γ Α true ∧
       v'.AllValidLifetimesH Γ' Γh ∧
@@ -737,7 +740,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
       Λ₀ ⊆ Λ →
       (∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ) →
       subtypeSequence D Δ (.ext Γ) Α τ τs →
-      (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenOf) →
+      (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenAdt) →
       ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
         (v'.toBC = (latestFuture τ τs)) ∧
         v'.WellFormed D Δ Γ Α true ∧
@@ -745,7 +748,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
         (∀ (Alpha : Finset Lifetime),
           (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
           v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-        v'.hiddenOf ⊆ v.hiddenOf) := by
+        v'.hiddenAdt ⊆ v.hiddenAdt) := by
   /- Materialize in permissive mode first. The actual retargeting caller uses
      strictification to recover a strict source's original WF mode. -/
   have hwf : v.WellFormed D Δ Γ Α true := hwf.to_allowDead
@@ -760,8 +763,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
         BC.SubtypeTF D Δ.toBC Γ Α τ τ' →
         v.liveTransportWork + bcValueWork τ' < n →
         v.resTrueCount ≤ k →
-        Disjoint τ.lifetimes v.hiddenOf →
-        Disjoint τ'.lifetimes v.hiddenOf →
+        Disjoint τ.lifetimes v.hiddenAdt →
+        Disjoint τ'.lifetimes v.hiddenAdt →
         ∃ v', Subtype D Δ (.ext Γ) Α Λ v v' ∧ (v'.toBC = τ') ∧
           v'.WellFormed D Δ Γ Α true ∧
           v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
@@ -770,7 +773,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
             (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
             v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
           v'.resTrueCount ≤ v.resTrueCount ∧
-          v'.hiddenOf ⊆ v.hiddenOf) ∧
+          v'.hiddenAdt ⊆ v.hiddenAdt) ∧
       (∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId}
         {v : Value} {τ : BC.Value} {τs : List BC.Value},
         Λ₀ ⊆ Λ →
@@ -781,8 +784,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
         subtypeSequence D Δ (.ext Γ) Α τ τs →
         v.liveTransportWork + bcListWork τs + τs.length < n →
         v.resTrueCount ≤ k →
-        Disjoint τ.lifetimes v.hiddenOf →
-        (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenOf) →
+        Disjoint τ.lifetimes v.hiddenAdt →
+        (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenAdt) →
         ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
           (v'.toBC = (latestFuture τ τs)) ∧
           v'.WellFormed D Δ Γ Α true ∧
@@ -792,7 +795,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
             (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
             v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
           v'.resTrueCount ≤ v.resTrueCount ∧
-          v'.hiddenOf ⊆ v.hiddenOf) := by
+          v'.hiddenAdt ⊆ v.hiddenAdt) := by
     intro k
     refine Nat.strong_induction_on k ?_
     intro k ihk n
@@ -843,7 +846,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 (∀ (Alpha : Finset Lifetime),
                   (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
                   v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-                v'.resTrueCount ≤ v.resTrueCount ∧ v'.hiddenOf ⊆ v.hiddenOf := by
+                v'.resTrueCount ≤ v.resTrueCount ∧ v'.hiddenAdt ⊆ v.hiddenAdt := by
             intro ℓ α w τ_inner hv htoInner hτ
             subst hτ
             subst hv
@@ -857,8 +860,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 hvalid.2 hallτ' hsub (by
                   simp only [Value.liveTransportWork] at hsize
                   omega) (by simpa only [Value.resTrueCount] using hk)
-                (by simpa only [Value.hiddenOf] using hnhτ)
-                (by simpa only [Value.hiddenOf] using hnhτ')
+                (by simpa only [Value.hiddenAdt] using hnhτ)
+                (by simpa only [Value.hiddenAdt] using hnhτ')
             refine ⟨.shrLoan false ℓ α w',
               .shrLoan rfl rfl (BC.LftLe.refl rfl) (fun h => nomatch h)
                 (fun _ => Or.inl ⟨rfl, rfl⟩)
@@ -868,7 +871,38 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               fun Alpha hdead => by
                 simpa only [Value.hardCount] using hclean' Alpha hdead,
               by simpa only [Value.resTrueCount] using hrc',
-              by simpa only [Value.hiddenOf] using hhid'⟩
+              by simpa only [Value.hiddenAdt] using hhid'⟩
+            simp only [Value.liveTransportWork]
+            omega
+          /- A ghost holder is transparent for `toBC`, so, as for a hidden shared loan, it is a
+             possible source of every BC shape. Peel it, recurse on the same BC step, and
+             rewrap with Subtype-Ghost; `Value.liveTransportWork` charges the wrapper `1`. -/
+          have ghostLayer : ∀ {w : Value} {ηs : List Lifetime} {τ_inner : BC.Value},
+              v = .ghost w ηs → (w.toBC = τ_inner) → τ = τ_inner →
+              ∃ v', Subtype D Δ (.ext Γ) Α Λ v v' ∧ (v'.toBC = τ') ∧
+                v'.WellFormed D Δ Γ Α true ∧
+                v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
+                v'.AllValidLifetimesH Γ' Γh ∧
+                (∀ (Alpha : Finset Lifetime),
+                  (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                  v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+                v'.resTrueCount ≤ v.resTrueCount ∧ v'.hiddenAdt ⊆ v.hiddenAdt := by
+            intro w ηs τ_inner hv htoInner hτ
+            subst hτ
+            subst hv
+            obtain ⟨w', hsubV, hto', hwf', hwork', hvalid', hclean', hrc', hhid'⟩ :=
+              ih.1 (Λ := Λ) (by simpa only [Value.loanSet, Value.loans] using hΛ) htoInner hwf
+                hvalid hallτ' hsub (by
+                  simp only [Value.liveTransportWork] at hsize
+                  omega) (by simpa only [Value.resTrueCount] using hk)
+                (by simpa only [Value.hiddenAdt] using hnhτ)
+                (by simpa only [Value.hiddenAdt] using hnhτ')
+            refine ⟨.ghost w' ηs, .ghost rfl rfl hsubV,
+              (by simpa only [Value.toBC] using hto'), hwf', ?_, hvalid',
+              fun Alpha hdead => by
+                simpa only [Value.hardCount] using hclean' Alpha hdead,
+              by simpa only [Value.resTrueCount] using hrc',
+              by simpa only [Value.hiddenAdt] using hhid'⟩
             simp only [Value.liveTransportWork]
             omega
           have symbolicLeft : ∀ {s : SymbolId} {l : BC.Literal.Ty},
@@ -879,7 +913,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 v'.AllValidLifetimesH Γ' Γh ∧
                 (∀ Alpha : Finset Lifetime, (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
                   v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-                v'.resTrueCount ≤ v.resTrueCount ∧ v'.hiddenOf ⊆ v.hiddenOf := by
+                v'.resTrueCount ≤ v.resTrueCount ∧ v'.hiddenAdt ⊆ v.hiddenAdt := by
             intro s l hτ hcont
             subst hτ
             apply Value.toBC_cases hto
@@ -897,11 +931,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (by simp only [Value.toBC]) trivial trivial hallτ' hcont (by
                       simp [Value.liveTransportWork] at hsize ⊢
                       omega) (by simp only [Value.resTrueCount]; omega)
-                    (by simp [Value.hiddenOf]) (by simp [Value.hiddenOf])
+                    (by simp [Value.hiddenAdt]) (by simp [Value.hiddenAdt])
                 refine ⟨out, .transRule (.symbolicElim rfl rfl)
                   (by simpa [Value.loanSet, Value.loans] using hs),
                   he, hw, ?_, hlive, ?_, by simpa only [Value.resTrueCount] using hrc,
-                  by simpa only [Value.hiddenOf] using hhid⟩
+                  by simpa only [Value.hiddenAdt] using hhid⟩
                 · simp [Value.liveTransportWork] at hwork ⊢
                   omega
                 · intro Alpha hdead
@@ -913,7 +947,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 obtain ⟨hs, he', hw', hl'⟩ :=
                   hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                 refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                 simp only [Value.liveTransportWork, bcListWork_append_one]
                 omega
             case cyclicMutLoanHidden =>
@@ -923,7 +957,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 obtain ⟨hs, he', hw', hl'⟩ :=
                   hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                 refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                 simp only [Value.liveTransportWork, bcListWork_append_one]
                 omega
             case resLoanHidden =>
@@ -940,6 +974,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 intros
                 rename_i hv he ht
                 exact hiddenShrLoan hv he ht
+            case ghost =>
+                intros
+                rename_i hv htoInner
+                exact ghostLayer hv htoInner rfl
             case tuple =>
                 intro vs ts hv ht hlen hfields
                 cases ht
@@ -970,7 +1008,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain rfl := Literal.singleton_inv (BC.Value.lit.inj he).symm
                   refine ⟨.lit none ⟨false, actual⟩, .literalValue rfl rfl, ?_,
                     trivial, ?_, trivial, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType]
                   · simp [Value.liveTransportWork]
               case litHidden =>
@@ -980,7 +1018,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   refine ⟨.lit (some (s, false)) ⟨false, actual⟩,
                     .symbolicSubtype rfl rfl (.literalValue rfl rfl), ?_,
                     trivial, ?_, trivial, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType]
                   · simp [Value.liveTransportWork]
               case mutLoanHidden =>
@@ -990,7 +1028,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1000,7 +1038,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case resLoanHidden =>
@@ -1017,6 +1055,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
@@ -1043,7 +1085,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨lv', hs, htype, hsizeLit⟩ := Literal.materialize_tf (Λ := Λ) hinner
                   refine ⟨.lit (some (_, true)) lv', .symbolicSubtype rfl rfl hs, ?_,
                     trivial, ?_, trivial, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, htype]
                   · simp only [Value.liveTransportWork, hsizeLit]
                     omega
@@ -1054,7 +1096,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1064,7 +1106,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case resLoanHidden =>
@@ -1081,6 +1123,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
@@ -1115,7 +1161,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   refine ⟨.ifThenElse _ true inner' _ _, .ifThenElse rfl rfl hs (BC.Subtype.toExt h₁.toSubtype),
                     ?_, hwf.subtype hD (.ifThenElse rfl rfl hs (BC.Subtype.toExt h₁.toSubtype)), ?_,
                     ⟨hl', hvalid.2.1, (by have h := hallτ'; avl_simp at h; exact h.2)⟩, ?_, by simpa only [Value.resTrueCount] using hrc,
-                    by simpa only [Value.hiddenOf] using hhid⟩
+                    by simpa only [Value.hiddenAdt] using hhid⟩
                   · simp only [Value.toBC, ↓reduceIte, he']
                   · simp only [Value.liveTransportWork, bcValueWork,
                       BC.Value.ifThenElse.sizeOf_spec] at hwork ⊢
@@ -1138,7 +1184,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   refine ⟨.ifThenElse _ false inner' _ _, .ifThenElse rfl rfl hs (BC.Subtype.toExt h₀.toSubtype),
                     ?_, hwf.subtype hD (.ifThenElse rfl rfl hs (BC.Subtype.toExt h₀.toSubtype)), ?_,
                     ⟨hl', hvalid.2.1, (by have h := hallτ'; avl_simp at h; exact h.1)⟩, ?_, by simpa only [Value.resTrueCount] using hrc,
-                    by simpa only [Value.hiddenOf] using hhid⟩
+                    by simpa only [Value.hiddenAdt] using hhid⟩
                   · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, he']
                   · simp only [Value.liveTransportWork, bcValueWork,
                       BC.Value.ifThenElse.sizeOf_spec] at hwork ⊢
@@ -1152,7 +1198,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1162,7 +1208,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case resLoanHidden =>
@@ -1179,6 +1225,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
@@ -1200,13 +1250,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               rename_i α β p c f
               have htyped : BC.Subtype D Δ.toBC Γ Α v.toBC (.mutLoan _ f) :=
                 hto ▸ hcont.toSubtype
-              have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResLoan α p c β f v) :=
+              have hstep : Subtype D Δ (.ext Γ) Α Λ v (.activatedResLoan α p c β f v []) :=
                 .activatedResLoanRight rfl hdead hpc hcf (HasType.of_subtype htyped)
               refine ⟨_, hstep, by simp only [Value.toBC], hwf.subtype hD hstep, ?_,
                 ⟨(by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2.1), hvalid,
                   (by have h := hallτ'; avl_simp at h; exact h.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2.2)⟩,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               simp only [Value.liveTransportWork, bcValueWork,
                 BC.Value.mutLoan.sizeOf_spec, BC.Value.resLoan.sizeOf_spec,
                 BC.LftVar.monadLift_eq_ofOpt]
@@ -1232,7 +1282,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 ⟨(by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2.1), hvalid,
                   (by have h := hallτ'; avl_simp at h; exact h.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2)⟩,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               simp only [Value.liveTransportWork, bcValueWork,
                 BC.Value.mutBorrow.sizeOf_spec, BC.Value.resBorrow.sizeOf_spec,
                 BC.LftVar.monadLift_eq_ofOpt]
@@ -1294,7 +1344,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .resLoan rfl rfl hα hβ (toExtSeal hp.toSubtype) hs
                       (List.prefix_append _ _) hseq (by simp) (by simp) (by simp) (by simp)
                   refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_, ?_, ?_,
-                    by simpa only [Value.hiddenOf] using hhid⟩
+                    by simpa only [Value.hiddenAdt] using hhid⟩
                   · simp only [Value.toBC, he', latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one, ↓reduceIte,
                       bcValueWork, BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hwork ⊢
@@ -1314,7 +1364,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   · simp only [Value.resTrueCount]
                     omega
               case activatedResLoan =>
-                  intro a p₀ c₀ b f₀ inner hv he
+                  intro a p₀ c₀ b f₀ inner ηs hv he
                   subst hv
                   injection he with ha hp₀ hc₀ hb hf₀
                   simp only [BC.LftVar.monadLift_inj] at ha
@@ -1328,23 +1378,17 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hf₀
                   have ht := hwf.2.2.2.trans_subtype
                     (BC.SubtypeM.mutLoan rfl rfl hβ hf.toSubtype)
-                    (by
-                      refine Disjoint.mono (fun x hx => ?_) (by sub_comp) hnhτ'
-                      simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
-                      rcases hx with hx | hx
-                      · simp only [hx, or_true, true_or]
-                      · simp only [hx, or_true])
                   have hstep : Subtype D Δ (.ext Γ) Α Λ
-                      (.activatedResLoan a p c b f inner)
-                      (.activatedResLoan α' p' c' β' f' inner) :=
-                    .activatedResLoan rfl rfl (BC.Subtype.toExt hsubBC)
+                      (.activatedResLoan a p c b f inner ηs)
+                      (.activatedResLoan α' p' c' β' f' inner ηs) :=
+                    .activatedResLoan rfl rfl (Chain.of_ext (BC.Subtype.toExt hsubBC))
                       (BC.LftDead.leDead hwf.1 hα) (.refl rfl) ht
                   refine ⟨_, hstep, by simp only [Value.toBC], hwf.subtype hD hstep, ?_,
                     ⟨(by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2.1),
                         hvalid.2.2.1,
                       (by have h := hallτ'; avl_simp at h; exact h.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2.2)⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcValueWork,
                     BC.Value.mutLoan.sizeOf_spec, BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
                   have := sizeOf_le_coe α'
@@ -1356,7 +1400,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1366,7 +1410,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicResLoanHidden =>
@@ -1378,6 +1422,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
@@ -1433,7 +1481,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       ⟨(by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2.1),
                         hvalid, (by have h := hallτ'; avl_simp at h; exact h.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2)⟩,
                       fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                     simp only [Value.liveTransportWork, bcValueWork,
                       BC.Value.mutBorrow.sizeOf_spec, BC.Value.resBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
                     have := sizeOf_le_coe α'
@@ -1459,7 +1507,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             fun hm => (hdead a' hm).not_live ha'Live
                           simp only [Value.hardCount, if_neg ha']
                           omega,
-                        Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                        Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                       · simp only [Value.toBC, latestFuture_append_one,
                           BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some]
                       · simp only [Value.liveTransportWork, bcListWork_append_one,
@@ -1490,13 +1538,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hp.toSubtype
                   have ht := hwf.2.2.trans_subtype
                     (BC.SubtypeM.mutBorrow rfl rfl hβ hf.toSubtype hpMB)
-                    (by
-                      refine Disjoint.mono (fun x hx => ?_) (by sub_comp) hnhτ'
-                      simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
-                      rcases hx with (hx | hx) | hx
-                      · simp only [hx, or_true, true_or]
-                      · simp only [hx, or_true]
-                      · simp only [hx, or_true, true_or])
                   have hstep : Subtype D Δ (.ext Γ) Α Λ
                       (.activatedResBorrow a p b f inner)
                       (.activatedResBorrow α' p' β' f' inner) :=
@@ -1505,7 +1546,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     ⟨(by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2.1),
                         hvalid.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.2.1), (by have h := hallτ'; avl_simp at h; exact h.2.2.2)⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcValueWork,
                     BC.Value.mutBorrow.sizeOf_spec, BC.Value.resBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
                   have := sizeOf_le_coe α'
@@ -1517,7 +1558,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1527,7 +1568,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicResLoanHidden =>
@@ -1539,6 +1580,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
@@ -1614,7 +1659,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hkc : current.resTrueCount < k := by
                     simp only [Value.resTrueCount, ↓reduceIte] at hk
                     omega
-                  have hnhc : Disjoint current.toBC.lifetimes current.hiddenOf :=
+                  have hnhc : Disjoint current.toBC.lifetimes current.hiddenAdt :=
                     Disjoint.mono (by sub_comp) (by sub_comp) hnhτ
                   obtain ⟨current', hs, he', hw', -, hl', hcount, hrc, hhid⟩ :=
                     (ihk _ hkc (current.liveTransportWork + bcValueWork e₀ + 1)).1
@@ -1623,8 +1668,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       ((hce₀.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)).toTransFreeRec
                         hD (hwf.2.2.2.1.weak hD).toBCWF hcc hce₀c)
                       (Nat.lt_succ_self _) (Nat.le_refl _) hnhc (Disjoint.mono hlft₀ subset_rfl hnhc)
+                  have hdc : current'.HiddenDistinct := by
+                    -- TODO(exadt-w3): pairwise-distinct hidden lists of the transported content
+                    -- `current'` (`hhid : hidden_adt(current') ⊆ hidden_adt(current)`); the
+                    -- transport takes no distinctness of its input value and returns none.
+                    sorry
                   have hfc : Forgettable₀ D Δ (.ext Γ) ∅ true current' :=
-                    (transportForgettableBackward hD hw' (Value.AllValidLifetimesH.toValid hl hl') he'
+                    (transportForgettableBackward_budget hD hw' (fun _ => le_refl _) hdc he'
                       (hfe₀.change_alpha (fun _ _ => Or.inl rfl)).toExt).change_alpha
                       (fun _ _ => Or.inl rfl)
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
@@ -1642,8 +1692,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     simp only [Value.resTrueCount, ↓reduceIte, Bool.false_eq_true] at hk ⊢
                     omega
                   have hhid₁ : (Value.resLoan false ℓ α₀ none p current' true β₀ b f₀
-                      ts).hiddenOf ⊆ (Value.resLoan true ℓ α₀ a p current vis β₀ b f₀ ts).hiddenOf := by
-                    simpa only [Value.hiddenOf] using hhid
+                      ts).hiddenAdt ⊆ (Value.resLoan true ℓ α₀ a p current vis β₀ b f₀ ts).hiddenAdt := by
+                    simpa only [Value.hiddenAdt] using hhid
                   obtain ⟨out, hs₂, he₂, hw₂, hwork₂, hl₂, hcount₂, hrc₂, hhid₂⟩ :=
                     (ihk _ hkf ((Value.resLoan false ℓ α₀ none p current' true β₀ b f₀
                         ts).liveTransportWork + bcValueWork τ' + 1)).1
@@ -1667,7 +1717,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   · simp only [Value.resTrueCount, ↓reduceIte, Bool.false_eq_true] at hrc₂ ⊢
                     omega
               case activatedResLoan =>
-                  intro a p₀ c₀ b f₀ inner hv he
+                  intro a p₀ c₀ b f₀ inner ηs hv he
                   subst hv
                   injection he with ha hp₀ hc₀ hb hf₀
                   simp only [BC.LftVar.monadLift_inj] at ha
@@ -1680,14 +1730,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hb
                   subst hf₀
                   have htyped : BC.SubtypeTF D Δ.toBC Γ Α inner.toBC (.mutLoan b f) ∧
-                      Disjoint inner.toBC.lifetimes inner.hiddenOf := by
+                      Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
                     -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
                     -- and use the `-Exists`/`-View` rules below shared borrows), while this
                     -- transport inverts plain trans-free subtyping (`SubtypeTF`) and needs
                     -- `inner.toBC` free of the hidden lifetimes of `inner`; it needs the
                     -- extended counterpart of the transport (inversion of extended subtyping).
                     sorry
-                  have hnhInner : Disjoint (BC.Value.mutLoan b f).lifetimes inner.hiddenOf :=
+                  have hnhInner : Disjoint (BC.Value.mutLoan b f).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
                       simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
                       rcases hx with hx | hx
@@ -1698,8 +1748,12 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2.2)⟩) htyped.1 (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) (by simpa only [Value.resTrueCount] using hk) htyped.2 hnhInner
-                  have hhid₁ : middle.hiddenOf ⊆ (Value.activatedResLoan a p c b f inner).hiddenOf :=
-                    hhid.trans (by sub_comp)
+                  have hhid₀ : middle.hiddenAdt ⊆
+                      (Value.activatedResLoan a p c b f inner ηs).hiddenAdt :=
+                    hhid.trans (by simp only [Value.hiddenAdt, subset_refl])
+                  have hhid₁ : (Value.ghost middle ηs).hiddenAdt ⊆
+                      (Value.activatedResLoan a p c b f inner ηs).hiddenAdt := by
+                    simpa only [Value.hiddenAdt] using hhid₀
                   have hce₀ : BC.Subtype D Δ.toBC Γ ∅ c e :=
                     hcs.retarget_alpha (alphaRetarget_filterLe_dead hwf.1)
                   have hcLCv : c.Closed := by
@@ -1715,16 +1769,21 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (BC.Value.WellFormedL.resLoan_iff.mp hwfτ).2.2.2.1
                         hcLCv hce₀ hcurrent.2).change_alpha_inside
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
-                      (.activatedResLoan a p c b f inner) middle :=
-                    .activatedResLoanLeft rfl hforgetα.toExt hwf.1 hs he'
-                  have hrc₀ : middle.resTrueCount ≤ k := by
-                    simp only [Value.resTrueCount] at hk
+                      (.activatedResLoan a p c b f inner ηs) (.ghost middle ηs) :=
+                    .activatedResLoanLeft (X := ∅) rfl rfl (Multiset.zero_subset _)
+                      ((Chain.empty_ctx _).symm ▸ hforgetα.toExt) hwf.1 hs he'
+                  have hrc₀ : (Value.ghost middle ηs).resTrueCount ≤ k := by
+                    simp only [Value.resTrueCount] at hk ⊢
                     omega
                   obtain ⟨out, hs₂, he₂, hw₂, hwork₂, hl₂, hcount₂, hrc₂, hhid₂⟩ :=
-                    ih.1 (Λ := Λ ∪ middle.loanSet) Finset.subset_union_right
-                      he' hw' hl' hallτ' hcont (by
-                        simp only [Value.liveTransportWork] at hsize
-                        omega) hrc₀ (Disjoint.mono subset_rfl hhid hnhInner)
+                    ih.1 (v := .ghost middle ηs) (Λ := Λ ∪ middle.loanSet)
+                      (fun x hx => by
+                        simp only [Value.loanSet, Value.loans] at hx
+                        exact Finset.mem_union_right _ hx)
+                      (by simpa only [Value.toBC] using he') hw' hl' hallτ' hcont (by
+                        simp only [Value.liveTransportWork] at hsize ⊢
+                        omega) hrc₀
+                      (Disjoint.mono subset_rfl (by simpa only [Value.hiddenAdt] using hhid) hnhInner)
                       (Disjoint.mono subset_rfl hhid₁ hnhτ')
                   have hstep := Subtype.trans hfirst hs₂
                     (Finset.union_subset Finset.subset_union_left
@@ -1732,9 +1791,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   refine ⟨out, hstep, he₂, hw₂, ?_, hl₂,
                     fun Alpha hdead => Nat.le_trans (hcount₂ Alpha hdead) (hcount Alpha hdead),
                     ?_, hhid₂.trans hhid₁⟩
-                  · simp only [Value.liveTransportWork]
+                  · simp only [Value.liveTransportWork] at hwork₂ ⊢
                     omega
-                  · simp only [Value.resTrueCount]
+                  · simp only [Value.resTrueCount] at hrc₂ ⊢
                     omega
               case mutLoanHidden =>
                   intros
@@ -1743,7 +1802,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1753,7 +1812,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicResLoanHidden =>
@@ -1765,6 +1824,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
@@ -1817,11 +1880,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     ih.1 (v := .resBorrow false ℓ α₀ a p₀ ts β₀ b fpin f)
                       hΛ (by simp only [Value.toBC]) (hwf.subtype hD hfirst)
                       hvalid hallτ' hcont (by omega) (by simp only [Value.resTrueCount]; omega)
-                      (by simp [Value.hiddenOf]) (by simp [Value.hiddenOf])
+                      (by simp [Value.hiddenAdt]) (by simp [Value.hiddenAdt])
                   refine ⟨out, Subtype.trans hfirst hs
                     (Finset.union_subset (Finset.Subset.refl Λ) hΛ),
                     he', hw', by omega, hl', ?_, by simpa only [Value.resTrueCount] using hrc,
-                    by simpa only [Value.hiddenOf] using hhid⟩
+                    by simpa only [Value.hiddenAdt] using hhid⟩
                   intro Alpha hdead
                   exact hcount Alpha hdead
               case activatedResBorrow =>
@@ -1837,14 +1900,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hb
                   subst hf₀
                   have htyped : BC.SubtypeTF D Δ.toBC Γ Α inner.toBC (.mutBorrow b f p) ∧
-                      Disjoint inner.toBC.lifetimes inner.hiddenOf := by
+                      Disjoint inner.toBC.lifetimes inner.hiddenAdt := by
                     -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
                     -- and use the `-Exists`/`-View` rules below shared borrows), while this
                     -- transport inverts plain trans-free subtyping (`SubtypeTF`) and needs
                     -- `inner.toBC` free of the hidden lifetimes of `inner`; it needs the
                     -- extended counterpart of the transport (inversion of extended subtyping).
                     sorry
-                  have hnhInner : Disjoint (BC.Value.mutBorrow b f p).lifetimes inner.hiddenOf :=
+                  have hnhInner : Disjoint (BC.Value.mutBorrow b f p).lifetimes inner.hiddenAdt :=
                     Disjoint.mono (fun x hx => by
                       simp only [BC.Value.lifetimes, Finset.mem_union] at hx ⊢
                       rcases hx with (hx | hx) | hx
@@ -1856,7 +1919,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (by avl_simp_goal; exact ⟨(by have h := hallτ; avl_simp at h; exact h.2.1), (by have h := hallτ; avl_simp at h; exact h.2.2.2), (by have h := hallτ; avl_simp at h; exact h.2.2.1)⟩) htyped.1 (by
                         simp only [Value.liveTransportWork] at hsize
                         omega) (by simpa only [Value.resTrueCount] using hk) htyped.2 hnhInner
-                  have hhid₁ : middle.hiddenOf ⊆ (Value.activatedResBorrow a p b f inner).hiddenOf :=
+                  have hhid₁ : middle.hiddenAdt ⊆ (Value.activatedResBorrow a p b f inner).hiddenAdt :=
                     hhid.trans (by sub_comp)
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
                       (.activatedResBorrow a p b f inner) middle :=
@@ -1887,7 +1950,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -1897,7 +1960,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   obtain ⟨hs, he', hw', hl'⟩ :=
                     hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ'C hallτ' hsubBC
                   refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicResLoanHidden =>
@@ -1909,6 +1972,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
@@ -1920,7 +1987,12 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource
               subst htarget
               have hforgetV : Forgettable₀ D Δ (.ext Γ) Α false v :=
-                transportForgettableBackward hD hwf (Value.AllValidLifetimesH.toValid hl hvalid)
+                transportForgettableBackward_budget hD hwf (fun _ => le_refl _)
+                  (by
+                    -- TODO(exadt-w3): pairwise-distinct hidden lists of the transported value
+                    -- `v` (from `hidden_wf` where `v` is read); the transport takes no
+                    -- distinctness of its input value.
+                    sorry)
                   hto hforget.toExt
               have hwfb := BC.Value.WellFormed.bot_iff.mp hwfτ'C
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
@@ -1932,7 +2004,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     BC.Value.bot.sizeOf_spec]
                   omega, hvalid,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
           | mutLoanRight hsource htarget hinner hforget =>
               subst hsource
               subst htarget
@@ -1956,28 +2028,25 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   fun Alpha hdead =>
                     hclean' Alpha hdead,
                   by simpa only [Value.resTrueCount] using hrc',
-                  by simpa only [Value.hiddenOf] using hhid'⟩
+                  by simpa only [Value.hiddenAdt] using hhid'⟩
               · by_cases hlv : BC.LftLive Γ α
                 · have hforgetV : Forgettable₀ D Δ (.ext Γ) Α true v :=
-                    transportForgettableBackward hD hwf
-                      (Value.AllValidLifetimesH.toValid hl hvalid) hto hforget.toExt
-                  have hbase : BC.ExtSubtype D Δ.toBC
-                      (((BC.ExtLftCtx.ext Γ.toLftCtx).kill (some α)).withExists
-                        ((BC.ExtLftCtx.ext Γ.toLftCtx).exists ∪ v.hiddenOf))
-                      Α .regular v.toBC τ_inner := by
-                    -- TODO(exadt-w3): base premise of Subtype-VirtualMutableLoan-Right in the
-                    -- `with_hidden` context `kill(ext(Γ), α)` with the hidden lifetimes of
-                    -- `v` bindable, from the BC step `kill(Γ, α) ⊢ v.toBC ≤ τ_inner`
-                    -- (weakening of extended subtyping by bindable lifetimes).
-                    exact sorry
+                    transportForgettableBackward_budget hD hwf (fun _ => le_refl _)
+                      (by
+                        -- TODO(exadt-w3): pairwise-distinct hidden lists of the transported
+                        -- value `v` (from `hidden_wf` where `v` is read); the transport takes
+                        -- no distinctness of its input value.
+                        sorry)
+                      hto hforget.toExt
+                  have ht : HasType D Δ (Γ.kill (some α)) Α v τ_inner :=
+                    HasType.of_subtype
+                      (by simpa only [hto, LftCtx.kill_toLftCtx] using hinner.toSubtype)
                   exact ⟨.virtualMutLoan α α v _ [],
                     .virtualMutLoanRight rfl rfl hlv
                       (.refl rfl)
-                      hforgetV hbase trivial,
+                      hforgetV (HasType.kill_chain (Γ₀ := Γ.toLftCtx) ht) trivial,
                     (by simp only [Value.toBC, latestFuture]; rfl),
-                    ⟨hwf, BC.LftLe.refl rfl,
-                      HasType.of_subtype
-                        (by simpa only [hto, LftCtx.kill_toLftCtx] using hinner.toSubtype),
+                    ⟨hwf, BC.LftLe.refl rfl, ht,
                       trivial,
                       hforgetV.change_alpha (fun _ _ => Or.inl rfl),
                       (BC.Value.WellFormed.mutLoan_iff.mp hwfτ'C).1,
@@ -1996,7 +2065,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (hdead α hα).not_live hlv
                       simp [Value.hardCount, hαnot],
                     Nat.le_of_eq (by simp only [Value.resTrueCount]),
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                 · have hdead : BC.LftDead Γ (some α) := .mem hlv
                   have hinner' :=
                     hinner.mono (BC.Ctx.Le.kill_dead_reverse hdead)
@@ -2019,7 +2088,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simpa only [Value.resTrueCount] using hrc',
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
           | mutLoanSame hsource htarget hinner =>
               subst hsource
               subst htarget
@@ -2042,7 +2111,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 fun Alpha hdead =>
                   hclean' Alpha hdead,
                 by simpa only [Value.resTrueCount] using hrc',
-                by simpa only [Value.hiddenOf] using hhid'⟩
+                by simpa only [Value.hiddenAdt] using hhid'⟩
           | shrLoanRight hsource htarget hinner =>
               subst hsource
               subst htarget
@@ -2069,7 +2138,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 fun Alpha hdead =>
                   hclean' Alpha hdead,
                 by simpa only [Value.resTrueCount] using hrc',
-                by simpa only [Value.hiddenOf] using hhid'⟩
+                by simpa only [Value.hiddenAdt] using hhid'⟩
           | mutBorrow hsource htarget hα hpromise hcurrent hwpR =>
               subst hsource
               subst htarget
@@ -2108,7 +2177,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hpromise.toSubtype hallτ'
                   refine ⟨_, hstep, he', hw', ?_, hv', fun Alpha _ => (hcount Alpha).le,
                     by simp only [Value.resTrueCount, Nat.zero_le],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one,
                     bcValueWork, BC.Value.mutBorrow.sizeOf_spec, Bool.false_eq_true, ↓reduceIte, BC.LftVar.monadLift_eq_ofOpt]
                   have := sizeOf_le_coe β
@@ -2129,7 +2198,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -2144,7 +2213,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -2178,7 +2247,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         hvalid.2.2.2.2.1, (by have h := hallτ'; avl_simp at h; exact h.2.2),
                       hvalid.2.2.2.2.2.2⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcValueWork,
                     BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
                   have := sizeOf_le_coe β
@@ -2206,7 +2275,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (by have h := hallτ'; avl_simp at h; exact h.2.1),
                       hvalid.2.2.2.2.2.1, ?_⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one,
                       bcValueWork, BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -2267,7 +2336,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       simp only [Value.hardCount]
                       omega,
                     by simpa only [Value.resTrueCount] using hrc',
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case deadMutBorrow =>
                   intros
                   rename_i hv htype
@@ -2275,11 +2344,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst_lft
                   have hcurrent :=
                     hcurrent.retarget_alpha (alphaRetarget_filterLe_dead hwf.2.1)
-                  exact ⟨.deadMutBorrow β _ τ'_p _ τ'_c,
-                    .deadMutBorrow rfl rfl hα (toExtSeal hpromise.toSubtype) (BC.Subtype.toExt hcurrent.toSubtype),
+                  exact ⟨.deadMutBorrow β _ τ'_p _ τ'_c _,
+                    .deadMutBorrow rfl rfl hα (toExtSeal hpromise.toSubtype)
+                      (Chain.of_ext (BC.Subtype.toExt hcurrent.toSubtype)),
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     hwf.subtype hD (Subtype.deadMutBorrow (Λ := Λ) rfl rfl hα
-                      (toExtSeal hpromise.toSubtype) (BC.Subtype.toExt hcurrent.toSubtype)),
+                      (toExtSeal hpromise.toSubtype)
+                      (Chain.of_ext (BC.Subtype.toExt hcurrent.toSubtype))),
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -2289,7 +2360,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (by have h := hallτ'; avl_simp at h; exact h.2.2)⟩,
                     fun _ _ => Nat.zero_le _,
                     by simp only [Value.resTrueCount, Nat.zero_le],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
               case var =>
                   intros
                   rename_i hv htype
@@ -2322,6 +2393,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case shrBorrow =>
                   intros
                   rename_i hv htype
@@ -2393,7 +2468,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -2408,7 +2483,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -2437,7 +2512,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       omega,
                     ⟨hvalid.1, hvalid.2.1, (by have h := hallτ'; avl_simp at h; exact h.1), (by have h := hallτ'; avl_simp at h; exact h.2)⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               case deadShrBorrow =>
                   intros
                   rename_i hv htype
@@ -2456,11 +2531,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid.2.1, (by have h := hallτ'; avl_simp at h; exact h.2)⟩,
                     fun _ _ => Nat.zero_le _,
                     by simp only [Value.resTrueCount, le_refl],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | box | bot =>
                   intros
@@ -2508,7 +2587,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -2523,7 +2602,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -2576,7 +2655,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                                   (hdead β hβ) hβlive)
                         simp [Value.hardCount, hβnot],
                       by simp only [Value.resTrueCount, le_refl],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                   · /- The target lifetime is dead, hence so is the loan's own:
                        hide the loan and rewrap it as a fake mutable loan at
                        `β`, which reproduces the BC image `⌊β mut τ'⌋`. -/
@@ -2596,7 +2675,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']), hwf', ?_,
                       ⟨(by have h := hallτ'; avl_simp at h; exact h.1),
                           hvalid'⟩, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                     simp only [Value.liveTransportWork, bcValueWork,
                       bcListWork_append_one,
                       BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -2630,7 +2709,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
                             BC.LftVar.ofOpt_none, hto']), hwf', ?_,
                         ⟨trivial, hvalid'⟩, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                       simp only [Option.none.sizeOf_spec, Value.liveTransportWork, bcValueWork,
                         bcListWork_append_one,
                         BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -2670,7 +2749,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             simp only [Value.hardCount, if_neg hβnot]
                             omega,
                           by simp only [Value.resTrueCount, le_refl],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                       · /- The target lifetime is dead, hence so is `current`:
                            hide the loan and rewrap it as a fake mutable loan at
                            `β`, which reproduces the BC image `⌊β mut τ'⌋`. -/
@@ -2687,7 +2766,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
                               BC.LftVar.ofOpt_some, hto']), hwf', ?_,
                           ⟨(by have h := hallτ'; avl_simp at h; exact h.1), hvalid'⟩, fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                         simp only [Value.liveTransportWork, bcValueWork,
                           bcListWork_append_one,
                           BC.Value.mutLoan.sizeOf_spec,
@@ -2712,8 +2791,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           BC.LftDead Γ (some α₀) :=
                         .leDead hcurrentDead hwf.2.1
                       have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                          Disjoint v_inner.toBC.lifetimes v_inner.hiddenOf ∧
-                          ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenOf := by
+                          Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
+                          ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                         have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                         -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
                         -- and use the `-Exists`/`-View` rules below shared borrows), while this
@@ -2748,8 +2827,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       have hΛFinal :
                           v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                         Finset.subset_union_right
-                      have hhid_f' : v_f.hiddenOf ⊆
-                          (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenOf :=
+                      have hhid_f' : v_f.hiddenAdt ⊆
+                          (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenAdt :=
                         hhid_f.trans (by sub_comp)
                       obtain ⟨v', hsubFinal, hto', hwf',
                           hwork', hvalid', hclean', hrc', hhid'⟩ :=
@@ -2787,19 +2866,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           simp only [Value.hardCount]
                           omega,
                         by simp only [Value.resTrueCount] at hk ⊢; omega,
-                        by simpa only [Value.hiddenOf] using hhid'.trans hhid_f'⟩
+                        by simpa only [Value.hiddenAdt] using hhid'.trans hhid_f'⟩
                   | some β =>
                       by_cases hβlive : BC.LftLive Γ β
-                      · have hbase : BC.ExtSubtype D Δ.toBC
-                            (((BC.ExtLftCtx.ext Γ.toLftCtx).kill (some α₀)).withExists
-                              ((BC.ExtLftCtx.ext Γ.toLftCtx).exists ∪ v_inner.hiddenOf))
-                            Α .regular v_inner.toBC τ_f := by
-                          -- TODO(exadt-w3): base premise of Subtype-VirtualMutableLoan in the
-                          -- `with_hidden` context `kill(ext(Γ), α₀)` with the hidden lifetimes
-                          -- of `v_inner` bindable, from the plain typing
-                          -- `kill(Γ, α₀) ⊢ v_inner ≤ τ_f` of `Value.WellFormed` (weakening of
-                          -- extended subtyping by bindable lifetimes).
-                          sorry
+                      · have hbase := HasType.kill_chain (Γ₀ := Γ.toLftCtx) (α := some α₀) hwf.2.2.1
                         have hseq :=
                           subtypeSequence.append_one hwf.2.2.2.1
                             hinner.toSubtype
@@ -2842,7 +2912,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             simp only [Value.hardCount, if_neg hβnot]
                             omega,
                           by simp only [Value.resTrueCount, le_refl],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                       · have hβdead : BC.LftDead Γ (some β) :=
                           .mem hβlive
                         have hcurrentDead :
@@ -2854,8 +2924,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         change v_inner.loanSet ⊆ Λ at hΛ
                         have hbase := hwf.2.2.1
                         have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                            Disjoint v_inner.toBC.lifetimes v_inner.hiddenOf ∧
-                            ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenOf := by
+                            Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
+                            ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                           have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                           -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
                           -- and use the `-Exists`/`-View` rules below shared borrows), while this
@@ -2890,8 +2960,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         have hΛFinal :
                             v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                           Finset.subset_union_right
-                        have hhid_f' : v_f.hiddenOf ⊆
-                            (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenOf :=
+                        have hhid_f' : v_f.hiddenAdt ⊆
+                            (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenAdt :=
                           hhid_f.trans (by sub_comp)
                         obtain ⟨v', hsubFinal, hto', hwf',
                             hwork', hvalid', hclean', hrc', hhid'⟩ :=
@@ -2934,7 +3004,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             simp only [Value.hardCount]
                             omega,
                           by simp only [Value.resTrueCount] at hk ⊢; omega,
-                          by simpa only [Value.hiddenOf] using hhid'.trans hhid_f'⟩
+                          by simpa only [Value.hiddenAdt] using hhid'.trans hhid_f'⟩
               case fakeMutLoan =>
                   intros
                   rename_i hv htoInner htype
@@ -2965,11 +3035,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -2999,7 +3073,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (fun _ => hhidden.2.1) (by simp)
                   refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one,
                       bcValueWork, BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -3031,7 +3105,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (.fakeMutLoan β (.cyclicResLoan false ℓ Α_c β₀ b f (τs ++ [τ'_inner]) current)) :=
                       .fakeMutLoanRight rfl rfl hs
                     refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_, fun _ _ => Nat.le_refl _,
-                      Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                      Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                     · simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, latestFuture_append_one]
                     · simp only [Value.liveTransportWork, bcListWork_append_one, bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
@@ -3062,7 +3136,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           simp only [Value.hardCount, if_neg hb']
                           omega,
                         by simp only [Value.resTrueCount, le_refl],
-                    by simp only [Value.hiddenOf, subset_refl]⟩
+                    by simp only [Value.hiddenAdt, subset_refl]⟩
                       · simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some,
                           latestFuture_append_one]
                       · simp only [Value.liveTransportWork, bcListWork_append_one,
@@ -3113,7 +3187,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3128,7 +3202,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -3160,8 +3234,16 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hβnh : v_inner.NotHidden β := by
                     intro a ha hmem
                     subst ha
-                    exact (Finset.disjoint_left.mp hnhτ') (a := a) (by simp [BC.Value.lifetimes])
-                      (by simpa only [Value.hiddenOf] using hmem)
+                    rcases Multiset.mem_add.mp hmem with hadt | hret
+                    · exact (Finset.disjoint_left.mp hnhτ') (a := a)
+                        (by simp [BC.Value.lifetimes]) (by simpa only [Value.hiddenAdt, Finset.mem_val] using hadt)
+                    · -- TODO(exadt-w3): `β ∉ retained(v_inner)`. The target loan lifetime `β`
+                      -- occurs in `τ'`, which the hypotheses keep disjoint from
+                      -- `hidden_adt(v_inner)` only; retained lists are unconstrained by
+                      -- `hidden_wf` (the retained-lifetime clause is not preserved by
+                      -- Reorg-Subtype-Exists, session 2026-10-26k). Needs the transport's
+                      -- disjointness hypothesis restated over `hidden(v_inner)`.
+                      exact sorry
                   obtain ⟨v', hsubV, hto', hwf', hwork',
                       hvalid', hclean', hrc', hhid'⟩ :=
                     ih.1 (Λ := insert ℓ Λ)
@@ -3170,7 +3252,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       htoInner
                       (hwf.change_alpha_core (fun γ hγ => by
                         rcases Finset.mem_insert.mp hγ with rfl | hγ
-                        · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_self _ _, hβnh,
+                        · exact Or.inr (Or.inr ⟨β, Finset.mem_insert_self _ _,
+                            fun a ha hm => hβnh a ha (Multiset.mem_toFinset.mp hm),
                             by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα⟩)
                         · exact Or.inr (Or.inl (Finset.mem_insert_of_mem hγ))))
                       hvalid.2 (by have h := hallτ'; avl_simp at h; exact h.2) hinner (by
@@ -3181,7 +3264,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (Disjoint.mono (by sub_comp) (by sub_comp) hnhτ')
                   exact ⟨.shrLoan true ℓ β v',
                     .shrLoan rfl rfl hα
-                      (fun _ => Or.inr (fun a ha hmem => hβnh a ha (hhid' hmem)))
+                      (fun _ => Or.inr (fun a ha hmem => by
+                        rcases Multiset.mem_add.mp hmem with hadt | hret
+                        · exact hβnh a ha (Value.mem_hiddenOf_of_mem_hiddenAdt (hhid' hadt))
+                        · -- TODO(exadt-w3): `β ∉ retained(v')`: the transport's output only
+                          -- bounds `hidden_adt(v') ⊆ hidden_adt(v_inner)`; it should also
+                          -- conclude `retained(v') = retained(v_inner)` (the retained lists
+                          -- are copied), and then `β ∉ retained(v_inner)` as above.
+                          exact sorry))
                       (fun h => by simp at h)
                       (by simpa using hsubV),
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']), ⟨by simp,
@@ -3194,11 +3284,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -3246,7 +3340,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3261,7 +3355,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -3301,11 +3395,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
                   intros
@@ -3348,7 +3446,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3363,7 +3461,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -3386,11 +3484,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       simp only [Value.liveTransportWork]
                       omega, ⟨hvalid.1, hallτ', hvalid.2.2⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | box | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
                   intros
@@ -3437,7 +3539,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3452,7 +3554,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -3496,7 +3598,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             Values.hardCount Alpha (vs.take i)) ∧
                         Values.resTrueCount outs ≤ Values.resTrueCount (vs.take i) ∧
                         (∀ j (hj : j < i) (hjOut : j < outs.length),
-                          (outs.get ⟨j, hjOut⟩).hiddenOf ⊆ (vs.get ⟨j, by omega⟩).hiddenOf) := by
+                          (outs.get ⟨j, hjOut⟩).hiddenAdt ⊆ (vs.get ⟨j, by omega⟩).hiddenAdt) := by
                     intro i hi
                     induction i with
                     | zero =>
@@ -3534,9 +3636,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             (le_trans (Values.resTrueCount_get_le vs i hiElem)
                               (by simpa only [Value.resTrueCount] using hk))
                             (Disjoint.mono (lifetimes_tuple_get τs i (by omega))
-                              (hiddenOf_tuple_get vs i hiElem) hnhτ)
+                              (hiddenAdt_tuple_get vs i hiElem) hnhτ)
                             (Disjoint.mono (lifetimes_tuple_get τs' i hiTarget)
-                              (hiddenOf_tuple_get vs i hiElem) hnhτ')
+                              (hiddenAdt_tuple_get vs i hiElem) hnhτ')
                         refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
                           Values.WellFormed.append_one hwfOut hwfOne,
                           ?_,
@@ -3651,12 +3753,16 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       have h := hcleanOut Alpha hdead
                       simpa only [Value.hardCount, List.take_length] using h,
                     by simpa only [Value.resTrueCount] using hrcOut,
-                    hiddenOf_tuple_pointwise (by omega) (fun i hi => by
+                    hiddenAdt_tuple_pointwise (by omega) (fun i hi => by
                       simpa only [List.get_eq_getElem] using hhidOut i (by omega) hi)⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -3704,7 +3810,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3719,7 +3825,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -3735,7 +3841,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hinner.toSubtype
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcValueWork,
                     bcListWork_append_one]
                   omega
@@ -3758,7 +3864,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hinner.toSubtype
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcValueWork,
                     bcListWork_append_one]
                   omega
@@ -3774,8 +3880,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       BC.LftDead Γ (some α₀) :=
                     .leDead hdead hwf.2.1
                   have hbaseΓ : BC.Subtype D Δ.toBC Γ Α v_inner.toBC τ_f ∧
-                      Disjoint v_inner.toBC.lifetimes v_inner.hiddenOf ∧
-                      ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenOf := by
+                      Disjoint v_inner.toBC.lifetimes v_inner.hiddenAdt ∧
+                      ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes v_inner.hiddenAdt := by
                     have := hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                     -- TODO(exadt-w3): `has_type` is extended (it may bind hidden lifetimes of `inner`,
                     -- and use the `-Exists`/`-View` rules below shared borrows), while this
@@ -3810,8 +3916,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hΛFinal :
                       v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                     Finset.subset_union_right
-                  have hhid_f' : v_f.hiddenOf ⊆
-                      (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenOf :=
+                  have hhid_f' : v_f.hiddenAdt ⊆
+                      (Value.virtualMutLoan α₀ current v_inner τ_f τs).hiddenAdt :=
                     hhid_f.trans (by sub_comp)
                   obtain ⟨v', hsubFinal, hto', hwf',
                       hwork', hvalid', hclean', hrc', hhid'⟩ :=
@@ -3868,11 +3974,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -3904,7 +4014,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (List.prefix_append _ _) hseq (fun _ => hh.1) (fun _ => hh.2.2)
                       (fun _ => hh.2.1) (fun _ => hdead)
                   refine ⟨_, hs, ?_, hwf.subtype hD hs, ?_, ?_, fun _ _ => Nat.le_refl _,
-                    Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                    Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one]
                     omega
@@ -3928,7 +4038,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (.cyclicResLoan false ℓ Α_c b₀ b f (ts ++ [τ']) current) :=
                     .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq (fun _ => hdead)
                   refine ⟨_, hs, ?_, hwf.subtype hD hs, ?_, ?_, fun _ _ => Nat.le_refl _,
-                    Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                    Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                   · simp only [Value.toBC, latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one]
                     omega
@@ -3971,7 +4081,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -3986,7 +4096,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -4037,11 +4147,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     fun Alpha hdead =>
                       hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -4115,7 +4229,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       htoInner
                       (hwf.change_alpha_core (fun γ hγ => by
                         rcases Finset.mem_insert.mp hγ with rfl | hγ
-                        · exact Or.inr (Or.inr ⟨β, hmem, hβnh,
+                        · exact Or.inr (Or.inr ⟨β, hmem,
+                            fun a ha hm => hβnh a ha (Multiset.mem_toFinset.mp hm),
                             by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hle⟩)
                         · exact Or.inr (Or.inl hγ)))
                       hvalid.2 hallτ' hinner (by
@@ -4126,20 +4241,31 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   refine ⟨.shrLoan false ℓ α₁ v',
                     .shrLoan rfl rfl (BC.LftLe.refl rfl) (fun h => nomatch h)
                       (fun _ => Or.inr (Or.inr ⟨β, hmem, hle,
-                        fun a ha hm => hβnh a ha (hhid' hm)⟩)) (by simpa using hsubV),
+                        fun a ha hm => by
+                          rcases Multiset.mem_add.mp hm with hadt | hret
+                          · exact hβnh a ha (Value.mem_hiddenOf_of_mem_hiddenAdt (hhid' hadt))
+                          · -- TODO(exadt-w3): `β ∉ retained(v')`: the transport's output only
+                            -- bounds `hidden_adt(v') ⊆ hidden_adt(v_inner)`; it should also
+                            -- conclude `retained(v') = retained(v_inner)` (the retained lists
+                            -- are copied), and then use `hβnh`.
+                            exact sorry⟩)) (by simpa using hsubV),
                     (by simpa only [Value.toBC] using hto'),
                     ⟨fun _ => hiddenJustify rfl (Or.inr ⟨β, hmem, hle⟩), hwf'⟩, ?_,
                     ⟨liveOptH_mono hl hvalid.1, hvalid'⟩,
                     fun Alpha hdead => by
                       simpa only [Value.hardCount] using hclean' Alpha hdead,
                     by simp only [Value.resTrueCount] at hk ⊢; omega,
-                    by simpa only [Value.hiddenOf] using hhid'⟩
+                    by simpa only [Value.hiddenAdt] using hhid'⟩
                   simp only [Value.liveTransportWork] at hwork' ⊢
                   omega
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -4149,7 +4275,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -4161,7 +4287,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
@@ -4213,7 +4339,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -4228,7 +4354,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -4319,11 +4445,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have hsubμ := (hhas trivial).2.2 k hk (by
                       rw [hlenf nn]; exact hk')
                     exact hsubμ.trans_subtype (hfsub nn k (by rw [hlenf nn]; exact hk'))
-                      (by
-                        -- TODO(exadt-w3): the declared field type does not mention the hidden
-                        -- lifetimes of the field value (pairwise distinct hidden lifetimes,
-                        -- `hidden_wf`; not recorded by `Value.WellFormed`).
-                        sorry)
                   have hηlen : ηs.length = (T_d.ctorExists nn).length :=
                     ((hmatch _ rfl).2.2 trivial).2.1
                   have hcompatType : ∀ k (hk : k < vs.length)
@@ -4380,11 +4501,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                     exact hallτ'.2 _ (List.getElem_mem hj)
                   · exact ⟨fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -4460,11 +4585,6 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     obtain ⟨hlenvf, _, hhas⟩ := hmatch _ rfl
                     exact ((hhas trivial).2.2 k hk (by omega)).trans_subtype
                       (hfields k (by omega)).toSubtype
-                      (by
-                        -- TODO(exadt-w3): the declared field type does not mention the hidden
-                        -- lifetimes of the field value (pairwise distinct hidden lifetimes,
-                        -- `hidden_wf`; not recorded by `Value.WellFormed`).
-                        sorry)
                   obtain ⟨⟨Td', hd', -, -⟩, -, -⟩ :=
                     BC.Value.WellFormed.adt_iff.mp hwfτ'C
                   obtain rfl := hd.unique hd'
@@ -4486,7 +4606,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (by simp only [Value.toBC, coeLfts_eq_map]),
                     hwfSource.subtype hD hsubV, ?_, ?_,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   · have h₁ := bcListWork_le_tuple τs''
                     simp only [bcValueWork, BC.Value.tuple.sizeOf_spec] at h₁
                     have h₂ := sizeOf_le_map_ofOpt βs'
@@ -4507,7 +4627,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid', fun _ _ => Nat.le_refl _,
-                    Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                    Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -4518,13 +4638,17 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid', fun _ _ => Nat.le_refl _,
-                    Nat.le_refl _, by simp only [Value.hiddenOf, subset_refl]⟩
+                    Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
@@ -4576,7 +4700,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -4591,7 +4715,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -4666,11 +4790,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                     exact hallτ'.2 _ (List.getElem_mem hj)
                   · exact ⟨fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
               case shrLoanHidden =>
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -4718,7 +4846,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -4733,7 +4861,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -4779,7 +4907,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             Values.hardCount Alpha (vs.take i)) ∧
                         Values.resTrueCount outs ≤ Values.resTrueCount (vs.take i) ∧
                         (∀ j (hj : j < i) (hjOut : j < outs.length),
-                          (outs.get ⟨j, hjOut⟩).hiddenOf ⊆ (vs.get ⟨j, by omega⟩).hiddenOf) := by
+                          (outs.get ⟨j, hjOut⟩).hiddenAdt ⊆ (vs.get ⟨j, by omega⟩).hiddenAdt) := by
                     intro i hi
                     induction i with
                     | zero =>
@@ -4818,9 +4946,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             (le_trans (Values.resTrueCount_get_le vs i hiElem)
                               (by simpa only [Value.resTrueCount] using hk))
                             (Disjoint.mono (lifetimes_cons_get _ _ _ _ i (by omega))
-                              (hiddenOf_adt_get vs ηs i hiElem) hnhτ)
+                              (hiddenAdt_adt_get vs ηs i hiElem) hnhτ)
                             (Disjoint.mono (lifetimes_cons_get _ _ _ _ i hiTarget)
-                              (hiddenOf_adt_get vs ηs i hiElem) hnhτ')
+                              (hiddenAdt_adt_get vs ηs i hiElem) hnhτ')
                         refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
                           Values.WellFormed.append_one hwfOut hwfOne,
                           ?_,
@@ -4953,7 +5081,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (Values.toBC_map_eq (by omega)
                           (fun k hk => htosOut k (by omega) (by omega)))),
                     ?_, ?_, ?_, ?_, ?_,
-                    hiddenOf_adt_pointwise (by omega) (fun i hi => by
+                    hiddenAdt_adt_pointwise (by omega) (fun i hi => by
                       simpa only [List.get_eq_getElem] using hhidOut i (by omega) hi)⟩
                   · refine ⟨⟨T_d, hd, by simp, by simp, by omega,
                       hnnlt, hconsη, ?_⟩, hwfOut, (BC.Value.WellFormed.cons_iff.mp hwfτ'C).1⟩
@@ -4981,6 +5109,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -5045,7 +5177,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanHidden =>
@@ -5060,7 +5192,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       hallτ' hsubBC
                   refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
                     fun _ _ => Nat.le_refl _, Nat.le_refl _,
-                  by simp only [Value.hiddenOf, subset_refl]⟩
+                  by simp only [Value.hiddenAdt, subset_refl]⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
               case cyclicMutLoanVisible =>
@@ -5107,7 +5239,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hfieldSub : ∀ i (hi : i < vs.length),
                       BC.Subtype D Δ.toBC Γ Α vs[i].toBC (υs[i]'(by
                           rw [← hlenυ, ← hlenvf]; exact hi)) ∧
-                        Disjoint vs[i].toBC.lifetimes vs[i].hiddenOf := by
+                        Disjoint vs[i].toBC.lifetimes vs[i].hiddenAdt := by
                     intro i hi
                     have hiField :
                         i < (T_d.fieldTypes 0 lfts τs' []).length := by
@@ -5139,7 +5271,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             Values.hardCount Alpha (vs.take i)) ∧
                         Values.resTrueCount outs ≤ Values.resTrueCount (vs.take i) ∧
                         (∀ j (hj : j < i) (hjOut : j < outs.length),
-                          (outs.get ⟨j, hjOut⟩).hiddenOf ⊆ (vs.get ⟨j, by omega⟩).hiddenOf) := by
+                          (outs.get ⟨j, hjOut⟩).hiddenAdt ⊆ (vs.get ⟨j, by omega⟩).hiddenAdt) := by
                     intro i hi
                     induction i with
                     | zero =>
@@ -5186,7 +5318,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                               (by simpa only [Value.resTrueCount] using hk))
                             (hfieldSub i hiElem).2
                             (Disjoint.mono (lifetimes_cons_get _ _ _ _ i hiυ)
-                              (hiddenOf_adt_get vs [] i hiElem) hnhτ')
+                              (hiddenAdt_adt_get vs [] i hiElem) hnhτ')
                         refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
                           Values.WellFormed.append_one hwfOut hwfOne,
                           ?_,
@@ -5325,7 +5457,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (Values.toBC_map_eq (by omega)
                           (fun k hk => htosOut k (by omega) (by omega)))),
                     ?_, ?_, ?_, ?_, ?_,
-                    hiddenOf_adt_pointwise (by omega) (fun i hi => by
+                    hiddenAdt_adt_pointwise (by omega) (fun i hi => by
                       simpa only [List.get_eq_getElem] using hhidOut i (by omega) hi)⟩
                   · refine ⟨⟨T_d, hd, by simp, by simp, by omega,
                       by omega, by simp, ?_⟩,
@@ -5349,6 +5481,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
+              case ghost =>
+                  intros
+                  rename_i hv htoInner
+                  exact ghostLayer hv htoInner rfl
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -5439,8 +5575,8 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     (hto : (v.toBC = τ))
     (hallτ' : BC.Value.AllValidLifetimes Γ' τ')
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ')
-    (hnhτ : Disjoint τ.lifetimes v.hiddenOf)
-    (hnhτ' : Disjoint τ'.lifetimes v.hiddenOf) :
+    (hnhτ : Disjoint τ.lifetimes v.hiddenAdt)
+    (hnhτ' : Disjoint τ'.lifetimes v.hiddenAdt) :
     (∃ v', Subtype D Δ (.ext Γ) Α Λ v v' ∧ (v'.toBC = τ') ∧
       v'.WellFormed D Δ Γ Α true ∧
       v'.AllValidLifetimes Γ' ∧
@@ -5451,7 +5587,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
       Λ₀ ⊆ Λ →
       (∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ) →
       subtypeSequence D Δ (.ext Γ) Α τ τs →
-      (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenOf) →
+      (∀ σ ∈ τs, Disjoint σ.lifetimes v.hiddenAdt) →
       ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
         (v'.toBC = (latestFuture τ τs)) ∧
         v'.WellFormed D Δ Γ Α true ∧
@@ -5459,7 +5595,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
         (∀ (Alpha : Finset Lifetime),
           (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
           v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-        v'.hiddenOf ⊆ v.hiddenOf) := by
+        v'.hiddenAdt ⊆ v.hiddenAdt) := by
   have hcore := transportSubtypeBackwardCoreH (Γh := Γ') hD hΛ hwf
     (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto hallτ' hsub hnhτ hnhτ'
   refine ⟨?_, ?_⟩
@@ -5486,7 +5622,7 @@ theorem transportNoHardSubtypeSequenceBackward {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γ Α true ∧
@@ -5524,7 +5660,7 @@ theorem transportLiveSubtypeSequenceBackward {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γ Α true ∧

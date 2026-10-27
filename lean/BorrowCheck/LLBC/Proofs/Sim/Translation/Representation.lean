@@ -37,6 +37,9 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv hv' hp hf he =>
       subst v; subst v'
       exact .activatedResBorrow rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))
+  | ghost hv hv' he =>
+      subst v; subst v'
+      exact .ghost rfl (he.toLLBC hD hw (ToLLBC.cases_iff.mp hr))
   | activatedResLoan hv hv' hp hc hf he =>
       subst v; subst v'
       exact .activatedResLoan rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))
@@ -85,7 +88,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨w, he, ht⟩ := hr
       exact ⟨w, he, hc.toLLBC hD hw.2.1 ht⟩
-  | @deadMutBorrow v v' α tp₀ tp tp' tc₀ tc tc' hv hp hc hv' =>
+  | @deadMutBorrow v v' α tp₀ tp tp' tc₀ tc tc' _ hv hp hc hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr

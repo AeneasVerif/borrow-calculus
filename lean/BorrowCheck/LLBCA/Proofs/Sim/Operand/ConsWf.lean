@@ -63,7 +63,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldTuple hv _ _ _ => simp at hv
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -161,6 +161,9 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩
+  | enterGhost hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterGhost hv hpe⟩
   | enterActivatedResBorrow hv hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterActivatedResBorrow hv hpe⟩

@@ -32,23 +32,6 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fnPtr hv => simp at hv
   | resLoan hv | resBorrow hv => cases hv
 
-/-- For a consistent source, annotated forgettability implies BC-image
-    (extended) forgettability. A hidden mutable view exposes the forgettable future
-    payload. The WF ambient index is independent of the forgettability index, as
-    visible shared-loan descent requires. -/
-theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : LftCtx} {μ : Option Lifetime} {Α Αwf : BC.LftSet}
-    {inside allowDead : Bool} {v : Value}
-    (hforget : Forgettable D Δ (.ext Γ) μ Α inside v)
-    (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
-    BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside v.toBC := by
-  -- TODO(exadt-w3): re-prove by `Forgettable.rec` against the new rules (the old
-  -- proof, HEAD, is the template): the μ^? index, `Forgettable-Adt` extending the
-  -- context by `μ^? ≤ η⃗` (target: `ExtForgettable-Cons-Exists`), and the hidden
-  -- lifetimes bindable in the `Forgettable-MutableBorrow`/`-ReservedLoan`
-  -- premises, which `ExtForgettable-MutableBorrow` does not bind.
-  sorry
-
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :
     BC.LftVar.ClosedIn A (BC.LftVar.ofOpt a) := by
@@ -64,16 +47,16 @@ theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
   | none => trivial
   | some _ => trivial
 
+/-- `transportForgettableBackward_budget` at the root budget `hidden(v)`. -/
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
-    {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hwf : v.WellFormed D Δ Γ Α allowDead) (hdist : v.HiddenDistinct)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
-    Forgettable D Δ (.ext Γ) μ Α inside v := by
-  exact transportForgettableBackward hD hwf hval hto hforget
+    Forgettable D Δ (.ext Γ) μ Α v.hiddenOf inside v :=
+  transportForgettableBackward_budget hD hwf (fun _ => le_refl _) hdist hto hforget
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/
@@ -81,12 +64,11 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α' allowDead)
-    {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hwf : v.WellFormed D Δ Γ Α' allowDead) (hdist : v.HiddenDistinct)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α true τ) :
-    Forgettable D Δ (.ext Γ) μ Α true v :=
-  (transportForgettableBackward hD hwf hval hto
+    Forgettable D Δ (.ext Γ) μ Α v.hiddenOf true v :=
+  (Forgettable.of_toBC hD hwf hdist hto
     (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
 

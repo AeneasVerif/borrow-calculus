@@ -150,7 +150,7 @@ theorem scope_substLifetimesNL (σ : Lifetime → Lifetime) (Ω : Env) :
               rw [scope_cons_binding, scope_cons_binding]
               exact congrArg ((binderScope b).toList ++ ·) ih
 
-theorem scope_rehide {Ω Ω' : Env} (h : Env.Rehide Ω Ω') :
+theorem scope_rehide {Y : Finset Lifetime} {Ω Ω' : Env} (h : Env.Rehide Y Ω Ω') :
     envScope Ω' = envScope Ω := by
   unfold Env.Rehide at h
   unfold envScope
@@ -218,7 +218,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   cases h with
   | subtype hg hs hv => exact scope_subtype hs
   | equiv h₁ h₂ he => exact congrArg envScope he
-  | freshLifetime hf hg he => exact congrArg envScope he
+  | freshLifetime hf _ hg he => exact congrArg envScope he
   | addConstraint ha hb hg he => exact congrArg envScope he
   | collapseLifetimes hm he hf hfix hg hs =>
       rw [hs]
@@ -229,13 +229,14 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | renameHidden _ _ _ _ hΩ =>
       rw [← hΩ]
       exact scope_substLifetimesNL _ _
+  | unwrapGhost _ _ _ hw => exact scope_write hw
   | subtypeExists _ _ _ _ _ _ hre _ hsub _ _ _ _ _ =>
       exact (scope_subtype hsub).trans (scope_rehide hre)
   | endLifetimes hc hh he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
   | freshSymbolic hf hp hq hw hg => exact scope_write hw
-  | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
-  | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
+  | addIfThenElseTrue hp hun hp' hc hl hv hw hg => exact scope_write hw
+  | addIfThenElseFalse hp hun hp' hc hl hv hw hg => exact scope_write hw
   | enlargeCyclicSets he hg => exact scope_enlargeCyclicSets he
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
@@ -464,11 +465,11 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       cases hout
       rw [he, scope_pushAnon]
       exact scope_write hw
-  | switchBranch hs hop hb heval =>
+  | switchBranch hs hop hun hb heval =>
       exact scope_block heval hout
-  | switchFallback hs hop hb heval =>
+  | switchFallback hs hop hun hb heval =>
       exact scope_block heval hout
-  | switchSymbolic hs hdom htrue hfalse hbc hp hexp heval =>
+  | switchSymbolic hs hdom htrue hfalse hbc hp hun hexp heval =>
       split at heval
       case isTrue hc =>
           exact (scope_block heval hout).trans (scope_expand hexp)

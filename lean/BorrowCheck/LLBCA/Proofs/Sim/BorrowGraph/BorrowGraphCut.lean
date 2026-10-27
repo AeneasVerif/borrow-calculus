@@ -74,7 +74,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan =>
       cases h
       simp [Value.loanSet, Value.loans]
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases h
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ghost => cases h
   | mutBorrow id α₀ α τ_p current
   | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
       cases h
@@ -102,7 +102,7 @@ private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resLoan | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | ifThenElse | fnPtr => cases h
+  | activatedResBorrow | cyclicResLoan | ifThenElse | fnPtr | ghost => cases h
 
 private theorem Read.loanSet_mono {v w : Value} {P : PathElems} (h : Read v P w) :
     w.loanSet ⊆ v.loanSet := by
@@ -203,7 +203,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
             rw [hp] at hread'
             have he := hloan.det hread'
             cases he
-        | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
+        | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ghost => cases hid
         | mutBorrow id α₀ α τ_p current
         | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current => cases hid; rfl
         | lit l
@@ -316,7 +316,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases he
       | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
       | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resBorrow | activatedResLoan
-      | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr => cases hid
+      | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr | ghost => cases hid
     · exact hbound
   have hfinal : (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f f) Ω').BorrowBound S := by
     apply Env.borrowBound_consAnon_iff.mpr

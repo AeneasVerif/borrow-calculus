@@ -316,6 +316,13 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨u, rfl, hu⟩ := Value.eq_activatedResLoan_of_eraseCyclicSets he.symm
       exact ih hk hΩ hinv hu.symm (hs.step (.activatedResLoan .base) (fun _ h => by
         simpa [Value.alphaAt] using h))
+  | enterGhost hsrc _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      obtain ⟨u, rfl, hu⟩ :=
+        Value.eq_ghost_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he.symm)
+      exact ih hk hΩ hinv hu.symm (hs.step (.ghost .base) (fun _ h => by
+        simpa [Value.alphaAt] using h))
   | fieldTuple hsrc hget hP _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc

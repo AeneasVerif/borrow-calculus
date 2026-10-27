@@ -120,9 +120,9 @@ theorem Value.loanId_eraseCyclicSets (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _
+  | .adt .. | .deadMutBorrow _ _ _ _ _ _
   | .deadShrBorrow _ _ _ | .bot none _
-  | .bot (some _) _ | .fnPtr .. => rfl
+  | .bot (some _) _ | .fnPtr .. | .ghost .. => rfl
 
 theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.mutBorrowId = v.mutBorrowId := by
@@ -131,9 +131,9 @@ theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _
+  | .adt .. | .deadMutBorrow _ _ _ _ _ _
   | .deadShrBorrow _ _ _ | .bot none _
-  | .bot (some _) _ | .fnPtr .. => rfl
+  | .bot (some _) _ | .fnPtr .. | .ghost .. => rfl
 
 theorem Env.ReadsBack.loansUnique {Ω' Ω : Env} (hb : Env.ReadsBack Ω' Ω)
     (hu : Ω.LoansUnique) : Ω'.LoansUnique := by
@@ -348,7 +348,7 @@ theorem Value.eq_var_of_eraseCyclicSets {v : Value} {name : String} {w : Value}
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h
   | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h
@@ -435,10 +435,10 @@ mutual
 /-- `Value.Frozen` ignores the stored cyclic sets. -/
 theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
     ∀ (v : Value), v.eraseCyclicSets.Frozen Γ ↔ v.Frozen Γ
-  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .deadMutBorrow _ _ _ _ _
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .deadMutBorrow _ _ _ _ _ ηr₁
   | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => Iff.rfl
   | .cyclicMutLoan .. | .cyclicResBorrow .. => Iff.rfl
-  | .var _ w | .box w | .bot (some w) _ => by
+  | .var _ w | .box w | .bot (some w) _ | .ghost w _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen]
       exact Value.frozen_eraseCyclicSets w
   | .tuple vs => by
@@ -449,7 +449,7 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
   | .mutBorrow _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w
   | .activatedResBorrow _ _ _ _ w
-  | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w
+  | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w ηr₂
   | .cyclicResLoan _ _ _ _ _ _ _ w | .ifThenElse _ _ w _ _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Value.frozen_eraseCyclicSets w]
 

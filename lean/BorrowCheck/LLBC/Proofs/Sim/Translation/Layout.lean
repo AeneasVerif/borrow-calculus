@@ -518,6 +518,9 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true => simp only [Value.toBC]; exact .resLoan rfl hcp.symm (hcurrent.trans hseq) hcurrent
       exact ⟨τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout],
         hAnn.symm.trans (Call.compat_layout hD hsource.arityOk hview).symm⟩
+  | ghost c ηs =>
+      simp only [Value.toBC]
+      exact Value.WeakWellFormed.layout_toLLBC hD hΔ hw (ToLLBC.cases_iff.mp he)
   | activatedResLoan α p c β f v =>
       have hsource := hw.toBC
       simp only [Value.toBC] at hsource ⊢

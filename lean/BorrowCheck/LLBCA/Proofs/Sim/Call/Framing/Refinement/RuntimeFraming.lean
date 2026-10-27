@@ -84,11 +84,14 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, h.1.1.1.1, optional_fixed h.1.1.1.2,
         substLifetimes_fixed τ_p_0 h.1.1.2, substLifetimes_fixed τ_p h.1.2,
         runtimeValue_substLifetimes_fixed v h.2]
-  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      simp only [Value.substLifetimes, optional_fixed h.1.1.1.1,
-        substLifetimes_fixed τ_p_0 h.1.1.1.2, substLifetimes_fixed τ_p h.1.1.2,
-        substLifetimes_fixed τ_c_0 h.1.2, substLifetimes_fixed τ_c h.2]
+      have hη : ηs.map ρ = ηs :=
+        (List.map_congr_left (g := id) (fun x hx => h.2 x (List.mem_toFinset.mpr hx))).trans
+          (List.map_id ηs)
+      simp only [Value.substLifetimes, optional_fixed h.1.1.1.1.1,
+        substLifetimes_fixed τ_p_0 h.1.1.1.1.2, substLifetimes_fixed τ_p h.1.1.1.2,
+        substLifetimes_fixed τ_c_0 h.1.1.2, substLifetimes_fixed τ_c h.1.2, hη]
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, lftSet_fixed h.1.1.1, optional_fixed h.1.1.2,
@@ -145,12 +148,22 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, ha₀, hb₀, optional_fixed hb, optional_fixed ha,
         substLifetimes_fixed p hp, runtimeValue_substLifetimes_fixed v hv,
         substLifetimes_fixed f hf, type_list_fixed hts]
-  | activatedResLoan α p c β f v =>
+  | activatedResLoan α p c β f v ηs =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      obtain ⟨⟨⟨⟨⟨ha, hb⟩, hp⟩, hc⟩, hf⟩, hv⟩ := h
+      obtain ⟨⟨⟨⟨⟨⟨ha, hb⟩, hp⟩, hc⟩, hf⟩, hv⟩, hηs⟩ := h
+      have hη : ηs.map ρ = ηs :=
+        (List.map_congr_left (g := id) (fun x hx => hηs x (List.mem_toFinset.mpr hx))).trans
+          (List.map_id ηs)
       simp only [Value.substLifetimes, optional_fixed ha, optional_fixed hb,
         substLifetimes_fixed p hp, substLifetimes_fixed c hc,
-        substLifetimes_fixed f hf, runtimeValue_substLifetimes_fixed v hv]
+        substLifetimes_fixed f hf, runtimeValue_substLifetimes_fixed v hv, hη]
+  | ghost v ηs =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨hv, hηs⟩ := h
+      have hη : ηs.map ρ = ηs :=
+        (List.map_congr_left (g := id) (fun x hx => hηs x (List.mem_toFinset.mpr hx))).trans
+          (List.map_id ηs)
+      simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v hv, hη]
   | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
         Finset.mem_singleton, or_imp, forall_and, forall_eq] at h

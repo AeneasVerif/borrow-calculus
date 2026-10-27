@@ -45,7 +45,7 @@ def Value.Exposed : Value → Prop
   | .tuple vs => Values.Exposed vs
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ _ v => v.Exposed
-  | .deadMutBorrow _ _ _ _ _ => True
+  | .deadMutBorrow _ _ _ _ _ _ => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.Exposed
   | .virtualMutLoan _ _ v _ _ => v.Exposed
@@ -57,7 +57,8 @@ def Value.Exposed : Value → Prop
   | .activatedResBorrow _ _ _ _ v => v.Exposed
   | .cyclicResBorrow .. => True
   | .resLoan _ _ _ _ _ c _ _ _ _ _ => c.Exposed
-  | .activatedResLoan _ _ _ _ _ v => v.Exposed
+  | .activatedResLoan _ _ _ _ _ v _ => v.Exposed
+  | .ghost v _ => v.Exposed
   | .cyclicResLoan _ _ _ _ _ _ _ c => c.Exposed
   | .box v => v.Exposed
   | .adt _ _ cons _ _ vs _ => cons = true ∧ Values.Exposed vs
@@ -171,8 +172,9 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
       {β : Option Lifetime} {f₀ f p : BC.Value} {ts ts' : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts → w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' →
       SuffixStep D Γ p ts ts' → Value.Realized D Γ v w
-  | activatedResLoan : ∀ {v w u : Value} {α β : Option Lifetime} {p c f f' : BC.Value},
-      v = .activatedResLoan α p c β f u → w = .activatedResLoan α p c β f' u →
+  | activatedResLoan : ∀ {v w u : Value} {α β : Option Lifetime} {p c f f' : BC.Value}
+      {ηs : List Lifetime},
+      v = .activatedResLoan α p c β f u ηs → w = .activatedResLoan α p c β f' u ηs →
       AnnotStep D Γ f f' → Value.Realized D Γ v w
   | activatedResBorrow : ∀ {v w u : Value} {α β : Option Lifetime} {p p' f : BC.Value},
       v = .activatedResBorrow α p β f u → w = .activatedResBorrow α p' β f u →
@@ -307,13 +309,13 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         ((hc.sound hD (hs.weak hD).2.2.2.2.1).retarget_alpha
           (BC.AlphaRetarget.filterLe_dead hs.2.1))
-  | activatedResLoan α p c β f u =>
+  | activatedResLoan α p c β f u ηs =>
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
       obtain ⟨c', f', rfl, hc, hf⟩ := he.inv_resLoan
       rw [BC.Value.WellFormed.resLoan_iff] at hbc
       obtain ⟨hpc, hpf, hpw, hcw, hfw, hα, hβ⟩ := hbc
-      refine ⟨.activatedResLoan α p c β f' u, .activatedResLoan rfl rfl ⟨F, hf⟩, ?_, ?_⟩
+      refine ⟨.activatedResLoan α p c β f' u ηs, .activatedResLoan rfl rfl ⟨F, hf⟩, ?_, ?_⟩
       · simp only [Value.toBC]
         exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
           ((hc.sound hD hcw).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
@@ -321,12 +323,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · refine ⟨hdead, ?_, hu, ?_⟩
         · exact BC.Value.WellFormed.resLoan_iff.mpr
             ⟨hpc, hpf.trans (hf.compat hD hfw), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
-        · refine ht.trans_subtype (.mutLoan rfl rfl (.refl rfl)
-            ((hf.sound hD hfw).retarget_alpha hFA)) ?_
-          -- TODO(exadt-w3): the realized future type does not mention the hidden lifetimes
-          -- of `u` (hidden_wf: stored BC types never mention hidden lifetimes, not recorded
-          -- by `Value.WellFormed`).
-          exact sorry
+        · exact ht.trans_subtype (.mutLoan rfl rfl (.refl rfl)
+            ((hf.sound hD hfw).retarget_alpha hFA))
   | activatedResBorrow α p β f u =>
       obtain ⟨hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -339,12 +337,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · refine ⟨?_, hu, ?_⟩
         · exact BC.Value.WellFormed.resBorrow_iff.mpr
             ⟨(hp.compat hD hpw).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
-        · refine ht.trans_subtype (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            ((hp.sound hD hpw).retarget_alpha hFA.filterLe)) ?_
-          -- TODO(exadt-w3): the realized promise does not mention the hidden lifetimes of
-          -- `u` (hidden_wf: stored BC types never mention hidden lifetimes, not recorded by
-          -- `Value.WellFormed`).
-          exact sorry
+        · exact ht.trans_subtype (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            ((hp.sound hD hpw).retarget_alpha hFA.filterLe))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
       cases vis with
@@ -438,6 +432,12 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact .refl rfl
           · rw [latestFuture_append_one]
             exact hc'.symm.trans hcompat
+  | ghost c ηs =>
+      -- TODO(exadt-w3): realization of a snapshot erasure through a ghost holder: needs a
+      -- `ghost` congruence of the proof-side `Value.Realized` (realize the content `c`, whose
+      -- BC image is the holder's, and keep `GH(·, η⃗)` around it), propagated through the
+      -- `Value.Realized` inductions of this module.
+      sorry
   | box c =>
       simp only [Value.toBC] at he
       obtain ⟨c', rfl, hc⟩ := he.inv_box
@@ -502,9 +502,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-            -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-            ⟨hw, hτ.wellFormed hD hτw, ?_, (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp (BC.SharedSubtype.toExt (Or.inl rfl) hsub) sorry), hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_,
+              pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl rfl) hle
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -516,9 +515,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            -- TODO(exadt-w3): the target avoids the bindable lifetimes `X` of the pinned view
-            -- (`no_forbidden(⟨Γ, X, ∅⟩, c)`, needed by `pinned_trans`); not known here.
-            ⟨hw, hτ.wellFormed hD hτw, ?_, (let ⟨_, hXp, hpp⟩ := hpin; pinned_trans hXp hpp (BC.SharedSubtype.toExt (Or.inl rfl) hsub) sorry), hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_,
+              pinned_trans hpin (BC.SharedSubtype.toExt (Or.inl rfl) hsub), hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl rfl)
           · exact (realize_compat hD hle he' (hc.weak hD).toBCWF hw.toBC).trans
@@ -1363,7 +1361,7 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro hws
       have hwf := (BC.Value.WellFormed.resLoan_iff.mp hws.1).2.2.2.2.1
       obtain ⟨u₀, f₀, rfl, hf₀, hu⟩ := hrel.invert_back
-      refine ⟨rfl, Or.inr ?_, hu⟩
+      refine ⟨rfl, Or.inr ?_, hu, rfl⟩
       rcases hf₀ with rfl | hf₀
       · exact hf.le Δ.toBC hD hwf Γ ∅
       · exact (hf.le Δ.toBC hD hwf Γ ∅).trans hf₀
@@ -1548,6 +1546,7 @@ theorem Value.Exposed.of_childAt {v : Value}
   | shrLoan vis ℓ α c => exact hchild .loan c rfl
   | resLoan res ℓ α₀ α p c vis β₀ β f ts => exact hchild .loan c rfl
   | activatedResLoan α p c β f u => exact hchild .loan u rfl
+  | ghost u ηs => exact hchild .loan u rfl
   | activatedResBorrow α p β f u => exact hchild .loan u rfl
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c => exact hchild .loan c rfl
   | ifThenElse s b c τ_i_0 τ => exact hchild .ifThenElse c rfl
@@ -1718,8 +1717,8 @@ theorem Value.RealizedStar.inv_var {D : BC.DeclCtx} {Γ : LftCtx} {x : String}
 
 theorem Value.Realized.inv_activatedResLoan {D : BC.DeclCtx} {Γ : LftCtx}
     {α β : Option Lifetime} {p c f : BC.Value} {u y : Value}
-    (h : Value.Realized D Γ (.activatedResLoan α p c β f u) y) :
-    ∃ f', y = .activatedResLoan α p c β f' u ∧ AnnotStep D Γ f f' := by
+    (h : Value.Realized D Γ (.activatedResLoan α p c β f u ηr₃) y) :
+    ∃ f', y = .activatedResLoan α p c β f' u ηr₃ ∧ AnnotStep D Γ f f' := by
   cases h with
   | refl he => exact ⟨f, he, .refl⟩
   | activatedResLoan hv hw hs =>
@@ -1733,8 +1732,8 @@ theorem Value.Realized.inv_activatedResLoan {D : BC.DeclCtx} {Γ : LftCtx}
     a shared-decreasing chain of erasures. -/
 theorem Value.RealizedStar.inv_activatedResLoan {D : BC.DeclCtx} {Γ : LftCtx}
     {α β : Option Lifetime} {p c f : BC.Value} {u y : Value}
-    (h : Value.RealizedStar D Γ (.activatedResLoan α p c β f u) y) :
-    ∃ f', y = .activatedResLoan α p c β f' u ∧
+    (h : Value.RealizedStar D Γ (.activatedResLoan α p c β f u ηr₅) y) :
+    ∃ f', y = .activatedResLoan α p c β f' u ηr₅ ∧
       ∀ (Δ : BC.TyVarCtx), D.WellFormed → f.WellFormed D Δ →
         f'.WellFormed D Δ ∧ ∀ Γ' : BC.LftCtx, BC.SharedSubtype D Δ Γ' f' f := by
   induction h with
@@ -1748,8 +1747,8 @@ theorem Value.RealizedStar.inv_activatedResLoan {D : BC.DeclCtx} {Γ : LftCtx}
 
 theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    {y : Value} (h : Value.Realized D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) y) :
-    y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c := by
+    {y : Value} (h : Value.Realized D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηr₇) y) :
+    y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηr₇ := by
   cases h with
   | refl he => exact he
   | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
@@ -1759,8 +1758,8 @@ theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : LftCtx}
 
 theorem Value.RealizedStar.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    {y : Value} (h : Value.RealizedStar D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) y) :
-    y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c := by
+    {y : Value} (h : Value.RealizedStar D Γ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηr₉) y) :
+    y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηr₉ := by
   induction h with
   | refl => rfl
   | tail _ hstep ih =>
@@ -1808,6 +1807,27 @@ theorem Value.RealizedStar.inv_bot {D : BC.DeclCtx} {Γ : LftCtx}
   | tail _ hstep ih =>
       subst ih
       exact hstep.inv_bot
+
+theorem Value.Realized.inv_ghost {D : BC.DeclCtx} {Γ : LftCtx}
+    {c : Value} {ηs : List Lifetime}
+    {y : Value} (h : Value.Realized D Γ (.ghost c ηs) y) :
+    y = .ghost c ηs := by
+  cases h with
+  | refl he => exact he
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | ifThenElse hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
+  | resLoan hv | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv => cases hv
+
+theorem Value.RealizedStar.inv_ghost {D : BC.DeclCtx} {Γ : LftCtx}
+    {c : Value} {ηs : List Lifetime}
+    {y : Value} (h : Value.RealizedStar D Γ (.ghost c ηs) y) :
+    y = .ghost c ηs := by
+  induction h with
+  | refl => rfl
+  | tail _ hstep ih =>
+      subst ih
+      exact hstep.inv_ghost
 
 theorem Value.Realized.inv_shrLoan {D : BC.DeclCtx} {Γ : LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {c : Value}

@@ -200,8 +200,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
-      The destination must also be overwritable with the rvalue held.
-      BC forgettability follows from `Forgettable.toBC`. -/
+      The destination must also be overwritable with the rvalue held. The simulation
+      obtains the forgettability premise from BC's (`Forgettable.of_toBC`). -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
@@ -225,8 +225,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
-      The payload must be forgettable and overwritable. BC forgettability of
-      `v.toBC` follows from `Forgettable.toBC`. -/
+      The payload must be forgettable and overwritable. The simulation obtains the
+      forgettability premise from BC's (`Forgettable.of_toBC`). -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
@@ -240,20 +240,22 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Branch -/
   | switchBranch : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p π lv b_i} {q : Option (SymbolId × Bool)}
+      {o : Outcome} {p π w lv b_i} {q : Option (SymbolId × Bool)}
       {transparent : Bool}
       {branches : BC.PartialMap BC.Literal.Val Block} {fallback : Option Block},
       s = .switch p branches fallback →
-      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
+      Place Γ Ω p .immut w π →
+      w.unghost = .lit q ⟨transparent, lv⟩ →
       branches[lv]? = some b_i →
       EvalBlock D Δ Γ Ω n b_i o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Fallback -/
   | switchFallback : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p π lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
+      {o : Outcome} {p π w lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
       {branches : BC.PartialMap BC.Literal.Val Block},
       s = .switch p branches (some b_other) →
-      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
+      Place Γ Ω p .immut w π →
+      w.unghost = .lit q ⟨transparent, lv⟩ →
       lv ∉ branches →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
@@ -315,16 +317,19 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
       of `@out`. It may first be widened in place to a moveable view.
       Before the move, every binding of the callee frame (including `@out`)
-      must be overwritable, as in LLBC. After the move, every remaining binding
+      must be overwritable, as in LLBC. The move yields `v_m` (`Op-Move` looks
+      through the ghost holders around a literal or a function pointer, so
+      `v_m` is `unghost(v_out)`). After the move, every remaining binding
       of the callee frame must be forgettable, the frame is popped,
-      and the output value is written at the destination, the overwritten value
-      going to an anonymous binding.
+      and the moved value `v_m` is written at the destination, the overwritten
+      value going to an anonymous binding.
 
       As in `Eval-Assign`, the destination must be forgettable and overwritable
-      with the output held. BC forgettability follows from `Forgettable.toBC`. -/
+      with the output held. The simulation obtains the forgettability premise from BC's
+      (`Forgettable.of_toBC`). -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out
+      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out v_m
        v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
@@ -359,15 +364,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Subtype D Δ (.ext Γ') ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
-      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
+      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_m Ω'₃ →
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable₀ D Δ (.ext Γ') ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Γ_r.IsWithHidden Γ Γ' →
       Place Γ_r Ω'₄ p .mut v_dest π_dest →
-      Compat D v_out v_dest →
+      Compat D v_m v_dest →
       Forgettable₀ D Δ (.ext Γ_r) ∅ false v_dest →
-      Overwritable (Env.consAnon v_out Ω'₄) v_dest →
-      EnvWrite Ω'₄ π_dest v_out Ω'₅ →
+      Overwritable (Env.consAnon v_m Ω'₄) v_dest →
+      EnvWrite Ω'₄ π_dest v_m Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ_r Ω'' →
       EvalStmt D Δ Γ Ω n s o
@@ -431,7 +436,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       `Ω_0` and `Ωs (m + 1)` is `Ω_m`); `Ωs 0` is unconstrained. -/
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out
+      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out v_m
        v_dest π_dest Ω'₅ Ω'₆ Γ'' Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
@@ -471,15 +476,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Subtype D Δ (.ext Γ') ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
-      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
+      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_m Ω'₃ →
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable₀ D Δ (.ext Γ') ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Γ_r.IsWithHidden Γ₀ Γ' →
       Place Γ_r Ω'₄ p .mut v_dest π_dest →
-      Compat D v_out v_dest →
+      Compat D v_m v_dest →
       Forgettable₀ D Δ (.ext Γ_r) ∅ false v_dest →
-      Overwritable (Env.consAnon v_out Ω'₄) v_dest →
-      EnvWrite Ω'₄ π_dest v_out Ω'₅ →
+      Overwritable (Env.consAnon v_m Ω'₄) v_dest →
+      EnvWrite Ω'₄ π_dest v_m Ω'₅ →
       Ω'₆ = Ω'₅.pushAnon v_dest →
       Reorg D Δ Γ_r Ω'₆ Γ'' Ω'' →
       Γ''.toBC = Γ.toBC →
@@ -529,7 +534,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
-      {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
+      {s : SymbolId} {w : Value} {q : Option (SymbolId × Bool)} {transparent c : Bool}
       {branches : BC.PartialMap BC.Literal.Val Block} {b_true b_false : Block}
       {Ω_c : Env},
       stmt = .switch p branches none →
@@ -537,7 +542,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       branches[BC.Literal.Val.bool true]? = some b_true →
       branches[BC.Literal.Val.bool false]? = some b_false →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
-      Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
+      Place Γ Ω p .immut w π →
+      w.unghost = .lit q ⟨transparent, .bool c⟩ →
       Env.Expand s c Ω Ω_c →
       EvalBlock D Δ Γ Ω_c n (if c then b_true else b_false) o →
       EvalStmt D Δ Γ Ω n stmt o

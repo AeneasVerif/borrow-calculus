@@ -1100,7 +1100,7 @@ theorem SharedSubtypeVT.adt_constructor
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | resLoanExists hv | resBorrowExists hv | cyclicResLoanExists hv
-  | cyclicResBorrowExists hv => cases hv
+  | cyclicResBorrowExists hv | ghost hv => cases hv
   | adt hv ht hd hlenα hlenτ hcompat hc hη hf hlen hs =>
       cases hv
       injection ht with _ hα hτ

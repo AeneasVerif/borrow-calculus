@@ -70,7 +70,7 @@ private theorem pairs_reserved_envRead
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ π_b β_b f_b_0 f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b_0 f_b p ts_b) ∧
-      HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
+      HasType D Δ Γ ∅ c p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook

@@ -199,12 +199,7 @@ theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     view `toBC(Γ)`. -/
 theorem Env.SimInvariant.image_allValid_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
-    BC.Env.AllValidLifetimes Γ.toBC (Ω.toBCWithSymbols ν) := by
-  -- TODO(exadt-w3): `image_allValid` read in `toBC(Γ)`: the BC image consists of the named
-  -- bindings, whose BC views mention no hidden lifetime (`hidden_wf`, clause 3:
-  -- `lifetimes(toBC(w)) ∩ Γ.hidden = ∅`); a lifetime live in `Γ` and not hidden is live in
-  -- `toBC(Γ)`, so validity in `Γ` (`image_allValid`) restricts to `toBC(Γ)` (needs a
-  -- variant of `BC.Value.AllValidLifetimes.mono` restricted to the lifetimes of the value).
-  sorry
+    BC.Env.AllValidLifetimes Γ.toBC (Ω.toBCWithSymbols ν) :=
+  hi.image_allValid_toBC_held ν
 
 end BorrowCheck.LLBCA.Call

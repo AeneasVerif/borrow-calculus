@@ -133,3 +133,7 @@
 #let lisextendc(g2, g, c) = $#g2 = #helpers.lextendc(g, c)$
 // Reorg-RenameHidden: the swap `σ = {η ↦ η', η' ↦ η}`.
 #let lswap(a, b) = ${#a |-> #b, #b |-> #a}$
+
+// Multiset sum `⊎_i Y_i` of the budgets of Forgettable-Tuple / Forgettable-Adt: the
+// reference writes it inline (`union.plus.big_i Y_i`); the Lean sums a list of multisets.
+#let pmsum(ys) = $union.plus.big #ys$

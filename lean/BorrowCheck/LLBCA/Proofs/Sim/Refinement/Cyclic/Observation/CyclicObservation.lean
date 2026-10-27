@@ -150,7 +150,19 @@ private theorem PlaceEval.snapshot_constructor_aux
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hh hT hs
       rw [hn] at hP
       cases hP
-  | @enterActivatedResLoan pre endPath source child out α β p current f P k hv hp ih =>
+  | @enterGhost pre endPath source child out ηg P k hv hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hh hT hs
+      subst source
+      simp only [Value.toBC] at hs
+      have hchildRead := hr.append (.ghost rfl rfl (.base rfl rfl))
+      have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
+        List.mem_append_left _ hh
+      obtain ⟨tables, w, ht, hwread, hobs⟩ := ih ho hn hchildRead hhchild hT hs
+      obtain ⟨c', hroot⟩ := hr.cyclicSnapshots_ghost tables
+      have hu := (hroot.append (Read.ghost rfl rfl (.base rfl rfl))).det hwread
+      subst hu
+      exact ⟨tables, _, ht, hroot, by simpa only [Value.toBC] using hobs⟩
+  | @enterActivatedResLoan pre endPath source child out α β p current f P k ηs hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ηs ho hn hr hh hT hs
       subst source
       have hwr := Env.wellFormed_read_at hΩ.bindingsWf hr hΩ.declsWf

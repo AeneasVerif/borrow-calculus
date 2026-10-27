@@ -117,10 +117,10 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hi := hinv.toReorgInvariant hgroup hhid hall hend
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
     cleanup_run_framed hf hi hhid (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
-  obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hnone hclosed
+  obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hhid hnone hclosed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
-  have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
+  have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'

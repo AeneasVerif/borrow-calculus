@@ -113,11 +113,11 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
      unchanged because `toBC`'s hidden-SL case erases a hidden loan outright,
      so the BC image pinned by `Env.ReorgInvariant` survives. -/
   obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
-    hreorgInvFin.finish hnoneFin hclosedFin
+    hreorgInvFin.finish hhid hnoneFin hclosedFin
   obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
     Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)
-      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
+      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hhid hnoneFin hendLift)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup hhid
       (hreorgInv.endableDying hhid) rfl hendingSteps hnoneFin hclosedFin

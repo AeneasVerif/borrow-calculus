@@ -225,6 +225,10 @@ theorem Env.CurrentViews.placeEval
       subst_vars
       obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
       exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
+  | enterGhost hv hi ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterGhost rfl he, ho⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
       obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)

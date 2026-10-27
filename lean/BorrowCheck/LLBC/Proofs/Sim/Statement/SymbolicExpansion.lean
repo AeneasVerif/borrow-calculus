@@ -64,7 +64,7 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       exact .mutBorrow rfl (ih hw.2.1) he
   | deadMutBorrow hv hc he =>
       subst hv
-      rename_i α τ_p_0 τ_p τ_c_0 τ_c τ
+      rename_i α τ_p_0 τ_p τ_c_0 τ_c _ τ
       simp only [Value.WeakWellFormed] at hw
       have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedV D Δ.toBC :=
         BC.Value.WellFormedV.mutBorrow_iff.mpr ⟨hw.1, hw.2.1.toV, hw.2.2.1.toV, by simp⟩
@@ -127,6 +127,11 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expandFn]
       exact .activatedResBorrow rfl (ih hw.2.1)
+  | ghost hv hc ih =>
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expandFn]
+      exact .ghost rfl (ih hw)
   | cyclicResBorrow hv hc he =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -327,6 +332,11 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hv
       simp only [Value.expandFn, Value.toBC]
       exact ⟨⟨τ, hl, ht, hcomp.symm.trans hc, hnew⟩, .refl rfl⟩
+  | ghost v ηs =>
+      simp only [Value.WeakWellFormed] at hw
+      obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hw
+      simp only [Value.expandFn, Value.toBC]
+      exact ⟨hnew, hcomp⟩
   | tuple vs =>
       obtain ⟨hnew, hcomp⟩ := values_weak_compat hD s b vs hw
       simp only [Value.expandFn, Value.toBC]
@@ -463,7 +473,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | true =>
           simp only [Value.toBC, BC.Value.shape]
           exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
-  | activatedResLoan α tp tc β tf v =>
+  | activatedResLoan α tp tc β tf v ηs =>
       have hbc := hw.toBC
       have hbcl := hw.toBC_closed
       obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resLoan_iff.mp hw.1
@@ -478,7 +488,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             wellFormed_expand hD s b hwp₀, wellFormed_expand hD s b hwc₀,
             wellFormed_expand hD s b hwf₀, hα₀, hβ₀⟩
       have hnew : (Value.activatedResLoan α (tp.expandFn s b) (tc.expandFn s b)
-          β (tf.expandFn s b) (v.expandFn s b)).WeakWellFormed D Δ :=
+          β (tf.expandFn s b) (v.expandFn s b) ηs).WeakWellFormed D Δ :=
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
       simp only [Value.expandFn]
       refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC hbcl hnew.toBC_closed ?_⟩
@@ -618,7 +628,7 @@ private theorem selected_inv {s : SymbolId} {v : Value} (hs : selected s v = tru
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-  | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr => cases hs
+  | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | ghost => cases hs
 
 private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
     (hs : selected s v = false) (e : PathElem) :
@@ -645,7 +655,7 @@ private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
               simp [Value.expandFn, Value.childAt]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ghost =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp [Value.expandFn, Value.childAt, List.getElem?_map]
@@ -659,7 +669,7 @@ private theorem child_size {v child : Value} {e : PathElem}
   | cyclicMutBorrow hv he hr
   | virtualMutLoan hv he hr | fakeMutLoan hv he hr | bot hv he hr | shrLoan hv he hr
   | activatedResBorrow hv he hr | resLoan hv he hr | activatedResLoan hv he hr
-  | cyclicResLoan hv he hr | ifThenElse hv he hr =>
+  | cyclicResLoan hv he hr | ifThenElse hv he hr | ghost hv he hr =>
       subst hv
       have hnil := List.cons.inj he
       have ho := hr.det (.base hnil.2.symm rfl)
@@ -811,7 +821,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | none => simp [Value.expandFn, WeakHeads.loan, WeakHeads.borrow]
       | some v => simp [Value.expandFn, WeakHeads.loan, WeakHeads.borrow]
   | lit | var | tuple | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | fnPtr =>
+  | activatedResBorrow | activatedResLoan | box | adt | fnPtr | ghost =>
       simp [Value.expandFn, WeakHeads.loan, WeakHeads.borrow]
 
 theorem bindings_expand (s : SymbolId) (b : Bool) (Ω : Env) :
@@ -902,7 +912,7 @@ private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
       | some v => simp [Value.expandFn] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ghost =>
       simp [Value.expandFn] at he
 
 private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
@@ -926,7 +936,7 @@ private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
       | some v => simp [Value.expandFn] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ghost =>
       simp [Value.expandFn] at he
 
 private theorem contract_cons_prefix {s : SymbolId} {v : Value}

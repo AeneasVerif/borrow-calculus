@@ -50,10 +50,9 @@ theorem reorganization_equiv_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.toBC.Le Γ'_bc) (hge : Γ'_bc.Le Γ.toBC) :
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ'_bc Ω.toBC := by
-  -- TODO(exadt-w3): Reorg-Equiv with hidden lifetimes (as in `reorganization_step_sim`):
-  -- build `Γ'` from `Γ'_bc` by adding back the hidden lifetimes of `Γ` and their
-  -- constraints, prove `Γ ≤ Γ' ≤ Γ` (`LftCtx.Le`) and transport the invariant.
-  sorry
+  obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hinv.equiv_of_toBC hle hge
+  exact ⟨Γ', Ω, hΓ', Reorg.single (.equiv hle' hge' rfl), hi',
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_freshLifetime_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α : Lifetime}
@@ -61,14 +60,17 @@ theorem reorganization_freshLifetime_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hfresh : Γ.toBC.fresh α) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addLive α) Ω.toBC := by
-  by_cases hα : α ∈ Γ.hidden
-  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` (as in
-    -- `reorganization_step_sim`): rename it first (Reorg-RenameHidden to a lifetime fresh
-    -- for `Γ` and `Ω`), then add it as below.
+  by_cases hα : α ∈ Γ.hidden ∨ α ∈ Ω.lifetimesNL
+  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` or occurs outside the
+    -- layout annotations of `Ω` (Reorg-FreshLifetime needs `α ∉ lifetimes_nl(Ω)`): rename it
+    -- first as in `reorganization_step_sim` (`freshLifetime_prepare` /
+    -- `freshLifetime_prepareNL`), keeping the frozen-payload and frame-transport conclusions
+    -- for the renamed `Ω`, then add it as below.
     sorry
-  · have hfresh' := LftCtx.fresh_of_toBC hfresh hα
-    exact ⟨Γ.addLive α, Ω, LftCtx.toBC_addLive hα,
-      Reorg.single (.freshLifetime hfresh' rfl rfl), hinv.addLive hfresh',
+  · obtain ⟨hαh, hαΩ⟩ := not_or.mp hα
+    have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
+    exact ⟨Γ.addLive α, Ω, LftCtx.toBC_addLive hαh,
+      Reorg.single (.freshLifetime hfresh' hαΩ rfl rfl), hinv.addLive hfresh' hαΩ,
       ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_addConstraint_frameTransport

@@ -57,7 +57,8 @@ theorem CurrentViewSpine.read {Γ : LftCtx} {v w : Value} {Pi : PathElems}
       | ifThenElse s b v τ_i_0 τ | fnPtr =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ghost =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 

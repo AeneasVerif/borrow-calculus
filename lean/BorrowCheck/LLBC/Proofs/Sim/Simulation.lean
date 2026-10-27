@@ -11,6 +11,52 @@ public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 
 namespace BorrowCheck.LLBCA
 
+/-- Type-variable well-formedness survives the return to `with_hidden(Γ, Γ')`: the frozen
+    lifetimes are those of `Γ`, and an ordering of `Γ` between frozen lifetimes (which are not
+    hidden) only uses constraints of `toBC(Γ)`, which `with_hidden(Γ, Γ')` keeps. -/
+private theorem tyVarsWf_withHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_r : LftCtx}
+    (hty : TyVarCtx.WellFormed D Δ Γ) (hr : Γ_r.IsWithHidden Γ Γ') :
+    TyVarCtx.WellFormed D Δ Γ_r := by
+  obtain ⟨-, hfr, hcon, -⟩ := hr
+  have key : ∀ {x z : Option BC.Lifetime}, BC.LftLe Γ.toBC x z → ¬ BC.LftDead Γ.toBC x →
+      BC.LftLe Γ_r x z := by
+    intro x z h hx
+    induction h with
+    | refl he => exact .refl he
+    | assum hc =>
+        refine .assum ?_
+        rw [hcon]
+        exact Finset.mem_union_left _ hc
+    | trans h₁ _ ih₁ ih₂ => exact .trans (ih₁ hx) (ih₂ (fun hd => hx (hd.leDead h₁)))
+    | deadLe hd => exact absurd hd hx
+  have hnh : ∀ {α}, α ∈ Γ.frozen → α ∉ Γ.hidden := fun hα hh => by
+    have hm := Finset.mem_inter.mpr ⟨hh, hα⟩
+    rw [Γ.hiddenFrozen] at hm
+    exact Finset.notMem_empty _ hm
+  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ_r.frozenOnly := by
+    constructor
+    · intro c hc
+      obtain ⟨hs, hl, hle⟩ := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      have hsl : c.shorter ∈ Γ.live := Γ.frozenLive hs
+      have hbc := LftLe.toBC_of_not_hidden hle hsl (hnh hs)
+        (fun z hz => by cases hz; exact hnh hl)
+      refine BC.LftLe.assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+        ⟨by rw [hfr]; exact hs, by rw [hfr]; exact hl, key hbc ?_⟩)
+      intro hd
+      cases hd with
+      | mem hn => exact hn (Finset.mem_sdiff.mpr ⟨hsl, hnh hs⟩)
+    · intro γ hnot
+      refine BC.LftDead.mem (fun h => hnot ?_)
+      change γ ∈ Γ_r.frozen at h
+      change γ ∈ Γ.frozen
+      rwa [hfr] at h
+  exact hty.withLifetimes
+    (fun h => BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ_r.toLftCtx)
+      (fun _ hγ => by rw [hfr]; exact hγ) (hty.frozen h))
+    (fun hc => by
+      obtain ⟨τ, hl, hf⟩ := hty.forget hc
+      exact ⟨τ, hl, hf.mono hfrozenCtx⟩)
+
 /-- The mutual source recursor supports canonical target code while retaining
     exactly the existing weak execution-state invariant. -/
 theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -53,17 +99,23 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.free_case hs hp rfl hf hover hc hw he ho
   case switchBranch =>
     intros
-    rename_i hs hop hb hbody ih
-    exact CodeStatementCases.switchBranch_case hs hop hb ih
+    rename_i hs hop hun hb hbody ih
+    obtain ⟨π', hop'⟩ := Place.unghost hop
+    rw [hun] at hop'
+    exact CodeStatementCases.switchBranch_case hs hop' hb ih
   case switchFallback =>
     intros
-    rename_i hs hop hn hbody ih
-    exact CodeStatementCases.switchFallback_case hs hop hn ih
+    rename_i hs hop hun hn hbody ih
+    obtain ⟨π', hop'⟩ := Place.unghost hop
+    rw [hun] at hop'
+    exact CodeStatementCases.switchFallback_case hs hop' hn ih
   case switchSymbolic =>
     intros
-    rename_i hs hdom htrue hfalse hbc hp hexp hbody ih
+    rename_i hs hdom htrue hfalse hbc hp hun hexp hbody ih
     rw [Env.Expand.eq_expandFn hexp] at ih
-    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
+    obtain ⟨π', hp'⟩ := Place.unghost hp
+    rw [hun] at hp'
+    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp' ih
   case «match» =>
     intros
     rename_i hs hp hb hinst hr hbody ih
@@ -95,7 +147,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hwh hpDest hcDest hfDest
       hOverwriteDest hwDest hfinal ho ih
-    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _
+    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _ _
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
@@ -123,13 +175,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have htyR : TyVarCtx.WellFormed D Δ Γ_r := by
-      -- TODO(exadt-w3): type-variable well-formedness in the caller context after the
-      -- call, `Γ_r = with_hidden(Γ, Γ')` (Eval-Call(Ptr)-Body-Return), from the one in
-      -- `Γ`: `Γ_r` keeps `Γ.frozen` but its constraints are `toBC(Γ).constraints` plus
-      -- the callee's hidden constraints, so the frozen-only order of `Γ` must be
-      -- recovered in `Γ_r`.
-      sorry
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate.1.tyVarsWf hwh
     have hsDest : ExecutionState D Δ Γ_r _ :=
       ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
@@ -173,7 +219,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hwh hpDest hcDest hfDest
       hOverwriteDest hwDest hfinal hr' hΓ'' ho ih
-    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    rename_i Γ_r _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
@@ -205,13 +251,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have htyR : TyVarCtx.WellFormed D Δ Γ_r := by
-      -- TODO(exadt-w3): type-variable well-formedness in the caller context after the
-      -- call, `Γ_r = with_hidden(Γ, Γ')` (Eval-Call(Ptr)-Body-Return), from the one in
-      -- `Γ`: `Γ_r` keeps `Γ.frozen` but its constraints are `toBC(Γ).constraints` plus
-      -- the callee's hidden constraints, so the frozen-only order of `Γ` must be
-      -- recovered in `Γ_r`.
-      sorry
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate₁.1.tyVarsWf hwh
     have hsDest : ExecutionState D Δ Γ_r _ :=
       ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop

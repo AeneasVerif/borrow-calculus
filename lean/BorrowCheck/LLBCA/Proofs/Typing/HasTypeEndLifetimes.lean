@@ -319,6 +319,10 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hep.relatedRec hD hwf.2.2.1 (by lcv_close) hp).1
         (hc.relatedRec hD hwf.2.2.2.1 (by lcv_close) hec).1.of_empty_alpha
         (hf.relatedRec hD hwf.2.2.2.2 (by lcv_close) hef).1
+  | ghost hsource hout hinner ih =>
+      subst_vars
+      simp only [Value.toBC] at hwf hl hbc ⊢
+      exact ih hwf hl hbc
   | activatedResBorrow hsource hout hp hf hi ih =>
       subst_vars
       simp only [Value.toBC, BC.Value.WellFormedL.resBorrow_iff] at hwf

@@ -85,6 +85,9 @@ theorem PlaceEval.mapEnv {Γ : LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | enterActivatedResLoan hv hi ih =>
       apply PlaceEval.enterActivatedResLoan hv
       simpa only [happend] using ih
+  | enterGhost hv hi ih =>
+      apply PlaceEval.enterGhost hv
+      simpa only [happend] using ih
   | enterActivatedResBorrow hv hi ih =>
       apply PlaceEval.enterActivatedResBorrow hv
       simpa only [happend] using ih
@@ -170,6 +173,10 @@ theorem PlaceEval.mapEnvRel {Γ : LftCtx} {Ω Ω' : Env} (R : Path → Path → 
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
       exact ⟨q, hq, .enterActivatedResLoan hv hp⟩
+  | enterGhost hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterGhost hv hp⟩
   | enterActivatedResBorrow hv hi ih =>
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
@@ -560,6 +567,14 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hr := hQ.read_endpoint hsl
       refine ih hk ⟨_, hQ.then
         (.enterActivatedResLoan rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterGhost hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterGhost rfl (.base rfl rfl))⟩ ?_
       rw [Env.alphaAt_append hr]
       exact hcov
   | fieldTuple hv hlookup hP _ ih =>

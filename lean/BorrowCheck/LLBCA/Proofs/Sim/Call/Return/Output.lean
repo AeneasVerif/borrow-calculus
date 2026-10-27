@@ -167,7 +167,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwriteBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
     .base hlookBC (.base rfl rfl) rfl
   have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht hclosed
-    (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
+    (.nil_of_lookup hlook) (fun _ _ => .nil rfl) (fun _ _ => .nil rfl rfl)
   exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, htoEq, hs, ht, hwrite,
     himage, hinv'⟩
 
@@ -197,7 +197,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hfind : Ω.findVarPos x = some i) (hlook : Ω.lookup i = some out)
     (hfindBC : Ω.toBC.findVarPos x = some j) (hlookBC : Ω.toBC.lookup j = some τ)
     (hto : out.toBC = τ) (hmv : τ.isMoveable D Δ.toBC) :
-    EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
+    EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out.unghost (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
     (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -211,6 +211,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
     (place_outsideCycleContent hclosed hpl) hr
     (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hto hmv
+    ((show HiddenWf D Γ Ω by simpa only [Env.consAnonList_nil] using hinv.hiddenWf).hiddenDistinct hr)
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl
@@ -246,7 +247,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · rw [if_neg h]
           exact consAnon_envRead_succ.mpr
             (.base (by rw [Env.lookup_update_ne (Ne.symm h)]; exact hl) hrd)
-  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
+  refine ⟨.move rfl hpl hmoveable hcompat hwr rfl, ?_, ?_⟩
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
@@ -299,7 +300,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     | fieldTuple he0 _ _ _ => simp at he0
                     | fieldAdt he0 _ _ _ => simp at he0
                     | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0
-                    | cyclicResLoan he0 => cases he0
+                    | cyclicResLoan he0 | ghost he0 => cases he0
                     | ifThenElse he0 => cases he0
               · refine ⟨⟨k, P⟩, ?_, by rw [if_neg hk]⟩
                 cases hr' with
@@ -307,6 +308,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     exact .base (by rw [Env.lookup_update_ne (Ne.symm hk)] at hl; exact hl) hrd
       simpa [Env.consAnonList] using hcsc'
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
+      (fun _ _ => .nil rfl rfl)
 
 theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
@@ -319,8 +321,8 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
       Subtype D Δ (.ext Γ) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
-      EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
-      Env.SimInvariant D Δ Γ [out] Ω_r ∧
+      EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out.unghost Ω_r ∧
+      Env.SimInvariant D Δ Γ [out.unghost] Ω_r ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
@@ -345,9 +347,9 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
     .base hlookBC (.base rfl rfl) rfl
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
-    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
+    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl) (fun _ _ => .nil rfl rfl)
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
-    hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage⟩
+    hgetBC, hplace, hs, ht, hwrite, hm, hi.unghost_head, hfinalImage⟩
 
 end BorrowCheck.LLBCA.Call
 

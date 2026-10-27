@@ -22,12 +22,12 @@ namespace BorrowCheck.LLBCA
 def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
   | .ifThenElse _ _ v _ τ => v.AnnotationsWf D δ ∧ τ.WellFormed D δ
   | .lit _ _ => True
-  | .var _ v | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v => v.AnnotationsWf D δ
+  | .var _ v | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v | .ghost v _ => v.AnnotationsWf D δ
   | .tuple vs => ∀ v ∈ vs, v.AnnotationsWf D δ
   | .mutLoan _ _ _ _ τ ts | .cyclicMutLoan _ _ _ _ τ ts =>
       τ.WellFormed D δ ∧ ∀ τ' ∈ ts, τ'.WellFormed D δ
   | .mutBorrow _ _ _ _ τ v => τ.WellFormed D δ ∧ v.AnnotationsWf D δ
-  | .deadMutBorrow _ _ τ_p _ τ_c =>
+  | .deadMutBorrow _ _ τ_p _ τ_c _ =>
       τ_p.WellFormed D δ ∧ τ_c.WellFormed D δ
   | .cyclicMutBorrow _ _ _ _ τ_p _ τ_c v =>
       τ_p.WellFormed D δ ∧ τ_c.WellFormed D δ ∧ v.AnnotationsWf D δ
@@ -40,7 +40,7 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
   | .resLoan _ _ _ _ p v _ _ _ f ts =>
       p.WellFormed D δ ∧ f.WellFormed D δ ∧
         (∀ t ∈ ts, t.WellFormed D δ) ∧ v.AnnotationsWf D δ
-  | .activatedResLoan _ p c _ f v =>
+  | .activatedResLoan _ p c _ f v _ =>
       p.WellFormed D δ ∧ c.WellFormed D δ ∧ f.WellFormed D δ ∧ v.AnnotationsWf D δ
   | .cyclicResLoan _ _ _ _ _ f ts v =>
       f.WellFormed D δ ∧ (∀ t ∈ ts, t.WellFormed D δ) ∧ v.AnnotationsWf D δ
@@ -82,6 +82,9 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       obtain ⟨hpc, hpf, hp, hc, hf, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hc, hf, hwv.annotationsWf⟩
+  | ghost v =>
+      simp only [Value.AnnotationsWf]
+      exact Value.WellFormed.annotationsWf (v := v) h
   | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
@@ -180,6 +183,9 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hpc, hpf, hp, hc, hf, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hc, hf, hwv.annotationsWf⟩
+  | ghost v =>
+      simp only [Value.AnnotationsWf]
+      exact Value.WeakWellFormed.annotationsWf (v := v) h
   | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       obtain ⟨hwv, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
@@ -261,6 +267,7 @@ theorem Value.AnnotationsWf.read {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       subst hv; simp only [Value.AnnotationsWf] at h; exact ih h.2.2
   | activatedResLoan hv hp hr ih | resLoan hv hp hr ih =>
       subst hv; simp only [Value.AnnotationsWf] at h; exact ih h.2.2.2
+  | ghost hv hp hr ih => subst hv; simp only [Value.AnnotationsWf] at h; exact ih h
   | bot hv hp hr ih => subst hv; simp only [Value.AnnotationsWf] at h; exact ih (h.2 _ rfl)
   | shrLoan hv hp hr ih => subst hv; simp only [Value.AnnotationsWf] at h; exact ih h
   | fieldTuple hv hg hp hr ih =>
@@ -351,6 +358,10 @@ theorem Value.AnnotationsWf.write {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       subst hv; subst hout
       simp only [Value.AnnotationsWf] at h ⊢
       exact ⟨h.1, h.2.1, h.2.2.1, ih h.2.2.2 hn⟩
+  | ghost hv hp hout hw ih =>
+      subst hv; subst hout
+      simp only [Value.AnnotationsWf] at h ⊢
+      exact ih h hn
   | bot hv hp hout hw ih =>
       subst hv; subst hout
       simp only [Value.AnnotationsWf] at h ⊢

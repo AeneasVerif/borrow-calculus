@@ -14,8 +14,8 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value �
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
-  | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v _
+  | .activatedResBorrow _ _ _ _ v | .ghost v _ => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
   | .adt _ _ _ _ _ vs _ => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
@@ -69,6 +69,8 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
       | activatedResLoan α p c β f l =>
           exact ih (sizeOf l) (by simp at hsize; omega) (v := l) hw.2.2.1 rfl
+      | ghost l =>
+          exact ih (sizeOf l) (by simp at hsize; omega) (v := l) hw rfl
       | activatedResBorrow α p β f b =>
           exact ih (sizeOf b) (by simp at hsize; omega) (v := b) hw.2.1 rfl
       | cyclicResLoan => exact hw.2.2.2.1
@@ -92,7 +94,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -107,7 +109,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case transRule =>
     intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
-  case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow =>
+  case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow | ghost =>
     intros
     subst_vars
     rename_i ih h
@@ -166,7 +168,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

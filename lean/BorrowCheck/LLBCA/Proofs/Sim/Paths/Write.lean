@@ -12,7 +12,7 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
     WriteRead v Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp_all
   | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -30,7 +30,7 @@ private theorem WriteRead.derefMutBorrow_inv
     WriteRead v Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp_all
@@ -48,7 +48,7 @@ private theorem WriteRead.shrLoan_inv
     WriteRead v Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -59,13 +59,26 @@ private theorem WriteRead.shrLoan_inv
 
   | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
+private theorem WriteRead.ghost_inv {ηs : List Lifetime} {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.ghost v ηs) (.loan :: Pi) out) :
+    WriteRead v Pi out := by
+  cases h with
+  | ghost hv hPi hinner =>
+      injection hv with hv' _
+      subst hv'
+      injection hPi with _ hQ
+      subst hQ
+      exact hinner
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | _ => simp only [reduceCtorEq] at *
+
 private theorem WriteRead.fakeMutLoan_inv
     {α : Option Lifetime} {v out : Value} {Pi : PathElems}
     (h : WriteRead (.fakeMutLoan α v) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -83,7 +96,7 @@ private theorem WriteRead.fieldTuple_inv
     WriteRead v_i Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -107,7 +120,7 @@ private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
       exact hi
   | base hp hv => cases hp
   | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv | virtualBottom hv
-  | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+  | activatedResLoan hv | ghost hv | activatedResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
 
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n : Nat} {cons : Bool}
@@ -118,7 +131,7 @@ private theorem WriteRead.fieldAdt_inv
     WriteRead v_i Pi out := by
   cases h with
   | ifThenElse hv => cases hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -147,30 +160,22 @@ private theorem ToBC.cons_set {T : String} {n : Nat}
       .cons T n τs (μs.set i μ) := by
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
-/-! ### §2.4 — realising a BC path inside an LLBC^α value
-
-`toBC`'s hidden-SL case erases a hidden shared loan from the BC view, so a BC
-path carries no projection for it, while `Write-SharedLoan` and
-`PlaceProj-Enter-SharedLoan` enter a shared loan whatever its visibility. A BC
-path is therefore **not** followed verbatim by LLBC^α: each hidden shared loan
-crossed contributes one `loan` projection BC never emitted.
-
-`Value.RealizesPath` is the resulting correspondence: `v.RealizesPath Pi Pi_l`
-says that `Pi_l` is `ι(Pi)` with a `loan` element inserted at every hidden
-shared loan met on the way down. The insertions must be tied to the *value*: a
-purely list-level "insert `loan` anywhere" relation would also let a BC `loan`
-step be matched against a visible loan while the extra `loan` is spent
-elsewhere, and the alignment theorems are false for such a pairing. That is why
-`Value.RealizesPath.step` carries the "not a hidden shared loan" guard. -/
-
-/-- `v.HiddenPeel Pi_h w`: `w` is `v` with its leading *hidden* shared loans
-    stripped off, `Pi_h` recording the `loan` projections crossed. -/
+/-- `v.HiddenPeel Pi_h w`: `w` is `v` with its leading *hidden* shared loans and ghost
+    holders (both invisible to BC) stripped off, `Pi_h` recording the `loan` projections
+    crossed. -/
 inductive Value.HiddenPeel : Value → PathElems → Value → Prop where
-  /-- The value is not a hidden shared loan: nothing to strip. -/
+  /-- The value is neither a hidden shared loan nor a ghost holder: nothing to strip. -/
   | done : ∀ {v w : Value} {Pi_h : PathElems},
       (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
         v ≠ .shrLoan false ℓ α u) →
+      (∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs) →
       Pi_h = [] → w = v →
+      Value.HiddenPeel v Pi_h w
+  /-- Cross one ghost holder. -/
+  | ghost : ∀ {v u w : Value} {ηs : List Lifetime} {Pi_h Q : PathElems},
+      v = .ghost u ηs →
+      Pi_h = PathElem.loan :: Q →
+      Value.HiddenPeel u Q w →
       Value.HiddenPeel v Pi_h w
   /-- Cross one hidden shared loan. -/
   | loan : ∀ {v u w : Value} {ℓ : LoanId} {α : Option Lifetime}
@@ -180,57 +185,38 @@ inductive Value.HiddenPeel : Value → PathElems → Value → Prop where
       Value.HiddenPeel u Q w →
       Value.HiddenPeel v Pi_h w
 
-/-- Runtime children whose writes change the corresponding BC component.
-    Opaque snapshots and activated wrapper payloads are deliberately excluded. -/
-def Value.ImagePathStep : Value → PathElem → Prop
-  | .box _, .deref | .mutBorrow .., .deref => True
-  | .fakeMutLoan .., .loan | .shrLoan true .., .loan | .resLoan true .., .loan => True
-  | .tuple _, .field _ | .adt _ _ true _ _ _ _, .field _ => True
-  | _, _ => False
-
-/-- `v.RealizesPath Pi Pi_l`: the LLBC^α path `Pi_l` *realises* the BC path
-    `Pi` inside `v` — it is `ι(Pi)` with one `loan` element inserted at each
-    hidden shared loan traversed. -/
-inductive Value.RealizesPath : Value → BC.PathElems → PathElems → Prop where
-  /-- A hidden shared loan is invisible to BC but still costs a projection. -/
-  | hidden : ∀ {v u : Value} {ℓ : LoanId} {α : Option Lifetime}
-      {Pi : BC.PathElems} {Pi_l Q : PathElems},
-      v = .shrLoan false ℓ α u →
-      Pi_l = PathElem.loan :: Q →
-      Value.RealizesPath u Pi Q →
-      Value.RealizesPath v Pi Pi_l
-  /-- The BC path is exhausted. -/
-  | nil : ∀ {v : Value} {Pi : BC.PathElems} {Pi_l : PathElems},
-      Pi = [] → Pi_l = [] →
-      Value.RealizesPath v Pi Pi_l
-  /-- A genuine BC step, matched by its injection. -/
-  | step : ∀ {v c : Value} {e : BC.PathElem}
-      {Pi Pi₀ : BC.PathElems} {Pi_l Q : PathElems},
-      (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
-        v ≠ .shrLoan false ℓ α u) →
-      Pi = e :: Pi₀ →
-      v.childAt e.toLLBCA = some c →
-      Pi_l = e.toLLBCA :: Q →
-      Value.RealizesPath c Pi₀ Q →
-      v.ImagePathStep e.toLLBCA →
-      Value.RealizesPath v Pi Pi_l
-
 /-- The peeled value is not itself a hidden shared loan. -/
 theorem Value.HiddenPeel.notHidden {v w : Value} {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w) :
     ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
       w ≠ .shrLoan false ℓ α u := by
   induction h with
-  | done hguard _ hw => subst hw; exact hguard
+  | done hguard _ _ hw => subst hw; exact hguard
   | loan _ _ _ ih => exact ih
+  | ghost _ _ _ ih => exact ih
+
+/-- The peeled value is not a ghost holder. -/
+theorem Value.HiddenPeel.notGhost {v w : Value} {Pi_h : PathElems}
+    (h : Value.HiddenPeel v Pi_h w) :
+    ∀ (u : Value) (ηs : List Lifetime), w ≠ .ghost u ηs := by
+  induction h with
+  | done _ hgh _ hw => subst hw; exact hgh
+  | loan _ _ _ ih => exact ih
+  | ghost _ _ _ ih => exact ih
 
 /-- Everything the peel crosses is a `loan` projection. -/
 theorem Value.HiddenPeel.mem_loan {v w : Value} {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w) :
     ∀ e ∈ Pi_h, e = PathElem.loan := by
   induction h with
-  | done _ hPi _ => subst hPi; simp
+  | done _ _ hPi _ => subst hPi; simp
   | loan _ hPi _ ih =>
+      subst hPi
+      intro e he
+      rcases List.mem_cons.mp he with he | he
+      · exact he
+      · exact ih e he
+  | ghost _ hPi _ ih =>
       subst hPi
       intro e he
       rcases List.mem_cons.mp he with he | he
@@ -253,10 +239,13 @@ theorem ToBC.hiddenShrLoan {ℓ : LoanId} {α : Option Lifetime}
 theorem Value.HiddenPeel.toBC {v w : Value} {Pi_h : PathElems} {σ : BC.Value}
     (h : Value.HiddenPeel v Pi_h w) (hto : v.toBC = σ) : w.toBC = σ := by
   induction h with
-  | done _ _ hw => subst hw; exact hto
+  | done _ _ _ hw => subst hw; exact hto
   | loan hv _ _ ih =>
       subst hv
       exact ih (ToBC.of_hiddenShrLoan hto)
+  | ghost hv _ _ ih =>
+      subst hv
+      exact ih (by simpa only [Value.toBC] using hto)
 
 theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {Pi_h : PathElems}
@@ -264,28 +253,34 @@ theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
     w.WellFormed D Δ Γ Α allowDead := by
   induction h with
-  | done _ _ hw => subst hw; exact hwf
+  | done _ _ _ hw => subst hw; exact hwf
   | loan hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed, Bool.false_eq_true, if_false] at hwf
       exact ih hwf.2
+  | ghost hv _ _ ih =>
+      subst hv
+      exact ih hwf
 
 theorem Value.HiddenPeel.allValidLifetimes {Γ : BC.LftCtx} {v w : Value}
     {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w) (hal : v.AllValidLifetimes Γ) :
     w.AllValidLifetimes Γ := by
   induction h with
-  | done _ _ hw => subst hw; exact hal
+  | done _ _ _ hw => subst hw; exact hal
   | loan hv _ _ ih =>
       subst hv
       exact ih hal.2
+  | ghost hv _ _ ih =>
+      subst hv
+      exact ih hal
 
 theorem Value.HiddenPeel.envRead {Ω : Env} {π : Path} {v w : Value}
     {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w) (hrd : EnvRead Ω π v) :
     EnvRead Ω ⟨π.pos, π.projs ++ Pi_h⟩ w := by
   induction h generalizing π with
-  | done _ hPi hw =>
+  | done _ _ hPi hw =>
       subst hPi
       subst hw
       simpa using hrd
@@ -297,13 +292,26 @@ theorem Value.HiddenPeel.envRead {Ω : Env} {π : Path} {v w : Value}
         obtain ⟨pos, projs⟩ := π
         exact hrd.append (Read.shrLoan rfl rfl (.base rfl rfl))
       simpa [List.append_assoc] using ih hstep
+  | @ghost v u w ηs _ Q hv hPi _ ih =>
+      subst hv
+      subst hPi
+      have hstep :
+          EnvRead Ω ⟨π.pos, π.projs ++ [PathElem.loan]⟩ u := by
+        obtain ⟨pos, projs⟩ := π
+        exact hrd.append (Read.ghost rfl rfl (.base rfl rfl))
+      simpa [List.append_assoc] using ih hstep
 
 theorem Value.HiddenPeel.unfoldedPath {v w : Value} {Pi_h Pi_l : PathElems}
     (h : Value.HiddenPeel v Pi_h w) (hup : w.UnfoldedPath Pi_l) :
     v.UnfoldedPath (Pi_h ++ Pi_l) := by
   induction h with
-  | done _ hPi hw => subst hPi; subst hw; simpa using hup
+  | done _ _ hPi hw => subst hPi; subst hw; simpa using hup
   | loan hv hPi _ ih =>
+      subst hv
+      subst hPi
+      exact Value.UnfoldedPath.step rfl (by simp [Value.childAt])
+        (by simp) (ih hup)
+  | ghost hv hPi _ ih =>
       subst hv
       subst hPi
       exact Value.UnfoldedPath.step rfl (by simp [Value.childAt])
@@ -314,11 +322,15 @@ theorem Value.HiddenPeel.realizesPath {v w : Value} {Pi_h Pi_l : PathElems}
     (h : Value.HiddenPeel v Pi_h w) (hreal : w.RealizesPath Pi Pi_l) :
     v.RealizesPath Pi (Pi_h ++ Pi_l) := by
   induction h with
-  | done _ hPi hw => subst hPi; subst hw; simpa using hreal
+  | done _ _ hPi hw => subst hPi; subst hw; simpa using hreal
   | loan hv hPi _ ih =>
       subst hv
       subst hPi
       exact Value.RealizesPath.hidden rfl rfl (ih hreal)
+  | ghost hv hPi _ ih =>
+      subst hv
+      subst hPi
+      exact Value.RealizesPath.ghost rfl rfl (ih hreal)
 
 theorem Value.HiddenPeel.placeEval {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v w v' : Value} {Pi_h : PathElems} {P : BC.Projs} {k : Capa}
@@ -326,7 +338,7 @@ theorem Value.HiddenPeel.placeEval {Γ : LftCtx} {Ω : Env} {π π' : Path}
     (hpe : PlaceEval Γ Ω ⟨π.pos, π.projs ++ Pi_h⟩ w P k v' π') :
     PlaceEval Γ Ω π v P k v' π' := by
   induction h generalizing π with
-  | done _ hPi hw =>
+  | done _ _ hPi hw =>
       subst hPi
       subst hw
       simpa using hpe
@@ -334,6 +346,11 @@ theorem Value.HiddenPeel.placeEval {Γ : LftCtx} {Ω : Env} {π π' : Path}
       subst hv
       subst hPi
       refine PlaceEval.enterSharedLoan (π := π) rfl hk (ih ?_)
+      simpa [List.append_assoc] using hpe
+  | ghost hv hPi _ ih =>
+      subst hv
+      subst hPi
+      refine PlaceEval.enterGhost (π := π) rfl (ih ?_)
       simpa [List.append_assoc] using hpe
 
 /-- Every element of a realising path is `loan` or the injection of a BC
@@ -344,6 +361,11 @@ theorem Value.RealizesPath.mem_cases {v : Value} {Pi : BC.PathElems}
     e = .deref ∨ e = .loan ∨ ∃ i, e = .field i := by
   induction h with
   | hidden _ hPi_l _ ih =>
+      subst hPi_l
+      rcases List.mem_cons.mp he with he | he
+      · exact Or.inr (Or.inl he)
+      · exact ih he
+  | ghost _ hPi_l _ ih =>
       subst hPi_l
       rcases List.mem_cons.mp he with he | he
       · exact Or.inr (Or.inl he)
@@ -386,14 +408,137 @@ theorem Value.RealizesPath.cycle_not_mem {v : Value} {Pi : BC.PathElems}
   · simp at he
   · simp at he
 
+/-- A path realising a BC path from the root binding never mentions `bot`. -/
+theorem Value.RealizesPath.env_bot_not_mem {Ω : Env} {i : Nat} {Pi : BC.PathElems}
+    {Pi_l : PathElems} {v : Value}
+    (hreal : ∀ root, Ω.lookup i = some root → root.RealizesPath Pi Pi_l)
+    (hr : EnvRead Ω ⟨i, Pi_l⟩ v) : PathElem.bot ∉ Pi_l := by
+  cases hr with
+  | base hl _ => exact (hreal _ hl).bot_not_mem
+
+/-- A path realising a BC path from the root binding never mentions `cycle`. -/
+theorem Value.RealizesPath.env_cycle_not_mem {Ω : Env} {i : Nat} {Pi : BC.PathElems}
+    {Pi_l : PathElems} {v : Value}
+    (hreal : ∀ root, Ω.lookup i = some root → root.RealizesPath Pi Pi_l)
+    (hr : EnvRead Ω ⟨i, Pi_l⟩ v) : PathElem.cycle ∉ Pi_l := by
+  cases hr with
+  | base hl _ => exact (hreal _ hl).cycle_not_mem
+
+/-! ### Peeling trailing ghost holders at a BC-reachable place
+
+`toBC` is transparent for `GH(v, η⃗)`, so a BC access may end *at* a ghost holder while its BC
+image is the content's. The callers that invert the BC image of the accessed value therefore
+first cross the trailing ghost holders with `PlaceProj-Enter-Ghost`; the realised path then gains
+one `loan` projection per holder crossed. -/
+
+/-- A realising path extends by one `loan` projection across a ghost holder at its end. -/
+theorem Value.RealizesPath.snoc_ghost {v u : Value} {ηs : List Lifetime}
+    {Pi : BC.PathElems} {Pi_l : PathElems}
+    (h : v.RealizesPath Pi Pi_l) (hr : Read v Pi_l (.ghost u ηs)) :
+    v.RealizesPath Pi (Pi_l ++ [PathElem.loan]) := by
+  induction h with
+  | hidden hv hp hi ih =>
+      subst hv; subst hp
+      obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst c
+      exact .hidden rfl rfl (ih hr')
+  | ghost hv hp hi ih =>
+      subst hv; subst hp
+      obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst c
+      exact .ghost rfl rfl (ih hr')
+  | nil hp hq =>
+      subst hp; subst hq
+      have he := hr.det (.base rfl rfl)
+      subst he
+      exact .ghost rfl rfl (.nil rfl rfl)
+  | step hg hp hc hq hi hs ih =>
+      subst hq
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      have he := Option.some.inj (hc.symm.trans hc')
+      subst he
+      exact .step hg hp hc rfl (ih hr') hs
+
+/-- A mutable read extends by one `loan` projection across a ghost holder at its end. -/
+theorem MutRead.snoc_ghost {v w u : Value} {ηs : List Lifetime} {P : PathElems}
+    (h : MutRead v P w) (hw : w = .ghost u ηs) :
+    MutRead v (P ++ [PathElem.loan]) u := by
+  induction h with
+  | base hp hv =>
+      subst hp
+      exact .ghost (hv.symm.trans hw) rfl (.base rfl rfl)
+  | derefBox hv hp hi ih => subst hp; exact .derefBox hv rfl (ih hw)
+  | derefMutBorrow hv hp hi ih => subst hp; exact .derefMutBorrow hv rfl (ih hw)
+  | fakeMutLoan hv hp hi ih => subst hp; exact .fakeMutLoan hv rfl (ih hw)
+  | resLoan hv hp hi ih => subst hp; exact .resLoan hv rfl (ih hw)
+  | virtualBottom hv hp hi ih => subst hp; exact .virtualBottom hv rfl (ih hw)
+  | ghost hv hp hi ih => subst hp; exact .ghost hv rfl (ih hw)
+  | fieldTuple hv hg hp hi ih => subst hp; exact .fieldTuple hv hg rfl (ih hw)
+  | fieldAdt hv hg hp hi ih => subst hp; exact .fieldAdt hv hg rfl (ih hw)
+
+/-- An unfolded path extends by one `loan` projection across a ghost holder at its end. -/
+theorem Value.UnfoldedPath.snoc_ghost {v u : Value} {ηs : List Lifetime} {P : PathElems}
+    (h : v.UnfoldedPath P) (hr : Read v P (.ghost u ηs)) :
+    v.UnfoldedPath (P ++ [PathElem.loan]) := by
+  induction h with
+  | nil hp =>
+      subst hp
+      have he := hr.det (.base rfl rfl)
+      subst he
+      exact .step rfl rfl (fun hv _ => by cases hv) (.nil rfl)
+  | step hp hc hadt hi ih =>
+      subst hp
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      have he := Option.some.inj (hc.symm.trans hc')
+      subst he
+      exact .step rfl hc hadt (ih hr')
+
+/-- **Peel the trailing ghost holders of a BC-reachable mutable place.** The peeled value has
+    the same BC image and is not a ghost holder; every path fact of the place is kept. -/
+theorem Place.peelGhost {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value}
+    {i_l : Nat} {Pi : BC.PathElems} {Pi_l : PathElems}
+    (hp : Place Γ Ω p .mut v ⟨i_l, Pi_l⟩)
+    (hu : Env.UnfoldedPath Ω ⟨i_l, Pi_l⟩) (hm : Env.MutablePath Ω ⟨i_l, Pi_l⟩ v)
+    (hreal : ∀ root, Ω.lookup i_l = some root → root.RealizesPath Pi Pi_l) :
+    ∃ w Q, Place Γ Ω p .mut w ⟨i_l, Pi_l ++ Q⟩ ∧ w.toBC = v.toBC ∧
+      (∀ u ηs, w ≠ .ghost u ηs) ∧
+      Env.UnfoldedPath Ω ⟨i_l, Pi_l ++ Q⟩ ∧ Env.MutablePath Ω ⟨i_l, Pi_l ++ Q⟩ w ∧
+      (∀ root, Ω.lookup i_l = some root → root.RealizesPath Pi (Pi_l ++ Q)) ∧
+      (∀ {Γ' : BC.LftCtx}, v.AllValidLifetimes Γ' → w.AllValidLifetimes Γ') := by
+  induction hsz : sizeOf v using Nat.strong_induction_on generalizing v Pi_l with
+  | _ n ih =>
+    by_cases hg : ∃ u ηs, v = .ghost u ηs
+    · obtain ⟨u, ηs, rfl⟩ := hg
+      have hp' : Place Γ Ω p .mut u ⟨i_l, Pi_l ++ [PathElem.loan]⟩ := by
+        cases hp with
+        | base hf hl hpe => exact .base hf hl (hpe.then_empty (.enterGhost rfl (.base rfl rfl)))
+      obtain ⟨w, Q, hpw, hto, hng, huw, hmw, hrw, hal⟩ :=
+        ih (sizeOf u) (by subst hsz; simp; omega) hp'
+          (fun root hl => (hu root hl).snoc_ghost (hm root hl).toRead)
+          (fun root hl => (hm root hl).snoc_ghost rfl)
+          (fun root hl => (hreal root hl).snoc_ghost (hm root hl).toRead) rfl
+      refine ⟨w, PathElem.loan :: Q, by simpa [List.append_assoc] using hpw,
+        by simpa only [Value.toBC] using hto, hng,
+        fun root hl => by simpa [List.append_assoc] using huw root hl,
+        fun root hl => by simpa [List.append_assoc] using hmw root hl,
+        fun root hl => by simpa [List.append_assoc] using hrw root hl,
+        fun h => hal (by simpa only [Value.AllValidLifetimes] using h)⟩
+    · exact ⟨v, [], by simpa using hp, rfl, fun u ηs h => hg ⟨u, ηs, h⟩,
+        fun root hl => by simpa using hu root hl, fun root hl => by simpa using hm root hl,
+        fun root hl => by simpa using hreal root hl, fun h => h⟩
+
 /-- Inversion of `Value.RealizesPath` at an exhausted BC path. -/
 theorem Value.RealizesPath.nil_inv {v : Value} {Pi_l : PathElems}
     (h : v.RealizesPath [] Pi_l)
     (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
-      v ≠ .shrLoan false ℓ α u) :
+      v ≠ .shrLoan false ℓ α u)
+    (hgh : ∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs) :
     Pi_l = [] := by
   cases h with
   | hidden hv _ _ => exact absurd hv (hguard _ _ _)
+  | ghost hv _ _ => exact absurd hv (hgh _ _)
   | nil _ hPi_l => exact hPi_l
   | step _ hPi _ _ _ => simp at hPi
 
@@ -402,12 +547,14 @@ theorem Value.RealizesPath.cons_inv {v : Value} {e : BC.PathElem}
     {Pi₀ : BC.PathElems} {Pi_l : PathElems}
     (h : v.RealizesPath (e :: Pi₀) Pi_l)
     (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
-      v ≠ .shrLoan false ℓ α u) :
+      v ≠ .shrLoan false ℓ α u)
+    (hgh : ∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs) :
     ∃ (c : Value) (Q : PathElems),
       v.childAt e.toLLBCA = some c ∧ Pi_l = e.toLLBCA :: Q ∧
         c.RealizesPath Pi₀ Q := by
   cases h with
   | hidden hv _ _ => exact absurd hv (hguard _ _ _)
+  | ghost hv _ _ => exact absurd hv (hgh _ _)
   | nil hPi _ => simp at hPi
   | step _ hPi hc' hPi_l hinner =>
       injection hPi with he hPi₀
@@ -417,10 +564,12 @@ theorem Value.RealizesPath.cons_inv {v : Value} {e : BC.PathElem}
 
 theorem Value.RealizesPath.imageStep {v : Value} {e : BC.PathElem}
     {Pi : BC.PathElems} {Pi_l : PathElems} (h : v.RealizesPath (e :: Pi) Pi_l)
-    (hguard : ∀ ℓ α u, v ≠ .shrLoan false ℓ α u) :
+    (hguard : ∀ ℓ α u, v ≠ .shrLoan false ℓ α u)
+    (hgh : ∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs) :
     v.ImagePathStep e.toLLBCA := by
   cases h with
   | hidden hv hp hi => exact (hguard _ _ _ hv).elim
+  | ghost hv hp hi => exact (hgh _ _ hv).elim
   | nil hp hq => cases hp
   | step hg hp hc hq hi hs =>
       injection hp
@@ -433,9 +582,10 @@ theorem Value.RealizesPath.tail {v c : Value} {e : BC.PathElem}
     (h : v.RealizesPath (e :: Pi₀) Pi_l)
     (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
       v ≠ .shrLoan false ℓ α u)
+    (hgh : ∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs)
     (hc : v.childAt e.toLLBCA = some c) :
     ∃ Q, Pi_l = e.toLLBCA :: Q ∧ c.RealizesPath Pi₀ Q := by
-  obtain ⟨c', Q, hc', hPi_l, hinner⟩ := h.cons_inv hguard
+  obtain ⟨c', Q, hc', hPi_l, hinner⟩ := h.cons_inv hguard hgh
   rw [hc'] at hc
   injection hc with hc
   subst hc
@@ -454,8 +604,14 @@ theorem Value.exists_hiddenPeel (v : Value) :
         obtain ⟨Pi_h, w, hpeel⟩ :=
           ih (sizeOf u) (by subst hn; simp; omega) u rfl
         exact ⟨_, w, Value.HiddenPeel.loan rfl rfl hpeel⟩
-      · exact ⟨[], v,
-          Value.HiddenPeel.done (fun ℓ α u hv => hcase ⟨ℓ, α, u, hv⟩) rfl rfl⟩
+      · by_cases hg : ∃ (u : Value) (ηs : List Lifetime), v = .ghost u ηs
+        · obtain ⟨u, ηs, rfl⟩ := hg
+          obtain ⟨Pi_h, w, hpeel⟩ :=
+            ih (sizeOf u) (by subst hn; simp; omega) u rfl
+          exact ⟨_, w, Value.HiddenPeel.ghost rfl rfl hpeel⟩
+        · exact ⟨[], v,
+            Value.HiddenPeel.done (fun ℓ α u hv => hcase ⟨ℓ, α, u, hv⟩)
+              (fun u ηs hv => hg ⟨u, ηs, hv⟩) rfl rfl⟩
 
 /-- The three hidden-loan alternatives of the `ToBC` inversions are all
     impossible once the leading hidden shared loans have been peeled off.
@@ -475,7 +631,7 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
       | true =>
           exact ⟨α, p, c.toBC, β, latestFuture f ts,
             by simpa only [Value.toBC] using hr.1.symm⟩
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+  | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -488,11 +644,11 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
     (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
       v ≠ .shrLoan false ℓ α u)
     (hhidden : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ ∨
-      v.ReservedImage τ)
+      v.ReservedImage τ ∨ v.GhostImage τ)
     (hread : WriteRead v (p :: Pi) out) (hs : v.ImagePathStep p)
     (hplain : match τ with | .resLoan .. => False | _ => True) :
     False := by
-  rcases hhidden with hmut | hcyc | hshr | hres
+  rcases hhidden with hmut | hcyc | hshr | hres | hgh
   · obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := hmut
     cases hread with
     | base hPi _ => simp at hPi
@@ -505,6 +661,8 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
     exact hguard ℓ α w hv
   · obtain ⟨α, p, c, β, f, rfl⟩ := reserved_image_step hres hs
     exact hplain
+  · obtain ⟨w, ηs, rfl, -⟩ := hgh
+    simp [Value.ImagePathStep] at hs
 
 private theorem imageStep_resLoan_inv {v : Value} {α β : Option BC.LftVar}
     {p c f : BC.Value}
@@ -526,7 +684,7 @@ private theorem imageStep_resLoan_inv {v : Value} {α β : Option BC.LftVar}
       | false => simp [Value.ImagePathStep] at hs
       | true => simp [Value.toBC] at hto
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | shrBorrow | deadShrBorrow | box | adt | bot | resBorrow | activatedResLoan
+  | virtualMutLoan | shrBorrow | deadShrBorrow | box | adt | bot | resBorrow | activatedResLoan | ghost
   | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
       simp [Value.ImagePathStep] at hs
 
@@ -543,6 +701,7 @@ private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
     (hstep : ∀ (o n r : Value) (Q : PathElems),
       (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
         o ≠ .shrLoan false ℓ α u) →
+      (∀ (u : Value) (ηs : List Lifetime), o ≠ .ghost u ηs) →
       o.toBC = old_r → WriteRead o Q r → Write o Q nv n →
       o.RealizesPath Pi Q → n.toBC = new_r') :
     ∀ {old_l : Value} {Pi_l : PathElems}, old_l.RealizesPath Pi Pi_l →
@@ -568,6 +727,21 @@ private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
           exact ToBC.hiddenShrLoan
             (ih hnil hstep (ToBC.of_hiddenShrLoan hto) hread.shrLoan_inv hwl')
       | _ => simp only [reduceCtorEq] at *
+  | @ghost v u ηs _ _ Q hv hPi_l _ ih =>
+      intro new_l read_l hto hread hwl
+      subst hv
+      subst hPi_l
+      cases hwl with
+      | ghost hvl hpL hout hwl' =>
+          injection hvl with hu hη
+          subst hu
+          subst hη
+          injection hpL with _ hQ
+          subst hQ
+          subst hout
+          simp only [Value.toBC] at hto ⊢
+          exact ih hnil hstep hto hread.ghost_inv hwl'
+      | _ => simp only [reduceCtorEq] at *
   | nil hPi hPi_l =>
       intro new_l read_l _ _ hwl
       subst hPi_l
@@ -576,7 +750,11 @@ private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
       | _ => simp only [reduceCtorEq] at *
   | @step v c e _ _ _ Q hguard hPi hc hPi_l hinner hs _ =>
       intro new_l read_l hto hread hwl
-      exact hstep v new_l read_l _ hguard hto hread hwl
+      have hgh : ∀ (u : Value) (ηs : List Lifetime), v ≠ .ghost u ηs := by
+        intro u ηs hv
+        subst hv
+        simp [Value.ImagePathStep] at hs
+      exact hstep v new_l read_l _ hguard hgh hto hread hwl
         (Value.RealizesPath.step hguard hPi hc hPi_l hinner hs)
 
 /-- **A BC write is mirrored by the LLBC^α write along a realising path.**
@@ -603,9 +781,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hv; subst hP; subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       obtain ⟨ℓ, α₀, α_l, v_c, vis, β₀, β_l, f_l, ts, rfl, hα, hβ, hto_c, hto_f⟩ :=
         imageStep_resLoan_inv himage hto_old
       rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα hβ
@@ -631,7 +809,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
       | base hp hv => cases hp
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
       | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | base hP hnt hPi =>
       subst hP
@@ -652,8 +830,8 @@ theorem write_toBC_along_access {Γ : LftCtx}
         | fieldCons _ _ hp _ _ => simp at hp
       refine realizesPath_peel (fun _ => hnew) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard _ _ hwl hreal
-      obtain rfl := hreal.nil_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh _ _ hwl hreal
+      obtain rfl := hreal.nil_inv hguard hgh
       cases hwl with
       | base _ hout =>
           subst hout
@@ -665,9 +843,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨v_inner, rfl, hto_inner⟩ :=
         (toBC_box_inv (.of_childAt hchild) hto_old).resolve_right
@@ -675,7 +853,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst hchild
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
       | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | derefBox hvl hpL hout hwl' =>
@@ -716,9 +894,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutLoan_inv (.of_childAt hchild) hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, -, hlatest⟩ |
@@ -727,7 +905,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
         ⟨α', v_inner, rfl, hα', hto_inner⟩ | hhidden
       · cases hread with
         | ifThenElse hv => cases hv
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
         | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -738,7 +916,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
         | ifThenElse hv => cases hv
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
         | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -749,7 +927,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
         | ifThenElse hv => cases hv
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
         | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
@@ -792,16 +970,16 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv (α := some _) (.of_childAt hchild) hto_old with
-        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, ηs, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
         | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
@@ -845,7 +1023,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
       · cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
         | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | base hp _ => simp at hp
@@ -861,7 +1039,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
       · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
            `deref`; only a `cycle` projection can, and BC has none. -/
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
         | ifThenElse hv => cases hv
         | base => simp_all
         | var => simp_all
@@ -895,9 +1073,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
         subst hPi
         refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
         clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-        intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-        have himage := hreal.imageStep hguard
-        obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+        intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+        have himage := hreal.imageStep hguard hgh
+        obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
         simp only [BC.PathElem.toLLBCA] at hchild hread hwl
         obtain ⟨α', hα', ℓ, v_inner, rfl, hto_inner⟩ :=
           (toBC_shrLoan_inv_lftVar (.of_childAt hchild) hto_old).resolve_right
@@ -907,7 +1085,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
         | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | shrLoan hvl hpL hout hwl' =>
@@ -954,9 +1132,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨vs, rfl, hlen, htos⟩ :=
         (toBC_tuple_inv (.of_childAt hchild) hto_old).resolve_right
@@ -968,7 +1146,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
       have htoComponent := htos component hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
       | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldAdt h _ _ _ _ => simp at h
@@ -1033,9 +1211,9 @@ theorem write_toBC_along_access {Γ : LftCtx}
       subst hPi
       refine realizesPath_peel (fun h => by simp at h) ?_ hreal hto_old hread hwl
       clear hreal hto_old hread hwl old_l new_l read_l Pi_l
-      intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
-      have himage := hreal.imageStep hguard
-      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
+      intro old_l new_l read_l Pi_l hguard hgh hto_old hread hwl hreal
+      have himage := hreal.imageStep hguard hgh
+      obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard hgh
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨αs?, vs, ηs, rfl, hlen, htos⟩ :=
         (toBC_cons_inv (.of_childAt hchild) hto_old).resolve_right
@@ -1047,7 +1225,7 @@ theorem write_toBC_along_access {Γ : LftCtx}
       have htoComponent := htos fieldIndex hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv
       | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
@@ -1097,117 +1275,63 @@ theorem write_toBC_along_access {Γ : LftCtx}
       | bot h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
-/-- Build a realising path one BC step at a time, given that the LLBC^α path is
-    the injection of *some* BC path. -/
-private theorem realizesPath_cons_of_toLLBCA {v c : Value} {e : PathElem}
-    {Pi : BC.PathElems} {Pi_l : PathElems}
-    (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
-      v ≠ .shrLoan false ℓ α u)
-    (hchild : v.childAt e = some c)
-    (himage : v.ImagePathStep e)
-    (hPi : BC.PathElems.toLLBCA Pi = e :: Pi_l)
-    (hinner : ∀ Pi₀ : BC.PathElems,
-      BC.PathElems.toLLBCA Pi₀ = Pi_l → c.RealizesPath Pi₀ Pi_l) :
-    v.RealizesPath Pi (e :: Pi_l) := by
-  cases Pi with
-  | nil => simp [BC.PathElems.toLLBCA] at hPi
-  | cons e' Pi₀ =>
-      simp only [BC.PathElems.toLLBCA, List.map_cons, List.cons.injEq] at hPi
-      obtain ⟨he, hrest⟩ := hPi
-      subst he
-      exact Value.RealizesPath.step hguard rfl hchild rfl (hinner Pi₀ hrest) himage
-
-/-- `bot` is not in the image of `ι`, so no BC path is injected to a path
-    starting with it. -/
-private theorem toLLBCA_ne_bot {Pi : BC.PathElems} {Pi_l : PathElems}
-    (hPi : BC.PathElems.toLLBCA Pi = PathElem.bot :: Pi_l) : False := by
-  cases Pi with
-  | nil => simp [BC.PathElems.toLLBCA] at hPi
-  | cons e' Pi₀ =>
-      simp only [BC.PathElems.toLLBCA, List.map_cons, List.cons.injEq] at hPi
-      obtain ⟨he, _⟩ := hPi
-      cases e' with
-      | deref => simp [BC.PathElem.toLLBCA] at he
-      | loan => simp [BC.PathElem.toLLBCA] at he
-      | field i => simp [BC.PathElem.toLLBCA] at he
-
 /-- **A `mut` place evaluation walks a shared-loan-free path.**
 
     `PlaceProj-Enter-SharedLoan` is the only rule that enters a shared loan and
-    it requires `k ≠ mut`, so a `mut` place evaluation never meets one — in
-    particular never a *hidden* one. Its path therefore *realises* (§2.4) every
-    BC path it is the injection of, which is what `write_toBC_along_access`
-    needs. -/
-private theorem MutRead.realizesPath {v v' : Value} {Pi_l : PathElems}
+    it requires `k ≠ mut`, so a `mut` place evaluation never meets one, and its
+    path is a `WriteRead` path; the BC path it realises is supplied separately
+    (`access_toBC_mut_supported`). -/
+private theorem MutRead.writeRead {v v' : Value} {Pi_l : PathElems}
     (h : MutRead v Pi_l v') (hu : v.UnfoldedPath Pi_l) :
-    WriteRead v Pi_l v' ∧
-      ∀ Pi : BC.PathElems, BC.PathElems.toLLBCA Pi = Pi_l → v.RealizesPath Pi Pi_l := by
+    WriteRead v Pi_l v' := by
   induction h with
   | base hp hv =>
       subst hp; subst hv
-      refine ⟨.base rfl rfl, ?_⟩
-      intro Pi hPi
-      exact .nil (by simpa [BC.PathElems.toLLBCA] using hPi) rfl
+      exact .base rfl rfl
   | derefBox hv hp hi ih =>
       subst hv; subst hp
-      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
-      refine ⟨.derefBox rfl rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
+      exact .derefBox rfl rfl (ih (hu.tail rfl))
   | derefMutBorrow hv hp hi ih =>
       subst hv; subst hp
-      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
-      refine ⟨.derefMutBorrow rfl rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
+      exact .derefMutBorrow rfl rfl (ih (hu.tail rfl))
   | fakeMutLoan hv hp hi ih =>
       subst hv; subst hp
-      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
-      refine ⟨.fakeMutLoan rfl rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
+      exact .fakeMutLoan rfl rfl (ih (hu.tail rfl))
   | resLoan hv hp hi ih =>
       subst hv; subst hp
-      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
-      refine ⟨.resLoan rfl rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
+      exact .resLoan rfl rfl (ih (hu.tail rfl))
   | virtualBottom hv hp hi ih =>
       subst hv; subst hp
-      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
-      refine ⟨.virtualBottom rfl rfl hr, ?_⟩
-      intro Pi hPi
-      exact (toLLBCA_ne_bot hPi).elim
+      exact .virtualBottom rfl rfl (ih (hu.tail rfl))
+  | ghost hv hp hi ih =>
+      subst hv; subst hp
+      exact .ghost rfl rfl (ih (hu.tail rfl))
   | @fieldTuple source child out vs i P Q hv hg hp hi ih =>
       subst hv; subst hp
       have hc : (Value.tuple vs).childAt (.field i) = some child := by
         simpa only [Value.childAt] using hg
-      obtain ⟨hr, hreal⟩ := ih (hu.tail hc)
-      refine ⟨.fieldTuple rfl hg rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) hc trivial hPi hreal
+      exact .fieldTuple rfl hg rfl (ih (hu.tail hc))
   | @fieldAdt source child out T n cons αs ts vs ηs i P Q hv hg hp hi ih =>
       subst hv; subst hp
       have hcons := hu.adt_cons
       subst hcons
       have hc : (Value.adt T n true αs ts vs ηs).childAt (.field i) = some child := by
         simpa only [Value.childAt] using hg
-      obtain ⟨hr, hreal⟩ := ih (hu.tail hc)
-      refine ⟨.fieldAdt rfl hg rfl hr, ?_⟩
-      intro Pi hPi
-      exact realizesPath_cons_of_toLLBCA (by simp) hc trivial hPi hreal
+      exact .fieldAdt rfl hg rfl (ih (hu.tail hc))
 
 theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value}
     {τ nt : BC.Value}
-    (hpl : Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    {Pi_l : PathElems}
+    (hpl : Place Γ Ω p .mut v ⟨i_l, Pi_l⟩)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
-    (hwl : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ nv Ω_l')
+    (hwl : EnvWrite Ω ⟨i_l, Pi_l⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (hto_new : nv.toBC = nt)
     (hclosed : Env.ClosedCycles Ω)
-    (hmut : Env.MutablePath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v)
-    (hu : Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩) :
+    (hmut : Env.MutablePath Ω ⟨i_l, Pi_l⟩ v)
+    (hu : Env.UnfoldedPath Ω ⟨i_l, Pi_l⟩)
+    (hreal : ∀ root, Ω.lookup i_l = some root → root.RealizesPath Pi Pi_l) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r0 σ Pi0 hfind_r hlook_r hacc_inner hpath =>
@@ -1228,7 +1352,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
           have hsource : source = w :=
             Option.some.inj (hlook_l.symm.trans hlook)
           subst source
-          obtain ⟨hread_l, hreal_l⟩ := (hmut w hlook).realizesPath (hu w hlook)
+          have hread_l := (hmut w hlook).writeRead (hu w hlook)
           cases hwl with
           | @base old_l out_l hlook_wl hwrite_l hΩl =>
               have hold_l : w = old_l :=
@@ -1245,7 +1369,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   have hto_out :=
                     write_toBC_along_access hacc_inner (Or.inl rfl)
                       hto_old hto_new hread_l hwrite_l hwrite_r
-                      (hreal_l Pi rfl)
+                      (hreal w hlook)
                   obtain ⟨b_l, hget_l, hbval⟩ :=
                     Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ :=

@@ -5,7 +5,7 @@
   LLBC^α lifetime context and the hidden lists of the ADT values of an
   environment, `hidden_wf(Γ, Ω)`, the validity of the hidden constraints,
   `hidden_constraints_valid(Γ, Ω)`, the coverage of the sets of the cyclic pairs,
-  `cyclic_sets_covered(Γ, Ω)`, and the replacement of hidden lists, `Ω ≈_hidden Ω'`.
+  `cyclic_sets_covered(Γ, Ω)`, and the replacement of hidden lists, `Ω ≈^Y_hidden Ω'`.
 -/
 module
 
@@ -19,46 +19,131 @@ namespace BorrowCheck.LLBCA
 
 /-! ### Replacing hidden lists -/
 
-/-- `v` with the hidden list of every ADT value replaced by `[]`. -/
-def Value.clearHidden : Value → Value
-  | .lit q l => .lit q l
-  | .var a v => .var a v.clearHidden
-  | .tuple vs => .tuple (vs.map Value.clearHidden)
-  | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
-  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p v.clearHidden
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
-  | .cyclicMutLoan vis ℓ Α_c α τ_f τs => .cyclicMutLoan vis ℓ Α_c α τ_f τs
-  | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v.clearHidden
-  | .virtualMutLoan α₀ α v τ_f τs => .virtualMutLoan α₀ α v.clearHidden τ_f τs
-  | .fakeMutLoan α v => .fakeMutLoan α v.clearHidden
-  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α v.clearHidden
-  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α τ
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
-  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f => .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f
-  | .activatedResBorrow α τ_p β τ_f v_b => .activatedResBorrow α τ_p β τ_f v_b.clearHidden
-  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs
-  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
-      .resLoan res ℓ α₀ α τ_p v_c.clearHidden vis β₀ β τ_f τs
-  | .activatedResLoan α τ_p τ_c β τ_f v_l => .activatedResLoan α τ_p τ_c β τ_f v_l.clearHidden
-  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
-      .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.clearHidden
-  | .box v => .box v.clearHidden
-  | .adt T n cons αs? τs vs _ => .adt T n cons αs? τs (vs.map Value.clearHidden) []
-  | .bot none τ => .bot none τ
-  | .bot (some v) τ => .bot (some v.clearHidden) τ
-  | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
-  | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.clearHidden τ_i_0 τ
+/-- `v ≈^Y_hidden v'` on values (the value-level part of `Env.Rehide`): `v'` is `v` where
+    the hidden lists of some ADT values have been replaced, and where some values at *typed
+    hidden positions* have been wrapped in ghost holders `GH(w, η⃗)` with `{η⃗} ⊆ Y`
+    (`doc/Proofs/llbca.typ`, § Reorganizations). The flag `typed` records whether `v` sits at
+    a typed hidden position, which BC places cannot reach: the content of a CMB, the fields of
+    a folded ADT value, the content of a VML, an RL or a CRL, the content `v_b` of an ARB and
+    the part `v_l` of an ARL. The reference states the relation in prose; it is mechanized
+    with one congruence constructor per value form holding a value (`refl` covers the
+    others). -/
+inductive Value.Rehide (Y : Finset Lifetime) : Bool → Value → Value → Prop where
+  | refl : ∀ {typed : Bool} {v v' : Value}, v' = v → Rehide Y typed v v'
+  /-- Wrapping a value at a typed hidden position. -/
+  | wrap : ∀ {typed : Bool} {v v' w : Value} {ηs : List Lifetime},
+      typed = true →
+      v' = .ghost w ηs →
+      ηs.toFinset ⊆ Y →
+      Rehide Y false v w →
+      Rehide Y typed v v'
+  | var : ∀ {typed : Bool} {v v' : Value} {a : String} {v₀ v'₀ : Value},
+      v = .var a v₀ →
+      v' = .var a v'₀ →
+      Rehide Y false v₀ v'₀ →
+      Rehide Y typed v v'
+  | tuple : ∀ {typed : Bool} {v v' : Value} {vs vs' : List Value},
+      v = .tuple vs →
+      v' = .tuple vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ i (hi : i < vs.length), Rehide Y false vs[i] vs'[i]) →
+      Rehide Y typed v v'
+  | mutBorrow : ∀ {typed : Bool} {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c v'_c : Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
+      v' = .mutBorrow ℓ α₀ α τ_p_0 τ_p v'_c →
+      Rehide Y false v_c v'_c →
+      Rehide Y typed v v'
+  | cyclicMutBorrow : ∀ {typed : Bool} {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c v'_c : Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      v' = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v'_c →
+      Rehide Y true v_c v'_c →
+      Rehide Y typed v v'
+  | virtualMutLoan : ∀ {typed : Bool} {v v' : Value} {α₀ α : Lifetime} {v_l v'_l : Value}
+      {τ_f : BC.Value} {τ_s : List BC.Value},
+      v = .virtualMutLoan α₀ α v_l τ_f τ_s →
+      v' = .virtualMutLoan α₀ α v'_l τ_f τ_s →
+      Rehide Y true v_l v'_l →
+      Rehide Y typed v v'
+  | fakeMutLoan : ∀ {typed : Bool} {v v' : Value} {α : Option Lifetime} {v_l v'_l : Value},
+      v = .fakeMutLoan α v_l →
+      v' = .fakeMutLoan α v'_l →
+      Rehide Y false v_l v'_l →
+      Rehide Y typed v v'
+  | shrLoan : ∀ {typed : Bool} {v v' : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {v_l v'_l : Value},
+      v = .shrLoan vis ℓ α v_l →
+      v' = .shrLoan vis ℓ α v'_l →
+      Rehide Y false v_l v'_l →
+      Rehide Y typed v v'
+  | activatedResBorrow : ∀ {typed : Bool} {v v' : Value} {α β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {v_b v'_b : Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      v' = .activatedResBorrow α τ_p β τ_f v'_b →
+      Rehide Y true v_b v'_b →
+      Rehide Y typed v v'
+  | resLoan : ∀ {typed : Bool} {v v' : Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+      {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v_c v'_c : Value} {τ_s : List BC.Value},
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s →
+      v' = .resLoan res ℓ α₀ α τ_p v'_c vis β₀ β τ_f τ_s →
+      Rehide Y true v_c v'_c →
+      Rehide Y typed v v'
+  | activatedResLoan : ∀ {typed : Bool} {v v' : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : BC.Value} {v_l v'_l : Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
+      v' = .activatedResLoan α τ_p τ_c β τ_f v'_l ηs →
+      Rehide Y true v_l v'_l →
+      Rehide Y typed v v'
+  | cyclicResLoan : ∀ {typed : Bool} {v v' : Value} {vis : Bool} {ℓ : LoanId}
+      {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value}
+      {v_c v'_c : Value},
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c →
+      v' = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v'_c →
+      Rehide Y true v_c v'_c →
+      Rehide Y typed v v'
+  | box : ∀ {typed : Bool} {v v' v₀ v'₀ : Value},
+      v = .box v₀ →
+      v' = .box v'₀ →
+      Rehide Y false v₀ v'₀ →
+      Rehide Y typed v v'
+  /-- The hidden list of an ADT value may be replaced; the fields of a folded ADT value are
+      typed hidden positions. -/
+  | adt : ∀ {typed : Bool} {v v' : Value} {T : String} {n : Nat} {cons : Bool}
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value}
+      {ηs ηs' : List Lifetime},
+      v = .adt T n cons αs τs vs ηs →
+      v' = .adt T n cons αs τs vs' ηs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length), Rehide Y (!cons) vs[k] vs'[k]) →
+      Rehide Y typed v v'
+  | botSome : ∀ {typed : Bool} {v v' v₀ v'₀ : Value} {τ : BC.Value},
+      v = .bot (some v₀) τ →
+      v' = .bot (some v'₀) τ →
+      Rehide Y false v₀ v'₀ →
+      Rehide Y typed v v'
+  | ifThenElse : ∀ {typed : Bool} {v v' : Value} {s : SymbolId} {b : Bool} {v₀ v'₀ : Value}
+      {τ_i_0 τ : BC.Value},
+      v = .ifThenElse s b v₀ τ_i_0 τ →
+      v' = .ifThenElse s b v'₀ τ_i_0 τ →
+      Rehide Y false v₀ v'₀ →
+      Rehide Y typed v v'
+  | ghost : ∀ {typed : Bool} {v v' v₀ v'₀ : Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      v' = .ghost v'₀ ηs →
+      Rehide Y false v₀ v'₀ →
+      Rehide Y typed v v'
 
-/-- `Ω ≈_hidden Ω'`: `Ω'` is `Ω` where the hidden lists of some ADT values have been
-    replaced, that is, the two environments coincide once every hidden list is
-    cleared. -/
-@[typst "jrehide" [true, true] false]
-def Env.Rehide (Ω Ω' : Env) : Prop :=
+/-- `Ω ≈^Y_hidden Ω'`: `Ω'` is `Ω` where the hidden lists of some ADT values have been
+    replaced, and where some values at typed hidden positions have been wrapped in ghost
+    holders `GH(v, η⃗)` with `{η⃗} ⊆ Y` (`Value.Rehide`, binding by binding; the frames are
+    kept). -/
+@[typst "jrehide" [true, true, true] false]
+def Env.Rehide (Y : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun e e' =>
       (e = .frame ∧ e' = .frame) ∨
-      ∃ b v v', e = .binding b v ∧ e' = .binding b v' ∧ v.clearHidden = v'.clearHidden)
+      ∃ b v v', e = .binding b v ∧ e' = .binding b v' ∧ Value.Rehide Y false v v')
     Ω.elems Ω'.elems
 
 /-! ### Well-formed hidden lifetimes -/
@@ -68,8 +153,9 @@ def Env.Rehide (Ω Ω' : Env) : Prop :=
     - every ADT value of `Ω` has a declared type, and its hidden list either
       instantiates the existential lifetimes of its constructor, or is empty and the
       value is an unfolded constructor application (`cons`);
-    - the lifetimes of the hidden lists are pairwise distinct (within a list and
-      between lists), and `hidden(Ω) ⊆ Γ.hidden`;
+    - the lifetimes of the hidden lists of the ADT values are pairwise distinct (within a
+      list and between lists), and `hidden_adt(Ω) ⊆ Γ.hidden` (the retained lists of DMB and
+      ARL values are not constrained);
     - for every named binding `x ↦ w` of `Ω`, in every frame,
       `lifetimes_nl(toBC(w)) ∩ Γ.hidden = ∅`.
 
@@ -85,7 +171,7 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
       EnvRead Ω π (.adt T n cons αs? τs vs ηs) →
       EnvRead Ω π' (.adt T' n' cons' αs'? τs' vs' ηs') →
       π ≠ π' → Disjoint ηs.toFinset ηs'.toFinset) ∧
-    Ω.hiddenOf ⊆ Γ.hidden) ∧
+    Ω.hiddenAdt ⊆ Γ.hidden) ∧
   (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
 
 /-- `hidden_constraints_valid(Γ, Ω)`: every hidden constraint `λ ≤ η` of `Γ` is
@@ -112,7 +198,7 @@ def HiddenConstraintsValid (Γ : LftCtx) (Ω : Env) : Prop :=
 /-- `cyclic_sets_covered(Γ, Ω)`: the sets `Α_c` of the cyclic pairs are covered by
     lifetimes BC sees (`doc/Proofs/llbca.typ`, § Lifetime contexts): every cyclic pair has
     an anchor set `Α_l` such that every `γ^? ∈ Α_c` is dead, belongs to `Α_l`, or is below
-    some `x ∈ Α_l` with `x ∈ toBC(Γ).live`. An anchor set of a cyclic mutable pair
+    some `δ ∈ Α_l` with `δ ∈ toBC(Γ).live`. An anchor set of a cyclic mutable pair
     is the set of a walk of the outer shared loans (`OuterSharedLoans`) from `∅` ending at
     the cyclic loan's place; for a cyclic reserved pair it is `filter_{Γ,β₀}` of such a set
     ending at the cyclic borrow's place. -/
@@ -127,7 +213,7 @@ def CyclicSetsCovered (Γ : LftCtx) (Ω : Env) : Prop :=
       EnvRead Ω π_src v_src ∧
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l ∧
       ∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ Α_l ∨
-        ∃ x, some x ∈ Α_l ∧ BC.LftLe Γ γ (some x) ∧ x ∈ Γ.toBC.live) ∧
+        ∃ δ, some δ ∈ Α_l ∧ BC.LftLe Γ γ (some δ) ∧ δ ∈ Γ.toBC.live) ∧
   (∀ (π_l : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value) (v_c : Value) (π_b : Path)
       (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value) (τs' : List BC.Value),
@@ -137,8 +223,8 @@ def CyclicSetsCovered (Γ : LftCtx) (Ω : Env) : Prop :=
       EnvRead Ω π_src v_src ∧
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b ∧
       ∀ γ ∈ Α_c, BC.LftDead Γ γ ∨ γ ∈ BC.LftSet.filterLe Γ (some β₀) Α_b ∨
-        ∃ x, some x ∈ BC.LftSet.filterLe Γ (some β₀) Α_b ∧ BC.LftLe Γ γ (some x) ∧
-          x ∈ Γ.toBC.live)
+        ∃ δ, some δ ∈ BC.LftSet.filterLe Γ (some β₀) Α_b ∧ BC.LftLe Γ γ (some δ) ∧
+          δ ∈ Γ.toBC.live)
 
 end BorrowCheck.LLBCA
 

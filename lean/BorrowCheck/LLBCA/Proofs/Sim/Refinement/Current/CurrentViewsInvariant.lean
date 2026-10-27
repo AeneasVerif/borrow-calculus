@@ -233,6 +233,12 @@ theorem OuterSharedLoans.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ : 
       have hw' := hw.invert
       rw [hw']
       exact .enterActivatedResLoan rfl (ih (CurrentViews.refl _))
+  | enterGhost hv _ ih =>
+      intro w hw
+      subst hv
+      have hw' := hw.invert
+      rw [hw']
+      exact .enterGhost rfl (ih (CurrentViews.refl _))
   | @fieldTuple _ _ _ _ _ _ _ i _ _ hv hget hP _ ih =>
       intro w hw
       subst hv
@@ -285,7 +291,7 @@ theorem CyclicSetsCovered.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Γ :
     | cyclicResBorrow => rw [he] at hv; exact hv
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan | fakeMutLoan
     | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | resLoan
-    | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => exact hc.elim
+    | activatedResLoan | box | adt | bot | fnPtr | ifThenElse | ghost => exact hc.elim
   constructor
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
     obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=

@@ -119,6 +119,9 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan he hp hr ih | activatedResBorrow he hp hr ih =>
       subst he
       exact ih h.2.1
+  | ghost he hp hr ih =>
+      subst he
+      exact ih h
   | fieldTuple he hg hp hr ih =>
       subst he
       exact ih (Values.WeakWellFormed.get h hg)
@@ -337,6 +340,8 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           exact ⟨hpc.symm.trans hpf, hcurrent, hf.toL⟩
   | activatedResLoan α τ_p τ_c β τ_f v_l =>
       simpa only [Value.toBC] using h.1.toL
+  | ghost v_l =>
+      simpa only [Value.toBC] using Value.WeakWellFormed.toBC (v := v_l) h
   | activatedResBorrow α τ_p β τ_f v_b =>
       simpa only [Value.toBC] using h.1.toL
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
@@ -587,6 +592,8 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
           exact ⟨trivial, hcurrent, lftClosed_coe β, hf.closed⟩
   | activatedResLoan α τ_p τ_c β τ_f v_l =>
       simpa only [Value.toBC] using h.1.closed
+  | ghost v_l =>
+      simpa only [Value.toBC] using Value.WeakWellFormed.toBC_closed (v := v_l) h
   | activatedResBorrow α τ_p β τ_f v_b =>
       simpa only [Value.toBC] using h.1.closed
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
@@ -818,6 +825,9 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simp only [Value.sharedCore, Value.toBC]
       exact (Value.WeakWellFormed.sharedCore_compat hv).trans
         (hc.trans ((BC.Compat.mutLoan rfl (.refl rfl)).trans (hcf.symm.trans htarget.symm)))
+  | ghost v_l =>
+      simp only [Value.sharedCore, Value.toBC]
+      exact Value.WeakWellFormed.sharedCore_compat (v := v_l) h
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
       obtain ⟨-, hf, hs⟩ := h
       have hcore : BC.Compat D (.mutLoan (some β₀) τ_f) (latestFuture τ_f ts) :=
@@ -1011,6 +1021,8 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
   | activatedResLoan α τ_p τ_c β τ_f v =>
       simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
+  | ghost v =>
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed (v := v) h
   | adt T tag cons αs ts vs ηs =>
       obtain ⟨-, hvs, hargs⟩ := h
       simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]

@@ -443,6 +443,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- into `instance.emptyCollection`.
     if fn == ``EmptyCollection.emptyCollection then
       return "emptyset"
+    -- The set of all lifetimes (the unrestricted budget of a pinned-view chain).
+    if fn == ``Set.univ then
+      return "#kw(\"Lifetime\")"
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
       return s!"{← ppArg args[args.size - 1]!} in {← ppArg args[args.size - 2]!}"
@@ -518,6 +521,18 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- `{γ⃗}`: the set of the elements of a list.
     if fn == `List.toFinset then
       return "{" ++ (← ppTypst args[args.size - 1]!) ++ "}"
+    -- Sets, finite multisets and lists used as (possibly infinite) multisets of lifetimes,
+    -- and finite sets used as multisets, are implicit in the reference.
+    if fn == `BorrowCheck.LLBCA.LftMultiset.ofSet || fn == `BorrowCheck.LLBCA.LftMultiset.ofMultiset ||
+        fn == `Multiset.ofList || fn == `Finset.val then
+      return ← ppTypst args[args.size - 1]!
+    -- A multiset used as a list (`hidden(v)` as a retained list) is implicit in the reference.
+    if fn == `Multiset.toList then
+      return ← ppTypst args[args.size - 1]!
+    -- A finite set used as a list (`hidden(v)` as a retained list) is implicit in the
+    -- reference.
+    if fn == `Finset.toList then
+      return ← ppTypst args[args.size - 1]!
     -- The coercion of a finite set into a set is implicit in the reference.
     if fn == `SetLike.coe then
       return ← ppTypst args[args.size - 1]!

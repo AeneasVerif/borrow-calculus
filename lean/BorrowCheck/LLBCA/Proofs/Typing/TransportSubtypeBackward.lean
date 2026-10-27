@@ -34,7 +34,7 @@ theorem transportSubtypeSequenceBackwardHidden {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γ Α true ∧
@@ -42,7 +42,7 @@ theorem transportSubtypeSequenceBackwardHidden {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
-      v'.hiddenOf ⊆ v.hiddenOf :=
+      v'.hiddenAdt ⊆ v.hiddenAdt :=
   (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) (hfree τ List.mem_cons_self)
     (hfree τ List.mem_cons_self)).2 hΛ₀ hallτs hseq
@@ -59,7 +59,7 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γ Α true ∧
@@ -88,7 +88,7 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOrHidden σ)
     (hseq : subtypeSequence D Δ (.ext Γk) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γk) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γk Α true ∧
@@ -131,7 +131,7 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.frozenOrHidden σ)
     (hseq : subtypeSequence D Δ (.ext Γk) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γk) Α Λ₀ v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
       v'.WellFormed D Δ Γk Α true ∧
@@ -166,7 +166,7 @@ theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ (.ext Γ) Α τ τs)
-    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenOf) :
+    (hfree : ∀ σ ∈ τ :: τs, Disjoint σ.lifetimes v.hiddenAdt) :
     ∃ v', subtypedValSequence D Δ (.ext Γ) Α Λ₀ v τs v' ∧
       v'.toBC = latestFuture τ τs ∧
       v'.WellFormed D Δ Γ Α true ∧

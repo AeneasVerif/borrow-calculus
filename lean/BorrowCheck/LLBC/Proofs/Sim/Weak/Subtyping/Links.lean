@@ -184,7 +184,7 @@ private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx
         | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
         | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
         | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-        | box | adt | bot | ifThenElse | fnPtr => rfl
+        | box | adt | bot | ifThenElse | fnPtr | ghost => rfl
 
 theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')

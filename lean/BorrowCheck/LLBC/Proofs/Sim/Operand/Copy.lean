@@ -116,6 +116,12 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact ih hD hw.2.1 he
+  | ghost hv hv' h ih =>
+      intro hD w hw he
+      subst hv hv'
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w', hc, ht⟩ := ih hD hw he
+      exact ⟨w', hc, .ghost rfl ht⟩
   | botSkip hv h ih =>
       intro hD w hw he
       subst hv

@@ -56,7 +56,7 @@ private theorem Read.fnPtr_eq {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
   | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
-  | ifThenElse he0 => cases he0
+  | ifThenElse he0 | ghost he0 => cases he0
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -111,8 +111,8 @@ private theorem BC.Value.substSymbols_eq_fnPtr {ν : SymbolId → SymbolId} {X :
   | box | adt | cons | bot | symbolic | ifThenElse =>
       simp [BC.Value.substSymbols] at h
 
-/-- The LLBCα values whose BC view is a function-pointer type: function pointers
-    and hidden loans. -/
+/-- The LLBCα values whose BC view is a function-pointer type: function pointers,
+    hidden loans and ghost holders. -/
 private theorem Value.toBC_eq_fnPtr :
     ∀ {v : Value} {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value}
       {τ : BC.Value}, v.toBC = .fnPtr n C τs τ →
@@ -121,7 +121,8 @@ private theorem Value.toBC_eq_fnPtr :
       (∃ ℓ Α_c α τ_f ts, v = .cyclicMutLoan false ℓ Α_c α τ_f ts) ∨
       (∃ ℓ α w, v = .shrLoan false ℓ α w) ∨
       (∃ ℓ α₀ α τ_p w β₀ β τ_f ts, v = .resLoan false ℓ α₀ α τ_p w false β₀ β τ_f ts) ∨
-      (∃ ℓ Α_c β₀ β τ_f ts w, v = .cyclicResLoan false ℓ Α_c β₀ β τ_f ts w)
+      (∃ ℓ Α_c β₀ β τ_f ts w, v = .cyclicResLoan false ℓ Α_c β₀ β τ_f ts w) ∨
+      (∃ w ηs, v = .ghost w ηs)
   | .fnPtr .., _, _, _, _, _ => Or.inl ⟨_, _, _, _, rfl⟩
   | .mutLoan false .., _, _, _, _, _ => Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩)
   | .cyclicMutLoan false .., _, _, _, _, _ => Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩))
@@ -129,7 +130,8 @@ private theorem Value.toBC_eq_fnPtr :
   | .resLoan false _ _ _ _ _ false .., _, _, _, _, _ =>
       Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, _, _, rfl⟩))))
   | .cyclicResLoan false .., _, _, _, _, _ =>
-      Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, _, rfl⟩))))
+      Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, rfl⟩)))))
+  | .ghost .., _, _, _, _, _ => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))))
   | .lit none _, _, _, _, _, h | .lit (some (_, false)) _, _, _, _, _, h | .lit (some (_, true)) _, _, _, _, _, h
   | .var .., _, _, _, _, h | .tuple _, _, _, _, _, h | .mutLoan true .., _, _, _, _, h | .mutBorrow .., _, _, _, _, h
   | .deadMutBorrow .., _, _, _, _, h | .cyclicMutLoan true .., _, _, _, _, h
@@ -164,62 +166,130 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | symbolicElim _ hv' => subst hv'; simp
   | ifThenElse _ ht => subst ht; simp
   | fnPtr _ hv' => subst hv'; simp
+  | ghost _ hv' _ _ => subst hv'; simp
 
-/-- The value of the function-pointer operand is a function pointer: copies
-    produce no loan, and a moved value is not a hidden loan (a hidden ML or CRL
-    has a dead concrete current lifetime, a hidden SL is not well formed at the
-    root, RLs are not moveable, and a cyclic mutable loan lies inside its borrow,
-    out of reach of a mutable place, `Place.mutable_no_cycle`). -/
+/-- A copy whose BC image is a function-pointer type is, under its ghost holders, a function
+    pointer (copies produce no loan). -/
+private theorem Copy.unghost_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {y v : Value}
+    (hc : Copy D Δ Γ y v) :
+    ∀ {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value},
+      v.toBC = .fnPtr n C τs τ → ∃ f τs_v τ_fn τ_fn_0, v.unghost = .fnPtr f τs_v τ_fn τ_fn_0 := by
+  induction hc with
+  | fnPtr _ hv' =>
+      intro n C τs τ h
+      subst hv'
+      exact ⟨_, _, _, _, rfl⟩
+  | ghost _ hv' _ ih =>
+      intro n C τs τ h
+      subst hv'
+      obtain ⟨f, τs_v, τ_fn, τ_fn_0, hu⟩ := ih (by simpa only [Value.toBC] using h)
+      exact ⟨f, τs_v, τ_fn, τ_fn_0, by
+        rw [Value.unghost_ghost_of_scalar (by rw [hu]; exact trivial), hu]⟩
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
+  | ifThenElseSkip _ _ ih => exact ih
+  | var _ hv' | lit _ hv' | literalValue _ hv' | shrBorrow _ hv' | tuple _ hv'
+  | symbolicElim _ hv' | ifThenElse _ hv' =>
+      intro n C τs τ h
+      subst hv'
+      rcases Value.toBC_eq_fnPtr h with ⟨_, _, _, _, ⟨⟩⟩ | ⟨_, _, _, _, _, ⟨⟩⟩ |
+        ⟨_, _, _, _, _, ⟨⟩⟩ | ⟨_, _, _, ⟨⟩⟩ | ⟨_, _, _, _, _, _, _, _, _, ⟨⟩⟩ |
+        ⟨_, _, _, _, _, _, _, ⟨⟩⟩ | ⟨_, _, ⟨⟩⟩
+
+/-- A moveable value read at a `cycle`-free path whose BC image is a function-pointer type is,
+    under its ghost holders, a function pointer: a hidden ML or CRL has a dead concrete current
+    lifetime, a hidden SL is not well formed at the root, RLs are not moveable, and a cyclic
+    mutable loan lies inside its borrow. -/
+private theorem read_fnPtr_unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hclosed : Ω.ClosedCycles) :
+    ∀ (x : Value) (π : Path), EnvRead Ω π x → PathElem.cycle ∉ π.projs →
+      x.WellFormed D Δ Γ ∅ → x.AllValidLifetimes Γ → Moveable D Δ Ω x →
+      ∀ {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value},
+        x.toBC = .fnPtr n C τs τ → ∃ f τs_v τ_fn τ_fn_0, x.unghost = .fnPtr f τs_v τ_fn τ_fn_0
+  | x, π, hr, hnc, hwf, hvalid, hmov, n, C, τs, τ, hX => by
+      rcases Value.toBC_eq_fnPtr hX with ⟨f, τs_v, τ_fn, τ_fn_0, rfl⟩ | ⟨_, _, _, _, _, he⟩ |
+        ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, _, _, _, _, _, _, he⟩ |
+        ⟨_, _, _, _, _, _, _, he⟩ | ⟨w, ηs, he⟩
+      · exact ⟨f, τs_v, τ_fn, τ_fn_0, rfl⟩
+      · subst he
+        exact absurd hvalid.2.1 (hwf.2.1 rfl).not_live
+      · subst he
+        exact (hclosed.cyclicMutLoan_absurd hnc hr).elim
+      · subst he
+        rcases hwf.1 rfl with ⟨hd, -⟩ | ⟨_, hmem, -⟩
+        · exact absurd hd (by simp)
+        · simp at hmem
+      · subst he
+        cases hmov with
+        | lit hv | var hv | tuple hv | adt hv | mutBorrow hv | deadMutBorrow hv
+        | cyclicMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
+        | activatedResBorrow hv | cyclicResBorrow hv | activatedResLoan hv | box hv | bot hv
+        | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv
+        | ghost hv => cases hv
+      · subst he
+        exact absurd hvalid.2.1 (hwf.2.1 rfl).not_live
+      · subst he
+        have hmov' : Moveable D Δ Ω w := by
+          cases hmov with
+          | ghost hv hm =>
+              cases hv
+              exact hm
+          | lit hv | var hv | tuple hv | adt hv | mutBorrow hv | deadMutBorrow hv
+          | cyclicMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
+          | activatedResBorrow hv | cyclicResBorrow hv | activatedResLoan hv | box hv | bot hv
+          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv => cases hv
+        obtain ⟨π_pos, Q⟩ := π
+        obtain ⟨f, τs_v, τ_fn, τ_fn_0, hu⟩ :=
+          read_fnPtr_unghost hclosed w ⟨π_pos, Q ++ [PathElem.loan]⟩
+            (hr.append (.ghost rfl rfl (.base rfl rfl))) (by simpa using hnc)
+            (by simpa only [Value.WellFormed] using hwf)
+            (by simpa only [Value.AllValidLifetimes] using hvalid) hmov'
+            (by simpa only [Value.toBC] using hX)
+        exact ⟨f, τs_v, τ_fn, τ_fn_0, by
+          rw [Value.unghost_ghost_of_scalar (by rw [hu]; exact trivial), hu]⟩
+termination_by x => sizeOf x
+decreasing_by
+  all_goals
+    subst_vars
+    simp only [Value.ghost.sizeOf_spec]
+    omega
+
+/-- The value of the function-pointer operand is, under its ghost holders, a function pointer
+    (`EvalOp.unghost` then evaluates the operand to that function pointer). -/
 theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ν : SymbolId → SymbolId} {Ω Ω₁ : Env} {op : BC.Operand} {v : Value}
     {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ_out : BC.Value}
     (heop : EvalOp D Δ Γ Ω op v Ω₁) (hclosed : Ω.ClosedCycles)
     (hwf : v.WellFormed D Δ Γ ∅) (hvalid : v.AllValidLifetimes Γ)
     (hto : v.toBCWithSymbols ν = .fnPtr n C τs τ_out) :
-    ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 ∧ τ_fn.substSymbols ν = .fnPtr n C τs τ_out := by
+    ∃ f τs_v τ_fn τ_fn_0, v.unghost = .fnPtr f τs_v τ_fn τ_fn_0 ∧
+      τ_fn.substSymbols ν = .fnPtr n C τs τ_out := by
   obtain ⟨n', C', τs', τ', hX⟩ := BC.Value.substSymbols_eq_fnPtr hto
-  have hcopy : ∀ {v₀ : Value}, Copy D Δ Γ v₀ v → ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 := by
-    intro v₀ hc
-    obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := Copy.not_loan hc
-    rcases Value.toBC_eq_fnPtr hX with hfn | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ |
-      ⟨_, _, _, he⟩ | ⟨_, _, _, _, _, _, _, _, _, he⟩ | ⟨_, _, _, _, _, _, _, he⟩
-    · exact hfn
-    · exact (h₁ _ _ _ _ _ _ he).elim
-    · exact (h₂ _ _ _ _ _ _ he).elim
-    · exact (h₃ _ _ _ _ he).elim
-    · exact (h₄ _ _ _ _ _ _ _ _ _ _ _ he).elim
-    · exact (h₅ _ _ _ _ _ _ _ _ he).elim
-  have hfn : ∃ f τs_v τ_fn τ_fn_0, v = .fnPtr f τs_v τ_fn τ_fn_0 := by
-    rcases Value.toBC_eq_fnPtr hX with hfn | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩ |
-      ⟨_, _, _, he⟩ | ⟨_, _, _, _, _, _, _, _, _, he⟩ | ⟨_, _, _, _, _, _, _, he⟩
-    · exact hfn
-    · subst he
-      exact absurd hvalid.2.1 (hwf.2.1 rfl).not_live
-    · subst he
-      cases heop with
-      | move _ hplace _ _ _ =>
-          exact absurd (hclosed.cml_has_cycle hplace.read_at_output)
-            (hplace.mutable_no_cycle hclosed)
-      | copy _ _ hc _ => exact hcopy hc
-      | lit _ hv _ | literalValue _ hv _ | tuple _ hv | cons _ hv => cases hv
-    · subst he
-      rcases hwf.1 rfl with ⟨hd, -⟩ | ⟨_, hmem, -⟩
-      · exact absurd hd (by simp)
-      · simp at hmem
-    · subst he
-      cases heop with
-      | move _ _ hmov _ _ =>
-          cases hmov with
-          | lit hv | var hv | tuple hv | adt hv | mutBorrow hv | deadMutBorrow hv
-          | cyclicMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
-          | activatedResBorrow hv | cyclicResBorrow hv | activatedResLoan hv | box hv | bot hv
-          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv => cases hv
-      | copy _ _ hc _ => exact hcopy hc
-      | lit _ hv _ | literalValue _ hv _ | tuple _ hv | cons _ hv => cases hv
-    · subst he
-      exact absurd hvalid.2.1 (hwf.2.1 rfl).not_live
-  obtain ⟨f, τs_v, τ_fn, τ_fn_0, rfl⟩ := hfn
-  exact ⟨f, τs_v, τ_fn, τ_fn_0, rfl, by simpa [Value.toBCWithSymbols, Value.toBC] using hto⟩
+  have hfn : ∃ f τs_v τ_fn τ_fn_0, v.unghost = .fnPtr f τs_v τ_fn τ_fn_0 := by
+    cases heop with
+    | @move _ _ u _ _ _ _ _ _ hplace hmov _ _ hv' =>
+        subst hv'
+        rw [Value.unghost_unghost]
+        rcases Value.unghost_cases u with hu | ⟨q, l, hu⟩ | ⟨f, τs_v, τ_fn, τ_fn_0, hu⟩
+        · rw [hu] at hwf hvalid hX
+          exact read_fnPtr_unghost hclosed u _ hplace.read_at_output
+            (hplace.mutable_no_cycle hclosed) hwf hvalid hmov hX
+        · rw [hu] at hX
+          rcases Value.toBC_eq_fnPtr hX with ⟨_, _, _, _, ⟨⟩⟩ | ⟨_, _, _, _, _, ⟨⟩⟩ |
+            ⟨_, _, _, _, _, ⟨⟩⟩ | ⟨_, _, _, ⟨⟩⟩ | ⟨_, _, _, _, _, _, _, _, _, ⟨⟩⟩ |
+            ⟨_, _, _, _, _, _, _, ⟨⟩⟩ | ⟨_, _, ⟨⟩⟩
+        · exact ⟨f, τs_v, τ_fn, τ_fn_0, hu⟩
+    | copy _ _ hc _ => exact Copy.unghost_fnPtr hc hX
+    | lit _ hv _ | literalValue _ hv _ =>
+        subst hv
+        simp [Value.toBC, Literal.toBC] at hX
+    | tuple _ hv | cons _ hv =>
+        subst hv
+        simp [Value.toBC] at hX
+  obtain ⟨f, τs_v, τ_fn, τ_fn_0, hu⟩ := hfn
+  have hto' := (congrArg (BC.Value.substSymbols ν) (Value.toBC_unghost v)).trans hto
+  rw [hu] at hto'
+  exact ⟨f, τs_v, τ_fn, τ_fn_0, hu, by simpa [Value.toBC] using hto'⟩
 
 /-- The instantiation equations of `Eval-Call` for the live lifetimes `lγ` and
     the `replace_dead` instances `τs_i` of the type arguments `τs_v`, in the form of
@@ -686,6 +756,15 @@ private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCt
           | loan => exact absurd rfl he
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
         (fun hc => ih hw' hc)
+  | ghost hv hP hout hw ih =>
+      intro hw' hn
+      subst hv hP hout
+      exact Value.HardCovered.noHard_step hn id rfl rfl
+        (fun e' c'' h he => by
+          cases e' with
+          | loan => exact absurd rfl he
+          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hw' hc)
   | resLoan hv hP hout hw ih =>
       intro hw' hn
       subst hv hP hout
@@ -804,16 +883,16 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
       | succ n' =>
           obtain ⟨γ, hγ⟩ := BC.Lifetime.exists_fresh (Γ.live ∪
             (Finset.range m).biUnion (fun k => (υs k).allLifetimes) ∪
-            BC.Values.allLifetimes τs' ∪ τ_dest.allLifetimes)
+            BC.Values.allLifetimes τs' ∪ τ_dest.allLifetimes ∪ Ω.lifetimesNL)
           simp only [Finset.mem_union, Finset.mem_biUnion, Finset.mem_range, not_or,
             not_exists, not_and] at hγ
-          obtain ⟨⟨⟨hγΓ, hγυ⟩, hγτ'⟩, hγdest⟩ := hγ
+          obtain ⟨⟨⟨⟨hγΓ, hγυ⟩, hγτ'⟩, hγdest⟩, hγΩ⟩ := hγ
           have hγh : γ ∉ Γ.hidden := fun h => hγΓ (Γ.hiddenLive h)
           have hfresh : Γ.toLftCtx.fresh γ := BC.LftCtx.fresh_iff.mpr hγΓ
           have hfreshB : Γ.toBC.fresh γ :=
             BC.LftCtx.fresh_iff.mpr (fun h => hγΓ (Finset.mem_sdiff.mp h).1)
           have hfb := LftCtx.toBC_freshBelow hγh
-          obtain ⟨hpre, hiγ⟩ := reorganization_freshBelow_sim hfresh hγh hi
+          obtain ⟨hpre, hiγ⟩ := reorganization_freshBelow_sim hfresh hγh hγΩ hi
           have hvalidΩ := Env.SimInvariant.image_allValid_toBC hi ν
           have hopγ := callPtr_bc_op_transfer (γ := γ) (hstart ▸ hvalidΩ) hop
           obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes⟩ :=
@@ -844,6 +923,10 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             callPtr_operand_fnPtr heop
               (by simpa only [Env.consAnonList_nil] using hiγ.closedCycles) hwfv hvalidv
               (htypes 0 (by simp))
+          replace heop := heop.unghost
+          replace hinv₁ := hinv₁.unghost_head
+          replace hwfv := hwfv.unghost
+          replace hvalidv := hvalidv.unghost
           rw [hvl] at hwfv hvalidv hinv₁ heop
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
@@ -899,11 +982,27 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α)) →
               ∀ c ∈ f_d.lifetimeConstraints, BC.LftLe (Γ.freshBelow γ hγh)
                 (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer)) := by
-            -- TODO(exadt-w3): `hcons` read in `Γ.freshBelow γ` (WP13 bridge): the endpoints are
-            -- in `lγ`, live in `toBC(Γ.freshBelow γ)` hence not hidden, and an ordering of
-            -- `toBC(Γ')` between live lifetimes holds in `Γ'` (as the private
-            -- `lftLe_of_toBC` of `Rvalue.lean`).
-            sorry
+            -- `hcons` read in `Γ.freshBelow γ`: the shorter endpoint is in `lγ`, live in
+            -- `toBC(Γ.freshBelow γ)`, and an ordering of `toBC(Γ')` from a lifetime which is
+            -- not dead there holds in `Γ'`.
+            have key : ∀ {Γ' : LftCtx} {x z : Option Lifetime}, BC.LftLe Γ'.toBC x z →
+                ¬ BC.LftDead Γ'.toBC x → BC.LftLe Γ' x z := by
+              intro Γ' x z h hx
+              induction h with
+              | refl he => exact .refl he
+              | assum hc => exact .assum (Finset.mem_filter.mp hc).1
+              | trans h₁ _ ih₁ ih₂ =>
+                  exact .trans (ih₁ hx) (ih₂ (fun hd => hx (hd.leDead h₁)))
+              | deadLe hd => exact absurd hd hx
+            intro f_d hdecl σ hσ c hc
+            have hle := hcons f_d hdecl σ hσ c hc
+            rw [← hfb] at hle
+            obtain ⟨hs, -⟩ :=
+              (hi.core.wellFormedAndLive.declsWf.2 f f_d hdecl).validLftCtx c hc
+            obtain ⟨i, hi'⟩ := List.mem_iff_getElem?.mp hs
+            have hlive := hlγ _ (List.mem_of_getElem? (hσ i _ hi'))
+            rw [← hfb] at hlive
+            exact key hle (fun hd => BC.LftDead.some_iff.mp hd hlive)
           cases he_c with
           | callOutOfFuel hs hn ho => exact absurd hn (by omega)
           | callBodyStop hs hn hdecl hlenα hlenτ hwargs hm hminputs hσlft hσty hstartC
@@ -956,8 +1055,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               hforgetF hpop hwh hdest hcompatD hforgetD hoverD hwriteD hΩ'' ho =>
               injection hs with hp' hf' hα' hτ' hops'
               subst hp' hf' hα' hτ' hops'
-              rename_i f_d n'' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out v_dest π_destR Ω'₅ Ωr
-                mC Ω_c Ω_e ΩsC υsC
+              rename_i f_d n'' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ Γ_r v_out v_m v_dest π_destR
+                Ω'₅ Ωr mC Ω_c Ω_e ΩsC υsC
               obtain rfl : n' = n'' := Nat.succ.inj hn
               subst ho
               obtain ⟨hlenτP, hσlftP, hσtyP, hαsEq, hτsEq⟩ :=

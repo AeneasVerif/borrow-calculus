@@ -76,7 +76,7 @@ theorem CyclicRepr.currentViewSpine
       exact ⟨w, rfl, h⟩
   | cons e Pi ih =>
       cases v with
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ghost =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>
@@ -165,7 +165,7 @@ theorem CyclicRepr.spine_image
       exact heq
   | var hv hP hr ih
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
-  | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
+  | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih | ghost hv hP hr ih
   | cyclicMutBorrow hv hP hr ih
   | virtualMutLoan hv hP hr ih | bot hv hP hr ih =>
       subst_vars
@@ -256,7 +256,7 @@ theorem CyclicRepr.write_current_image
   | var hv hP hout hinner ih
   | resLoan hv hP hout hinner ih
   | cyclicResLoan hv hP hout hinner ih
-  | activatedResLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih | ghost hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih

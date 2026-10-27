@@ -26,7 +26,7 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       CompatType D v τ_p ∧ v.WeakWellFormed D Δ ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0
-  | .deadMutBorrow _ τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow _ τ_p_0 τ_p τ_c_0 τ_c _ =>
       BC.Compat D τ_p τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0 ∧
@@ -73,7 +73,7 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+  | .activatedResLoan α τ_p τ_c β τ_f v_l _ =>
       BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
       v_l.WeakWellFormed D Δ ∧ CompatType D v_l (.mutLoan β τ_f)
   | .cyclicResLoan _ _ _ _ _ τ_f τs v_c =>
@@ -114,6 +114,7 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
         τs.length = f_d.typeVars.length ∧
         -- the pinned initial visible type has the layout of the visible type
         BC.Compat D τ_fn_0 τ_fn ∧ BC.Value.WellFormed D Δ.toBC τ_fn_0
+  | .ghost v _ => v.WeakWellFormed D Δ
 
 def Values.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
   match vs with

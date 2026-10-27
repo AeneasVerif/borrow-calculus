@@ -72,7 +72,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧
       BCValueAllFrozenDeep Γ τ_p ∧ v.Frozen Γ
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c _ =>
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c
@@ -119,10 +119,11 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f ∧
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+  | .activatedResLoan α τ_p τ_c β τ_f v_l _ =>
       BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_l.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
       BCValueAllFrozenDeep Γ τ_f
+  | .ghost v _ => v.Frozen Γ
   | .cyclicResLoan _ _ _ β₀ β τ_f τs v_c =>
       β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ

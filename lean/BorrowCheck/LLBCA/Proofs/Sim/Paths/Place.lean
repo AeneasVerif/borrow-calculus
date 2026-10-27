@@ -53,6 +53,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .activatedResLoan hv hp rfl hw⟩
+  | ghost hv hp hi ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .ghost hv hp rfl hw⟩
   | activatedResBorrow hv hp hi ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
@@ -118,8 +122,11 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .resLoan res ℓ α₀ α p inner vis β₀ β f ts → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | activatedResLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
-      {α β : Option Lifetime} {p c f : BC.Value},
-      v = .activatedResLoan α p c β f inner → Pi = .loan :: Q →
+      {α β : Option Lifetime} {p c f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α p c β f inner ηs → Pi = .loan :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | ghost : ∀ {v inner out : Value} {Pi Q : PathElems} {ηs : List Lifetime},
+      v = .ghost inner ηs → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | activatedResBorrow : ∀ {v inner out : Value} {Pi Q : PathElems}
       {α β : Option Lifetime} {p f : BC.Value},
@@ -154,6 +161,7 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
   | fakeMutLoan hv hPi hinner ih => exact .fakeMutLoan hv hPi ih
   | resLoan hv hPi hi ih => exact .resLoan hv hPi ih
   | activatedResLoan hv hPi hi ih => exact .activatedResLoan hv hPi ih
+  | ghost hv hPi hi ih => exact .ghost hv hPi ih
   | activatedResBorrow hv hPi hi ih => exact .activatedResBorrow hv hPi ih
   | virtualBottom hv hPi hinner ih => exact .bot hv hPi ih
   | fieldTuple hv hlookup hPi hinner ih =>
@@ -209,6 +217,11 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst he; subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .activatedResLoan hv rfl hleft, hright⟩
+      | ghost hv hP hinner =>
+          injection hP with he hrest
+          subst he; subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .ghost hv rfl hleft, hright⟩
       | activatedResBorrow hv hP hinner =>
           injection hP with he hrest
           subst he; subst hrest
@@ -341,6 +354,13 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩,
           by rw [hπ]; simp [List.append_assoc], .activatedResLoan hv rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterGhost hv hi ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩,
+          by rw [hπ]; simp [List.append_assoc], .ghost hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | enterActivatedResBorrow hv hi ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -470,6 +490,12 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases ih (hc.child (e := .loan) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
       · exact Or.inl ⟨.loan :: Pi, by rw [hπ]; simp [List.append_assoc], .activatedResLoan hv rfl hread⟩
       · exact Or.inr hcyc
+  | enterGhost hv hi ih =>
+      intro hk
+      have hc : _ := hv ▸ hclosed
+      rcases ih (hc.child (e := .loan) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.loan :: Pi, by rw [hπ]; simp [List.append_assoc], .ghost hv rfl hread⟩
+      · exact Or.inr hcyc
   | enterActivatedResBorrow hv hi ih =>
       intro hk
       have hc : _ := hv ▸ hclosed
@@ -594,6 +620,13 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩,
           by rw [hπ]; simp [List.append_assoc], .activatedResLoan hv rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | enterGhost hv hi ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩,
+          by rw [hπ]; simp [List.append_assoc], .ghost hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | enterActivatedResBorrow hv hi ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -694,6 +727,45 @@ theorem Value.WellFormed.visibleFnPtr_foreign_absurd {D : BC.DeclCtx} {Δ : TyVa
     (hhead : visibleFnPtrForeignHead τ_fn = true) : False := by
   obtain ⟨n, C, τs', τ', rfl⟩ := h.fnPtr_shape
   simp [visibleFnPtrForeignHead] at hhead
+
+/-- Continuing a place evaluation with an empty-projection evaluation at its output. -/
+theorem PlaceEval.then_empty {Γ : LftCtx} {Ω : Env} {π π' π'' : Path}
+    {v v' out : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π')
+    (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
+    PlaceEval Γ Ω π v P k out π'' := by
+  induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
+  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
+  | enterGhost hv hi ih => exact .enterGhost hv (ih hnext)
+  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
+  | cyclicResBorrow hv hp hc hr hi ih => exact .cyclicResBorrow hv hp hc hr (ih hnext)
+  | base hP hv =>
+      subst hP; subst hv
+      exact hnext
+  | derefBox hv hP _ ih =>
+      exact PlaceEval.derefBox hv hP (ih hnext)
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact PlaceEval.derefMutBorrow hv hP hallow (ih hnext)
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      exact PlaceEval.derefMutBorrowDerefCapa hv hP hk hle (ih hnext)
+  | derefShrBorrow hv hread hallow _ ih =>
+      exact PlaceEval.derefShrBorrow hv hread hallow (ih hnext)
+  | enterSharedLoan hv hk _ ih =>
+      exact PlaceEval.enterSharedLoan hv hk (ih hnext)
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact PlaceEval.enterVirtualMutLoan hv hallow (ih hnext)
+  | enterFakeMutLoan hv _ ih =>
+      exact PlaceEval.enterFakeMutLoan hv (ih hnext)
+  | cyclicMutLoan hv hborrow _ ih =>
+      exact PlaceEval.cyclicMutLoan hv hborrow (ih hnext)
+  | enterVirtualBottom hv _ ih =>
+      exact PlaceEval.enterVirtualBottom hv (ih hnext)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact PlaceEval.fieldTuple hv hlookup hP (ih hnext)
+  | fieldAdt hv hlookup hP _ ih =>
+      exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
 
 end BorrowCheck.LLBCA
 

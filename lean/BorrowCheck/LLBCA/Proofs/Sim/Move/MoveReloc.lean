@@ -68,6 +68,9 @@ theorem Value.AllValidLifetimes.write {Γ : BC.LftCtx} {w w' nt : Value}
   | activatedResLoan hv hP ho hi ih =>
       subst hv; subst ho
       exact ⟨hal.1, hal.2.1, ih hal.2.2.1 hnt, hal.2.2.2⟩
+  | ghost hv hP ho hi ih =>
+      subst hv; subst ho
+      exact ih hal hnt
   | activatedResBorrow hv hP ho hi ih =>
       subst hv; subst ho
       exact ⟨hal.1, hal.2.1, ih hal.2.2.1 hnt, hal.2.2.2⟩
@@ -196,6 +199,9 @@ private theorem Value.WellFormed.mutRead_retarget {Δ : TyVarCtx} {Γ : LftCtx}
   | fakeMutLoan hv _ _ ih =>
       subst hv
       exact ih hwf
+  | ghost hv _ _ ih =>
+      subst hv
+      exact ih hwf
   | virtualBottom hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed] at hwf
@@ -275,6 +281,10 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simp only [Value.toBC]
+  | ghost hv hp ho hi ih =>
+      subst hv; subst ho; subst hp
+      have he := ih (hread.after_child rfl) hshape
+      simpa only [Value.toBC] using he
   | @cyclicResLoan _ _ _ current current' vis ℓ Α_c β₀ β f ts P Q hv hp ho hi ih =>
       subst hv; subst ho
       cases vis with
@@ -424,15 +434,26 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       subst hv; subst hp
       cases hread with
       | base hp hv => cases hp
-      | derefBox hv | derefMutBorrow hv | fakeMutLoan hv | virtualBottom hv
+      | derefBox hv | derefMutBorrow hv | fakeMutLoan hv | ghost hv | virtualBottom hv
       | fieldTuple hv | fieldAdt hv | resLoan hv => cases hv
   | activatedResLoan hv hp ho hi ih
   | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
       subst hv; subst hp
       cases hread with
       | base hp hv => cases hp
-      | derefBox hv | derefMutBorrow hv | fakeMutLoan hv | virtualBottom hv
+      | derefBox hv | derefMutBorrow hv | fakeMutLoan hv | ghost hv | virtualBottom hv
       | fieldTuple hv | fieldAdt hv | resLoan hv => cases hv
+  | ghost hv hP hout hinner ih =>
+      subst hv; subst hP; subst hout
+      cases hread with
+      | ghost hv' hP' hreadInner =>
+          cases hv'
+          injection hP' with he hrest
+          subst hrest
+          exact ih hwf hreadInner hnt hshape (by simpa using hnoBot) (hpath.tail rfl)
+      | base hp he => cases hp
+      | derefBox hv' | derefMutBorrow hv' | fakeMutLoan hv' | virtualBottom hv'
+      | fieldTuple hv' | fieldAdt hv' | resLoan hv' => cases hv'
   | resLoan hv hP hout hinner ih =>
       subst hv
       subst hP
@@ -450,7 +471,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (hwf.2.2.2.1.weak hD).toBC_closed hshapeCurrent).trans hwf.2.2.2.2.1,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, by simp, hwf.2.2.2.2.2.2.2.2⟩
       | base hp he => cases hp
-      | derefBox hv' | derefMutBorrow hv' | fakeMutLoan hv' | virtualBottom hv'
+      | derefBox hv' | derefMutBorrow hv' | fakeMutLoan hv' | ghost hv' | virtualBottom hv'
       | fieldTuple hv' | fieldAdt hv' => cases hv'
   | base hP hout =>
       subst hout
@@ -461,6 +482,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       | derefBox hv' _ _ => rw [hv] at hv'; simp at hv'
       | derefMutBorrow hv' _ _ => rw [hv] at hv'; simp at hv'
       | fakeMutLoan hv' _ _ => rw [hv] at hv'; simp at hv'
+      | ghost hv' _ _ => rw [hv] at hv'; simp at hv'
       | virtualBottom hv' _ _ => rw [hv] at hv'; simp at hv'
       | fieldTuple hv' _ _ _ => rw [hv] at hv'; simp at hv'
       | fieldAdt hv' _ _ _ => rw [hv] at hv'; simp at hv'
@@ -789,6 +811,12 @@ private theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .fakeMutLoan hv rfl hleft, hright⟩
+      | ghost hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .ghost hv rfl hleft, hright⟩
       | resLoan hv hP hinner =>
           injection hP with he hrest
           subst he
@@ -843,7 +871,8 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
     (∃ T n? cons αs τs vs ηs,
       mid = .adt T n? cons αs τs vs ηs) ∨
     (∃ α x, mid = .fakeMutLoan α x) ∨
-    (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts) := by
+    (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∨
+    (∃ x ηs, mid = .ghost x ηs) := by
   obtain ⟨rest, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := hreadV.split
   have heq := Read.det hleft.toRead hmid
@@ -858,8 +887,11 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
           exact Or.inr (Or.inl ⟨_, _, _, _, _, _, hv⟩)
       | fakeMutLoan hv hP hinner =>
           exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))))
+      | ghost hv hP hinner =>
+          exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv⟩))))))
       | resLoan hv hP hinner =>
-          exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, _, _, _, _, hv⟩)))))
+          exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+            ⟨_, _, _, _, _, _, _, _, _, _, hv⟩))))))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
       | fieldTuple hv hlookup hP hinner =>
@@ -881,7 +913,8 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
       (∃ T n? cons αs τs vs ηs,
         mid = .adt T n? cons αs τs vs ηs) ∨
       (∃ α x, mid = .fakeMutLoan α x) ∨
-      (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts)) :
+      (∃ ℓ a₀ a p c vis b₀ b f ts, mid = .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∨
+      (∃ x ηs, mid = .ghost x ηs)) :
     (∃ x, r = .box x) ∨
     (∃ ℓ α₀ α τ_p_0 τ_p current,
       r = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
@@ -890,12 +923,13 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     (∃ T n? cons αs τs vs ηs,
       r = .adt T n? cons αs τs vs ηs) ∨
     (∃ α x, r = .fakeMutLoan α x) ∨
-    (∃ ℓ a₀ a p c vis b₀ b f ts, r = .resLoan true ℓ a₀ a p c vis b₀ b f ts) := by
+    (∃ ℓ a₀ a p c vis b₀ b f ts, r = .resLoan true ℓ a₀ a p c vis b₀ b f ts) ∨
+    (∃ x ηs, r = .ghost x ηs) := by
   rcases hdesc with ⟨x, rfl⟩ |
       ⟨ℓ, α₀, α, τ_p_0, τ_p, current, rfl⟩ |
       ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
       ⟨T, n?, cons, αs, τs, vs, ηs, rfl⟩ |
-      ⟨α, x, rfl⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
+      ⟨α, x, rfl⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨x, ηs, rfl⟩
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | derefBox hv hP hout hinner => exact Or.inl ⟨_, hout⟩
@@ -930,7 +964,13 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     | base hP hout => exact (hS hP).elim
     | resLoan hv hP hout hinner =>
         cases hv
-        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, _, _, _, _, hout⟩)))))
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+          ⟨_, _, _, _, _, _, _, _, _, _, hout⟩))))))
+    | _ => simp only [reduceCtorEq] at *
+  · cases hwrite with
+    | base hP hout => exact (hS hP).elim
+    | ghost hv hP hout hinner =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hout⟩))))))
     | _ => simp only [reduceCtorEq] at *
 
 theorem reloc_in_value {Ω : Env} {v w0 w' r : Value}
@@ -985,7 +1025,7 @@ theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
         exact ⟨source, _, hrel, hr⟩
     | base hp ht | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
     | cyclicMutBorrow hs hp ht
-    | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
+    | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht | ghost hs hp ht
     | activatedResBorrow hs hp ht | cyclicResLoan hs hp ht | shrLoan hs hp ht
     | bot hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
@@ -1006,7 +1046,8 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
     (hread : EnvRead
       (Env.consAnon v (Ω.update i w')) π r)
     (hres : ∀ ℓ a₀ a p c vis b₀ b f ts, r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts := by
-      intros; simp) :
+      intros; simp)
+    (hgh : ∀ x ηs, r ≠ .ghost x ηs := by intros; simp) :
     ∃ source,
       Relocated i Pi source π ∧ EnvRead Ω source r := by
   obtain ⟨pos, projs⟩ := π
@@ -1042,7 +1083,7 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
                 ⟨ℓ, α₀, α, τ_p_0, τ_p, current, hx⟩ |
                 ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
                 ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
-                ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
+                ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩ | ⟨x, ηs, hx⟩
               · exact (hnd.1 x hx).elim
               · exact (hnd.2.1 ℓ α₀ α τ_p_0 τ_p current hx).elim
               · exact (hnd.2.2.2.1 (some x) τ hx).elim
@@ -1050,6 +1091,7 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
               · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
               · exact (hnd.2.2.2.2.1 α value hx).elim
               · exact (hres ℓ a₀ a p c vis b₀ b f ts hx).elim
+              · exact (hgh x ηs hx).elim
       · refine ⟨⟨k, projs⟩, Or.inl rfl, ?_⟩
         cases hread with
         | base hlook' hinner =>
@@ -1166,7 +1208,7 @@ theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
         exact ⟨target, _, hrel, hr⟩
     | base hp ht => exact (hQ hp).elim
     | var hs | derefBox hs | derefMutBorrow hs
-    | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
+    | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs | ghost hs
     | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
     | fieldAdt hs | ifThenElse hs => cases hs
 
@@ -1186,7 +1228,8 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
         witness ≠ .adt T n? cons αs τs vs ηs))
     (hread : EnvRead Ω source witness)
     (hres : ∀ ℓ a₀ a p c vis b₀ b f ts, witness ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts := by
-      intros; simp) :
+      intros; simp)
+    (hgh : ∀ x ηs, witness ≠ .ghost x ηs := by intros; simp) :
     ∃ target,
       Relocated i Pi source target ∧
       EnvRead (Env.consAnon v Ω') target witness := by
@@ -1212,7 +1255,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
               ⟨ℓ, α₀, α, τ_p_0, τ_p, current, hx⟩ |
               ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
               ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
-              ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
+              ⟨α, value, hx⟩ | ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩ | ⟨x, ηs, hx⟩
             · exact (hnd.1 x hx).elim
             · exact (hnd.2.1 ℓ α₀ α τ_p_0 τ_p current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
@@ -1220,6 +1263,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
             · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
             · exact (hres ℓ a₀ a p c vis b₀ b f ts hx).elim
+            · exact (hgh x ηs hx).elim
       · have hdisjoint :
             Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2, fun h => hprefix' h.2⟩
@@ -1251,6 +1295,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
   | enterActivatedResLoan hu hi ih =>
       obtain ⟨ρ', hrel', hp⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResLoan hu hp⟩
+  | enterGhost hu hi ih =>
+      obtain ⟨ρ', hrel', hp⟩ := ih (hrel.append .loan)
+      exact ⟨ρ', hrel', .enterGhost hu hp⟩
   | enterActivatedResBorrow hu hi ih =>
       obtain ⟨ρ', hrel', hp⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResBorrow hu hp⟩
@@ -1359,7 +1406,8 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                 ⟨ℓ₀, α₀₀, α₀', τ_p₀₀, τ_p₀, current₀, rfl⟩ |
                 ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
                 ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, rfl⟩ |
-                ⟨α_f, value_f, rfl⟩ | ⟨ℓ_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, rfl⟩
+                ⟨α_f, value_f, rfl⟩ | ⟨ℓ_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, rfl⟩ |
+                ⟨x_f, ηs_f, rfl⟩
               · cases hwriteMid with
                 | base _ _ => simp only [reduceCtorEq] at *
                 | _ => simp only [reduceCtorEq] at *
@@ -1378,6 +1426,9 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                     exact ⟨⟨i, projs⟩, current₀, Or.inl rfl,
                       EnvRead.base hlook hmid⟩
                 | base hP hout => exact (hS hP).elim
+                | _ => simp only [reduceCtorEq] at *
+              · cases hwriteMid with
+                | base _ _ => simp only [reduceCtorEq] at *
                 | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
                 | base _ _ => simp only [reduceCtorEq] at *
@@ -1485,7 +1536,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
     (∀ T n? cons αs τs vs ηs, r ≠ .adt T n? cons αs τs vs ηs) := by
   cases r with
   | ifThenElse => simp [Value.loanId] at h
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+  | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
   | var => simp_all [Value.loanId]
@@ -1509,7 +1560,7 @@ private theorem loanId_notBot {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
   | ifThenElse => simp [Value.loanId] at h
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+  | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
   | var => simp_all [Value.loanId]
@@ -1533,7 +1584,7 @@ private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
     (h : r.mutBorrowId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
   | ifThenElse => simp [Value.mutBorrowId] at h
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+  | resLoan | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.mutBorrowId]
   | lit => simp_all [Value.mutBorrowId]
   | var => simp_all [Value.mutBorrowId]
@@ -1563,7 +1614,7 @@ private theorem Write.loanIds_back {source target : Value} {P : PathElems}
       exact ⟨hid, rfl⟩
   | base hp ht | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
   | cyclicMutBorrow hs hp ht
-  | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
+  | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht | ghost hs hp ht
   | activatedResBorrow hs hp ht | bot hs hp ht | fieldTuple hs hg hp ht
   | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       subst ht

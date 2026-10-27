@@ -44,7 +44,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr =>
+  | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 /-! ### Values that can never be the source of a dependency edge -/
@@ -128,6 +128,19 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
+  | ghost hv hout _ ih =>
+      subst hv
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
+      | ghost hvalue hP hreadInner =>
+          injection hvalue with hv_inner _
+          subst hv_inner
+          exact ih hreadInner
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | _ => simp only [reduceCtorEq] at *
   | shrLoan hv _ ih => exact ih
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih
@@ -149,7 +162,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | var he | derefBox he | derefMutBorrow he
       | cyclicMutBorrow he | virtualMutLoan he
       | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
-      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
+      | resLoan he | activatedResLoan he | ghost he | activatedResBorrow he | cyclicResLoan he =>
           cases he
 
 /-! ### Structural transports of the invariant -/
@@ -323,7 +336,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   have hmid := EnvRead.det hprefix houter₀
   subst hmid
   cases hrest with
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+  | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | derefMutBorrow hv hP hinner₀ =>
       injection hv with _ _ _ _ _ hvp
       subst hvp

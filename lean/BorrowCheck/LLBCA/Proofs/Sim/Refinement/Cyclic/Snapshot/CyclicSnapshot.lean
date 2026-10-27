@@ -94,8 +94,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α τ_p_0 τ_p
         (v.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -121,9 +121,10 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       .resBorrow res_b ℓ α₀ α p
         (if hidden then List.replicate ts.length (bases.bview ℓ) else ts) β₀ β f₀ f
-  | .activatedResLoan α p c β f v =>
+  | .ghost v ηs => .ghost (v.cyclicSnapshot bases hidden A) ηs
+  | .activatedResLoan α p c β f v ηs =>
       let w := v.cyclicSnapshot bases hidden A
-      .activatedResLoan α p c β (if hidden && β.isNone then bases.erase A w.toBC f else f) w
+      .activatedResLoan α p c β (if hidden && β.isNone then bases.erase A w.toBC f else f) w ηs
   | .activatedResBorrow α p β f v =>
       let w := v.cyclicSnapshot bases hidden A
       .activatedResBorrow α
@@ -408,7 +409,7 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
             Value.alphaAt], .refl rfl⟩
       | var | deref | bot | loan | field | ifThenElse => simp [Value.childAt] at hc
   | virtualMutLoan | fakeMutLoan | shrLoan | resLoan | activatedResLoan
-  | activatedResBorrow | cyclicResLoan =>
+  | activatedResBorrow | cyclicResLoan | ghost =>
       cases e with
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hc

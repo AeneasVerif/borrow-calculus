@@ -16,7 +16,7 @@ theorem loop_entry_realization
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γ_f)
+    (hle : Γ.Le Γ_f) (hhc : Γ_f.hconstraints ⊆ Γ.hconstraints)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁, EnvSubtype D Δ (.ext Γ) Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
@@ -45,13 +45,19 @@ theorem loop_entry_realization
     | none => exact .empty
     | some α => exact .mem (fun hl => hd.not_live (hle.1.1 α hl))
   have hhcv : HiddenConstraintsValid Γ_f (Ω.withCurFrame bs) := by
-    -- TODO(exadt-w3): `hidden_constraints_valid` at the loop context `Γ_f` (`Γ ≤ Γ_f`, same
-    -- hidden lifetimes): the hidden constraints of `Γ_f` are derivable in `Γ` but are not
-    -- syntactically among those of `Γ`; needs a semantic formulation of
-    -- `hidden_constraints_valid` (as in `simInvariant_restore_held`).
-    exact sorry
+    intro c hcm
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle', hread, hadt, hmb, hrl⟩ :=
+      hi.hiddenConstraintsValid c (hhc hcm)
+    exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hc.lftLe hle', hread, hadt,
+      fun P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb => hc.lftLe (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
+      fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
+        hc.lftLe (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
-    apply hi.mono hc hle.1.2.1 hle.2.symm hhcv hd hle.1.1
+    -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ_f Γ` (`Env.SimInvariant.mono`: pinned
+    -- views and hidden-payload typings transport only between mutually weakening contexts); the
+    -- loop context `Γ_f` is a one-way weakening of `Γ`. Needs a transport specific to the
+    -- loop-entry weakening.
+    apply hi.mono hc sorry hle.1.2.1 hle.2.symm hhcv hd hle.1.1
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.1.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)

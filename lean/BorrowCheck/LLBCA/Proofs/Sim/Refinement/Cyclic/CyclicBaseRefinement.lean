@@ -50,7 +50,8 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
   | var hv hp hout hw ih | bot hv hp hout hw ih | virtualMutLoan hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih
-  | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih =>
+  | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
+  | ghost hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis]
   | fieldTuple hv hget hp hout hw ih =>
@@ -145,7 +146,7 @@ theorem EnvWrite.refine_cyclicBase_images
         | var hv | derefBox hv | derefMutBorrow hv
         | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-        | fieldTuple hv | fieldAdt hv => cases hv
+        | fieldTuple hv | fieldAdt hv | ghost hv => cases hv
       have himage := hwriteRoot.toBC_eq_of_same hloanRead hnewEq
       exact Env.BindingImages.update hget himage
 
@@ -210,8 +211,10 @@ theorem EnvWrite.refine_cyclicBase
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot
-            (hinv.core.anonDroppable hmem hAnon)
+          exact Forgettable.of_hiddenOf_eq (w := root)
+            (hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot
+              (hinv.core.anonDroppable hmem hAnon))
+            (hwrite.hiddenOf_congr hread (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
             rw [Env.outFrames_bindings]
@@ -251,7 +254,7 @@ theorem EnvWrite.refine_cyclicBase
             | activatedResBorrow hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
             | cyclicMutBorrow hv hp ho
             | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho
-            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho => cases ho
+            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho | ghost hv hp ho => cases ho
           obtain ⟨payload, rfl⟩ := hsourceVar
           have hleaf : Read (.var name payload) S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
             rw [hP] at hread
@@ -384,8 +387,8 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.rebase_cyclicBase_forgettable hread hs
-            (hinv.core.anonDroppable hmem hAnon) (hroot.weak hwf.declsWf)
+          exact hwrite.rebase_cyclicBase_forgettable_root hread hs
+            (hinv.core.anonDroppable hmem hAnon) (hroot.weak hwf.declsWf) ⟨rfl, rfl⟩
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
             rw [Env.outFrames_bindings]

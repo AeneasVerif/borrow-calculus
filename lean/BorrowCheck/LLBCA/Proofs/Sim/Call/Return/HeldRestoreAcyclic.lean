@@ -3,10 +3,14 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
+import all BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
+
+open private BorrowCheck.LLBCA.HiddenWf.swap_binder
+  from BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 
 private theorem read_lookup_eq {Ω Ω' : Env}
     (he : ∀ i, Ω.lookup i = Ω'.lookup i) {π : Path} {v : Value}
@@ -30,7 +34,7 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {v : Value} (x : String)
-    (hi : Env.SimInvariant D Δ Γ [v] Ω) :
+    (hi : Env.SimInvariant D Δ Γ [v] Ω) (hvh : v.toBC.lifetimes ∩ Γ.hidden = ∅) :
     Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have he : ∀ i, (Env.consAnon v Ω).lookup i = target.lookup i := by
@@ -76,10 +80,7 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     hi.cyclicSetsCovered.relocate (rootPath id) (fun _ _ => rfl) hfwd
       (fun hc hr => hback hc.loans_ne hr)⟩
   case refine_2 =>
-    -- TODO(exadt-w3): `hidden_wf` of the auxiliary environment, where the held anonymous
-    -- binding of `v` becomes the named root `x`: the ADT values and hidden lists are read
-    -- at the same paths (`read_lookup_eq`), and `toBC(v)` mentions no hidden lifetime.
-    sorry
+    exact BorrowCheck.LLBCA.HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hvh) hi.hiddenWf
   case refine_3 =>
     intro c hc
     obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := hi.hiddenConstraintsValid c hc
@@ -141,7 +142,7 @@ theorem held_moveable_write_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
-    (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
+    (ht : v.toBC = τ) (hvh : v.toBC.lifetimes ∩ Γ.hidden = ∅) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
     (Ω'.pushAnon old).BorrowDepAcyclic := by
@@ -150,7 +151,7 @@ theorem held_moveable_write_acyclic
     intro he
     have hl := congrArg String.length he
     simp [x] at hl
-  have hi₀ := named_result_source x hi
+  have hi₀ := named_result_source x hi hvh
   let E : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have hf : E.findVarPos x = some 0 := by
     rw [findVarPos_cons]
@@ -163,14 +164,22 @@ theorem held_moveable_write_acyclic
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using
       congrArg some ht
   obtain ⟨he, hi₁, hb₁⟩ := move_named_root hi₀ hf hl hfBC hlBC ht hm
-  have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v
+  have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v.unghost
       ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩ :=
     .op rfl he
   have hp₁ := place_named_shift (v := .bot none τ) hx hp
   have hw₁ := write_binding_shift (b := .named x) (v := .bot none τ) hw
+  have hwf₁ := hi₁.unghost_head.core.wellFormedAndLive
+  have hmem : (BC.Binder.anon, v.unghost) ∈
+      (Env.consAnonList [v.unghost] ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩).bindings := by
+    simp [Env.consAnonList, Env.bindings_consAnon]
+  have hzero : v.zeroLoans = [] := by
+    rw [← Value.zeroLoans_unghost]
+    exact hr.zeroLoans ((hwf₁.bindingsWf _ hmem).to_allowDead hwf₁.declsWf)
+      (hwf₁.allLive _ hmem) (Env.ClosedCycles.head_consAnon hi₁.unghost_head.closedCycles)
   have ha₂ : (Env.mk (.binding .anon old ::
       .binding (.named x) (.bot none τ) :: Ω'.elems)).BorrowDepAcyclic :=
-    Env.BorrowDepAcyclic.assign_restore hr hi₁ hp₁ hw₁
+    Env.BorrowDepAcyclic.assign_restore_of_zeroLoans hzero hi₁ hp₁ hw₁
   exact fun {_} {_} hd => drop_middle_acyclic ha₂ hd
 
 end BorrowCheck.LLBCA.Call

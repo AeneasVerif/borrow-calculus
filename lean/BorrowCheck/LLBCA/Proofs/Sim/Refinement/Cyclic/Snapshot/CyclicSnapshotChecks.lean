@@ -42,7 +42,7 @@ private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ 
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .cyclicResBorrow .., h
   | .activatedResBorrow .., h | .resLoan .., h | .activatedResLoan .., h
   | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
-  | .deadMutBorrow _ _ _ _ _, h
+  | .deadMutBorrow _ _ _ _ _ _, h
   | .deadShrBorrow _ _ _, h | .bot none _, h
   | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
@@ -123,7 +123,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
       exact hr.forgettable_lower hΩ.declsWf
-        (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw hsv
+        (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw
           (hinv.core.anonDroppable hmem hAnon)
     · intro houter
       have houtget : Ω.outFrames.bindings[i - Ω.curFrame.bindings.length]? = some (b, v) := by

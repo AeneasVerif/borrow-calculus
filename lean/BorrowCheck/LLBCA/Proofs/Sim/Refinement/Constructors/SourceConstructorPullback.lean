@@ -618,7 +618,7 @@ theorem SharedSubtypeVT.pending_current
   | shrLoanLeft hv | resBorrow hv | resBorrowExists hv | cyclicResLoan hv
   | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv | fnPtr hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
   | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht => cases ht
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:

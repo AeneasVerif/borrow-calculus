@@ -28,6 +28,9 @@ private theorem Write.read_source
   | activatedResLoan hv hp ho hi ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .activatedResLoan hv hp hr⟩
+  | ghost hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .ghost hv hp hr⟩
   | activatedResBorrow hv hp ho hi ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .activatedResBorrow hv hp hr⟩
@@ -137,6 +140,14 @@ theorem BC.Value.EndLifetimes.write_left_llbca
   | var hv hP hout hinner ih =>
       subst_vars
       simpa only [Value.toBC] using hend
+  | ghost hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.ghost rfl rfl hread₀)
+      subst old
+      simp only [Value.toBC] at hend ⊢
+      exact ih hend hread₀ hsame
   | derefBox hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source

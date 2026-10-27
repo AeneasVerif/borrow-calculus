@@ -120,8 +120,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  have hΓback : BC.Ctx.Le Γ.freeze Γ :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf hΓ hinv.core.bindings_wf
+    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf hΓ hΓback hinv.core.bindings_wf
       hinv.core.anonDroppable
   have hcyc : CyclicSetsCovered Γ.freeze target := by
     have hsrc : CyclicSetsCovered Γ source := hinv.cyclicSetsCovered

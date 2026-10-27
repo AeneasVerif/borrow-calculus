@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.ExtSubtyping
+public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExistsFields
 
 @[expose] public section
@@ -62,19 +63,13 @@ theorem split (h : Γ.Plain) {Γs : List ExtLftCtx} (hs : Γ.Split Γs) (k : Nat
     intro j
     apply Finset.subset_empty.mp
     intro y hy
-    rw [← h.1, hs.2.1]
-    exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩
+    rw [← h.1]
+    exact hs.2.1 (Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩)
   refine ⟨hsub ⟨k, hk⟩, ?_⟩
   have hc := hs.2.2.2 ⟨k, hk⟩
   simp only [Fin.getElem_fin] at hc
-  rw [hc, h.2, Finset.empty_union]
-  apply Finset.eq_empty_of_forall_notMem
-  intro x hx
-  obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hx
-  have hj' := hsub j
-  simp only [Fin.getElem_fin] at hj'
-  rw [hj'] at hj
-  simp at hj
+  rw [hc, h.2, h.1]
+  simp
 
 theorem notForbidden (h : Γ.Plain) (α : Option Lifetime) : Γ.NotForbidden α := by
   intro a _ ha
@@ -432,6 +427,256 @@ theorem ExtSubtype.sharedExists_equiv {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
     ExtSubtype D Δ (.ext Γ₀) Α (.sharedExists ρ') τ τ' :=
   h.relax_mode hD ⟨rfl, rfl⟩ (Or.inr (Or.inr ⟨ρ, ρ', rfl, rfl, heq⟩)) hw
 
+/-! ### Extended subtyping in `fnptr` mode in `ext(Γ₀)` is plain subtyping -/
+
+theorem ExtLftCtx.lifetimes_ext (Γ₀ : LftCtx) : (ExtLftCtx.ext Γ₀).lifetimes = Γ₀.lifetimes := by
+  simp [ExtLftCtx.lifetimes, ExtLftCtx.ext]
+
+private theorem ExtSubtypeMode.isShared_fnptr : ¬ ExtSubtypeMode.fnptr.IsShared := by
+  rintro (h | ⟨_, h⟩)
+  · cases h
+  · cases h
+
+/-- **Extended subtyping in `fnptr` mode in a context binding and consuming nothing is plain
+    subtyping in `fnptr` mode**: the `fnptr` mode excludes every rule reading deadness,
+    forgettability or a `shared` mode, and no constructor binds a lifetime. -/
+theorem ExtSubtype.fnptr_toPlain {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
+    {m : ExtSubtypeMode} {τ τ' : Value} (h : ExtSubtype D Δ Γ Α m τ τ') (hP : Γ.Plain)
+    (hm : m = .fnptr) : SubtypeM D Δ Γ.ctx Α .fnptr τ τ' := by
+  revert hP hm
+  apply ExtSubtype.recAll
+    (motive_1 := fun Γ Α m τ τ' _ => Γ.Plain → m = .fnptr → SubtypeM D Δ Γ.ctx Α .fnptr τ τ')
+    (motive_2 := fun Γ m p τ τ' _ => Γ.Plain → m = .fnptr → SubtypeMV D Δ Γ.ctx .fnptr p τ τ')
+    (motive_3 := fun _ _ _ _ _ _ => True) (t := h)
+  case refl =>
+    intro _ _ _ _ _ _ he₀ he₁ _ _ _
+    exact .refl (he₀.trans he₁.symm)
+  case literalValue =>
+    intro _ _ _ _ _ _ he₀ he₁ _ _
+    exact .literalValue he₀ he₁
+  case transRule =>
+    intro _ _ _ _ _ _ _ _ ih₀ ih₁ hP hm
+    exact .transRule (ih₀ hP.sealed hm) (ih₁ hP.sealed hm)
+  case mutBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hge _ _ _ ihp ihc hP hm
+    subst hm
+    exact .mutBorrow he₀ he₁ hge (ihp hP.sealed rfl) (ihc hP rfl)
+  case shrBorrow =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hge _ _ ih hP hm
+    subst hm
+    exact .shrBorrow he₀ he₁ hge (ih hP.sealed rfl)
+  case mutLoan =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hle _ _ ih hP hm
+    subst hm
+    exact .mutLoan he₀ he₁ hle (ih hP.sealed rfl)
+  case resBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hge _ _ _ ihp ihf hP hm
+    subst hm
+    exact .resBorrow he₀ he₁ hle hge (ihp hP.sealed rfl) (ihf hP.sealed rfl)
+  case resBorrowActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ hm
+    exact absurd hm hne
+  case resBorrowRight =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _
+    exact .resBorrowRight he₀ he₁
+  case resLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hge hle _ _ _ _ ihp ihc ihf hP hm
+    subst hm
+    exact .resLoan he₀ he₁ hge hle (ihp hP.sealed rfl) (ihc hP rfl) (ihf hP.sealed rfl)
+  case resLoanActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ hm
+    exact absurd hm hne
+  case resLoanDeadRight =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ _ hm
+    exact absurd hm hne
+  case shrLoan =>
+    intro _ _ _ _ _ α _ _ _ he₀ he₁ hle _ _ ih hP hm
+    exact .shrLoan he₀ he₁ hle (ih (hP.restrict α) hm)
+  case shrLoanSubsumed =>
+    intro _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ hm
+    exact absurd hm hne
+  case box =>
+    intro _ _ _ _ _ _ _ he₀ he₁ _ ih hP hm
+    exact .box he₀ he₁ (ih hP hm)
+  case bot =>
+    intro _ _ _ _ _ _ _ he₀ he₁ _ hc hfn _ _ hm
+    obtain ⟨τ'', hτ⟩ := hfn hm
+    exact .bot he₀ he₁ (.bot hτ) hc (fun _ => ⟨τ'', hτ⟩)
+  case mutLoanDeadLeft =>
+    intro _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ hm
+    exact absurd hm hne
+  case shrLoanDeadLeft =>
+    intro _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ hm
+    exact absurd hm hne
+  case mutLoanRight =>
+    intro _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ hm
+    exact absurd hm hne
+  case mutLoanSame =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih hP hm
+    subst hm
+    exact .mutLoanSame he₀ he₁ (ih hP.sealed rfl)
+  case shrLoanRight =>
+    intro _ _ _ _ _ α _ _ he₀ he₁ _ _ ih hP hm
+    exact .shrLoanRight he₀ he₁ (ih (hP.restrict α) hm)
+  case tuple =>
+    intro _ _ _ _ _ _ _ Γs he₀ he₁ hlen hsplit hlenΓ _ ih hP hm
+    refine .tuple he₀ he₁ hlen (fun i hi => ?_)
+    have hi' : i < Γs.length := by omega
+    have h := ih i hi (hP.split hsplit i hi') hm
+    rwa [hsplit.ctx_eq i hi'] at h
+  case adt =>
+    intro _ _ _ _ _ _ T_d _ _ _ _ he₀ he₁ hd hlenα hlenτ hcomp _ _ _ ih hP hm
+    subst hm
+    refine .adt he₀ he₁ hd hlenα hcomp hlenτ (fun j hj => ?_)
+    have hmode : T_d.extAdtMode j ExtSubtypeMode.fnptr.strict = .fnptr := by
+      unfold TypeDecl.extAdtMode
+      split_ifs
+      · rfl
+      · rfl
+    have hmode' : T_d.adtMode j .fnptr = .fnptr := by
+      unfold TypeDecl.adtMode
+      split_ifs
+      · rfl
+      · rfl
+    rw [hmode']
+    exact ih j hj hP.sealed hmode
+  case cons =>
+    intro _ _ _ _ _ _ _ _ _ _ _ Γs he₀ he₁ hlenτ hc hlenυ hsplit hlenΓ _ ih hP hm
+    refine .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => ?_)
+    have hk' : k < Γs.length := by omega
+    have h := ih k hk (hP.split hsplit k hk') hm
+    rwa [hsplit.ctx_eq k hk'] at h
+  case consAdt =>
+    intro Γ _ _ _ _ _ T_d n _ _ _ υs τf γs Γs he₀ he₁ hd hlenα hlenτ hc hn hlenγ hsub _ _ _ hf
+      hlenυ hsplit hlenΓ _ ih hP hm
+    have hγs : γs = [] := by
+      rw [hP.1] at hsub
+      exact List.eq_nil_iff_forall_not_mem.mpr fun x hx =>
+        Finset.notMem_empty x (hsub (List.mem_toFinset.mpr hx))
+    subst hγs
+    have hex : T_d.ctorExists n = [] := List.eq_nil_of_length_eq_zero hlenγ.symm
+    have hlenf : υs.length = τf.length := by
+      rw [← hf, hlenυ]
+      simp [TypeDecl.fieldTypes]
+    have hP' : (Γ.withExists (Γ.exists \ ([] : List Lifetime).toFinset)).Plain :=
+      hP.withExists_diff _
+    refine .consAdt he₀ he₁ hd hlenα hlenτ hc hn hex hf hlenf (fun k hk => ?_)
+    have hk' : k < Γs.length := by omega
+    have h := ih k hk (by omega) (hP'.split hsplit k hk') hm
+    rwa [hsplit.ctx_eq k hk'] at h
+  case adtStruct =>
+    intro Γ _ _ _ _ _ T_d _ _ _ υs τf γs Γs he₀ he₁ hd hlenα hone hlenτ hc hlenγ hsub _ _ _ hf
+      hlenυ hsplit hlenΓ _ ih hP hm
+    have hγs : γs = [] := by
+      rw [hP.1] at hsub
+      exact List.eq_nil_iff_forall_not_mem.mpr fun x hx =>
+        Finset.notMem_empty x (hsub (List.mem_toFinset.mpr hx))
+    subst hγs
+    have hex : T_d.ctorExists 0 = [] := List.eq_nil_of_length_eq_zero hlenγ.symm
+    have hlenf : τf.length = υs.length := by
+      rw [← hf, hlenυ]
+      simp [TypeDecl.fieldTypes]
+    have hP' : (Γ.withExists (Γ.exists \ ([] : List Lifetime).toFinset)).Plain :=
+      hP.withExists_diff _
+    refine .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hc hf hlenf (fun k hk => ?_)
+    have hk' : k < Γs.length := by omega
+    have h := ih k (by omega) hk (hP'.split hsplit k hk') hm
+    rwa [hsplit.ctx_eq k hk'] at h
+  case fnPtr =>
+    intro Γ _ _ _ _ _ _ _ γ δ _ _ _ C' _ _ _ _ βs _ _ _ hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hδ hΓ'''
+      hιlen hιlive hC hsat _ _ ihargs ihret hP hm
+    subst hm
+    rw [hP.eq_ext] at hΓ' hγ
+    rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext] at hΓ'
+    subst hΓ'
+    rw [ExtLftCtx.extend_ext] at hΓ''
+    subst hΓ''
+    rw [ExtLftCtx.freshBelow_ext] at hΓ'''
+    subst hΓ'''
+    rw [ExtLftCtx.lifetimes_ext] at hγ hfr hδ
+    exact .fnPtr hγ rfl hv₀ hv₁ hlen hfr hC' rfl hδ rfl hιlen hιlive hC hsat
+      (fun k hk => ihargs k hk ⟨rfl, rfl⟩ rfl) (ihret ⟨rfl, rfl⟩ rfl)
+  case symbolicElim =>
+    intro _ _ _ _ _ _ _ _ _ hne _ hm
+    exact absurd hm hne
+  case symbolicSubtype =>
+    intro _ _ _ _ _ _ _ _ _ _ hne _ _ _ hm
+    exact absurd hm hne
+  case ifThenElse =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih₀ ih₁ hP hm
+    exact .ifThenElse he₀ he₁ (ih₀ hP hm) (ih₁ hP hm)
+  case sharedShrLoanLeft =>
+    intro _ _ _ _ _ _ _ _ _ _ hsh _ _ _ hm
+    subst hm
+    exact absurd hsh ExtSubtypeMode.isShared_fnptr
+  case sharedBot =>
+    intro _ _ _ _ _ _ _ _ _ hsh _ _ hm
+    subst hm
+    exact absurd hsh ExtSubtypeMode.isShared_fnptr
+  case sharedMutLoanRight =>
+    intro _ _ _ _ _ _ _ _ _ _ hsh _ _ _ _ hm
+    subst hm
+    exact absurd hsh ExtSubtypeMode.isShared_fnptr
+  case sharedResLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hsh _ _ _ _ _ _ _ _ _ hm
+    subst hm
+    exact absurd hsh ExtSubtypeMode.isShared_fnptr
+  case sharedResLoanActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hsh _ _ _ _ _ hm
+    subst hm
+    exact absurd hsh ExtSubtypeMode.isShared_fnptr
+  case mutBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case sharedMutLoanExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case sharedResLoanExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case sharedResBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case sharedAdtStructView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case sharedConsAdtView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hmρ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hm
+    rw [hm] at hmρ
+    cases hmρ
+  case covariant =>
+    intro _ _ _ _ _ ih hP hm
+    exact .covariant (ih hP hm)
+  case contravariant =>
+    intro _ _ _ _ _ ih hP hm
+    exact .contravariant (ih hP hm)
+  case invariant =>
+    intro _ _ _ _ _ _ ih₁ ih₂ hP hm
+    exact .invariant (ih₁ hP hm) (ih₂ hP hm)
+  case fVar => intros; trivial
+  case fBox => intros; trivial
+  case fLit => intros; trivial
+  case fShrBorrow => intros; trivial
+  case fBot => intros; trivial
+  case fFnPtr => intros; trivial
+  case fTuple => intros; trivial
+  case fMutLoan => intros; trivial
+  case fShrLoan => intros; trivial
+  case fMutBorrow => intros; trivial
+  case fResBorrow => intros; trivial
+  case fResLoan => intros; trivial
+  case fAdt => intros; trivial
+  case fCons => intros; trivial
+  case fConsExists => intros; trivial
+  case fStruct => intros; trivial
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
+
 /-! ### Context weakening in contexts binding no lifetime
 
 The induction is here rather than with `ExtLftCtx.MonoLe` (`ExtSubtyping.lean`): its `-View`
@@ -711,13 +956,61 @@ theorem ExtSubtype.mono_all {D : DeclCtx} {Δ : TyVarCtx} :
           (hmono k (by omega)) hA hrel
           (hok.mono (ExtLftCtx.forbidden_withExists_diff_subset Γ' _)))
   case fnPtr =>
-    intros
-    -- TODO(exadt-w3): ExtSubtype-FnPtr under context weakening. The fresh `γ` (and `δ`, `β⃗`)
-    -- chosen for `Γ` need not be fresh for `Γ'`, and `replace_dead(Γ', γ, τ_fn)` replaces more
-    -- dead lifetimes than `replace_dead(Γ, γ, τ_fn)`: port `LftMorph.fnPtr_inst_step`
-    -- (`SubtypingCollapse.lean`) to the `fnptr`-mode premises at `Γ'''` (a collapse of extended
-    -- subtyping along a lifetime morphism, which context weakening alone does not provide).
-    exact sorry
+    -- the premises are plain `fnptr`-mode subtyping (`ExtSubtype.fnptr_toPlain`), which the
+    -- collapse step `LftMorph.fnPtr_inst_step` (with `σ = id`) carries to `Γ'`
+    intro Γ _ _ _ _ _ τ_fn τ'_fn γ δ n n' _ C' τs τs' _ _ βs ιs _ _ hγ hΓ₁ hv₀ hv₁ hlen hfr hC' hΓ₂ hδ
+      hΓ₃ hιlen hιlive hC hsat hargs hret _ _ _ _ _ Γ' _ _ hle _ _ _
+    have hP : Γ.Plain := ⟨hle.2.1, hle.2.2.2.2⟩
+    obtain ⟨Γ₀', rfl⟩ : ∃ Γ₀', Γ' = .ext Γ₀' :=
+      ⟨_, ExtLftCtx.Plain.eq_ext (Γ := Γ') ⟨hle.2.2.1, hle.consumed_right⟩⟩
+    rw [hP.eq_ext] at hΓ₁ hγ
+    rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext] at hΓ₁
+    subst hΓ₁
+    rw [ExtLftCtx.extend_ext] at hΓ₂
+    subst hΓ₂
+    rw [ExtLftCtx.freshBelow_ext] at hΓ₃
+    subst hΓ₃
+    rw [ExtLftCtx.lifetimes_ext] at hγ hfr hδ
+    unfold Value.replaceDead at hv₀ hv₁
+    have hm₀ : LftMorph (Option.map id) Γ.ctx Γ₀' := by
+      rw [Option.map_id]
+      exact LftMorph.of_ctxLe hle.1
+    obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl', hδ', hm,
+      hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
+      hm₀.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat
+    simp only [Value.substLifetimes_id] at hγ' hw₀ hw₁ hfr' hδ'
+    have hγ'' : γ' ∉ (ExtLftCtx.ext Γ₀').lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes := by
+      rw [ExtLftCtx.lifetimes_ext]
+      exact hγ'
+    have hfr'' : Fresh n' βs' (((ExtLftCtx.ext Γ₀').seal.freshBelow γ').lifetimes ∪
+        τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) := by
+      rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext, ExtLftCtx.lifetimes_ext]
+      exact hfr'
+    have hδ'' : δ' ∉ (((ExtLftCtx.ext Γ₀').seal.freshBelow γ').extend βs'
+        (LftVarConstraint.openFree (βs'.map some) C₂')).lifetimes ∪ τ_fn.allLifetimes ∪
+        τ'_fn.allLifetimes := by
+      rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext, ExtLftCtx.extend_ext,
+        ExtLftCtx.lifetimes_ext]
+      exact hδ'
+    have hιlen' : (ιs.map σ₂).length = n := by
+      rw [List.length_map]
+      exact hιlen
+    refine .fnPtr (ιs := ιs.map σ₂) (ExtLftCtx.noForbidden_ext _ _)
+      (ExtLftCtx.noForbidden_ext _ _) hγ'' rfl hw₀ hw₁ (by omega) hfr'' hcl' rfl hδ'' rfl hιlen'
+      hlive' (hclι hC) hsat' ?_ ?_
+    · intro k hk
+      have hk₀ : k < τs.length := by omega
+      have hk₁ : k < τs'.length := by omega
+      have ih := ((hargs k hk₀).fnptr_toPlain ⟨rfl, rfl⟩ rfl).collapse hm
+      rw [hτs' k hk₁ (by omega), hτs k hk₀ hk, Finset.image_empty] at ih
+      rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext, ExtLftCtx.extend_ext,
+        ExtLftCtx.freshBelow_ext]
+      exact ih.toExt
+    · have ih := (hret.fnptr_toPlain ⟨rfl, rfl⟩ rfl).collapse hm
+      rw [hτ, hτ', Finset.image_empty] at ih
+      rw [ExtLftCtx.seal_ext, ExtLftCtx.freshBelow_ext, ExtLftCtx.extend_ext,
+        ExtLftCtx.freshBelow_ext]
+      exact ih.toExt
   case symbolicElim =>
     intro _ _ _ _ _ _ _ he₀ he₁ hne _ _ _ Γ' Α' m' _ _ hrel _
     exact .symbolicElim he₀ he₁ (hrel.ne_fnptr hne)
@@ -1033,5 +1326,86 @@ theorem ExtForgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : ExtLftCtx}
     ExtForgettable D Δ Γ' μ Α inside τ :=
   ExtSubtype.mono_all.2 h hD hw Γ' Α ⟨hle, hP.1, hP'.1, hP'.2.trans hP.2.symm, hP.2⟩
     (fun _ hβ => Or.inl hβ)
+
+/-- In a context which neither binds nor consumes a lifetime, the innermost forgotten
+    borrow `μ^?` of extended forgettability is irrelevant: it is only consulted by
+    ExtForgettable-Cons-Exists, which then binds no lifetime (`γ⃗ ⊆ Γ.exists = ∅`), and
+    ExtForgettable-MutableBorrow resets it. -/
+theorem ExtForgettable.mu_plain {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
+    {μ : Option Lifetime} {Α : LftSet} {inside : Bool} {τ : Value} (hP : Γ.Plain)
+    (h : ExtForgettable D Δ Γ μ Α inside τ) (μ' : Option Lifetime) :
+    ExtForgettable D Δ Γ μ' Α inside τ := by
+  suffices H : Γ.Plain → ExtForgettable D Δ Γ μ' Α inside τ from H hP
+  apply ExtForgettable.recF
+    (motive_1 := fun Γ _ Α inside τ _ => Γ.Plain → ExtForgettable D Δ Γ μ' Α inside τ)
+    (t := h)
+  case var =>
+    intro _ _ _ _ _ _ hv htv _
+    exact .var hv htv
+  case box =>
+    intro _ _ _ _ _ _ hv _ ih hP
+    exact .box hv (ih hP)
+  case lit =>
+    intro _ _ _ _ _ _ hv _
+    exact .lit hv
+  case shrBorrow =>
+    intro _ _ _ _ _ _ _ hv hnf _
+    exact .shrBorrow hv hnf
+  case bot =>
+    intro _ _ _ _ _ _ hv _
+    exact .bot hv
+  case fnPtr =>
+    intro _ _ _ _ _ _ _ _ _ hv hnf _
+    exact .fnPtr hv hnf
+  case tuple =>
+    intro _ _ _ _ _ _ _ hv hsplit hlenΓ _ ih hP
+    exact .tuple hv hsplit hlenΓ (fun i hi => ih i hi (hP.split hsplit i (by omega)))
+  case mutLoan =>
+    intro _ _ _ _ _ _ _ hv hnf _ hor ih hP
+    exact .mutLoan hv hnf (ih hP.sealed) hor
+  case shrLoan =>
+    intro _ _ _ _ _ _ _ hv hnf _ hor ih hP
+    exact .shrLoan hv hnf (ih (hP.restrict _)) hor
+  case mutBorrow =>
+    intro _ _ _ _ _ _ _ _ hv hnf hsub hf _ _
+    exact .mutBorrow hv hnf hsub hf
+  case resBorrow =>
+    intro _ _ _ _ _ _ _ _ _ hv _ ih hP
+    exact .resBorrow hv (ih hP)
+  case resLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ hv _ _ ih₁ ih₂ hP
+    exact .resLoan hv (ih₁ hP) (ih₂ hP)
+  case adt =>
+    intro _ _ _ _ _ _ _ _ _ hv hd hlenα hlenτ hnfα hnfτ hlft hforg _ _
+    exact .adt hv hd hlenα hlenτ hnfα hnfτ hlft hforg
+  case cons =>
+    intro _ _ _ _ _ _ _ _ _ _ _ hv hd hlenτ hn hlenυ hsplit hlenΓ _ ih hP
+    exact .cons hv hd hlenτ hn hlenυ hsplit hlenΓ
+      (fun k hk => ih k hk (hP.split hsplit k (by omega)))
+  case consExists =>
+    intro Γ _ μ _ _ _ _ _ _ _ _ γs _ hv hd hlenτ hn hlenυ hlenγ hsub hnodup hΓ hsplit hlenΓ _ ih
+      hP
+    subst hΓ
+    have hγs : γs = [] := by
+      rw [hP.1] at hsub
+      exact List.eq_nil_iff_forall_not_mem.mpr
+        (fun γ hγ => Finset.notMem_empty γ (hsub (List.mem_toFinset.mpr hγ)))
+    subst hγs
+    have hP' : ((Γ.withExists (Γ.exists \ ([] : List Lifetime).toFinset)).extendC
+        (LftOptConstraint.leEach μ [])).Plain :=
+      ⟨by simp [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists, hP.1],
+        by simp [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists, hP.2]⟩
+    exact .consExists hv hd hlenτ hn hlenυ hlenγ hsub hnodup rfl hsplit hlenΓ
+      (fun k hk => ih k hk (hP'.split hsplit k (by omega)))
+  case struct =>
+    intro _ _ _ _ _ _ _ _ _ _ _ hv hd hlenα hlenτ hone hnoex hnfα hnfτ hf hsplit hlenΓ _ ih hP
+    exact .struct hv hd hlenα hlenτ hone hnoex hnfα hnfτ hf hsplit hlenΓ
+      (fun k hk hk' => ih k hk hk' (hP.split hsplit k hk))
+  case symbolic =>
+    intro _ _ _ _ _ _ _ hv _
+    exact .symbolic hv
+  case ifThenElse =>
+    intro _ _ _ _ _ _ _ _ hv _ _ ih₀ ih₁ hP
+    exact .ifThenElse hv (ih₀ hP) (ih₁ hP)
 
 end BorrowCheck.BC

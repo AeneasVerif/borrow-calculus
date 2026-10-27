@@ -19,6 +19,7 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
   | fakeMutLoan hv hP hr ih => exact .fakeMutLoan hv hP hv ih
   | resLoan hv hP hr ih => exact .resLoan hv hP hv ih
   | activatedResLoan hv hP hr ih => exact .activatedResLoan hv hP hv ih
+  | ghost hv hP hr ih => exact .ghost hv hP hv ih
   | activatedResBorrow hv hP hr ih => exact .activatedResBorrow hv hP hv ih
   | cyclicResLoan hv hP hr ih => exact .cyclicResLoan hv hP hv ih
   | shrLoan hv hP hr ih => exact .shrLoan hv hP hv ih

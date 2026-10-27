@@ -52,14 +52,272 @@ theorem extAccessBlocked_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m) (checkCurrent : Bool)
     {τ σ : BC.Value} (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m τ σ)
     (hb : extAccessBlocked Γ checkCurrent τ) : extAccessBlocked Γ checkCurrent σ := by
-  -- TODO(exadt-w3): induction on extended subtyping, as for
-  -- `sharedAccessBlockedAux_transport` (`SharedAccessHelpers`). The classification
-  -- only inspects the head constructor and the payloads of loans, whose premises are in
-  -- `m`, `strict(m)` or `shared-strict` (live modes); the `-Exists` loan rules
-  -- (`ExtSubtype-Shared-MutableLoan-Exists`, `-ReservedLoan-Exists`) bound the target
-  -- lifetime below by the mode's `ρ^?`, which is not dead (`hm`), and the `-View` rules
-  -- relate unblocked ADT types.
-  sorry
+  revert hm hb
+  generalize hΓx : (BC.ExtLftCtx.ext Γ) = Γx at h
+  generalize (∅ : BC.LftSet) = Α at h
+  have hseal : ∀ {Γy : BC.ExtLftCtx}, BC.ExtLftCtx.ext Γ = Γy → BC.ExtLftCtx.ext Γ = Γy.seal := by
+    intro Γy he
+    subst he
+    exact (BC.ExtLftCtx.seal_ext Γ).symm
+  have hkill : ∀ {Γy : BC.ExtLftCtx} {α : Option Lifetime}, BC.ExtLftCtx.ext Γ = Γy →
+      BC.LftDead Γ α → BC.ExtLftCtx.ext Γ = Γy.seal.kill α := by
+    intro Γy α he hd
+    subst he
+    rw [BC.ExtLftCtx.seal_ext, BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
+  induction h using BC.ExtSubtype.recSV (motive_2 := fun _ _ _ _ _ _ => True) with
+  | refl hv hw _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      exact hb
+  | literalValue hv _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | transRule _ _ ih₀₁ ih₁₂ =>
+      intro hm hb
+      exact ih₁₂ (hseal hΓx) hm (ih₀₁ (hseal hΓx) hm hb)
+  | mutBorrow hv hw hge _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.leDead hge
+  | shrBorrow hv hw hge _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.leDead hge
+  | mutLoan hv hw hle _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      intro hd
+      subst hΓx
+      exact ih (hseal rfl) hm.strict (hb (hd.leDead hle))
+  | resBorrow hv hw _ hge _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.leDead hge
+  | resBorrowActivate hv hw _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb
+  | resBorrowRight hv hw _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb
+  | resLoan hv hw hge hle _ _ _ _ _ _ ihf =>
+      intro hm hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      cases checkCurrent with
+      | false =>
+          exact ⟨trivial, fun hd => ihf (hseal rfl) hm.strict (hb.2 (hd.leDead hle))⟩
+      | true =>
+          exact ⟨hb.1.leDead hge, fun hd => ihf (hseal rfl) hm.strict (hb.2 (hd.leDead hle))⟩
+  | resLoanActivate hv hw _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.2
+  | resLoanDeadRight hv hw _ hd _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      cases checkCurrent with
+      | false => exact ⟨trivial, hb⟩
+      | true => exact ⟨hd, hb⟩
+  | shrLoan hv hw _ _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked] at hb ⊢
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm hb
+  | shrLoanSubsumed hv hw _ _ _ _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked] at hb
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm hb
+  | box hv _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | bot _ hw _ _ _ =>
+      intro _ _
+      subst hw
+      simp only [extAccessBlocked]
+  | mutLoanDeadLeft hv hw _ hd _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb
+      subst hΓx
+      exact ih rfl hm.strict (hb hd)
+  | shrLoanDeadLeft hv hw _ _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked] at hb
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm hb
+  | mutLoanRight hv hw _ _ _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
+      intro hd
+      subst hΓx
+      exact ih (hkill rfl hd) hm.strict hb
+  | mutLoanSame hv hw _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
+      intro _
+      exact ih (hseal hΓx) hm.strict hb
+  | shrLoanRight hv hw _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked]
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm hb
+  | tuple hv _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | adt hv _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | cons hv _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | consAdt hv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | adtStruct hv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | fnPtr _ _ _ _ hv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Value.eq_fnPtr_of_mapOptLifetimes hv
+      simp only [extAccessBlocked] at hb
+  | symbolicElim hv _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | symbolicSubtype hv _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | ifThenElse hv _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | sharedShrLoanLeft hv hw _ _ ih =>
+      intro hm hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked] at hb
+      subst hΓx
+      exact ih (BC.ExtLftCtx.restrict_ext Γ _).symm hm hb
+  | sharedBot _ hw _ _ =>
+      intro _ _
+      subst hw
+      simp only [extAccessBlocked]
+  | sharedMutLoanRight hv hw _ _ _ ih =>
+      intro _ hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
+      intro hd
+      subst hΓx
+      exact ih (hkill rfl hd) (ExtModeLive.sharedStrict _) hb
+  | sharedResLoan hv hw _ hge hle _ _ _ _ _ ihf =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      cases checkCurrent with
+      | false =>
+          exact ⟨trivial, fun hd =>
+            ihf (hseal rfl) (ExtModeLive.sharedStrict _) (hb.2 (hd.leDead hle))⟩
+      | true =>
+          exact ⟨hb.1.leDead hge, fun hd =>
+            ihf (hseal rfl) (ExtModeLive.sharedStrict _) (hb.2 (hd.leDead hle))⟩
+  | sharedResLoanActivate hv hw _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.2
+  | mutBorrowExists hv hw _ hge _ _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.leDead hge
+  | sharedMutLoanExists hv hw hmρ hle _ _ _ =>
+      intro hm _
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift]
+      intro hd
+      exact (hm.2 _ hmρ (hd.leDead hle)).elim
+  | sharedResLoanExists hv hw hmρ hge hle _ _ _ _ _ ihf =>
+      intro hm hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      cases checkCurrent with
+      | false => exact ⟨trivial, fun hd => (hm.2 _ hmρ (hd.leDead hle)).elim⟩
+      | true => exact ⟨hb.1.leDead hge, fun hd => (hm.2 _ hmρ (hd.leDead hle)).elim⟩
+  | sharedResBorrowExists hv hw _ _ hge _ _ _ =>
+      intro _ hb
+      subst hv
+      subst hw
+      subst hΓx
+      simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
+      exact hb.leDead hge
+  | sharedAdtStructView hv _ _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | sharedConsAdtView hv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      intro _ hb
+      subst hv
+      simp only [extAccessBlocked] at hb
+  | covariant _ _ => trivial
+  | contravariant _ _ => trivial
+  | invariant _ _ _ _ => trivial
 
 /-- The counterpart of `BC.SharedSubtype.access_usableMutLoan` for an extended
     subtyping premise in a live shared mode. -/

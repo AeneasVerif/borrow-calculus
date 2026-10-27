@@ -90,7 +90,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       rfl
   case h_8 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
@@ -101,6 +101,9 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
   case h_10 =>
       obtain ⟨rfl, hc⟩ := h
       simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
+  case h_25 =>
+      obtain ⟨rfl, hc⟩ := h
+      simp only [Value.toBC, CyclicRepr.toBC_shape hc]
   case h_11 =>
       obtain ⟨-, rfl, rfl, hc⟩ := h
       simp only [shrLoan_shape, CyclicRepr.toBC_shape hc]
@@ -153,7 +156,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
       · simp only [BC.Value.shape, hτs]
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_26 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
@@ -293,6 +296,10 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
       exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1 hm)
+  | ghost hv hl ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .ghost rfl (ih hΓ hr hsrc hw hm)
   | lit hv hσ hs =>
       rw [hv] at hrel
       rw [hrel.invert]

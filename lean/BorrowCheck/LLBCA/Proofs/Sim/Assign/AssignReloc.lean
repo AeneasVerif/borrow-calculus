@@ -118,6 +118,9 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
       exact ⟨out, hc, .enterActivatedResLoan hv hp⟩
+  | enterGhost hv hi ih =>
+      obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
+      exact ⟨out, hc, .enterGhost hv hp⟩
   | enterActivatedResBorrow hv hi ih =>
       obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
       exact ⟨out, hc, .enterActivatedResBorrow hv hp⟩
@@ -359,6 +362,7 @@ private theorem PlaceEval.consAnon_to_pushAnon
   | ifThenElse hv hi ih => exact .ifThenElse hv ih
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk ih
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv ih
+  | enterGhost hv hi ih => exact .enterGhost hv ih
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hk hl hi ih =>
       exact .cyclicResBorrow hv hP hk hl.consAnon_to_pushAnon ih
@@ -538,7 +542,8 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hunderPos : ρ.pos = i) (Q : PathElems)
     (hunderProjs : ρ.projs = Pi ++ Q)
     (hres : ∀ ℓ a₀ a p c vis b₀ b f ts,
-      r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
+      r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)
+    (hgh : ∀ x ηs, r ≠ .ghost x ηs := by intros; simp) :
     Path.Disjoint σ ρ := by
   obtain ⟨j, L⟩ := σ
   obtain ⟨k, R⟩ := ρ
@@ -567,7 +572,7 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨vs, hx⟩ |
           ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
           ⟨α, x, hx⟩ |
-          ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
+          ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩ | ⟨x, ηs, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d₀ d e)
         · exact absurd hx (hnd.2.2.1 x τ)
@@ -575,6 +580,7 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
         · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f ηs_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
         · exact hres ℓ a₀ a p c vis b₀ b f ts hx
+        · exact hgh x ηs hx
   simp only [Path.Disjoint, Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
@@ -620,7 +626,9 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
     (hres₁ : ∀ ℓ a₀ a p c vis b₀ b f ts,
       r₁ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)
     (hres₂ : ∀ ℓ a₀ a p c vis b₀ b f ts,
-      r₂ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
+      r₂ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)
+    (hgh₁ : ∀ x ηs, r₁ ≠ .ghost x ηs := by intros; simp)
+    (hgh₂ : ∀ x ηs, r₂ ≠ .ghost x ηs := by intros; simp) :
     Path.Disjoint σ₁ σ₂ := by
   rcases hrel₁ with hs₁ | ⟨hi₁, Q₁, hP₁, hρ₁⟩
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, -⟩
@@ -628,10 +636,10 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
       subst hs₂
       simpa [Path.Disjoint, Path.IsPrefix] using hdisjoint
     · exact reloc_shift_under_disj hlook hread_v hwrite
-        hnd₁ hnotBot₁ h₁ hs₁ h₁' hi₂ Q₂ hP₂ hres₁
+        hnd₁ hnotBot₁ h₁ hs₁ h₁' hi₂ Q₂ hP₂ hres₁ hgh₁
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, hρ₂⟩
     · have hd := reloc_shift_under_disj hlook hread_v hwrite
-        hnd₂ hnotBot₂ h₂ hs₂ h₂' hi₁ Q₁ hP₁ hres₂
+        hnd₂ hnotBot₂ h₂ hs₂ h₂' hi₁ Q₁ hP₁ hres₂ hgh₂
       exact ⟨hd.2, hd.1⟩
     · obtain ⟨p₁, P₁⟩ := σ₁
       obtain ⟨p₂, P₂⟩ := σ₂
@@ -663,8 +671,18 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | bot hv | shrLoan hv | fieldTuple hv | fieldAdt hv
-      | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
+      | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | ghost hv =>
           cases hv
+  | ghost he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | ghost he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .ghost rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
   | resLoan he hP hout hi ih =>
       subst he
       subst hout
@@ -871,6 +889,15 @@ theorem MutRead.write_new {w old new out : Value}
           subst eP
           exact MutRead.fakeMutLoan hout hP (ih hw₂)
       | _ => simp_all
+  | ghost he hP _ ih =>
+      subst he
+      cases hwrite with
+      | ghost he₂ hP₂ hout hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact MutRead.ghost hout hP (ih hw₂)
+      | _ => simp_all
   | resLoan he hP _ ih =>
       subst he
       cases hwrite with
@@ -942,6 +969,9 @@ theorem MutRead.write_self {w old : Value} {P : PathElems}
   | fakeMutLoan he hP _ ih =>
       subst he
       exact Write.fakeMutLoan rfl hP rfl ih
+  | ghost he hP _ ih =>
+      subst he
+      exact Write.ghost rfl hP rfl ih
   | resLoan he hP _ ih =>
       subst he
       exact Write.resLoan rfl hP rfl ih
@@ -1026,6 +1056,9 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
       exact ⟨σ', hr, .enterActivatedResLoan hv hp⟩
+  | enterGhost hv hi ih =>
+      obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
+      exact ⟨σ', hr, .enterGhost hv hp⟩
   | enterActivatedResBorrow hv hi ih =>
       obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
       exact ⟨σ', hr, .enterActivatedResBorrow hv hp⟩

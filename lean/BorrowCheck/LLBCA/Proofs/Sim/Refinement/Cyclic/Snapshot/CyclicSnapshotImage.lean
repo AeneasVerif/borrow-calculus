@@ -54,6 +54,9 @@ theorem Value.cyclicSnapshot_toBC
           | false => simp only [Value.cyclicSnapshot, Value.toBC]
           | true => simp only [Value.cyclicSnapshot, Value.toBC]
       | true => simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
+  | ghost c ηs =>
+      have hc := hh.subread (Read.ghost rfl rfl (.base rfl rfl)) (by simp)
+      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | resBorrow | cyclicResBorrow =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, ↓reduceIte]
   | activatedResLoan | activatedResBorrow =>

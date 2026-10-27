@@ -52,15 +52,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          filtered, exactly as in `Subtype-MutableBorrow`. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ_p
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c _ =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       /- The current promise stays below the pinned initial one, and the pinned
          initial current view stays below the current one: `Subtype-DeadMutableBorrow`
          moves `τ_p` contravariantly and `τ_c` covariantly. -/
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p τ_p_0 ∧
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ .sharedStrict τ_c_0 τ_c) ∧
+      Pin D Δ (.ext Γ) ∅ .sharedStrict τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
   | .cyclicMutLoan vis _ Α_c α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
@@ -98,8 +97,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       -- the pinned initial views bound the current ones, as for `DMB`
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p τ_p_0 ∧
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ .sharedStrict τ_c_0 τ_c) ∧
+      Pin D Δ (.ext Γ) ∅ .sharedStrict τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
@@ -171,11 +169,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+  | .activatedResLoan α τ_p τ_c β τ_f v_l _ =>
       BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
       v_l.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_l (.mutLoan β τ_f)
+  | .ghost v _ => v.WellFormed D Δ Γ Α allowDead
   | .cyclicResLoan vis _ Α_c β₀ β τ_f τs v_c =>
       BC.LftLe Γ (some β₀) (some β) ∧
       (vis = false → BC.LftDead Γ (some β)) ∧
@@ -222,8 +221,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
-      (∃ X ⊆ Γ.live \ Γ.frozen,
-        BC.ExtSubtype D Δ.toBC ⟨Γ.toLftCtx, X, ∅⟩ ∅ .sharedStrict τ_i_0 τ) ∧
+      Pin D Δ (.ext Γ) ∅ .sharedStrict τ_i_0 τ ∧
       BC.Value.WellFormed D Δ.toBC τ_i_0
   /- Function pointers (`doc/Proofs/llbca.typ`, "Function pointers"): the pinned
      initial visible type `τ_fn,0` (below the visible type `τ_fn`, which

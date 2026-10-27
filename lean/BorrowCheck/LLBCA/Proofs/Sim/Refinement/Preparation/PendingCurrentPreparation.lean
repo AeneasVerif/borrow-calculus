@@ -29,7 +29,7 @@ theorem PlaceEval.sharedPreparationChild_adt
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
   | enterVirtualBottom hv hp
-  | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
+  | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp | enterGhost hv hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild,
         Option.some.injEq, Prod.mk.injEq] at he

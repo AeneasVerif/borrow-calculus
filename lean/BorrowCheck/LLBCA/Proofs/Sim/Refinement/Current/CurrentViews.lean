@@ -38,7 +38,8 @@ mutual
 theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
     CurrentViews D Γ_s v v := by
   cases v with
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow => rfl
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+  | ghost => rfl
   | tuple vs => exact CurrentViewsList.refl vs
   | box v => exact CurrentViews.refl v
   | mutBorrow ℓ α₀ α τ₀ τ v | shrLoan vis ℓ α v =>
@@ -134,7 +135,7 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : LftCtx}
   generalize hnew : Value.shrBorrow ℓ α₀ τ₀ α τ' = new at hwrite
   induction hwrite with
   | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
-  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
+  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih | ghost hv hp ho hi ih =>
       subst_vars
       cases hspine
   | base hPi hout =>
@@ -319,7 +320,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   case h_8 =>
       cases h
       cases v with
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow => rfl
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ghost => rfl
       | tuple vs => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | box v | mutBorrow ℓ α₀ α τ₀ τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩

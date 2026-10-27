@@ -188,7 +188,8 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
         witness ≠ .adt T n? cons αs τs vs ηs))
     (hread : EnvRead Ω source witness)
     (hres : ∀ k a₀ a p c vis b₀ b f ts, witness ≠ .resLoan true k a₀ a p c vis b₀ b f ts := by
-      intros; simp) :
+      intros; simp)
+    (hgh : ∀ x ηs, witness ≠ .ghost x ηs := by intros; simp) :
     ∃ target,
       MutBorrowRelocated i Pi source target ∧
       EnvRead
@@ -220,7 +221,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
               ⟨x, τ, hx⟩ |
               ⟨vs, hx⟩ |
               ⟨T, n?, cns, αs, τs, vs, ηs, hx⟩ |
-              ⟨α, value, hx⟩ | ⟨k, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
+              ⟨α, value, hx⟩ | ⟨k, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩ | ⟨xg, ηsg, hx⟩
             · exact (hnd.1 x hx).elim
             · exact
                 (hnd.2.1 k α₀ α' τ₀ τ current hx).elim
@@ -229,6 +230,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
             · exact (hnd.2.2.2.2.2 T n? cns αs τs vs ηs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
             · exact (hres k a₀ a p c vis b₀ b f ts hx).elim
+            · exact (hgh xg ηsg hx).elim
       · have hdisjoint :
             Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2,
@@ -271,6 +273,9 @@ theorem PlaceEval.mutBorrowReloc_out
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResLoan hv hi'⟩
+  | enterGhost hv hi ih =>
+      obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .loan)
+      exact ⟨ρ', hrel', .enterGhost hv hi'⟩
   | enterActivatedResBorrow hv hi ih =>
       obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResBorrow hv hi'⟩
@@ -520,7 +525,7 @@ theorem mutBorrowReloc_in_mutLoan
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
                     ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
-                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
+                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩ | ⟨xg, ηsg, hx⟩
                   · simp_all
                   · simp_all
                   · simp_all
@@ -528,6 +533,7 @@ theorem mutBorrowReloc_in_mutLoan
                   · simp_all
                   · simp_all
                   · cases hx
+                  · simp_all
           · right
             refine ⟨⟨j, projs⟩, Or.inl rfl, ?_⟩
             cases hread with
@@ -619,7 +625,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     ⟨x, τ₀, hx⟩ |
                     ⟨vs, hx⟩ |
                     ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
-                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
+                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩ | ⟨xg, ηsg, hx⟩
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
@@ -652,6 +658,10 @@ theorem mutBorrowReloc_in_mutBorrow
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
+                    | _ => simp only [reduceCtorEq] at *
+                  · subst hx
+                    cases hwriteMid with
+                    | base hP hout => exact (hsuffix hP).elim
                     | _ => simp only [reduceCtorEq] at *
                   · subst hx
                     cases hwriteMid with
@@ -692,7 +702,8 @@ theorem mutBorrowReloc_in_simple
           (.mutBorrow ℓ α (some β) τ_p τ_p v_c) Ω')
         target witness)
     (hres : ∀ k a₀ a p c vis b₀ b f ts, witness ≠ .resLoan true k a₀ a p c vis b₀ b f ts := by
-      intros; simp) :
+      intros; simp)
+    (hgh : ∀ x ηs, witness ≠ .ghost x ηs := by intros; simp) :
     ∃ source,
       MutBorrowRelocated i Pi source target ∧
       EnvRead Ω source witness := by
@@ -757,7 +768,7 @@ theorem mutBorrowReloc_in_simple
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
                     ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, ηs_f, hx⟩ |
-                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩
+                    ⟨α_f, value_f, hx⟩ | ⟨k_f, a₀_f, a_f, p_f, c_f, vis_f, b₀_f, b_f, f_f, ts_f, hx⟩ | ⟨xg, ηsg, hx⟩
                   · exact (hnd.1 x hx).elim
                   · exact
                       (hnd.2.1 k δ₀ δ τ₀ τ current hx).elim
@@ -771,6 +782,7 @@ theorem mutBorrowReloc_in_simple
                   · exact
                       (hnd.2.2.2.2.2.1 α_f value_f hx).elim
                   · exact (hres k_f a₀_f a_f p_f c_f vis_f b₀_f b_f f_f ts_f hx).elim
+                  · exact (hgh xg ηsg hx).elim
           · refine ⟨⟨j, projs⟩, Or.inl rfl, ?_⟩
             cases hread with
             | base hlookTarget hinner =>
@@ -929,7 +941,7 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
             exact ⟨⟨i + 1, S⟩, _, .inl rfl, consAnon_envRead_succ.mpr hafter⟩
         | base hP ht => exact (hn hP).elim
         | var hs | derefBox hs | derefMutBorrow hs
-        | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
+        | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs | ghost hs
         | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
         | fieldAdt hs | ifThenElse hs => cases hs
       · have hd : Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ := ⟨fun h => hp h.2, fun h => hq h.2⟩
@@ -966,7 +978,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
           | base hp hv => cases hv
           | var hv | derefBox hv | cyclicMutBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv | cyclicResLoan hv
-          | activatedResLoan hv | activatedResBorrow hv | bot hv | fieldTuple hv | fieldAdt hv
+          | activatedResLoan hv | ghost hv | activatedResBorrow hv | bot hv | fieldTuple hv | fieldAdt hv
           | ifThenElse hv => cases hv
       | succ j =>
           have hr := consAnon_envRead_succ.mp hread
@@ -987,7 +999,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                       exact ⟨⟨i, projs⟩, _, .inl rfl, .base hlook hs⟩
                   | base hp ht | var hv hp ht | derefBox hv hp ht | derefMutBorrow hv hp ht
                   | cyclicMutBorrow hv hp ht
-                  | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht
+                  | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht | ghost hv hp ht
                   | activatedResBorrow hv hp ht | cyclicResLoan hv hp ht | shrLoan hv hp ht
                   | bot hv hp ht | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
                   | ifThenElse hv hp ht => cases ht

@@ -62,6 +62,8 @@ theorem Value.expand_eq_mutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
@@ -118,6 +120,8 @@ theorem Value.expand_eq_cyclicMutLoan {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -176,6 +180,8 @@ theorem Value.expand_eq_mutBorrow {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -237,6 +243,8 @@ theorem Value.expand_eq_cyclicMutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
@@ -297,6 +305,8 @@ theorem Value.expand_eq_resLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
@@ -355,6 +365,8 @@ theorem Value.expand_eq_resBorrow {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -416,6 +428,8 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | adt =>
@@ -472,6 +486,8 @@ theorem Value.expand_eq_cyclicResBorrow {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -530,6 +546,8 @@ theorem Value.expand_eq_shrBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
@@ -586,6 +604,8 @@ theorem Value.expand_eq_shrLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
+      simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
@@ -639,6 +659,8 @@ theorem Value.expand_eq_lit {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -699,6 +721,8 @@ theorem Value.expand_eq_ifThenElse {s : SymbolId} {c : Bool} {y : Value}
   | resLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | activatedResLoan =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+  | ghost =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | cyclicResLoan =>
       simp only [Value.expandFn, reduceCtorEq] at h
@@ -893,6 +917,12 @@ theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
       simp only [Value.expandFn]
       exact .enterActivatedResLoan rfl hih
+  | enterGhost hv hin ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterGhost rfl hih
   | fieldTuple hv hget hP hin ih =>
       subst hv; subst hP
       rename_i π₀ π₁ v_i w₀ vs i Q k₀
@@ -1088,16 +1118,38 @@ theorem Value.expand_eq_activatedResBorrow {s : SymbolId} {c : Bool} {y v : Valu
       | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | _ => simp only [Value.expandFn, reduceCtorEq] at h
 
-theorem Value.expand_eq_activatedResLoan {s : SymbolId} {c : Bool} {y v : Value}
-    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
-    (h : y.expandFn s c = .activatedResLoan α τ_p τ_c β τ_f v)
+theorem Value.expand_eq_ghost {s : SymbolId} {c : Bool} {y v : Value} {ηs : List Lifetime}
+    (h : y.expandFn s c = .ghost v ηs)
     (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
-    ∃ τ_p₀ τ_c₀ τ_f₀ v₀, y = .activatedResLoan α τ_p₀ τ_c₀ β τ_f₀ v₀ ∧
+    ∃ v₀, y = .ghost v₀ ηs ∧ v = v₀.expandFn s c := by
+  cases y with
+  | ghost w ηs' =>
+      simp only [Value.expandFn, Value.ghost.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨w, rfl, rfl⟩
+  | ifThenElse s' b' w' τ'_i_0 τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
+      simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | lit | fnPtr | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | adt =>
+      simp only [Value.expandFn, reduceCtorEq] at h
+
+theorem Value.expand_eq_activatedResLoan {s : SymbolId} {c : Bool} {y v : Value}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {ηs : List Lifetime}
+    (h : y.expandFn s c = .activatedResLoan α τ_p τ_c β τ_f v ηs)
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
+    ∃ τ_p₀ τ_c₀ τ_f₀ v₀, y = .activatedResLoan α τ_p₀ τ_c₀ β τ_f₀ v₀ ηs ∧
       v = v₀.expandFn s c := by
   cases y with
-  | activatedResLoan α' p' q' β' f' w =>
+  | activatedResLoan α' p' q' β' f' w ηs' =>
       simp only [Value.expandFn, Value.activatedResLoan.injEq] at h
-      obtain ⟨rfl, -, -, rfl, -, rfl⟩ := h
+      obtain ⟨rfl, -, -, rfl, -, rfl, rfl⟩ := h
       exact ⟨p', q', f', w, rfl, rfl⟩
   | ifThenElse s' b' w' τ'_i_0 τ' =>
       have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
@@ -1322,6 +1374,14 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
         Value.expand_eq_activatedResLoan hx.symm (Value.stripGuard_ne s y)
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
       exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterActivatedResLoan rfl hp), hw, hng⟩
+  | enterGhost hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_ghost hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterGhost rfl hp), hw, hng⟩
   | fieldTuple hv hget hP hin ih =>
       intro π y hx
       subst hv hP
@@ -1563,7 +1623,7 @@ private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | fnPtr | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse | ghost =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 private theorem toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
@@ -1577,7 +1637,7 @@ private theorem toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
       simp [Value.toMutOrCyclicLoan, eq_comm]
   | lit | fnPtr | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse | ghost =>
       simp [Value.toMutOrCyclicLoan]
 
 theorem Value.toBorrowCurrent_of_expand {s : SymbolId} {c : Bool} {y v : Value}
@@ -1703,8 +1763,9 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-    exact (hinv.core.anonDroppable hq hb).expandFn hD s c
-      ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)
+    exact ((hinv.core.anonDroppable hq hb).expandFn hD s c
+      ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)).of_hiddenOf_eq
+      (Value.hiddenOf_expandFn s c _)
   · intro p hp
     rw [Env.expand_outFrames, Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -1721,7 +1782,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro ℓ n hd
     exact h hd.of_expand
   · -- TODO(exadt-w3): `hidden_wf(Γ, Ω)` is preserved by simplification: `expandFn`
-    -- keeps every ADT value's hidden list (`Value.hiddenOf_expandFn`) and the reads of
+    -- keeps every ADT value's hidden list (`Value.hiddenAdt_expandFn`) and the reads of
     -- the simplified environment come from reads of `Ω` (`EnvRead.of_expand`).
     sorry
   · -- TODO(exadt-w3): `hidden_constraints_valid(Γ, Ω)` is preserved by simplification:

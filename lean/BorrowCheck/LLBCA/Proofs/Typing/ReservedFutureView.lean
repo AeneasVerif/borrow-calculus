@@ -111,18 +111,28 @@ theorem Read.reservedFutureView_payload {inner v : Value} {P : PathElems}
 theorem Read.reservedLoanActivation {inner v : Value} {P : PathElems}
     (h : Read inner P v) :
     Read (if res then
-      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β)
+      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs
       else inner.reservedFutureView vis β)
       (if res then .loan :: reservedFuturePath vis β P else reservedFuturePath vis β P) v := by
   cases res with
   | false => exact h.reservedFutureView
   | true => exact .activatedResLoan rfl rfl h.reservedFutureView
 
+theorem Read.reservedLoanGhostActivation {inner v : Value} {P : PathElems}
+    (h : Read inner P v) :
+    Read (if res then
+      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs
+      else .ghost (inner.reservedFutureView vis β) ηs)
+      (.loan :: reservedFuturePath vis β P) v := by
+  cases res with
+  | false => exact .ghost rfl rfl h.reservedFutureView
+  | true => exact .activatedResLoan rfl rfl h.reservedFutureView
+
 theorem Read.reservedLoanActivation_payload {inner v : Value} {P : PathElems}
     (hr : Read (if res then
-      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β)
+      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs
       else inner.reservedFutureView vis β) P v)
-    (hn : v ≠ .activatedResLoan α p c β f (inner.reservedFutureView vis β))
+    (hn : v ≠ .activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs)
     (hf : v ≠ .fakeMutLoan none inner) :
     ∃ Q, P = (if res then .loan :: reservedFuturePath vis β Q
       else reservedFuturePath vis β Q) ∧ Read inner Q v := by
@@ -136,6 +146,34 @@ theorem Read.reservedLoanActivation_payload {inner v : Value} {P : PathElems}
       · exact (hn he.symm).elim
       · obtain ⟨Q, hR, hread⟩ := hi.reservedFutureView_payload hf
         exact ⟨Q, by simpa only [hR, ↓reduceIte] using hP, hread⟩
+
+/-- Payload inversion for the activation of a reserved loan whose non-reserved
+    branch is wrapped in a ghost holder (rule `ResBorrowActivate`). -/
+theorem Read.reservedLoanGhostActivation_payload {inner v : Value} {P : PathElems}
+    (hr : Read (if res then
+      Value.activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs
+      else .ghost (inner.reservedFutureView vis β) ηs) P v)
+    (hn : v ≠ .activatedResLoan α p c β f (inner.reservedFutureView vis β) ηs)
+    (hg : v ≠ .ghost (inner.reservedFutureView vis β) ηs)
+    (hf : v ≠ .fakeMutLoan none inner) :
+    ∃ Q, P = .loan :: reservedFuturePath vis β Q ∧ Read inner Q v := by
+  cases res with
+  | false =>
+      rcases hr.single_child
+          (Value.single_child_of_equations (e := .loan) (inner := inner.reservedFutureView vis β)
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
+        ⟨hP, he⟩ | ⟨R, hP, hi⟩
+      · exact (hg he.symm).elim
+      · obtain ⟨Q, hR, hread⟩ := hi.reservedFutureView_payload hf
+        exact ⟨Q, by rw [hP, hR], hread⟩
+  | true =>
+      rcases hr.single_child
+          (Value.single_child_of_equations (e := .loan) (inner := inner.reservedFutureView vis β)
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
+        ⟨hP, he⟩ | ⟨R, hP, hi⟩
+      · exact (hn he.symm).elim
+      · obtain ⟨Q, hR, hread⟩ := hi.reservedFutureView_payload hf
+        exact ⟨Q, by rw [hP, hR], hread⟩
 
 theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
     (h : ToLLBC D Δ v w) : ToLLBC D Δ (v.reservedFutureView vis β) w := by

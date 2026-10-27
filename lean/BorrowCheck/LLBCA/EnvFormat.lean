@@ -15,7 +15,7 @@ scoped syntax:lead "MB" term term " (" term " | " term ")" : term
 scoped syntax:lead "RL" term:arg term:arg term:arg
   " (" term " | " term ")" term:arg term:arg term:arg term:arg : term
 scoped syntax:lead "ARL" term:arg
-  " (" term " | " term ")" term:arg term:arg term:arg : term
+  " (" term " | " term ")" term:arg term:arg term:arg term:arg : term
 scoped syntax:lead "⊥" "(" term "," term ")" : term
 
 open scoped BorrowCheck.LLBCA
@@ -32,7 +32,7 @@ private def delabExpr (e : Expr) : DelabM Term :=
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 6 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 5 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 6 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4 ||
@@ -187,7 +187,8 @@ def delabValueActivatedResLoan : Delab := do
   let β ← delabArg 3
   let τ_f ← delabArg 4
   let v_l ← delabArg 5
-  `(ARL $α ($τ_p | $τ_c) $β ($τ_f) ($v_l))
+  let ηs ← delabArg 6
+  `(ARL $α ($τ_p | $τ_c) $β ($τ_f) ($v_l) $ηs)
 
 @[app_delab BorrowCheck.LLBCA.Value.cyclicResLoan]
 def delabValueCyclicResLoan : Delab := do
@@ -259,8 +260,8 @@ def Value.fmt : Value → String
   | .mutLoan vis l α₀ α τ_f τs => s!"ML {vis} {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp_0 τp vc =>
     s!"MB {l} {α₀} {α} {τp_0} ({τp} | {vc.fmt})"
-  | .deadMutBorrow α τp_0 τp τc_0 τc =>
-      s!"DMB {α} {τp_0} {τc_0} ({τp} | {τc})"
+  | .deadMutBorrow α τp_0 τp τc_0 τc ηs =>
+      s!"DMB {α} {τp_0} {τc_0} ({τp} | {τc}) {ηs}"
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
@@ -282,8 +283,8 @@ def Value.fmt : Value → String
       s!"CRB {ℓ} {lftSetFmt Α_c} ({β₀}, {β}) ({τ_f_0}) ({τ_f}) ({τ_p}) {τs}"
   | .resLoan «res» ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       s!"RL {«res»} {ℓ} ({α₀}, {α}) ({τ_p} | {v_c.fmt}) {vis} ({β₀}, {β}) ({τ_f}) {τs}"
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      s!"ARL {α} ({τ_p} | {τ_c}) {β} ({τ_f}) ({v_l.fmt})"
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
+      s!"ARL {α} ({τ_p} | {τ_c}) {β} ({τ_f}) ({v_l.fmt}) {ηs}"
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       s!"CRL {vis} {ℓ} {lftSetFmt Α_c} ({β₀}, {β}) ({τ_f}) {τs} ({v_c.fmt})"
   | .box v =>
@@ -297,6 +298,7 @@ def Value.fmt : Value → String
   | .fnPtr f τs τ_fn τ_fn_0 =>
     s!"FnPtr {f} ⟨{String.intercalate ", " (τs.map BC.Value.fmt)}⟩ ({τ_fn_0}, {τ_fn})"
   | .ifThenElse s b v τ_i_0 τ => s!"if s{s.id}:{b} ({v.fmt}, {τ_i_0}, {τ})"
+  | .ghost v ηs => s!"GH ({v.fmt}) {ηs}"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v

@@ -23,6 +23,7 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
   | tuple vs => exact Values.WeakWellFormed.bcWellFormed h
   | box v | fakeMutLoan α v | shrLoan vis ℓ α v =>
       exact Value.WeakWellFormed.bcWellFormed (v := v) h
+  | ghost v ηs => exact Value.WeakWellFormed.bcWellFormed (v := v) h
   | mutLoan | cyclicMutLoan => exact ⟨h.1, fun t ht => ((h.2 t ht).1)⟩
   | mutBorrow => exact ⟨h.1, h.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.1⟩
   | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.2.2⟩
@@ -138,6 +139,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
       have hs := Values.EndLifetimes.refl_of_valid hD hw hl
       exact .tuple rfl rfl rfl (fun i hi => hs.get hi hi)
   | box v => exact .box rfl rfl (Value.EndLifetimes.refl_of_valid hD hw hl)
+  | ghost v ηs => exact .ghost rfl rfl (Value.EndLifetimes.refl_of_valid hD hw hl)
   | mutLoan =>
       exact .mutLoan rfl rfl (bc_end_self hD hl.2.2.1 hw.1) rfl
         (fun i hi => bc_end_self hD (hl.2.2.2 _ (List.getElem_mem hi))

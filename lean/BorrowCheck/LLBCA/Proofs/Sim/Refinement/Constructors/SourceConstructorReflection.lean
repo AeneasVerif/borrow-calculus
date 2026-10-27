@@ -126,6 +126,13 @@ private theorem source_constructor_reflection_exact
       exact snapshot_source_bound hwf.declsWf hw hv hb
   | var a child => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | bot child τ => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+  | ghost child ηs =>
+      have hread : Read (.ghost child ηs) [PathElem.loan] child := .ghost rfl rfl (.base rfl rfl)
+      have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread) hm htable
+        (hs.ghost_inv rfl) (by simpa only [Value.toBC] using hcf)
+      rw [Env.alphaAt_append' hr] at hbound
+      simp only [Value.alphaAt] at hbound
+      simpa only [Value.cyclicSnapshot, Value.toBC] using hbound
   | fnPtr f τs τ_fn =>
       cases τ_fn with
       | fnPtr | bot | var =>
@@ -361,7 +368,7 @@ private theorem source_constructor_reflection_exact
           simp only [Value.alphaAt] at hbound
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact BC.SubtypeM.shrLoan_shared hbound
-  | activatedResLoan α p c β f child =>
+  | activatedResLoan α p c β f child ηs =>
       cases α with
       | some α => exact (hw.1.not_live hv.1).elim
       | none =>
@@ -385,7 +392,7 @@ private theorem source_constructor_reflection_exact
                   -- `Value.source_constructor_reflection` to extended views in a mode.
                   exact sorry)
                   (.mutLoanDeadLeft rfl rfl (by decide) .empty (.refl rfl))
-              have hread : Read (.activatedResLoan none p c none f child) [PathElem.loan] child :=
+              have hread : Read (.activatedResLoan none p c none f child ηs) [PathElem.loan] child :=
                 .activatedResLoan rfl rfl (.base rfl rfl)
               have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread) hm
                 hv.2.2.2.2.2 htable hold hchild hc

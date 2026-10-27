@@ -132,6 +132,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
   | deadShrBorrow α τ₀ τ =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
+  | ghost v _ => exact runtime_valid_intersection v hΓ hΞ
   | adt T n cons αs τs vs ηs =>
       cases αs with
       | none =>

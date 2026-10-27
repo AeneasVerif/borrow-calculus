@@ -33,25 +33,26 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∃ d, w = .bot (some d) τ ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
         ∃ d, w = .resLoan res ℓ a₀ α p d vis b₀ β f ts ∧ InitialViews D Δ Γ c d
-    | .activatedResLoan α p c β f v =>
-        ∃ d, w = .activatedResLoan α p c β f d ∧ InitialViews D Δ Γ v d
+    | .activatedResLoan α p c β f v ηs =>
+        ∃ d, w = .activatedResLoan α p c β f d ηs ∧ InitialViews D Δ Γ v d
     | .activatedResBorrow α p β f v =>
         ∃ d, w = .activatedResBorrow α p β f d ∧ InitialViews D Δ Γ v d
     | .cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
         ∃ d, w = .cyclicResLoan vis ℓ Α_c b₀ β f ts d ∧ InitialViews D Δ Γ c d
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d, w = .ifThenElse s b d τ_i_0 τ ∧ InitialViews D Δ Γ c d
+    | .ghost c ηs => ∃ d, w = .ghost d ηs ∧ InitialViews D Δ Γ c d
     | _ => w = v := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13
   | h_14 | h_15 | h_16 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
       exact ⟨_, rfl, hc⟩
   case h_2 | h_3 =>
       exact ⟨_, rfl, h⟩
-  case h_17 =>
+  case h_18 =>
       cases h
       cases v with
       | resBorrow | cyclicResBorrow => rfl
@@ -65,6 +66,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ⟨_, rfl, InitialViews.refl _⟩
       | ifThenElse s b c τ_i_0 τ =>
           exact ⟨_, rfl, InitialViews.refl _⟩
+      | ghost c ηs => exact ⟨_, rfl, InitialViews.refl _⟩
       | tuple cs | adt T n cons αs τs cs _ =>
           exact ⟨_, rfl, InitialViewsList.refl _⟩
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
@@ -94,24 +96,25 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | .bot (some d) t => ∃ c, v = .bot (some c) t ∧ InitialViews D Δ Γ c d
     | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
         ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ InitialViews D Δ Γ c d
-    | .activatedResLoan α p t β f d =>
-        ∃ c, v = .activatedResLoan α p t β f c ∧ InitialViews D Δ Γ c d
+    | .activatedResLoan α p t β f d ηs =>
+        ∃ c, v = .activatedResLoan α p t β f c ηs ∧ InitialViews D Δ Γ c d
     | .activatedResBorrow α p β f d =>
         ∃ c, v = .activatedResBorrow α p β f c ∧ InitialViews D Δ Γ c d
     | .cyclicResLoan vis ℓ Α_c b₀ β f ts d =>
         ∃ c, v = .cyclicResLoan vis ℓ Α_c b₀ β f ts c ∧ InitialViews D Δ Γ c d
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c, v = .ifThenElse s b c τ_i_0 τ ∧ InitialViews D Δ Γ c d
+    | .ghost d ηs => ∃ c, v = .ghost c ηs ∧ InitialViews D Δ Γ c d
     | _ => v = w := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13
   | h_14 | h_15 | h_16 =>
       obtain ⟨he, hc⟩ := h
       cases he
       exact ⟨_, rfl, hc⟩
   case h_2 | h_3 => exact ⟨_, rfl, h⟩
-  case h_17 =>
+  case h_18 =>
       cases h
       cases v with
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | fnPtr => rfl
@@ -122,6 +125,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ⟨_, rfl, InitialViews.refl c⟩
       | ifThenElse s b c τ_i_0 τ =>
           exact ⟨_, rfl, InitialViews.refl c⟩
+      | ghost c ηs => exact ⟨_, rfl, InitialViews.refl c⟩
       | tuple cs | adt T n cons αs ts cs _ => exact ⟨_, rfl, InitialViewsList.refl cs⟩
       | shrBorrow ℓ a₀ p α t => exact ⟨_, rfl, .refl rfl⟩
       | deadMutBorrow | deadShrBorrow => rfl
@@ -166,6 +170,11 @@ theorem Env.InitialViews.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
+  | enterGhost hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterGhost rfl he, ho⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -281,6 +290,11 @@ theorem Env.InitialViews.placeEval_back
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterActivatedResLoan rfl he⟩
+  | enterGhost hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .enterGhost rfl he⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
@@ -366,97 +380,101 @@ theorem Env.InitialViews.placeEval_back
       exact ⟨out', .fieldAdt rfl hget' rfl he⟩
 
 /-- Initial-only preparation does not change the hidden lifetimes. -/
-theorem InitialViews.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v w : Value} (h : InitialViews D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
+theorem InitialViews.hiddenAdt_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : w.hiddenAdt = v.hiddenAdt := by
   cases v with
   | resBorrow | cyclicResBorrow | lit | fnPtr | deadMutBorrow | mutLoan | cyclicMutLoan
   | deadShrBorrow =>
       rw [h.invert]
   | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨σ₀, rfl, _⟩ := h.invert
-      simp only [Value.hiddenOf]
+      simp only [Value.hiddenAdt]
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | activatedResLoan α p τ β f c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
+  | ghost c ηs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | activatedResBorrow α p β f c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | var x c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | box c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | mutBorrow ℓ α₀ α τ₀ τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | fakeMutLoan α c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | shrLoan vis ℓ α c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | ifThenElse s b c τ_i_0 τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      simp only [Value.hiddenOf]
-      exact hr.hiddenOf_eq
+      simp only [Value.hiddenAdt]
+      exact hr.hiddenAdt_eq
   | bot c τ =>
       cases c with
       | none => rw [h.invert]
       | some c =>
           obtain ⟨d, rfl, hr⟩ := h.invert
-          simp only [Value.hiddenOf]
-          exact hr.hiddenOf_eq
+          simp only [Value.hiddenAdt]
+          exact hr.hiddenAdt_eq
   | tuple vs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
-      have hmap : ds.map Value.hiddenOf = vs.map Value.hiddenOf := by
+      have hmap : ds.map Value.hiddenAdt = vs.map Value.hiddenAdt := by
         apply List.ext_getElem (by simp [hlen])
         intro i h1 h2
         have hsize := List.sizeOf_lt_of_mem
           (List.getElem_mem (show i < vs.length by simpa using h2))
         simp only [List.getElem_map]
-        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenOf_eq
-      simp only [Value.hiddenOf]
-      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenOf) ∅ =
-          (l.map Value.hiddenOf).foldl (fun acc s => acc ∪ s) ∅ from
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenAdt_eq
+      simp only [Value.hiddenAdt]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ =
+          (l.map Value.hiddenAdt).foldl (fun acc s => acc ∪ s) ∅ from
           fun l => by rw [List.foldl_map], hmap, List.foldl_map]
   | adt T n cons αs τs vs ηs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
-      have hmap : ds.map Value.hiddenOf = vs.map Value.hiddenOf := by
+      have hmap : ds.map Value.hiddenAdt = vs.map Value.hiddenAdt := by
         apply List.ext_getElem (by simp [hlen])
         intro i h1 h2
         have hsize := List.sizeOf_lt_of_mem
           (List.getElem_mem (show i < vs.length by simpa using h2))
         simp only [List.getElem_map]
-        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenOf_eq
-      simp only [Value.hiddenOf]
-      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenOf) ∅ =
-          (l.map Value.hiddenOf).foldl (fun acc s => acc ∪ s) ∅ from
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).hiddenAdt_eq
+      simp only [Value.hiddenAdt]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ =
+          (l.map Value.hiddenAdt).foldl (fun acc s => acc ∪ s) ∅ from
           fun l => by rw [List.foldl_map], hmap, List.foldl_map]
 termination_by sizeOf v
 decreasing_by
@@ -464,6 +482,115 @@ decreasing_by
     remove_invImage_assumptions
     subst_vars
     simp_wf <;> omega
+
+/-- Initial-view refinement keeps the retained lists. -/
+theorem InitialViews.retained_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : w.retained = v.retained := by
+  cases v with
+  | resBorrow | cyclicResBorrow | lit | fnPtr | deadMutBorrow | mutLoan | cyclicMutLoan
+  | deadShrBorrow =>
+      rw [h.invert]
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      obtain ⟨σ₀, rfl, _⟩ := h.invert
+      simp only [Value.retained]
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | activatedResLoan α p τ β f c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | ghost c ηs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | activatedResBorrow α p β f c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | var x c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | box c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | virtualMutLoan α₀ α c τ_f τs =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | fakeMutLoan α c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | shrLoan vis ℓ α c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | ifThenElse s b c τ_i_0 τ =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.retained]
+      rw [hr.retained_eq]
+  | bot c τ =>
+      cases c with
+      | none => rw [h.invert]
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          simp only [Value.retained]
+          rw [hr.retained_eq]
+  | tuple vs =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      have hmap : ds.map Value.retained = vs.map Value.retained := by
+        apply List.ext_getElem (by simp [hlen])
+        intro i h1 h2
+        have hsize := List.sizeOf_lt_of_mem
+          (List.getElem_mem (show i < vs.length by simpa using h2))
+        simp only [List.getElem_map]
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).retained_eq
+      simp only [Value.retained]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc + v.retained) 0 =
+          (l.map Value.retained).foldl (fun acc s => acc + s) 0 from
+          fun l => by rw [List.foldl_map], hmap, List.foldl_map]
+  | adt T n cons αs τs vs ηs =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      have hmap : ds.map Value.retained = vs.map Value.retained := by
+        apply List.ext_getElem (by simp [hlen])
+        intro i h1 h2
+        have hsize := List.sizeOf_lt_of_mem
+          (List.getElem_mem (show i < vs.length by simpa using h2))
+        simp only [List.getElem_map]
+        exact (hr.forall₂.get (by simpa using h2) (by simpa using h1)).retained_eq
+      simp only [Value.retained]
+      rw [show ∀ l : List Value, l.foldl (fun acc v => acc + v.retained) 0 =
+          (l.map Value.retained).foldl (fun acc s => acc + s) 0 from
+          fun l => by rw [List.foldl_map], hmap, List.foldl_map]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
+/-- Initial-view refinement keeps the hidden lifetimes (ADT hidden lists and retained lists). -/
+theorem InitialViews.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
+  simp only [Value.hiddenOf, h.hiddenAdt_eq, h.retained_eq]
 
 end BorrowCheck.LLBCA
 

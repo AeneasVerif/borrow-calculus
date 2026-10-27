@@ -49,7 +49,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α Λ' v v' _ =>
       ∀ Λ, Λ ⊆ Λ' → Subtype D Δ Γ Α Λ v v')
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -99,8 +99,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .virtualMutLoan rfl rfl (by assumption) (by assumption)
-      (by aesop) (by assumption) (by assumption)
-      (by assumption)
+      (by aesop) (by assumption) (by assumption) (by assumption)
   case fakeMutLoan =>
     intros
     subst_vars
@@ -226,7 +225,11 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case activatedResLoanLeft =>
     intros
     exact .activatedResLoanLeft (by assumption) (by assumption) (by assumption)
-      (by aesop) (by assumption)
+      (by assumption) (by assumption) (by aesop) (by assumption)
+  case ghost =>
+    intros
+    rename_i ih Λ hΛ
+    exact .ghost (by assumption) (by assumption) (ih Λ hΛ)
   case activatedResBorrowLeft =>
     intros
     exact .activatedResBorrowLeft (by assumption) (by assumption)
@@ -244,6 +247,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case activatedResBorrow => intros; trivial
   case cyclicResLoan => intros; trivial
   case cyclicResBorrow => intros; trivial
+  case ghost => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial

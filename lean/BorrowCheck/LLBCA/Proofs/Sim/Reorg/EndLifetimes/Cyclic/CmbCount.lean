@@ -37,7 +37,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cmbCount
-  | .deadMutBorrow _ _ _ _ _ => 0
+  | .deadMutBorrow _ _ _ _ _ _ => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
@@ -45,8 +45,8 @@ noncomputable def Value.cmbCount : Value → Nat
   | .shrLoan _ _ _ v => v.cmbCount
   | .shrBorrow _ _ _ _ _ => 0
   | .deadShrBorrow _ _ _ => 0
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
-  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.cmbCount
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v _
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .ghost v _ => v.cmbCount
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
@@ -122,7 +122,7 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -138,15 +138,21 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     subst_vars
     rename_i ih ihf
     exact ih
-  case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+  case activatedResLoan | activatedResBorrow | activatedResBorrowLeft =>
     intros
     subst_vars
+    assumption
+  case activatedResLoanLeft | ghost =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
     assumption
   case resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
+  | ghost =>
     intros; trivial
   case refl =>
     intros
@@ -315,7 +321,8 @@ private noncomputable def Value.cmbCountAt
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
       | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
-      | .activatedResLoan _ _ _ _ _ v, .loan => v.cmbCountAt P
+      | .activatedResLoan _ _ _ _ _ v _, .loan => v.cmbCountAt P
+      | .ghost v _, .loan => v.cmbCountAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
@@ -335,7 +342,7 @@ private theorem Read.cmbCountAt
     (h : Read v P old) :
     v.cmbCountAt P = some old.cmbCount := by
   induction h with
-  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih | ghost hv hP hi ih
   | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
       subst hv; subst hP
       exact ih
@@ -400,7 +407,7 @@ private theorem Write.cmbCount_balance
     out.cmbCount + (v.cmbCountAt P).getD 0 =
       v.cmbCount + new.cmbCount := by
   induction h with
-  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
+  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih | ghost hv hP ho hi ih
   | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
       subst hv; subst hP; subst ho
       exact ih
@@ -515,10 +522,11 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hs : subtypedValSequence D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
       current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
-      EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
+      EnvWrite Ω π_l (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁ ∧
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) Ω₂ ∧
       DirectReorgEnd D Δ Γ Ω Ω₂ ∧ Ω₂.cmbCount < Ω.cmbCount := by
-  obtain ⟨Ω₁, hwLoan⟩ := hloan.write_exists (new := .mutLoan vis ℓ β₀ β_l f_l ts_l)
+  obtain ⟨Ω₁, hwLoan⟩ :=
+    hloan.write_exists (new := .ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList)
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
   obtain ⟨Ω₂, hwBorrow⟩ := hrBorrow.write_exists (new := .mutBorrow ℓ β₀ β_b f_b_0 f_b out)
   have hbLoan := Env.cmbCount_write_balance hloan hwLoan

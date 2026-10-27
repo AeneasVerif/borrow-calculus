@@ -174,8 +174,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       fun x w _ => by simp [LftCtx.ofBC]⟩
     cases wrapped with
     | false | true =>
-        simp [Env.consAnonList, Env.hiddenOf, conditionalFixtureEnv, conditionalFixtureHead,
-          Env.bindings, Value.hiddenOf, LftCtx.ofBC]
+        simp [Env.consAnonList, Env.hiddenAdt, conditionalFixtureEnv, conditionalFixtureHead,
+          Env.bindings, Value.hiddenAdt, LftCtx.ofBC]
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]
@@ -292,8 +292,8 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
   have hstep : DirectReorg BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty)
       (conditionalFixtureEnv b false) (LftCtx.ofBC BC.LftCtx.empty) (conditionalFixtureEnv b true) := by
     cases b with
-    | false => exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
-    | true => exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
+    | false => exact .addIfThenElseFalse (hplace .immut) rfl (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
+    | true => exact .addIfThenElseTrue (hplace .immut) rfl (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
   have ha (k : BC.Capa) : BC.EnvAccess BC.LftCtx.empty
       ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
@@ -347,6 +347,8 @@ theorem PlaceEval.ifThenElse_result {Γ : LftCtx} {Ω : Env}
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
   | enterVirtualBottom hv | enterActivatedResBorrow hv | cyclicResBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+
+  | enterGhost hv => cases hv
 
 end BorrowCheck.LLBCA
 

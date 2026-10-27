@@ -23,18 +23,31 @@ theorem _root_.BorrowCheck.LLBCA.TyVarCtx.WellFormed.toBC {D : BC.DeclCtx} {Δ :
     {Γ : LftCtx} (h : TyVarCtx.WellFormed D Δ Γ.toLftCtx) : TyVarCtx.WellFormed D Δ Γ.toBC := by
   refine ⟨h.concrete, h.symbols, h.typesWf, ?_, h.copy, h.move, ?_⟩
   · intro name τ hτ
-    have hfz := h.frozen hτ
-    -- TODO(exadt-w3): `AllFrozen` only reads the frozen lifetimes, and `toBC(Γ)` has the
-    -- frozen lifetimes of `Γ`; transport `hfz` by induction on the value.
-    exact sorry
+    exact BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ.toBC) (fun _ h => h) (h.frozen hτ)
   intro name hname
   obtain ⟨τ, hτ, hfg⟩ := h.forget hname
   refine ⟨τ, hτ, ?_⟩
-  -- TODO(exadt-w3): `frozenOnly(toBC(Γ)) = frozenOnly(Γ)`: both have the frozen lifetimes
-  -- as live and frozen sets; their constraints agree since an outlives path of `Γ` between
-  -- frozen (hence non-hidden) lifetimes never visits a hidden lifetime (`hiddenConstraints`:
-  -- a constraint leaving a hidden lifetime ends in a hidden lifetime).
-  exact sorry
+  -- `frozenOnly(toBC(Γ)) = frozenOnly(Γ)`: both have the frozen lifetimes as live and frozen
+  -- sets, and an ordering between frozen (hence live, non-hidden) lifetimes holds in `toBC(Γ)`
+  -- exactly when it holds in `Γ`
+  have hnh : ∀ a, a ∈ Γ.frozen → a ∉ Γ.hidden := fun a ha hh => by
+    have hm : a ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hh, ha⟩
+    rw [Γ.hiddenFrozen] at hm
+    exact Finset.notMem_empty a hm
+  have heq : Γ.toBC.frozenOnly = Γ.toLftCtx.frozenOnly := by
+    classical
+    apply BC.LftCtx.ext
+    · rfl
+    · rfl
+    · apply Finset.filter_congr
+      intro c hc
+      obtain ⟨⟨a, b⟩, hab, rfl⟩ := Finset.mem_image.mp hc
+      obtain ⟨ha, hb⟩ := Finset.mem_product.mp hab
+      exact ⟨fun hle => LftLe.of_toBC_not_hidden (hnh a ha) hle,
+        fun hle => LftLe.toBC_of_not_hidden hle (Γ.frozenLive ha) (hnh a ha)
+          (fun z hz => by cases hz; exact hnh b hb)⟩
+  rw [heq]
+  exact hfg
 
 /-- The `var` payloads of a simulated environment are frozen in `toBC(Γ)`, the base of
     the call framing. -/

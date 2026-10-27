@@ -122,7 +122,7 @@ theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
   | cyclicResBorrow => exact h.cyclicResBorrow_elim
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resLoan
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | adt | bot
+  | resBorrow | activatedResLoan | ghost | activatedResBorrow | cyclicResLoan | adt | bot
   | fnPtr => trivial
 
 private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
@@ -262,7 +262,7 @@ theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
       | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p₀ p c₀ c : BC.Value} :
-    (Value.deadMutBorrow α p₀ p c₀ c).ClosedCycles := by
+    (Value.deadMutBorrow α p₀ p c₀ c ηr₁).ClosedCycles := by
   refine .of_children trivial ?_
   intro e w hc
   cases e with
@@ -319,7 +319,15 @@ theorem Value.ClosedCycles.resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀
 
 theorem Value.ClosedCycles.activatedResLoan {α β : Option Lifetime}
     {p c f : BC.Value} {v : Value} (h : v.ClosedCycles) :
-    (Value.activatedResLoan α p c β f v).ClosedCycles := by
+    (Value.activatedResLoan α p c β f v ηr₂).ClosedCycles := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+theorem Value.ClosedCycles.ghost {v : Value} {ηs : List Lifetime} (h : v.ClosedCycles) :
+    (Value.ghost v ηs).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
@@ -403,7 +411,7 @@ theorem Read.no_cycle_of_safe {v w : Value} {P : PathElems}
   | base hp hv => subst hp; simp
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | resLoan hv hp hi ih
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
+  | activatedResLoan hv hp hi ih | ghost hv hp hi ih | activatedResBorrow hv hp hi ih
   | shrLoan hv hp hi ih | bot hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       simpa using ih (hsafe.2 _ rfl)
@@ -473,7 +481,7 @@ theorem PlaceEval.local_cycles {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact (hk.1 he).elim
       · exact (hk.2 α he).elim
   | enterSharedLoan hv hcap hi ih | enterFakeMutLoan hv hi ih
-  | enterReservedLoan hv hcap hi ih | enterActivatedResLoan hv hi ih
+  | enterReservedLoan hv hcap hi ih | enterActivatedResLoan hv hi ih | enterGhost hv hi ih
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       apply lift_local_path (e := .loan)
@@ -528,6 +536,9 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
   | activatedResLoan hv hp ho hw ih =>
       subst_vars
       exact .activatedResLoan (ih (h.child (e := .loan) trivial rfl) hn (hsafe.2 _ rfl))
+  | ghost hv hp ho hw ih =>
+      subst_vars
+      exact .ghost (ih (h.child (e := .loan) trivial rfl) hn (hsafe.2 _ rfl))
   | activatedResBorrow hv hp ho hw ih =>
       subst_vars
       exact .activatedResBorrow (ih (h.child (e := .loan) trivial rfl) hn (hsafe.2 _ rfl))
@@ -576,7 +587,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     v.ClosedCycles → v'.ClosedCycles := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -665,7 +676,12 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     intros
     subst_vars
     rename_i ih h
-    exact ih (h.child (e := .loan) trivial rfl)
+    exact .ghost (ih (h.child (e := .loan) trivial rfl))
+  case ghost =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact .ghost (ih (h.child (e := .loan) trivial rfl))
   case activatedResBorrowLeft =>
     intros
     subst_vars
@@ -776,7 +792,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse => intros; trivial
+  | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

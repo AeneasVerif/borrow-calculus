@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvalueHidden
 
 @[expose] public section
 
@@ -182,7 +183,7 @@ theorem assign_sim_realization_of_namespace
           Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
       obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
+      obtain ⟨v_dest, i_l, Pi_l, hpl, hto_dest, hal_dest, hup, hmut, hreal⟩ :=
         access_toBC_mut_held_supported (held := [v_rv]) hwf₁
           (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
       have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed₁)
@@ -200,9 +201,9 @@ theorem assign_sim_realization_of_namespace
               hlook_dest
           have hreadHeld :
               EnvRead (Env.consAnonList [v_rv] Ω₁)
-                ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest := by
+                ⟨i_l + 1, Pi_l⟩ v_dest := by
             change EnvRead (Env.consAnon v_rv Ω₁)
-              ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest
+              ⟨i_l + 1, Pi_l⟩ v_dest
             exact EnvRead.base hlookHeld hread_dest.toRead
           -- A `.mut` place never enters a shared loan, so the accessed value is
           -- well formed at the *ambient* index `∅`, not merely at some index;
@@ -217,13 +218,13 @@ theorem assign_sim_realization_of_namespace
             rw [hvalue] at hrootWf
             exact hrootWf.mutRead hread_dest
           have hdrop_Γ : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest₀ := by
-            -- TODO(exadt-w3): the BC premise `Forgettable(toBC(Γ), ∅, τ_dest)` read in `Γ`:
-            -- by `hinv₁.hiddenWf` the overwritten named binding mentions no hidden lifetime,
-            -- and on such types `toBC(Γ)` and `Γ` agree on the side conditions of the
-            -- forgettability rules (deadness and ordering of non-hidden lifetimes).
-            exact sorry
+            have hfree := hinv₁.envAccess_hiddenFree (ν := id)
+              (by simpa only [Env.toBCWithSymbols_id] using hacc)
+            rw [← hto_dest] at hfree hdrop ⊢
+            exact LftCtx.forgettable_of_toBC hD hfree (hwf_dest.toBC hD)
+              (hwf_dest.weak hD).toBC_closed hdrop
           have hforget_dest : Forgettable₀ D Δ (.ext Γ) ∅ false v_dest :=
-            Forgettable.of_toBC hD hwf_dest (hwf₁.allLive_read hreadHeld) hto_dest
+            Forgettable.of_toBC hD hwf_dest (hinv₁.hiddenWf.hiddenDistinct hreadHeld) hto_dest
               hdrop_Γ.toExt
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
@@ -236,7 +237,7 @@ theorem assign_sim_realization_of_namespace
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv₀
-              hclosed₁.tail_consAnon hmut hup
+              hclosed₁.tail_consAnon hmut hup hreal
           have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
               (.anon, v_rv)
@@ -261,7 +262,7 @@ theorem assign_sim_realization_of_namespace
               hto_dest (BC.Compat.refl rfl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
               (hmut.consAnonList (held := [v_rv]))
-              (BC.PathElems.bot_not_mem_toLLBCA Pi)
+              ((hreal _ hlook_dest).bot_not_mem)
           have hwfSwapped := hwfMoved.swap_heads
           cases hwl with
           | @base old_new out_new hlook_new
@@ -280,7 +281,7 @@ theorem assign_sim_realization_of_namespace
                   subst hΩ₂
                   subst hΩ_b
                   have hreadNew :
-                      MutRead out_new (BC.PathElems.toLLBCA Pi) v_rv :=
+                      MutRead out_new (Pi_l) v_rv :=
                     hread_dest.write_new hwrite_new
                   have hlookNew :
                       (Env.consAnon v_dest
@@ -290,14 +291,14 @@ theorem assign_sim_realization_of_namespace
                       (Ω₁.update i_l out_new) i_l).trans
                       (Env.lookup_update_self hlook_dest)
                   have hwriteRestore :
-                      Write out_new (BC.PathElems.toLLBCA Pi)
+                      Write out_new (Pi_l)
                         (.bot none τ_dest₀) out_bot :=
                     hwrite_new.replace hwrite_bot
                   have hrestore :
                       EnvWrite
                         (Env.consAnon v_dest
                           (Ω₁.update i_l out_new))
-                        ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩
+                        ⟨i_l + 1, Pi_l⟩
                         (.bot none τ_dest₀)
                         (Env.consAnon v_dest
                           (Ω₁.update i_l out_bot)) := by
@@ -321,7 +322,7 @@ theorem assign_sim_realization_of_namespace
                     wf_move_restore hwfSwapped hlookNew
                       hreadNew hto_rv₀
                       (BC.Compat.toShape hcompat).symm
-                      hrestore (BC.PathElems.bot_not_mem_toLLBCA Pi)
+                      hrestore ((hreal _ hlook_dest).bot_not_mem)
                       (Value.UnfoldedPath.write hwrite_new
                         (hup _ hlook_dest))
                   have hPOut := hfinish hinv₁ hP₁
@@ -397,12 +398,9 @@ theorem assign_sim_realization_of_namespace
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
                       (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_⟩
-                  · -- TODO(exadt-w3): `hidden_wf` preservation by Eval-Assign: the ADT values
-                    -- and hidden lists of the output are those of `hinv₁.hiddenWf` (the moved
-                    -- rvalue and the old value pushed as an anonymous binding), and the
-                    -- written named binding mentions no hidden lifetime (its BC image is the
-                    -- BC rvalue type checked in `toBC(Γ)`).
-                    exact sorry
+                  · exact HiddenWf.swap (Q := []) (EnvRead.base hlook_dest hread_dest.toRead)
+                      (.base rfl rfl) (EnvWrite.base hlook_new hwrite_new rfl)
+                      (hinv.evalRv_toBC_hiddenFree hrv hto_rv) hinv₁.hiddenWf
                   · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by Eval-Assign:
                     -- the justifying shared loans of `hinv₁.hiddenConstraintsValid` are kept
                     -- (moved with the rvalue or pushed with the old value).

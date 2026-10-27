@@ -21,6 +21,9 @@ theorem PlaceEval.read_at_output {Γ : LftCtx} {Ω : Env}
   | enterActivatedResLoan hv hp ih =>
       subst hv
       exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterGhost hv hp ih =>
+      subst hv
+      exact ih (hr.append (.ghost rfl rfl (.base rfl rfl)))
   | enterActivatedResBorrow hv hp ih =>
       subst hv
       exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
@@ -111,9 +114,12 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (he : EvalOp D Δ Γ Ω op v Ω') (hb : Ω.BorrowBound R) :
     (Env.consAnon v Ω').BorrowBound R := by
   induction he with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hw hv' =>
+      subst hv'
       apply Env.borrowBound_consAnon_iff.mpr
-      exact ⟨hb.read hp.read_at_output,
+      exact ⟨Value.unghost_rec (hb.read hp.read_at_output)
+          (fun _ _ => by simp only [Value.BorrowBound])
+          (fun _ _ _ _ => by simp only [Value.BorrowBound]),
         hb.write hw hp.read_at_output
           (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial⟩
   | copy hop hp hc hout =>

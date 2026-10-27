@@ -36,8 +36,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w
   | deadMutBorrow : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c τ : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      {τ_p_0 τ_p τ_c_0 τ_c τ : BC.Value} {ηs : List Lifetime},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
       BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ →
       w = .bot τ →
       ToLLBC D Δ v w
@@ -103,9 +103,12 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .resLoan ℓ w_c τ →
       ToLLBC D Δ v w
   | activatedResLoan : ∀ {v v_l : Value} {w : LLBC.Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       ToLLBC D Δ v_l w → ToLLBC D Δ v w
+  | ghost : ∀ {v v₀ : Value} {w : LLBC.Value} {ηs : List Lifetime},
+      v = .ghost v₀ ηs →
+      ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | cyclicResLoan : ∀ {v v_c : Value} {w w_c : LLBC.Value}
       {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f τ : BC.Value}
       {τs : List BC.Value},
@@ -199,6 +202,7 @@ attribute [docRule "ActivatedReservedBorrow"] ToLLBC.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] ToLLBC.cyclicResBorrow
 attribute [docRule "ReservedLoan"] ToLLBC.resLoan
 attribute [docRule "ActivatedReservedLoan"] ToLLBC.activatedResLoan
+attribute [docRule "Ghost"] ToLLBC.ghost
 attribute [docRule "CyclicReservedLoan"] ToLLBC.cyclicResLoan
 attribute [docRule "Box"] ToLLBC.box
 attribute [docRule "Adt"] ToLLBC.adt

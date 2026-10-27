@@ -139,6 +139,10 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine ⟨hw', ?_⟩
       simp only [Value.toBC]
       exact .resBorrow rfl ((compat_view hw.2.2).symm.trans hc')
+  | ghost hv hv' hc ih =>
+      subst hv hv'
+      obtain ⟨hw', hc'⟩ := ih hw
+      exact ⟨hw', by simpa only [Value.toBC] using hc'⟩
   | activatedResLoanSkip hv hc ih =>
       subst hv
       obtain ⟨hmeta, hwv, hview⟩ := hw

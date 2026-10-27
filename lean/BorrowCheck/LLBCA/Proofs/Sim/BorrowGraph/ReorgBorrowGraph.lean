@@ -32,7 +32,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hloan : EnvRead Ω π_l loan)
     (hlid : loan.toMutOrCyclicLoan = some ℓ)
     (hdisj : Path.Disjoint π_b π_l)
-    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁) Ω₁)
     (hsequence : subtypedValSequence D Δ (.ext Γ) Α Λ current views restored)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α restored else restored) Ω₂) :
@@ -43,7 +43,8 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     have h := hb.read hborrow
     cases borrow with
     | ifThenElse => cases hbid
-    | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
+    | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
+    | ghost => cases hbid
     | mutBorrow id β₀ β τ v
     | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
@@ -320,7 +321,8 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : LftCtx}
   | virtualMutLoan hv hw hinner hf hlen hviews ih
   | fakeMutLoan hv hw hinner ih
   | shrLoan hv hw hinner ih
-  | botSome hv hw hinner hcompat ih =>
+  | botSome hv hw hinner hcompat ih
+  | ghost hv hw hinner ih =>
       subst hv
       subst hw
       exact ih
@@ -437,6 +439,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
   case virtualMutLoan => intros; simp only [Value.substLifetimes]; assumption
   case fakeMutLoan => intros; simp only [Value.substLifetimes]; assumption
   case shrLoan => intros; simp only [Value.substLifetimes]; assumption
+  case ghost => intros; simp only [Value.substLifetimes]; assumption
   case box =>
     intro v ih
     simp only [Value.substLifetimes]
@@ -456,7 +459,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     rw [ih.1] at ht
     exact hb.1 t ht
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c
+    intro α τ_p_0 τ_p τ_c_0 τ_c _
     simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case deadShrBorrow =>
     intro α τ₀ τ
@@ -547,6 +550,9 @@ private theorem PlaceEval.borrowGraph_read {Γ : LftCtx} {Ω : Env}
   | enterActivatedResLoan hv hi ih =>
       subst hv
       exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterGhost hv hi ih =>
+      subst hv
+      exact ih (hr.append (.ghost rfl rfl (.base rfl rfl)))
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
@@ -571,15 +577,21 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | freshSymbolic hfresh hp hhidden hw he =>
       exact hb.write hw hp.borrowGraph_read
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-  | addIfThenElseTrue hflag hp hc hl hwf hw he
-  | addIfThenElseFalse hflag hp hc hl hwf hw he =>
+  | addIfThenElseTrue hflag hun hp hc hl hwf hw he
+  | addIfThenElseFalse hflag hun hp hc hl hwf hw he =>
       have hchild := hb.read hp.borrowGraph_read
       apply hb.write hw hp.borrowGraph_read
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hchild
+  | unwrapGhost hΓ hr hdisj hw =>
+      have hchild := hb.read hr
+      apply hb.write hw hr
+      · intro ℓ h
+        simpa only [Value.ZeroBound, Value.zeroLoans] using h
+      · simpa only [Value.BorrowBound] using hchild
   | subtype hΓ hsub hvalid => exact hsub.borrowBound @hb
   | equiv hle hge hΩ
-  | freshLifetime hfresh hΓ hΩ
+  | freshLifetime hfresh _ hΓ hΩ
   | addConstraint hα hβ hΓ hΩ => subst Ω'; exact @hb
   | collapseLifetimes hmap heq hnonfrozen hfixed hΓ hΩ =>
       subst Ω'
@@ -591,7 +603,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hmetadata.borrowBound (hsteps.borrowBound @hb @htrans)
   | enlargeCyclicSets he _ => exact hb.enlargeCyclicSets he
   | renameHidden =>
-      -- TODO(exadt-w3): Reorg-RenameHidden renames a hidden lifetime of an ADT value; the
+      -- TODO(exadt-w3): Reorg-RenameHidden renames a hidden or dead lifetime; the
       -- loans and borrows, hence the zero-distance borrow graph, are unchanged.
       exact sorry
   | subtypeExists =>

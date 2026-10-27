@@ -43,7 +43,7 @@ def Value.Endable
      projection* is endable. Answering `True` would make LLBCα's `Endable`
      strictly weaker than BC's on this constructor, which breaks
      `Value.Endable v → BC.Value.Endable v.toBC`. -/
-  | .deadMutBorrow α _ τ_p _ τ_c =>
+  | .deadMutBorrow α _ τ_p _ τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ
   | .cyclicMutLoan _ _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
@@ -76,8 +76,9 @@ def Value.Endable
       (res = true → v_c.Endable D Δ Γ ∧
         (LftDead Γ α → BC.Subtype D Δ.toBC Γ ∅
           (.mutBorrow α τ_p v_c.toBC) (.bot (.mutBorrow α τ_p v_c.toBC))))
-  | .activatedResLoan α τ_p τ_c β τ_f _ =>
+  | .activatedResLoan α τ_p τ_c β τ_f _ _ =>
       (BC.Value.resLoan α τ_p τ_c β τ_f).Endable D Δ.toBC Γ
+  | .ghost v _ => v.Endable D Δ Γ
   | .cyclicResLoan _ _ _ _ _ τ_f τs _ =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .box v => v.Endable D Δ Γ

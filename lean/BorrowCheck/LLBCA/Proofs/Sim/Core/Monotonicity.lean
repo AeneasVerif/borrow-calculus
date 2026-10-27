@@ -20,12 +20,12 @@ theorem Env.CoreSimInvariant.bindings_wf {Δ : TyVarCtx} {Γ : LftCtx} {held : L
   ⟨Γ, ∅, false, h.wellFormedAndLive.bindingsWf p (by simp [hp])⟩
 
 theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} (hD : D.WellFormed)
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hwf : ∀ p ∈ Ω.bindings, ∃ Γ₀ Α₀ ad, p.2.WellFormed D Δ Γ₀ Α₀ ad)
     (h : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ' Ω := by
   intro b v hmem hb
-  exact (h hmem hb).mono hD hΓΓ' (hwf _ hmem)
+  exact (h hmem hb).mono hD hΓΓ' hΓ'Γ (hwf _ hmem)
 end BorrowCheck.LLBCA
 
 end

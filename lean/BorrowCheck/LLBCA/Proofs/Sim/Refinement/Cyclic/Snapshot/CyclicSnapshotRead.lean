@@ -21,7 +21,7 @@ theorem Value.snapshotPathMode_true (v : Value) (P : PathElems) :
             | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
             | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
             | deadShrBorrow | bot | adt | resLoan | resBorrow | activatedResLoan
-            | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+            | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr | ghost =>
                 simp only [Value.snapshotChildMode]
           simp only [hm]
           exact ih c
@@ -50,7 +50,7 @@ theorem Read.snapshotPathMode_of_cycle {v r : Value} {P : PathElems} (h : Read v
           | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
           | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
           | deadShrBorrow | bot | adt | resLoan | resBorrow | activatedResLoan
-          | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
+          | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr | ghost =>
               simp [Value.childAt] at hc
         simp only [hm]
         exact Value.snapshotPathMode_true c P
@@ -95,7 +95,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt]
       | var | deref | bot | loan | field | ifThenElse => simp [Value.childAt] at hc
   | virtualMutLoan | fakeMutLoan | shrLoan | resLoan | activatedResLoan
-  | activatedResBorrow | cyclicResLoan =>
+  | activatedResBorrow | cyclicResLoan | ghost =>
       cases e with
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hc

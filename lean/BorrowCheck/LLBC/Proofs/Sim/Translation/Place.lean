@@ -49,7 +49,7 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hv
       subst hP
       simpa only [List.cons_append, Value.pathToLLBC] using ih
-  | fakeMutLoan hv hP hr ih | activatedResBorrow hv hP hr ih | activatedResLoan hv hP hr ih =>
+  | fakeMutLoan hv hP hr ih | activatedResBorrow hv hP hr ih | activatedResLoan hv hP hr ih | ghost hv hP hr ih =>
       subst hv
       subst hP
       simpa only [List.cons_append, Value.pathToLLBC] using ih
@@ -223,6 +223,14 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
         (.activatedResLoan rfl rfl (.base rfl rfl)) (.base rfl rfl)
         (by simp [Value.pathToLLBC])
       simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
+  | enterGhost hv hp ih =>
+      intro π_l w hr hl hπ hrel
+      subst hv
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
+        (.ghost rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
   | enterReservedLoan hv _ hp ih =>
       intro π_l w hr hl hπ hrel
       subst hv
@@ -352,6 +360,9 @@ theorem PlaceEval.map_relation {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
   | enterActivatedResLoan hv hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
       exact ⟨ρ', hR', .enterActivatedResLoan hv hp'⟩
+  | enterGhost hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
+      exact ⟨ρ', hR', .enterGhost hv hp'⟩
   | enterReservedLoan hv hk hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
       exact ⟨ρ', hR', .enterReservedLoan hv hk hp'⟩
@@ -391,6 +402,7 @@ theorem PlaceEval.immut_context {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
   | enterFakeMutLoan hv hp ih => exact .enterFakeMutLoan hv (ih hk)
   | enterActivatedResBorrow hv hp ih => exact .enterActivatedResBorrow hv (ih hk)
   | enterActivatedResLoan hv hp ih => exact .enterActivatedResLoan hv (ih hk)
+  | enterGhost hv hp ih => exact .enterGhost hv (ih hk)
   | enterReservedLoan hv hcap hp ih =>
       exact .enterReservedLoan hv (.inr (.inl hk)) (ih hk)
   | cyclicResBorrow hv hP hcap hr hp ih =>

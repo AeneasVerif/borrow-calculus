@@ -150,6 +150,10 @@ theorem PlaceEval.sharedCorePrefix
       subst hv
       simpa only [Value.sharedCore] using
         ih hP (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+  | enterGhost hv hp ih =>
+      subst hv
+      simpa only [Value.sharedCore] using
+        ih hP (hr.append (.ghost rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hp ih =>
       subst hv
       simp only [Value.sharedCore]
@@ -171,18 +175,19 @@ theorem PlaceEval.sharedCorePrefix
 /-- Extended counterpart of `BC.SharedSubtype.sourceDepth`, for a pinned view in a
     live shared mode. -/
 private theorem extSubtype_pinned_sourceDepth
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {source target : BC.Value} {n : Nat} (hm : ExtModeLive Γ m)
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ.toBC)
     (hls : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
-    (hco : BC.AccessCoherent D Δ Γ source)
-    (hs : ∃ X ⊆ Γ.live \ Γ.frozen, BC.ExtSubtype D Δ ⟨Γ.toLftCtx, X, ∅⟩ ∅ m source target)
+    (hco : BC.AccessCoherent D Δ.toBC Γ source)
+    (hs : Pin D Δ (.ext Γ) ∅ m source target)
     (hd : target.sourceDepth = some n) :
     source.sourceDepth = some n := by
-  -- TODO(exadt-w3): extended counterpart of `BC.SharedSubtype.sourceDepth` (induction on
-  -- the depth, using the constructor-head inversions of extended subtyping in a live
-  -- shared mode; the `-View` rules unfold an ADT into a constructor of the same depth,
-  -- as `Shared-Adt-Struct` does).
+  -- TODO(exadt-w3): extended counterpart of `BC.SharedSubtype.sourceDepth` along each step
+  -- of the chain (induction on the depth, using the constructor-head inversions of extended
+  -- subtyping in a live shared mode; the `-View` rules unfold an ADT into a constructor of
+  -- the same depth, as `Shared-Adt-Struct` does); the intermediate types of the chain need
+  -- the validity and access coherence assumed at its endpoints.
   sorry
 
 /-- The shared core has the source depth of every all-valid shared view of a
@@ -274,6 +279,11 @@ theorem PlaceEval.sharedCore_observation_forward
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       exact ih hP (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hsbase.coreChild_skip hm.1 hD rfl hw) htbase (hs.coreChild_skip hm.1 hD rfl hw)
+        (by simpa only [Value.sharedCore] using hout)
+  | enterGhost hv hp ih =>
+      subst hv
+      exact ih hP (hr.append (.ghost rfl rfl (.base rfl rfl)))
+        (hsbase.ghost_inv rfl) htbase (hs.ghost_inv rfl)
         (by simpa only [Value.sharedCore] using hout)
   | enterReservedLoan hv hk hp ih =>
       subst hv

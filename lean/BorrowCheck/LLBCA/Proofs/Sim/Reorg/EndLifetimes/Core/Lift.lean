@@ -58,8 +58,11 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨c', hc⟩ := bc_end hD Ξ hl.2.2.2.1
       obtain ⟨f', hf⟩ := bc_end hD Ξ hl.2.2.2.2.1
       obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwf.2.1
-      exact ⟨.activatedResLoan α p' c' β f' v',
+      exact ⟨.activatedResLoan α p' c' β f' v' _,
         .activatedResLoan rfl rfl hp hc hf hv⟩
+  | ghost v ηs =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwf
+      exact ⟨.ghost v' ηs, .ghost rfl rfl hv⟩
   | activatedResBorrow α p β f v =>
       have hl := BC.Value.WellFormed.resBorrow_iff.mp hwf.1
       obtain ⟨p', hp⟩ := bc_end hD Ξ hl.2.1
@@ -136,7 +139,7 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
       obtain ⟨tp', hp⟩ := bc_end hD Ξ hwp
       obtain ⟨tc₀', hc₀⟩ := bc_end hD Ξ hwc₀
       obtain ⟨tc', hc⟩ := bc_end hD Ξ hwc
-      exact ⟨.deadMutBorrow α tp₀' tp' tc₀' tc', .deadMutBorrow rfl rfl hp₀ hp hc₀ hc⟩
+      exact ⟨.deadMutBorrow α tp₀' tp' tc₀' tc' _, .deadMutBorrow rfl rfl hp₀ hp hc₀ hc⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       obtain ⟨hwtf, hwts⟩ := hwf
       obtain ⟨tf', hf⟩ := bc_end hD Ξ hwtf
@@ -259,6 +262,11 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.toBC]
       exact .resLoan rfl rfl (BC.LftCtx.endLft_eq_self hnone.1).symm
         (BC.LftCtx.endLft_eq_self hnone.2.1).symm hp hc hf
+  | ghost hs ho hv ih =>
+      subst hs; subst ho
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.toBC]
+      exact ih hnone
   | activatedResBorrow hs ho hp hf hv ih =>
       subst hs; subst ho
       simp only [Value.noLifetimeFor] at hnone
@@ -650,8 +658,17 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         rw [BC.LftCtx.endLft_eq_self hnone.1, BC.LftCtx.endLft_eq_self hnone.2.1] at hout
         subst hout
         obtain ⟨v', hv⟩ := Value.EndLifetimes.exists hD Ξ v hwf.2.1
-        exact ⟨.activatedResLoan α p' c' β f' v',
+        exact ⟨.activatedResLoan α p' c' β f' v' _,
           .activatedResLoan rfl rfl hp hc hf hv, by simp [Value.toBC]⟩
+    | ghost current ηs =>
+        simp only [Value.noLifetimeFor] at hnone
+        simp only [Value.toBC] at hend
+        obtain ⟨w, hw, hweq⟩ :=
+          ih (sizeOf current) (by
+            simp only [Value.ghost.sizeOf_spec] at hsize
+            omega) (v := current) rfl τ' hwf hnone hend
+        exact ⟨.ghost w ηs, .ghost rfl rfl hw,
+          by simp [Value.toBC, hweq]⟩
     | activatedResBorrow α p β f v =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
@@ -813,7 +830,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
         subst hout
         obtain ⟨τ'_p_0, hp₀⟩ := bc_end hD Ξ hwf.2.2.2.2.1
         obtain ⟨τ'_c_0, hc₀⟩ := bc_end hD Ξ hwf.2.2.2.2.2.2
-        exact ⟨.deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c,
+        exact ⟨.deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c _,
           .deadMutBorrow rfl rfl hp₀ hp hc₀ hc,
           by simp [Value.toBC]⟩
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>

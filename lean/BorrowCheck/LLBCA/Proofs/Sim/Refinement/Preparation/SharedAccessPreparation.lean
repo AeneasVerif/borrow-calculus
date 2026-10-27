@@ -36,7 +36,7 @@ private theorem PlaceEval.fnPtr_inv {Γ : LftCtx} {Ω : Env} {π π' : Path} {f 
   | derefShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
   | cyclicMutLoan hv | enterVirtualBottom hv | enterActivatedResBorrow hv
   | cyclicResBorrow hv | enterReservedLoan hv | enterActivatedResLoan hv
-  | fieldTuple hv | fieldAdt hv => cases hv
+  | fieldTuple hv | fieldAdt hv | enterGhost hv => cases hv
 
 private theorem BC.Write.nil_output
     {σ new out : BC.Value} (h : BC.Write σ [] new out) : out = new :=
@@ -106,7 +106,7 @@ private theorem PlaceEval.box_step
   | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
   | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
-  | ifThenElse hv hp => cases hv
+  | ifThenElse hv hp | enterGhost hv hp => cases hv
 
 /- Targets of a shared subtyping from a conditional type: conditionals, bottoms,
    ended borrows, and loan wrappers around such targets. -/

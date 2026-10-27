@@ -98,69 +98,6 @@ theorem ExtSubtypeMode.IsShared.strict_eq {m : ExtSubtypeMode} (hm : m.IsShared)
   · rfl
   · rfl
 
-/-- **Context weakening for extended subtyping** with a fixed set of bindable
-    lifetimes, provided the bindable lifetimes live in `Γ` stay live in `Γ'` and gain no
-    new upper bound there.
-
-    Both hypotheses are needed: `kill(Γ, β^?)` (ExtForgettable-MutableBorrow, below the
-    `Γ` of ExtSubtype-Bot) keeps `Γ.exists ∩ kill(Γ.ctx, β^?).live`, which loses a bindable
-    `γ` in the weaker context as soon as `γ` is killed there (`hlive`) or `Γ'.ctx ⊢ γ ≤ β`
-    while `Γ.ctx ⊬ γ ≤ β` (`hle'`); the lifetime may then no longer be bound by a
-    constructor below the forgotten borrow. -/
-theorem ExtSubtype.mono_withExists {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : ExtLftCtx}
-    {Α : LftSet} {m : ExtSubtypeMode} {τ τ' : Value}
-    (hle : Ctx.Le Γ.ctx Γ'.ctx) (hX : Γ'.exists = Γ.exists)
-    (hY : Γ'.consumed = Γ.consumed)
-    (hlive : ∀ γ ∈ Γ.exists, LftLive Γ.ctx γ → LftLive Γ'.ctx γ)
-    (hle' : ∀ γ ∈ Γ.exists, ∀ β, LftLe Γ'.ctx (some γ) (some β) → LftLe Γ.ctx (some γ) (some β))
-    (h : ExtSubtype D Δ Γ Α m τ τ') :
-    ExtSubtype D Δ Γ' Α m τ τ' := by
-  -- TODO(exadt-w3): induction on extended subtyping (mutually with extended
-  -- forgettability), generalized to premise contexts whose bindable set grows and whose
-  -- consumed set shrinks by the same lifetimes (the forbidden set is unchanged):
-  -- `restrict(Γ, α^?)` keeps the `γ` with `Γ ⊢ α^? ≤ γ`, more of them in the weaker
-  -- context; `kill(Γ, β^?)` keeps the same bindable lifetimes by `hlive` and `hle'`;
-  -- `Split` distributes the larger set. Needs the mode-change lemmas of `ExtSubtype.mono`.
-  sorry
-
-/-- **Cut with binding on the left**: a derivation in `⟨Γ₀, X, ∅⟩`, which may bind
-    the lifetimes of `X`, followed by a step in `ext(Γ₀)`, which binds nothing, whose
-    target does not mention `X`. ExtSubtype-Trans seals both premises, so this is an
-    admissibility property. -/
-theorem ExtSubtype.trans_exists {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
-    {X : Finset Lifetime} {Α : LftSet} {m : ExtSubtypeMode} {a b c : Value}
-    (h₁ : ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ Α m a b) (h₂ : ExtSubtype D Δ (.ext Γ₀) Α m b c)
-    (hc : (⟨Γ₀, X, ∅⟩ : ExtLftCtx).NoForbidden c) :
-    ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ Α m a c := by
-  -- TODO(exadt-w3): admissibility of the cut with binding on the left: induction on
-  -- `h₁` (with ExtLftCtx.Split for the constructor rules: the bound lifetimes of `X`
-  -- occur only in the source of `h₁`, the target `b` being compared in `ext(Γ₀)`);
-  -- for `X = ∅` it is ExtSubtype-Trans (`ExtSubtype.trans_ext`).
-  sorry
-
-/-- **Context weakening for a pinned view**: a derivation in `⟨Γ₀, X, ∅⟩` with
-    bindable lifetimes `X` has a counterpart in a weaker context `Γ₀'`, for some bindable
-    set `X' ⊆ Γ₀'.live ∖ Γ₀'.frozen`, provided the lifetimes of `X` stay live and unfrozen
-    in `Γ₀'` and gain no new upper bound there.
-
-    Both hypotheses are needed: `Ctx.Le Γ₀ Γ₀'` may kill or freeze a lifetime of `X` that
-    ExtSubtype-Cons-Adt binds (`hX'`), and `kill(Γ, β^?)` (ExtForgettable-MutableBorrow)
-    keeps `Γ.exists ∩ kill(Γ.ctx, β^?).live`, which loses a lifetime `γ` of `X` as soon as
-    `Γ₀' ⊢ γ ≤ β` while `Γ₀ ⊬ γ ≤ β` (`hle'`). -/
-theorem ExtSubtype.mono_pinned {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₀' : LftCtx} {Α : LftSet}
-    {m : ExtSubtypeMode} {τ τ' : Value} {X : Finset Lifetime} (hle : Ctx.Le Γ₀ Γ₀')
-    (hX : X ⊆ Γ₀.live \ Γ₀.frozen) (hX' : X ⊆ Γ₀'.live \ Γ₀'.frozen)
-    (hle' : ∀ γ ∈ X, ∀ β, LftLe Γ₀' (some γ) (some β) → LftLe Γ₀ (some γ) (some β))
-    (h : ExtSubtype D Δ ⟨Γ₀, X, ∅⟩ Α m τ τ') :
-    ∃ X' ⊆ Γ₀'.live \ Γ₀'.frozen, ExtSubtype D Δ ⟨Γ₀', X', ∅⟩ Α m τ τ' := by
-  -- TODO(exadt-w3): take `X' = X` (`hX'`) and induct on extended subtyping (mutually with
-  -- extended forgettability), as for `ExtSubtype.mono`, generalized to premise contexts
-  -- whose bindable set grows and whose consumed set shrinks by the same lifetimes (the
-  -- forbidden set is unchanged): `restrict(Γ, α^?)` keeps the `γ` with `Γ ⊢ α^? ≤ γ`, more
-  -- of them in the weaker context; `kill(Γ, β^?)` keeps the same lifetimes of `X` by
-  -- `hle'`. Needs the mode-change lemmas of `ExtSubtype.mono`.
-  sorry
-
 /-- **In a shared mode the enclosing shared-loan set is irrelevant**: the
     counterpart of `SubtypeM.shared_change_alpha`. The rules consulting `Α`
     (ExtSubtype-SharedLoan-Subsumed and the forgettability premises of ExtSubtype-Bot
@@ -1708,8 +1645,9 @@ theorem ExtLftCtx.extend_ext (Γ₀ : LftCtx) (βs : List Lifetime)
 theorem ExtLftCtx.split_replicate {Γ : ExtLftCtx} (hX : Γ.exists = ∅) (n : Nat) :
     Γ.Split (List.replicate n Γ) := by
   refine ⟨fun k => by simp, ?_, fun k j _ => by simp [hX], fun k => by simp [hX]⟩
-  ext x
-  simp [hX]
+  intro x hx
+  obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hx
+  simp [hX] at hj
 
 /-- `ext(Γ₀)` with no lifetime bound by a constructor is `ext(Γ₀)`. -/
 theorem ExtLftCtx.ext_withExists_nil (Γ₀ : LftCtx) :
@@ -2232,8 +2170,7 @@ theorem ExtLftCtx.Split.forbidden_subset {Γ : ExtLftCtx} {Γs : List ExtLftCtx}
     (h : Γ.Split Γs) (k : Nat) (hk : k < Γs.length) : Γs[k].forbidden ⊆ Γ.forbidden := by
   have hsub : ∀ j : Fin Γs.length, Γs[j].exists ⊆ Γ.exists := by
     intro j y hy
-    rw [h.2.1]
-    exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩
+    exact h.2.1 (Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩)
   intro x hx
   have hcons : Γs[k].consumed = _ := h.2.2.2 ⟨k, hk⟩
   simp only [ExtLftCtx.forbidden, Finset.mem_union] at hx ⊢
@@ -2241,8 +2178,7 @@ theorem ExtLftCtx.Split.forbidden_subset {Γ : ExtLftCtx} {Γs : List ExtLftCtx}
   rcases hx with hx | hx | hx
   · exact Or.inl (hsub ⟨k, hk⟩ hx)
   · exact Or.inr hx
-  · obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hx
-    exact Or.inl (hsub j hj)
+  · exact Or.inl (Finset.mem_sdiff.mp hx).1
 
 theorem ExtLftCtx.forbidden_withExists_extendC (Γ : ExtLftCtx) {X : Finset Lifetime}
     (hX : X ⊆ Γ.exists) (C : List LftOptConstraint) :
@@ -3104,29 +3040,20 @@ theorem ExtSubtype.wf_bwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : L
     (hw : τ'.WellFormed D Δ) : τ.WellFormed D Δ :=
   ((h.toCompatRec_target hD hw.toL).wfLayout_bwd hD hw.toLayout).toWF
 
-/-- **Extended forgettability is closed under extended subtyping on the left**, the
-    subtyping derivation possibly binding lifetimes `X` of its source: the counterpart
-    of `Forgettable.of_subtype`. -/
-theorem ExtForgettable.of_extSubtype_exists {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {X : Finset Lifetime} {Α Α' : LftSet} {inside : Bool} {a b : Value}
-    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : ExtSubtype D Δ ⟨Γ, X, ∅⟩ Α' .regular a b)
-    (hb : ExtForgettable D Δ (.ext Γ) none Α inside b) :
-    ExtForgettable D Δ (.ext Γ) none Α inside a := by
-  -- TODO(exadt-w3): induction on extended subtyping, as for
-  -- `Forgettable.of_subtypeRecCS`; at ExtSubtype-Cons-Adt / -Adt-Struct the fields of
-  -- the source are at the bound lifetimes `γ⃗ ⊆ X`, and their forgettability follows
-  -- from the forgettability of the folded ADT (ExtForgettable-Adt) instantiated at `γ⃗`.
-  sorry
-
-/-- `ExtForgettable.of_extSubtype_exists` in `ext(Γ)`. -/
+/-- **Extended forgettability is closed under extended subtyping on the left**: the
+    counterpart of `Forgettable.of_subtype`. -/
 theorem ExtForgettable.of_extSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : LftSet} {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h : ExtSubtype D Δ (.ext Γ) Α' .regular a b)
     (hb : ExtForgettable D Δ (.ext Γ) none Α inside b) :
-    ExtForgettable D Δ (.ext Γ) none Α inside a :=
-  ExtForgettable.of_extSubtype_exists (X := ∅) hD hwa h hb
+    ExtForgettable D Δ (.ext Γ) none Α inside a := by
+  -- TODO(exadt-w3): induction on extended subtyping in `ext(Γ)`, as for
+  -- `Forgettable.of_subtypeRecCS` (`forgettable_backward_closedRec`). The former generalization
+  -- `of_extSubtype_exists` to a derivation binding lifetimes `X` was FALSE for `X ≠ ∅` and is
+  -- deleted (`T` with one constructor, one existential lifetime and a field `int`, `X = {γ}`,
+  -- `a = &β mut T (T::0 int)`, `b = ⊥`).
+  sorry
 
 /-! ### Relaxing a mode at equivalent lifetimes -/
 
@@ -3414,20 +3341,13 @@ theorem split (h : Γ.MonoLe Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
     intro j
     apply Finset.subset_empty.mp
     intro y hy
-    rw [← h.2.1, hs.2.1]
-    exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩
+    rw [← h.2.1]
+    exact hs.2.1 (Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, hy⟩)
   have hYk : Γ'.consumed = Γs[k].consumed := by
     have hc := hs.2.2.2 ⟨k, hk⟩
     simp only [Fin.getElem_fin] at hc
-    rw [h.2.2.2.1, hc]
-    symm
-    apply Finset.union_eq_left.mpr
-    intro x hx
-    obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hx
-    have hj' := hsub j
-    simp only [Fin.getElem_fin] at hj'
-    rw [hj'] at hj
-    exact absurd hj (Finset.notMem_empty x)
+    rw [h.2.2.2.1, hc, h.2.1]
+    simp
   refine ⟨?_, by simpa using hsub ⟨k, hk⟩, h.2.2.1, hYk, hYk.symm.trans h.consumed_right⟩
   have hc := hs.1 ⟨k, hk⟩
   simp only [Fin.getElem_fin] at hc

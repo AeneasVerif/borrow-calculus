@@ -156,7 +156,7 @@ theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List 
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
       (.state .return Γ_b Ω_b))
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
-    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
+    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_m Ω_r)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
@@ -193,8 +193,8 @@ theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List 
       rw [hxout]
       exact ⟨τ_bot, himage ▸ lookupVar_update_self hnd hindex⟩
   have hd := current_droppable_of_binding_bottoms hinv.core.wellFormedAndLive.declsWf hw
-    (fun p hp => hinv.core.wellFormedAndLive.allLive p (mem_consAnonList_of_mem hp))
     hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
+    (fun p hp => hinv.hiddenWf.hiddenDistinct_of_mem (mem_consAnonList_of_mem hp))
   have hinv' := popFrame_invariant_held hinv hd
   refine ⟨hd, hinv', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
   apply scope_pop_of_entry
@@ -208,7 +208,7 @@ theorem return_frame_cleanup {Γ : LftCtx} {f_d : BC.FunDecl}
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
       (.state .return Γ_b Ω_b))
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
-    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
+    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_m Ω_r)
     (hinv : Env.SimInvariant D Δ Γ_b [] Ω_r)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))

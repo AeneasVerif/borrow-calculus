@@ -16,7 +16,8 @@ noncomputable def Value.endHardShrBorrows
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f => .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f
-  | .activatedResLoan α p c β f v => .activatedResLoan α p c β f (v.endHardShrBorrows Γ)
+  | .activatedResLoan α p c β f v ηs => .activatedResLoan α p c β f (v.endHardShrBorrows Γ) ηs
+  | .ghost v ηs => .ghost (v.endHardShrBorrows Γ) ηs
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f (v.endHardShrBorrows Γ)
   | .cyclicResLoan vis ℓ Α_c β₀ β f ts v => .cyclicResLoan vis ℓ Α_c β₀ β f ts (v.endHardShrBorrows Γ)
   | .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts => .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts
@@ -27,8 +28,8 @@ noncomputable def Value.endHardShrBorrows
   | .mutBorrow ℓ α₀ α τ_p₀ τ_p current =>
       .mutBorrow ℓ α₀ α τ_p₀ τ_p
         (current.endHardShrBorrows Γ)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs
   | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       .cyclicMutLoan vis ℓ Α_c α τ_f τs
   | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current =>
@@ -73,40 +74,82 @@ noncomputable def Env.endHardShrBorrows
 
 mutual
 /-- Ending hard shared borrows keeps the hidden lifetimes of a value. -/
-theorem Value.endHardShrBorrows_hiddenOf (Γ : BC.LftCtx) :
-    ∀ v : Value, (v.endHardShrBorrows Γ).hiddenOf = v.hiddenOf
+theorem Value.endHardShrBorrows_hiddenAdt (Γ : BC.LftCtx) :
+    ∀ v : Value, (v.endHardShrBorrows Γ).hiddenAdt = v.hiddenAdt
   | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResBorrow .. | .mutLoan ..
   | .deadMutBorrow .. | .cyclicMutLoan .. | .deadShrBorrow .. | .bot none _ => by
       simp only [Value.endHardShrBorrows]
   | .shrBorrow _ α₀ _ _ _ => by
       by_cases h : BC.LftLive Γ α₀
       · simp only [Value.endHardShrBorrows, h, not_true_eq_false, ↓reduceIte]
-      · simp only [Value.endHardShrBorrows, h, not_false_eq_true, ↓reduceIte, Value.hiddenOf]
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+      · simp only [Value.endHardShrBorrows, h, not_false_eq_true, ↓reduceIte, Value.hiddenAdt]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v _ | .ghost v _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .var _ v
   | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
   | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v | .bot (some v) _
   | .ifThenElse _ _ v _ _ => by
-      simp only [Value.endHardShrBorrows, Value.hiddenOf]
-      exact Value.endHardShrBorrows_hiddenOf Γ v
+      simp only [Value.endHardShrBorrows, Value.hiddenAdt]
+      exact Value.endHardShrBorrows_hiddenAdt Γ v
   | .tuple vs => by
-      simp only [Value.endHardShrBorrows, Value.hiddenOf]
-      exact Values.endHardShrBorrows_hiddenOf Γ vs ∅
+      simp only [Value.endHardShrBorrows, Value.hiddenAdt]
+      exact Values.endHardShrBorrows_hiddenAdt Γ vs ∅
   | .adt _ _ _ _ _ vs _ => by
-      simp only [Value.endHardShrBorrows, Value.hiddenOf]
-      rw [Values.endHardShrBorrows_hiddenOf Γ vs ∅]
+      simp only [Value.endHardShrBorrows, Value.hiddenAdt]
+      rw [Values.endHardShrBorrows_hiddenAdt Γ vs ∅]
 
-/-- `Value.endHardShrBorrows_hiddenOf`, folded over a list of values. -/
-theorem Values.endHardShrBorrows_hiddenOf (Γ : BC.LftCtx) :
+/-- `Value.endHardShrBorrows_hiddenAdt`, folded over a list of values. -/
+theorem Values.endHardShrBorrows_hiddenAdt (Γ : BC.LftCtx) :
     ∀ (vs : List Value) (acc : Finset Lifetime),
-      (Values.endHardShrBorrows Γ vs).foldl (fun acc v => acc ∪ v.hiddenOf) acc =
-        vs.foldl (fun acc v => acc ∪ v.hiddenOf) acc
+      (Values.endHardShrBorrows Γ vs).foldl (fun acc v => acc ∪ v.hiddenAdt) acc =
+        vs.foldl (fun acc v => acc ∪ v.hiddenAdt) acc
   | [], _ => rfl
   | v :: vs, acc => by
       simp only [Values.endHardShrBorrows, List.foldl_cons]
-      rw [Value.endHardShrBorrows_hiddenOf Γ v]
-      exact Values.endHardShrBorrows_hiddenOf Γ vs _
+      rw [Value.endHardShrBorrows_hiddenAdt Γ v]
+      exact Values.endHardShrBorrows_hiddenAdt Γ vs _
 end
+
+mutual
+/-- Ending hard shared borrows keeps the retained lists of a value. -/
+theorem Value.endHardShrBorrows_retained (Γ : BC.LftCtx) :
+    ∀ v : Value, (v.endHardShrBorrows Γ).retained = v.retained
+  | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResBorrow .. | .mutLoan ..
+  | .deadMutBorrow .. | .cyclicMutLoan .. | .deadShrBorrow .. | .bot none _ => by
+      simp only [Value.endHardShrBorrows]
+  | .shrBorrow _ α₀ _ _ _ => by
+      by_cases h : BC.LftLive Γ α₀
+      · simp only [Value.endHardShrBorrows, h, not_true_eq_false, ↓reduceIte]
+      · simp only [Value.endHardShrBorrows, h, not_false_eq_true, ↓reduceIte, Value.retained]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v _ | .ghost v _
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .var _ v
+  | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
+  | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v | .bot (some v) _
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.endHardShrBorrows, Value.retained]
+      rw [Value.endHardShrBorrows_retained Γ v]
+  | .tuple vs => by
+      simp only [Value.endHardShrBorrows, Value.retained]
+      exact Values.endHardShrBorrows_retained Γ vs 0
+  | .adt _ _ _ _ _ vs _ => by
+      simp only [Value.endHardShrBorrows, Value.retained]
+      exact Values.endHardShrBorrows_retained Γ vs 0
+
+/-- `Value.endHardShrBorrows_retained`, folded over a list of values. -/
+theorem Values.endHardShrBorrows_retained (Γ : BC.LftCtx) :
+    ∀ (vs : List Value) (acc : Multiset Lifetime),
+      (Values.endHardShrBorrows Γ vs).foldl (fun acc v => acc + v.retained) acc =
+        vs.foldl (fun acc v => acc + v.retained) acc
+  | [], _ => rfl
+  | v :: vs, acc => by
+      simp only [Values.endHardShrBorrows, List.foldl_cons]
+      rw [Value.endHardShrBorrows_retained Γ v]
+      exact Values.endHardShrBorrows_retained Γ vs _
+end
+
+/-- Ending hard shared borrows keeps the hidden lifetimes (ADT hidden lists and retained lists). -/
+theorem Value.endHardShrBorrows_hiddenOf (Γ : BC.LftCtx) (v : Value) :
+    (v.endHardShrBorrows Γ).hiddenOf = v.hiddenOf := by
+  simp only [Value.hiddenOf, Value.endHardShrBorrows_hiddenAdt, Value.endHardShrBorrows_retained]
 
 @[simp] theorem Env.bindings_endHardShrBorrows
     (Γ : BC.LftCtx) (Ω : Env) :
@@ -153,7 +196,7 @@ mutual
 def Value.NoHardShrBorrow
     (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v _ | .ghost v _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
   | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => True
   | .var _ v => v.NoHardShrBorrow Γ
@@ -161,7 +204,7 @@ def Value.NoHardShrBorrow
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ _ current =>
       current.NoHardShrBorrow Γ
-  | .deadMutBorrow _ _ _ _ _ => True
+  | .deadMutBorrow _ _ _ _ _ _ => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ current =>
       current.NoHardShrBorrow Γ
@@ -207,7 +250,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan res ℓ α₀ α p v vis β₀ β f ts | activatedResLoan α p c β f v
+    | resLoan res ℓ α₀ α p v vis β₀ β f ts | activatedResLoan α p c β f v | ghost v
     | activatedResBorrow α p β f v | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
         exact ih (v := v) (sizeOf v) (by simp at hsize ⊢; omega) rfl
     | resBorrow | cyclicResBorrow => trivial
@@ -299,7 +342,7 @@ private theorem Value.NoHardShrBorrow.read
     (hread : Read v Q r) :
     r.NoHardShrBorrow Γ := by
   induction hread with
-  | resLoan hs hp hr ih | activatedResLoan hs hp hr ih
+  | resLoan hs hp hr ih | activatedResLoan hs hp hr ih | ghost hs hp hr ih
   | activatedResBorrow hs hp hr ih | cyclicResLoan hs hp hr ih | ifThenElse hs hp hr ih =>
       subst hs
       exact ih h
@@ -379,6 +422,8 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.resLoan rfl rfl hr))
   | activatedResLoan α p c β f inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.activatedResLoan rfl rfl hr))
+  | ghost inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.ghost rfl rfl hr))
   | activatedResBorrow α p β f inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.activatedResBorrow rfl rfl hr))
   | cyclicResLoan vis ℓ Α_c β₀ β f ts inner =>

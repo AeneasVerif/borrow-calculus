@@ -22,7 +22,7 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
   | virtualMutLoan hv hp hout hi
   | fakeMutLoan hv hp hout hi | bot hv hp hout hi | shrLoan hv hp hout hi
   | activatedResBorrow hv hp hout hi | resLoan hv hp hout hi
-  | activatedResLoan hv hp hout hi | cyclicResLoan hv hp hout hi =>
+  | activatedResLoan hv hp hout hi | ghost hv hp hout hi | cyclicResLoan hv hp hout hi =>
       subst hout
       trivial
   | fieldTuple hv hg hp hout hi | fieldAdt hv hg hp hout hi =>
@@ -44,7 +44,7 @@ theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
-  | ifThenElse hv => cases hv
+  | ifThenElse hv | ghost hv => cases hv
 
 theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
@@ -59,7 +59,7 @@ theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv
-  | ifThenElse hv => cases hv
+  | ifThenElse hv | ghost hv => cases hv
 
 /-- Inserting the `.loan` edge at `cut` preserves a strict prefix ending in `e`. -/
 theorem NestedPath.snoc_prefix {cut A A' B B' : PathElems} {e : PathElem}

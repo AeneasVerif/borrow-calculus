@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Unghost
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Copy
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Moveable
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.OperationalMove
@@ -41,7 +42,8 @@ theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hop
       subst hΩ
       obtain ⟨π_l, w₀, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
-      obtain ⟨w, hc_l, hrel'⟩ := hinv.copy_toLLBC hp.read_at_output hc hrel
+      obtain ⟨π', hr'⟩ := EnvRead.unghost hp.read_at_output
+      obtain ⟨w, hc_l, hrel'⟩ := hinv.copy_toLLBC hr' hc hrel.unghost
       refine ⟨w, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl, hrel', hEnv⟩
       · simp [BC.Operand.subst]
       · simpa only [Capa.toLLBC] using hp_l

@@ -15,10 +15,10 @@ theorem InitialViews.loan_eq
     (hleaf : ∀ e, w.childAt e = none) : v = w := by
   unfold InitialViews at h
   split at h
-  case h_17 => exact h
+  case h_18 => exact h
   case h_12 | h_15 => have he := hleaf .loan; cases he
   case h_13 | h_14 | h_16 => cases hl
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_17 | h_8 | h_9 | h_10 | h_11 =>
       cases hl
 
 theorem InitialViews.cyclicBorrow_back
@@ -258,6 +258,11 @@ theorem OuterSharedLoans.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ :
       subst hv
       obtain ⟨d, rfl, hd⟩ := hw.invert
       exact .enterActivatedResLoan rfl (ih hd)
+  | enterGhost hv _ ih =>
+      intro w hw
+      subst hv
+      obtain ⟨d, rfl, hd⟩ := hw.invert
+      exact .enterGhost rfl (ih hd)
   | @fieldTuple _ _ _ _ _ _ _ i _ _ hv hget hP _ ih =>
       intro w hw
       subst hv
@@ -338,10 +343,10 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
     obtain ⟨vs₀', hr₀'⟩ := back hr'
     exact hdisj π π' T T' n n' cons cons' αs? αs'? τs τs' vs₀ vs₀' ηs ηs' hr₀ hr₀' hne
   · intro x hx
-    obtain ⟨i, w, hl', hx'⟩ := Env.mem_hiddenOf hx
+    obtain ⟨i, w, hl', hx'⟩ := Env.mem_hiddenAdt hx
     obtain ⟨v, hl, hrel⟩ := henv.lookup_back hl'
-    rw [hrel.hiddenOf_eq] at hx'
-    exact hsub ((EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl)).hiddenOf_subset hx')
+    rw [hrel.hiddenAdt_eq] at hx'
+    exact hsub ((EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
   · intro x w hm
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     have hp := henv i

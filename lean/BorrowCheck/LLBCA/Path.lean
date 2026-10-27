@@ -143,10 +143,14 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_c Pi v' → Read v projs v'
   | activatedResLoan : ∀ {v v' v_l : Value} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       projs = .loan :: Pi →
       Read v_l Pi v' → Read v projs v'
+  | ghost : ∀ {v v' v₀ : Value} {ηs : List Lifetime} {projs Pi : PathElems},
+      v = .ghost v₀ ηs →
+      projs = .loan :: Pi →
+      Read v₀ Pi v' → Read v projs v'
   | cyclicResLoan : ∀ {v v' v_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {projs Pi : PathElems},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
@@ -258,11 +262,16 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .resLoan res ℓ α₀ α τ_p v'_c vis β₀ β τ_f τs →
       Write v_c Pi v_n v'_c → Write v projs v_n out
   | activatedResLoan : ∀ {v v_n out v_l v'_l : Value} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       projs = .loan :: Pi →
-      out = .activatedResLoan α τ_p τ_c β τ_f v'_l →
+      out = .activatedResLoan α τ_p τ_c β τ_f v'_l ηs →
       Write v_l Pi v_n v'_l → Write v projs v_n out
+  | ghost : ∀ {v v_n out v₀ v'₀ : Value} {ηs : List Lifetime} {projs Pi : PathElems},
+      v = .ghost v₀ ηs →
+      projs = .loan :: Pi →
+      out = .ghost v'₀ ηs →
+      Write v₀ Pi v_n v'₀ → Write v projs v_n out
   | cyclicResLoan : ∀ {v v_n out v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
       {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
       {projs Pi : PathElems},
@@ -426,9 +435,14 @@ inductive PlaceEval (Γ : LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_c P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterActivatedResLoan : ∀ {π π' : Path} {v v_l v' : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs} {k : Capa},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs} {k : Capa} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Enter-Ghost -/
+  | enterGhost : ∀ {π π' : Path} {v v₀ v' : Value} {ηs : List Lifetime} {P : Projs} {k : Capa},
+      v = .ghost v₀ ηs →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple -/
   | fieldTuple : ∀ {π π' : Path} {v v_i v' : Value}
@@ -547,9 +561,14 @@ inductive OuterSharedLoans (Γ : LftCtx) (Ω : Env) :
         (π ++ [PathElem.loan]) v_c P Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterActivatedResLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_l : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs},
-      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs} {ηs : List Lifetime},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v_l P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  | enterGhost : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value} {ηs : List Lifetime}
+      {P : Projs},
+      v = .ghost v₀ ηs →
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldTuple : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_i : Value}
       {vs : List Value} {i : Nat} {P Q : Projs},
@@ -613,6 +632,7 @@ attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "ActivatedReservedBorrow"] Read.activatedResBorrow
 attribute [docRule "ReservedLoan"] Read.resLoan
 attribute [docRule "ActivatedReservedLoan"] Read.activatedResLoan
+attribute [docRule "Ghost"] Read.ghost
 attribute [docRule "CyclicReservedLoan"] Read.cyclicResLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
@@ -630,6 +650,7 @@ attribute [docRule "SharedLoan"] Write.shrLoan
 attribute [docRule "ActivatedReservedBorrow"] Write.activatedResBorrow
 attribute [docRule "ReservedLoan"] Write.resLoan
 attribute [docRule "ActivatedReservedLoan"] Write.activatedResLoan
+attribute [docRule "Ghost"] Write.ghost
 attribute [docRule "CyclicReservedLoan"] Write.cyclicResLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
@@ -647,6 +668,7 @@ attribute [docRule "Enter-VirtualBottom"] OuterSharedLoans.enterVirtualBottom
 attribute [docRule "Enter-ActivatedReservedBorrow"] OuterSharedLoans.enterActivatedResBorrow
 attribute [docRule "Enter-ReservedLoan"] OuterSharedLoans.enterResLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] OuterSharedLoans.enterActivatedResLoan
+attribute [docRule "Enter-Ghost"] OuterSharedLoans.enterGhost
 attribute [docRule "Field-Tuple"] OuterSharedLoans.fieldTuple
 attribute [docRule "Field-Adt"] OuterSharedLoans.fieldAdt
 attribute [docRule "Base"] Place.base
@@ -665,6 +687,7 @@ attribute [docRule "Enter-ActivatedReservedBorrow"] PlaceEval.enterActivatedResB
 attribute [docRule "CyclicReservedBorrow"] PlaceEval.cyclicResBorrow
 attribute [docRule "Enter-ReservedLoan"] PlaceEval.enterReservedLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] PlaceEval.enterActivatedResLoan
+attribute [docRule "Enter-Ghost"] PlaceEval.enterGhost
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 

@@ -44,7 +44,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     (h : Subtype D Δ Γ Α Λ v w) : Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w := by
   apply Subtype.rec (t := h)
     (motive_1 := fun Γx Α Λ v w _ => Subtype D Δ Γx Α (Λ ∪ v.loanSet) v w)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue =>
     intro Γx Α Λ v w lit hv hw
     exact .literalValue hv hw
@@ -105,15 +105,22 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     intro Γx Α Λ v v' vc vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
     exact .cyclicResLoan hv hv' hβ hpre hseq hd
   case activatedResLoan =>
-    intro Γx Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih
+    intro Γx Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
     subst v; subst v'
     exact .activatedResLoan rfl rfl hmeta hd ih ht
   case activatedResLoanLeft =>
-    intro Γx Α Λ v v' vl α β p c f hv hf hd hsub ht ih
+    intro Γx Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih
     subst v
-    exact .activatedResLoanLeft rfl hf hd ih ht
+    exact .activatedResLoanLeft rfl hv' hX hf hd ih ht
+  case ghost =>
+    intro Γx Α Λ v v' v₀ v'₀ ηs hv hv' hsub ih
+    subst v
+    exact .ghost rfl hv' ih
+  case ghost =>
+    intros
+    trivial
   case activatedResLoanRight =>
-    intro Γx Α Λ v v' α β p c f hv hd hpc hcf ht
+    intro Γx Α Λ v v' α β p c f ηs hv hd hpc hcf ht
     exact .activatedResLoanRight hv hd hpc hcf ht
   case mutBorrow =>
     intro Γx Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hs ih
@@ -124,7 +131,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     intro Γx Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
     exact .cyclicMutBorrow hv hw hα hp hc
   case deadMutBorrow =>
-    intro Γx Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc
+    intro Γx Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
   case shrBorrow =>
     intro Γx Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc

@@ -70,17 +70,18 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω → EnvToLLBC D Δ Ω Ω_l →
         CodeOpTransfer D Δ Ω Ω_l op_l v Ω' := by
   induction h with
-  | move hop hp hm hc hw =>
+  | move hop hp hm hc hw hv' =>
       intro op_l hcode Ω_l hs hEnv
       subst hop
+      subst hv'
       rw [BC.Operand.subst] at hcode
       have he := Program.operand_erasure_inv hcode
       dsimp at he
       clear hcode
       subst op_l
       simpa only [CodeOpTransfer, OpTransfer, BC.Operand.subst] using
-        weak_move_transfer hs hEnv hp hm hc hw
-  | copy hop hp hc hΩ =>
+        (weak_move_transfer hs hEnv hp hm hc hw).unghost
+  | copy hop hp₀ hc hΩ =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hΩ
       rw [BC.Operand.subst] at hcode
@@ -88,6 +89,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       dsimp at he
       clear hcode
       subst op_l
+      obtain ⟨π', hp⟩ := Place.unghost hp₀
       obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
       obtain ⟨w', hc_l, he'⟩ := hc.toLLBC hs.1.tyVarsWf.typesClosed hs.1.declsWf
         (hs.1.read hp.read_at_output) hrel

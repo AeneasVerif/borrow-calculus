@@ -150,7 +150,7 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | ghost hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -246,6 +246,9 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩
+  | enterGhost hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterGhost hv hpe⟩
   | enterActivatedResBorrow hv hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterActivatedResBorrow hv hpe⟩

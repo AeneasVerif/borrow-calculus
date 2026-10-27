@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- A proof-only list of the concrete values stored inside variable wrappers. -/
 def varPayloads : Value → List Value
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
-  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
+  | .activatedResLoan _ _ _ _ _ v _ | .activatedResBorrow _ _ _ _ v | .ghost v _ => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ _ => []
   | .ifThenElse _ _ v _ _ => varPayloads v
@@ -19,7 +19,7 @@ def varPayloads : Value → List Value
   | .tuple vs => vs.flatMap varPayloads
   | .mutLoan _ _ _ _ _ _ => []
   | .mutBorrow _ _ _ _ _ v => varPayloads v
-  | .deadMutBorrow _ _ _ _ _ => []
+  | .deadMutBorrow _ _ _ _ _ _ => []
   | .cyclicMutLoan _ _ _ _ _ _ => []
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => varPayloads v
   | .virtualMutLoan _ _ v _ _ => varPayloads v
@@ -38,7 +38,7 @@ theorem read_var_mem_payloads {v w : Value} {P : PathElems} {name : String}
   generalize hv : Value.var name w = r at h
   induction h with
   | resLoan hs hp hr ih | cyclicResLoan hs hp hr ih
-  | activatedResLoan hs hp hr ih | activatedResBorrow hs hp hr ih | ifThenElse hs hp hr ih =>
+  | activatedResLoan hs hp hr ih | ghost hs hp hr ih | activatedResBorrow hs hp hr ih | ifThenElse hs hp hr ih =>
       subst_vars
       simpa only [varPayloads] using ih rfl
   | base hp he =>
@@ -85,7 +85,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (h : Subtype D Δ Γ Α Λ v v') : varPayloads v' = varPayloads v := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => varPayloads v' = varPayloads v)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl => intros; subst_vars; rfl
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ hs ht ihs iht
@@ -99,7 +99,8 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst_vars
     simp only [varPayloads]
     assumption
-  case resLoan | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+  case resLoan | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft
+  | ghost =>
     intros
     subst_vars
     simp only [varPayloads]
@@ -180,6 +181,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intros
     trivial
   case ifThenElse => intros; trivial
+  case ghost => intros; trivial
 
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
@@ -201,6 +203,10 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h
       exact ⟨name, .loan :: P, .activatedResLoan rfl rfl hr⟩
+  | ghost current =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read current h
+      exact ⟨name, .loan :: P, .ghost rfl rfl hr⟩
   | activatedResBorrow α p β f current =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h

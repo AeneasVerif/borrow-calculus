@@ -8,19 +8,19 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
 namespace BorrowCheck.LLBCA
 
-private theorem hiddenOf_foldl_union (s : Finset Lifetime) (l : List (Binder × Value)) :
-    l.foldl (fun acc bv => acc ∪ bv.2.hiddenOf) s =
-      s ∪ l.foldl (fun acc bv => acc ∪ bv.2.hiddenOf) ∅ := by
+private theorem hiddenAdt_foldl_union (s : Finset Lifetime) (l : List (Binder × Value)) :
+    l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) s =
+      s ∪ l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) ∅ := by
   induction l generalizing s with
   | nil => simp
   | cons b l ih =>
       simp only [List.foldl_cons]
-      rw [ih, ih (∅ ∪ b.2.hiddenOf), Finset.empty_union, Finset.union_assoc]
+      rw [ih, ih (∅ ∪ b.2.hiddenAdt), Finset.empty_union, Finset.union_assoc]
 
-theorem Env.hiddenOf_consAnon (v : Value) (Ω : Env) :
-    (Env.consAnon v Ω).hiddenOf = v.hiddenOf ∪ Ω.hiddenOf := by
-  simp only [Env.hiddenOf, Env.bindings_consAnon, List.foldl_cons]
-  rw [hiddenOf_foldl_union, Finset.empty_union]
+theorem Env.hiddenAdt_consAnon (v : Value) (Ω : Env) :
+    (Env.consAnon v Ω).hiddenAdt = v.hiddenAdt ∪ Ω.hiddenAdt := by
+  simp only [Env.hiddenAdt, Env.bindings_consAnon, List.foldl_cons]
+  rw [hiddenAdt_foldl_union, Finset.empty_union]
 
 /-- Pushing an anonymous value keeps every hidden constraint justified: the
     justifying shared loan is still read, one position further. -/
@@ -33,7 +33,7 @@ theorem HiddenConstraintsValid.consAnon {Γ : LftCtx} {Ω : Env} (v : Value)
 /-- Pushing an anonymous value that contains no ADT value keeps `hidden_wf`. -/
 theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     (hadt : ∀ P T n cons αs? τs vs ηs, ¬ Read v P (.adt T n cons αs? τs vs ηs))
-    (hhid : v.hiddenOf = ∅)
+    (hhid : v.hiddenAdt = ∅)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon v Ω) := by
   obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
   have back : ∀ {π : Path} {T n cons αs? τs vs ηs},
@@ -59,7 +59,7 @@ theorem HiddenWf.consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
     obtain ⟨pos', P'⟩ := π'
     simp only [Path.mk.injEq] at he hi hj ⊢
     exact ⟨by omega, he.2⟩
-  · rw [Env.hiddenOf_consAnon, hhid, Finset.empty_union]
+  · rw [Env.hiddenAdt_consAnon, hhid, Finset.empty_union]
     exact hsub
   · intro x w hm
     rw [Env.bindings_consAnon, List.mem_cons] at hm
@@ -85,7 +85,7 @@ theorem HiddenWf.of_consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Valu
     apply hne
     simp only [Path.mk.injEq, Nat.add_right_cancel_iff] at he ⊢
     exact he
-  · rw [Env.hiddenOf_consAnon] at hsub
+  · rw [Env.hiddenAdt_consAnon] at hsub
     exact Finset.union_subset_right hsub
   · intro x w hm
     apply hnamed x w
@@ -118,7 +118,7 @@ theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal} {P : PathElem
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
-  | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+  | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
 /-- A literal contains no ADT value. -/
@@ -137,7 +137,7 @@ theorem Read.lit_not_adt {q : Option (SymbolId × Bool)} {lv : Literal} :
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
-  | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
+  | resLoan he0 | activatedResLoan he0 | ghost he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
 /-- A value of a pushed anonymous binding that contains no cyclic value: every cyclic value of
@@ -227,6 +227,10 @@ private theorem OuterSharedLoans.pos_zero_of_consAnon {Γ : LftCtx} {Ω : Env} {
       intro hp hread
       subst hv
       exact ih hp (EnvRead.snoc hread (Read.activatedResLoan rfl rfl (Read.base rfl rfl)))
+  | enterGhost hv _ ih =>
+      intro hp hread
+      subst hv
+      exact ih hp (EnvRead.snoc hread (Read.ghost rfl rfl (Read.base rfl rfl)))
   | fieldTuple hv hi _ _ ih =>
       intro hp hread
       subst hv
@@ -307,9 +311,9 @@ private theorem bindings_head {b : Binder} {v : Value} {es : List EnvElem} :
     (Env.mk (.binding b v :: es)).bindings = (b, v) :: (Env.mk es).bindings := by
   simp only [Env.bindings, List.filterMap_cons]
 
-private theorem hiddenOf_head {b b' : Binder} {v : Value} {es : List EnvElem} :
-    (Env.mk (.binding b v :: es)).hiddenOf = (Env.mk (.binding b' v :: es)).hiddenOf := by
-  simp only [Env.hiddenOf, bindings_head, List.foldl_cons]
+private theorem hiddenAdt_head {b b' : Binder} {v : Value} {es : List EnvElem} :
+    (Env.mk (.binding b v :: es)).hiddenAdt = (Env.mk (.binding b' v :: es)).hiddenAdt := by
+  simp only [Env.hiddenAdt, bindings_head, List.foldl_cons]
 
 /-- Changing the binder of the head binding keeps `hidden_wf` when a new name binds a value
     whose BC view does not mention hidden lifetimes. -/
@@ -325,7 +329,7 @@ private theorem HiddenWf.swap_binder {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Bind
     ⟨fun π T n cons αs? τs vs ηs hw => hnodup π T n cons αs? τs vs ηs (hr hw),
     fun π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hw hw' hne =>
       hdisj π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' (hr hw) (hr hw') hne,
-    hiddenOf_head ▸ hsub⟩, ?_⟩
+    hiddenAdt_head ▸ hsub⟩, ?_⟩
   intro x w hm
   rw [bindings_head, List.mem_cons] at hm
   rcases hm with hm | hm
@@ -340,7 +344,7 @@ private theorem HiddenWf.swap_binder {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Bind
 theorem HiddenWf.replace_head {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Binder} {v v' : Value}
     {es : List EnvElem}
     (hadt : ∀ P T n cons αs? τs vs ηs, ¬ Read v' P (.adt T n cons αs? τs vs ηs))
-    (hhid : v'.hiddenOf = ∅) (hbc : v'.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hhid : v'.hiddenAdt = ∅) (hbc : v'.toBC.lifetimes ∩ Γ.hidden = ∅)
     (h : HiddenWf D Γ ⟨.binding b v :: es⟩) : HiddenWf D Γ ⟨.binding b' v' :: es⟩ :=
   HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hbc)
     ((HiddenWf.of_consAnon (v := v) (HiddenWf.swap_binder (b' := .anon)
@@ -442,8 +446,8 @@ theorem HiddenWf.consAnon_box {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Val
     refine hdisj π₀ π₀' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr₀ hr₀' ?_
     rintro rfl
     exact hne rfl
-  · rw [Env.hiddenOf_consAnon] at hsub ⊢
-    simpa only [Value.hiddenOf] using hsub
+  · rw [Env.hiddenAdt_consAnon] at hsub ⊢
+    simpa only [Value.hiddenAdt] using hsub
   · intro x w hm
     rw [Env.bindings_consAnon, List.mem_cons] at hm
     rcases hm with hm | hm

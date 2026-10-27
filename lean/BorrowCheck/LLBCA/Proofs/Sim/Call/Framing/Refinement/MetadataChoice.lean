@@ -195,7 +195,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hhid hi hclosed hvars
-  obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hnone hclosedf
+  obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hhid hnone hclosedf
   obtain ⟨Ω', hmetadata, hcur, hmetaFrame⟩ := select_metadata_outer hmetadata₀
     (ending_outer_erasedValid hif.group hhid hif.outerFrozen) hif.wellFormed.declsWf
     (fun b hb => (hif.wellFormed.bindingsWf b (by
@@ -204,10 +204,10 @@ theorem reorganization_endLifetimes_caller_framed_of
         hif.wellFormed.declsWf)
   have hto' : Ω'.toBC = Ω_r := by
     simpa only [Env.toBC, hcur] using htom
-  obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hnone hclosedf hmetadata
+  obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hhid hnone hclosedf hmetadata
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
-  have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
+  have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'

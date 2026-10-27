@@ -759,6 +759,9 @@ theorem Value.cyclicSnapshot_image_allValid_eh
           simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes_resBorrow,
               BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt, BC.LftLiveOptV_free]
           exact ⟨ha, hβ, hl, hf⟩
+  | ghost child ηs =>
+      simpa only [Value.toBC] using child.cyclicSnapshot_image_allValid_eh A hal
+        (hb.subread (.ghost rfl rfl (.base rfl rfl)))
   | activatedResLoan α p c β f child =>
       have hc := child.cyclicSnapshot_image_allValid_eh A hal.2.2.1
         (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl)))
@@ -872,6 +875,8 @@ theorem Value.cyclicSnapshot_allValid
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
+  | ghost l ηs =>
+      exact l.cyclicSnapshot_allValid hidden A hal (hb.subread (Read.ghost rfl rfl (.base rfl rfl)))
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       refine ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid hidden A hal.2.2.1 hbc,
@@ -1010,6 +1015,8 @@ theorem Value.cyclicSnapshot_allValid_ecs
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
+  | ghost l ηs =>
+      exact l.cyclicSnapshot_allValid_ecs hidden A hal (hb.subread (Read.ghost rfl rfl (.base rfl rfl)))
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       refine ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid_ecs hidden A hal.2.2.1 hbc,
@@ -1155,6 +1162,8 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
+  | ghost l ηs =>
+      exact l.cyclicSnapshot_allValid_eh_ecs hidden A hal (hb.subread (Read.ghost rfl rfl (.base rfl rfl)))
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       refine ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid_eh_ecs hidden A hal.2.2.1 hbc,

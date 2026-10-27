@@ -108,6 +108,9 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : LftCtx} (hD : D.Well
       exact .resLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1 hw.2.2.2.1) (ih h.2.2.2.2.1 hw.1)
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.2.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
+  | ghost hs ht hv ih =>
+      subst_vars
+      exact .ghost rfl rfl (ih h hw)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
       exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)
@@ -168,8 +171,9 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
       .cyclicResBorrow ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ_f_0 τ_f τ_p τs
   | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α τ_p (v_c.restrictCyclicSets Γ) vis β₀ β τ_f τs
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      .activatedResLoan α τ_p τ_c β τ_f (v_l.restrictCyclicSets Γ)
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
+      .activatedResLoan α τ_p τ_c β τ_f (v_l.restrictCyclicSets Γ) ηs
+  | .ghost v ηs => .ghost (v.restrictCyclicSets Γ) ηs
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       .cyclicResLoan vis ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ_f τs (v_c.restrictCyclicSets Γ)
   | .box v => .box (v.restrictCyclicSets Γ)
@@ -177,7 +181,7 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
   | .bot (some v) τ => .bot (some (v.restrictCyclicSets Γ)) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.restrictCyclicSets Γ) τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow _ _ _ _ _) | v@(.deadShrBorrow _ _ _) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ _) | v@(.deadShrBorrow _ _ _) | v@(.resBorrow ..)
   | v@(.bot none _) | v@(.fnPtr ..) => v
 
 /-- Pointwise `Value.restrictCyclicSets`. -/
@@ -213,6 +217,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .virtualMutLoan _ _ v _ _ => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .ghost v _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .fakeMutLoan _ v => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
@@ -226,7 +233,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
-  | .activatedResLoan _ _ _ _ _ v => by
+  | .activatedResLoan _ _ _ _ _ v ηs => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .cyclicResLoan _ _ _ _ _ _ _ v => by
@@ -247,7 +254,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .lit .. => rfl
   | .mutLoan .. => rfl
   | .shrBorrow .. => rfl
-  | .deadMutBorrow _ _ _ _ _ => rfl
+  | .deadMutBorrow _ _ _ _ _ ηs => rfl
   | .deadShrBorrow _ _ _ => rfl
   | .resBorrow .. => rfl
   | .bot none _ => rfl
@@ -356,6 +363,9 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : LftCtx}
       exact .resLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1 hw.2.2.2.1) (ih h.2.2.2.2.1 hw.1)
         (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1 hw.2.2.2.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)) (hw.2.2.2.2.2 _ (List.getElem_mem hi)).1)
+  | ghost hs ht hv ih =>
+      subst_vars
+      exact .ghost rfl rfl (ih h hw)
   | activatedResLoan hs ht hp hc hf hv ih =>
       subst_vars
       exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1 (BC.Value.WellFormed.resLoan_iff.mp hw.1).2.2.1)

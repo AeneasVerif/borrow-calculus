@@ -17,7 +17,8 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .ifThenElse _ _ v _ _ => v.BorrowBound R
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
-  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
+  | .activatedResLoan _ _ _ _ _ v _ | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
+  | .ghost v _ => v.BorrowBound R
   | .mutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .cyclicMutBorrow ℓ _ _ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
@@ -49,7 +50,8 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
   | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv
       exact ih h.2
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih
+  | ghost hv hp hi ih =>
       subst hv
       exact ih h
   | base hP hw => subst hw; exact h
@@ -79,7 +81,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | resLoan | cyclicResLoan =>
       cases hid
       exact h.1
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ghost => cases hid
   | mutBorrow id α₀ α τ_p current
   | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
       cases hid
@@ -146,11 +148,14 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro vis ℓ Α_c b₀ β f ts c ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.cyclicResLoan rfl rfl hr))⟩
   case activatedResLoan =>
-    intro α p c β f v ih h
+    intro α p c β f v _ ih h
     exact ih (fun hr => h (.activatedResLoan rfl rfl hr))
   case activatedResBorrow =>
     intro α p β f v ih h
     exact ih (fun hr => h (.activatedResBorrow rfl rfl hr))
+  case ghost =>
+    intro v ηs ih h
+    exact ih (fun hr => h (.ghost rfl rfl hr))
   case resBorrow | cyclicResBorrow => intros; trivial
   case lit => intros; trivial
   case mutLoan => intros; trivial
@@ -181,7 +186,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro vis ℓ α v ih h
     exact ih (fun hr => h (.shrLoan rfl rfl hr))
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c h
+    intro α τ_p_0 τ_p τ_c_0 τ_c _ h
     trivial
   case deadShrBorrow =>
     intro α τ₀ τ h
@@ -272,7 +277,7 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
       (v.BorrowBound R → out.BorrowBound R) := by
   induction hw with
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
-  | ifThenElse hv hp ho hi ih =>
+  | ifThenElse hv hp ho hi ih | ghost hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       exact ih (hr.after_child rfl) hzero hnew
   | resLoan hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
@@ -376,7 +381,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   revert hb
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>
@@ -395,10 +400,12 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case cyclicResLoan | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; assumption
   case resBorrow | cyclicResBorrow => intros; subst_vars; trivial
-  case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+  case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft
+    | ghost =>
     intros; subst_vars; rename_i ih h
     exact ih h
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
+    | ghost =>
     intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
@@ -415,7 +422,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     exact hb.1 ℓ' hmem
   case cyclicMutBorrow => intros; subst_vars; assumption
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
+    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hs ht hge hp hc hb
     subst source
     subst target
     trivial
