@@ -174,7 +174,7 @@ $exists #ov($beta$) #ov($kappa^?$). thin
 #ov($kappa^?$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length") and
 cal(D), #tobc($Delta$), Gamma tack.r
 #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
-where $tau_("fn",0) = #tfnptr($n$, $C_0$, $#ov($tau_k$)$, $tau$)$, and that this signature and the type
+where $tau_("fn",0) = #tfnptr($n$, $cal(C)_0$, $#ov($tau_k$)$, $tau$)$, and that this signature and the type
 arguments $#ov($tau_j$)$ have valid lifetimes ($#jallvalid($Gamma$, $dot$)$: live, or $emptyset$ once ended). We also maintain:
 $
 & #dlookup($cal(D)$, $f$) = f_d and #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")
@@ -184,7 +184,7 @@ $
 & and (forall j. thin #dat($f_d$, "move", $j$) arrow.r.double #pmoveable($cal(D)$, $#tobc($Delta$)$, $tau_j$)) \
 & and (forall j. thin #dat($f_d$, "forget", $j$) arrow.r.double exists #ov($beta'$). thin
   #pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union #plfts($tau_("fn",0)$) union #plfts($#ov($tau_j$)$)$) \
-& quad and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $#lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$,
+& quad and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $#lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $cal(C)_0$)$)$,
   $emptyset$, $#kw("false")$, $tau_j$))
   and #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_("fn",0)$)
 $
@@ -195,7 +195,7 @@ $#pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union {gamma} union #plfts($tau_
 and
 $tau'_j = #preplacedead($Gamma'$, $gamma$, $tau_j$)$,
 where
-$Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$,
+$Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $cal(C)_0$)$)$,
 $tau'_j$ is well formed, and $tau'_j$ satisfies the move, copy and forget clauses of $f$ for $j$
 ($#dat($f_d$, "copy", $j$) arrow.r.double #pcopyable($cal(D)$, $#tobc($Delta$)$, $tau'_j$)$, and
 likewise for the move clause; the copy clause is only maintained for $tau'_j$, as ending a
@@ -204,10 +204,10 @@ BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget 
 checked under $Gamma'_gamma$, which adds $gamma$ to $Gamma'$ below every live lifetime of
 $Gamma'$. The dead lifetimes of the type argument in $Gamma'$ (in particular $emptyset$) are
 replaced with $gamma$, as in _Eval-CallPtr-Body-Return_: a lifetime killed by the constraints
-$C_0$ is thus treated as it will be once it has ended. At a call, the extension kills none of
+$cal(C)_0$ is thus treated as it will be once it has ended. At a call, the extension kills none of
 the lifetimes occurring in the type arguments: they are live and the opened
 constraints are satisfied by the live lifetime arguments of the call. $gamma$ is added after
-the extension, so that $C_0$ cannot end it. Together, these
+the extension, so that $cal(C)_0$ cannot end it. Together, these
 make the condition stable when lifetimes end and when constraints are added. The premises of
 _Rv-FnPtr_ establish these invariants.
 
@@ -1454,7 +1454,7 @@ pinned initial type views; no rule looks up a matching loan.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-FnPtr],
-      $tau' = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'_"out"$)
+      $tau' = #tfnptr($n$, $cal(C)'$, $#ov($tau'_k$)$, $tau'_"out"$)
         quad cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau'$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, $tau'$)$,
@@ -1868,7 +1868,7 @@ value is composed with BC shared subtyping, which needs closed types).
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
-      $tau'_"fn" = #tfnptr($n'$, $C'$, $#ov($tau'$)$, $tau'$)
+      $tau'_"fn" = #tfnptr($n'$, $cal(C)'$, $#ov($tau'$)$, $tau'$)
         quad cal(D), #tobc($Delta$), Gamma, emptyset tack.r tau_"fn" <= tau'_"fn"$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$,
@@ -2468,7 +2468,7 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Copy-FnPtr],
-      $tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'$)$, $tau'$)
+      $tau'_"fn" = #tfnptr($n$, $cal(C)'$, $#ov($tau'$)$, $tau'$)
         quad cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau'_"fn"
         quad #jallvalid($Gamma$, $tau'_"fn"$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, $#avfnptr($f$, $#ov($tau$)$, $tau'_"fn"$, $tau_("fn",0)$)$)$,
@@ -2726,11 +2726,9 @@ takes the environment $Omega$ as an argument.
       name: [Op-Cons],
       $Omega = Omega_0 quad #dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha_i$).#kw("length")
-        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
+      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $forall j. #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r upsilon_k ~
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
@@ -2740,7 +2738,7 @@ takes the environment $Omega$ as an argument.
         $(\_ |-> upsilon_(k-1), ..., \_ |-> upsilon_1, Omega_k)$)$,
       $Omega_m = Omega'$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#dcons($Tau$, $n$) chevron.l #ov($alpha_i$), #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
+        $#dcons($Tau$, $n$) chevron.l #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
         avadt($Tau$, $n$, $#kw("true")$, $#pnone$, $#ov($tau_j$)$,
           $(upsilon_1, ..., upsilon_m)$), $Omega'$)$,
     ) $),
@@ -2856,9 +2854,9 @@ Rvalue evaluation may also give back #oabort.
         quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($kappa_i$)$) union #plfts($#ov($tau_j$)$)$)$,
       $tau_"fn" = #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#topen($#ov($beta$)$, $#ov($kappa_i$)$)$, $#ov($tau_j$)$)
-        = #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$)$,
+        = #tfnptr($n$, $cal(C)$, $#ov($tau'_k$)$, $tau'$)$,
       $forall i, thin #jlftlive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $kappa_i$)$)
-        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
+        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $cal(C)$)$)$,
       $forall j, thin #jalllive($Gamma$, $tau_j$)
         quad forall j, thin #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
@@ -3067,10 +3065,10 @@ $
     &::= #pnolft($Gamma$, $tau_0$) and #pnolft($Gamma$, $tau_1$)
 $
 $
-  & #pnolft($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= exists #ov($beta$). \
+  & #pnolft($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) ::= exists #ov($beta$). \
   & quad #pfreshv($n$, $#ov($beta$)$,
-        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) \
-  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$) \
+  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $cal(C)$)$) \
   & quad and (forall k. #pnolft($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$)) \
   & quad and #pnolft($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
 $

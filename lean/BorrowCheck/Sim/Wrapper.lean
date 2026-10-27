@@ -90,9 +90,9 @@ theorem wrapper_llbc_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
   exact .botNone rfl (.refl (by simp [BC.Value.subst])) rfl
 
 /-- The PL wrapper state is related to the LLBC wrapper environment. -/
-theorem wrapper_pl_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
+theorem wrapper_pl_inv {D : BC.DeclCtx} :
     PL.Sim.SimInv D wrapperState wrapperLLBCEnv :=
-  ⟨hD, wrapperLLBCEnv_envInv, wrapperState_closed, wrapperIdSubst, wrapper_separated,
+  ⟨wrapperLLBCEnv_envInv, wrapperState_closed, wrapperIdSubst, wrapper_separated,
     wrapper_envRel⟩
 
 /-- **Wrapper progress**: at every fuel, the PL wrapper call aborts, runs out of
@@ -120,7 +120,7 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
   rw [wrapperStmt_subst] at hevalL
-  obtain ⟨o_l, hevalP, hrel⟩ := PL.Sim.EvalStmt.simulation (wrapper_pl_inv hD) hevalL
+  obtain ⟨o_l, hevalP, hrel⟩ := PL.Sim.EvalStmt.simulation wrapper_pl_inv hevalL
   refine ⟨o_l, hevalP, ?_⟩
   cases hto with
   | abort hr hl =>
@@ -138,7 +138,7 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       obtain ⟨rfl, rfl, rfl⟩ := heq
       have henvP : S'.env = [.binding wrapperVar wrapperBlock] :=
         PL.Sim.EvalStmt.env_eq hevalP .unit S' hS'
-      obtain ⟨-, -, -, σ, -, hrelEnv⟩ := hinvS'
+      obtain ⟨-, -, σ, -, hrelEnv⟩ := hinvS'
       obtain ⟨pre, post, w, v_l, k, he, hpre, hpost, hread, hrelv⟩ :=
         envRel_single_inv (hrelEnv 1) henvP Nat.one_pos
       obtain ⟨pre', post', v, he', hpre', hpost', hv⟩ :=

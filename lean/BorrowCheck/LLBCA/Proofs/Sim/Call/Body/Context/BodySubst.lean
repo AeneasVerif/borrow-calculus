@@ -71,8 +71,8 @@ theorem Value.AllLiveLifetimes.mapOpt {Γ Γ' : LftCtx}
       (∀ a : Option Lifetime, LftLiveNonempty Γ a → LftLiveNonempty Γ' (g a)) →
       τ.AllLiveLifetimes Γ → (τ.mapOptLifetimes g).AllLiveLifetimes Γ' from
     fun τ => h τ Γ Γ' g hg
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.mapOptLifetimes]; exact .lit rfl
   case var => intros; simp only [Value.mapOptLifetimes]; exact .var rfl
   case symbolic => intros; simp only [Value.mapOptLifetimes]; exact .symbolic rfl
@@ -199,8 +199,8 @@ theorem Value.AllValidLifetimes.subst_ty {ty : String → Value}
     intro v βs
     rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
     simp [Function.comp_def]
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.subst]; exact .lit rfl
   case var => intro a Γ hty _; simpa only [Value.subst] using hty a
   case symbolic => intros; simp only [Value.subst]; exact .symbolic rfl
@@ -310,8 +310,8 @@ theorem Value.AllLiveLifetimes.subst_ty {ty : String → Value}
     intro v βs
     rw [Value.openBody, Value.openBody, Value.subst_openLft hcl]
     simp [Function.comp_def]
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.subst]; exact .lit rfl
   case var => intro a Γ hty _; simpa only [Value.subst] using hty a
   case symbolic => intros; simp only [Value.subst]; exact .symbolic rfl

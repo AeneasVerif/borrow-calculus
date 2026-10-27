@@ -21,7 +21,7 @@ theorem operandWithSymbols_eq_self (ν : SymbolId → SymbolId) (op : BC.Operand
     intro ops ih
     simp only [operandWithSymbols, ih]
   case cons =>
-    intro T n αs τs ops ih
+    intro T n τs ops ih
     simp only [operandWithSymbols, ih]
   case nil => rfl
   case cons =>
@@ -57,9 +57,8 @@ theorem instantiateOperandWithSymbols_eq_subst (ν : SymbolId → SymbolId)
     intro ops ih
     simp only [instantiateOperandWithSymbols, BC.Operand.subst, ih]
   case cons =>
-    intro T n αs τs ops ih
-    have hl : σ.applyLft = σ.lft := funext (fun _ => rfl)
-    simp only [instantiateOperandWithSymbols, BC.Operand.subst, hl, ih]
+    intro T n τs ops ih
+    simp only [instantiateOperandWithSymbols, BC.Operand.subst, ih]
   case nil => rfl
   case cons =>
     intro op ops ih ihs

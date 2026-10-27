@@ -19,7 +19,7 @@ crate BorrowCheck.Examples.Sec01_17_LifetimeResurrection.Ex32_InvariantJoin begi
   }
 
   fn create<'a>() -> Invariant<'a> {
-    @out = Invariant::<'a>(0u32);
+    @out = Invariant(0u32);
     return;
   }
 

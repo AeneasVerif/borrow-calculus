@@ -94,8 +94,8 @@ theorem Value.AllValidLifetimes.mapOpt {Γ Γ' : LftCtx}
       (∀ a : Option Lifetime, LftLiveOpt Γ a → LftLiveOpt Γ' (g a)) →
       τ.AllValidLifetimes Γ → (τ.mapOptLifetimes g).AllValidLifetimes Γ' from
     fun τ => h τ Γ Γ' g hg
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp [Value.mapOptLifetimes, Value.AllValidLifetimes_lit]
   case var => intros; simp [Value.mapOptLifetimes, Value.AllValidLifetimes_var]
   case symbolic => intros; simp [Value.mapOptLifetimes, Value.AllValidLifetimes_symbolic]
@@ -210,8 +210,8 @@ theorem Value.AllValidLifetimes.mapOptNoLayout {Γ Γ' : LftCtx}
       (∀ a : Option Lifetime, LftLiveOpt Γ a → LftLiveOpt Γ' (g a)) →
       τ.AllValidLifetimes Γ → (τ.mapOptLifetimesNoLayout g).AllValidLifetimes Γ' from
     fun τ => h τ Γ Γ' g hg
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp [Value.mapOptLifetimesNoLayout, Value.AllValidLifetimes_lit]
   case var => intros; simp [Value.mapOptLifetimesNoLayout, Value.AllValidLifetimes_var]
   case symbolic => intros; simp [Value.mapOptLifetimesNoLayout, Value.AllValidLifetimes_symbolic]
@@ -1293,8 +1293,8 @@ theorem Value.mapOptLifetimesNoLayout_eq_self {Γ : LftCtx} {g : Option Lifetime
       (∀ τ ∈ τs, τ.mapOptLifetimesNoLayout g' = τ) →
       τs.map (Value.mapOptLifetimesNoLayout g') = τs := fun _ τs h =>
     (List.map_congr_left h).trans (List.map_id _)
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.mapOptLifetimesNoLayout]
   case var => intros; simp only [Value.mapOptLifetimesNoLayout]
   case symbolic => intros; simp only [Value.mapOptLifetimesNoLayout]

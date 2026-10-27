@@ -878,13 +878,12 @@ results in anonymous bindings.
       name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#ov($alpha_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
-        quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)
+      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($emptyset$)$, $#ov($tau_j$)$)
         quad forall k. quad cal(D) tack.r #layout($v_k$) ~ tau_k^"f"$,
-      $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p$)$)$,
+      $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($tau_j$)$, $#ov($o p$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,
     ) $,
   ),

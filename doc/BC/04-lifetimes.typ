@@ -115,9 +115,9 @@ $
 $
 
 *Definition (valid lifetimes constraints):* we also define what it means for
-a set of lifetime constraints $C$ to be valid:
+a set of lifetime constraints $cal(C)$ to be valid:
 $
-  #jallvalid($Gamma$, $C$) ::= forall (alpha^? <= beta^?) in C. thin
+  #jallvalid($Gamma$, $cal(C)$) ::= forall (alpha^? <= beta^?) in cal(C). thin
     #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$).
 $
 
@@ -160,10 +160,10 @@ $
     &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$)
 $
 $
-  & #jallvalid($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
+  & #jallvalid($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
   & quad #pfreshv($n$, $#ov($beta$)$,
-        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$) \
-  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$)$) \
+  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $cal(C)$)$) \
   & quad and (forall i. #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
   & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
 $
@@ -174,14 +174,14 @@ $#jallvalid($Gamma$, $tau$)$: every lifetime occurring in $tau$ must
 be _live_ (rather than valid) under $Gamma$. For function pointers, it includes
 the lifetimes referenced in the lifetime constraints:
 $
-  #jalllive($Gamma$, $C$) ::= forall (alpha^? <= beta^?) in C. thin
+  #jalllive($Gamma$, $cal(C)$) ::= forall (alpha^? <= beta^?) in cal(C). thin
     #jlftlive($Gamma$, $alpha^?$) and #jlftlive($Gamma$, $beta^?$)
 $
 $
-  & #jalllive($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
+  & #jalllive($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
   & quad #pfreshv($n$, $#ov($beta$)$,
-        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$) \
-  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$)$) \
+  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $cal(C)$)$) \
   & quad and (forall i. #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
   & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
 $
@@ -232,8 +232,8 @@ The relation is trivially reflexive and transitive.
 
 === Bound lifetimes and function-pointer binders <sec-bound-lifetimes>
 
-A function-pointer type #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$) binds $n$ lifetimes
-in $#ov($tau_k$)$, $tau$ and $C$. A bound lifetime is a pair #lbound($d$, $i$), where
+A function-pointer type #tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$) binds $n$ lifetimes
+in $#ov($tau_k$)$, $tau$ and $cal(C)$. A bound lifetime is a pair #lbound($d$, $i$), where
 $d$ is the de Bruijn index identifying the binder group (the #kw("for") group)
 and $i$ is the index of the lifetime in the group. In practice, we never
 directly manipulate bound lifetimes in the rules: we always open binders before
@@ -247,8 +247,8 @@ $
   #pclosedin($A$, $#lbound($d$, $i$)$) &::= d < A.#kw("length") and i < A[d]
 $
 $
-  & #pclosedin($A$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
-  & quad (forall (ell^? <= ell'^?) in C. thin #pclosedin($n :: A$, $ell^?$)
+  & #pclosedin($A$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) ::= \
+  & quad (forall (ell^? <= ell'^?) in cal(C). thin #pclosedin($n :: A$, $ell^?$)
       and #pclosedin($n :: A$, $ell'^?$)) and \
   & quad (forall k. thin #pclosedin($n :: A$, $tau_k$)) and #pclosedin($n :: A$, $tau$)
 $
@@ -281,19 +281,19 @@ $
     and #pnodup($#ov($beta$)$) and {#ov($beta$)} inter X = emptyset.
 $
 
-*Extending a lifetime context:* $#lextend($Gamma$, $#ov($beta$)$, $C$)$ adds the fresh
-lifetimes $#ov($beta$)$ and the constraints $C$ to $Gamma$.
+*Extending a lifetime context:* $#lextend($Gamma$, $#ov($beta$)$, $cal(C)$)$ adds the fresh
+lifetimes $#ov($beta$)$ and the constraints $cal(C)$ to $Gamma$.
 As lifetime contexts can not contain constraints about empty lifetimes,
 we define this operation so that constraint $gamma <= gamma'^?$ with $gamma'^?$ dead
 forces $gamma$ to be dead: we kill $gamma$. The constraints whose shorter lifetime is dead
 hold trivially and are ignored.
 $
-  #lextend($Gamma$, $#ov($beta$)$, $C$) ::= & #lkill($Gamma_1$, $Alpha$) quad "where" \
+  #lextend($Gamma$, $#ov($beta$)$, $cal(C)$) ::= & #lkill($Gamma_1$, $Alpha$) quad "where" \
   Gamma_1 ::= & {#kw("live") = Gamma.#kw("live") union #ov($beta$), thin
     #kw("frozen") = Gamma.#kw("frozen"), \
   & quad #kw("constraints") = Gamma.#kw("constraints") union
-    {gamma <= gamma' in C | gamma, gamma' in Gamma_1.#kw("live")}} \
-  Alpha ::= & {gamma in Gamma_1.#kw("live") | exists (gamma <= gamma'^?) in C, thin
+    {gamma <= gamma' in cal(C) | gamma, gamma' in Gamma_1.#kw("live")}} \
+  Alpha ::= & {gamma in Gamma_1.#kw("live") | exists (gamma <= gamma'^?) in cal(C), thin
     Gamma_1 tack.r #ldead($gamma'^?$)}.
 $
 We write $#laddlivev($Gamma$, $#ov($beta$)$) ::= #lextend($Gamma$, $#ov($beta$)$, ${}$)$.

@@ -184,24 +184,22 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {T : String} {n : Nat}
-      {αs : List Lifetime} {τargs : List Value}
+      {τargs : List Value}
       {ops : List Operand} {υs : List Value} {τf : List Value} {Ωs : List Env}
       {T_d : TypeDecl},
-      op = .cons T n αs τargs ops →
+      op = .cons T n τargs ops →
       τ = .cons T n τargs υs →
       D.HasTypeDecl T T_d →
       -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
       -- below does not imply on its own
       n < T_d.constructors.length →
-      -- the arguments have the arity declared for `T`, so that the
-      -- instantiation `σ` below really substitutes every binder
-      T_d.lifetimes.length = αs.length →
+      -- the type arguments have the arity declared for `T`, so that the
+      -- instantiation `σ` below really substitutes every type binder
       T_d.typeVars.length = τargs.length →
-      -- Explicit lifetime arguments are live; type arguments record layout only.
-      (∀ α ∈ αs, LftLive Γ α) →
-      -- and they are well formed: nothing else in this rule constrains a type
-      -- argument that the selected constructor never mentions, so without this
-      -- premise the value built here need not be well formed
+      -- The type arguments record layout only. They are well formed: nothing
+      -- else in this rule constrains a type argument that the selected
+      -- constructor never mentions, so without this premise the value built
+      -- here need not be well formed
       (∀ τ ∈ τargs, Value.WellFormed D Δ τ) →
       (henvs : Ωs.length = ops.length + 1) →
       Ωs[0] = Ω →
@@ -211,7 +209,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
         EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       -- the field types produced by the operands are compatible with the
       -- declared (instantiated) field types of the constructor
-      T_d.fieldTypes n (αs.map Option.some) τargs = τf →
+      T_d.fieldTypes n T_d.emptyLftArgs τargs = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D τf[k] υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'

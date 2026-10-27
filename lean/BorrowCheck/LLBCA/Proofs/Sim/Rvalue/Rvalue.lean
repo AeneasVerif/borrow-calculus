@@ -1413,8 +1413,8 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Value}
     exact fun τ hτ => ih τ hτ (h τ hτ)
   revert Γ
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : LftCtx}, τ.AllLiveLifetimes Γ →
-      τ.LftsSat (· ≠ none)) ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+      τ.LftsSat (· ≠ none)) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit => intros; trivial
   case var => intros; trivial
   case bot => intros; trivial

@@ -662,8 +662,8 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol.1⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs T_d
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hs hEnv
       subst hop; subst hv
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
@@ -678,7 +678,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun i hi {Λ} hcur hrel => ih i hi (Ω_l := Λ) hcur.1 hcur.2 hrel) h₀ hEnv₀
       have hstack := hevol.2.1
       have hfieldEq :
-          T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
+          T_d.fieldTypes n T_d.emptyLftArgs
             (τs.map (BC.Value.subst Δ.layoutSubst)) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.declsWf hd (by omega), heq]
@@ -701,12 +701,11 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
-      · refine .cons (T_d := T_d) (αs := αs.map Δ.layoutSubst.lft)
+      · refine .cons (T_d := T_d)
           (τs := τs.map (BC.Value.subst Δ.layoutSubst))
           (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
-          ?_ hd hn ?_ ?_ heval hfieldEq ?_ hcompat rfl
+          ?_ hd hn ?_ heval hfieldEq ?_ hcompat rfl
         · simp [BC.Operand.subst]
-        · simpa only [List.length_map] using hα
         · simpa only [List.length_map] using hτ
         · exact hfieldlen
       · rw [ToLLBC.cases_iff]
@@ -755,8 +754,8 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs T_d
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h
@@ -765,7 +764,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         sequence_transfer henvs hvalues
           (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
       have hfieldEq :
-          T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
+          T_d.fieldTypes n T_d.emptyLftArgs
             (τs.map (BC.Value.subst Δ.layoutSubst)) =
           τf.map (BC.Value.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
@@ -789,12 +788,11 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
       refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩
-      · refine .cons (T_d := T_d) (αs := αs.map Δ.layoutSubst.lft)
+      · refine .cons (T_d := T_d)
           (τs := τs.map (BC.Value.subst Δ.layoutSubst))
           (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
-          ?_ hd hn ?_ ?_ heval hfieldEq ?_ hcompat rfl
+          ?_ hd hn ?_ heval hfieldEq ?_ hcompat rfl
         · simp [BC.Operand.subst]
-        · simpa only [List.length_map] using hα
         · simpa only [List.length_map] using hτ
         · exact hfieldlen
       · rw [ToLLBC.cases_iff]

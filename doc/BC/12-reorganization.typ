@@ -20,14 +20,14 @@ $
 $
 
 *Definition ($#box[#raw("end")]$ on lifetimes and constraints):* $#pendc($Gamma$, $alpha^?$)$
-replaces $alpha^?$ by $emptyset$ if it is dead, and $#pendc($Gamma$, $C$)$ replaces the dead
-lifetimes of $C$ by $emptyset$ (note that it may introduce trivial constraints of the shape
+replaces $alpha^?$ by $emptyset$ if it is dead, and $#pendc($Gamma$, $cal(C)$)$ replaces the dead
+lifetimes of $cal(C)$ by $emptyset$ (note that it may introduce trivial constraints of the shape
 $emptyset <= beta^?$,
 that we keep them so that ending lifetimes does not otherwise modify the types):
 $
   #pendc($Gamma$, $alpha^?$) &::= #kw("if") thin Gamma tack.r #ldead($alpha^?$)
     thin #kw("then") thin emptyset thin #kw("else") thin alpha^? \
-  #pendc($Gamma$, $C$) &::= {#pendc($Gamma$, $alpha^?$) <= #pendc($Gamma$, $beta^?$) | (alpha^? <= beta^?) in C}
+  #pendc($Gamma$, $cal(C)$) &::= {#pendc($Gamma$, $alpha^?$) <= #pendc($Gamma$, $beta^?$) | (alpha^? <= beta^?) in cal(C)}
 $
 
 *Definition ($#box[#raw("end")]$ judgement):*
@@ -120,15 +120,15 @@ in $tau$ with $emptyset$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-FnPtr],
-      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$)
         quad Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
       $forall k. quad #jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
         quad tau'_k = #tclose($#ov($beta$)$, $tau''_k$)$,
       $#jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau$)$, $tau''$)
         quad tau' = #tclose($#ov($beta$)$, $tau''$)
-        quad C' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $C$)$)$)$,
-      $#jend($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
-        $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
+        quad cal(C)' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $cal(C)$)$)$)$,
+      $#jend($cal(D)$, $Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($n$, $cal(C)'$, $#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -254,7 +254,7 @@ Note that we only explore current types: we do not recurse into promised types
           $#tbot($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$))$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$], [$::=$],
     [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
       #linebreak()

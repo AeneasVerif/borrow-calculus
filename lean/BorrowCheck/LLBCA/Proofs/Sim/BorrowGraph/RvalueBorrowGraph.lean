@@ -129,7 +129,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨hvs, hlast ▸ henv⟩
-  | cons hop hv hdecl hn hlfts htys hlive hwf henvs hfirst hlast
+  | cons hop hv hdecl hn htys hwf henvs hfirst hlast
       hvalues hsteps hfields hlenf hcompat ih =>
       subst hv
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)

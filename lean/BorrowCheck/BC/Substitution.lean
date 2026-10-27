@@ -102,9 +102,8 @@ def Operand.subst (σ : Subst) : Operand → Operand
   | .copy p => .copy p
   | .lit lv => .lit lv
   | .tuple ops => .tuple (ops.map (Operand.subst σ))
-  | .cons T n αs τs ops =>
-      .cons T n (αs.map σ.lft) (τs.map (Value.subst σ))
-        (ops.map (Operand.subst σ))
+  | .cons T n τs ops =>
+      .cons T n (τs.map (Value.subst σ)) (ops.map (Operand.subst σ))
 
 /-- `σ(rv)`: apply `σ` inside an rvalue. -/
 @[typst "tsubst" [true, true] false]

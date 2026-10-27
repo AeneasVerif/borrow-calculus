@@ -54,7 +54,6 @@ theorem VInv.store {S₁ : State} {Ω₁ Ω₂ : LLBC.Env} {p : BC.Place} {tmp :
 
 theorem Assign.sim {S : State} {Ω Ω₁ Ω₂ : LLBC.Env} {n : Nat} {p : BC.Place}
     {rv : BC.Rvalue} {v_rv v_dest : LLBC.Value} {ρ : LLBC.Path}
-    (hD : D.WellFormed)
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hrv : LLBC.EvalRv D Ω rv v_rv Ω₁) (hplace : LLBC.Place Ω₁ p .mut v_dest ρ)
@@ -68,7 +67,7 @@ theorem Assign.sim {S : State} {Ω Ω₁ Ω₂ : LLBC.Env} {n : Nat} {p : BC.Pla
   obtain ⟨tmp, htmp⟩ := fresh_string (p.var :: rvVars rv)
   have hx : tmp ∉ rvVars rv := fun h => htmp (List.mem_cons_of_mem _ h)
   have hpv : p.var ≠ tmp := fun h => htmp (h ▸ List.mem_cons_self ..)
-  obtain ⟨v_l, S₁, φ, hev, henv₁, hφ, hvi⟩ := EvalRv.simV hD hinv hrv hx
+  obtain ⟨v_l, S₁, φ, hev, henv₁, hφ, hvi⟩ := EvalRv.simV hinv hrv hx
   obtain ⟨Hr₂, x_d, π, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
     VInv.store hvi hφ hpv hplace hover hcompat hwrite
   exact ⟨⟨Hr₂, S₁.env⟩, PL.EvalStmt.assign rfl hev hpl hvc hW rfl, henv', hcl', σ', hsep', hrel'⟩

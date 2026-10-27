@@ -1243,8 +1243,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(alpha s\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau "args"\)$, $forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #pwellformed($D$, $Delta$, $tau$) quad #kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega$, $Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\) quad forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $Omega s_(k)$, $"ops"_(k)$, $upsilon s_(k)$, $Omega s_((k + 1))$)$, $#dfieldtypes($T_(d)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $tau f_(k)$, $upsilon s_(k)$)$),
-      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#tcons($T$, $n$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau "args"\) quad forall tau in tau "args", #pwellformed($D$, $Delta$, $tau$)$, $#kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $Omega s_(k)$, $"ops"_(k)$, $upsilon s_(k)$, $Omega s_((k + 1))$) quad #dfieldtypes($T_(d)$, $n$, $#dlftemptyargs($T_(d)$)$, $tau "args"$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jcompat($D$, $tau f_(k)$, $upsilon s_(k)$)$),
+      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $tau "args"$, $"ops"$)$, $#tcons($T$, $n$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
     ) $)
 ],
   caption: [Operand evaluation rules],
@@ -3310,13 +3310,12 @@
       $#llbcEvalOps($D$, $Omega$, $"ops"$, $"vs"$, $Omega'$)$,
       $#llbcEval($D$, $Omega$, $#otuple($"ops"$)$, $#ttuple($"vs"$)$, $Omega'$)$,
     ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
+    $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(alpha s\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#llbcEvalOps($D$, $Omega$, $"ops"$, $"vs"$, $Omega'$) quad #dfieldtypes($T_(d)$, $n$, $alpha s$, $tau s$) = tau_(f) quad #kw("len")\("vs"\) = #kw("len")\(tau_(f)\)$, $forall k < #kw("len")\("vs"\), #llbcCompatible($D$, $"vs"_(k)$, $tau_(f)_(k)$)$),
-      $#llbcEval($D$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau s$, $"ops"$)$, $#vadt($T$, $n$, $tau s$, $"vs"$)$, $Omega'$)$,
-    ) $)
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad #llbcEvalOps($D$, $Omega$, $"ops"$, $"vs"$, $Omega'$)$, $#dfieldtypes($T_(d)$, $n$, $#dlftemptyargs($T_(d)$)$, $tau s$) = tau_(f)$, $#kw("len")\("vs"\) = #kw("len")\(tau_(f)\)$, $forall k < #kw("len")\("vs"\), #llbcCompatible($D$, $"vs"_(k)$, $tau_(f)_(k)$)$),
+      $#llbcEval($D$, $Omega$, $#ocons($T$, $n$, $tau s$, $"ops"$)$, $#vadt($T$, $n$, $tau s$, $"vs"$)$, $Omega'$)$,
+    ) $,
+  )
 ],
   caption: [LLBC operand evaluation rules],
 )
@@ -5621,8 +5620,8 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(alpha s\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau "args"\)$, $forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #pwellformed($D$, $#tobc($Delta$)$, $tau$) quad #kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1$, $Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_(k)\)$, $"ops"_(k)$, $upsilon s_(k)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_((k + 1))\)$)$, $#dfieldtypes($T_(d)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
-      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#avadt($T$, $n$, $#lltrue$, $#pnone$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau "args"\) quad forall tau in tau "args", #pwellformed($D$, $#tobc($Delta$)$, $tau$)$, $#kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_(k)\)$, $"ops"_(k)$, $upsilon s_(k)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_((k + 1))\)$)$, $#dfieldtypes($T_(d)$, $n$, $#dlftemptyargs($T_(d)$)$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
+      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $tau "args"$, $"ops"$)$, $#avadt($T$, $n$, $#lltrue$, $#pnone$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
     ) $))
 ],
   caption: [Operand evaluation rules],
@@ -6668,13 +6667,12 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("ops"\) = #kw("len")\("vs"\)$, $forall i < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(i)$, $"vs"_(i)$)$),
       $#plEvalOp($D$, $S$, $#otuple($"ops"$)$, $#ttuple($"vs"$)$)$,
     ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
+    $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(alpha s\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\("vs"\) quad #kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\) quad forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$)$, $forall k < #kw("len")\("vs"\), #jcompat($D$, $"vs"_(k)$, $#tsubst($#plCtorSubst($T_(d)$, $alpha s$, $tau s$)$, $#ctortypes($#dcons($T_(d)$, $n$)$)_(k)$)$)$),
-      $#plEvalOp($D$, $S$, $#ocons($T$, $n$, $alpha s$, $tau s$, $"ops"$)$, $#plAdt($T$, $n$, $tau s$, $"vs"$)$)$,
-    ) $)
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\("vs"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$)$, $#dfieldtypes($T_(d)$, $n$, $#dlftemptyargs($T_(d)$)$, $tau s$) = tau_(f)$, $#kw("len")\("vs"\) = #kw("len")\(tau_(f)\)$, $forall k < #kw("len")\("vs"\), #jcompat($D$, $"vs"_(k)$, $tau_(f)_(k)$)$),
+      $#plEvalOp($D$, $S$, $#ocons($T$, $n$, $tau s$, $"ops"$)$, $#plAdt($T$, $n$, $tau s$, $"vs"$)$)$,
+    ) $,
+  )
 ],
   caption: [PL operand evaluation rules],
 )

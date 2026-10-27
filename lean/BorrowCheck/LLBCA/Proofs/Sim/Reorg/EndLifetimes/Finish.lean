@@ -1683,8 +1683,8 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
       g none = none → (∀ α : Option Lifetime, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (g α)) →
       BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ (τ.mapOptLifetimesNoLayout g) from
     fun τ => H τ Γ g hg0 hg
-  refine BC.Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep]
   case var => intros; simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep]
   case bot => intros; simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep]

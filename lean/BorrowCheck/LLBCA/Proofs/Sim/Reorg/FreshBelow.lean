@@ -347,7 +347,7 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
         (fun i hi => (ih i hi (hvalid i (by omega))).1), ?_⟩
       rw [← hlast]
       exact hvalid _ (by omega)
-  | cons hop hτ hdecl hn hlα hlτ hαs hwτ henvs h0 hlast htypes _ hf hlenf hcompat ih =>
+  | cons hop hτ hdecl hn hlτ hwτ henvs h0 hlast htypes _ hf hlenf hcompat ih =>
       intro hΩ
       rename_i Ωs T_d hsteps
       have hvalid : ∀ i (hi : i < Ωs.length), Env.AllValidLifetimes Γ Ωs[i] := by
@@ -357,7 +357,7 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
         | succ i ihi =>
             intro hi
             exact (ih i (by omega) (ihi (by omega))).2
-      refine ⟨.cons hop hτ hdecl hn hlα hlτ (fun α hα => Finset.mem_insert_of_mem (hαs α hα))
+      refine ⟨.cons hop hτ hdecl hn hlτ
         hwτ henvs h0 hlast htypes (fun i hi => (ih i hi (hvalid i (by omega))).1) hf hlenf
         hcompat, ?_⟩
       rw [← hlast]

@@ -92,8 +92,8 @@ theorem Value.substDecl_allValid {Γ Γ' : LftCtx} {T_d : TypeDecl} :
     rintro T_d Γ Γ' αs hαs x ⟨a, rfl, -⟩
     rw [TypeDecl.substLftVar_ofOpt, LftLiveOptV_ofOpt]
     exact TypeDecl.liveOpt_bind_lftArg hαs a
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.substDecl, Value.AllValidLifetimes_lit]
   case symbolic => intros; simp only [Value.substDecl, Value.AllValidLifetimes_symbolic]
   case bot => intros; simp only [Value.substDecl, Value.AllValidLifetimes_bot]

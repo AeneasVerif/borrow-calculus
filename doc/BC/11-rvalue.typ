@@ -13,19 +13,19 @@ signature of $f$ instantiated with these arguments.
 Writing $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha^?_i,
 #dat($f_d$, "typeVars", $j$) |-> tau'_j}$ for the substitution of the parameters of $f_d$
 by the lifetime and type arguments, and
-$C = {#tsubst($sigma$, $alpha$) <= #tsubst($sigma$, $beta$) |
+$cal(C) = {#tsubst($sigma$, $alpha$) <= #tsubst($sigma$, $beta$) |
   (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints")}$, we define:
 $
   & #tfnsig($cal(D)$, $f$, $#ov($gamma$)$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$) ::= \
-  & quad #tfnptr($n$, $#tclose($#ov($gamma$)$, $C$)$,
+  & quad #tfnptr($n$, $#tclose($#ov($gamma$)$, $cal(C)$)$,
       $#ov($#tclose($#ov($gamma$)$, $#tsubst($sigma$, $tau_k$)$)$)$,
       $#tclose($#ov($gamma$)$, $#tsubst($sigma$, $#dfield($f_d$, "output")$)$)$)
 $
 where $n = #ov($gamma$).#kw("length")$.
 
-Given a set of constraints $C$ between optional lifetimes, we write
-$Gamma tack.r C$ when $Gamma tack.r alpha^? <= beta^?$ for every
-$(alpha^? <= beta^?) in C$.
+Given a set of constraints $cal(C)$ between optional lifetimes, we write
+$Gamma tack.r cal(C)$ when $Gamma tack.r alpha^? <= beta^?$ for every
+$(alpha^? <= beta^?) in cal(C)$.
 
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
 in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
@@ -94,9 +94,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($alpha_i$)$) union #plfts($#ov($tau_j$)$)$)$,
       $tau_"fn" = #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#topen($#ov($beta$)$, $#ov($alpha_i$)$)$, $#ov($tau_j$)$)
-        = #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$)$,
+        = #tfnptr($n$, $cal(C)$, $#ov($tau'_k$)$, $tau'$)$,
       $forall i, thin #jlftlive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $alpha_i$)$)
-        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
+        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $cal(C)$)$)$,
       $forall j, thin #jalllive($Gamma$, $tau_j$)
         quad forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double

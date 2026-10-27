@@ -17,11 +17,11 @@ namespace BorrowCheck.PL.Sim
 
 See `doc/Proofs/PL_sim.typ`, section *Simulation invariant and theorem*. -/
 
-/-- `SimInv_𝒟((H, Ω_l), Ω_r)`. `wf_decls(𝒟)` is `BC.DeclCtx.WellFormed`; `closed` is PL's closed-state predicate
+/-- `SimInv_𝒟((H, Ω_l), Ω_r)`. `closed` is PL's closed-state predicate
     `State.Closed`. The same `σ` works at every depth; a subsequent execution
     may use a different substitution. -/
 def SimInv (D : BC.DeclCtx) (S : State) (Ω_r : LLBC.Env) : Prop :=
-  D.WellFormed ∧ EnvInv D Ω_r ∧ S.Closed ∧
+  EnvInv D Ω_r ∧ S.Closed ∧
     ∃ σ : IdSubst, Separated S.env Ω_r σ ∧
       ∀ n, EnvRel D S.heap Ω_r σ n S.env Ω_r
 
@@ -104,14 +104,14 @@ def BlockSim (D : BC.DeclCtx) (Ω : LLBC.Env) (k : Nat) (b : BC.Block)
 theorem BlockSim.empty {D : BC.DeclCtx} {Ω Ω' : LLBC.Env} {k : Nat}
     (hreorg : LLBC.Reorg D Ω Ω') : BlockSim D Ω k [] (.state .unit Ω') := by
   intro S hinv
-  exact ⟨.state .unit S, PL.EvalBlock.empty rfl rfl, S, rfl, hinv.1, Reorg.sim hreorg hinv.2⟩
+  exact ⟨.state .unit S, PL.EvalBlock.empty rfl rfl, S, rfl, Reorg.sim hreorg hinv⟩
 
 theorem BlockSim.seqContinue {D : BC.DeclCtx} {Ω Ω₁ Ω₂ : LLBC.Env} {k : Nat}
     {s : BC.Statement} {b' : BC.Block} {o_r : LLBC.Outcome}
     (hreorg : LLBC.Reorg D Ω Ω₁) (hs : StmtSim D Ω₁ k s (.state .unit Ω₂))
     (hb : BlockSim D Ω₂ k b' o_r) : BlockSim D Ω k (s :: b') o_r := by
   intro S hinv
-  have hinv₁ : SimInv D S Ω₁ := ⟨hinv.1, Reorg.sim hreorg hinv.2⟩
+  have hinv₁ : SimInv D S Ω₁ := Reorg.sim hreorg hinv
   obtain ⟨o_s, hstmt, hout⟩ := hs S hinv₁
   obtain ⟨S₁, ho_s, hinv₂⟩ := hout
   subst ho_s
@@ -123,7 +123,7 @@ theorem BlockSim.seqExit {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {k : Nat}
     (hreorg : LLBC.Reorg D Ω Ω₁) (hs : StmtSim D Ω₁ k s o_r) (hnot : ¬ o_r.isUnit) :
     BlockSim D Ω k (s :: b') o_r := by
   intro S hinv
-  have hinv₁ : SimInv D S Ω₁ := ⟨hinv.1, Reorg.sim hreorg hinv.2⟩
+  have hinv₁ : SimInv D S Ω₁ := Reorg.sim hreorg hinv
   obtain ⟨o_l, hstmt, hout⟩ := hs S hinv₁
   exact ⟨o_l, PL.EvalBlock.seqExit rfl hstmt (fun hu => hnot (hout.isUnit hu)), hout⟩
 
@@ -131,7 +131,7 @@ theorem BlockSim.seqExit {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {k : Nat}
     yields the same function pointer, and the state stays related to the LLBC
     state after the operand evaluation. -/
 theorem EvalOp.sim_fnPtr {D : BC.DeclCtx} {S : State} {Ω Ω₀ : LLBC.Env} {op : BC.Operand}
-    {f : String} {τs : List BC.Value} (hD : D.WellFormed)
+    {f : String} {τs : List BC.Value}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hop : LLBC.EvalOp D Ω op (.fnPtr f τs) Ω₀) :
@@ -139,7 +139,7 @@ theorem EvalOp.sim_fnPtr {D : BC.DeclCtx} {S : State} {Ω Ω₀ : LLBC.Env} {op 
       (EnvInv D Ω₀ ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω₀ σ ∧
         ∀ n, EnvRel D S.heap Ω₀ σ n S.env Ω₀) := by
   obtain ⟨tmp, htmp⟩ := fresh_string (opVars op)
-  obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init (tmp := tmp) hinv) htmp
+  obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hop (m := 0) (VInv.init (tmp := tmp) hinv) htmp
   have hvl := hvi.rootFnPtr
   subst hvl
   exact ⟨hev, hvi.popFnPtr⟩
@@ -172,23 +172,23 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
   | assign hs hrv hplace hover hcompat hwrite hΩ' ho =>
       intro S hinv
       subst hs hΩ' ho
-      obtain ⟨S', heval', hinv'⟩ := Assign.sim hinv.1 hinv.2 hrv hplace hover hcompat hwrite
-      exact ⟨.state .unit S', heval', S', rfl, hinv.1, hinv'⟩
+      obtain ⟨S', heval', hinv'⟩ := Assign.sim hinv hrv hplace hover hcompat hwrite
+      exact ⟨.state .unit S', heval', S', rfl, hinv'⟩
   | assignAbort hs hrv ho =>
       intro S hinv
       subst hs ho
       obtain ⟨tmp, htmp⟩ := fresh_string (rvVars _)
-      exact ⟨.abort, PL.EvalStmt.assignAbort rfl (EvalRvAbort.simV hinv.1 hinv.2 hrv htmp) rfl,
+      exact ⟨.abort, PL.EvalStmt.assignAbort rfl (EvalRvAbort.simV hinv hrv htmp) rfl,
         rfl⟩
   | free hs hplace hover hcompat hwrite hΩ' ho =>
       intro S hinv
       subst hs hΩ' ho
-      obtain ⟨S', heval', hinv'⟩ := Free.sim hinv.2 hplace hover hcompat hwrite
-      exact ⟨.state .unit S', heval', S', rfl, hinv.1, hinv'⟩
+      obtain ⟨S', heval', hinv'⟩ := Free.sim hinv hplace hover hcompat hwrite
+      exact ⟨.state .unit S', heval', S', rfl, hinv'⟩
   | switchBranch hs hplace hbranch _ ih =>
       intro S hinv
       subst hs
-      obtain ⟨_, henv, _, σ, _, hrel⟩ := id hinv
+      obtain ⟨henv, _, σ, _, hrel⟩ := id hinv
       obtain ⟨w_l, π, hpl, hw⟩ := Place.sim (σ := σ) henv hrel hplace
       have hlit := (hw 1).lit_inv
       subst hlit
@@ -197,7 +197,7 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
   | switchFallback hs hplace hnot _ ih =>
       intro S hinv
       subst hs
-      obtain ⟨_, henv, _, σ, _, hrel⟩ := id hinv
+      obtain ⟨henv, _, σ, _, hrel⟩ := id hinv
       obtain ⟨w_l, π, hpl, hw⟩ := Place.sim (σ := σ) henv hrel hplace
       have hlit := (hw 1).lit_inv
       subst hlit
@@ -206,8 +206,8 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
   | «match» hs hreorg hplace hbranch _ ih =>
       intro S hinv
       subst hs
-      have hinv₁ : SimInv D S _ := ⟨hinv.1, Reorg.sim hreorg hinv.2⟩
-      obtain ⟨_, henv, _, σ, _, hrel⟩ := id hinv₁
+      have hinv₁ : SimInv D S _ := Reorg.sim hreorg hinv
+      obtain ⟨henv, _, σ, _, hrel⟩ := id hinv₁
       obtain ⟨w_l, π, hpl, hw⟩ := Place.sim (σ := σ) henv hrel hplace
       obtain ⟨vs_l, hadt, _⟩ := (hw 1).adt_inv
       subst hadt
@@ -238,8 +238,8 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
   | callBodyReturn hs hn hinit _ hover₁ hmove hΩ₃ hplace hover hcompat hwrite hΩ' ho ih =>
       intro S hinv
       subst hs hn hΩ₃ hΩ' ho
-      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv.2 hinit
-      obtain ⟨o_b, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv hinit
+      obtain ⟨o_b, hblock, hout⟩ := ih S_e hinv_e
       obtain ⟨S₁, ho_b, hinv₁⟩ := hout
       subst ho_b
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
@@ -249,14 +249,14 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
-        CallReturn.sim hinv.1 hinv₁.2 hS₁ hbs hover₁ hmove hplace hover hcompat hwrite
+        CallReturn.sim hinv₁ hS₁ hbs hover₁ hmove hplace hover hcompat hwrite
       exact ⟨_, PL.EvalStmt.callBodyReturn rfl rfl hinit' hblock hev hpop hpl hvc hW rfl,
-        _, rfl, hinv.1, henv', hcl', σ', hsep', hrel'⟩
+        _, rfl, henv', hcl', σ', hsep', hrel'⟩
   | callBodyStop hs hn hinit _ hstop ih =>
       intro S hinv
       subst hs hn
-      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv.2 hinit
-      obtain ⟨o_l, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv hinit
+      obtain ⟨o_l, hblock, hout⟩ := ih S_e hinv_e
       exact ⟨o_l, PL.EvalStmt.callBodyStop rfl rfl hinit' hblock (hout.stop hstop), hout⟩
   | callPtrOutOfFuel hs hn ho =>
       intro S _
@@ -266,10 +266,10 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       hwrite hΩ₅ hreorg₁ ho ih =>
       intro S hinv₀
       subst hs hn hΩ₃ hΩ₅ ho
-      have hinv : SimInv D S _ := ⟨hinv₀.1, Reorg.sim hreorg₀ hinv₀.2⟩
-      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv.1 hinv.2 hop
-      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv₀' hinit
-      obtain ⟨o_b, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      have hinv : SimInv D S _ := Reorg.sim hreorg₀ hinv₀
+      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv hop
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv₀' hinit
+      obtain ⟨o_b, hblock, hout⟩ := ih S_e hinv_e
       obtain ⟨S₁, ho_b, hinv₁⟩ := hout
       subst ho_b
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
@@ -279,16 +279,16 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
-        CallReturn.sim hinv.1 hinv₁.2 hS₁ hbs hover₁ hmove hplace hover hcompat hwrite
+        CallReturn.sim hinv₁ hS₁ hbs hover₁ hmove hplace hover hcompat hwrite
       exact ⟨_, PL.EvalStmt.callPtrBodyReturn rfl rfl hevop hfd hinit' hblock hev hpop hpl hvc
-        hW rfl, _, rfl, hinv.1, Reorg.sim hreorg₁ ⟨henv', hcl', σ', hsep', hrel'⟩⟩
+        hW rfl, _, rfl, Reorg.sim hreorg₁ ⟨henv', hcl', σ', hsep', hrel'⟩⟩
   | callPtrBodyStop hs hn hreorg₀ hop hfd hinit _ hstop ih =>
       intro S hinv₀
       subst hs hn
-      have hinv : SimInv D S _ := ⟨hinv₀.1, Reorg.sim hreorg₀ hinv₀.2⟩
-      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv.1 hinv.2 hop
-      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv₀' hinit
-      obtain ⟨o_l, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      have hinv : SimInv D S _ := Reorg.sim hreorg₀ hinv₀
+      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv hop
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv₀' hinit
+      obtain ⟨o_l, hblock, hout⟩ := ih S_e hinv_e
       exact ⟨o_l, PL.EvalStmt.callPtrBodyStop rfl rfl hevop hfd hinit' hblock (hout.stop hstop),
         hout⟩
   | empty hb hreorg ho =>

@@ -391,8 +391,8 @@ theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
         rw [hα] at h
         exact Finset.mem_image_of_mem ρ h
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
-      BCValueAllFrozenDeep (Γ.substLifetimes ρ) (τ.substLifetimes ρ)) ?lit ?var ?tuple ?mutBorrow
-    ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic
+      BCValueAllFrozenDeep (Γ.substLifetimes ρ) (τ.substLifetimes ρ)) ?lit ?var ?mutBorrow ?mutLoan
+    ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic
     ?ifThenElse
   case lit => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
   case var => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
@@ -516,8 +516,8 @@ theorem BCValueAllFrozenDeep.mono_core :
     · exact hα.elim
     · exact hΓΓ' hα
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ Γ' : BC.LftCtx}, Γ.frozen ⊆ Γ'.frozen →
-      BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ' τ) ?lit ?var ?tuple ?mutBorrow
-    ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic
+      BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ' τ) ?lit ?var ?mutBorrow ?mutLoan
+    ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic
     ?ifThenElse
   case lit => intros; simp only [BCValueAllFrozenDeep]
   case var => intros; simp only [BCValueAllFrozenDeep]
@@ -620,8 +620,8 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
       g none = none → (∀ α : Option Lifetime, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (g α)) →
       BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ (τ.mapOptLifetimes g) from
     fun τ => H τ Γ g hg0 hg
-  refine BC.Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.mapOptLifetimes, BCValueAllFrozenDeep]
   case var => intros; simp only [BC.Value.mapOptLifetimes, BCValueAllFrozenDeep]
   case bot => intros; simp only [BC.Value.mapOptLifetimes, BCValueAllFrozenDeep]
@@ -783,8 +783,8 @@ theorem BC.LftFrozenOpt.toFree_closed {Γ : BC.LftCtx} {α : Option BC.LftVar}
 /-- **A deep-frozen type is closed outside its layout annotations.** -/
 theorem BCValueAllFrozenDeep.closed_eraseLayout :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ → τ.eraseLayout.ClosedIn [] := by
-  refine BC.Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.eraseLayout, BC.Value.ClosedIn]
   case var => intros; simp only [BC.Value.eraseLayout, BC.Value.ClosedIn]
   case symbolic => intros; simp only [BC.Value.eraseLayout, BC.Value.ClosedIn]
@@ -865,8 +865,8 @@ theorem BCValueAllFrozenDeep.closed_eraseLayout :
 theorem BCValueAllFrozenDeep.eraseLayout_iff :
     ∀ (τ : BC.Value) {Γ : BC.LftCtx},
       BCValueAllFrozenDeep Γ τ.eraseLayout ↔ BCValueAllFrozenDeep Γ τ := by
-  refine BC.Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine BC.Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.eraseLayout]
   case var => intros; simp only [BC.Value.eraseLayout]
   case symbolic => intros; simp only [BC.Value.eraseLayout]

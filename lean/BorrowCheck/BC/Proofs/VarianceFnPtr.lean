@@ -284,8 +284,8 @@ theorem Value.tyvars_openLft_eq (βs : List (Option Lifetime)) :
     · rintro (hx | ⟨v, hv, hx⟩)
       · exact .inl hx
       · exact .inr ⟨_, ⟨v, hv, rfl⟩, by rwa [ih v hv k]⟩
-  refine Value.induct ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow
+    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _ _; simp only [Value.openLft]
   case var => intro _ _; simp only [Value.openLft]
   case tuple => intro _ ih k; simp only [Value.openLft, Value.tyvars]; exact hlist ih k

@@ -62,9 +62,9 @@ $
     and #pwellformed($cal(D)$, $Delta$, $tau_1$)
 $
 $
-  & #pwellformed($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
+  & #pwellformed($cal(D)$, $Delta$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) ::= \
   & quad exists #ov($beta$). thin #ov($beta$).#kw("length") = n and \
-  & quad #pclosed($#topen($#ov($beta$)$, $C$)$) and \
+  & quad #pclosed($#topen($#ov($beta$)$, $cal(C)$)$) and \
   & quad (forall k, #pwellformed($cal(D)$, $Delta$, $#topen($#ov($beta$)$, $tau_k$)$)) and \
   & quad #pwellformed($cal(D)$, $Delta$, $#topen($#ov($beta$)$, $tau$)$)
 $

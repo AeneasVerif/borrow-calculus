@@ -194,7 +194,7 @@ theorem Value.substDecl_expand_layoutEquivalent
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))))
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
     ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit =>
     intro l T_d αs τs hok hw hc hs

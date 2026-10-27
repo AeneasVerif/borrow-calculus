@@ -315,8 +315,8 @@ theorem Value.tyvars_shiftLft_eq (c : Nat) : ∀ v : Value, (v.shiftLft c).tyvar
   intro v
   revert c
   refine Value.induct (motive := fun v => ∀ c, (v.shiftLft c).tyvars = v.tyvars)
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow
+    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
   case lit => intro _ _; simp only [Value.shiftLft]
   case var => intro _ _; simp only [Value.shiftLft]
   case tuple => intro _ ih c; simp only [Value.shiftLft, Value.tyvars]; exact hlist ih c
@@ -368,8 +368,8 @@ theorem Value.mem_tyvars_substDecl {T_d : TypeDecl} (g : Value) :
       {a : String}, a ∈ (g.substDecl T_d αs τs).tyvars →
       ∃ b ∈ g.tyvars, (∃ τ, T_d.tyArg τs b = some τ ∧ a ∈ τ.tyvars) ∨
         (T_d.tyArg τs b = none ∧ a = b))
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan
+    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
   case lit => intro _ _ _ _ ha; simp [Value.substDecl, Value.tyvars] at ha
   case var =>
     intro b αs τs a ha
@@ -543,8 +543,8 @@ theorem Value.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
   refine Value.induct (motive := fun g => (∀ b, Value.InFnVars D g b → b ∈ U_d.callVars) →
       ∀ {a : String}, Value.InFnVars D (g.substDecl U_d (βs.map LftVar.ofOpt) υs) a →
       Value.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a)
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan
+    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
   case lit =>
     intro _ _ a ha
     simp only [Value.substDecl] at ha

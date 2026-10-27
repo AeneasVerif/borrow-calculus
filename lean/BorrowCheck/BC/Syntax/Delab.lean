@@ -270,8 +270,8 @@ partial def operand (e : Expr) : MetaM Operand := do
   | ``Operand.lit => return .lit (← litVal args[0]!)
   | ``Operand.tuple => return .tuple (← (← list args[0]!).mapM operand)
   | ``Operand.cons =>
-    return .cons (← str args[0]!) (← nat args[1]!) (← (← list args[2]!).mapM lifetime)
-      (← (← list args[3]!).mapM value) (← (← list args[4]!).mapM operand)
+    return .cons (← str args[0]!) (← nat args[1]!) (← (← list args[2]!).mapM value)
+      (← (← list args[3]!).mapM operand)
   | _ => unexpected "operand" e
 
 def binOp (e : Expr) : MetaM BinOp := do
@@ -627,8 +627,8 @@ partial def pOp : Operand → PM String
   | .tuple [] => pure "()"
   | .tuple [o] => return s!"({← pOp o},)"
   | .tuple os => return s!"({commaSep (← os.mapM pOp)})"
-  | .cons T n αs τs ops => do
-    let tf ← pTurbofish (αs.map (s!"'{·.name}")) τs
+  | .cons T n τs ops => do
+    let tf ← pTurbofish [] τs
     let args ← if ops.isEmpty then pure "" else pure s!"({commaSep (← ops.mapM pOp)})"
     let d ← try findType T catch e =>
       -- display mode, without the crate: the constructor index
@@ -830,7 +830,7 @@ where
 
 partial def freeLftsOp : Operand → List String
   | .tuple os => os.flatMap freeLftsOp
-  | .cons _ _ αs τs os => αs.map (·.name) ++ τs.flatMap freeLftsTy ++ os.flatMap freeLftsOp
+  | .cons _ _ τs os => τs.flatMap freeLftsTy ++ os.flatMap freeLftsOp
   | _ => []
 
 def freeLftsRv : Rvalue → List String

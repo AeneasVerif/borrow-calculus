@@ -165,7 +165,7 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
       LayoutArgs D Δ T_d ts us → v.WellFormedL D T_d.boundTyVarCtx → v.Closed →
       Value.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts)
         (v.substDecl T_d (αs.map LftVar.ofOpt) us))
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
     ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
   case lit | symbolic =>
     intros

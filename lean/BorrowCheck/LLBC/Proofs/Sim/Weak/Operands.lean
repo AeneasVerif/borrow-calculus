@@ -307,8 +307,8 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         exact hstack.mem_consAnonList (by simpa only [List.mem_reverse] using hv)
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
         (Value.ClosedCycles.tuple (fun i hi => hvs _ (List.getElem_mem hi)))
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
-      hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs Td
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have hstack : (Env.consAnonList vs.reverse Ωs[ops.length]).ClosedCycles :=
         operand_sequence_preserves henvs hvalues (hstart ▸ hc) ih
@@ -320,17 +320,17 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         (Value.ClosedCycles.adt (fun i hi => hvs _ (List.getElem_mem hi)))
 
 private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List Lifetime}
+    {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List (Option Lifetime)}
     {ts fs : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T Td) (hn : n < Td.constructors.length)
     (ha : Td.lifetimes.length = αs.length) (ht : Td.typeVars.length = ts.length)
     (hargs : ∀ t ∈ ts, t.WellFormed D Δ.toBC)
-    (he : Td.fieldTypes n (αs.map some) ts = fs) (hlen : vs.length = fs.length)
+    (he : Td.fieldTypes n αs ts = fs) (hlen : vs.length = fs.length)
     (hf : ∀ i (hi : i < vs.length) (hif : i < fs.length), CompatType D vs[i] fs[i])
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
   have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
-  have hh : (BC.Value.adt T ((αs.map some).map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
+  have hh : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
   have hh' : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
       ts).WellFormedL D Δ.toBC :=
@@ -379,15 +379,15 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       rw [hend] at hstack
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
         (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
-      hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs Td
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have h₀ : ∀ p ∈ Ωs[0].bindings, p.2.WeakWellFormed D Δ := hstart ▸ hb
       have hstack := operand_sequence_preserves
         (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
       rw [hend] at hstack
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
-      exact weak_cons hD hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
+      exact weak_cons hD hd hn (by simp [BC.TypeDecl.emptyLftArgs]) hτ hargs heq hlen (fun i hi hi' => hf i hi)
         (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
 
 theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -419,8 +419,8 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_tuple_to_stack' hr hn)
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
-      hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs Td
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ hs
       have hstack : LLBC.SimInv D Δ Γ (Env.consAnonList vs.reverse Ωs[ops.length]) :=
@@ -428,7 +428,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun i hi hcur => ⟨ih i hi hcur, (hsteps i hi).closed_preserves hcur.2⟩)
       rw [hend] at hstack
       have hagg : (Value.adt T n true none τs vs).WeakWellFormed D Δ :=
-        weak_cons hs.1.declsWf hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
+        weak_cons hs.1.declsWf hd hn (by simp [BC.TypeDecl.emptyLftArgs]) hτ hargs heq hlen (fun i hi hi' => hf i hi)
           (Values.WeakWellFormed.of_mem (fun v hv => hstack.1.held hv))
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
@@ -467,8 +467,8 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
       exact hstack.1.tuple
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+  | @cons Ω op v Ω' T n τs ops vs τf Ωs T_d
+      hop hv hd hn hτ hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro h hs
       subst hv; subst τf
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
@@ -479,7 +479,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
-      exact hstack.1.cons hd hn (by simpa only [List.length_map] using hα)
+      exact hstack.1.cons hd hn (by simp [BC.TypeDecl.emptyLftArgs])
         hτ hargs hlen hfields
 
 end BorrowCheck.LLBCA

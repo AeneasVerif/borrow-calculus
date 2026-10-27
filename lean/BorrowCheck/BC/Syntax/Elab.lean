@@ -32,9 +32,10 @@
   - `move p`, `copy p`                    ↦ `.move p`, `.copy p`
   - `true`, `false`, `3u32`, `(-3i32)`    ↦ `.lit (.bool …)`, `.lit (.int .u32 3)`, …
   - `(op₀, op₁, …)`                       ↦ `.tuple […]` (as for types)
-  - `T::<'a…, τ…>::C(op…)`               ↦ `.cons "T" n ['a…] [τ…] [op…]`, `n` the index of `C`
-  - `S::<'a…, τ…>(op…)` (struct `S`)     ↦ `.cons "S" 0 ['a…] [τ…] [op…]`
-    (the turbofish is mandatory when the type has parameters, absent otherwise)
+  - `T::<τ…>::C(op…)`                    ↦ `.cons "T" n [τ…] [op…]`, `n` the index of `C`
+  - `S::<τ…>(op…)` (struct `S`)          ↦ `.cons "S" 0 [τ…] [op…]`
+    (no lifetime arguments; the turbofish is mandatory when the type has type
+    parameters, absent otherwise)
   - `&mut p`, `&two_phase p`, `&p`        ↦ `.mutBorrow p`, `.resBorrow p`, `.shrBorrow p`
   - `op ⊙ op`, `!op`, `-op`, `op as τ_int` ↦ `.binOp ⊙ …`, `.unOp .not …`, `.unOp .neg …`, `.cast …`
   - `Box::new(op)`                        ↦ `.new op`
@@ -441,12 +442,12 @@ partial def trCons (stx : Syntax) : TrM Term := do
       match ti.ctors.findIdx? (· == some cn) with
       | some n => pure n
       | none => throwErrorAt c "'{T}' has no constructor '{cn}'"
-  let (αs, τs) ← trGenerics stx s!"'{T}'" p.generics ti.lifetimes.size ti.typeVars.size
+  let (_, τs) ← trGenerics stx s!"'{T}'" p.generics 0 ti.typeVars.size
   let ops := p.args.getD #[]
   let nFields := ti.fieldNames[n]!.size
   unless ops.size == nFields do
     throwErrorAt stx "the constructor takes {nFields} arguments"
-  `(Operand.cons $(quote T) $(quote n) $αs $τs $(← mkList (← ops.mapM trOp)))
+  `(Operand.cons $(quote T) $(quote n) $τs $(← mkList (← ops.mapM trOp)))
 
 end
 

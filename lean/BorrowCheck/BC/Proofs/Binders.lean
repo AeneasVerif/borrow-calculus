@@ -175,17 +175,17 @@ theorem Value.closedIn_of_openLft {n : Nat} {βs : List (Option Lifetime)}
 theorem Value.induct_open {motive : Value → Prop}
     (lit : ∀ l, motive (.lit l))
     (var : ∀ name, motive (.var name))
-    (tuple : ∀ τs, (∀ τ ∈ τs, motive τ) → motive (.tuple τs))
     (mutBorrow : ∀ α τ_p τ_c,
       motive τ_p → motive τ_c → motive (.mutBorrow α τ_p τ_c))
-    (shrBorrow : ∀ α τ, motive τ → motive (.shrBorrow α τ))
     (mutLoan : ∀ α τ, motive τ → motive (.mutLoan α τ))
+    (shrBorrow : ∀ α τ, motive τ → motive (.shrBorrow α τ))
     (shrLoan : ∀ α τ, motive τ → motive (.shrLoan α τ))
-    (resLoan : ∀ α τ_p τ_c β τ_f,
-      motive τ_p → motive τ_c → motive τ_f → motive (.resLoan α τ_p τ_c β τ_f))
     (resBorrow : ∀ α τ_p β τ_f,
       motive τ_p → motive τ_f → motive (.resBorrow α τ_p β τ_f))
+    (resLoan : ∀ α τ_p τ_c β τ_f,
+      motive τ_p → motive τ_c → motive τ_f → motive (.resLoan α τ_p τ_c β τ_f))
     (box : ∀ τ, motive τ → motive (.box τ))
+    (tuple : ∀ τs, (∀ τ ∈ τs, motive τ) → motive (.tuple τs))
     (adt : ∀ T αs τs, (∀ τ ∈ τs, motive τ) → motive (.adt T αs τs))
     (cons : ∀ T n τs υs, (∀ τ ∈ τs, motive τ) → (∀ υ ∈ υs, motive υ) →
       motive (.cons T n τs υs))
@@ -282,17 +282,17 @@ theorem Lifetime.exists_of_cofinite {L : Finset Lifetime} {n : Nat}
 theorem Value.induct {motive : Value → Prop}
     (lit : ∀ l, motive (.lit l))
     (var : ∀ name, motive (.var name))
-    (tuple : ∀ τs, (∀ τ ∈ τs, motive τ) → motive (.tuple τs))
     (mutBorrow : ∀ α τ_p τ_c,
       motive τ_p → motive τ_c → motive (.mutBorrow α τ_p τ_c))
-    (shrBorrow : ∀ α τ, motive τ → motive (.shrBorrow α τ))
     (mutLoan : ∀ α τ, motive τ → motive (.mutLoan α τ))
+    (shrBorrow : ∀ α τ, motive τ → motive (.shrBorrow α τ))
     (shrLoan : ∀ α τ, motive τ → motive (.shrLoan α τ))
-    (resLoan : ∀ α τ_p τ_c β τ_f,
-      motive τ_p → motive τ_c → motive τ_f → motive (.resLoan α τ_p τ_c β τ_f))
     (resBorrow : ∀ α τ_p β τ_f,
       motive τ_p → motive τ_f → motive (.resBorrow α τ_p β τ_f))
+    (resLoan : ∀ α τ_p τ_c β τ_f,
+      motive τ_p → motive τ_c → motive τ_f → motive (.resLoan α τ_p τ_c β τ_f))
     (box : ∀ τ, motive τ → motive (.box τ))
+    (tuple : ∀ τs, (∀ τ ∈ τs, motive τ) → motive (.tuple τs))
     (adt : ∀ T αs τs, (∀ τ ∈ τs, motive τ) → motive (.adt T αs τs))
     (cons : ∀ T n τs υs, (∀ τ ∈ τs, motive τ) → (∀ υ ∈ υs, motive υ) →
       motive (.cons T n τs υs))
@@ -304,7 +304,7 @@ theorem Value.induct {motive : Value → Prop}
     ∀ τ, motive τ :=
   Value.rec
     (motive_2 := fun τs => ∀ τ ∈ τs, motive τ)
-    lit var tuple mutBorrow shrBorrow mutLoan shrLoan resBorrow resLoan box
+    lit var mutBorrow mutLoan shrBorrow shrLoan resBorrow resLoan box tuple
     (fun T αs τs ih => adt T αs τs ih)
     (fun T n τs υs ihτ ihυ => cons T n τs υs ihτ ihυ)
     bot (fun n C τs τ ihs ih => fnPtr n C τs τ ihs ih) symbolic ifThenElse

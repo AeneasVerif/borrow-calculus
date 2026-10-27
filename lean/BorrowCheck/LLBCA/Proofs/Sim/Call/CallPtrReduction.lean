@@ -215,7 +215,7 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
-  | cons hop hτ hdecl hn hlα hlτ hαs hwτ henvs h0 hlast htypes hsteps hf hlenf hcompat ih =>
+  | cons hop hτ hdecl hn hlτ hwτ henvs h0 hlast htypes hsteps hf hlenf hcompat ih =>
       intro hΩ
       rename_i Ωs _
       subst hτ

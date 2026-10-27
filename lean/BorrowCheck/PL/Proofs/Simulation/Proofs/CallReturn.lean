@@ -120,7 +120,7 @@ theorem modify_append_lt {α : Type} (f : α → α) : ∀ (l₁ l₂ : List α)
         modify_append_lt f l₁ l₂ i (by simpa using h), List.cons_append]
 
 /-- Call-Body-Return after the callee body: move of the output, frame pop, store. -/
-theorem CallReturn.sim (hD : D.WellFormed)
+theorem CallReturn.sim
     {S₁ : State} {Ec E : Env} {Ω₁ Ω₂ Ω₄ : LLBC.Env} {p : BC.Place}
     {v_out v_dest : LLBC.Value} {ρ : LLBC.Path}
     (hinv : EnvInv D Ω₁ ∧ S₁.Closed ∧ ∃ σ : IdSubst, Separated S₁.env Ω₁ σ ∧
@@ -152,7 +152,7 @@ theorem CallReturn.sim (hD : D.WellFormed)
     exact (hrel 1).aligned
   obtain ⟨Rc₁, R, hΩ₁e, hRc₁, hpre₁, hal⟩ := hal₁.splitFrame rfl hEc
   obtain ⟨i, τ_bot, hi, hlook, hw, hΩ₂⟩ := moveOut_inv hΩ₁e hRc₁ hover₁ hmove
-  obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hD hmove (m := 0) (VInv.init hinv) hx
+  obtain ⟨v_l, φ, hev, hφ, hvi⟩ := EvalOp.simV hmove (m := 0) (VInv.init hinv) hx
   have hcur : Ω₁.curFrame.elems = Rc₁ := by
     simp only [LLBC.Env.curFrame]
     rw [hΩ₁e]

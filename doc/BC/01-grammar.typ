@@ -6,18 +6,18 @@ $
   tau ::=& &"               "& "types" \
     & tau_"lit" && "literal types (including singletons)" \
     & a, b, ... && "type variables" \
-    & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha^?$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
+    & #tmutl($alpha^?$, $tau$) && "mutable loan" \
     & #tshrb($alpha^?$, $tau$) && "shared borrow" \
+    & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) && "reserved borrow" \
+    & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \
     & #tbox($tau$) && "box" \
+    & (#ov($tau$)) && "tuple (or unit)" \
     & #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($Tau$, $n$, $#ov($tau_"layout"$)$, $#ov($tau_"field"$)$) && "ADT constructor application" \
-    & #tmutl($alpha^?$, $tau$) && "mutable loan" \
-    & #tshrl($alpha^?$, $tau$) && "shared loan" \
-    & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \
     & #tbot($tau$) && "bottom (invalid) value" \
-    & #tfnptr($n$, $C$, $#ov($tau$)$, $tau$) && "function pointer" \
+    & #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$) && "function pointer" \
     & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
     & #tite($s$, $tau_0$, $tau_1$) && "conditional type" \
 $
@@ -28,7 +28,7 @@ $
   l i t ::= #ktrue | #kfalse | n : tau_"int" quad (n in #bitvec($#pwidth($tau_"int"$)$)) \
   alpha, beta ::= "free lifetimes" | #lbound($d$, $i$) "bound lifetime variables" \
   alpha^?, beta^? ::= alpha | emptyset "optional lifetime variables" \
-  C ::= {#ov($alpha^? <= beta^?$)} "lifetime constraints (for function pointers)" \
+  cal(C) ::= {#ov($alpha^? <= beta^?$)} "lifetime constraints (for function pointers)" \
   s "symbolic identifier (distinct from program variables, used for drop flags)"
 $
 
@@ -100,8 +100,8 @@ The types specific to our system:
   into a #tmutl($beta^?$, $tau_f$).
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
 - #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor. Note that the types #ov($tau$) are only used for layout information (and in contrast to folded ADTs, constructors do not receive lifetime parameters).
-- #tfnptr($n$, $C$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
-  output type $tau$, binding $n$ lifetimes subject to the constraints $C$
+- #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
+  output type $tau$, binding $n$ lifetimes subject to the constraints $cal(C)$
   (@sec-bound-lifetimes).
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
@@ -145,11 +145,11 @@ Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
 *Operands:*
 $
   o p ::=& &"               "& "operand" \
-    & #emove($p$) && "ownership transfer" \
-    & #ecopy($p$) && "scalar copy" \
+    & #emove($p$) && "move" \
+    & #ecopy($p$) && "copy" \
     & l i t && "literal" \
-    & #ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$) && "ADT constructor" \
     & (#ov($o p$)) && "tuple (len > 0) or unit (len = 0)" \
+    & #ocons($Tau$, $n$, $#ov($tau$)$, $#ov($o p$)$) && "ADT constructor" \
 $
 
 *Rvalues:*

@@ -56,7 +56,7 @@ An ADT is copyable only if its declaration has a copy clause (@sec-type-declarat
     $ #nrule(
       name: [Copyable-FnPtr],
       $$,
-      $#pcopyable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -126,7 +126,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
     $ #nrule(
       name: [Copy-FnPtr],
       $$,
-      $#jcopy($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$, $#tfnptr($n$, $cal(C)$, $#ov($tau_i$)$, $tau$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -187,7 +187,7 @@ $
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbox($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
 &#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$) = \
 &quad exists T_d, C. thin #dlookup($cal(D)$, $Tau$) = T_d and
@@ -258,17 +258,15 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
       name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha_i$).#kw("length")$,
       $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad #jcompat($cal(D)$,
         tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
-        $#dcons($Tau$, $n$) chevron.l #ov($alpha_i$), #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
+        $#dcons($Tau$, $n$) chevron.l #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
         tcons($Tau$, $n$, $#ov($tau_j$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
     ) $),
   ),

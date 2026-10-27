@@ -311,7 +311,7 @@ theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω :
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
-  | cons hop hv hd hn ha ht hal htw hlen hstart hend hvs hsteps hf hlf hc ih =>
+  | cons hop hv hd hn ht htw hlen hstart hend hvs hsteps hf hlf hc ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
 

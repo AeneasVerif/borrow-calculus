@@ -61,8 +61,8 @@ private theorem LftVarConstraint.openBody_ne_none {βs : List Lifetime}
 theorem Value.AllValidLifetimes.allLive_of_noEmpty :
     ∀ (τ : Value) {Γ : LftCtx}, τ.AllValidLifetimes Γ → τ.noEmptyLifetime →
       τ.AllLiveLifetimes Γ := by
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp [Value.AllLiveLifetimes_lit]
   case var => intros; simp [Value.AllLiveLifetimes_var]
   case symbolic => intros; simp [Value.AllLiveLifetimes_symbolic]

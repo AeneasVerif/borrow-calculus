@@ -981,8 +981,8 @@ private theorem frozenOptOrBound_of_toFree {Γ : LftCtx} {α : Option BC.LftVar}
 private theorem BCValueAllFrozenDeep.allFrozen :
     ∀ (τ : BC.Value) {Γ : LftCtx}, BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ := by
   refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : LftCtx},
-      BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ) ?lit ?var ?tuple ?mutBorrow ?shrBorrow
-    ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+      BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow
+    ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.AllFrozen]
   case var => intros; simp only [BC.Value.AllFrozen]
   case bot => intros; simp only [BC.Value.AllFrozen]
@@ -2988,11 +2988,11 @@ theorem operand_sim_held_realization_of_namespace
             · intro i hi hi'
               simpa only [List.getElem_map, Value.toBCWithSymbols] using htos i (by omega))
       · exact hchoices.tuple (by simpa [consAnonList_append] using hPFinal)
-  | cons hop hτ hd hn hlenα hlenτ hαsLive hτargsWf henvs
+  | cons hop hτ hd hn hlenτ hτargsWf henvs
       hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
       intro held Ω hinv hΩ hP
       subst hop
-      rename_i T n αs τargs ops υs τf Ωs _
+      rename_i T n τargs ops υs τf Ωs T_d
       classical
       have build : ∀ i, (hi : i ≤ ops.length) →
           ∃ (vals : List Value) (envs : List Env) (cur : Env),
@@ -3178,15 +3178,15 @@ theorem operand_sim_held_realization_of_namespace
         rw [hto] at hnamespace
         exact hnamespace.trans (BC.Compat.symm (hcompatBC k (by omega)))
       have hwfCons :=
-        wf_cons_of_stack (T := T) (n := n) (αs := αs.map Option.some)
+        wf_cons_of_stack (T := T) (n := n) (αs := T_d.emptyLftArgs)
           (τargs := τargs)
-          hwfPrefix hd hn (by simpa using hlenα) hlenτ
+          hwfPrefix hd hn (by simp [BC.TypeDecl.emptyLftArgs]) hlenτ
           hfieldTypes
           (by omega) hcompat hτargsWf
       refine ⟨cur,
         .adt T n true none τargs vals,
         ?_, ?_, ?_, ?_, ?_⟩
-      · exact EvalOp.cons rfl rfl hd hn hlenα hlenτ hαsLive
+      · exact EvalOp.cons rfl rfl hd hn hlenτ
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))

@@ -212,8 +212,8 @@ theorem Value.AllValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool)
   revert Γ
   refine Value.induct_open (motive := fun v => ∀ {Γ : LftCtx},
       v.AllValidLifetimes Γ → (v.expandFn s b).AllValidLifetimes Γ)
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
   case lit => intro _ _ h; simpa only [Value.expandFn] using h
   case var => intro _ _ h; simpa only [Value.expandFn] using h
   case symbolic => intro _ _ _ h; simpa only [Value.expandFn] using h

@@ -50,7 +50,6 @@ theorem updAll_vals {s : Finset BlockId} : ∀ {H : Heap} {χs : List BlockId} {
 theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b : BC.Block}
-    (hD : D.WellFormed)
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hinit : LLBC.CallInit D Ω f αs τs ops b Ω_e) :
@@ -66,7 +65,7 @@ theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     cases hops with
     | eval _ _ _ hvalues _ => exact hvalues
   obtain ⟨vs_l, φs, hl, hφl, hev, hfr, hnd, hvi⟩ :=
-    EvalOps.simV hD hops (m := 0) (Ω_p := []) (VInv.init (tmp := tmp) hinv) htmp
+    EvalOps.simV hops (m := 0) (Ω_p := []) (VInv.init (tmp := tmp) hinv) htmp
   change VInv D S tmp (updAll S.heap φs vs_l) (pendEnv tmp φs ++ [])
     (consNamedList tmp vs.reverse Ω_m) at hvi
   -- subtyping of the pending roots

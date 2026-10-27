@@ -92,14 +92,14 @@ def Literal.Val.ty : Literal.Val → Literal.Ty
 inductive Value where
   | lit : Literal.Ty → Value
   | var : String → Value
-  | tuple : List Value → Value
   | mutBorrow : Option LftVar → Value → Value → Value
-  | shrBorrow : Option LftVar → Value → Value
   | mutLoan : Option LftVar → Value → Value
+  | shrBorrow : Option LftVar → Value → Value
   | shrLoan : Option LftVar → Value → Value
   | resBorrow : Option LftVar → Value → Option LftVar → Value → Value
   | resLoan : Option LftVar → Value → Value → Option LftVar → Value → Value
   | box : Value → Value
+  | tuple : List Value → Value
   /-- `T⟨α?⃗, τ⃗⟩`: an ADT applied to lifetime and type arguments. -/
   | adt : String → List (Option LftVar) → List Value → Value
   /-- `T.C_n⟨τ⃗⟩ υ⃗`: an application of the `n`-th constructor of `T`.

@@ -245,24 +245,21 @@ theorem evalOp_tuple_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ 
 
 /-- `Op-Cons`, with the operands evaluated as a tuple. -/
 theorem evalOp_cons' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    {op : Operand} {τ : Value} {T : String} {n : Nat} {αs : List Lifetime}
+    {op : Operand} {τ : Value} {T : String} {n : Nat}
     {τargs : List Value} {ops : List Operand} {υs : List Value} {T_d : TypeDecl}
-    (hop : op = .cons T n αs τargs ops)
+    (hop : op = .cons T n τargs ops)
     (hτ : τ = .cons T n τargs υs)
     (hdecl : D.HasTypeDecl T T_d)
     (hn : n < T_d.constructors.length)
-    (hlfts : T_d.lifetimes.length = αs.length)
     (htys : T_d.typeVars.length = τargs.length)
-    (hlive : ∀ α ∈ αs, LftLive Γ α)
     (hwf : ∀ τ ∈ τargs, Value.WellFormed D Δ τ)
     (hops : EvalOp D Δ Γ Ω (.tuple ops) (.tuple υs) Ω')
-    (hlenf : υs.length = (T_d.fieldTypes n (αs.map Option.some) τargs).length)
+    (hlenf : υs.length = (T_d.fieldTypes n T_d.emptyLftArgs τargs).length)
     (hcompat : ∀ k (hk : k < υs.length),
-      Compat D (T_d.fieldTypes n (αs.map Option.some) τargs)[k] υs[k]) :
+      Compat D (T_d.fieldTypes n T_d.emptyLftArgs τargs)[k] υs[k]) :
     EvalOp D Δ Γ Ω op τ Ω' := by
   obtain ⟨Ωs, henvs, h0, hlast, htypes, hall⟩ := evalOp_tuple_inv hops
-  exact EvalOp.cons hop hτ hdecl hn hlfts htys hlive hwf henvs h0 hlast htypes hall rfl hlenf
-    hcompat
+  exact EvalOp.cons hop hτ hdecl hn htys hwf henvs h0 hlast htypes hall rfl hlenf hcompat
 
 /-! ### Lifetime ordering -/
 

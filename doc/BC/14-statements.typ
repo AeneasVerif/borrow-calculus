@@ -202,12 +202,12 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-CallPtr],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_f$,
-        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau_"out"$)$, $Omega_0$)
+        $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau_"out"$)$, $Omega_0$)
         quad #ov($alpha_i$).#kw("length") = n
         quad forall i. thin #jlftlive($Gamma$, $alpha_i$)$,
       $forall k. thin tau'_k = #topen($#ov($alpha_i$)$, $tau_k$)
         quad tau'_"out" = #topen($#ov($alpha_i$)$, $tau_"out"$)
-        quad Gamma tack.r #topen($#ov($alpha_i$)$, $C$)$,
+        quad Gamma tack.r #topen($#ov($alpha_i$)$, $cal(C)$)$,
       $forall k. thin #jalllive($Gamma$, $tau'_k$)
         quad #jalllive($Gamma$, $tau'_"out"$)$,
       $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length")$,
@@ -328,9 +328,9 @@ $
     &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
   & quad "where" tau'_x = #pexpand($s$, $b$, $tau_x$) \
   #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
-  #pexpand($s$, $b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
-    &::= #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$) quad "where" \
-  & quad #pfreshv($n$, $#ov($beta$)$, $#plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) \
+  #pexpand($s$, $b$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
+    &::= #tfnptr($n$, $cal(C)$, $#ov($tau'_k$)$, $tau'$) quad "where" \
+  & quad #pfreshv($n$, $#ov($beta$)$, $#plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)$) \
   & quad tau'_k = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau_k$)$)$) \
   & quad tau' = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau$)$)$) \
   #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)

@@ -559,8 +559,8 @@ theorem Value.not_mem_allLifetimes_closeLft {βs : List Lifetime} {β : Lifetime
 /-- `no_lifetime_for` ignores the layout annotations. -/
 theorem Value.noLifetimeFor_eraseLayout_iff :
     ∀ (τ : Value) {Γ : LftCtx}, τ.eraseLayout.noLifetimeFor Γ ↔ τ.noLifetimeFor Γ := by
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.eraseLayout]
   case var => intros; simp only [Value.eraseLayout]
   case symbolic => intros; simp only [Value.eraseLayout]
@@ -629,8 +629,8 @@ theorem Value.AllValidLifetimes.closed_eraseLayout :
     ∀ (τ : Value) {Γ : LftCtx}, τ.AllValidLifetimes Γ → τ.eraseLayout.ClosedIn [] := by
   have hα : ∀ {Γ : LftCtx} {α : Option LftVar}, LftLiveOptV Γ α → LftVar.ClosedIn [] α :=
     fun h => h.closed
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.eraseLayout, Value.ClosedIn]
   case var => intros; simp only [Value.eraseLayout, Value.ClosedIn]
   case symbolic => intros; simp only [Value.eraseLayout, Value.ClosedIn]
@@ -1008,8 +1008,8 @@ theorem Value.eraseLayout_shiftLft (τ : Value) :
 /-- `Γ ⊢ valid(τ)` ignores the layout annotations. -/
 theorem Value.allValid_eraseLayout_iff :
     ∀ (τ : Value) {Γ : LftCtx}, τ.eraseLayout.AllValidLifetimes Γ ↔ τ.AllValidLifetimes Γ := by
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.eraseLayout]
   case var => intros; simp only [Value.eraseLayout]
   case symbolic => intros; simp only [Value.eraseLayout]
@@ -1093,8 +1093,8 @@ theorem Value.AllValidLifetimes.mono {Γ Γ' : LftCtx}
   revert Γ Γ'
   refine Value.induct_open (motive := fun τ => ∀ {Γ Γ' : LftCtx},
       (∀ α, LftLive Γ α → LftLive Γ' α) → τ.AllValidLifetimes Γ → τ.AllValidLifetimes Γ')
-    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+    ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit => intros; simp only [Value.AllValidLifetimes_lit]
   case var => intros; simp only [Value.AllValidLifetimes_var]
   case symbolic => intros; simp only [Value.AllValidLifetimes_symbolic]
@@ -1195,8 +1195,8 @@ theorem Value.lifetimes_allLive {Γ : LftCtx} :
     obtain ⟨τ, hτ, hα⟩ := (Values.mem_foldl_lifetimes_iff.mp hα).resolve_left
       (Finset.notMem_empty α)
     exact ih τ hτ (h τ hτ) α hα
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intro _ _ _ α hα; simp [Value.lifetimes] at hα
   case var => intro _ _ _ α hα; simp [Value.lifetimes] at hα
   case symbolic => intro _ _ _ _ α hα; simp [Value.lifetimes] at hα
@@ -1329,8 +1329,8 @@ theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     rw [Values.LC_iff] at hc
     exact fun τ hτ => ih τ hτ (hc τ hτ) fun α hα =>
       hl α (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, hα⟩))
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  refine Value.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [Value.AllValidLifetimes_lit]
   case var => intros; simp only [Value.AllValidLifetimes_var]
   case symbolic => intros; simp only [Value.AllValidLifetimes_symbolic]

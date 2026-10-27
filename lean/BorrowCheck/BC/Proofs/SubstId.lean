@@ -86,8 +86,8 @@ theorem Operand.subst_id (op : Operand) : op.subst ⟨id, Value.var⟩ = op := b
     intro ops ih
     simp only [Operand.subst, ih]
   case cons =>
-    intro T c αs τs ops ih
-    simp only [Operand.subst, ih, List.map_id, Operand.cons.injEq, true_and, and_true]
+    intro T c τs ops ih
+    simp only [Operand.subst, ih, Operand.cons.injEq, true_and, and_true]
     exact (List.map_congr_left fun τ _ => Value.subst_id τ).trans (List.map_id' τs)
   case nil => rfl
   case cons =>
