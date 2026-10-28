@@ -714,12 +714,34 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       (hendf k (by omega)) (hendυ₁ k (by omega))
     simpa [endLftArgs] using hs
   case fnPtr =>
-    -- TODO(exadt-w3): ExtSubtype-FnPtr in a `Plain` context: the premises are plain `fnptr`
-    -- derivations (`ExtSubtype.fnptr_toPlain`); rebuild the plain Subtype-FnPtr at the plain
-    -- mode of `m`, transport it (`SubtypeM.endLifetimesFnptrRec`,
-    -- `Subtype.endLifetimesCtx_imageRec`, `SharedSubtype.endLifetimesRec`), and relax
-    -- `shared-strict` to `m.endLft Ξ`.
-    sorry
+    intro Γ Γ₁ Γ₂ Γ₃ Α m τ_fn τ'_fn γ δ n n' C C' τs τs' τ τ' βs ιs _ _ hγ hΓ₁ hr₀ hr₁ hlen hfr
+      hC' hΓ₂ hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ hP hw _ hl hlT Ξ Γ' σ₀ σ₁ hctx h₀ h₁
+    -- The premises are plain `fnptr` derivations: rebuild the plain Subtype-FnPtr at the
+    -- plain mode of `m` and transport it along the ending.
+    have hP₁ : Γ₁.Plain := hΓ₁ ▸ ⟨hP.sealed.1, hP.sealed.2⟩
+    have hP₂ : Γ₂.Plain := hΓ₂ ▸ ⟨by simp [ExtLftCtx.extend, hP₁.1],
+      by simp [ExtLftCtx.extend, hP₁.2]⟩
+    have hP₃ : Γ₃.Plain := hΓ₃ ▸ ⟨hP₂.1, hP₂.2⟩
+    have hlt : ∀ {Γx : ExtLftCtx}, Γx.Plain → Γx.lifetimes = Γx.ctx.lifetimes := fun hx => by
+      simp [ExtLftCtx.lifetimes, hx.2]
+    have hsrc : ∀ (mp : SubtypeMode) (Α₀ : LftSet), SubtypeM D Δ Γ.ctx Α₀ mp τ_fn τ'_fn :=
+      fun mp Α₀ => SubtypeM.fnPtr (Γ' := Γ₁.ctx) (Γ'' := Γ₂.ctx) (Γ''' := Γ₃.ctx)
+        (by rwa [hlt hP] at hγ) (by rw [hΓ₁]; rfl) hr₀ hr₁ hlen (by rwa [hlt hP₁] at hfr) hC'
+        (by rw [hΓ₂]; rfl) (by rwa [hlt hP₂] at hδ) (by rw [hΓ₃]; rfl) hιlen hιlive hC hsat
+        (fun k hk => (hargs k hk).fnptr_toPlain hP₃ rfl) (hret.fnptr_toPlain hP₃ rfl)
+    cases m with
+    | regular =>
+        exact (Subtype.endLifetimesCtx_imageRec hD hctx (hsrc .regular Α) hw h₀ h₁ hl hlT).toExt
+    | fnptr =>
+        exact (SubtypeM.endLifetimesFnptrRec hD hctx (hsrc .fnptr Α) hw h₀ h₁ hl hlT).toExt
+    | sharedStrict =>
+        exact (SharedSubtype.toExt ExtSubtypeMode.isShared_sharedStrict
+          (SharedSubtype.endLifetimesRec hD hctx (hsrc .shared ∅) hw h₀ h₁ hl
+            hlT)).of_empty_alpha_ext
+    | sharedExists ρ =>
+        exact (SharedSubtype.toExt (ExtSubtypeMode.isShared_sharedExists _)
+          (SharedSubtype.endLifetimesRec hD hctx (hsrc .shared ∅) hw h₀ h₁ hl
+            hlT)).of_empty_alpha_ext
   case symbolicElim =>
     intro Γ Α m v₀ v₁ s τ_lit he₀ he₁ hm _ _ _ _ _ Ξ Γ' σ₀ σ₁ _ h₀ h₁
     subst he₀ he₁
