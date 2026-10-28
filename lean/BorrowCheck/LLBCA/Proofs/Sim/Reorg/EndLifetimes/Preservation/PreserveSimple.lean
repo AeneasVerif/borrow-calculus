@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.DeadLifetimes
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvWrite
 
 @[expose] public section
 
@@ -209,6 +210,141 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx
   | _ => simp_all
 
 
+/-- A simple ending step relabels one node: every read of the target comes back with the same
+    head fields, and every anchor index keeps the source one (it only loses the dead lifetime of
+    an ended visible shared loan). -/
+theorem DirectSimpleEnd.hiddenInvReads {Γ : LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω') :
+    Env.HeadReadsBack Ω' Ω ∧
+      ∀ {q : Path} {w' : Value}, EnvRead Ω' q w' →
+        LftSetKept Γ (Ω.alphaAt Γ q) (Ω'.alphaAt Γ q) := by
+  have hshr : ∀ {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value} (A : BC.LftSet)
+      (e : PathElem), BC.LftDead Γ α →
+      LftSetKept Γ (Value.alphaAt Γ A (.shrLoan vis ℓ α v) [e])
+        (Value.alphaAt Γ A (.shrLoan vis ℓ none v) [e]) := by
+    intro vis ℓ α v A e hdead
+    cases e with
+    | loan =>
+        cases vis with
+        | true =>
+            simp only [Value.alphaAt, if_true]
+            intro γ hγ
+            rcases Finset.mem_insert.mp hγ with rfl | hγ
+            case inl => exact Or.inr hdead
+            case inr => exact Or.inl (Finset.mem_insert_of_mem hγ)
+        | false =>
+            simp only [Value.alphaAt, Bool.false_eq_true, if_false]
+            exact LftSetKept.refl _ _
+    | var | deref | cycle | bot | field | ifThenElse =>
+        simp only [Value.alphaAt]
+        exact LftSetKept.refl _ _
+  have hend : ∀ (α : Option Lifetime),
+      (endLftOpt Γ.toLftCtx α).toList.toFinset ⊆ α.toList.toFinset := by
+    intro α
+    unfold endLftOpt
+    split
+    case isTrue =>
+      intro x hx
+      simp at hx
+    case isFalse => exact Finset.Subset.refl _
+  cases h with
+  | @shrLoan π vis ℓ α v hr hd hdead hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => hshr A e hdead) hq⟩
+      cases vis with
+      | true => simp [Value.toBC, BC.Value.lifetimes]
+      | false => simp [Value.toBC]
+  | @resLoanKeep π res vis ℓ α₀ α p c β₀ β f ts hr hd hl hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      cases res with
+      | true => simp [Value.toBC, BC.Value.lifetimes]
+      | false =>
+          cases vis with
+          | true => simp [Value.toBC]
+          | false => simp [Value.toBC]
+  | @resBorrowKeep π res_b ℓ α₀ α p ts β₀ β f₀ f hr hd hl hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      cases res_b with
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes]
+          intro x hx
+          simp only [Finset.mem_union] at hx ⊢
+          tauto
+      | false => simp [Value.toBC, BC.Value.lifetimes]
+  | cyclicResBorrowKeep hr hd hl hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | activatedResLoan hr hd hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union (hend _) (Finset.union_subset_union (Finset.Subset.refl _)
+        (Finset.union_subset_union (Finset.Subset.refl _)
+          (Finset.union_subset_union (hend _) (Finset.Subset.refl _))))
+  | activatedResBorrow hr hd hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+      exact Finset.union_subset_union (hend _) (Finset.union_subset_union (Finset.Subset.refl _)
+        (Finset.union_subset_union (hend _) (Finset.Subset.refl _)))
+  | deadMutBorrow hr hd hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | deadShrBorrow hr hd hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | shrBorrowKeep hr hd hdead hl hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | mutBorrowKeep hr hd hdead hl hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | cyclicMutBorrowKeep hr hd hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | fakeMutLoan hr hd hdead hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      simp [Value.toBC, BC.Value.lifetimes]
+  | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hr hd hdead hw =>
+      refine ⟨hw.headReadsBack hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl (by simp only [Value.hiddenAdt]) ?_,
+        fun hq => hw.alphaKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun A e => LftSetKept.of_eq (by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.alphaAt])) hq⟩
+      cases vis with
+      | true => simp [Value.toBC, BC.Value.lifetimes]
+      | false => simp [Value.toBC]
+
 /-- One `ReorgEnd` step that rewrites a single value in place.
 
     **The three local data are supplied as transports, not as absolute facts.**
@@ -250,7 +386,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       Subtype D Δ (.ext (Γ.killSet Alpha)) Α Ω.loanSet old new)
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
-    (hnewHidden : new.hiddenAdt = old.hiddenAdt ∧ new.retained = old.retained) :
+    (hnewHidden : new.hiddenAdt = old.hiddenAdt ∧ new.retained = old.retained)
+    (hnewM : new.hiddenAdtM = old.hiddenAdtM) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt :=
@@ -313,6 +450,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   rw [← hto] at hend
   have hend' := hstep.endTarget hend
   have hvalid' := hstep.allValid hinv.allValid
+  obtain ⟨hback, hkept⟩ := hstep.hiddenInvReads
+  have hcover := hinv.hiddenInv.cyclicCover.of_headReadsBack hback hkept
+  have hfree := hinv.hiddenInv.transportFree.of_headReadsBack hback
   exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hstep.outerFramesFrozen hinv.outerFrozen,
     ⟨Ω'.toBC, rfl, hend'⟩,
@@ -322,14 +462,16 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     hstep.cyclicResPairsUnderVar hinv.cyclicResPairsUnderVar hinv.wellFormed hwf',
     (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
       hinv.borrowDepAcyclic,
-    (by
-      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-      -- a simple single-write ending step:
-      -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-      -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-      -- pairs (`Env.TransportHiddenFree`).
-      exact sorry)⟩,
+    { hiddenSub := hwrite.hiddenOf_toFinset_subset hread hinv.hiddenInv.hiddenSub
+        (by
+          have hof : new.hiddenOf = old.hiddenOf := by
+            simp only [Value.hiddenOf, hnewHidden'.1, hnewHidden'.2]
+          rw [hof]
+          exact hread.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub)
+      hiddenDistinct :=
+        hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM.le
+      cyclicCover := hcover
+      transportFree := hfree }⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
@@ -361,6 +503,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -420,6 +563,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -465,6 +609,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -518,6 +663,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.resBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
@@ -562,6 +708,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       refine hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
@@ -643,6 +790,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.deadMutBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
@@ -697,6 +845,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           BC.SubtypeM.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.deadShrBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
@@ -746,6 +895,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hfrozen.2.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun _ _ h => by simp [Value.childAt] at h)
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
@@ -827,6 +977,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         · exact (frozenOpt_not_dead hα hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -889,6 +1040,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | deref => exact h
@@ -951,6 +1103,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | cycle => exact h
@@ -1001,6 +1154,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head id fun e _ h => by
           cases e with
           | loan => exact h
@@ -1061,6 +1215,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewHidden := ⟨by simp only [Value.hiddenAdt], by simp only [Value.retained]⟩)
+        (hnewM := by simp only [Value.hiddenAdtM])
         (hnewCovered := Value.HardCovered.of_head
           (fun _ => by simp only [Value.HardHeadLive, BC.LftLiveOpt])
           fun _ _ h => by simp [Value.childAt] at h)

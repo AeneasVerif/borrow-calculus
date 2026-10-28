@@ -660,6 +660,59 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | ifThenElse | ghost => grind
 
+/-- A non-empty write path never starts at a cyclic value. -/
+private theorem WriteRead.cycleHead_eq_none {u old : Value} {S : PathElems}
+    (h : WriteRead u S old) (hS : S ≠ []) : u.cycleHead = none := by
+  cases h with
+  | base hP _ => exact (hS hP).elim
+  | ifThenElse hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _ | shrLoan hv _ _
+  | fakeMutLoan hv _ _ | resLoan hv _ _ | activatedResLoan hv _ _ | ghost hv _ _
+  | activatedResBorrow hv _ _ | virtualBottom hv _ _ | fieldTuple hv _ _ _
+  | fieldAdt hv _ _ _ =>
+      subst hv
+      rfl
+
+/-- A write along a write path (which never enters a retained value) of a replacement keeping
+    the retained values of the cyclic families keeps them for the whole root. -/
+theorem Write.cyclicContentsKept_of_writeRead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {root out old new : Value} {P : PathElems}
+    (hwr : WriteRead root P old) (hw : Write root P new out)
+    (hkeep : Value.CyclicContentsKept D Δ Γ old new) :
+    Value.CyclicContentsKept D Δ Γ root out := by
+  constructor
+  case left =>
+    intro R ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' hr
+    rcases hw.read_cases hr with ⟨-, hold⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hP, hS, u, hu, hwu⟩
+    case inl =>
+      exact ⟨R, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hold, id⟩
+    case inr.inl =>
+      obtain ⟨R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀, hR₀, htr⟩ := hkeep.1 hnew
+      exact ⟨P ++ R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀, hwr.toRead.append hR₀, htr⟩
+    case inr.inr =>
+      have hhead := hwu.cycleHead_eq hS
+      subst hP
+      obtain ⟨u₁, hu₁, hrest⟩ := hwr.split
+      have hu₁u := hu₁.toRead.det hu
+      subst hu₁u
+      rw [hrest.cycleHead_eq_none hS] at hhead
+      simp [Value.cycleHead] at hhead
+  case right =>
+    intro R vis ℓ Α_c β₀ β τ_f τs c' hr
+    rcases hw.read_cases hr with ⟨-, hold⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hP, hS, u, hu, hwu⟩
+    case inl =>
+      exact ⟨R, vis, β, τ_f, τs, c', hold, id⟩
+    case inr.inl =>
+      obtain ⟨R₀, vis₀, β', σ_f, σs, c₀, hR₀, htr⟩ := hkeep.2 hnew
+      exact ⟨P ++ R₀, vis₀, β', σ_f, σs, c₀, hwr.toRead.append hR₀, htr⟩
+    case inr.inr =>
+      have hhead := hwu.cycleHead_eq hS
+      subst hP
+      obtain ⟨u₁, hu₁, hrest⟩ := hwr.split
+      have hu₁u := hu₁.toRead.det hu
+      subst hu₁u
+      rw [hrest.cycleHead_eq_none hS] at hhead
+      simp [Value.cycleHead] at hhead
+
 /-- A physical write below a named root assembles a complete binding retarget,
     retaining the chosen replacement's strict local WF and actual linkage. -/
 theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -674,7 +727,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hkeepNew : Value.CyclicContentsKept D Δ Γ old new) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -694,16 +748,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmbNew
       have hsbOut : out.SharedBorrowLinked D Δ Γ Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsbNew
-      have hkeep : Value.CyclicContentsKept D Δ Γ root out := by
-        -- TODO(exadt-w3): the physical retarget keeps the retained values of the cyclic
-        -- families of the root (`Value.CyclicContentsKept root out`, P-SHV). Needs (i) the
-        -- written path not to enter a retained value (as for
-        -- `Write.freshSharedLoan_cyclicContentsKept` in SharedReloc: no cyclic head strictly
-        -- above the path), and (ii) the subtype
-        -- `old ≤ new` to keep the retained values of `old` (`Value.CyclicContentsKept old new`),
-        -- which callers (`EnvWrite.retarget_preserves` / `physicalRefine`: view updates at
-        -- folded ADTs) do not record.
-        exact sorry
+      have hkeep : Value.CyclicContentsKept D Δ Γ root out :=
+        Write.cyclicContentsKept_of_writeRead hr hw hkeepNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut hkeep
 
@@ -722,7 +768,8 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hkeepNew : Value.CyclicContentsKept D Δ Γ old new) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -730,6 +777,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
   have hbindings := hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+    hkeepNew
   have hlt : π.pos < Ω.curFrame.bindings.length := by
     rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
     exact hfind.1

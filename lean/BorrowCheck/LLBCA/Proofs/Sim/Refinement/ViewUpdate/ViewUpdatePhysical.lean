@@ -41,6 +41,55 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
   | cons τ τs ih =>
       exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
 
+/-- Replacing the fields of an ADT value field by field, each replacement keeping the retained
+    values of the cyclic families, keeps them for the whole value. -/
+theorem Value.CyclicContentsKept.adtFields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T T' : String} {c c' : Nat} {cons cons' : Bool}
+    {αs αs' : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
+    {vs outs : List Value} {ηs ηs' : List Lifetime}
+    (hlen : outs.length = vs.length)
+    (hkeep : ∀ i (hi : i < outs.length) (hi' : i < vs.length),
+      Value.CyclicContentsKept D Δ Γ vs[i] outs[i]) :
+    Value.CyclicContentsKept D Δ Γ (.adt T c cons αs τs vs ηs)
+      (.adt T' c' cons' αs' τs' outs ηs') := by
+  constructor
+  case left =>
+    intro R ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c₁ hr
+    cases R with
+    | nil =>
+        have heq := hr.det (.base rfl rfl)
+        cases heq
+    | cons e R' =>
+        obtain ⟨ch, hce, hrc⟩ := Read.cons_iff.mp hr
+        cases e with
+        | field i =>
+            simp only [Value.childAt] at hce
+            obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hce
+            subst hget
+            have hi' : i < vs.length := hlen ▸ hi
+            obtain ⟨R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀, hR₀, htr⟩ := (hkeep i hi hi').1 hrc
+            exact ⟨.field i :: R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀,
+              .fieldAdt rfl (List.getElem?_eq_getElem hi') rfl hR₀, htr⟩
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hce
+  case right =>
+    intro R vis ℓ Α_c β₀ β τ_f τs₁ c₁ hr
+    cases R with
+    | nil =>
+        have heq := hr.det (.base rfl rfl)
+        cases heq
+    | cons e R' =>
+        obtain ⟨ch, hce, hrc⟩ := Read.cons_iff.mp hr
+        cases e with
+        | field i =>
+            simp only [Value.childAt] at hce
+            obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hce
+            subst hget
+            have hi' : i < vs.length := hlen ▸ hi
+            obtain ⟨R₀, vis₀, β', σ_f, σs, c₀, hR₀, htr⟩ := (hkeep i hi hi').2 hrc
+            exact ⟨.field i :: R₀, vis₀, β', σ_f, σs, c₀,
+              .fieldAdt rfl (List.getElem?_eq_getElem hi') rfl hR₀, htr⟩
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hce
+
 /-- A physically reached folded ADT can be unfolded to its declared constructor
     at exactly the index supplied by its local well-formedness proof.
 
@@ -57,8 +106,15 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs))
     (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs)) :
-    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs ηs)
-      (.cons T c τs (T_d.fieldTypes c αs τs (ηs.map some))) := by
+    ∃ target : Value,
+      Subtype D Δ (.ext Γ) Α Ω.loanSet (.adt T c false αs τs vs ηs) target ∧
+      target.toBC = .cons T c τs (T_d.fieldTypes c αs τs (ηs.map some)) ∧
+      Value.AllValidLifetimes Γ target ∧
+      Value.WellFormed D Δ Γ Α target ∧
+      target.MutLoanLinked D Δ Γ ∧
+      target.MutBorrowLinked D Δ Γ Ω ∧
+      target.SharedBorrowLinked D Δ Γ Ω ∧
+      Value.CyclicContentsKept D Δ Γ (.adt T c false αs τs vs ηs) target := by
   have hal := hΩ.allLive_of_envRead hr
   obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, -, hfields⟩, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
@@ -77,7 +133,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
-      outs[i].SharedBorrowLinked D Δ Γ Ω
+      outs[i].SharedBorrowLinked D Δ Γ Ω ∧
+      Value.CyclicContentsKept D Δ Γ vs[i] outs[i]
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -106,7 +163,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact hal.2.2.2 η hη)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget, -⟩ :=
+            hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=
           BC.Subtype.retargetValue
             (by
               -- TODO(exadt-w3): the field typing `(htyped trivial).2.2 i …` is `has_type`
@@ -138,8 +195,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
-              target.SharedBorrowLinked D Δ Γ Ω from
-              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
+              target.SharedBorrowLinked D Δ Γ Ω ∧
+              Value.CyclicContentsKept D Δ Γ vs[i] target from
+              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget,
+                hkeepTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hto_out : (Value.adt T c true none τs outs ηs).toBC =
@@ -181,7 +240,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp), hto_out,
     ⟨Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1), hal.2.2.2⟩,
-    hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
+    hwf_out, hwf_out.mutLoanLinked, ?_, ?_, ?_⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
@@ -198,8 +257,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst_vars
         obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
         rw [← hget] at hread
-        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2 hread
+        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
+  · exact Value.CyclicContentsKept.adtFields (by omega)
+      (fun i hi hi' => (hgood i hi' hi' (by omega) hi).2.2.2.2.2.2)
 
 end BorrowCheck.LLBCA
 
