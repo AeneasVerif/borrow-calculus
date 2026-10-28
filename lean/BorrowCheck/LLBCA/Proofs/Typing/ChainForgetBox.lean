@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.HasType
 public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.BC.Proofs.ExtEquivCtx
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.DeadLifetimes
 
 @[expose] public section
 
@@ -743,6 +744,17 @@ theorem chainForget.box_inv {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.
       omega
     · rw [extCtx_withExists]
       exact hx
+
+/-- `chainForget.box_inv` at a dead `μ^?` (e.g. the lifetime of a cyclic mutable borrow): the
+    stop branch `μ^? = ∅` is the same judgement. -/
+theorem chainForget.box_inv_dead {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {inside : Bool} {σ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.box σ))
+    (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ)) (hμ : BC.LftDead Γ₀ μ) :
+    chainForget D Δ (.ext Γ₀) μ Α Y true σ := by
+  rcases h.box_inv hlive with h | h
+  case inl => exact h
+  case inr => exact h.none_mu_dead hμ
 
 end ChainLevel
 
