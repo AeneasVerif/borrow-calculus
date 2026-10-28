@@ -163,10 +163,26 @@ theorem scope_rehide {Y : Finset Lifetime} {Ω Ω' : Env} (h : Env.Rehide Y Ω �
       · simp only [List.filterMap_cons, elementScope, ih]
       · simp only [List.filterMap_cons, elementScope, ih]
 
+theorem scope_stripRetained (Ω : Env) (X : Finset Lifetime) :
+    envScope (Ω.stripRetained X) = envScope Ω := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame => simpa [envScope, Env.stripRetained, elementScope] using
+              congrArg (none :: ·) ih
+          | binding b v =>
+              change envScope ⟨.binding b (v.stripRetained X) ::
+                ((⟨es⟩ : Env).stripRetained X).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope b).toList ++ ·) ih
+
 theorem scope_instExists {Γ Γ' : LftCtx} {π : Path} (h : InstExists Γ Ω π Γ' Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
-  | reveal _ _ _ _ hw => exact scope_write hw
+  | reveal _ _ _ _ hw hΩ => rw [hΩ, scope_stripRetained]; exact scope_write hw
   | view _ _ _ hΩ => rw [hΩ]
 
 theorem scope_enlargeCyclicSets (h : EnlargeCyclicSets Γ Ω Ω') :
@@ -229,7 +245,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | renameHidden _ _ _ _ hΩ =>
       rw [← hΩ]
       exact scope_substLifetimesNL _ _
-  | unwrapGhost _ _ _ hw => exact scope_write hw
+  | unwrapGhost _ _ _ hw _ => exact scope_write hw
   | subtypeExists _ _ _ _ _ _ hre _ hsub _ _ _ _ _ =>
       exact (scope_subtype hsub).trans (scope_rehide hre)
   | endLifetimes hc hh he hg hr hn hcy hend =>

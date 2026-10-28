@@ -1199,7 +1199,8 @@ theorem freshLifetime_prepare {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {σ : Sym
     refine ⟨Γ.substInj (lftSwap α α') hinj, Ω.substLifetimes (lftSwap α α'), hΓ₁,
       Reorg.single (DirectReorg.substLifetimes hinj hfixes
         (LftCtx.isSubst_substInj _ hinj Γ) rfl),
-      Env.SimInvariant.substLifetimes (lftSwap α α') (LftSubstCompat.of_injective hinj) hfixes
+      Env.SimInvariant.substLifetimes (lftSwap α α') hinj (LftSubstCompat.of_injective hinj)
+        hfixes
         (LftCtx.isSubst_substInj _ hinj Γ) hinv,
       hΩ₁, ?_, ?_, ?_⟩
     · intro h
@@ -1235,7 +1236,7 @@ theorem Env.SimInvariant.renameHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
       · rintro rfl
         exact hη' (Finset.mem_union_left _
           (BC.LftCtx.live_sub_lifetimes Γ.toLftCtx α (Γ.frozenLive hα)))
-    exact Env.SimInvariant.substLifetimes (lftSwap η η')
+    exact Env.SimInvariant.substLifetimes (lftSwap η η') (lftSwap_injective η η')
       (LftSubstCompat.of_injective (lftSwap_injective η η')) hfixes hΓ' hinv
   case neg =>
     -- TODO(exadt-w3): `η` occurs in a layout annotation of `Ω` (`σ_nl(Ω) ≠ σ(Ω)`): the
@@ -1251,17 +1252,24 @@ theorem Env.SimInvariant.renameHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
 theorem Env.SimInvariant.unwrapGhost {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     {v : Value} {ηs : List Lifetime}
     (hr : EnvRead Ω π (.ghost v ηs)) (hdisj : ηs.toFinset ∩ v.toBC.lifetimes = ∅)
-    (hw : EnvWrite Ω π v Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hw : EnvWrite Ω π v Ω') (hgu : ghostUnused D Δ Ω π Ω')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   -- TODO(exadt-w3): each conjunct of the simulation invariant of `Ω[π ← v]` from that of `Ω`
   -- (`Ω(π) = GH(v, η⃗)`): GH is transparent for `toBC`, well-formedness, validity, loans and
   -- cycles, so `Ω'` has the image, loans, borrows and cyclic sets of `Ω`; the holder's paths
   -- `π ++ (loan :: Q)` move to `π ++ Q` (borrow-dependency acyclicity, closed cycles, outer
-  -- frames, anonymous droppability). The retained list `η⃗` disappears: the budgets
-  -- `count(η, hidden(·))` of the ancestors of `π` drop by one per occurrence of `η⃗`; this is
-  -- harmless exactly when no chain above `π` binds a lifetime of `η⃗` at the image of `v`, which
-  -- `{η⃗} ∩ lifetimes_nl(toBC(v)) = ∅` guarantees (affine split of the chain budgets), and
+  -- frames, anonymous droppability). The retained list `η⃗` disappears, so the budgets
+  -- `hidden(·)` of the contents enclosing `π` lose `η⃗`. The positional typings stored at the
+  -- typed hidden positions enclosing `π` are kept by `ghost_unused` (`hgu`), and
   -- `hidden_wf` / `hidden constraints valid` only constrain hidden ADT lists, which GH has not.
+  -- S2 (main-agent decision): `ghost_unused` protects only `has_type`; the Lean-only stored
+  -- facts whose budget is `hidden(c)` of an enclosing content may still use `η⃗` and are NOT
+  -- covered: `Forgettable₀` of the VML content, of the RL content (`res = false`) and of the CRL
+  -- content, the chain premises with budget `hidden(c)`, and the env clauses
+  -- `cmbToCml` / `crlToCrb` / … . Needs either `ghost_unused` extended to those facts or a proof
+  -- that they never bind a list of a ghost holder (no Lean simulation code constructs
+  -- Reorg-UnwrapGhost).
   sorry
 
 /-- **Renaming the BC-fresh lifetime away outside the layout annotations** (the reorganization
@@ -1502,16 +1510,12 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
   | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
       obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective true hinv
-        (EnvAccess.of_toBC hinv (fun _ hk => by cases hk) hflag)
-        (EnvAccess.of_toBC hinv (fun _ hk => by cases hk) hplace) hcompat
-        (hlive.mono (fun _ hα => LftCtx.live_of_toBC_live hα)) hwf hwrite
+        hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
       obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective false hinv
-        (EnvAccess.of_toBC hinv (fun _ hk => by cases hk) hflag)
-        (EnvAccess.of_toBC hinv (fun _ hk => by cases hk) hplace) hcompat
-        (hlive.mono (fun _ hα => LftCtx.live_of_toBC_live hα)) hwf hwrite
+        hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | subtype hΓ hsub hall =>
       subst hΓ
@@ -1569,7 +1573,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       refine ⟨Γ.substInj ρ hinjLft, Ω.substLifetimes ρ, LftCtx.toBC_substInj ρ hinjLft Γ,
         Reorg.single (DirectReorg.substLifetimes hinjLft hfixes
           (LftCtx.isSubst_substInj ρ hinjLft Γ) rfl),
-        Env.SimInvariant.substLifetimes ρ (LftSubstCompat.of_injective hinjLft) hfixes
+        Env.SimInvariant.substLifetimes ρ hinjLft (LftSubstCompat.of_injective hinjLft) hfixes
           (LftCtx.isSubst_substInj ρ hinjLft Γ) hinv, σ, hinjective, ?_⟩
       unfold Env.toBCWithSymbols
       rw [Env.toBC_substLifetimes, env_symbols_lifetimes_commute]

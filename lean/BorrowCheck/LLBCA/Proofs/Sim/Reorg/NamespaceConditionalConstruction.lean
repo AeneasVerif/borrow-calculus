@@ -829,9 +829,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hn : PathElem.bot ∉ cut.projs)
     (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D v.toBC τ)
-    (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
+    (hliveBC : τ.AllValidLifetimes Γ.toBC) (hτ : τ.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
+  have hlive : τ.AllValidLifetimes Γ := hliveBC.mono (fun _ hα => LftCtx.live_of_toBC_live hα)
   have hr : EnvRead Ω cut v := by
     cases hp with
     | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
@@ -855,13 +856,36 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro ℓ n hd
     exact Env.BorrowBound.acyclic_of_origin (Env.BorrowBound.write hbound hw hr hzero hnew)
       hinv.borrowDepAcyclic hd
-  · -- TODO(exadt-w3): hiddenWf preservation by Reorg-AddIfThenElse: the value `v` at the
-    -- cut is wrapped in a conditional (same ADT values and hidden lists, paths one
-    -- `ifThenElse` deeper) whose BC alternative mentions no ADT value.
-    exact sorry
-  · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Reorg-AddIfThenElse: the
-    -- justifying reads through the cut gain an `ifThenElse` step.
-    exact sorry
+  · have hwf₀ : HiddenWf D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    have hwf₁ : HiddenWf D Γ Ω' :=
+      HiddenWf.wrapAt (e := .ifThenElse) (X := τ.lifetimes) hr hw
+        (fun _ _ hr hadt => Read.adt_of_oneChild (by simp) (fun e' c hc => by
+          cases e' with
+          | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
+          | deref => simp [Value.childAt] at hc
+          | loan => simp [Value.childAt] at hc
+          | bot => simp [Value.childAt] at hc
+          | var => simp [Value.childAt] at hc
+          | cycle => simp [Value.childAt] at hc
+          | field i => simp [Value.childAt] at hc) hr hadt)
+        (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
+        (by
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes]
+              rw [Finset.union_comm]
+          | true => simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.Subset.refl])
+        (fun _ _ _ a ha => LftCtx.not_hidden_of_toBC_live (hliveBC.live_of_mem τ ha)) hwf₀
+    simpa only [Env.consAnonList_nil] using hwf₁
+  · have hcv₀ : HiddenConstraintsValid Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+    have hcv₁ : HiddenConstraintsValid Γ Ω' := by
+      cases hr with
+      | base hl hi =>
+          exact HiddenConstraintsValid.writeMut hl (hm _ hl)
+            (fun S vis ℓ ρ v_l hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩) hw hcv₀
+    simpa only [Env.consAnonList_nil] using hcv₁
   · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Reorg-AddIfThenElse: the value `v`
     -- at the cut is wrapped in a conditional; the pairs and the anchor walks through the cut
     -- gain an `ifThenElse` step (OuterLoans-IfThenElse, the walk sets are unchanged) and the
@@ -873,14 +897,20 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (η : Equiv.Perm SymbolId) (b : Bool)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hflag : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .immut (.symbolic s (.val (.bool b))) π)
-    (hplace : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p' .mut τ π')
-    (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
+    (hflagBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols η) p .immut
+      (.symbolic s (.val (.bool b))) π)
+    (hplaceBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols η) p' .mut τ π')
+    (hcompat : BC.Compat D τ τ') (hliveBC : τ'.AllValidLifetimes Γ.toBC)
     (hwf : τ'.WellFormed D Δ.toBC)
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols η) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBCWithSymbols η = Ω_r' := by
+  have hflag : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .immut (.symbolic s (.val (.bool b))) π :=
+    hinv.envAccess_of_toBC_of_cap (fun _ hk => by cases hk) hflagBC
+  have hplace : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p' .mut τ π' :=
+    hinv.envAccess_of_toBC_of_cap (fun _ hk => by cases hk) hplaceBC
+  have hlive : τ'.AllValidLifetimes Γ := hliveBC.mono (fun _ hα => LftCtx.live_of_toBC_live hα)
   have hg := hflag.substSymbols η.symm
   have ha := hplace.substSymbols η.symm
   have hw := hwrite.substSymbols η.symm
@@ -897,12 +927,14 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       (access_toBCWithSymbols_valid η hinv.core.wellFormedAndLive hplace).toLCv
       (BC.Value.ClosedIn.toLCv hwf.closed) η.symm
   have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
+  have hliveBC₀ := (allValidLifetimes_substSymbols η.symm Γ.toBC τ').mpr hliveBC
   have hwf₀ := hwf.substSymbols η.symm
   obtain ⟨Ω', hwrite₀⟩ :=
     writeExists_of_place hp
       (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm) (τ'.substSymbols η.symm))
   have hi := conditional_write_preserves hinv hp hu hm
-    (Value.RealizesPath.env_bot_not_mem hreal hp.read_at_output) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
+    (Value.RealizesPath.env_bot_not_mem hreal hp.read_at_output) hrflag hcompat₀ hliveBC₀ hwf₀
+    hwrite₀
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
@@ -921,9 +953,10 @@ theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (hinjective : Function.Injective σ) (b : Bool)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hflag : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p .immut (.symbolic s (.val (.bool b))) π)
-    (hplace : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p' .mut τ π')
-    (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ)
+    (hflag : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols σ) p .immut
+      (.symbolic s (.val (.bool b))) π)
+    (hplace : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols σ) p' .mut τ π')
+    (hcompat : BC.Compat D τ τ') (hlive : τ'.AllValidLifetimes Γ.toBC)
     (hwf : τ'.WellFormed D Δ.toBC)
     (hwrite : BC.EnvWrite (Ω.toBCWithSymbols σ) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :

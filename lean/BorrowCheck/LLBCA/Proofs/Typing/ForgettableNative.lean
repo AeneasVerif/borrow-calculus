@@ -11,69 +11,19 @@ false as soon as the value hides a lifetime). -/
 
 namespace BorrowCheck.LLBCA
 
-/-- `BC.ExtForgettable.inside_true` at an arbitrary `inside`. -/
-private theorem xf_inside_true {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : BC.ExtForgettable D Δ Γ μ Α inside τ) :
-    BC.ExtForgettable D Δ Γ μ Α true τ := by
-  cases inside with
-  | false => exact h.inside_true
-  | true => exact h
-
 /-- **Forgettability outside a borrow implies forgettability inside one** (LLBCα): the
     counterpart of `BC.ExtForgettable.inside_true`. -/
 theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ μ Α Y inside v) :
     Forgettable D Δ Γ μ Α Y true v := by
   apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y _ v _ => Forgettable D Δ Γ μ Α Y true v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
+    (motive := fun Γ μ Α Y _ v _ => Forgettable D Δ Γ μ Α Y true v)
   case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
     intros
     rename_i hv _ hbc ih
-    exact .ifThenElse hv ih (xf_inside_true hbc)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
+    exact .ifThenElse hv ih hbc.inside_true
   case lit =>
     intros
     rename_i hv
@@ -88,8 +38,8 @@ theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     exact .tuple hv hlenY hsumY hfund ih
   case mutBorrow =>
     intros
-    rename_i hv hch hc _
-    exact .mutBorrow hv hch hc
+    rename_i hv hY hcs hch hc _
+    exact .mutBorrow hv hY hcs hch hc
   case deadMutBorrow =>
     intros
     rename_i hv hnf
@@ -97,19 +47,19 @@ theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   case mutLoan =>
     intros
     rename_i hv hbc
-    exact .mutLoan hv (xf_inside_true hbc)
+    exact .mutLoan hv hbc.inside_true
   case cyclicMutLoan =>
     intros
     rename_i hv hbc
-    exact .cyclicMutLoan hv (xf_inside_true hbc)
+    exact .cyclicMutLoan hv hbc.inside_true
   case cyclicMutBorrow =>
     intros
-    rename_i hv hch hin _
-    exact .cyclicMutBorrow hv hch hin
+    rename_i hv hY hcs hch hin _
+    exact .cyclicMutBorrow hv hY hcs hch hin
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih
-    exact .virtualMutLoan hv (xf_inside_true hbc) ih
+    exact .virtualMutLoan hv hbc.inside_true ih
   case fakeMutLoan =>
     intros
     rename_i hv _ _ ih
@@ -128,16 +78,16 @@ theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     exact .deadShrBorrow hv
   case resLoan =>
     intros
-    rename_i hv hch hc hbc _
-    exact .resLoan hv hch hc (xf_inside_true hbc)
+    rename_i hv hY hcs hch hc hbc _
+    exact .resLoan hv hY hcs hch hc hbc.inside_true
   case resBorrow =>
     intros
-    rename_i hv hbc
-    exact .resBorrow hv (xf_inside_true hbc)
+    rename_i hv hbcT hbcF
+    exact .resBorrow hv (fun h => (hbcT h).inside_true) (fun h => (hbcF h).inside_true)
   case activatedResLoan =>
     intros
     rename_i hv hnf hbc _ ih
-    exact .activatedResLoan hv hnf (xf_inside_true hbc) ih
+    exact .activatedResLoan hv hnf hbc.inside_true ih
   case ghost =>
     intros
     rename_i hv _ ih
@@ -145,15 +95,15 @@ theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
   case activatedResBorrow =>
     intros
     rename_i hv hbc _ ih
-    exact .activatedResBorrow hv (xf_inside_true hbc) ih
+    exact .activatedResBorrow hv hbc.inside_true ih
   case cyclicResLoan =>
     intros
     rename_i hv hbc
-    exact .cyclicResLoan hv (xf_inside_true hbc)
+    exact .cyclicResLoan hv hbc.inside_true
   case cyclicResBorrow =>
     intros
     rename_i hv hbc
-    exact .cyclicResBorrow hv (xf_inside_true hbc)
+    exact .cyclicResBorrow hv hbc.inside_true
   case box =>
     intros
     rename_i hv hin _
@@ -164,36 +114,43 @@ theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     exact .adt hv hd hshape hlenτ hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, (xf_inside_true hforget)⟩)
+        exact ⟨αs, hsome, hlenα, hforget.inside_true⟩)
       hΓ' hlenY hconsY hnconsY ih
   case bot =>
     intros
     rename_i hv
     exact .bot hv
 
-/-- Forgettability at `inside = true` and the empty index from forgettability at any
-    `inside` and index (`reports/exadt-dropwrite.md` §2, N2). -/
-theorem Forgettable.inside_true_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v) :
-    Forgettable D Δ Γ μ ∅ Y true v :=
-  h.inside_true.change_alpha_inside
-
-private theorem forgettable_set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+private theorem forgettable_set {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Nat → BC.ExtLftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {vs : List Value}
-    {Ys : List LftMultiset} {i : Nat} {x : Value} {y : LftMultiset}
+    {Ys : List (Multiset Lifetime)} {i : Nat} {x : Value}
     (h : ∀ j (hj : j < vs.length) (hj' : j < Ys.length),
-      Forgettable D Δ Γ μ Α Ys[j] inside vs[j])
-    (hx : Forgettable D Δ Γ μ Α y inside x) :
-    ∀ j (hj : j < (vs.set i x).length) (hj' : j < (Ys.set i y).length),
-      Forgettable D Δ Γ μ Α (Ys.set i y)[j] inside (vs.set i x)[j] := by
+      Forgettable D Δ (G j) μ Α Ys[j] inside vs[j])
+    (hx : ∀ (hi : i < Ys.length), Forgettable D Δ (G i) μ Α Ys[i] inside x) :
+    ∀ j (hj : j < (vs.set i x).length) (hj' : j < Ys.length),
+      Forgettable D Δ (G j) μ Α Ys[j] inside (vs.set i x)[j] := by
   intro j hj hj'
-  rw [List.getElem_set, List.getElem_set]
+  rw [List.getElem_set]
   by_cases hij : i = j
-  · rw [if_pos hij, if_pos hij]
-    exact hx
-  · rw [if_neg hij, if_neg hij]
-    exact h j (by simpa only [List.length_set] using hj) (by simpa only [List.length_set] using hj')
+  · rw [if_pos hij]
+    subst hij
+    exact hx hj'
+  · rw [if_neg hij]
+    exact h j (by simpa only [List.length_set] using hj) hj'
+
+private theorem funded_set_eq {vs : List Value} {Ys : List (Multiset Lifetime)} {i : Nat}
+    {x : Value} (h : ∀ j (hj : j < vs.length) (hj' : j < Ys.length), vs[j].hiddenOf ≤ Ys[j])
+    (hi : i < vs.length) (hx : x.hiddenOf = vs[i].hiddenOf) :
+    ∀ j (hj : j < (vs.set i x).length) (hj' : j < Ys.length), (vs.set i x)[j].hiddenOf ≤ Ys[j] := by
+  intro j hj hj'
+  rw [List.getElem_set]
+  by_cases hij : i = j
+  · rw [if_pos hij]
+    subst hij
+    rw [hx]
+    exact h i hi hj'
+  · rw [if_neg hij]
+    exact h j (by simpa only [List.length_set] using hj) hj'
 
 /-- **Forgettability along a write** (`reports/exadt-dropwrite.md` §2, N1): replacing a
     subvalue `old` by `new` with the same BC image and the same hidden lifetimes keeps the
@@ -204,9 +161,9 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
     {P : PathElems} (hwrite : Write source P new target) (hread : Read source P old)
     (himg : new.toBC = old.toBC) (hadt : new.hiddenAdt = old.hiddenAdt)
     (hret : new.retained = old.retained)
-    (hsub : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    (hsub : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new) :
-    ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ Γ μ Α Y inside source → Forgettable D Δ Γ μ Α Y inside target := by
   induction hwrite generalizing old with
   | base hP hout =>
@@ -245,11 +202,10 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       subst_vars
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
-      have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
       cases hf with
-      | mutBorrow hv' hch hc =>
+      | mutBorrow hv' hY₁ hcs hch hc =>
           cases hv'
-          refine .mutBorrow rfl ?_ (ih hr himg hadt hret hsub hc)
+          refine .mutBorrow rfl hY₁ hcs ?_ (ih hr himg hadt hret hsub hc)
           rw [hbc]
           exact hch
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
@@ -261,12 +217,10 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       intro Γ μ Α Y inside hf
       subst_vars
       have hr := hread.after_child rfl
-      have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
       cases hf with
-      | cyclicMutBorrow hv' hch hin =>
+      | cyclicMutBorrow hv' hY₁ hcs hch hin =>
           cases hv'
-          exact .cyclicMutBorrow rfl (hch.mono_budget (LftMultiset.count_le_of_le hhid))
-            ((ih hr himg hadt hret hsub hin).mono_budget (LftMultiset.count_le_of_le hhid))
+          exact .cyclicMutBorrow rfl hY₁ hcs hch (ih hr himg hadt hret hsub hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -323,12 +277,10 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       intro Γ μ Α Y inside hf
       subst_vars
       have hr := hread.after_child rfl
-      have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
       cases hf with
       | activatedResBorrow hv' hbc hin =>
           cases hv'
-          exact .activatedResBorrow rfl hbc
-            ((ih hr himg hadt hret hsub hin).mono_budget (LftMultiset.count_le_of_le hhid))
+          exact .activatedResBorrow rfl hbc (ih hr himg hadt hret hsub hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv'
@@ -340,11 +292,10 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       subst_vars
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
-      have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
       cases hf with
-      | resLoan hv' hch hc hfut =>
+      | resLoan hv' hY₁ hcs hch hc hfut =>
           cases hv'
-          refine .resLoan rfl ?_ (ih hr himg hadt hret hsub hc) hfut
+          refine .resLoan rfl hY₁ hcs ?_ (ih hr himg hadt hret hsub hc) hfut
           rw [hbc]
           exact hch
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
@@ -371,12 +322,10 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       intro Γ μ Α Y inside hf
       subst_vars
       have hr := hread.after_child rfl
-      have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
       cases hf with
       | activatedResLoan hv' hnf hbc hin =>
           cases hv'
-          exact .activatedResLoan rfl hnf hbc
-            ((ih hr himg hadt hret hsub hin).mono_budget (LftMultiset.count_le_of_le hhid))
+          exact .activatedResLoan rfl hnf hbc (ih hr himg hadt hret hsub hin)
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -405,15 +354,13 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       | tuple hv' hlenY hsumY hfund hfields =>
           cases hv'
           rename_i Ys
-          have hiY : _ < Ys.length := hlenY ▸ hi
-          have hx := hfund _ hi hiY
-          rw [hvi, ← hinner.hiddenOf_congr hr hadt hret] at hx
-          refine .tuple rfl (Ys := Ys.set _ (Ys[_]'hiY)) (by rw [List.length_set, List.length_set]; exact hlenY)
-            (by rw [List.set_getElem_self]; exact hsumY) (Value.funded_set hfund hx)
-            (forgettable_set hfields ?_)
-          have hfi := hfields _ hi hiY
-          rw [hvi] at hfi
-          exact ih hr himg hadt hret hsub hfi
+          have hfi : ∀ (hiY : _ < Ys.length), _ := fun hiY => hfields _ hi hiY
+          refine .tuple rfl (by rw [List.length_set]; exact hlenY) hsumY
+            (funded_set_eq hfund hi (by rw [hinner.hiddenOf_congr hr hadt hret, hvi]))
+            (forgettable_set hfields (fun hiY => ?_))
+          have hfi' := hfi hiY
+          rw [hvi] at hfi'
+          exact ih hr himg hadt hret hsub hfi'
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -429,34 +376,21 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
       | adt hv' hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hfields =>
           cases hv'
           rename_i _ _ υ' _ _ cons _ _ _ _ f _ _ _ Ys
-          have hiY : _ < Ys.length := hlenY ▸ hi
-          have hhid := hinner.hiddenOf_mono hr hadt.symm.subset hret.symm.le
-          have hfi := hfields _ hi hiY
-          rw [hvi] at hfi
-          have hnew := ih hr himg hadt hret hsub hfi
-          cases cons with
-          | true =>
-              refine .adt rfl hd hshape hlenτ hm (by rw [List.length_set]; exact hlenvs) hclause
-                hΓ' (Ys := Ys.set _ (Ys[_]'hiY)) (by rw [List.length_set, List.length_set]; exact hlenY)
-                (fun hc => ⟨by rw [List.set_getElem_self]; exact (hconsY hc).1,
-                  Value.funded_set (hconsY hc).2 (by
-                    have hx := (hconsY hc).2 _ hi hiY
-                    rw [hvi, ← hinner.hiddenOf_congr hr hadt hret] at hx
-                    exact hx)⟩)
-                (fun hc => by cases hc) (forgettable_set hfields hnew)
-          | false =>
-              refine .adt rfl hd hshape hlenτ hm (by rw [List.length_set]; exact hlenvs) hclause
-                hΓ' (Ys := Ys.set f (υ'.hiddenOf : LftMultiset))
-                (by rw [List.length_set, List.length_set]; exact hlenY)
-                (fun hc => by cases hc) (fun _ k hk hk' => ?_)
-                (forgettable_set hfields (hnew.mono_budget ?_))
-              · by_cases hik : f = k
-                · simp only [List.getElem_set, if_pos hik]
-                · simp only [List.getElem_set, if_neg hik]
-                  exact hnconsY rfl k (by simpa only [List.length_set] using hk)
-                    (by simpa only [List.length_set] using hk')
-              · rw [hnconsY rfl _ hi hiY, hvi]
-                exact LftMultiset.count_le_of_le hhid
+          have hhid := (hinner.hiddenOf_congr hr hadt hret).trans
+            (congrArg Value.hiddenOf hvi).symm
+          refine .adt rfl hd hshape hlenτ hm (by rw [List.length_set]; exact hlenvs) hclause
+            hΓ' (by rw [List.length_set]; exact hlenY)
+            (fun hc => ⟨(hconsY hc).1, funded_set_eq (hconsY hc).2 hi hhid⟩)
+            (fun hc k hk hk' => ?_) (forgettable_set hfields (fun hiY => ?_))
+          · rw [hnconsY hc k (by simpa only [List.length_set] using hk) hk', List.getElem_set]
+            by_cases hik : f = k
+            · rw [if_pos hik]
+              subst hik
+              exact hhid.symm
+            · rw [if_neg hik]
+          · have hfi := hfields _ hi hiY
+            rw [hvi] at hfi
+            exact ih hr himg hadt hret hsub hfi
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -482,22 +416,27 @@ theorem Forgettable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old ne
     forbids nothing). This is what ending a mutable borrow at a dead lifetime, or ending a cyclic
     mutable borrow, writes. -/
 theorem Forgettable.deadMutBorrow_of_ext {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime} :
     Forgettable D Δ (.ext Γ) μ Α Y inside (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηs) :=
   .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
 
-/-- The BC forgettability premise of a reserved borrow. -/
+/-- The premises of a reserved borrow's forgettability (Forgettable-ReservedBorrow):
+    `chain_forget` of its image, `resBorrow α latest β τ_f` when `res = true` and
+    `&β mut τ_f latest` when `res = false`. -/
 theorem Forgettable.resBorrow_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
+    (res = true →
+      chainForget D Δ Γ μ Α Y inside (.resBorrow (some α) (latestFuture τ_p τs) β τ_f)) ∧
+    (res = false →
+      chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs))) := by
   cases h with
-  | resBorrow hv hbc =>
+  | resBorrow hv hbcT hbcF =>
       cases hv
-      exact hbc
+      exact ⟨hbcT, hbcF⟩
   | lit hv | var hv | deadMutBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
   | shrBorrow hv | deadShrBorrow hv | activatedResBorrow hv
@@ -507,10 +446,10 @@ theorem Forgettable.resBorrow_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
 
 /-- The BC forgettability premise of a cyclic reserved borrow. -/
 theorem Forgettable.cyclicResBorrow_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
+    chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
   cases h with
   | cyclicResBorrow hv hbc =>
       cases hv
@@ -522,50 +461,116 @@ theorem Forgettable.cyclicResBorrow_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | box hv | bot hv | fnPtr hv | tuple hv | mutBorrow hv | adt hv
   | ifThenElse hv | ghost hv => cases hv
 
-/-- A reserved borrow made cyclic (ReorgEnd-ReservedBorrow-Cyclic) keeps the BC
-    forgettability premise of the reserved borrow. -/
+/-- `chain_forget` is closed under a step of the chain context prepended to its chain (the
+    step binds nothing). -/
+theorem chainForget.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ₀ τ : BC.Value} (hstep : BC.ExtSubtype D Δ.toBC Γ Α .regular τ₀ τ)
+    (h : chainForget D Δ Γ μ Α Y inside τ) :
+    chainForget D Δ Γ μ Α Y inside τ₀ := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', hY, hc, Chain.cons hstep hch, hf⟩
+
+/-- `chain_forget` in `ext(Γ)` is closed under BC subtyping on the left. -/
+theorem chainForget.of_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ₀ τ : BC.Value} (hsub : BC.Subtype D Δ.toBC Γ Α τ₀ τ)
+    (h : chainForget D Δ (.ext Γ) μ Α Y inside τ) :
+    chainForget D Δ (.ext Γ) μ Α Y inside τ₀ :=
+  h.cons hsub.toExt
+
+/-- `chain_forget` of a mutable-borrow image from that of the reserved-borrow image it is
+    below: the chain is prefixed by ExtSubtype-ReservedBorrow-Right
+    (`&β mut τ_f τ_p ≤ resBorrow α τ_p β τ_f`, with `α` and `β` not forbidden). -/
+theorem chainForget.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    (hnf : Γ.NotForbidden α ∧ Γ.NotForbidden β)
+    (h : chainForget D Δ Γ μ Α Y inside (.resBorrow α τ_p β τ_f)) :
+    chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f τ_p) := by
+  exact h.cons (.resBorrowRight rfl rfl hnf)
+
+/-- A reserved borrow is forgettable as the mutable borrow `&β mut τ_f latest(τ_p, τ⃗)` it
+    stands for: directly when `res = false`, through `chainForget.mutBorrow_of_resBorrow` when
+    `res = true` (the reservation lifetime `α` and `β` not forbidden). -/
+theorem Forgettable.resBorrow_mutBorrowImage {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+    {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
+    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
+    (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
+    chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
+  cases res with
+  | false => exact h.resBorrow_inv.2 rfl
+  | true => exact (h.resBorrow_inv.1 rfl).mutBorrow_of_resBorrow (hnf rfl)
+
+/-- A reserved borrow made cyclic (ReorgEnd-ReservedBorrow-Cyclic) keeps the
+    forgettability of the mutable borrow the reserved borrow stands for. -/
 theorem Forgettable.cyclicResBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res : Bool} {ℓ : LoanId}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
+    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ Γ μ Α Y inside (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :=
-  .cyclicResBorrow rfl h.resBorrow_inv
+  .cyclicResBorrow rfl (h.resBorrow_mutBorrowImage hnf)
 
-/-- Activating a value whose BC forgettability is that of a mutable borrow `β τ_f τ_p`:
-    the activated reserved borrow's BC premise follows by BC ExtForgettable-ReservedBorrow. -/
+/-- `chain_forget` of a reserved-borrow image from that of the mutable-borrow image it
+    stands for, when the reservation lifetime `α` is dead: the chain is prefixed by
+    ExtSubtype-ReservedBorrow-Activate. Without `α` dead this is FALSE (session 2026-10-27u: a
+    chain from `&β mut τ_f τ_p` may fold the content `τ_p` binding a lifetime before forgetting,
+    which no chain from `resBorrow α τ_p β τ_f` can replay — its content steps are sealed). -/
+theorem chainForget.resBorrow_of_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    (hdead : BC.LftDead Γ.ctx α) (hnf : Γ.NotForbidden β)
+    (h : chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f τ_p)) :
+    chainForget D Δ Γ μ Α Y inside (.resBorrow α τ_p β τ_f) := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', hY, hc, Chain.cons (.resBorrowActivate rfl rfl (by decide) hdead hnf) hch,
+    hf⟩
+
+/-- Activating a value whose `chain_forget` is that of a mutable borrow `β τ_f τ_p`, with a
+    dead reservation lifetime `α`: the activated reserved borrow's premise follows by
+    `chainForget.resBorrow_of_mutBorrow`. -/
 theorem Forgettable.activatedResBorrow_of {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v_b : Value}
-    (hbc : BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutBorrow β τ_f τ_p))
-    (hb : Forgettable D Δ Γ μ Α (v_b.hiddenOf : LftMultiset) inside v_b) :
+    (hdead : BC.LftDead Γ.ctx α) (hnf : Γ.NotForbidden β)
+    (hbc : chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f τ_p))
+    (hb : Forgettable D Δ Γ μ Α Y inside v_b) :
     Forgettable D Δ Γ μ Α Y inside (.activatedResBorrow α τ_p β τ_f v_b) :=
-  .activatedResBorrow rfl (.resBorrow rfl hbc) hb
+  .activatedResBorrow rfl (hbc.resBorrow_of_mutBorrow hdead hnf) hb
 
 /-- A reserved borrow whose returned value has the BC image of its latest promised type is
     forgotten, once returned (ReorgEnd-ReservedBorrow-Activate), as a mutable borrow: the
     chain is the single BC step of the reserved borrow's premise, and the returned value is
     forgotten by transporting the BC forgettability of its image back. -/
 theorem Forgettable.mutBorrow_of_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : LftMultiset} {inside res allowDead : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value} {returned : Value} (hD : D.WellFormed)
     (hw : returned.WellFormed D Δ Γ Αw allowDead) (hto : returned.toBC = latestFuture τ_p τs)
-    (hdist : returned.HiddenDistinct) (hY : (returned.hiddenOf : LftMultiset) ⊆ Y)
+    (hdist : returned.HiddenDistinct) (hY : returned.hiddenOf ≤ Y)
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ (.ext Γ) μ Α Y inside (.mutBorrow ℓ β₀ β τ_f_0 τ_f returned) := by
-  obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv h.resBorrow_inv
-  refine .mutBorrow rfl ?_ ((Forgettable.of_toBC_inside hD hw hdist hto hc).mono_budget hY)
-  rw [hto]
-  exact Chain.of_ext hsub
+  /- TODO(exadt-w3): the reserved borrow gives `chain_forget` of `mutBorrow β τ_f
+     latest(τ_p, τ⃗)` (`Forgettable.resBorrow_mutBorrowImage`, nothing is forbidden in
+     `ext(Γ)`). With the empty chain this was the BC inversion
+     `xf_mutBorrow_inv` (a step `kill(Γ, β) ⊢ latest ≤ τ_f` and the forgettability of
+     `latest`, transported back to `returned` by `Forgettable.of_toBC_inside`). Needs the
+     inversion of `chain_forget` at a mutable-borrow head (the chain may rewrite the current
+     type before forgetting it). -/
+  sorry
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Cyclic (an activated
     reserved borrow over a cyclic reserved borrow, or the cyclic reserved borrow alone) is
     forgettable wherever the reserved borrow is. -/
 theorem Forgettable.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res : Bool} {ℓ : LoanId}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value}
+    (hnf : res = true → Γ.NotForbidden (some α) ∧ Γ.NotForbidden β)
     (h : Forgettable D Δ Γ μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ Γ μ Α Y inside
       (if res then
@@ -573,20 +578,19 @@ theorem Forgettable.resBorrow_makeCyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
           (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)
       else .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) := by
   cases res with
-  | false => exact h.cyclicResBorrow_of_resBorrow
+  | false => exact h.cyclicResBorrow_of_resBorrow hnf
   | true =>
-      exact Forgettable.activatedResBorrow_of h.resBorrow_inv
-        (.cyclicResBorrow rfl h.resBorrow_inv)
+      exact .activatedResBorrow rfl (h.resBorrow_inv.1 rfl) (h.cyclicResBorrow_of_resBorrow hnf)
 
 /-- The value written over a reserved borrow by ReorgEnd-ReservedBorrow-Activate (the
     returned value under a mutable borrow, possibly under an activated reserved borrow) is
     forgettable wherever the reserved borrow is. -/
 theorem Forgettable.resBorrow_activate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : LftMultiset} {inside res allowDead : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime} {inside res allowDead : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
     {τs : List BC.Value} {returned : Value} (hD : D.WellFormed)
     (hw : returned.WellFormed D Δ Γ Αw allowDead) (hto : returned.toBC = latestFuture τ_p τs)
-    (hdist : returned.HiddenDistinct) (hY : (returned.hiddenOf : LftMultiset) ⊆ Y)
+    (hdist : returned.HiddenDistinct) (hY : returned.hiddenOf ≤ Y)
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Forgettable D Δ (.ext Γ) μ Α Y inside
       (if res then
@@ -596,10 +600,8 @@ theorem Forgettable.resBorrow_activate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   cases res with
   | false => exact h.mutBorrow_of_resBorrow hD hw hto hdist hY
   | true =>
-      exact Forgettable.activatedResBorrow_of h.resBorrow_inv
-        ((Forgettable.resBorrow (Y := _) (res := true) (α₀ := α₀) (α := α) rfl
-          h.resBorrow_inv).mutBorrow_of_resBorrow hD hw hto hdist
-          (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained]; exact fun _ => le_refl _))
+      exact .activatedResBorrow rfl (h.resBorrow_inv.1 rfl)
+        (h.mutBorrow_of_resBorrow hD hw hto hdist hY)
 
 end BorrowCheck.LLBCA
 

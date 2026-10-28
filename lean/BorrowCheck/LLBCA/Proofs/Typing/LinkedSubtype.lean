@@ -69,12 +69,11 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx).seal = .ext Γ →
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω) from H (BC.ExtLftCtx.seal_ext _)
   apply Subtype.rec (t := hs)
-    (motive_1 := fun Γ' _ _ v v' _ => Γ'.seal = .ext Γ →
+    (motive := fun _ _ v v' _ => (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx).seal = .ext Γ →
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω))
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hΓ h
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hΓ h
     exact ih₁ hΓ (ih₀ hΓ h)
   case ifThenElse =>
     intros
@@ -86,7 +85,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ (h.child (e := .ifThenElse) rfl)
   case mutBorrow =>
-    intro _ Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih hΓ h
+    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih hΓ h
     subst v; subst v'
     have hc : c'.ReadProperty (rootLinked D Δ Γ Ω) := ih hΓ (h.child (e := .deref) rfl)
     have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
@@ -98,14 +97,14 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact hc
   case shrBorrow =>
-    intro _ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hc hΓ h
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hc hΓ h
     subst v; subst v'
     apply child_leaf
     · exact h.root
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | cyclicResLoan =>
+  case deadMutBorrow | deadShrBorrow =>
     intros
     subst_vars
     rename_i h
@@ -114,6 +113,24 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  case cyclicMutBorrow =>
+    intros
+    subst_vars
+    rename_i ih hΓ h
+    apply child_unary (e := .cycle) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih hΓ (h.child (e := .cycle) rfl)
+  case cyclicResLoan =>
+    intros
+    subst_vars
+    rename_i ih hΓ h
+    apply child_unary (e := .loan) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih hΓ (h.child (e := .loan) rfl)
   case mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty
   | literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
@@ -122,11 +139,10 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro e
     cases e with
     | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case fnPtr => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf hΓ h
+    rename_i ih hΓ h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -144,7 +160,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case virtualMutLoan =>
     intros
     subst_vars
-    rename_i ih ihf hΓ h
+    rename_i ih hΓ h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -165,7 +181,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact h
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih hΓ h
+    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih hΓ h
     subst source
     have hc : inner.ReadProperty (rootLinked D Δ Γ Ω) := h.child (e := .loan) rfl
     have hchain : ∀ i (hi : i < vs.length), vs[i].ReadProperty (rootLinked D Δ Γ Ω) := by
@@ -186,7 +202,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ (h.child (e := .deref) rfl)
   case tuple =>
-    intro _ Α Λ v v' vs vs' hv hv' hlen hs ih hΓ h
+    intro Α Λ v v' vs vs' hv hv' hlen hs ih hΓ h
     subst v; subst v'
     apply Value.ReadProperty.of_children trivial
     intro e c he
@@ -197,7 +213,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact ih i (by omega) hΓ (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
     | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case adt =>
-    intro _ Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' ηs
+    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' ηs
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih hΓ h
     subst v; subst v'
     apply Value.ReadProperty.of_children trivial
@@ -211,7 +227,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case bot =>
     intros
     subst_vars
-    rename_i ih ihf hΓ h
+    rename_i ih hΓ h
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
@@ -220,7 +236,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case botBotValue =>
     intros
     subst_vars
-    rename_i ih ihf hΓ h
+    rename_i ih hΓ h
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
@@ -229,7 +245,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case virtualMutLoanRight =>
     intros
     subst_vars
-    rename_i ih ihf hΓ h
+    rename_i ih hΓ h
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
@@ -245,17 +261,13 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ h
   case shrLoanRight =>
-    intro _ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih hΓ h
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih hΓ h
     subst v; subst v'
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih hΓ h
-  case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ifThenElse | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

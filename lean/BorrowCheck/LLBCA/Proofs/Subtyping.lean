@@ -47,15 +47,14 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     Subtype D Δ Γ Α Λ v v' := by
   revert Λ
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γ Α Λ' v v' _ =>
+    (motive := fun Α Λ' v v' _ =>
       ∀ Λ, Λ ⊆ Λ' → Subtype D Δ Γ Α Λ v v')
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
     exact .refl rfl
   case transRule =>
-    intro Γ Α Λ' v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ Λ hΛ
+    intro Α Λ' v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ Λ hΛ
     exact .transRule
       (ih₀₁ Λ hΛ)
       (ih₁₂ (Λ ∪ v₀.loanSet)
@@ -74,9 +73,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact .deadMutBorrow rfl rfl (by assumption) (by assumption)
       (by assumption)
   case cyclicMutBorrow =>
-    intros
-    subst_vars
-    exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
+    intro Α Λ' v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c hv hv' hge hp hc _ hty
+      ih Λ hΛ
+    exact .cyclicMutBorrow hv hv' hge hp hc
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hty
   case cyclicMutLoan =>
     intros
     subst_vars
@@ -105,7 +105,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fakeMutLoan rfl rfl (by assumption) (by aesop)
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ' v v' v_inner α₀ α τ_f τs vl
+    intro Α Λ' v v' v_inner α₀ α τ_f τs vl
       hv hdead hlen hfirst hlast hsubs htos ih Λ hΛ
     subst v
     exact .virtualMutLoanDeadLeft vl rfl hdead hlen
@@ -133,7 +133,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fnPtr rfl rfl rfl (by assumption)
   case tuple =>
-    intro Γ Α Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
+    intro Α Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
     subst v
     subst v'
     exact .tuple rfl rfl hlen (fun i hi =>
@@ -165,7 +165,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .fakeMutLoanRight rfl rfl (by aesop)
   case shrLoanRight =>
-    intro Γ Α Λ' v v' v_inner v'_inner vis ℓ α hv hv' hfresh hfreshValue
+    intro Α Λ' v v' v_inner v'_inner vis ℓ α hv hv' hfresh hfreshValue
       hhidden hinner ih Λ hΛ
     subst v
     subst v'
@@ -175,7 +175,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hhidden
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Γ Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs' ηs
+    intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs' ηs
       hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
@@ -191,15 +191,14 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
-    intro Γ Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
+    intro Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
     exact .symbolicSubtype hv hv' (ih Λ hΛ)
   case ifThenElse =>
-    intro Γ Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
+    intro Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
     exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
-  case lit => intros; trivial
   case resLoan =>
-    intro Γ Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
-      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
+    intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih Λ hΛ
     exact .resLoan hv hv' ha hb hp
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
   case resBorrow =>
@@ -207,9 +206,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact .resBorrow (by assumption) (by assumption) (by assumption) (by assumption)
       (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicResLoan =>
-    intros
-    exact .cyclicResLoan (by assumption) (by assumption) (by assumption)
-      (by assumption) (by assumption) (by assumption)
+    intro Α Λ' v v' v_c v'_c vis vis' ℓ Α_c β₀ β β' τ_f τs τs' hv hv' hle hpre hseq hvis _
+      ih Λ hΛ
+    exact .cyclicResLoan hv hv' hle hpre hseq hvis
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case cyclicResBorrow =>
     intros
     exact .cyclicResBorrow (by assumption) (by assumption) (by assumption) (by assumption)
@@ -241,30 +241,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case activatedResBorrowRight =>
     intros
     exact .activatedResBorrowRight (by assumption) (by assumption)
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case ghost => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case adt => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case fnPtr => intros; trivial
-  case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}

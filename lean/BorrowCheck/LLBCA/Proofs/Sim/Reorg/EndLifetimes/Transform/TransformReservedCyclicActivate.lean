@@ -153,6 +153,92 @@ private theorem activationCutNew_hiddenAdt :
   | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdt]
   | true => simp only [↓reduceIte, Value.hiddenAdt]
 
+private theorem activationCutNew_hiddenOf :
+    (if res_b then
+      Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b).hiddenOf =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).hiddenOf := by
+  cases res_b with
+  | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+      Value.retained]
+  | true => simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained]
+
+private theorem activationCutNew_own :
+    (if res_b then
+      Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b).own =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).own := by
+  cases res_b with
+  | false => rfl
+  | true => rfl
+
+/-- The activated borrow is forgotten as the reserved borrow it replaces: the activated
+    reserved borrow reads the same image `resBorrow α_b latest β τ_f`, the cyclic reserved
+    borrow below it the mutable-borrow view `&β mut τ_f latest(τ_p, τ⃗)`. -/
+private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    (h : Forgettable D Δ Γ μ Α Y inside
+      (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)) :
+    Forgettable D Δ Γ μ Α Y inside
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) := by
+  cases h with
+  | resBorrow he hbcT hbcF =>
+    cases he
+    cases res_b with
+    | false => exact .cyclicResBorrow rfl (hbcF rfl)
+    | true =>
+      -- TODO(exadt-w3): `α_b` and `β_b` not forbidden in `Γ`, for the ExtSubtype-ReservedBorrow-
+      -- Right prefix of `chainForget.mutBorrow_of_resBorrow` (`Γ` is the context of an arbitrary
+      -- position under `Forgettable.write_congr` / `HasType.write_congr`, whose consumed sets
+      -- hold sibling budgets). Hypothesis-free alternative: the `chain_forget` decomposition at
+      -- a reserved-borrow head (D-N3): a chain from `resBorrow α τ_p β τ_f` ends the borrow by
+      -- ExtSubtype-ReservedBorrow (both not forbidden), -Activate (then the rest of the chain
+      -- starts at `&β mut τ_f τ_p`) or forgets it (`xf` of `&β mut τ_f τ_p`).
+      exact .activatedResBorrow rfl (hbcT rfl)
+        (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) sorry))
+  | _ => simp only [reduceCtorEq] at *
+
+/-- Every positional typing of the reserved borrow is one of the activated borrow replacing
+    it: a reserved borrow is only typed by HasType-Exact, -Tail and -Bot, which read its
+    image, hidden lifetimes, list and forgettability, all kept by the activation. -/
+private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (hv : v = .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
+    (h : HasTypeY D Δ Γ Α Y v τ) :
+    HasTypeY D Δ Γ Α Y
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) τ := by
+  induction h with
+  | exact htgt hY hnf =>
+    subst hv
+    refine .exact (htgt.trans activationCut_image.symm) ?_ (activationCut_image ▸ hnf)
+    rw [activationCutNew_hiddenOf, activationCutNew_own]
+    exact hY
+  | tail _ hch hY hcons hnf ih => exact .tail (ih hv) hch hY hcons hnf
+  | bot htgt hX hXc hxf hf hct hnf =>
+    subst hv
+    refine .bot htgt hX hXc (activationCut_image ▸ hxf) (Forgettable.of_resBorrow_activate hf)
+      ?_ (activationCut_image ▸ hnf)
+    unfold CompatType at hct ⊢
+    rw [activationCut_image]
+    exact hct
+  | tuple hsrc => cases hv.symm.trans hsrc
+  | cons hsrc => cases hv.symm.trans hsrc
+  | mutBorrow hsrc => cases hv.symm.trans hsrc
+  | resLoan hsrc => cases hv.symm.trans hsrc
+  | shrLoanHidden hsrc => cases hv.symm.trans hsrc
+  | ghost hsrc => cases hv.symm.trans hsrc
+  | box hsrc => cases hv.symm.trans hsrc
+  | ifThenElseTrue hsrc => cases hv.symm.trans hsrc
+  | ifThenElseFalse hsrc => cases hv.symm.trans hsrc
+
 include hborrow hcut in
 private theorem activationCut_hiddenAdt : cut.hiddenAdt = current.hiddenAdt :=
   hcut.hiddenAdt_congr hborrow activationCutNew_hiddenAdt
@@ -453,7 +539,16 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     have hh : c.hiddenOf ≤ c'.hiddenOf := by
       simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
         he.2 (by simp [Value.activationEndpoint])
-    exact ⟨π', b, p₀, p, t₀, t, c', ht, htype.map hc hh (fun _ _ _ _ hab => hab)⟩
+    exact ⟨π', b, p₀, p, t₀, t, c', ht, (by
+        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
+        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
+        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
+        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
+        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
+        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
+        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
+        -- session 2026-10-27p).
+        sorry)⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
@@ -474,7 +569,16 @@ theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
       (by intro he; cases he) (by intro he; cases he)
     have he := Value.activationEndpoint_cyclicMutLoan he.1.symm
     subst after
-    exact ⟨π', visible, a, f, ts, ht, htype.map hc.symm hh (fun _ _ _ _ hab => hab)⟩
+    exact ⟨π', visible, a, f, ts, ht, (by
+        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
+        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
+        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
+        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
+        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
+        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
+        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
+        -- session 2026-10-27p).
+        sorry)⟩
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
@@ -499,8 +603,16 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
-  have htype : HasType D Δ Γ ∅ cut p_b := HasType.hwrap_congr (by simp only [hto]) (activationCut_hiddenOf hborrow hcut) hcurrent
+    (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
+  have htype : HasType D Δ Γ ∅ cut p_b :=
+    HasType.write_congr (Ok := fun u Q =>
+        Read u Q (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
+      activationCut_image activationCutNew_hiddenAdt activationCutNew_retained
+      (fun ht => HasTypeY.of_resBorrow_activate rfl ht) (fun hok hc => hok.after_child hc)
+      (fun _ hr hw hf => Forgettable.write_congr activationCut_image
+        activationCutNew_hiddenAdt activationCutNew_retained
+        (fun hf' => Forgettable.of_resBorrow_activate hf') hw hr hf)
+      hcurrent hborrow hborrow hcut
   constructor
   · intro π reserved visible k a₀ b₀ b a p f ts c hr
     have hne := activation_foreign_loan hloan hborrow hcut hto hwrite hwf hr rfl (by intro he; cases he)
@@ -546,7 +658,16 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
         (by intro he; cases he) (by intro he; cases he)
       have he := Value.activationEndpoint_cyclicResBorrow he.1.symm
       subst after
-      exact ⟨π', b_b, f₀', f', p, ts', ht, htype₀.map hc.symm hh (fun _ _ _ _ hab => hab), hf⟩
+      exact ⟨π', b_b, f₀', f', p, ts', ht, (by
+        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
+        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
+        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
+        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
+        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
+        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
+        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
+        -- session 2026-10-27p).
+        sorry), hf⟩
   · intro π k A b₀ b f₀ f p ts hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
@@ -563,7 +684,16 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
       have hh : c.hiddenOf ≤ c'.hiddenOf := by
         simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
           he.2 (by simp [Value.activationEndpoint])
-      exact ⟨π', visible, b_l, f', ts', c', ht, htype₀.map hc hh (fun _ _ _ _ hab => hab), hf⟩
+      exact ⟨π', visible, b_l, f', ts', c', ht, (by
+        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
+        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
+        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
+        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
+        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
+        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
+        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
+        -- session 2026-10-27p).
+        sorry), hf⟩
 
 end Nested
 

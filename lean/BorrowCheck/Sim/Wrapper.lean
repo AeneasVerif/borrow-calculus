@@ -83,8 +83,9 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
           cases wrapperLLBCAEnv_read h),
         (by
           intro x hx
-          simp [LLBCA.Env.consAnonList, wrapperLLBCAEnv, LLBCA.Env.hiddenAdt,
-            LLBCA.Value.hiddenAdt, LLBCA.Env.bindings] at hx)⟩,
+          simp [LLBCA.Env.consAnonList, wrapperLLBCAEnv, LLBCA.Env.hiddenOf,
+            LLBCA.Value.hiddenOf, LLBCA.Value.hiddenAdt, LLBCA.Value.retained,
+            LLBCA.Env.bindings] at hx)⟩,
       fun x w _ => Finset.inter_empty _⟩
   · intro c hc
     simp [LLBCA.LftCtx.hconstraints, LLBCA.LftCtx.ofBC] at hc

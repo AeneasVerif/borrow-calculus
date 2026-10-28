@@ -46,6 +46,31 @@ theorem mem_foldl_union_cases {α : Type} (f : α → Finset Lifetime) {x : Life
         case inr => exact Or.inr ⟨a, List.mem_cons_self, hx⟩
       case inr => exact Or.inr ⟨b, List.mem_cons_of_mem _ hm, hx⟩
 
+private theorem mem_foldl_retained_cases {x : Lifetime} :
+    ∀ (l : List Value) (acc : Multiset Lifetime),
+      x ∈ l.foldl (fun acc v => acc + v.retained) acc → x ∈ acc ∨ ∃ v ∈ l, x ∈ v.retained
+  | [], _, hx => Or.inl hx
+  | v :: l, acc, hx => by
+      rcases mem_foldl_retained_cases l _ hx with hx | ⟨w, hw, hxw⟩
+      · rcases Multiset.mem_add.mp hx with hx | hx
+        · exact Or.inl hx
+        · exact Or.inr ⟨v, List.mem_cons_self, hx⟩
+      · exact Or.inr ⟨w, List.mem_cons_of_mem _ hw, hxw⟩
+
+/-- A hidden lifetime of an aggregate hiding no lifetime of its own is hidden in one of its
+    components. -/
+theorem Value.mem_hiddenOf_fields {vs : List Value} {x : Lifetime}
+    (hx : x ∈ (vs.foldl (fun (acc : Finset Lifetime) (v : Value) => acc ∪ v.hiddenAdt) ∅).val +
+      vs.foldl (fun (acc : Multiset Lifetime) (v : Value) => acc + v.retained) 0) :
+    ∃ c ∈ vs, x ∈ c.hiddenOf := by
+  rcases Multiset.mem_add.mp hx with hx | hx
+  · rcases mem_foldl_union_cases (fun v : Value => v.hiddenAdt) vs ∅ hx with hx | ⟨c, hc, hxc⟩
+    · exact absurd hx (Finset.notMem_empty _)
+    · exact ⟨c, hc, Multiset.mem_add.mpr (Or.inl hxc)⟩
+  · rcases mem_foldl_retained_cases vs 0 hx with hx | ⟨c, hc, hxc⟩
+    · exact absurd hx (Multiset.notMem_zero _)
+    · exact ⟨c, hc, Multiset.mem_add.mpr (Or.inr hxc)⟩
+
 /-- The children of a tuple are its fields. -/
 theorem Value.childAt_tuple_inv {vs : List Value} {e : PathElem} {c : Value}
     (h : (Value.tuple vs).childAt e = some c) : ∃ j, e = .field j ∧ vs[j]? = some c := by
@@ -166,7 +191,7 @@ include hW₁ hW₂ in
 theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
     (hWadt : ∀ T n cons αs? τs vs ηs, W = .adt T n cons αs? τs vs ηs →
       ηs = [] ∧ cons = true ∧ ∃ T_d, D.HasTypeDecl T T_d)
-    (hWhid : ∀ x ∈ W.hiddenAdt, ∃ c ∈ vals, x ∈ c.hiddenAdt)
+    (hWhid : ∀ x ∈ W.hiddenOf, ∃ c ∈ vals, x ∈ c.hiddenOf)
     (h : HiddenWf D Γ (Env.consAnonList vals.reverse E)) :
     HiddenWf D Γ (Env.consAnon W E) := by
   obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := h
@@ -204,30 +229,28 @@ theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
   case refine_4 =>
     intro x hx
     have hread0 : ∀ {k : Nat} {w : Value}, EnvRead (Env.consAnonList vals.reverse E) ⟨k, []⟩ w →
-        x ∈ w.hiddenAdt → x ∈ Γ.hidden := fun hk hxw => hsub (hk.hiddenAdt_subset hxw)
-    rcases mem_foldl_union_cases (fun bv : Binder × Value => bv.2.hiddenAdt) _ ∅ hx with
-      hx | ⟨⟨b, w⟩, hm, hxw⟩
-    case inl => exact absurd hx (Finset.notMem_empty _)
+        x ∈ w.hiddenOf → x ∈ Γ.hidden := fun hk hxw =>
+      hsub (hk.hiddenOf_subset (Multiset.mem_toFinset.mpr hxw))
+    obtain ⟨⟨b, w⟩, hm, hxw⟩ := Env.mem_hiddenOf_bindings.mp (Multiset.mem_toFinset.mp hx)
+    rw [hbind] at hm
+    rcases List.mem_cons.mp hm with hm | hm
+    case inl =>
+      simp only [Prod.mk.injEq] at hm
+      obtain ⟨-, rfl⟩ := hm
+      obtain ⟨c, hc, hxc⟩ := hWhid x hxw
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
+      refine hread0 (k := vals.length - 1 - j)
+        ((consAnonList_envRead_get (by simp; omega)).2 ?_) hxc
+      rw [List.getElem_reverse]
+      have hidx : vals.length - 1 - (vals.length - 1 - j) = j := by omega
+      simp only [hidx]
+      exact .base rfl rfl
     case inr =>
-      rw [hbind] at hm
-      rcases List.mem_cons.mp hm with hm | hm
-      case inl =>
-        simp only [Prod.mk.injEq] at hm
-        obtain ⟨-, rfl⟩ := hm
-        obtain ⟨c, hc, hxc⟩ := hWhid x hxw
-        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
-        refine hread0 (k := vals.length - 1 - j)
-          ((consAnonList_envRead_get (by simp; omega)).2 ?_) hxc
-        rw [List.getElem_reverse]
-        have hidx : vals.length - 1 - (vals.length - 1 - j) = j := by omega
-        simp only [hidx]
-        exact .base rfl rfl
-      case inr =>
-        obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hm
-        have hl : E.lookup k = some w := by simp [Env.lookup, hk]
-        have h' := (consAnonList_envRead_shift (held := vals.reverse) (Ω := E) (k := k)
-          (P := []) (r := w)).2 (.base hl (.base rfl rfl))
-        exact hread0 (k := vals.length + k) (by simpa using h') hxw
+      obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hm
+      have hl : E.lookup k = some w := by simp [Env.lookup, hk]
+      have h' := (consAnonList_envRead_shift (held := vals.reverse) (Ω := E) (k := k)
+        (P := []) (r := w)).2 (.base hl (.base rfl rfl))
+      exact hread0 (k := vals.length + k) (by simpa using h') hxw
   case refine_5 =>
     intro x w hm
     rw [hbind] at hm

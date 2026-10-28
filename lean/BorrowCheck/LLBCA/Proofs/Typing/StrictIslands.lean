@@ -7,9 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 namespace BorrowCheck.LLBCA
 
 mutual
-/-- Technical strictification support: local subtype cannot rewrite CRL's
-    retained body. Record its original permissive WF where strict-mode
-    traversal stops at that retained current. -/
+/-- Technical strictification support: record the permissive WF of a CRL's retained body,
+    where strict-mode traversal stops at that retained current. -/
 def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
@@ -93,8 +92,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ (.ext Γ) Α Λ v v') :
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -102,12 +100,10 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hv ht ih h
       subst he₀; subst he₁
       exact ih h
-  case ifThenElse => intros; trivial
   case fnPtr => intros; subst_vars; assumption
-  case fnPtr => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
   case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow | ghost =>
     intros
@@ -122,11 +118,16 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case cyclicResLoan =>
     intros
     subst_vars
-    assumption
+    /- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content
+       `v_c ≤ v'_c` at `filter(Γ, β₀, Α)` (Re-review 10). Obligation:
+       `v_c.WellFormed D Δ Γ Α_c true → v'_c.WellFormed D Δ Γ Α_c true`. Needs
+       `Value.WellFormed.subtype` (WellFormedSubtype.lean, downstream of this module) at the
+       stored index `Α_c`, while the content step is at `filter(Γ, β₀, Α)`. -/
+    sorry
   case resLoan | virtualMutLoan | bot | botBotValue | virtualMutLoanRight =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     exact ih h
   case activatedResLoanLeft | activatedResBorrowLeft | fakeMutLoanDeadLeft
   | shrLoanDeadLeft | fakeMutLoanRight =>
@@ -139,7 +140,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst_vars
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
     subst source
     have hchain : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ := by
       intro i
@@ -149,26 +150,22 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hh := hchain (f :: ts).length (by omega)
     rwa [hlast] at hh
   case tuple =>
-    intro _ Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro Α Λ source target vs vs' hv hv' hlen hs ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case adt =>
-    intro _ Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
+    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case shrLoanRight =>
-    intro _ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
     exact ih h
-  case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

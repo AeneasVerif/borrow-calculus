@@ -137,3 +137,9 @@
 // Multiset sum `⊎_i Y_i` of the budgets of Forgettable-Tuple / Forgettable-Adt: the
 // reference writes it inline (`union.plus.big_i Y_i`); the Lean sums a list of multisets.
 #let pmsum(ys) = $union.plus.big #ys$
+// The sum `⊎_(j ≠ i) Y_j` of the budgets of the siblings of component `i` (HasType-Tuple,
+// HasType-Cons), and the update `Γ[consumed := X]`, both written inline in the reference.
+#let pmsumexcept(ys, i) = $union.plus.big_(j != #i) (#ys)_j$
+#let lxwithconsumed(g, v) = helpers.lxwith(g, "consumed", v)
+// `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)`: the reference writes it with a local macro `cf`.
+#let pchainforget(dctx, delta, g, al, a, y, i, t) = $#box[#raw("chain_forget")$(#dctx, #delta, #g, #al, #a, #y, #i, #t)$]$

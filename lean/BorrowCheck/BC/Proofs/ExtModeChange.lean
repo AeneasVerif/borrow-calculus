@@ -976,8 +976,9 @@ theorem ExtSubtype.mono_all {D : DeclCtx} {Δ : TyVarCtx} :
       rw [Option.map_id]
       exact LftMorph.of_ctxLe hle.1
     obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl', hδ', hm,
-      hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
-      hm₀.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat
+      hlive', hclι, hsat', hlen₀, hlen₁, hτs', hτs, hτ', hτ, -, -, -, -⟩ :=
+      hm₀.fnPtr_inst_step hγ hv₀ hv₁ hfr hC' hδ hιlive hsat (Z := ∅)
+        (Finset.notMem_empty _) (fun _ _ => Finset.notMem_empty _) (Finset.notMem_empty _) ∅
     simp only [Value.substLifetimes_id] at hγ' hw₀ hw₁ hfr' hδ'
     have hγ'' : γ' ∉ (ExtLftCtx.ext Γ₀').lifetimes ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes := by
       rw [ExtLftCtx.lifetimes_ext]

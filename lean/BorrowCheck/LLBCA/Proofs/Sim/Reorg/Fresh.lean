@@ -16,6 +16,8 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
+public import BorrowCheck.BC.Proofs.ExtRename
+public import BorrowCheck.BC.Proofs.ExtAddLive
 
 @[expose] public section
 
@@ -423,68 +425,236 @@ private theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hD Finset.subset_union_left (fun c hc => hc)
     (BC.LftCtx.addLive_dead hS) hΑS (fun x hx => by grind) hw hlc h
 
-/-- **Reviving a fresh lifetime in extended subtyping**: the counterpart of
-    `BC.Subtype.addLive` (`Subtype.keep`) for `BC.ExtSubtype`, in any extended context
-    whose bindable and consumed lifetimes, mode, enclosing set and endpoints do not
-    mention `α`. -/
+/-- **Reviving a fresh lifetime in extended subtyping** (`BC.ExtSubtype.addLive_fresh`), in any
+    extended context whose bindable and consumed lifetimes, mode, enclosing set and endpoints
+    (layout annotations included) do not mention `α`. -/
 private theorem BC.ExtSubtype.addLive {Δ : BC.TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
     {α : Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ₀ τ₁ : BC.Value}
-    (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : α ∉ Γ.exists) (hY : α ∉ Γ.consumed)
+    (hfresh : Γ.ctx.fresh α) (hX : α ∉ Γ.exists) (hY : α ∉ Γ.consumed)
     (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
     (hco : Γ'.consumed = Γ.consumed)
     (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α) (hΑ : ∀ β ∈ Α, β ≠ some α)
-    (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
+    (h₀ : α ∉ τ₀.allLifetimes) (h₁ : α ∉ τ₁.allLifetimes)
     (h : BC.ExtSubtype D Δ Γ Α m τ₀ τ₁) :
-    BC.ExtSubtype D Δ Γ' Α m τ₀ τ₁ := by
-  -- TODO(exadt-w3): ExtSubtype metatheory: `ExtSubtype.keep`, the counterpart of
-  -- `BC.Subtype.keep` (instantiate the derivation through the declaration binding every
-  -- lifetime other than `α` to itself), including the `-Exists`/`-View` rules and the
-  -- context operations `kill`, `restrict`, `extend`, `withExists`.
-  sorry
+    BC.ExtSubtype D Δ Γ' Α m τ₀ τ₁ :=
+  BorrowCheck.BC.ExtSubtype.addLive_fresh hfresh hX hY hctx hex hco hm hΑ h₀ h₁ h
 
-/-- **Reviving a fresh lifetime in extended forgettability**: the counterpart of
-    `BC.Forgettable.addLive` for `BC.ExtForgettable`. -/
-private theorem BC.ExtForgettable.addLive {Δ : BC.TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
-    {α : Lifetime} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : α ∉ Γ.exists) (hY : α ∉ Γ.consumed)
-    (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
-    (hco : Γ'.consumed = Γ.consumed)
-    (hμ : μ ≠ some α) (hΑ : ∀ β ∈ Α, β ≠ some α) (hτ : α ∉ τ.lifetimes)
-    (h : BC.ExtForgettable D Δ Γ μ Α inside τ) :
-    BC.ExtForgettable D Δ Γ' μ Α inside τ := by
-  -- TODO(exadt-w3): ExtForgettable metatheory: `ExtForgettable.keep`, the counterpart of
-  -- `BC.Forgettable.keep`, through the `μ^?`-indexed rules and `ExtForgettable-Cons-Exists`.
-  sorry
+/-- A permutation fixing every element of a finite set fixes the set. -/
+private theorem image_perm_eq_self {ρ : Equiv.Perm Lifetime} {S : Finset Lifetime}
+    (h : ∀ x ∈ S, ρ x = x) : S.image ρ = S := by
+  rw [Finset.image_congr (g := id) (fun x hx => h x hx), Finset.image_id]
 
-/-- **Reviving a fresh lifetime in a chain**: each step transports by
-    `BC.ExtSubtype.addLive`, when the context, the budget and the endpoints do not mention
-    the fresh lifetime `α`. -/
+/-- A fresh lifetime does not occur in the context. -/
+private theorem BC.LftCtx.not_mem_lifetimes_of_fresh {Γ : BC.LftCtx} {α : Lifetime}
+    (h : Γ.fresh α) : α ∉ Γ.lifetimes := by
+  simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
+    Finset.mem_image, not_or]
+  refine ⟨⟨h.1, h.2.1⟩, ?_, ?_⟩
+  · rintro ⟨c, hc, he⟩
+    exact (h.2.2 c hc).1 he
+  · rintro ⟨c, hc, he⟩
+    exact (h.2.2 c hc).2 he
+
+/-- **Moving layout annotations binds nothing**: a well-formed type and its renaming along a
+    permutation fixing its non-layout lifetimes are layout equivalent, hence related both ways
+    by extended subtyping in `ext(Γ₀)`, in every mode. -/
+private theorem extSubtype_substLifetimes_layout {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {ρ : Equiv.Perm Lifetime} {a : BC.Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ.toBC) (hfix : ∀ x ∈ a.lifetimes, ρ x = x) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α m a (a.substLifetimes ρ) ∧
+      BC.ExtSubtype D Δ.toBC (.ext Γ₀) Α m (a.substLifetimes ρ) a := by
+  have hle : BC.Value.LayoutEquivalent D a (a.substLifetimes ρ) := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact BC.Value.layoutEquivalent_mapOptLifetimes hD (k := Option.map ρ) rfl a hwa.toL
+      (hwa.closed _) (fun x hx => by rw [Option.map_some, hfix x hx])
+  have hwa' := BC.Value.WellFormed.substLifetimes ρ hwa
+  have key := fun m' : BC.SubtypeMode =>
+    hle.subtypeRecCS hD m' Δ.toBC Γ₀ Α (hwa.closed _) (hwa'.closed _) hwa.toL hwa'.toL
+  cases m with
+  | regular => exact ⟨(key .regular).1.toExt, (key .regular).2.toExt⟩
+  | fnptr => exact ⟨(key .fnptr).1.toExt, (key .fnptr).2.toExt⟩
+  | sharedStrict => exact ⟨(key .shared).1.toExt, (key .shared).2.toExt⟩
+  | sharedExists r =>
+    have hsh : (BC.ExtSubtypeMode.sharedExists r).IsShared := Or.inr ⟨r, rfl⟩
+    exact ⟨BC.ExtSubtype.strict_to_shared hsh (key .shared).1.toExt,
+      BC.ExtSubtype.strict_to_shared hsh (key .shared).2.toExt⟩
+
+/-- **Reviving a fresh lifetime along a sequence of steps.** The steps `τ_i ≤ τ_{i+1}`
+    (binding `X_i`) in a context binding and consuming nothing are renamed along
+    `swap(α, δ)` (`BC.ExtSubtype.substLifetimes`, `δ` fresh), which fixes the context and makes
+    the intermediate types and the bound sets avoid `α`; every renamed step then transports
+    by `BC.ExtSubtype.addLive`. The renamed endpoints differ from the original ones in layout
+    annotations only (`α` occurs in neither non-layout part), and are related to them by
+    steps binding nothing. -/
+private theorem steps_addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx}
+    {α : Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {n : Nat}
+    {τs : Fin (n + 1) → BC.Value} {Xs : Fin n → Finset Lifetime}
+    (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : Γ.exists = ∅)
+    (hco : Γ.consumed = ∅) (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
+    (hcons : Γ'.consumed = Γ.consumed) (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α)
+    (hΑ : ∀ β ∈ Α, β ≠ some α)
+    (hwa : (τs 0).WellFormed D Δ.toBC) (h₀ : α ∉ (τs 0).lifetimes)
+    (h₁ : α ∉ (τs (Fin.last n)).lifetimes)
+    (hsteps : ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+      (τs i.castSucc) (τs i.succ)) :
+    ∃ δ : Lifetime, (∀ i, δ ∉ Xs i) ∧
+      (∀ i, BC.ExtSubtype D Δ.toBC (Γ'.withExists (Γ'.exists ∪ (Xs i).image (Equiv.swap α δ)))
+        Α m ((τs i.castSucc).substLifetimes (Equiv.swap α δ))
+        ((τs i.succ).substLifetimes (Equiv.swap α δ))) ∧
+      BC.ExtSubtype D Δ.toBC Γ' Α m (τs 0) ((τs 0).substLifetimes (Equiv.swap α δ)) ∧
+      BC.ExtSubtype D Δ.toBC Γ' Α m ((τs (Fin.last n)).substLifetimes (Equiv.swap α δ))
+        (τs (Fin.last n)) := by
+  have hwb : (τs (Fin.last n)).WellFormed D Δ.toBC := by
+    have hall : ∀ i : Fin (n + 1), (τs i).WellFormed D Δ.toBC := by
+      intro i
+      induction i using Fin.induction with
+      | zero => exact hwa
+      | succ i ih => exact (hsteps i).wf_fwd hD ih
+    exact hall _
+  obtain ⟨δ, hδ⟩ := Infinite.exists_notMem_finset (Γ.ctx.lifetimes ∪ {α} ∪
+    Finset.univ.biUnion (fun i => (τs i).allLifetimes) ∪ Finset.univ.biUnion Xs ∪
+    Α.biUnion (fun β => β.toList.toFinset) ∪
+    (match m with
+      | .sharedExists r => r.toList.toFinset
+      | _ => ∅))
+  simp only [Finset.mem_union, Finset.mem_singleton, Finset.mem_biUnion, Finset.mem_univ,
+    true_and, not_or, not_exists] at hδ
+  obtain ⟨⟨⟨⟨⟨hδΓ, hδα⟩, hδτ⟩, hδX⟩, hδΑ⟩, hδm⟩ := hδ
+  have hfix : ∀ x, x ≠ α → x ≠ δ → Equiv.swap α δ x = x :=
+    fun x hxα hxδ => Equiv.swap_apply_of_ne_of_ne hxα hxδ
+  have hαΓ := BC.LftCtx.not_mem_lifetimes_of_fresh hfresh
+  have hctxfix : ∀ X : Finset Lifetime,
+      (Γ.withExists (Γ.exists ∪ X)).substLifetimes (Equiv.swap α δ) =
+        Γ.withExists (Γ.exists ∪ X.image (Equiv.swap α δ)) := by
+    intro X
+    obtain ⟨Γ₀, E, C⟩ := Γ
+    simp only at hX hco hαΓ hδΓ
+    subst hX hco
+    simp only [BC.ExtLftCtx.withExists, BC.ExtLftCtx.substLifetimes, Finset.empty_union,
+      Finset.image_empty]
+    rw [BC.LftCtx.substLifetimes_eq_self (Equiv.swap α δ) (fun x hx => hfix x
+      (fun he => hαΓ (he ▸ hx)) (fun he => hδΓ (he ▸ hx)))]
+  have hΑfix : Α.image (Option.map (Equiv.swap α δ)) = Α := by
+    rw [Finset.image_congr (g := id) (fun β hβ => ?_), Finset.image_id]
+    rcases β with _ | x
+    case none => rfl
+    case some =>
+      have hxα : x ≠ α := fun he => hΑ _ hβ (he ▸ rfl)
+      have hxδ : x ≠ δ := fun he => hδΑ _ ⟨hβ, by simp [he]⟩
+      simp only [Option.map_some, id, hfix x hxα hxδ]
+  have hmfix : m.substLifetimes (Equiv.swap α δ) = m := by
+    cases m with
+    | regular => rfl
+    | fnptr => rfl
+    | sharedStrict => rfl
+    | sharedExists r =>
+      rcases r with _ | x
+      case none => rfl
+      case some =>
+        have hxα : x ≠ α := fun he => hm _ rfl (he ▸ rfl)
+        have hxδ : x ≠ δ := fun he => hδm (by simp [he])
+        simp only [BC.ExtSubtypeMode.substLifetimes, Option.map_some, hfix x hxα hxδ]
+  have havoid : ∀ j, α ∉ ((τs j).substLifetimes (Equiv.swap α δ)).allLifetimes := by
+    intro j hj'
+    rw [BC.Value.allLifetimes_substLifetimes] at hj'
+    obtain ⟨y, hy, hyα⟩ := Finset.mem_image.mp hj'
+    rw [Equiv.swap_apply_eq_iff, Equiv.swap_apply_left] at hyα
+    exact hδτ j (hyα ▸ hy)
+  have hαX : ∀ i, α ∉ (Xs i).image (Equiv.swap α δ) := by
+    intro i hx
+    obtain ⟨y, hy, hyα⟩ := Finset.mem_image.mp hx
+    rw [Equiv.swap_apply_eq_iff, Equiv.swap_apply_left] at hyα
+    exact hδX i (hyα ▸ hy)
+  have hΓ' : Γ' = .ext Γ'.ctx := by
+    obtain ⟨c, E, C⟩ := Γ'
+    simp only at hex hcons
+    simp only [BC.ExtLftCtx.ext, hex, hcons, hX, hco]
+  have hfixa : ∀ x ∈ (τs 0).lifetimes, Equiv.swap α δ x = x := fun x hx =>
+    hfix x (fun he => h₀ (he ▸ hx))
+      (fun he => hδτ 0 (he ▸ BC.Value.lifetimes_subset_allLifetimes _ hx))
+  have hfixb : ∀ x ∈ (τs (Fin.last n)).lifetimes, Equiv.swap α δ x = x := fun x hx =>
+    hfix x (fun he => h₁ (he ▸ hx))
+      (fun he => hδτ (Fin.last n) (he ▸ BC.Value.lifetimes_subset_allLifetimes _ hx))
+  have ha := extSubtype_substLifetimes_layout (Γ₀ := Γ'.ctx) (Α := Α) (m := m) hD hwa hfixa
+  have hb := extSubtype_substLifetimes_layout (Γ₀ := Γ'.ctx) (Α := Α) (m := m) hD hwb hfixb
+  refine ⟨δ, hδX, fun i => ?_, hΓ' ▸ ha.1, hΓ' ▸ hb.2⟩
+  have hr := (BC.ExtSubtype.substLifetimes (D := D) (Δ := Δ.toBC) (Equiv.swap α δ)).1
+    (hsteps i)
+  rw [hctxfix (Xs i), hΑfix, hmfix] at hr
+  refine BC.ExtSubtype.addLive (Γ := Γ.withExists (Γ.exists ∪ (Xs i).image (Equiv.swap α δ)))
+    (Γ' := Γ'.withExists (Γ'.exists ∪ (Xs i).image (Equiv.swap α δ))) hfresh ?_ ?_ hctx ?_
+    hcons hm hΑ (havoid _) (havoid _) hr
+  case refine_1 =>
+    simp only [BC.ExtLftCtx.withExists, hX, Finset.empty_union]
+    exact hαX i
+  case refine_2 =>
+    simp only [BC.ExtLftCtx.withExists, hco, Finset.notMem_empty, not_false_eq_true]
+  case refine_3 =>
+    simp only [BC.ExtLftCtx.withExists, hex]
+
+/-- **Reviving a fresh lifetime in a chain** (`steps_addLive`): the chain binds no `α`, so the
+    renamed steps bind the same sets. -/
 private theorem Chain.addLive {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Y : LftMultiset}
-    {α : Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
-    (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : α ∉ Γ.exists) (hYα : Y.count α = 0)
+    {α : Lifetime} {Α : BC.LftSet} {a b : BC.Value}
+    (hD : D.WellFormed) (hfresh : Γ.ctx.fresh α) (hX : Γ.exists = ∅) (hYα : Y.count α = 0)
     (hco : α ∉ Γ.consumed) (hctx : Γ'.ctx = Γ.ctx.addLive α) (hex : Γ'.exists = Γ.exists)
-    (hcons : Γ'.consumed = Γ.consumed)
-    (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α) (hΑ : ∀ β ∈ Α, β ≠ some α)
-    (h₀ : α ∉ a.lifetimes) (h₁ : α ∉ b.lifetimes)
-    (h : Chain D Δ Γ Y Α m a b) : Chain D Δ Γ' Y Α m a b := by
-  refine h.mapInv (fun c => α ∉ c.lifetimes) id h₀ (fun _ => le_rfl)
-    (fun X hXY c d hc hcd => ?_)
-  have hd : α ∉ d.lifetimes := by
-    by_cases hdb : d = b
-    · exact hdb ▸ h₁
-    · -- TODO(exadt-w3): an intermediate type `d` of the chain may mention the fresh
-      -- lifetime `α`, which is dead in `Γ`; rename `α` in the intermediate types of the
-      -- chain to another lifetime dead in both `Γ` and `Γ.addLive α` (renaming lemma for
-      -- `BC.ExtSubtype` along a lifetime that is dead and unconstrained).
-      sorry
-  refine ⟨hd, BC.ExtSubtype.addLive (Γ := Γ.withExists (Γ.exists ∪ X))
-    (Γ' := Γ'.withExists (Γ'.exists ∪ X)) hD hfresh ?_ hco hctx ?_ hcons hm hΑ hc hd hcd⟩
-  · intro hx
-    rcases Finset.mem_union.mp hx with hx | hx
-    · exact hX hx
-    · have := hXY α hx
-      omega
-  · simp only [BC.ExtLftCtx.withExists, hex]
+    (hcons : Γ'.consumed = Γ.consumed) (hΑ : ∀ β ∈ Α, β ≠ some α)
+    (hwa : a.WellFormed D Δ.toBC) (h₀ : α ∉ a.lifetimes) (h₁ : α ∉ b.lifetimes)
+    (h : Chain D Δ Γ Y Α .regular a b) : Chain D Δ Γ' Y Α .regular a b := by
+  by_cases hC : Γ.consumed = ∅
+  case neg =>
+    -- TODO(exadt-w3): reviving a fresh lifetime in a chain whose context consumes lifetimes
+    -- (the chains of a tuple or constructor component, Forgettable-Tuple / -Adt):
+    -- `steps_addLive` reconnects the renamed endpoints to the original ones by layout steps
+    -- proved in `ext(Γ'.ctx)`; they must be lifted to `Γ'` (consumed `Γ.consumed`, which
+    -- avoids `α`), i.e. layout steps whose endpoints avoid the consumed lifetimes.
+    sorry
+  case pos =>
+  obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := h
+  subst h0 hn
+  obtain ⟨δ, hδX, hstep, ha, hb⟩ := steps_addLive hD hfresh hX hC hctx hex hcons
+    (fun _ he => by cases he) hΑ hwa h₀ h₁ hsteps
+  have hαX : ∀ i, α ∉ Xs i := by
+    intro i hx
+    have := LftMultiset.Covers.bounds hcov i α hx
+    omega
+  have himage : ∀ i, (Xs i).image (Equiv.swap α δ) = Xs i := fun i =>
+    image_perm_eq_self (fun x hx => Equiv.swap_apply_of_ne_of_ne
+      (fun he => hαX i (he ▸ hx)) (fun he => hδX i (he ▸ hx)))
+  have hchain : Chain D Δ Γ' Y Α .regular ((τs 0).substLifetimes (Equiv.swap α δ))
+      ((τs (Fin.last n)).substLifetimes (Equiv.swap α δ)) :=
+    ⟨n, fun i => (τs i).substLifetimes (Equiv.swap α δ), Xs, rfl, rfl, hcov,
+      fun i => himage i ▸ hstep i⟩
+  exact Chain.cons ha (Chain.snoc hchain hb)
+
+/-- A pinned relation as an explicit sequence of steps. -/
+private theorem Pin.toSteps {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {a b : BC.Value} (h : Pin D Δ Γ Α m a b) :
+    ∃ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime),
+      τs 0 = a ∧ τs (Fin.last n) = b ∧
+      ∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+        (τs i.castSucc) (τs i.succ) := by
+  induction h using Relation.ReflTransGen.head_induction_on with
+  | refl => exact ⟨0, fun _ => b, Fin.elim0, rfl, rfl, fun i => i.elim0⟩
+  | @head a' c hac _ ih =>
+    obtain ⟨X, hX⟩ := hac
+    obtain ⟨n, τs, Xs, h0, hn, hsteps⟩ := ih
+    refine ⟨n + 1, Fin.cons a' τs, Fin.cons X Xs, rfl, ?_, ?_⟩
+    · rw [← hn, ← Fin.succ_last]
+      exact Fin.cons_succ (α := fun _ => BC.Value) a' τs (Fin.last n)
+    · intro i
+      induction i using Fin.cases with
+      | zero =>
+        have e : (0 : Fin (n + 1)).castSucc = 0 := rfl
+        rw [e, Fin.cons_zero, Fin.cons_zero, Fin.cons_succ, h0]
+        exact hX
+      | succ i =>
+        have e : i.succ.castSucc = i.castSucc.succ := rfl
+        have h1 := Fin.cons_succ (α := fun _ => BC.Value) a' τs i.castSucc
+        have h2 := Fin.cons_succ (α := fun _ => BC.Value) a' τs i.succ
+        have h3 := Fin.cons_succ (α := fun _ => Finset Lifetime) X Xs i
+        rw [e, h1, h2, h3]
+        exact hsteps i
 
 /-- A lifetime outside both `hidden_adt(c)` and `retained(c)` is not hidden in `c`. -/
 private theorem not_mem_hiddenOf {c : Value} {α : Lifetime}
@@ -944,9 +1114,9 @@ private theorem subtypeSequence.addLive {Δ : TyVarCtx} {Γ : LftCtx}
   | cons τ τs ih =>
       have h₁ : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ_f τ := by
         simpa only [BC.ExtLftCtx.seal_ext] using h.1
-      have h₁' := BC.ExtSubtype.addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α)) (m := .regular)
-        hD hfresh
-        (Finset.notMem_empty _) (Finset.notMem_empty _) rfl rfl rfl (fun _ he => by cases he) hΑ
+      have h₁' : BC.ExtSubtype D Δ.toBC (.ext (Γ.addLive α).toLftCtx) Α .regular τ_f τ :=
+        BorrowCheck.BC.ExtSubtype.addLive_ext (m := .regular) hD hfresh
+        (fun _ he => by cases he) hΑ hwf
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hf)
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh (hs τ (by simp))) h₁
       exact ⟨by simpa only [BC.ExtLftCtx.seal_ext] using h₁',
@@ -958,15 +1128,18 @@ private theorem BC.LftSet.filterLe_ne_fresh {Γ : BC.LftCtx} {α : Lifetime}
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α, β ≠ some α :=
   fun _ hβ => BC.LftLiveOpt.ne_fresh hfresh (BC.LftSet.mem_filterLe.mp hβ).1.valid
 
-/-- `Forgettable.addLive`'s extended forgettability premises, in `ext(Γ)`. -/
-private theorem extForgettable_addLive_ext {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Lifetime} {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (hD : D.WellFormed) (hfresh : Γ.fresh α) (hμ : μ ≠ some α)
-    (hΑ : ∀ β ∈ Α, β ≠ some α) (hτ : BC.Value.AllValidLifetimes Γ τ)
-    (h : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
-    BC.ExtForgettable D Δ.toBC (.ext (Γ.addLive α)) μ Α inside τ :=
-  BC.ExtForgettable.addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α)) hD hfresh
-    (Finset.notMem_empty _) (Finset.notMem_empty _) rfl rfl rfl hμ hΑ (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτ) h
+/-- The filter of an index in `Γ` is kept in the filter in `Γ.addLive α` (`α` fresh). -/
+private theorem filterLe_addLive_kept {Γ : BC.LftCtx} {α : Lifetime} (hfresh : Γ.fresh α)
+    {μ : Option Lifetime} {Α : BC.LftSet} {S : Finset Lifetime} :
+    AlphaRetargetHidden (Γ.addLive α) S (BC.LftSet.filterLe Γ μ Α)
+      (BC.LftSet.filterLe (Γ.addLive α) μ Α) :=
+  .of_kept fun β hβ => by
+    have hne := BC.LftSet.filterLe_ne_fresh hfresh β hβ
+    obtain ⟨hl, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+    obtain ⟨b, rfl, hb⟩ := BC.LftLiveNonempty.iff_exists.mp hl
+    refine Or.inr (BC.LftSet.mem_filterLe.mpr ⟨BC.LftLiveNonempty.iff_exists.mpr
+      ⟨b, rfl, Finset.mem_insert_of_mem hb⟩, BC.LftLe.addLive_of_ne hfresh hne hle, γ, hγ,
+      BC.LftLe.addLive_of_ne hfresh hne hβγ⟩)
 
 mutual
 /-- The hidden lifetimes of a value whose lifetimes are valid are live. -/
@@ -1047,13 +1220,36 @@ private theorem not_mem_retained_get {vs : List Value} {α : Lifetime} {i : Nat}
     does not retain it. -/
 private theorem count_hidden_zero_of {Γ : LftCtx} {α : Lifetime} {c : Value}
     (hfresh : Γ.fresh α) (hal : Value.AllValidLifetimes Γ c) (hret : α ∉ c.retained) :
-    (c.hiddenOf : LftMultiset).count α = 0 := by
-  rw [LftMultiset.count_ofMultiset]
-  exact Multiset.count_eq_zero.mpr
+    c.hiddenOf.count α = 0 :=
+  Multiset.count_eq_zero.mpr
     (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live hal α hx)) hret)
 
+/-- A sub-budget of a budget avoiding `α` avoids `α`. -/
+private theorem count_zero_of_le {α : Lifetime} {Y₁ Y : Multiset Lifetime} (h : Y₁ ≤ Y)
+    (hY : Y.count α = 0) : (Y₁ : LftMultiset).count α = 0 := by
+  rw [LftMultiset.count_ofMultiset]
+  exact Nat.eq_zero_of_le_zero ((Multiset.count_le_of_le α h).trans_eq hY)
+
+/-- **Reviving a fresh lifetime at a forgettability leaf** (`chainForget`), in a context binding
+    nothing and consuming a set avoiding `α`, for an image whose lifetimes are valid and a
+    budget avoiding `α`. -/
+private theorem chainForget.addLive {Δ : TyVarCtx} {Γ : LftCtx} {C : Finset Lifetime}
+    {α : Lifetime} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {τ : BC.Value}
+    (hYα : Y.count α = 0) (hD : D.WellFormed) (hfresh : Γ.fresh α) (hC : α ∉ C)
+    (hμ : μ ≠ some α) (hΑ : ∀ β ∈ Α, β ≠ some α) (hτ : BC.Value.AllValidLifetimes Γ τ)
+    (h : chainForget D Δ ⟨Γ, ∅, C⟩ μ Α Y inside τ) :
+    chainForget D Δ ⟨Γ.addLive α, ∅, C⟩ μ Α Y inside τ := by
+  -- TODO(exadt-w3): the witness `⟨Y₁, X, τ'⟩` transports: `α ∉ Y₁ ⊎ X` (budget), but the
+  -- chain endpoint `τ'` and the bound set `X` may mention `α`. Rename the chain and the
+  -- forgettability witness along `swap(α, δ)` for `δ` fresh (as `steps_addLive`, with `X`,
+  -- `C` and `μ` avoided), so that `τ'.swap` avoids `α`; then `Chain.addLive` (with the layout
+  -- step `τ ≤ τ.swap` in front) and `BC.ExtForgettable.addLive_fresh` for `τ'.swap` in
+  -- `⟨Γ.addLive α, X.swap, C⟩` (needs `BC.ExtForgettable.substLifetimes`).
+  sorry
+
 private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Lifetime} {μ : Option Lifetime} {Α Α_w : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {α : Lifetime} {μ : Option Lifetime} {Α Α_w : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hμ : μ ≠ some α)
     (hΑ : ∀ β ∈ Α, β ≠ some α)
@@ -1062,56 +1258,29 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside v) (hret : α ∉ v.retained)
     (hYα : Y.count α = 0) :
     Forgettable D Δ (.ext (Γ.addLive α)) μ Α Y inside v := by
+  show Forgettable D Δ ⟨Γ.addLive α, ∅, ∅⟩ μ Α Y inside v
   /- Well-formedness is only consulted for the BC types a value stores, so its
      own index is independent of the forgettability index and is quantified
      inside the motive: the two indices are grown by different rules (for
-     example `Value.WellFormed` grows its index at hidden shared loans too). -/
+     example `Value.WellFormed` grows its index at hidden shared loans too). The components
+     of a tuple are checked with their siblings' budgets consumed, so the context is
+     `⟨Γ, ∅, C⟩` for a consumed set `C` avoiding `α`. -/
   apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γx μ Α Y inside v _ =>
-      Γx = .ext Γ →
+    (motive := fun Γx μ Α Y inside v _ =>
+      ∀ C : Finset Lifetime, Γx = ⟨Γ, ∅, C⟩ → α ∉ C →
       μ ≠ some α →
       (∀ β ∈ Α, β ≠ some α) →
       Value.AllValidLifetimes Γ v →
       (∃ Α_w : BC.LftSet, Value.WellFormed D Δ Γ Α_w v true) →
       α ∉ v.retained →
       Y.count α = 0 →
-      Forgettable D Δ (.ext (Γ.addLive α)) μ Α Y inside v)
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
-    intros; trivial
+      Forgettable D Δ ⟨Γ.addLive α, ∅, C⟩ μ Α Y inside v)
   case fnPtr =>
-    intro _ _ _ Y inside v f τs τ_fn τ_fn_0 hv _ _ _ _ _ _ _
+    intro _ _ _ Y inside v f τs τ_fn τ_fn_0 hv _ _ _ _ _ _ _ _ _
     exact .fnPtr hv
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight | activatedResBorrowRight =>
-    intros; trivial
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
   case resLoan =>
-    intro Γx μ Α Y inside source c res vis ℓ a₀ b₀ γ b p f ts hv ht hc hf ih hΓx hμ hΑ hal
-      hw hret hYα
+    intro Γx μ Α Y inside source c res vis ℓ a₀ b₀ γ b p f ts Y₁ hv hY₁ hcs ht hc hf ih C hΓx hC
+      hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
@@ -1120,109 +1289,123 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan b (latestFuture f ts)) :=
       avl_mutLoan hal.2.2.2.1 hfutureLive
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.2.1
-    have hf' := extForgettable_addLive_ext hD hfresh hμ hΑ hmlLive hf
+    have hf' := chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hf
     have hcLive := toBC_allLive (hw.2.2.2.1.weak hD) hal.2.2.2.2.1 rfl
-    have ht' := Chain.addLive (m := .regular)
-      (Γ := (BC.ExtLftCtx.ext Γ).kill γ) (Γ' := (BC.ExtLftCtx.ext (Γ.addLive α)).kill γ)
+    have ht' := Chain.addLive
+      (Γ := (⟨Γ, ∅, C⟩ : BC.ExtLftCtx).kill γ) (Γ' := (⟨Γ.addLive α, ∅, C⟩ : BC.ExtLftCtx).kill γ)
       hD (BC.LftCtx.fresh_kill hfresh)
-      (by simp [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext])
-      hYα
-      (Finset.notMem_empty _) (BC.LftCtx.addLive_kill hfresh hne)
-      (by simp [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext]) rfl
-      (fun _ he => by cases he) BC.LftSet.empty_ne
+      (by simp [BC.ExtLftCtx.kill])
+      (count_zero_of_le hY₁ hYα)
+      (by simpa [BC.ExtLftCtx.kill] using hC) (BC.LftCtx.addLive_kill hfresh hne)
+      (by simp [BC.ExtLftCtx.kill]) rfl
+      BC.LftSet.empty_ne
+      (BC.Value.WellFormed.iff_closed_L.mpr ⟨hw.2.2.2.1.toBC_closed, hw.2.2.2.1.toBC⟩)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hcLive)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1) ht
-    exact .resLoan rfl ht'
-      (ih rfl hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2.1
-        ⟨_, hw.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_inside hf'
+    exact .resLoan rfl hY₁ hcs ht'
+      ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2.1
+        ⟨_, hw.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_core
+          (filterLe_addLive_kept hfresh) Forgettable.witnessCover_forbidden
+          Forgettable.witnessCover_budget Forgettable.witnessCover_hidden) hf'
   case resBorrow =>
-    intro Γx μ Α Y inside res_b source ℓ a₀ a b₀ β p f₀ f ts hv hf hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside res_b source ℓ a₀ a b₀ β p f₀ f ts hv hfT hfF C hΓx hC hμ hΑ hal hw
+      hret hYα
     subst hΓx
     subst hv
     have hcurrentLive :=
       BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2.2.2
-    have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
-      avl_mutBorrow hal.2.2.2.1 hal.2.2.2.2.2.2.1 hcurrentLive
-    exact .resBorrow rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hmbLive hf)
+    refine .resBorrow rfl (fun hr => ?_) (fun hr => ?_)
+    · have hrbLive : BC.Value.AllValidLifetimes Γ
+          (.resBorrow (some (BC.LftVar.free a)) (latestFuture p ts) β f) :=
+        BC.Value.AllValidLifetimes_resBorrow.mpr
+          ⟨BC.LftLiveOptV_free.mpr hal.2.1,
+            by simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt] using hal.2.2.2.1,
+            hcurrentLive, hal.2.2.2.2.2.2.1⟩
+      exact chainForget.addLive hYα hD hfresh hC hμ hΑ hrbLive (hfT hr)
+    · have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
+        avl_mutBorrow hal.2.2.2.1 hal.2.2.2.2.2.2.1 hcurrentLive
+      exact chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive (hfF hr)
   case cyclicResLoan =>
-    intro Γx μ Α Y inside source c vis ℓ Α_c b₀ b f ts hv hf hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source c vis ℓ Α_c b₀ b f ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
       avl_mutLoan (b := some b) hal.2.1
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2)
-    exact .cyclicResLoan rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hmlLive hf)
+    exact .cyclicResLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hf)
   case cyclicResBorrow =>
-    intro Γx μ Α Y inside source ℓ Α_c b₀ β f₀ f p ts hv hf hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source ℓ Α_c b₀ β f₀ f p ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
       avl_mutBorrow hal.2.1 hal.2.2.2.2.1
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2)
-    exact .cyclicResBorrow rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hmbLive hf)
+    exact .cyclicResBorrow rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive hf)
   case activatedResLoan =>
-    intro Γx μ Α Y inside source child γ β p c f ηs hv _ hloan hi ih hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source child γ β p c f ηs hv hnf hloan hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan β f) :=
       avl_mutLoan hal.2.1 hal.2.2.2.2.2
-    exact .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _)
-      (extForgettable_addLive_ext hD hfresh hμ hΑ hmlLive hloan)
-      (ih rfl hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.2.1⟩
+    exact .activatedResLoan rfl hnf
+      (chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hloan)
+      (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.2.1⟩
         (fun h => hret (by
           simp only [Value.retained]
           exact Multiset.mem_add.mpr (Or.inl h)))
-        (count_hidden_zero_of hfresh hal.2.2.1 (fun h => hret (by
-          simp only [Value.retained]
-          exact Multiset.mem_add.mpr (Or.inl h)))))
-  case ghost => intros; trivial
+        hYα)
   case ghost =>
-    intro Γx μ Α Y inside source child ηs hv hi ih hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source child ηs hv hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
-    exact .ghost rfl (ih rfl hμ hΑ hal hw (fun h => hret (by
+    exact .ghost rfl (ih C rfl hC hμ hΑ hal hw (fun h => hret (by
       simp only [Value.retained]
       exact Multiset.mem_add.mpr (Or.inl h))) hYα)
   case activatedResBorrow =>
-    intro Γx μ Α Y inside source child γ β p f hv hf hi ih hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source child γ β p f hv hf hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
     have htypeLive : BC.Value.AllValidLifetimes Γ (.resBorrow γ p β f) := by
       simpa only [Value.toBC] using toBC_allLive (hw.weak hD) hal rfl
     exact .activatedResBorrow rfl
-      (extForgettable_addLive_ext hD hfresh hμ hΑ htypeLive hf)
-      (ih rfl hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.1⟩ (by simpa only [Value.retained] using hret)
-        (count_hidden_zero_of hfresh hal.2.2.1 (by simpa only [Value.retained] using hret)))
+      (chainForget.addLive hYα hD hfresh hC hμ hΑ htypeLive hf)
+      (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.1⟩ (by simpa only [Value.retained] using hret)
+        hYα)
   case ifThenElse =>
-    intro Γx μ Α Y inside source child s b τ_i_0 τ hv hc ht ih hΓx hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y inside source child s b τ_i_0 τ hv hc ht ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
     exact .ifThenElse rfl
-      (ih rfl hμ hΑ hal.1 ⟨Α_w, hw.1⟩ (by simpa only [Value.retained] using hret) hYα)
-      (extForgettable_addLive_ext hD hfresh hμ hΑ hal.2.2 ht)
+      (ih C rfl hC hμ hΑ hal.1 ⟨Α_w, hw.1⟩ (by simpa only [Value.retained] using hret) hYα)
+      (chainForget.addLive hYα hD hfresh hC hμ hΑ hal.2.2 ht)
   case lit =>
-    intro _ _ _ Y inside v q lv hv _ _ _ _ _ _ _
+    intro _ _ _ Y inside v q lv hv _ _ _ _ _ _ _ _ _
     exact .lit hv
   case var =>
-    intro _ _ _ Y inside v v_inner name hv hconstraint _ _ _ _ _ _ _
+    intro _ _ _ Y inside v v_inner name hv hconstraint _ _ _ _ _ _ _ _ _
     exact .var hv hconstraint
   case tuple =>
-    intro Γx μ _ Y inside v vs Ys hv hlenY hsumY hfund hcomponents ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v vs Ys hv hlenY hsumY hfund hcomponents ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
+    have hexcept : ∀ i, α ∉ (lftBudgetSumExcept Ys i).toFinset := fun i hm =>
+      (Multiset.count_pos.mpr (Multiset.mem_toFinset.mp hm)).ne' (Nat.eq_zero_of_le_zero
+        (((Multiset.count_le_of_le α (lftBudgetSumExcept_le_sum Ys i)).trans
+          (Multiset.count_le_of_le α hsumY)).trans_eq hYα))
     exact .tuple rfl hlenY hsumY hfund (fun i hi hi' =>
-      ih i hi hi' rfl hμ hΑ (Values.AllValidLifetimes.get hal i hi)
+      ih i hi hi' _ rfl (fun hm => (Finset.mem_union.mp hm).elim hC (hexcept i)) hμ hΑ
+        (Values.AllValidLifetimes.get hal i hi)
         ⟨Α_w, Values.WellFormed.get hwf i hi⟩
         (not_mem_retained_get hi (by simpa only [Value.retained] using hret))
-        (Nat.eq_zero_of_le_zero (((LftMultiset.getElem_subset_sum Ys i hi' α).trans
-          (hsumY α)).trans_eq hYα)))
+        (Nat.eq_zero_of_le_zero (((Multiset.count_le_of_le α (lftBudgetSum_ge hi')).trans
+          (Multiset.count_le_of_le α hsumY)).trans_eq hYα)))
   case adt =>
     intro Γx μ _ Y inside v T T_d n cns αs τs vs ηs Γ' Ys
-      hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hfields ih hΓx hμ hΑ hal hwf
+      hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hfields ih C hΓx hC hμ hΑ hal hwf
       hret hYα
     subst hΓx
     subst hv
@@ -1235,7 +1418,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         refine BC.Value.AllValidLifetimes_adt.mpr ⟨fun β hβ => ?_, hal.2.1⟩
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hβ
         exact BC.LftLiveOptV_ofOpt.mpr (hal.1 _ ha)
-      exact ⟨lfts, he, hα, extForgettable_addLive_ext hD hfresh hμ hΑ hall hhead⟩
+      exact ⟨lfts, he, hα, chainForget.addLive hYα hD hfresh hC hμ hΑ hall hhead⟩
     · intro k hk hk'
       -- TODO(exadt-w3): Forgettable-Adt types the fields in `Γ ∪ {μ^? ≤ η⃗}`
       -- (`extendC`), which is not of the form `ext(Γ)` this induction tracks; reviving a
@@ -1243,7 +1426,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       -- (ExtForgettable metatheory for `Γ ∪ {μ^? ≤ η⃗}`).
       sorry
   case mutBorrow =>
-    intro Γx μ _ Y inside v v_c ℓ β₀ β τ_p_0 τ_p hv hsub hinner ih hΓx hμ _ hal hwf hret hYα
+    intro Γx μ _ Y inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner ih C hΓx hC hμ _ hal hwf
+      hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1251,26 +1435,29 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hτ_c : BC.Value.AllValidLifetimes Γ v_c.toBC :=
       toBC_allLive (hwf.2.2.2.1.weak hD) hal.2.2.2.2 rfl
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.2.1
-    have hsub' := Chain.addLive (m := .regular)
-      (Γ := (BC.ExtLftCtx.ext Γ).kill β) (Γ' := (BC.ExtLftCtx.ext (Γ.addLive α)).kill β)
+    have hsub' := Chain.addLive
+      (Γ := (⟨Γ, ∅, C⟩ : BC.ExtLftCtx).kill β) (Γ' := (⟨Γ.addLive α, ∅, C⟩ : BC.ExtLftCtx).kill β)
       hD (BC.LftCtx.fresh_kill hfresh)
-      (by simp [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext])
-      hYα
-      (Finset.notMem_empty _) (BC.LftCtx.addLive_kill hfresh hne)
-      (by simp [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext]) rfl
-      (fun _ he => by cases he) BC.LftSet.empty_ne
+      (by simp [BC.ExtLftCtx.kill])
+      (count_zero_of_le hY₁ hYα)
+      (by simpa [BC.ExtLftCtx.kill] using hC) (BC.LftCtx.addLive_kill hfresh hne)
+      (by simp [BC.ExtLftCtx.kill]) rfl
+      BC.LftSet.empty_ne
+      (BC.Value.WellFormed.iff_closed_L.mpr ⟨hwf.2.2.2.1.toBC_closed, hwf.2.2.2.1.toBC⟩)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτ_c)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1) hsub
-    exact .mutBorrow rfl hsub'
-      (ih rfl hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2
-        ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_inside
+    exact .mutBorrow rfl hY₁ hcs hsub'
+      ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2
+        ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_core
+          (filterLe_addLive_kept hfresh) Forgettable.witnessCover_forbidden
+          Forgettable.witnessCover_budget Forgettable.witnessCover_hidden)
   case deadMutBorrow =>
-    intro Γx μ _ Y inside v β τ_p_0 τ_p τ_c_0 τ_c ηs hv _ hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v β τ_p_0 τ_p τ_c_0 τ_c ηs hv hnf C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
-    exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
+    exact .deadMutBorrow rfl hnf
   case mutLoan =>
-    intro Γx μ _ Y inside v vis ℓ β₀ β τ_f τs hv hforget hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v vis ℓ β₀ β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     have hlatest : BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) :=
@@ -1279,11 +1466,11 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Value.AllValidLifetimes Γ
           (.mutLoan (some β) (latestFuture τ_f τs)) :=
       avl_mutLoan (b := some _) hal.2.1 hlatest
-    exact .mutLoan rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hall hforget)
+    exact .mutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
   case cyclicMutLoan =>
     /- Mirrors `Forgettable-MutableLoan`; a cyclic loan's lifetime Y is optional,
        so the BC image is `mut_loan β (latest τ_f τs)` with `β : Option`. -/
-    intro Γx μ _ Y inside v vis ℓ Α_c β τ_f τs hv hforget hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v vis ℓ Α_c β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     have hlatest : BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) :=
@@ -1291,28 +1478,26 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     have hall :
         BC.Value.AllValidLifetimes Γ (.mutLoan β (latestFuture τ_f τs)) :=
       avl_mutLoan hal.1 hlatest
-    exact .cyclicMutLoan rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hall hforget)
+    exact .cyclicMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
   case cyclicMutBorrow =>
-    intro Γx μ _ Y inside v v_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hv hsub hin ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v v_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin ih C hΓx hC hμ
+      hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    have hαhid : α ∉ v_c.hiddenOf :=
-      not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live hal.2.2.2.2.2.2 α hx)) (by simpa only [Value.retained] using hret)
-    exact .cyclicMutBorrow rfl
-      (Chain.addLive (m := .regular)
-        (Γ := BC.ExtLftCtx.ext Γ) (Γ' := BC.ExtLftCtx.ext (Γ.addLive α))
-        hD hfresh (Finset.notMem_empty _)
-        (Multiset.count_eq_zero.mpr hαhid)
-        (Finset.notMem_empty _) rfl rfl rfl
-        (fun _ he => by cases he) BC.LftSet.empty_ne
+    exact .cyclicMutBorrow rfl hY₁ hcs
+      (Chain.addLive
+        (Γ := ⟨Γ, ∅, C⟩) (Γ' := ⟨Γ.addLive α, ∅, C⟩)
+        hD hfresh rfl
+        (count_zero_of_le hY₁ hYα)
+        hC rfl rfl rfl BC.LftSet.empty_ne hwf.2.2.2.2.2.1
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1) hsub)
-      (ih rfl (BC.LftLiveOpt.ne_fresh hfresh hal.1) (BC.LftSet.filterLe_ne_fresh hfresh)
-        hal.2.2.2.2.2.2 ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret)
-        (Multiset.count_eq_zero.mpr hαhid)).change_alpha_inside
+      (ih C rfl hC (BC.LftLiveOpt.ne_fresh hfresh hal.1)
+        (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.1 γ hγ))
+        hal.2.2.2.2.2.2 ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα)
   case virtualMutLoan =>
-    intro Γx μ _ Y inside v v_inner β₀ β τ_f τs hv hforget hinner ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v v_inner β₀ β τ_f τs hv hforget hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1322,22 +1507,22 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Value.AllValidLifetimes Γ
           (.mutLoan (some β) (latestFuture τ_f τs)) :=
       avl_mutLoan (b := some _) hal.2.1 hlatest
-    exact .virtualMutLoan rfl (extForgettable_addLive_ext hD hfresh hμ hΑ hall hforget)
-      (ih rfl hμ hΑ hal.2.2.1 ⟨Α_w, hwf.1⟩ (by simpa only [Value.retained] using hret) hYα)
+    exact .virtualMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
+      (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hwf.1⟩ (by simpa only [Value.retained] using hret) hYα)
   case fakeMutLoan =>
-    intro Γx μ _ Y inside v v_inner β hv hallow hinner ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v v_inner β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
     exact .fakeMutLoan rfl
       (hallow.imp_right (BC.LftDead.addLive_of_ne hfresh
         (BC.LftLiveOpt.ne_fresh hfresh hal.1)))
-      (ih rfl hμ hΑ hal.2 ⟨Α_w, hwf⟩ (by simpa only [Value.retained] using hret) hYα)
+      (ih C rfl hC hμ hΑ hal.2 ⟨Α_w, hwf⟩ (by simpa only [Value.retained] using hret) hYα)
   case shrLoan =>
     /- `Forgettable-SharedLoan`'s side condition now also allows the loan's
        lifetime to sit below an element of `Α`; that `LftLe` transports by
        `BC.LftLe.addLive_of_ne`, exactly as the deadness disjunct does. -/
-    intro Γx μ Α₀ Y inside v v_inner vis ℓ β hv hallow hinner ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ Α₀ Y inside v v_inner vis ℓ β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1353,7 +1538,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       case neg =>
         rw [if_neg hvt] at hb
         exact hΑ b hb
-    refine .shrLoan rfl (fun hvis => ?_) (ih rfl hμ hΑ' hal.2 ⟨_, hwf.2⟩
+    refine .shrLoan rfl (fun hvis => ?_) (ih C rfl hC hμ hΑ' hal.2 ⟨_, hwf.2⟩
       (by simpa only [Value.retained] using hret) hYα)
     rcases hallow hvis with hin | hdead | ⟨γ, hγ, hle⟩
     · exact Or.inl hin
@@ -1361,21 +1546,22 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     · exact Or.inr (Or.inr
         ⟨γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hle⟩)
   case shrBorrow =>
-    intro _ _ _ Y inside v ℓ β₀ τ₀ β τ hv _ _ _ _ _ _ _
+    intro _ _ _ Y inside v ℓ β₀ τ₀ β τ hv _ _ _ _ _ _ _ _ _
     exact .shrBorrow hv
   case deadShrBorrow =>
-    intro _ _ _ Y inside v β τ₀ τ hv _ _ _ _ _ _ _
+    intro _ _ _ Y inside v β τ₀ τ hv _ _ _ _ _ _ _ _ _
     exact .deadShrBorrow hv
   case box =>
-    intro Γx μ _ Y inside v v_inner hv hinner ih hΓx hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y inside v v_inner hv hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    exact .box rfl (ih rfl hμ hΑ hal ⟨Α_w, hwf⟩ (by simpa only [Value.retained] using hret) hYα)
+    exact .box rfl (ih C rfl hC hμ hΑ hal ⟨Α_w, hwf⟩ (by simpa only [Value.retained] using hret) hYα)
   case bot =>
-    intro _ _ _ Y inside v v_inner τ hv _ _ _ _ _ _ _
+    intro _ _ _ Y inside v v_inner τ hv _ _ _ _ _ _ _ _ _
     exact .bot hv
   case a => rfl
+  case a => exact Finset.notMem_empty α
   case a => exact hμ
   case a => exact hΑ
   case a => exact hal
@@ -1392,9 +1578,20 @@ private theorem HasType.addLive_of_not_mem {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hhid : α ∉ v.hiddenOf)
     (h₀ : α ∉ v.toBC.lifetimes) (h₁ : α ∉ τ.lifetimes)
     (h : HasType D Δ Γ Α v τ) :
-    HasType D Δ (Γ.addLive α) Α v τ :=
-  Chain.addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α)) hD hfresh (Finset.notMem_empty _)
-    (Multiset.count_eq_zero.mpr hhid) (Finset.notMem_empty _) rfl rfl rfl (fun _ h => by cases h) hΑ h₀ h₁ h
+    HasType D Δ (Γ.addLive α) Α v τ := by
+  -- TODO(exadt-w3): induction on the positional typing `HasTypeY` (generalized to any extended
+  -- context `⟨Γ, ∅, C⟩` and budget, with `α` fresh for the images, the types and the budgets of
+  -- every node): the chains of HasType-Tail by `Chain.addLive` (as before for the whole chain),
+  -- the BC premises of HasType-MutableBorrow / -ReservedLoan / -Bot by `BC.ExtSubtype.addLive` /
+  -- `BC.ExtForgettable` along `addLive`, HasType-Bot's LLBCα forgettability by
+  -- `Forgettable.addLive` (stated for `ext(Γ)` only, with a well-formedness hypothesis; needs
+  -- the split contexts `⟨Γ, ∅, C⟩`). Missing: `α ∉ lifetimes(τ)` for the intermediate type `τ`
+  -- of every HasType-Tail (the target of its sub-derivation), which a derivation may choose to
+  -- mention `α` (dead in `Γ`); this needs renaming `α` away along a transposition `α ↔ δ` with
+  -- `δ` fresh, i.e. renaming of `BC.ExtSubtype` / `Chain` / `HasTypeY` in extended contexts
+  -- (`BC.ExtSubtype.substLifetimes_ext` covers `ext(Γ)` only and is itself open) — the same
+  -- obstacle as the TODO of `Chain.addLive`.
+  sorry
 
 /-- Typing transports to an extended lifetime context: exact conversion is
     context-free, and the typing transports by `HasType.addLive_of_not_mem` once the fresh
@@ -1462,11 +1659,11 @@ private theorem extSubtype_addLive_ext {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifet
     {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {τ₀ τ₁ : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α)
     (hΑ : ∀ β ∈ Α, β ≠ some α)
+    (hw₀ : τ₀.WellFormed D Δ.toBC)
     (h₀ : BC.Value.AllValidLifetimes Γ τ₀) (h₁ : BC.Value.AllValidLifetimes Γ τ₁)
     (h : BC.ExtSubtype D Δ.toBC (.ext Γ) Α m τ₀ τ₁) :
     BC.ExtSubtype D Δ.toBC (.ext (Γ.addLive α)) Α m τ₀ τ₁ :=
-  BC.ExtSubtype.addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α)) hD hfresh
-    (Finset.notMem_empty _) (Finset.notMem_empty _) rfl rfl rfl hm hΑ
+  BorrowCheck.BC.ExtSubtype.addLive_ext hD hfresh hm hΑ hw₀
     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₀)
     (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₁) h
 
@@ -1474,14 +1671,23 @@ private theorem extSubtype_addLive_ext {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifet
 private theorem pinned_addLive {Δ : TyVarCtx} {Γ : LftCtx} {α : Lifetime}
     {m : BC.ExtSubtypeMode} {τ₀ τ₁ : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hm : ∀ ρ, m = .sharedExists ρ → ρ ≠ some α)
+    (hw₀ : τ₀.WellFormed D Δ.toBC)
     (h₀ : BC.Value.AllValidLifetimes Γ τ₀) (h₁ : BC.Value.AllValidLifetimes Γ τ₁)
     (h : Pin D Δ (.ext Γ) ∅ m τ₀ τ₁) :
     Pin D Δ (.ext (Γ.addLive α)) ∅ m τ₀ τ₁ := by
-  -- TODO(exadt-w3): a step of a pinned relation may bind any set `X`, in particular the
-  -- fresh `α`, and `BC.ExtSubtype.addLive` needs `α ∉ X` (and its intermediate types may
-  -- mention `α`, as in `Chain.addLive`). Needs: the lifetimes a step binds, and the dead
-  -- `α` in the intermediate types, can be renamed away from `α`.
-  sorry
+  obtain ⟨n, τs, Xs, h0, hn, hsteps⟩ := Pin.toSteps h
+  subst h0 hn
+  obtain ⟨δ, -, hstep, ha, hb⟩ := steps_addLive (Γ := .ext Γ) (Γ' := .ext (Γ.addLive α)) hD
+    hfresh rfl rfl rfl rfl rfl hm BC.LftSet.empty_ne hw₀
+    (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₀)
+    (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh h₁) hsteps
+  have hall : ∀ i : Fin (n + 1), Pin D Δ (.ext (Γ.addLive α)) ∅ m
+      ((τs 0).substLifetimes (Equiv.swap α δ)) ((τs i).substLifetimes (Equiv.swap α δ)) := by
+    intro i
+    induction i using Fin.induction with
+    | zero => exact .refl _
+    | succ i ih => exact ih.trans (.of_step (hstep i))
+  exact Pin.cons ha (Pin.snoc (hall _) hb)
 
 /-- A well-formed function pointer stays well formed when a fresh lifetime
     is added as live. -/
@@ -1703,7 +1909,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         | ifThenElse s b inner τ_i_0 τ =>
             exact ⟨ih inner Α allowDead (by simp at hsize; omega) hΑ hal.1 h.1 (by simpa only [Value.retained] using hret), h.2.1,
               h.2.2.1,
-              pinned_addLive hD hfresh (fun _ h => by cases h) hal.2.1 hal.2.2 h.2.2.2.1,
+              pinned_addLive hD hfresh (fun _ h => by cases h) h.2.2.2.2 hal.2.1 hal.2.2 h.2.2.2.1,
               h.2.2.2.2⟩
         | resLoan res ℓ a₀ γ p c vis b₀ b f ts =>
             obtain ⟨hγ, hb, hab, hc, hcp, hpf, hseq, hhidden, hvis, hp, hf, hs⟩ := h
@@ -1734,7 +1940,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               (subtypeSequence.addLive hD hfresh (BC.LftSet.filterLe_ne_fresh hfresh)
                 hp hs hlp hls hseq).retarget_alpha (BC.LftSet.filterLe_addLive_retarget hfresh),
               hcompat,
-              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hlf hlf₀ hpin,
+              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hf hlf hlf₀ hpin,
               hp, hf, hs⟩
         | cyclicResLoan vis ℓ Α_c b₀ b f ts c =>
             obtain ⟨hb, hhidden, hseq, hc, hforget, hf, hs⟩ := h
@@ -1756,8 +1962,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
                 (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.2.1 γ hγ)) hcov).retarget
                   (BC.LftSet.filterLe_addLive_retarget hfresh),
               hcompat,
-              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hal.2.2.2.2.1
-                hal.2.2.2.1 hpin,
+              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hf
+                hal.2.2.2.2.1 hal.2.2.2.1 hpin,
               (subtypeSequence.addLive hD hfresh (BC.LftSet.filterLe_ne_fresh hfresh)
                 hp hs hal.2.2.2.2.2.1 hal.2.2.2.2.2.2 hseq).retarget_alpha
                   (BC.LftSet.filterLe_addLive_retarget hfresh),
@@ -1870,8 +2076,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.2.1) h.1,
               h.2.1,
-              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hal.2.2.2.1
-                hal.2.2.1 h.2.2.1,
+              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne
+                h.2.2.2.2 hal.2.2.2.1 hal.2.2.1 h.2.2.1,
               (ih v _ _ (by simp_all; omega) (BC.LftSet.filterLe_ne_fresh hfresh)
                 hal.2.2.2.2 h.2.2.2.1 (by simpa only [Value.retained] using hret)).change_alpha_core
                   (filterLe_addLive_retargetHidden hfresh),
@@ -1880,9 +2086,10 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.2.1,
               h.2.2.1, h.2.2.2.1,
-              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hal.2.2.1
-                hal.2.1 h.2.2.2.2.1,
-              pinned_addLive hD hfresh (fun _ he => by cases he) hal.2.2.2.1 hal.2.2.2.2 h.2.2.2.2.2.1,
+              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne h.2.2.1
+                hal.2.2.1 hal.2.1 h.2.2.2.2.1,
+              pinned_addLive hD hfresh (fun _ he => by cases he) h.2.2.2.2.2.2 hal.2.2.2.1 hal.2.2.2.2
+                h.2.2.2.2.2.1,
               h.2.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c β τ_f τs =>
             exact ⟨fun hvis => BC.LftDead.addLive_of_ne hfresh
@@ -1901,9 +2108,10 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
                 (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.1 γ hγ)) hal.2.2.2.2.2.2
                 h.2.2.2.1 (by simpa only [Value.retained] using hret),
               h.2.2.2.2.1, h.2.2.2.2.2.1,
-              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hal.2.2.2.1
-                hal.2.2.1 h.2.2.2.2.2.2.1,
-              pinned_addLive hD hfresh (fun _ he => by cases he) hal.2.2.2.2.1 hal.2.2.2.2.2.1
+              extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne
+                h.2.2.2.2.1 hal.2.2.2.1 hal.2.2.1 h.2.2.2.2.2.2.1,
+              pinned_addLive hD hfresh (fun _ he => by cases he) h.2.2.2.2.2.2.2.2 hal.2.2.2.2.1
+                hal.2.2.2.2.2.1
                 h.2.2.2.2.2.2.2.1,
               h.2.2.2.2.2.2.2.2⟩
         | virtualMutLoan α₀ β v τ_f τs =>
@@ -1962,14 +2170,14 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               (BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1) h.1,
               extSubtype_addLive_ext hD hfresh
                 (fun _ he => by cases he; exact BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1)
-                BC.LftSet.empty_ne hal.2.1 hal.2.2.2 h.2.1,
+                BC.LftSet.empty_ne h.2.2.1 hal.2.1 hal.2.2.2 h.2.1,
               h.2.2.1, h.2.2.2⟩
         | deadShrBorrow β τ₀ τ =>
             exact ⟨BC.LftDead.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1, h.2.1,
               extSubtype_addLive_ext hD hfresh
                 (fun _ he => by cases he; exact BC.LftLiveOpt.ne_fresh hfresh hal.1)
-                BC.LftSet.empty_ne hal.2.1 hal.2.2 h.2.2.1,
+                BC.LftSet.empty_ne h.2.2.2 hal.2.1 hal.2.2 h.2.2.1,
               h.2.2.2⟩
         | box v =>
             exact ih v Α _ (by simp_all; omega) hΑ hal h (by simpa only [Value.retained] using hret)
@@ -2123,10 +2331,10 @@ private theorem relatedMutb.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     {α α_l₀ α_b₀ : Lifetime} {τ_f τ_p : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α)
     (hf : BC.Value.AllValidLifetimes Γ τ_f)
-    (hp : BC.Value.AllValidLifetimes Γ τ_p)
+    (hp : BC.Value.AllValidLifetimes Γ τ_p) (hwp : τ_p.WellFormed D Δ.toBC)
     (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) :
     relatedMutb D Δ (Γ.addLive α) α_l₀ α_b₀ τ_f τ_p :=
-  ⟨h.1, extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hp hf
+  ⟨h.1, extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hwp hp hf
     h.2⟩
 
 private theorem Env.AnonDroppable.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -2165,13 +2373,13 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     Env.WellFormedAndLive D Δ (Γ.addLive α) Ω := by
   have hretR : ∀ {π : Path} {w : Value}, EnvRead Ω π w → α ∉ w.retained :=
     fun hr hm => hΩ (hr.lifetimesNL_subset (Value.retained_subset_lifetimesNL _ hm))
-  have transport : ∀ {a b : BC.Value},
+  have transport : ∀ {a b : BC.Value}, a.WellFormed D Δ.toBC →
       BC.Value.AllValidLifetimes Γ a → BC.Value.AllValidLifetimes Γ b →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular a b →
       BC.ExtSubtype D Δ.toBC (.ext (Γ.addLive α)) ∅ .regular a b := by
-    intro a b ha hb hs
+    intro a b hwa ha hb hs
     exact extSubtype_addLive_ext h.declsWf hfresh (fun _ he => by cases he)
-      (fun _ hβ => absurd hβ (Finset.notMem_empty _)) ha hb hs
+      (fun _ hβ => absurd hβ (Finset.notMem_empty _)) hwa ha hb hs
   refine
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes
@@ -2208,17 +2416,19 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
       hborrow, hrel⟩ := h.mlToMb hloan
     have hall := h.allLive_read hloan
     have halb := h.allLive_read hborrow
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hborrow
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow,
-      relatedMutb.addLive h.declsWf hfresh hall.2.2.1 halb.2.2.2.1 hrel⟩
+      relatedMutb.addLive h.declsWf hfresh hall.2.2.1 halb.2.2.2.1 hwb.2.2.2.2 hrel⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hborrow
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := h.mbToMl hborrow
     have hall := h.allLive_read hloan
     have halb := h.allLive_read hborrow
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hborrow
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan,
-      relatedMutb.addLive h.declsWf hfresh hall.2.2.1 halb.2.2.2.1 hrel⟩
+      relatedMutb.addLive h.declsWf hfresh hall.2.2.1 halb.2.2.2.1 hwb.2.2.2.2 hrel⟩
   · intro π_l vis ℓ Α_c α_l τ_f τs hloan
     have hD := h.declsWf
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hloan
@@ -2251,34 +2461,40 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     obtain ⟨π_b, res_b, a, β, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hl
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
+    obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_b, res_b, a, β, p_b, f_b_0, f_b, ts_b, hb,
-      transport hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
-      transport hlb.2.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
+      transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
+      transport hwb.2.2.2.2.2.2.2.2.1 hlb.2.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
   · intro π_b res_b ℓ a₀ a b₀ β p f₀ f ts hb
     obtain ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hb
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
+    obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl,
-      transport hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
-      transport hlb.2.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
+      transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
+      transport hwb.2.2.2.2.2.2.2.2.1 hlb.2.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
   · intro π_l vis ℓ Α_c b₀ b f ts c hl
     obtain ⟨π_b, β, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hl
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_b, β, f_b_0, f_b, p, ts_b, hb,
       HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
         hlb.2.2.2.2.2.1 (by simpa only [Value.retained] using hretR hl) ht,
-      transport hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
+      transport hwb.2.2.2.2.2.1 hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨π_l, vis, b, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hb
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
+    obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_l, vis, b, f_l, ts_l, c, hl,
       HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
         hlb.2.2.2.2.2.1 (by simpa only [Value.retained] using hretR hl) ht,
-      transport hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
+      transport hwb.2.2.2.2.2.1 hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ α₀ τ₀ β τ hborrow
     obtain ⟨π_l, vis, γ, v_l, hloan, hle, hsub⟩ := h.sbToSl hborrow
     have halb := h.allLive_read hborrow

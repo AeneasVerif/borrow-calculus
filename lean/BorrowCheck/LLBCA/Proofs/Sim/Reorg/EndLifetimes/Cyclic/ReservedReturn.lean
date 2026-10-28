@@ -207,7 +207,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hfuture : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha)) ∅ .regular f_b f_l)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
     (hreturn : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
     ∃ cut v_p v_f,
@@ -280,11 +280,13 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         · exact Disjoint.mono_left hltCut (hfreeCur _ List.mem_cons_self)
         · exact hfreeCur σ (List.mem_cons_of_mem _ hσ))
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
-  have htypeF : BC.Subtype D Δ.toBC (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC f_l := by
+  have htypeF : BC.ExtSubtype D Δ.toBC (.ext (Γ.killSet Alpha))
+      (Ω.alphaAt (Γ.killSet Alpha) π_l) .regular v_p.toBC f_l := by
     rw [htp']
-    exact (BC.Subtype.trans hreturn hfuture).mono_alpha (Finset.empty_subset _)
+    exact (BC.ExtSubtype.trans_ext hreturn.toExt hfuture).retarget_alpha_ext
+      (fun _ hβ => absurd hβ (Finset.notMem_empty _))
   have hseqF : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
-    ⟨by rw [BC.ExtLftCtx.seal_ext]; exact BC.Subtype.toExt htypeF, hwLoan.2.2.1⟩
+    ⟨by rw [BC.ExtLftCtx.seal_ext]; exact htypeF, hwLoan.2.2.1⟩
   have hlF : ∀ t ∈ f_l :: ts_l, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -460,25 +462,15 @@ theorem Env.cyclicResBorrow_return_noHardShrBorrow {D : BC.DeclCtx} {Δ : TyVarC
   exact hnosb hs
 
 private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {vis : Bool}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {vis : Bool}
     {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value} {current : Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
-    BC.ExtForgettable D Δ.toBC Γ.seal μ Α inside (latestFuture f ts) ∧
-      (inside = true ∨ BC.LftDead Γ.ctx (some β)) := by
+    chainForget D Δ Γ μ Α Y inside (.mutLoan (some β) (latestFuture f ts)) := by
   cases h with
   | ifThenElse hv => cases hv
   | cyclicResLoan hv hf =>
       cases hv
-      cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
-      | mutLoan hv _ hi ha =>
-          injection hv with hβ hτ
-          rw [BC.LftVar.some_free_eq_monadLift] at hβ
-          subst hβ hτ
-          exact ⟨hi, ha⟩
-      | var hv | box hv | tuple hv | lit hv | mutBorrow hv | shrBorrow hv | shrLoan hv
-      | resBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv | bot hv
-      | fnPtr hv => cases hv
+      exact hf
   | var hv | tuple hv | lit hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
   | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResBorrow hv
@@ -512,20 +504,27 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     cases vis with
     | false => exact hwf
     | true => exact hwf
-  have hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+  have hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
       LftMultiset.ShiftLe Y Y' (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenOf
         (if vis then Value.fakeMutLoan β'_l v_f else v_f).hiddenOf →
-      ((Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenOf : LftMultiset) ⊆ Y →
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
     intro μ Α' Y Y' inside hside hsh hcov hf
-    obtain ⟨hinner, hallow⟩ := hf.cyclicResLoan_future
-    rw [BC.ExtLftCtx.seal_ext] at hinner
+    have _hcf := hf.cyclicResLoan_future
+    /- TODO(exadt-w3): invert `chain_forget` of `mutLoan β_l latest(f_l, τ⃗)` (`_hcf`) at a
+       mutable-loan head: the BC forgettability of the future type `latest(f_l, τ⃗)` itself (not of
+       the chain's target) and the guard of ExtForgettable-MutableLoan. -/
+    obtain ⟨hinner, hallow⟩ :
+        BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)) μ Α' inside
+            (latestFuture f_l ts_l) ∧
+          (inside = true ∨ BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha)).ctx (some β_l)) :=
+      sorry
     have hvalue : Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside v_f := by
-      have hY : (v_f.hiddenOf : LftMultiset) ⊆ Y' := by
+      have hY : v_f.hiddenOf ≤ Y' := by
         have hcov' := hsh.cover hcov
         cases vis with
         | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hcov'
@@ -538,8 +537,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
           (.cyclicResLoan rfl rfl (.base rfl rfl))
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        exact (transportForgettableBackward_budget hD hwf hY hdist hto
-          hinner.change_alpha_inside).change_alpha (fun _ _ => Or.inl rfl)
+        exact transportForgettableBackward_budget_w hD hwf hY hdist hto
+          hinner.change_alpha_inside
       · exact (hdead.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · exact transportForgettableBackward_budget hD (hwf.change_alpha_core (.of_kept hretarget))
           hY hdist hto hinner

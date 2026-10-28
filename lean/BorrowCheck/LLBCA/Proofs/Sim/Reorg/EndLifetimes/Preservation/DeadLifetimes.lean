@@ -233,9 +233,26 @@ theorem ExtSubtype.sharedExists_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists none) τ₀ τ :=
   BC.ExtSubtype.sharedExists_equiv hD ⟨.deadLe hdead, .deadLe .empty⟩ h hw
 
+/-- `chain_forget` at a dead `μ^?` is `chain_forget` at `μ^? = ∅` (only its BC forgettability
+    premise consults `μ^?`). -/
+theorem chainForget.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} (hμ : BC.LftDead Γ.ctx μ) (h : chainForget D Δ Γ μ Α Y inside τ) :
+    chainForget D Δ Γ none Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', hY, hc, hch, BC.ExtForgettable.mu_dead_none hμ hf⟩
+
+/-- The converse of `chainForget.mu_dead_none`. -/
+theorem chainForget.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} (hμ : BC.LftDead Γ.ctx μ) (h : chainForget D Δ Γ none Α Y inside τ) :
+    chainForget D Δ Γ μ Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', hY, hc, hch, BC.ExtForgettable.none_mu_dead hμ hf⟩
+
 /-- An LLBCα forgettability derivation at a dead `μ^?` is one at `μ^? = ∅`. -/
 theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
     (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ μ Α Y inside v) :
     Forgettable D Δ Γ none Α Y inside v := by
   -- `μ^?` is only consulted by Forgettable-Adt, whose context `Γ ∪ {μ^? ≤ η⃗}` is
@@ -243,13 +260,7 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   -- (`BC.ExtForgettable.mu_dead_none`); the mutable-borrow rules reset it.
   suffices H : BC.LftDead Γ.ctx μ → Forgettable D Δ Γ none Α Y inside v from H hμ
   apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y inside v _ => BC.LftDead Γ.ctx μ → Forgettable D Δ Γ none Α Y inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
+    (motive := fun Γ μ Α Y inside v _ => BC.LftDead Γ.ctx μ → Forgettable D Δ Γ none Α Y inside v)
   case fnPtr =>
     intros
     rename_i hv _
@@ -257,42 +268,7 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   case ifThenElse =>
     intros
     rename_i hs _ hτ ih hμ
-    exact .ifThenElse hs (ih hμ) (BC.ExtForgettable.mu_dead_none hμ hτ)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
+    exact .ifThenElse hs (ih hμ) (chainForget.mu_dead_none hμ hτ)
   case lit =>
     intros
     rename_i hv _
@@ -307,8 +283,8 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .tuple hv hlenY hsumY hfund (fun i hi hi' => ih i hi hi' hμ)
   case mutBorrow =>
     intros
-    rename_i hv hsub hc _ _
-    exact .mutBorrow hv hsub hc
+    rename_i hv hY hcs hch hfv _ _
+    exact .mutBorrow hv hY hcs hch hfv
   case deadMutBorrow =>
     intros
     rename_i hv hnf _
@@ -316,19 +292,19 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   case mutLoan =>
     intros
     rename_i hv hf hμ
-    exact .mutLoan hv (BC.ExtForgettable.mu_dead_none hμ hf)
+    exact .mutLoan hv (chainForget.mu_dead_none hμ hf)
   case cyclicMutLoan =>
     intros
     rename_i hv hf hμ
-    exact .cyclicMutLoan hv (BC.ExtForgettable.mu_dead_none hμ hf)
+    exact .cyclicMutLoan hv (chainForget.mu_dead_none hμ hf)
   case cyclicMutBorrow =>
     intros
-    rename_i hv hch hfv _ _
-    exact .cyclicMutBorrow hv hch hfv
+    rename_i hv hY hcs hch hfv _ _
+    exact .cyclicMutBorrow hv hY hcs hch hfv
   case virtualMutLoan =>
     intros
     rename_i hv hf _ ih hμ
-    exact .virtualMutLoan hv (BC.ExtForgettable.mu_dead_none hμ hf) (ih hμ)
+    exact .virtualMutLoan hv (chainForget.mu_dead_none hμ hf) (ih hμ)
   case fakeMutLoan =>
     intros
     rename_i hv hor _ ih hμ
@@ -360,7 +336,7 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hconsY hnconsY
       (fun k hk hk' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
-      exact ⟨αs, h₁, h₂, BC.ExtForgettable.mu_dead_none hμ hf⟩
+      exact ⟨αs, h₁, h₂, chainForget.mu_dead_none hμ hf⟩
     · rw [← heq]
       exact ih k hk hk' ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
   case bot =>
@@ -369,16 +345,17 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .bot hv
   case resLoan =>
     intros
-    rename_i hv hsub hc hf _ hμ
-    exact .resLoan hv hsub hc (BC.ExtForgettable.mu_dead_none hμ hf)
+    rename_i hv hY hcs hsub hc hf _ hμ
+    exact .resLoan hv hY hcs hsub hc (chainForget.mu_dead_none hμ hf)
   case resBorrow =>
     intros
-    rename_i hv hf hμ
-    exact .resBorrow hv (BC.ExtForgettable.mu_dead_none hμ hf)
+    rename_i hv hfT hfF hμ
+    exact .resBorrow hv (fun h => chainForget.mu_dead_none hμ (hfT h))
+      (fun h => chainForget.mu_dead_none hμ (hfF h))
   case activatedResLoan =>
     intros
     rename_i hv hnf hf _ ih hμ
-    exact .activatedResLoan hv hnf (BC.ExtForgettable.mu_dead_none hμ hf) (ih hμ)
+    exact .activatedResLoan hv hnf (chainForget.mu_dead_none hμ hf) (ih hμ)
   case ghost =>
     intros
     rename_i hv _ ih hμ
@@ -386,33 +363,27 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   case activatedResBorrow =>
     intros
     rename_i hv hf _ ih hμ
-    exact .activatedResBorrow hv (BC.ExtForgettable.mu_dead_none hμ hf) (ih hμ)
+    exact .activatedResBorrow hv (chainForget.mu_dead_none hμ hf) (ih hμ)
   case cyclicResLoan =>
     intros
     rename_i hv hf hμ
-    exact .cyclicResLoan hv (BC.ExtForgettable.mu_dead_none hμ hf)
+    exact .cyclicResLoan hv (chainForget.mu_dead_none hμ hf)
   case cyclicResBorrow =>
     intros
     rename_i hv hf hμ
-    exact .cyclicResBorrow hv (BC.ExtForgettable.mu_dead_none hμ hf)
+    exact .cyclicResBorrow hv (chainForget.mu_dead_none hμ hf)
 
 /-- An LLBCα forgettability derivation at `μ^? = ∅` is one at any dead `μ^?` (the converse of
     `Forgettable.mu_dead_none`). -/
 theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
     (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ none Α Y inside v) :
     Forgettable D Δ Γ μ Α Y inside v := by
   suffices H : (none : Option Lifetime) = none → BC.LftDead Γ.ctx μ →
       Forgettable D Δ Γ μ Α Y inside v from H rfl hμ
   apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ₀ Α Y inside v _ =>
+    (motive := fun Γ μ₀ Α Y inside v _ =>
       μ₀ = none → BC.LftDead Γ.ctx μ → Forgettable D Δ Γ μ Α Y inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
   case fnPtr =>
     intros
     rename_i hv _ _
@@ -421,42 +392,7 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     intros
     rename_i hs _ hτ ih h0 hμ
     subst h0
-    exact .ifThenElse hs (ih rfl hμ) (BC.ExtForgettable.none_mu_dead hμ hτ)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
+    exact .ifThenElse hs (ih rfl hμ) (chainForget.none_mu_dead hμ hτ)
   case lit =>
     intros
     rename_i hv _ _
@@ -471,8 +407,8 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .tuple hv hlenY hsumY hfund (fun i hi hi' => ih i hi hi' h0 hμ)
   case mutBorrow =>
     intros
-    rename_i hv hsub hc _ _ _
-    exact .mutBorrow hv hsub hc
+    rename_i hv hY hcs hch hfv _ _ _
+    exact .mutBorrow hv hY hcs hch hfv
   case deadMutBorrow =>
     intros
     rename_i hv hnf _ _
@@ -481,21 +417,21 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     intros
     rename_i hv hf h0 hμ
     subst h0
-    exact .mutLoan hv (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .mutLoan hv (chainForget.none_mu_dead hμ hf)
   case cyclicMutLoan =>
     intros
     rename_i hv hf h0 hμ
     subst h0
-    exact .cyclicMutLoan hv (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .cyclicMutLoan hv (chainForget.none_mu_dead hμ hf)
   case cyclicMutBorrow =>
     intros
-    rename_i hv hch hfv _ _ _
-    exact .cyclicMutBorrow hv hch hfv
+    rename_i hv hY hcs hch hfv _ _ _
+    exact .cyclicMutBorrow hv hY hcs hch hfv
   case virtualMutLoan =>
     intros
     rename_i hv hf _ ih h0 hμ
     subst h0
-    exact .virtualMutLoan hv (BC.ExtForgettable.none_mu_dead hμ hf) (ih rfl hμ)
+    exact .virtualMutLoan hv (chainForget.none_mu_dead hμ hf) (ih rfl hμ)
   case fakeMutLoan =>
     intros
     rename_i hv hor _ ih h0 hμ
@@ -527,7 +463,7 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hconsY hnconsY
       (fun k hk hk' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
-      exact ⟨αs, h₁, h₂, BC.ExtForgettable.none_mu_dead hμ hf⟩
+      exact ⟨αs, h₁, h₂, chainForget.none_mu_dead hμ hf⟩
     · rw [heq]
       exact ih k hk hk' rfl ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
   case bot =>
@@ -536,19 +472,20 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .bot hv
   case resLoan =>
     intros
-    rename_i hv hsub hc hf _ h0 hμ
+    rename_i hv hY hcs hsub hc hf _ h0 hμ
     subst h0
-    exact .resLoan hv hsub hc (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .resLoan hv hY hcs hsub hc (chainForget.none_mu_dead hμ hf)
   case resBorrow =>
     intros
-    rename_i hv hf h0 hμ
+    rename_i hv hfT hfF h0 hμ
     subst h0
-    exact .resBorrow hv (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .resBorrow hv (fun h => chainForget.none_mu_dead hμ (hfT h))
+      (fun h => chainForget.none_mu_dead hμ (hfF h))
   case activatedResLoan =>
     intros
     rename_i hv hnf hf _ ih h0 hμ
     subst h0
-    exact .activatedResLoan hv hnf (BC.ExtForgettable.none_mu_dead hμ hf) (ih rfl hμ)
+    exact .activatedResLoan hv hnf (chainForget.none_mu_dead hμ hf) (ih rfl hμ)
   case ghost =>
     intros
     rename_i hv _ ih h0 hμ
@@ -557,17 +494,17 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     intros
     rename_i hv hf _ ih h0 hμ
     subst h0
-    exact .activatedResBorrow hv (BC.ExtForgettable.none_mu_dead hμ hf) (ih rfl hμ)
+    exact .activatedResBorrow hv (chainForget.none_mu_dead hμ hf) (ih rfl hμ)
   case cyclicResLoan =>
     intros
     rename_i hv hf h0 hμ
     subst h0
-    exact .cyclicResLoan hv (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .cyclicResLoan hv (chainForget.none_mu_dead hμ hf)
   case cyclicResBorrow =>
     intros
     rename_i hv hf h0 hμ
     subst h0
-    exact .cyclicResBorrow hv (BC.ExtForgettable.none_mu_dead hμ hf)
+    exact .cyclicResBorrow hv (chainForget.none_mu_dead hμ hf)
 
 end BorrowCheck.LLBCA
 

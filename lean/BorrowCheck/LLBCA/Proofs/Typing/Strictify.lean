@@ -175,27 +175,15 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
-/-- Strictifying a value keeps its typings. -/
-theorem HasType.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
-    HasType D Δ Γ Α v.strictView τ := by
-  simpa only [HasType, Value.strictView_toBC, Value.strictView_hiddenOf] using h
-
 /-- Strictifying a value keeps its forgettability: a removed hidden empty shared wrapper
     is forgotten by forgetting its content at the same index, and every other node keeps
     its BC image and hidden lifetimes. -/
 theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ μ Α Y inside v) :
     Forgettable D Δ Γ μ Α Y inside v.strictView := by
   apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y inside v _ => Forgettable D Δ Γ μ Α Y inside v.strictView)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
+    (motive := fun Γ μ Α Y inside v _ => Forgettable D Δ Γ μ Α Y inside v.strictView)
   case fnPtr =>
     intros
     rename_i hv
@@ -206,40 +194,6 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     rename_i hv _ hbc ih
     subst hv
     exact .ifThenElse rfl ih hbc
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
   case lit =>
     intros
     rename_i hv
@@ -263,9 +217,9 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi) hi')
   case mutBorrow =>
     intros
-    rename_i hv hch _ ih
+    rename_i hv hY hcs hch _ ih
     subst hv
-    refine .mutBorrow rfl ?_ ih
+    refine .mutBorrow rfl hY hcs ?_ ih
     rw [Value.strictView_toBC]
     exact hch
   case deadMutBorrow =>
@@ -285,9 +239,9 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     exact .cyclicMutLoan rfl hbc
   case cyclicMutBorrow =>
     intros
-    rename_i hv hch hfv _
+    rename_i hv hY hcs hch hfv _
     subst hv
-    exact .cyclicMutBorrow rfl hch hfv
+    exact .cyclicMutBorrow rfl hY hcs hch hfv
   case virtualMutLoan =>
     intros
     rename_i hv hbc _ ih
@@ -320,22 +274,21 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     exact .deadShrBorrow rfl
   case resLoan =>
     intros
-    rename_i hv hch _ hbc ih
+    rename_i hv hY hcs hch _ hbc ih
     subst hv
-    refine .resLoan rfl ?_ ih hbc
+    refine .resLoan rfl hY hcs ?_ ih hbc
     rw [Value.strictView_toBC]
     exact hch
   case resBorrow =>
     intros
-    rename_i hv hbc
+    rename_i hv hbcT hbcF
     subst hv
-    exact .resBorrow rfl hbc
+    exact .resBorrow rfl hbcT hbcF
   case activatedResLoan =>
     intros
     rename_i hv hnf hbc _ ih
     subst hv
-    exact .activatedResLoan rfl hnf hbc (ih.of_hiddenOf_eq (Value.strictView_hiddenOf _))
-  case ghost => intros; trivial
+    exact .activatedResLoan rfl hnf hbc ih
   case ghost =>
     intros
     rename_i hv _ ih
@@ -345,7 +298,7 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     intros
     rename_i hv hbc _ ih
     subst hv
-    exact .activatedResBorrow rfl hbc (ih.of_hiddenOf_eq (Value.strictView_hiddenOf _))
+    exact .activatedResBorrow rfl hbc ih
   case cyclicResLoan =>
     intros
     rename_i hv hbc
@@ -383,6 +336,119 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     cases v_inner with
     | none => exact .bot rfl
     | some c => exact .bot rfl
+
+/-- The budget HasType-Exact needs for a strictified value is at most the one of the value:
+    removing a hidden empty shared wrapper may expose the list held by its content. -/
+theorem Value.strictView_exactBudget (v : Value) :
+    v.strictView.hiddenOf - (v.strictView.own : Multiset Lifetime) ≤
+      v.hiddenOf - (v.own : Multiset Lifetime) := by
+  rw [Value.strictView_hiddenOf]
+  cases v with
+  | shrLoan vis ℓ α w =>
+    cases vis with
+    | false =>
+      cases α with
+      | none =>
+        have h0 : ((Value.shrLoan false ℓ none w).own : Multiset Lifetime) = 0 := rfl
+        rw [h0, tsub_zero]
+        exact Multiset.sub_le_self _ _
+      | some a => simp only [Value.strictView, Value.own, le_refl]
+    | true => simp only [Value.strictView, Value.own, le_refl]
+  | adt T n cons αs τs vs ηs =>
+    cases cons with
+    | false => simp only [Value.strictView, Value.own, le_refl]
+    | true => simp only [Value.strictView, Value.own, le_refl]
+  | bot w τ =>
+    cases w with
+    | none => simp only [Value.strictView, Value.own, le_refl]
+    | some w => simp only [Value.strictView, Value.own, le_refl]
+  | lit => simp only [Value.strictView, Value.own, le_refl]
+  | var => simp only [Value.strictView, Value.own, le_refl]
+  | tuple => simp only [Value.strictView, Value.own, le_refl]
+  | mutLoan => simp only [Value.strictView, Value.own, le_refl]
+  | mutBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | deadMutBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | cyclicMutLoan => simp only [Value.strictView, Value.own, le_refl]
+  | cyclicMutBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | virtualMutLoan => simp only [Value.strictView, Value.own, le_refl]
+  | fakeMutLoan => simp only [Value.strictView, Value.own, le_refl]
+  | shrBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | deadShrBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | resBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | activatedResBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | cyclicResBorrow => simp only [Value.strictView, Value.own, le_refl]
+  | resLoan => simp only [Value.strictView, Value.own, le_refl]
+  | activatedResLoan => simp only [Value.strictView, Value.own, le_refl]
+  | ghost => simp only [Value.strictView, Value.own, le_refl]
+  | cyclicResLoan => simp only [Value.strictView, Value.own, le_refl]
+  | box => simp only [Value.strictView, Value.own, le_refl]
+  | fnPtr => simp only [Value.strictView, Value.own, le_refl]
+  | ifThenElse => simp only [Value.strictView, Value.own, le_refl]
+
+/-- **Strictifying a value keeps its positional typings**: a removed hidden empty shared
+    wrapper is HasType-SharedLoan-Hidden, whose premise types its content; every other node
+    keeps its structure, BC image, hidden lifetimes and list `own(·)`. -/
+theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) : HasTypeY D Δ Γ Α Y v.strictView τ := by
+  induction h with
+  | @exact Γ _ Y v _ htgt hY hnf =>
+    refine .exact (by rw [htgt, Value.strictView_toBC]) ((Value.strictView_exactBudget v).trans hY)
+      (by rw [Value.strictView_toBC]; exact hnf)
+  | tail _ hch hY hcons hnfτ ih => exact .tail ih hch hY hcons hnfτ
+  | @tuple Γ _ Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    subst hsrc
+    refine .tuple (vs := vs.map Value.strictView)
+      (by simp only [Value.strictView, strictView_list_map]) htgt
+      (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
+      (fun i hi hi' hi'' => ?_)
+    · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
+    · simpa using ih i (by simpa using hi) hi' hi''
+  | @cons Γ _ Y _ _ T n αs τs υs ηs τs' Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    subst hsrc
+    have hsv : (Value.adt T n true αs τs υs ηs).strictView =
+        .adt T n true αs τs (υs.map Value.strictView) ηs := by
+      simp only [Value.strictView, strictView_list_map]
+    refine .cons hsv htgt
+      (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
+      (fun i hi hi' hi'' => ?_)
+    · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
+    · simpa using ih i (by simpa using hi) hi' hi''
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+    subst hsrc
+    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hdisj ih
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    subst hsrc
+    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj ih
+  | @shrLoanHidden Γ _ Y _ v _ ℓ α hsrc _ ih =>
+    subst hsrc
+    cases α with
+    | none => simpa only [Value.strictView] using ih
+    | some a => exact .shrLoanHidden rfl ih
+  | ghost hsrc _ ih =>
+    subst hsrc
+    exact .ghost rfl ih
+  | box hsrc htgt _ ih =>
+    subst hsrc
+    exact .box rfl htgt ih
+  | bot htgt hX hXc hxf hf hct hnfv =>
+    refine .bot htgt hX hXc (by rw [Value.strictView_toBC]; exact hxf) hf.strictView ?_
+      (by rw [Value.strictView_toBC]; exact hnfv)
+    simpa only [CompatType, Value.strictView_toBC] using hct
+  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+    subst hsrc
+    exact .ifThenElseTrue rfl htgt hYv hdisj hnf ih
+  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    subst hsrc
+    exact .ifThenElseFalse rfl htgt hYv hdisj hnf ih
+
+/-- Strictifying a value keeps its typings. -/
+theorem HasType.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
+    HasType D Δ Γ Α v.strictView τ := by
+  unfold HasType
+  rw [Value.strictView_hiddenOf]
+  exact HasTypeY.strictView h
 
 private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ v ∈ vs, v.AllValidLifetimes Γ) : Values.AllValidLifetimes Γ vs := by
@@ -504,7 +570,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hw.2.2.1.strictView
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (BC.LftLe.refl rfl) ⟨[], by simp⟩ (hs Λ)
-              hw.2.2.2.1 (HasType.kill_chain (Γ₀ := Γ.toLftCtx) ht) hf.of_empty_alpha⟩
+              hw.2.2.2.1 (HasType.kill_ctx (Γ₀ := Γ.toLftCtx) ht) hf.of_empty_alpha⟩
       | fakeMutLoan α c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl.2 hi rfl
           exact ⟨hc, fun Λ => .fakeMutLoan rfl rfl (BC.LftLe.refl rfl) (hs Λ)⟩
@@ -631,9 +697,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               obtain ⟨hαs', hηs, htyp⟩ := htyped hc
               refine ⟨hαs', hηs, ?_⟩
               intro i hi' hif
-              simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC,
-                Value.strictView_hiddenOf] using
-                htyp i (by simpa only [strictView_list_map, List.length_map] using hi') hif
+              simpa only [strictView_list_map, List.getElem_map] using
+                (htyp i (by simpa only [strictView_list_map, List.length_map] using hi') hif).strictView
           · intro Λ
             refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl)
               (fun as as' h₀ h₁ => by cases h₀; cases h₁; exact BC.ExtSubtype.refl_ext _)
@@ -647,10 +712,9 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   obtain ⟨-, hηs, -⟩ := (hfield _ rfl).2.2 hc
                   refine ⟨Td, as, rfl, hd, hα as rfl, htag, hηs, ?_⟩
                   intro fields he i hi' hif
-                  simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC,
-                    Value.strictView_hiddenOf, BC.ExtLftCtx.ext_ctx] using
-                    ((hfield fields he).2.2 hc).2.2 i
-                      (by simpa only [strictView_list_map, List.length_map] using hi') hif
+                  simpa only [strictView_list_map, List.getElem_map, BC.ExtLftCtx.ext_ctx] using
+                    (((hfield fields he).2.2 hc).2.2 i
+                      (by simpa only [strictView_list_map, List.length_map] using hi') hif).strictView
 
 end BorrowCheck.LLBCA
 

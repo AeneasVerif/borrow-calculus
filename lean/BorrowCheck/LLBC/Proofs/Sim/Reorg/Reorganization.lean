@@ -915,8 +915,12 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicMutBorrowKeep hr hw =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c
       have hweak := hweakEnv.read hr
+      -- TODO(exadt-w3): Subtype-CyclicMutableBorrow now requires the typing of the retained
+      -- value at its current type (`HasType v_c τ_c` at `∅`), which the weak (LLBC-side)
+      -- well-formedness of the environment does not record (only `CompatType v_c τ_c`).
       apply retag_subtype (Γ := .ext Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (extSubtype_refl_seal _) (BC.ExtSubtype.refl_ext _))
+        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (extSubtype_refl_seal _) (BC.ExtSubtype.refl_ext _)
+          (.refl rfl) sorry)
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, wi, rfl, hAnn, hi⟩ := hv
@@ -1034,7 +1038,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         Env.EndLifetimes.memory hmetadata hmem hno⟩
   | enlargeCyclicSets he hΓ =>
       exact directEnd_transfer (.enlargeCyclicSets he) hm hEnv hweak
-  | unwrapGhost hΓ hr hdisj hw =>
+  | unwrapGhost hΓ hr hdisj hw _ =>
       apply value_write_transfer hm hEnv hr hw (hweak.read hr).toBC_closed
         (by simpa only [Value.toBC] using (hweak.read hr).toBC_closed)
         (by simp only [Value.toBC])
@@ -1215,7 +1219,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enlargeCyclicSets he hΓ =>
       subst hΓ
       exact Env.ClosedCycles.enlargeCyclicSets he hs
-  | unwrapGhost hΓ hr hdisj hw =>
+  | unwrapGhost hΓ hr hdisj hw _ =>
       subst hΓ
       -- TODO(exadt-w3): Reorg-UnwrapGhost preserves the LLBC simulation invariant: weak
       -- well-formedness of `Ω[π ← v]` (`Ω(π) = GH(v, η⃗)`; the inverse of

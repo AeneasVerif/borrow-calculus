@@ -132,14 +132,15 @@ inductive InstExists (Γ : LftCtx) (Ω : Env) (π : Path) (Γ' : LftCtx) (Ω' : 
   /-- InstExists-Reveal -/
   | reveal : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
       {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
-      {C : Finset BC.LftConstraint},
+      {C : Finset BC.LftConstraint} {Ω₁ : Env},
       EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
       (↑C : Set BC.LftConstraint) ⊆
         {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
       Γ'.IsRecord Γ.live Γ.frozen
         (Γ.constraints.filter (fun c => c.longer ∉ ηs.toFinset) ∪ C) (Γ.hidden \ ηs.toFinset) →
       (∀ c ∈ Γ.constraints, c.longer ∈ ηs → BC.LftLe Γ' (some c.shorter) (some c.longer)) →
-      EnvWrite Ω π (.adt T n cons αs? τs υs []) Ω' →
+      EnvWrite Ω π (.adt T n cons αs? τs υs []) Ω₁ →
+      Ω' = Ω₁.stripRetained ηs.toFinset →
       InstExists Γ Ω π Γ' Ω'
   /-- InstExists-View -/
   | view : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}

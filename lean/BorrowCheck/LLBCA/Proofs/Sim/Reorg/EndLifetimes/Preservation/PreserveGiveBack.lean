@@ -45,10 +45,10 @@ structure Env.GiveBackLocalPreserves
 
 /-- Inversion of `Forgettable-MutableLoan` at a concrete mutable loan. -/
 private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : LftMultiset} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside
+    chainForget D Δ Γ μ Α Y inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | mutLoan htarget hbc =>
@@ -126,7 +126,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hret : current.hiddenOf ≤ (ηr₂ : Multiset Lifetime))
     (hrestoredM : restored.hiddenAdtM = current.hiddenAdtM)
-    (hdeadForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    (hdeadForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
@@ -294,24 +294,31 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       exact hx
     exact hwrite_b.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hborrow
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
-  have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+  have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       LftMultiset.ShiftLe Y Y' (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α'_l restored else restored).hiddenOf →
-      ((Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf : LftMultiset) ⊆ Y →
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
     intro μ Α' Y Y' inside hside hsh _ hf
-    obtain ⟨hbcInner, hallow⟩ :=
-      BC.ExtForgettable.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hf)
-    have hY : (restored.hiddenOf : LftMultiset) ⊆ Y' := by
-      have hcov := hsh.cover (fun γ => by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, LftMultiset.ofMultiset,
-          Finset.empty_val, add_zero, Multiset.count_zero]
-        exact Nat.zero_le _)
+    have _hcf := Forgettable.mutLoan_inv hf
+    /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
+       mutable-loan head: the chain from the loan image keeps a mutable loan of lifetime `α_l`
+       (`chainForget.mutLoan_dead` gives the deadness), and the BC forgettability of the
+       future type `latest(τ_f, τ⃗)` itself (not of the chain's target) is needed here. -/
+    obtain ⟨hbcInner, hallow⟩ :
+        BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
+            (latestFuture τ_f τs) ∧
+          (inside = true ∨ BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha)).ctx (some α_l)) :=
+      sorry
+    have hY : restored.hiddenOf ≤ Y' := by
+      have hcov := hsh.cover (by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+        exact Multiset.zero_le _)
       cases vis with
       | true => simpa only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained] using hcov
       | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hcov
@@ -319,11 +326,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        have h₀ :
-            Forgettable D Δ (.ext (Γ.killSet Alpha)) μ (Ω.alphaAt (Γ.killSet Alpha) π_l) Y' true restored :=
-          transportForgettableBackward_budget hinv.wellFormed.declsWf hrestoredWf hY
-            hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
-        exact h₀.change_alpha (fun _ _ => Or.inl rfl)
+        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hY
+          hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
       · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
@@ -569,6 +573,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
+    (.of_retained (by simp only [Value.hiddenAdt]) (by
+      simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret))
+    (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (hlinks.returned_reservedRecords vis α'_l)
     (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
     (Env.AnnotationsWf.of_wellFormed hbindings₁)

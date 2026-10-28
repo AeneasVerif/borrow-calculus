@@ -145,10 +145,10 @@ private theorem pinned_trans_plain {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₀ : 
 /-! ### Local inversion of `Forgettable` at the loan shapes -/
 
 private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : LftMultiset} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside
+    chainForget D Δ Γ μ Α Y inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | mutLoan htarget hbc =>
@@ -164,10 +164,10 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ 
   | mutBorrow hv | adt hv | ifThenElse hv | ghost hv => cases hv
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {β₀ β : Lifetime} {v : Value}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β₀ β : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.virtualMutLoan β₀ β v τ_f τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside
+    chainForget D Δ Γ μ Α Y inside
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ μ Α Y inside v := by
   cases h with
@@ -337,20 +337,20 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     show v_r.hiddenAdtM.Nodup
     rw [hsequence.hiddenAdtM_eq]
     exact (hinv.hiddenInv.hiddenDistinct.read hread).read (.virtualMutLoan rfl rfl (.base rfl rfl))
-  have hforget_r : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+  have hforget_r : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
         (Value.virtualMutLoan α₀ α v τ_f τs) →
       LftMultiset.ShiftLe Y Y' v.hiddenOf v_r.hiddenOf →
-      (v.hiddenOf : LftMultiset) ⊆ Y →
+      v.hiddenOf ≤ Y →
       BC.ExtForgettable D Δ.toBC (.ext (Γ.killSet Alpha)) μ Α' inside
         (latestFuture τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside v_r := by
     intro μ Α' Y Y' inside hside hsh hcov hbc
-    have hY : (v_r.hiddenOf : LftMultiset) ⊆ Y' := hsh.cover hcov
+    have hY : v_r.hiddenOf ≤ Y' := hsh.cover hcov
     rcases hside with hins | hfrozen | hretarget
     · subst hins
-      exact (transportForgettableBackward_budget hD hwf_r hY hvrDist hto_r
-        hbc.change_alpha_inside).change_alpha (fun _ _ => Or.inl rfl)
+      exact transportForgettableBackward_budget_w hD hwf_r hY hvrDist hto_r
+        hbc.change_alpha_inside
     · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
     · exact transportForgettableBackward_budget hD (hwf_r.change_alpha_core (.of_kept hretarget))
@@ -443,19 +443,27 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.deadLe .empty)
-    have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+    have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
         ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
-        ((Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf : LftMultiset) ⊆ Y →
+        (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf ≤ Y →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
           (Value.fakeMutLoan α' v_r) := by
       intro μ Α' Y Y' inside hside hsh hcov hf
-      obtain ⟨hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
-      obtain ⟨hbcInner, _⟩ := BC.ExtForgettable.mutLoan_inv (β := some α) hbc
+      obtain ⟨_hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
+      /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
+         (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
+         `latest(τ_f, τ⃗)` itself (not of the chain's target, whose bound lifetimes may be
+         needed) and the guard of ExtForgettable-MutableLoan. -/
+      obtain ⟨hbcInner, _⟩ :
+          BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
+              (latestFuture τ_f τs) ∧
+            (inside = true ∨ BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha)).ctx (some α)) :=
+        sorry
       rw [BC.ExtLftCtx.seal_ext] at hbcInner
       exact .fakeMutLoan rfl (Or.inr .empty) (hforget_r hside (hsh.unwrap (by simp only [Value.hiddenAdt])
         (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
@@ -558,19 +566,27 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.refl rfl)
-    have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+    have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
         ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
-        ((Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf : LftMultiset) ⊆ Y →
+        (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf ≤ Y →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
           (Value.fakeMutLoan α' v_r) := by
       intro μ Α' Y Y' inside hside hsh hcov hf
-      obtain ⟨hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
-      obtain ⟨hbcInner, hallow⟩ := BC.ExtForgettable.mutLoan_inv (β := some α) hbc
+      obtain ⟨_hbc, -⟩ := Forgettable.virtualMutLoan_inv hf
+      /- TODO(exadt-w3): invert `chain_forget` of the loan image `mutLoan α latest(τ_f, τ⃗)`
+         (`_hbc`) at a mutable-loan head: the BC forgettability of the future type
+         `latest(τ_f, τ⃗)` itself (not of the chain's target, whose bound lifetimes may be
+         needed) and the guard of ExtForgettable-MutableLoan. -/
+      obtain ⟨hbcInner, hallow⟩ :
+          BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)).seal μ Α' inside
+              (latestFuture τ_f τs) ∧
+            (inside = true ∨ BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha)).ctx (some α)) :=
+        sorry
       exact .fakeMutLoan rfl hallow (hforget_r hside (hsh.unwrap (by simp only [Value.hiddenAdt])
         (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
         (by simp only [Value.retained]))
@@ -869,18 +885,14 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hold.2.2.2.1, hold.2.2.2.2⟩
       intro hhidden
       exact BC.LftDead.leDead (hold.2.1 hhidden) hα'le
-    have hcmlForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    have hcmlForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.mutLoan vis ℓ α₀ α_l τ_f τs) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
           (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
       intro μ Α' Y inside hold
-      obtain ⟨hbcInner, hallow⟩ :=
-        BC.ExtForgettable.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hold)
-      refine .cyclicMutLoan rfl (.mutLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) hbcInner ?_)
-      rcases hallow with hins | hdead
-      · exact Or.inl hins
-      · exact Or.inr (BC.LftDead.leDead hdead hα'le)
+      exact .cyclicMutLoan rfl
+        ((Forgettable.mutLoan_inv hold).of_subtype (.mutLoan rfl rfl hα'le (.refl rfl)))
     have hcmlEnd :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).Endable D Δ (Γ.killSet Alpha) := by
@@ -1020,7 +1032,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       ⟨trivial, fun _ h => by simp at h, hborrowValid.2.2.1, hborrowValid.2.2.2.1,
         Value.sharedCore_allLive hborrowValid.2.2.2.2,
         toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
-    have hcmbForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    have hcmbForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside

@@ -547,6 +547,51 @@ private theorem sum_hiddenOf_split (ws : List Value)
         ← ih (fun u hu => h u (List.mem_cons_of_mem _ hu)), h w List.mem_cons_self]
       exact add_add_add_comm _ _ _ _
 
+private theorem mem_map_sum {γ : Lifetime} {f : Value → Multiset Lifetime} :
+    ∀ {ws : List Value}, γ ∈ (ws.map f).sum → ∃ w ∈ ws, γ ∈ f w
+  | [], h => by simp at h
+  | w :: ws, h => by
+      simp only [List.map_cons, List.sum_cons, Multiset.mem_add] at h
+      rcases h with h | h
+      · exact ⟨w, List.mem_cons_self, h⟩
+      · obtain ⟨u, hu, hγ⟩ := mem_map_sum h
+        exact ⟨u, List.mem_cons_of_mem _ hu, hγ⟩
+
+private theorem count_le_map_sum {γ : Lifetime} {f : Value → Multiset Lifetime} :
+    ∀ {ws : List Value} {w : Value}, w ∈ ws → (f w).count γ ≤ ((ws.map f).sum).count γ
+  | [], _, h => by simp at h
+  | u :: ws, w, h => by
+      simp only [List.map_cons, List.sum_cons, Multiset.count_add]
+      rcases List.mem_cons.mp h with rfl | h
+      · exact Nat.le_add_right _ _
+      · exact (count_le_map_sum h).trans (Nat.le_add_left _ _)
+
+/-- Without distinctness, `hidden(v)` of a tuple is at most the sum over its components. -/
+theorem Value.hiddenOf_tuple_le (ws : List Value) :
+    (Value.tuple ws).hiddenOf ≤ (ws.map Value.hiddenOf).sum := by
+  have hadt : (Value.tuple ws).hiddenAdt.val ≤ (ws.map fun w => w.hiddenAdt.val).sum := by
+    rw [Multiset.le_iff_count]
+    intro γ
+    by_cases hγ : γ ∈ (Value.tuple ws).hiddenAdt
+    · rw [Multiset.count_eq_one_of_mem (Value.tuple ws).hiddenAdt.nodup hγ]
+      have hm : γ ∈ (ws.map fun w => w.hiddenAdtM).sum := by
+        have h := (Value.mem_hiddenAdtM (Value.tuple ws)).mpr hγ
+        simpa only [Value.hiddenAdtM] using h
+      obtain ⟨w, hw, hγM⟩ := mem_map_sum hm
+      have hγw : γ ∈ w.hiddenAdt.val := (Value.mem_hiddenAdtM w).mp hγM
+      exact (Multiset.one_le_count_iff_mem.mpr hγw).trans
+        (count_le_map_sum (f := fun w => w.hiddenAdt.val) hw)
+    · rw [Multiset.count_eq_zero_of_notMem hγ]
+      exact Nat.zero_le _
+  have hret : (Value.tuple ws).retained = (ws.map Value.retained).sum := by
+    rw [Value.retained, foldl_retained_eq_sum ws 0, zero_add]
+  have hsplit : (ws.map Value.hiddenOf).sum =
+      (ws.map fun w => w.hiddenAdt.val).sum + (ws.map Value.retained).sum := by
+    show (ws.map fun w => w.hiddenAdt.val + w.retained).sum = _
+    exact List.sum_map_add
+  rw [Value.hiddenOf, hret, hsplit]
+  exact add_le_add_left hadt _
+
 /-- **`hidden(v)` splits over the components of a tuple** whose hidden lists are pairwise
     distinct. -/
 theorem Value.HiddenDistinct.hiddenOf_tuple {ws : List Value}
@@ -603,17 +648,16 @@ theorem Subtype.hiddenAdtM_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype D Δ Γ Α Λ v v') : v'.hiddenAdtM = v.hiddenAdtM := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v v' _ => v'.hiddenAdtM = v.hiddenAdtM)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v'.hiddenAdtM = v.hiddenAdtM)
   case transRule =>
-    intro _ _ _ _ _ _ _ _ ih₀ ih₁
+    intro _ _ _ _ _ _ _ ih₀ ih₁
     exact ih₁.trans ih₀
   case refl =>
     intros
     subst_vars
     rfl
-  case literalValue | deadMutBorrow | cyclicMutBorrow | shrBorrow | deadShrBorrow | mutLoan |
-    cyclicMutLoan | resBorrow | cyclicResBorrow | activatedResBorrowRight | cyclicResLoan | fnPtr |
+  case literalValue | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan |
+    cyclicMutLoan | resBorrow | cyclicResBorrow | activatedResBorrowRight | fnPtr |
     botBotEmpty | symbolicElim | symbolicSubtype | activatedResLoanRight =>
     intros
     subst_vars
@@ -621,7 +665,7 @@ theorem Subtype.hiddenAdtM_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | resLoan | box |
     botBotValue | ifThenElse | fakeMutLoanDeadLeft | activatedResBorrowLeft | shrLoanDeadLeft |
     bot | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight | activatedResLoan |
-    activatedResLoanLeft | ghost =>
+    activatedResLoanLeft | ghost | cyclicMutBorrow | cyclicResLoan =>
     intros
     subst_vars
     simp only [Value.hiddenAdtM]
@@ -659,11 +703,6 @@ theorem Subtype.hiddenAdtM_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
     refine List.ext_getElem (by simp [hlen]) (fun i h₁ h₂ => ?_)
     simp only [List.getElem_map]
     exact ih i (by simpa using h₂)
-  case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan |
-    fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow |
-    cyclicResBorrow | resLoan | activatedResLoan | ghost | cyclicResLoan | box | bot | fnPtr |
-    tuple | mutBorrow | adt | ifThenElse =>
-    intros; trivial
 
 /-- A subtyped-value sequence keeps the ADT hidden lists. -/
 theorem subtypedValSequence.hiddenAdtM_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}

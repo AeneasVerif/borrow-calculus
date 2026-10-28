@@ -159,28 +159,27 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : w.returnObservations ⊆ v.returnObservations := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
   case refl =>
     intros; subst_vars
     exact List.Subset.refl _
   case transRule =>
-    intro _ Α Λ v mid w hs ht ihs iht a ha
+    intro Α Λ v mid w hs ht ihs iht a ha
     exact ihs (iht ha)
-  case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
-    | cyclicResBorrow | cyclicResLoan | botBotEmpty
+  case literalValue | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
+    | cyclicResBorrow | botBotEmpty
     | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
     intros; subst_vars
     simpa only [Value.returnObservations] using List.Subset.refl _
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
     | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight | activatedResBorrow
     | activatedResLoan | resLoan | fakeMutLoanDeadLeft | shrLoanDeadLeft
-    | activatedResBorrowLeft | activatedResLoanLeft | ghost =>
+    | activatedResBorrowLeft | activatedResLoanLeft | ghost | cyclicMutBorrow | cyclicResLoan =>
     intros; subst_vars
     simp only [Value.returnObservations]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
+    intro Α Λ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
     subst hv
     have chain (k : Nat) (hk : k < vl.length) :
         vl[k].returnObservations ⊆ vl[0].returnObservations := by
@@ -192,7 +191,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.returnObservations, hstart, hend] using
       chain (f :: fs).length (by omega)
   case tuple =>
-    intro _ Α Λ v w vs ws hv hw hlen hi ih
+    intro Α Λ v w vs ws hv hw hlen hi ih
     subst_vars
     simp only [Value.returnObservations]
     intro a ha
@@ -223,12 +222,6 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i ih
     simp only [Value.returnObservations]
     exact List.cons_subset_cons _ ih
-  case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
-    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-    | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-    | box | bot | tuple | mutBorrow | adt | ifThenElse | fnPtr | ghost =>
-    intros
-    trivial
 
 private theorem SubtypeSteps.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : SubtypeSteps D Δ Γ v w) :

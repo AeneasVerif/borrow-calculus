@@ -699,7 +699,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     have h₁ : HiddenWf D Γ (Env.consAnon v_c Ω') := by
       refine HiddenWf.swap (Q := []) hpl.read_at_output (.base rfl rfl) hwrite ?_
         (hhwf₀.consAnon (fun _ _ _ _ _ _ _ _ hr => by cases Read.leaf_eq hloanLeaf hr)
-          (by simp [Value.hiddenAdt]))
+          (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]))
       apply Finset.eq_empty_of_forall_notMem
       intro a ha
       obtain ⟨ha, hah⟩ := Finset.mem_inter.mp ha
@@ -717,7 +717,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     simpa [Env.consAnonList] using
       HiddenWf.wrapHead (e := .deref)
         (fun S r hr hadt => Read.adt_of_oneChild (by intros; simp [target]) hch hr hadt)
-        (by simp [target, Value.hiddenAdt]) h₁
+        (by simp [target, Value.hiddenAdt]) (by simp [target, Value.retained]) h₁
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-MutableBorrow: the
     -- justifying shared loans inside `v_c` are read through the new borrow (with the extra
     -- `deref`, whose initial lifetime `α` must be `≥` the constraint's shorter lifetime).
@@ -823,7 +823,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     have h₁ : HiddenWf D Γ Ω' :=
       HiddenWf.wrapAt (e := .loan) hpl.read_at_output hwrite
         (fun S r hr hadt => Read.adt_of_oneChild (by intros; simp [loan]) hch hr hadt)
-        (by simp [loan, Value.hiddenAdt]) hwl
+        (by simp [loan, Value.hiddenAdt]) (by simp [loan, Value.retained]) hwl
         (fun _ _ _ a ha => by
           simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton] at ha
           rcases ha with ((rfl | rfl) | ha) | ha
@@ -833,7 +833,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
           · exact hfh a ha) hhwf₀
     simpa [Env.consAnonList] using
       h₁.consAnon (fun _ _ _ _ _ _ _ _ hr => absurd (Read.leaf_eq htLeaf hr) (by simp [target]))
-        (by simp [target, Value.hiddenAdt])
+        (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained])
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-ReservedBorrow: a justifying
     -- read through the new reserved loan needs the constraint's shorter lifetime below `α`.
     exact sorry
@@ -966,7 +966,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         simpa [Env.consAnonList] using
           HiddenWf.consAnon (v := target)
             (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
-            (by simp [target, Value.hiddenAdt])
+            (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained])
             (HiddenWf.hwrap hlk hcur hW (.inr (fun a ha => by cases ha; exact hαh)) hhwf₀)
   · have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
     obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
@@ -1100,7 +1100,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     simpa [Env.consAnonList] using
       HiddenWf.consAnon (v := target)
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
-        (by simp [target, Value.hiddenAdt]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
+        (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
   · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon target
@@ -1229,7 +1229,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     simpa [Env.consAnonList] using
       HiddenWf.consAnon (v := target)
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
-        (by simp [target, Value.hiddenAdt]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
+        (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained]) (HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
   · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon target
@@ -1795,7 +1795,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
       hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_, ?_⟩, rfl, ?_⟩
   · simpa [Env.consAnonList] using
       HiddenWf.consAnon (fun _ _ _ _ _ _ _ _ hr => absurd (leaf hr) (by simp))
-        (by simp [Value.hiddenAdt]) (by simpa [Env.consAnonList] using hhwf)
+        (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) (by simpa [Env.consAnonList] using hhwf)
   · simpa [Env.consAnonList] using
       HiddenConstraintsValid.consAnon (Value.fnPtr f τs τ_fn τ_fn)
         (by simpa [Env.consAnonList] using hhcv)

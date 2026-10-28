@@ -197,7 +197,7 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
   · obtain ⟨ρ, res₀, vis₀, α', p₀, c₀, β', ts₀, hs, hp, hpos, ht⟩ :=
       h.reservedRecordsRel.resLoan_origin hr
     exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
-  · obtain ⟨ρ, vis₀, β', ts₀, hs, hpos, ht⟩ := h.reservedRecordsRel.cyclicResLoan_origin hr
+  · obtain ⟨ρ, vis₀, β', ts₀, c₀, hs, -, hpos, ht⟩ := h.reservedRecordsRel.cyclicResLoan_origin hr
     exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
 
 theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx}

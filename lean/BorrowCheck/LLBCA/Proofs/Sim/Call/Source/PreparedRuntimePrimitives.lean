@@ -181,13 +181,14 @@ theorem runtime_conditional_framed
       (BC.Value.ClosedIn.toLCv
         ((BC.Compat.closed_iff hi.core.wellFormedAndLive.declsWf hc).mpr ht.closed))
       (BC.Value.ClosedIn.toLCv ht.closed) η.symm
+  have hlBC₀ := (allValidLifetimes_substSymbols η.symm Γ.toBC τ').mpr hlBC
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hl
   have ht₀ := ht.substSymbols η.symm
   obtain ⟨E', hwrite⟩ :=
     writeExists_of_place hp (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm))
   have hi' := conditional_write_preserves hi hp hu hm
-    (Value.RealizesPath.env_bot_not_mem hreal hr) hrflag hc₀ hl₀ ht₀ hwrite
+    (Value.RealizesPath.env_bot_not_mem hreal hr) hrflag hc₀ hlBC₀ ht₀ hwrite
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
       (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by

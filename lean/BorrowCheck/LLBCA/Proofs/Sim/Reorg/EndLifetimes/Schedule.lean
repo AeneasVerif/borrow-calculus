@@ -435,11 +435,11 @@ private theorem Values.Endable.get {Δ : TyVarCtx}
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Forgettable.tuple_get {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {values : List Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.tuple values))
     (i : Nat) (hi : i < values.length) :
-    ∃ Y' : LftMultiset, Forgettable D Δ Γ μ Α Y' inside values[i] := by
+    ∃ Y' : Multiset Lifetime, Forgettable D Δ Γ μ Α Y' inside values[i] := by
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -448,7 +448,8 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | tuple htarget hlenY _ _ hcomponents =>
       injection htarget
       subst_vars
-      exact ⟨_, hcomponents i hi (hlenY ▸ hi)⟩
+      exact ⟨_, (hcomponents i hi (hlenY ▸ hi)).equiv
+        ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.subset_union_left⟩⟩
   | lit htarget => cases htarget
   | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
@@ -466,14 +467,14 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
       simp only [reduceCtorEq] at *
 
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {Γ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {values : List Value} {ηs : List Lifetime}
     (h : Forgettable D Δ (.ext Γ) μ Α Y inside
       (.adt T n? cons αs τs values ηs))
     (i : Nat) (hi : i < values.length) :
-    ∃ Y' : LftMultiset, Forgettable D Δ (.ext Γ) μ Α Y' inside values[i] := by
+    ∃ Y' : Multiset Lifetime, Forgettable D Δ (.ext Γ) μ Α Y' inside values[i] := by
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -484,7 +485,8 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
       rename_i ηs₀ _ _ _ _ _ _ _ _ _
       by_cases hext : (BC.ExtLftCtx.ext Γ).extendC (BC.LftOptConstraint.leEach μ ηs₀) = .ext Γ
       · rw [hext] at hfields
-        exact ⟨_, hfields i hi (hlenY ▸ hi)⟩
+        exact ⟨_, (hfields i hi (hlenY ▸ hi)).equiv
+          ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩⟩
       · -- TODO(exadt-w3): a field of an ADT value with hidden lifetimes `η⃗`, forgotten
         -- under a mutable borrow (`μ^? ≠ ∅`), is forgettable in `ext(Γ) ∪ {μ^? ≤ η⃗}`
         -- (Forgettable-Adt), not in `ext(Γ)`; the endable evidence needs it in `ext(Γ)`.
@@ -1747,7 +1749,7 @@ private inductive Value.EndableEvidence
       source.Endable D Δ (Γ.killSet Alpha) →
       EndableEvidence D Δ Γ Alpha v
   | forgettable : ∀ {source : Value} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y : LftMultiset} {inside : Bool},
+      {Y : Multiset Lifetime} {inside : Bool},
       v = source →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside source →
       EndableEvidence D Δ Γ Alpha v
@@ -2050,7 +2052,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget hsub hforgetInner =>
+            | mutBorrow htarget _ _ hsub hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
@@ -2673,7 +2675,7 @@ private theorem Env.ReorgInvariant.ready_resBorrow {Δ : TyVarCtx}
   subst π_l'
   cases hloan.det hloan'
   obtain ⟨ht, hf⟩ := hinv.pending_resLoan_current hhid hloan hd
-  exact ⟨ht.trans_subtype hp, hf⟩
+  exact ⟨ht.trans_ext hp, hf⟩
 
 private theorem Env.ReorgInvariant.ready_cyclicResBorrow {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2889,7 +2891,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
-          hlocal.forgettable ForgetSide.inside (.root _ _) (LftMultiset.subset_refl _)
+          hlocal.forgettable ForgetSide.inside (.root _ _) le_rfl
             hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow
@@ -3059,15 +3061,15 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               simp only [↓reduceIte, Value.toBC, htoF]
               exact .mutLoan rfl rfl hle (.refl rfl)
         have hreserved := Env.returnReserved_reservedPairs hloan hinner hwrite hlinks houterWrite
-          hbackCut hbackRoot hinv.wellFormed
+          hbackCut hbackRoot hgrowF hinv.wellFormed
         have hcutShared : cut.SharedLoanUnique :=
           Env.returnReserved_cut_sharedLoanUnique hloan hwrite hinv.wellFormed
         have hreturnedShared : v_f.SharedLoanUnique :=
           hseqF.sharedLoanUnique (hseqP.sharedLoanUnique hcutShared)
         have htypeF : HasType D Δ (Γ.killSet Alpha) ∅ v_p f_l := by
-          refine HasType.of_subtype ?_
+          refine HasType.trans_ext (HasType.of_subtype ?_) hfuture
           rw [htoP]
-          exact BC.Subtype.trans hreturn hfuture
+          exact hreturn
         have hcutOrigin : ∀ {Q w} {a : ReturnObservation}, Read cut Q w → a.At w →
             ∃ R u, Read current R u ∧ a.At u := by
           intro Q w a hr ha

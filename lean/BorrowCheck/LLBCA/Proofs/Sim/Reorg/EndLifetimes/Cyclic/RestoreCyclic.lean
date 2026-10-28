@@ -98,15 +98,10 @@ theorem Env.ReorgInvariant.cyclicMutBorrow_retargetHidden {Δ : TyVarCtx}
   · refine Or.inr (Or.inr ⟨some x, hx, ?_, hle⟩)
     intro a ha haS
     cases ha
-    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp haS) with hadt | hret
-    · exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
-        (hinv.hiddenInv.hiddenSub
-          ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenAdt_subset
-            hadt))
-    · -- TODO(exadt-w3): a BC-live cover witness `x ∈ Ω.alphaAt π_l` of the cyclic set is not
-      -- retained in the borrow's payload: `x ∉ retained(v_c)` (no invariant constrains the
-      -- retained lists; needed because a chain step of `has_type` may bind `x ∈ hidden(v_c)`).
-      exact (sorry : x ∉ v_c.retained) hret
+    exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
+      (hinv.hiddenInv.hiddenSub
+        ((hborrow.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))).hiddenOf_subset
+          haS))
 
 /-- The reserved counterpart of `cyclicMutBorrow_retargetHidden`: the loan's retained
     current is retargeted from `Α_c` to the borrow's replay index. -/
@@ -127,15 +122,9 @@ theorem Env.ReorgInvariant.cyclicResLoan_retargetHidden {Δ : TyVarCtx}
   · refine Or.inr (Or.inr ⟨some x, hx, ?_, hle⟩)
     intro a ha haS
     cases ha
-    rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp haS) with hadt | hret
-    · exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
-        (hinv.hiddenInv.hiddenSub
-          ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenAdt_subset hadt))
-    · -- TODO(exadt-w3): a BC-live cover witness `x` of the cyclic set in the borrow's replay
-      -- index is not retained in the loan's current: `x ∉ retained(current)` (no invariant
-      -- constrains the retained lists; needed because a chain step of `has_type` may bind
-      -- `x ∈ hidden(current)`).
-      exact (sorry : x ∉ current.retained) hret
+    exact LftCtx.not_hidden_of_mem_killSet_toBC_live hlive
+      (hinv.hiddenInv.hiddenSub
+        ((hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenOf_subset haS))
 
 /-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.
 

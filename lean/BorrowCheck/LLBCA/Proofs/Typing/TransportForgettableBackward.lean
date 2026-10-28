@@ -92,19 +92,6 @@ private theorem xf_shrLoan_inv {β : Option Lifetime} {τ : BC.Value}
   | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv
   | symbolic hv | ifThenElse hv => cases hv
 
-private theorem xf_resBorrow_inv {α β : Option Lifetime} {τ_p τ_f : BC.Value}
-    (h : BC.ExtForgettable D Δ Γ μ Α inside (.resBorrow α τ_p β τ_f)) :
-    BC.ExtForgettable D Δ Γ μ Α inside (.mutBorrow β τ_f τ_p) := by
-  cases h with
-  | resBorrow hv hf =>
-      injection hv with hα hp hβ hf'
-      rw [BC.LftVar.monadLift_inj] at hα hβ
-      subst hα hp hβ hf'
-      exact hf
-  | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
-  | shrLoan hv | mutBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv
-  | symbolic hv | ifThenElse hv => cases hv
-
 private theorem xf_resLoan_inv {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     (h : BC.ExtForgettable D Δ Γ μ Α inside (.resLoan α τ_p τ_c β τ_f)) :
     BC.ExtForgettable D Δ Γ μ Α inside (.mutBorrow α τ_p τ_c) ∧
@@ -177,10 +164,17 @@ private theorem ext_extendC_leEach_trivial {Γ₀ : BC.LftCtx} {μ : Option Life
   · exact BC.LftCtx.extend_nil_leEach_none Γ₀ []
 
 /-- A budget covering the hidden lifetimes of a value covers those of a value hiding less. -/
-private theorem budget_of_hiddenOf_le {v w : Value} {Y : LftMultiset}
-    (hle : w.hiddenOf ≤ v.hiddenOf) (hY : (v.hiddenOf : LftMultiset) ⊆ Y) :
-    (w.hiddenOf : LftMultiset) ⊆ Y :=
-  fun γ => le_trans (Multiset.count_le_of_le γ hle) (hY γ)
+private theorem budget_of_hiddenOf_le {v w : Value} {Y : Multiset Lifetime}
+    (hle : w.hiddenOf ≤ v.hiddenOf) (hY : v.hiddenOf ≤ Y) : w.hiddenOf ≤ Y :=
+  le_trans hle hY
+
+/-- A leaf premise `chain_forget` holds with the empty chain when the image is extended
+    forgettable in `ext(Γ)` (nothing is bound). -/
+private theorem chainForget_ext {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} (h : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
+    chainForget D Δ (.ext Γ) μ Α Y inside τ :=
+  chainForget.of_extForgettable h
 
 /-- `transportForgettableBackward_budget`, by strong induction on the size of the value, with the
     well-formedness index `Αw` independent of the forgettability index `Α`. The budget `Y`
@@ -188,9 +182,10 @@ private theorem budget_of_hiddenOf_le {v w : Value} {Y : LftMultiset}
     `hidden(v)` splits over the components, `Value.HiddenDistinct.hiddenOf_tuple`). -/
 private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} (hD : D.WellFormed) (n : Nat) :
-    ∀ {v : Value} {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : LftMultiset} {inside allowDead : Bool},
+    ∀ {v : Value} {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime}
+      {inside allowDead : Bool},
       sizeOf v < n → v.WellFormed D Δ Γ Αw allowDead →
-      (v.hiddenOf : LftMultiset) ⊆ Y → v.HiddenDistinct →
+      v.hiddenOf ≤ Y → v.HiddenDistinct →
       BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside v.toBC →
       Forgettable D Δ (.ext Γ) μ Α Y inside v := by
   induction n with
@@ -210,61 +205,63 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           exact .var rfl (xf_var_inv hf)
       | tuple vs =>
           simp only [Value.toBC] at hf
-          refine .tuple rfl (Ys := vs.map fun w => (w.hiddenOf : LftMultiset))
-            (by simp) (by rw [← hdist.hiddenOf_tuple_budget]; exact hY)
-            (Value.hiddenOf_funded_map vs) (fun i hi _ => ?_)
-          have hi' : i < (vs.map Value.toBC).length := by simpa only [List.length_map] using hi
-          have hfi := xf_tuple_inv hf i hi'
-          rw [List.getElem_map] at hfi
-          have hlt := Value.getElem_size_lt vs i hi
-          rw [List.getElem_map]
-          exact ih (by omega) (Values.WellFormed.get hwf i hi) (LftMultiset.subset_refl _)
-            (hdist.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) hfi
+          refine .tuple rfl (Ys := vs.map Value.hiddenOf)
+            (by simp) (by unfold lftBudgetSum; rw [← hdist.hiddenOf_tuple]; exact hY)
+            (fun i hi hi' => by simp only [List.getElem_map]; exact le_refl _) (fun i hi _ => ?_)
+          /- TODO(exadt-w3): Forgettable-Tuple now checks the component `vs[i]` in the context
+             consuming its siblings' budgets, `⟨Γ, ∅, ⊎_{j≠i} hidden(vs[j])⟩`, while the
+             induction (and the BC forgettability `xf_tuple_inv hf i`) is in `ext(Γ)`. Needs the
+             induction generalized to contexts with consumed lifetimes, i.e. that the leaf
+             premises built from `ext(Γ)` (empty chains, BC forgettability of sub-images) stay
+             valid when the siblings' hidden lifetimes are consumed (hidden-distinctness of
+             `v`, and the images avoiding them). -/
+          sorry
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | true =>
               simp only [Value.toBC] at hf
-              exact .mutLoan rfl hf
+              exact .mutLoan rfl (chainForget_ext hf)
           | false =>
               simp only [Value.toBC] at hf
-              exact .mutLoan rfl (.mutLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _)
-                (by rw [BC.ExtLftCtx.seal_ext]; exact hf) (Or.inr (hwf.2.1 rfl)))
+              exact .mutLoan rfl (chainForget_ext (.mutLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _)
+                (by rw [BC.ExtLftCtx.seal_ext]; exact hf) (Or.inr (hwf.2.1 rfl))))
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBC] at hf
           obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv hf
-          exact .mutBorrow rfl (Chain.of_ext hsub)
+          exact .mutBorrow rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub)
             (ih (by simp only [Value.mutBorrow.sizeOf_spec] at hs; omega) hwf.2.2.2.1
               (budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
-              (hdist.read (.derefMutBorrow rfl rfl (.base rfl rfl))) hc)
+              (hdist.read (.derefMutBorrow rfl rfl (.base rfl rfl))) hc.change_alpha_inside)
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
           exact .deadMutBorrow rfl (BC.ExtLftCtx.notForbidden_ext _ _)
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | true =>
               simp only [Value.toBC] at hf
-              exact .cyclicMutLoan rfl hf
+              exact .cyclicMutLoan rfl (chainForget_ext hf)
           | false =>
               simp only [Value.toBC] at hf
-              exact .cyclicMutLoan rfl (.mutLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _)
-                (by rw [BC.ExtLftCtx.seal_ext]; exact hf) (Or.inr (hwf.1 rfl)))
+              exact .cyclicMutLoan rfl (chainForget_ext (.mutLoan rfl
+                (BC.ExtLftCtx.notForbidden_ext _ _) (by rw [BC.ExtLftCtx.seal_ext]; exact hf)
+                (Or.inr (hwf.1 rfl))))
       | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC] at hf
           obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv hf
           have hdead : BC.LftDead (Γ : BC.LftCtx) β := hwf.2.1
           rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hdead] at hsub
-          refine .cyclicMutBorrow rfl (Chain.of_ext hsub) ?_
-          -- TODO(exadt-w3): FALSE under the current invariant (session 2026-10-27d, N3
-          -- counterexample): `fv(ext Γ, β, filter(Γ, β, Α), true, inner)` does not follow from
-          -- `hc` and `has_type(inner, τ_c)` (`hwf.2.2.1`), whose budget is all of `hidden(inner)`.
-          -- With proposal (A) (stored `Forgettable₀ (ext Γ) ∅ true inner` in the CMB clause of
-          -- `Value.WellFormed`) this is `Forgettable.none_mu_dead hwf.2.1 h.change_alpha_inside`.
+          refine .cyclicMutBorrow rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub) ?_
+          /- TODO(exadt-w3): N3 at the CMB content: `fv(ext Γ, β, Α_c, Y, true, inner)` from the
+             BC forgettability `hc` of the current type `τ_c` (index-inert at `inside = true`,
+             so at `Α_c` by `change_alpha_inside`) and the typing `has_type(inner, τ_c)` at `∅`
+             (`hwf.2.2.1`; the retargeting `∅ → Α_c` is vacuous). Needs the `chain_forget` head
+             decomposition (D-N3); D-FILT (b′) removed the index obstruction. -/
           sorry
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hf
           have hlt : sizeOf inner < n := by
             simp only [Value.virtualMutLoan.sizeOf_spec] at hs
             omega
-          refine .virtualMutLoan rfl hf ?_
+          refine .virtualMutLoan rfl (chainForget_ext hf) ?_
           cases inside with
           | true =>
               -- TODO(exadt-w3): `inner` forgettable at `μ^?` inside a borrow from its stored
@@ -318,22 +315,23 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           cases res with
           | false =>
               simp only [Value.toBC] at hf
-              exact .resBorrow rfl hf
+              exact .resBorrow rfl (fun h => by cases h) (fun _ => chainForget_ext hf)
           | true =>
               simp only [Value.toBC] at hf
               have hf' : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside
                   (.resBorrow ((some α : Option Lifetime)) (latestFuture τ_p τs) β τ_f) := hf
-              exact .resBorrow rfl (xf_resBorrow_inv hf')
+              exact .resBorrow rfl (fun _ => chainForget_ext hf') (fun h => by cases h)
       | activatedResBorrow α τ_p β τ_f v_b =>
           simp only [Value.toBC] at hf
           -- TODO(exadt-w3): FALSE under the current invariant (session 2026-10-27d, N3
           -- counterexample): `v_b` forgettable does not follow from the BC forgettability of
           -- `mutBorrow β τ_f τ_p` and `has_type(v_b, …)` (`hwf.2.2`). Needs proposal (A) (stored
-          -- forgettability of `v_b`), then the `inside`/`μ^?` adjustments.
-          exact .activatedResBorrow rfl hf sorry
+          -- forgettability of `v_b`), then the `inside`/`μ^?` adjustments. The positional route
+          -- is FALSE as well (session 2026-10-27q counterexample).
+          exact .activatedResBorrow rfl (chainForget_ext hf) sorry
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           simp only [Value.toBC] at hf
-          exact .cyclicResBorrow rfl hf
+          exact .cyclicResBorrow rfl (chainForget_ext hf)
       | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
           have hlt : sizeOf v_c < n := by
             simp only [Value.resLoan.sizeOf_spec] at hs
@@ -355,26 +353,31 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               have hchain : Chain D Δ ((BC.ExtLftCtx.ext Γ).kill α) v_c.hiddenOf ∅ .regular
                   v_c.toBC τ_p := by
                 rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
-                exact ht
+                exact ht.toChain
               have hdead : BC.LftDead (BC.ExtLftCtx.ext (Γ : BC.LftCtx)).ctx α := hd
-              have hYc : (v_c.hiddenOf : LftMultiset) ⊆ Y := budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
-              exact .resLoan rfl (hchain.mono_budget hYc)
-                ((Forgettable.none_mu_dead hdead hfc.change_alpha_inside).mono_budget hYc) hfuture
+              have hYc : v_c.hiddenOf ≤ Y :=
+                budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
+              exact .resLoan rfl hYc (by simp [BC.ExtLftCtx.ext]) hchain
+                ((Forgettable.none_mu_dead hdead hfc.of_empty_alpha).mono_budget hYc)
+                (chainForget_ext hfuture)
           | true =>
               simp only [Value.toBC] at hf
               obtain ⟨hborrow, hfuture⟩ := xf_resLoan_inv hf
               obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv hborrow
-              exact .resLoan rfl (Chain.of_ext hsub)
-                (ih hlt hwf.2.2.2.1 (budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
-                  (hdist.read (.resLoan rfl rfl (.base rfl rfl))) hc) hfuture
+              exact .resLoan rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub)
+                (ih hlt hwf.2.2.2.1 (budget_of_hiddenOf_le
+                  (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
+                  (hdist.read (.resLoan rfl rfl (.base rfl rfl))) hc.change_alpha_inside)
+                  (chainForget_ext hfuture)
       | activatedResLoan α τ_p τ_c β τ_f v_l =>
           simp only [Value.toBC] at hf
           obtain ⟨-, hloan⟩ := xf_resLoan_inv hf
-          refine .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) hloan ?_
+          refine .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) (chainForget_ext hloan) ?_
           -- TODO(exadt-w3): FALSE under the current invariant (session 2026-10-27d, N3
           -- counterexample): `v_l` forgettable does not follow from `hloan` and
           -- `has_type(v_l, mutLoan β τ_f)` (`hwf.2.2.2`). Needs proposal (A) (stored
-          -- forgettability of `v_l`), then the `inside`/`μ^?` adjustments.
+          -- forgettability of `v_l`), then the `inside`/`μ^?` adjustments. The positional route
+          -- is FALSE as well (session 2026-10-27q counterexample).
           sorry
       | ghost v_l ηs =>
           simp only [Value.toBC] at hf
@@ -387,11 +390,12 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           cases vis with
           | true =>
               simp only [Value.toBC] at hf
-              exact .cyclicResLoan rfl hf
+              exact .cyclicResLoan rfl (chainForget_ext hf)
           | false =>
               simp only [Value.toBC] at hf
-              exact .cyclicResLoan rfl (.mutLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _)
-                (by rw [BC.ExtLftCtx.seal_ext]; exact hf) (Or.inr (hwf.2.1 rfl)))
+              exact .cyclicResLoan rfl (chainForget_ext (.mutLoan rfl
+                (BC.ExtLftCtx.notForbidden_ext _ _) (by rw [BC.ExtLftCtx.seal_ext]; exact hf)
+                (Or.inr (hwf.2.1 rfl))))
       | box inner =>
           simp only [Value.toBC] at hf
           exact .box rfl
@@ -415,27 +419,18 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 simp only [Value.toBC] at hf
                 have hfields := xf_cons_inv hf
                 refine .adt rfl hd hshape hlenτ.symm hm hlenvs (fun h => by cases h) rfl
-                  (Ys := vs.map fun w => (w.hiddenOf : LftMultiset))
-                  (by simp) (fun _ => ⟨?_, Value.hiddenOf_funded_map vs⟩)
+                  (Ys := vs.map Value.hiddenOf)
+                  (by simp) (fun _ => ⟨?_, fun k hk hk' => by
+                    simp only [List.getElem_map]; exact le_refl _⟩)
                   (fun h => by cases h) (fun k hk _ => ?_)
-                · intro γ
-                  refine le_trans ?_ (hY γ)
+                · refine le_trans ?_ hY
                   rw [hdist.hiddenOf_adt]
-                  simp only [LftMultiset.sum, LftMultiset.ofMultiset, List.map_map,
-                    Multiset.count_add]
-                  refine le_trans (le_of_eq ?_) (Nat.le_add_left _ _)
-                  clear hfields hrest hvs hwk hdist hY hf hwf hs hlenvs
-                  induction vs with
-                  | nil => simp
-                  | cons w ws ihl => simp [ihl]
-                rw [hΓ']
-                have hk' : k < (vs.map Value.toBC).length := by
-                  simpa only [List.length_map] using hk
-                have hfk := hfields k hk'
-                rw [List.getElem_map] at hfk
-                rw [List.getElem_map]
-                exact ih (hvs k hk) (hwk k hk) (LftMultiset.subset_refl _)
-                  (hdist.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) hfk
+                  exact Multiset.le_add_left _ _
+                /- TODO(exadt-w3): as in the tuple case, Forgettable-Adt checks the field `vs[k]`
+                   in the context consuming its siblings' budgets, while the induction (and
+                   `hfields k`) is in `ext(Γ)`: needs the induction generalized to contexts with
+                   consumed lifetimes. -/
+                sorry
             | false =>
                 obtain ⟨lfts, rfl⟩ : ∃ lfts, αs = some lfts := by
                   cases αs with
@@ -445,8 +440,9 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 simp only [Value.toBC] at hf
                 have hwhole := hf
                 refine .adt rfl hd hshape hlenτ.symm hm hlenvs
-                  (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, coeLft_eq_map lfts ▸ hwhole⟩) rfl
-                  (Ys := vs.map (fun w => (w.hiddenOf : LftMultiset))) (by simp)
+                  (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm,
+                    chainForget_ext (coeLft_eq_map lfts ▸ hwhole)⟩) rfl
+                  (Ys := vs.map Value.hiddenOf) (by simp)
                   (fun h => by cases h) (fun _ k hk hk' => by simp)
                   (fun k hk hk' => ?_)
                 rw [hΓ']
@@ -472,7 +468,8 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     -- TODO(exadt-w3): FALSE under the current invariant (session 2026-10-27d,
                     -- N3 counterexample inside a field): `vs[k]` forgettable does not follow from
                     -- `hfk` and `hty k hk hkf`. Needs proposal (A) (stored forgettability of the
-                    -- fields of a folded ADT), then the `inside` adjustment.
+                    -- fields of a folded ADT), then the `inside` adjustment. The positional
+                    -- route is FALSE as well (session 2026-10-27q counterexample).
                     sorry
                 | adt hv _ _ _ _ _ _ _ =>
                     -- TODO(exadt-w3): field of a folded ADT forgotten by ExtForgettable-Adt: the
@@ -503,24 +500,43 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           | true =>
               simp only [Value.toBC, ↓reduceIte] at hf
               obtain ⟨h₀, h₁⟩ := xf_ifThenElse_inv hf
-              exact .ifThenElse rfl (ih hlt hwf.1 (budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
-                (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) h₀) h₁
+              exact .ifThenElse rfl (ih hlt hwf.1 (budget_of_hiddenOf_le
+                (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
+                (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) h₀) (chainForget_ext h₁)
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hf
               obtain ⟨h₀, h₁⟩ := xf_ifThenElse_inv hf
-              exact .ifThenElse rfl (ih hlt hwf.1 (budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
-                (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) h₁) h₀
+              exact .ifThenElse rfl (ih hlt hwf.1 (budget_of_hiddenOf_le
+                (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
+                (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) h₁) (chainForget_ext h₀)
 
 /-- BC (extended) forgettability of the exact functional image of a well-formed value implies
     LLBCα forgettability, at a budget covering the hidden lifetimes of the value, whose
     hidden lists are pairwise distinct (e.g. any value read from `Ω` under `hidden_wf`,
     `HiddenWf.hiddenDistinct`). -/
 theorem transportForgettableBackward_budget {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
     {allowDead : Bool} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hY : (v.hiddenOf : LftMultiset) ⊆ Y) (hdist : v.HiddenDistinct)
+    (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
+    (hto : v.toBC = τ)
+    (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
+    Forgettable D Δ (.ext Γ) μ Α Y inside v := by
+  subst hto
+  exact transportForgettableBackward_aux hD (sizeOf v + 1) (Nat.lt_succ_self _) hwf hY hdist
+    hforget
+
+/-- `transportForgettableBackward_budget` with the well-formedness index `Αw` independent of the
+    forgettability index `Α`. -/
+theorem transportForgettableBackward_budget_w {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
+    {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Αw allowDead)
+    (hY : v.hiddenOf ≤ Y) (hdist : v.HiddenDistinct)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α Y inside v := by

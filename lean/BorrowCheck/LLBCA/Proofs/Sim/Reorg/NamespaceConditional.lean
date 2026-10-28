@@ -174,8 +174,9 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       fun x w _ => by simp [LftCtx.ofBC]⟩
     cases wrapped with
     | false | true =>
-        simp [Env.consAnonList, Env.hiddenAdt, conditionalFixtureEnv, conditionalFixtureHead,
-          Env.bindings, Value.hiddenAdt, LftCtx.ofBC]
+        simp [Env.consAnonList, Env.hiddenAdt, Env.hiddenOf, conditionalFixtureEnv,
+          conditionalFixtureHead, Env.bindings, Value.hiddenAdt, Value.hiddenOf, Value.retained,
+          LftCtx.ofBC]
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]

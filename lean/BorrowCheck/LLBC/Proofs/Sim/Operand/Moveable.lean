@@ -314,7 +314,7 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) {Y : LftMultiset}
+    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) {Y : Multiset Lifetime}
     (hf : Forgettable D Δ (.ext Γ) none ∅ Y false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
@@ -336,7 +336,8 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro w hwmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
       exact forgotten_shape hD (Values.WellFormed.get hw i hi)
-        (Values.AllValidLifetimes.get hal i hi) (hs i hi (hlenY ▸ hi))
+        (Values.AllValidLifetimes.get hal i hi) ((hs i hi (hlenY ▸ hi)).equiv
+          ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   | mutBorrow hv => subst hv; simp only [moveShape]
   | deadMutBorrow hv hbc =>
       subst hv
@@ -349,8 +350,11 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
       refine ⟨hsm.1, ?_⟩
-      exact BC.ExtForgettable.of_extSubtype hD hw.2.2.2.1
-        (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)
+      /- TODO(exadt-w3): the BC forgettability of the base future type `τ_f`. The leaf premise
+         is now `chain_forget` of `mutLoan β latest(τ_f, τ⃗)`: the BC forgettability is of the
+         chain's target, not of `latest(τ_f, τ⃗)`. Needs the inversion of `chain_forget` at a
+         mutable-loan head giving the forgettability of the future type. -/
+      sorry
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
   | activatedResBorrow hv hbc hi =>
@@ -390,7 +394,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
             · exact Or.inr hγ
         | false => exact Or.inr hγ
-      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha_of_notForbidden hd)⟩
+      exact ⟨hsm.1, forgotten_shape hD hwv hal.2 (hi.of_shrLoan_alpha (fun _ => Or.inl hdead))⟩
   | shrBorrow hv => subst hv; simp only [moveShape]
   | deadShrBorrow hv =>
       rename_i β τ ov
@@ -405,7 +409,8 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
       exact forgotten_shape hD (Values.WellFormed.get hw.2.1 i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-        (hs i hi (hlenY ▸ hi))
+        ((hs i hi (hlenY ▸ hi)).equiv
+          ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   | bot hv =>
       rename_i ov τ
       subst hv

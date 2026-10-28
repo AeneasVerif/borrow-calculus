@@ -37,7 +37,7 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
     (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l vc))
     (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)) :
     BC.Compat D f_l f_b := by
-  obtain ⟨ρ_l, vis₀, b₀, ts₀, hl₀, hpos, htrace⟩ := h.cyclicResLoan_origin hl
+  obtain ⟨ρ_l, vis₀, b₀, ts₀, c₀, hl₀, -, hpos, htrace⟩ := h.cyclicResLoan_origin hl
   obtain ⟨ρ_b, b₁, ts₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
   have hfb := (hb.weak_value hw).2.1
   exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
@@ -116,27 +116,29 @@ theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ π₀ β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c,
-      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
+    ∃ π₀ β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c,
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧
+      v₀_c.ContentRel D Δ v_c ∧
       π₀.pos = π.pos ∧ PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   cases hr with
   | base hl hr =>
       obtain ⟨v, Λ, hv, hΛ, hsub⟩ := h.lookup hl
-      obtain ⟨Q, β, tp₀, tp, tc₀, tc, hread, htrace⟩ := hsub.cyclicLinks.borrowOrigin hr
-      exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, .base hv hread, rfl, htrace⟩
+      obtain ⟨Q, β, tp₀, tp, tc₀, tc, v₀_c, hread, hc, htrace⟩ := hsub.cyclicLinks.borrowOrigin hr
+      exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, v₀_c, .base hv hread, hc, rfl, htrace⟩
 
 theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ π' β τ'_p_0 τ'_p τ'_c_0 τ'_c,
-      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
+    ∃ π' β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c,
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+      v_c.ContentRel D Δ v'_c ∧
       π'.pos = π.pos ∧ PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
   cases hr with
   | base hl hr =>
       obtain ⟨v', Λ, hv', hΛ, hsub⟩ := h.lookup_source hl
-      obtain ⟨Q, β, tp₀, tp, tc₀, tc, hread, htrace⟩ := hsub.cyclicLinks.borrowTarget hr
-      exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, .base hv' hread, rfl, htrace⟩
+      obtain ⟨Q, β, tp₀, tp, tc₀, tc, v'_c, hread, hc, htrace⟩ := hsub.cyclicLinks.borrowTarget hr
+      exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, v'_c, .base hv' hread, hc, rfl, htrace⟩
 
 theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx}
@@ -148,8 +150,10 @@ theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx}
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧ CompatType D v_c τ_f := by
   obtain ⟨π₀, vis₀, β, ts, hl, -, -⟩ := h.cyclicLoan_origin hr
   obtain ⟨π_b, γ, tp₀, tp, tc₀, tc, v, hb, hc⟩ := hw.cmlToCmb hl
-  obtain ⟨π_b', γ', tp'₀, tp', tc'₀, tc', hb', -, -⟩ := h.cyclicBorrow_target hb
-  exact ⟨π_b', γ', tp'₀, tp', tc'₀, tc', v, hb', hc⟩
+  obtain ⟨π_b', γ', tp'₀, tp', tc'₀, tc', v', hb', h₁, -, -⟩ := h.cyclicBorrow_target hb
+  refine ⟨π_b', γ', tp'₀, tp', tc'₀, tc', v', hb', ?_⟩
+  have hcontent := (hw.read hb).2.2.1
+  exact BC.Compat.trans (BC.Compat.symm (h₁.weak_compat hw.declsWf hcontent).2) hc
 
 theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx}
@@ -158,10 +162,12 @@ theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     ∃ π_l vis α τ_f τs,
       EnvRead Ω' π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧ CompatType D v_c τ_f := by
-  obtain ⟨π₀, γ, tp₀, tp, tc₀, tc, hb, -, -⟩ := h.cyclicBorrow_origin hr
+  obtain ⟨π₀, γ, tp₀, tp, tc₀, tc, v₀, hb, h₀, -, -⟩ := h.cyclicBorrow_origin hr
   obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hw.cmbToCml hb
   obtain ⟨π_l', vis', α', ts', hl', -, -⟩ := h.cyclicLoan_target hl
-  exact ⟨π_l', vis', α', tf, ts', hl', hc⟩
+  refine ⟨π_l', vis', α', tf, ts', hl', ?_⟩
+  have hcontent := (hw.read hb).2.2.1
+  exact BC.Compat.trans (BC.Compat.symm (h₀.weak_compat hw.declsWf hcontent).2) hc
 
 private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx}
@@ -203,8 +209,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
         obtain ⟨Q, β₀, β, tp', u', hr', htrace⟩ := hsub.mutBorrowOrigin hr
         exact ⟨⟨π.pos, Q⟩, .mutBorrow ℓ β₀ β tp₀ tp' u', .base hroot hr',
           rfl, rfl, rfl, htrace⟩
-  · obtain ⟨π₀, β, tp'₀, tp', tc'₀, tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
-    exact ⟨π₀, .cyclicMutBorrow ℓ Α_c β tp'₀ tp' tc'₀ tc' u, hr', rfl, rfl, hpos, htrace⟩
+  · obtain ⟨π₀, β, tp'₀, tp', tc'₀, tc', u₀, hr', -, hpos, htrace⟩ := h.cyclicBorrow_origin hr
+    exact ⟨π₀, .cyclicMutBorrow ℓ Α_c β tp'₀ tp' tc'₀ tc' u₀, hr', rfl, rfl, hpos, htrace⟩
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
 

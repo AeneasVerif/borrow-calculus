@@ -178,15 +178,15 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [he]
     exact hw.allLive q hq
 
-private theorem hiddenAdt_of_values_eq {Ω Ω' : Env}
+private theorem hiddenOf_of_values_eq {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd) :
-    Ω'.hiddenAdt = Ω.hiddenAdt := by
+    Ω'.hiddenOf = Ω.hiddenOf := by
   have key : ∀ (l : List (Binder × Value)),
-      l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) (∅ : Finset Lifetime) =
-        (l.map Prod.snd).foldl (fun acc v => acc ∪ v.hiddenAdt) ∅ := by
+      l.foldl (fun acc bv => acc + bv.2.hiddenOf) (0 : Multiset Lifetime) =
+        (l.map Prod.snd).foldl (fun acc v => acc + v.hiddenOf) 0 := by
     intro l
     rw [List.foldl_map]
-  simp only [Env.hiddenAdt]
+  simp only [Env.hiddenOf]
   rw [key, key, hv]
 
 /-- `hidden_wf` depends only on the values of the environment and on its named
@@ -203,7 +203,7 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
     fun π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs' hr hr' hne =>
       hdisj π π' T T' n n' cons cons' αs αs' τs τs' vs vs' ηs ηs'
         ((read_of_values_eq hv).mp hr) ((read_of_values_eq hv).mp hr') hne,
-    (hiddenAdt_of_values_eq hv).symm ▸ hsub⟩,
+    (hiddenOf_of_values_eq hv).symm ▸ hsub⟩,
     fun x w hm => hnamedH x w (hnamed x w hm)⟩
 
 /-- `hidden_constraints_valid` depends only on the values of the environment. -/

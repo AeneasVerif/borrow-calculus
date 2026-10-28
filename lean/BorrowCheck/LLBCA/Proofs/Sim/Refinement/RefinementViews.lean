@@ -2,83 +2,11 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-private theorem toBC_set_eq {vs : List Value} {i : Nat} {old new : Value}
-    (hget : vs[i]? = some old) (heq : new.toBC = old.toBC) :
-    (vs.set i new).map Value.toBC = vs.map Value.toBC := by
-  apply List.ext_getElem (by simp)
-  intro j hj hj'
-  by_cases hji : j = i
-  · subst j
-    simp only [List.getElem_map, List.getElem_set_self,
-      (List.getElem?_eq_some_iff.mp hget).2, heq]
-  · simp [Ne.symm hji]
-
-/-- Replacing a physical subvalue by an equal BC image preserves the complete
-    image, including under opaque retained nodes and hidden loans. -/
-theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
-    (hwrite : Write source P new target) (hread : Read source P old)
-    (heq : new.toBC = old.toBC) : target.toBC = source.toBC := by
-  induction hwrite generalizing old with
-  | base hP hout =>
-      subst_vars
-      have hsource := hread.det (.base rfl rfl)
-      subst old
-      exact heq
-  | var hv hP hout hinner ih
-  | cyclicMutBorrow hv hP hout hinner ih
-  | virtualMutLoan hv hP hout hinner ih
-  | activatedResLoan hv hP hout hinner ih
-  | activatedResBorrow hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
-      subst_vars
-      simp only [Value.toBC]
-  | derefBox hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
-  | ifThenElse hv hP hout hinner ih
-  | ghost hv hP hout hinner ih
-  | fakeMutLoan hv hP hout hinner ih =>
-      subst_vars
-      have hb := ih (hread.after_child rfl) heq
-      simp only [Value.toBC, hb]
-  | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
-      subst_vars
-      have hb := ih (hread.after_child rfl) heq
-      cases vis with
-      | false => simpa only [Value.toBC] using hb
-      | true => simp only [Value.toBC, hb]
-  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
-      subst_vars
-      have hb := ih (hread.after_child rfl) heq
-      cases res with
-      | false =>
-          cases vis with
-          | false => simp only [Value.toBC]
-          | true => simp only [Value.toBC]
-      | true => simp only [Value.toBC, hb]
-  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
-      subst_vars
-      cases vis with
-      | false => simp only [Value.toBC]
-      | true => simp only [Value.toBC]
-  | fieldTuple hv hget hP hout hinner ih =>
-      subst_vars
-      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
-      simp only [Value.toBC, toBC_set_eq hget hb]
-  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs i P Q
-      hv hget hP hout hinner ih =>
-      subst_vars
-      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
-      cases cons with
-      | false =>
-          cases αs with
-          | none => simp only [Value.toBC]
-          | some αs => simp only [Value.toBC]
-      | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}

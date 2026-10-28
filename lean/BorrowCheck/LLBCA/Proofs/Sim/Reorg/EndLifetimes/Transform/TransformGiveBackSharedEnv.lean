@@ -492,13 +492,13 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         have hv := hborrow.det hr
         cases hv
       obtain ⟨P, hpath, hi⟩ := hborrow.mutBorrow_prefix_inner hr hp hn
-      obtain ⟨Q, vis', β', ts', ht⟩ := hlinks.cyclicResLoanTarget hi
-      obtain ⟨Α, hc⟩ := hwf.wellFormed_read
-        (hborrow.append (.derefMutBorrow rfl rfl
-          (hi.append (.cyclicResLoan rfl rfl (.base rfl rfl)))))
-      exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q else Q), vis', β', ts', current,
-        hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
-        .refl (hc.to_allowDead hwf.declsWf)⟩
+      obtain ⟨Q, vis', β', ts', current', ht, -⟩ := hlinks.cyclicResLoanTarget hi
+      refine ⟨π_l ++ (if vis_l then PathElem.loan :: Q else Q), vis', β', ts', current',
+        hwrite_l.read_written.append (Read.givenBack_inner_intro ht), ?_⟩
+      -- TODO(exadt-w3): `SharedTransform current current'` along the content subtyping steps
+      -- (`ContentSteps current current'`): Subtype-CyclicReservedLoan now subtypes the retained
+      -- content, so the retargeted loan's content is no longer the same value.
+      sorry
     · obtain ⟨c₁, hr₁, h₁⟩ := hwrite_b.cyclicResLoanTarget_outside
         hwf.declsWf hwf.bindingsWf hborrow hborrowTransform htargetRootWf_b hr hp
       have hl₁ := (hwrite_b.read_disjoint hdisj.symm).mpr hloan
@@ -572,19 +572,15 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         simp at hvalue
       obtain ⟨Q, hpath, hinnerRead⟩ :=
         hborrow.mutBorrow_prefix_inner hread hprefix hneq
-      obtain ⟨Q', β', σ_p_0, σ_p, σ_c_0, σ_c, htarget, htrace⟩ :=
+      obtain ⟨Q', β', σ_p_0, σ_p, σ_c_0, σ_c, v'_c, htarget, -, -⟩ :=
         hlinks.cyclicLinks.borrowTarget hinnerRead
-      obtain ⟨Α_i, hinnerWf⟩ :=
-        hwf.wellFormed_read
-          (hborrow.append
-            (.derefMutBorrow rfl rfl
-              (hinnerRead.append
-                (.cyclicMutBorrow rfl rfl (.base rfl rfl)))))
-      exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q' else Q'),
-        β', σ_p_0, σ_p, σ_c_0, σ_c, v_c,
+      refine ⟨π_l ++ (if vis_l then PathElem.loan :: Q' else Q'),
+        β', σ_p_0, σ_p, σ_c_0, σ_c, v'_c,
         hwrite_l.read_written.append
-          (Read.givenBack_inner_intro htarget),
-        Value.SharedTransform.refl (hinnerWf.to_allowDead hwf.declsWf)⟩
+          (Read.givenBack_inner_intro htarget), ?_⟩
+      -- TODO(exadt-w3): `SharedTransform v_c v'_c` along the content subtyping steps
+      -- (`ContentRel v_c v'_c`): Subtype-CyclicMutableBorrow now subtypes the retained content.
+      sorry
     · obtain ⟨v₁_c, hread₁, ht₀₁⟩ :=
         hwrite_b.cyclicMutBorrowTarget_outside
           hwf.declsWf hwf.bindingsWf hborrow hborrowTransform

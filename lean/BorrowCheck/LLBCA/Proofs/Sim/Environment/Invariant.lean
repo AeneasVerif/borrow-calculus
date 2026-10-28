@@ -882,8 +882,9 @@ def Env.TransportHiddenFree (Ω : Env) : Prop :=
     cyclic sets (main-agent decisions in `reports/exadt-proof-progress.md`, "cyclic-pair (P)
     sites" items 2–3 and "after transport session" item 1). -/
 structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
-  /-- `hidden(Ω) ⊆ hidden(Γ)` (a conjunct of `hidden_wf`). -/
-  hiddenSub : Ω.hiddenAdt ⊆ Γ.hidden
+  /-- `hidden(Ω) ⊆ hidden(Γ)` (a conjunct of `hidden_wf`; as sets, retained lists
+      included). -/
+  hiddenSub : Ω.hiddenOf.toFinset ⊆ Γ.hidden
   /-- The ADT hidden lists of `Ω` are pairwise distinct (the distinctness conjuncts of
       `hidden_wf`). -/
   hiddenDistinct : Ω.HiddenListsDistinct
@@ -946,6 +947,119 @@ theorem EnvRead.hiddenAdt_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       exact hread.hiddenAdt_subset.trans
         (mem_subset_foldl_union (fun bv : Binder × Value => bv.2.hiddenAdt) hmem ∅)
+
+private theorem retained_le_foldl_values {vs : List Value} {w : Value} (hw : w ∈ vs)
+    (acc : Multiset Lifetime) :
+    w.retained ≤ vs.foldl (fun acc v => acc + v.retained) acc := by
+  have hge : ∀ (us : List Value) (a : Multiset Lifetime),
+      a ≤ us.foldl (fun acc v => acc + v.retained) a := by
+    intro us
+    induction us with
+    | nil => intro a; exact le_refl _
+    | cons u us ih => intro a; exact (Multiset.le_add_right _ _).trans (ih _)
+  induction vs generalizing acc with
+  | nil => cases hw
+  | cons u us ih =>
+      simp only [List.foldl_cons]
+      rcases List.mem_cons.mp hw with rfl | hw
+      · exact (Multiset.le_add_left _ _).trans (hge _ _)
+      · exact ih hw _
+
+/-- The retained lifetimes of a value read inside `v` are retained in `v`. -/
+theorem Read.retained_le {v w : Value} {P : PathElems} (h : Read v P w) :
+    w.retained ≤ v.retained := by
+  induction h with
+  | base _ hv => subst hv; exact le_refl _
+  | var hv _ _ ih | derefBox hv _ _ ih | derefMutBorrow hv _ _ ih | cyclicMutBorrow hv _ _ ih
+  | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | bot hv _ _ ih | shrLoan hv _ _ ih
+  | activatedResBorrow hv _ _ ih | resLoan hv _ _ ih | cyclicResLoan hv _ _ ih
+  | ifThenElse hv _ _ ih =>
+      subst hv
+      simpa only [Value.retained] using ih
+  | activatedResLoan hv _ _ ih | ghost hv _ _ ih =>
+      subst hv
+      simp only [Value.retained]
+      exact ih.trans (Multiset.le_add_right _ _)
+  | fieldTuple hv hi _ _ ih | fieldAdt hv hi _ _ ih =>
+      subst hv
+      simp only [Value.retained]
+      exact ih.trans (retained_le_foldl_values (List.mem_of_getElem? hi) _)
+
+/-- The hidden lifetimes of a value read inside `v` are hidden in `v`. -/
+theorem Read.hiddenOf_le {v w : Value} {P : PathElems} (h : Read v P w) :
+    w.hiddenOf ≤ v.hiddenOf :=
+  add_le_add (Finset.val_le_iff.mpr h.hiddenAdt_subset) h.retained_le
+
+private theorem mem_foldl_add_hiddenOf {x : Lifetime} :
+    ∀ (l : List (Binder × Value)) (acc : Multiset Lifetime),
+      x ∈ l.foldl (fun acc bv => acc + bv.2.hiddenOf) acc ↔
+        x ∈ acc ∨ ∃ bv ∈ l, x ∈ bv.2.hiddenOf
+  | [], acc => by simp
+  | bv :: l, acc => by
+      rw [List.foldl_cons, mem_foldl_add_hiddenOf l, Multiset.mem_add]
+      simp only [List.mem_cons, exists_eq_or_imp]
+      tauto
+
+/-- A lifetime of `hidden(Ω)` is hidden in one of the bound values. -/
+theorem Env.mem_hiddenOf {Ω : Env} {x : Lifetime} :
+    x ∈ Ω.hiddenOf ↔ ∃ i v, Ω.lookup i = some v ∧ x ∈ v.hiddenOf := by
+  unfold Env.hiddenOf
+  rw [mem_foldl_add_hiddenOf]
+  constructor
+  · rintro (h | ⟨bv, hm, hx⟩)
+    · simp at h
+    · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
+      exact ⟨i, bv.2, by simp only [Env.lookup, hi, Option.map_some], hx⟩
+  · rintro ⟨i, v, hl, hx⟩
+    obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
+    exact Or.inr ⟨(b, v), hb, hx⟩
+
+/-- A lifetime of `hidden(Ω)` is hidden in one of the bindings. -/
+theorem Env.mem_hiddenOf_bindings {Ω : Env} {x : Lifetime} :
+    x ∈ Ω.hiddenOf ↔ ∃ bv ∈ Ω.bindings, x ∈ bv.2.hiddenOf := by
+  unfold Env.hiddenOf
+  rw [mem_foldl_add_hiddenOf]
+  simp
+
+private theorem mem_foldl_union_hiddenAdt {x : Lifetime} :
+    ∀ (l : List (Binder × Value)) (acc : Finset Lifetime),
+      x ∈ l.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) acc →
+        x ∈ acc ∨ ∃ bv ∈ l, x ∈ bv.2.hiddenAdt
+  | [], _, hx => Or.inl hx
+  | bv :: l, acc, hx => by
+      rcases mem_foldl_union_hiddenAdt l _ hx with hx | ⟨bv', hm, hx'⟩
+      · rcases Finset.mem_union.mp hx with hx | hx
+        · exact Or.inl hx
+        · exact Or.inr ⟨bv, List.mem_cons_self, hx⟩
+      · exact Or.inr ⟨bv', List.mem_cons_of_mem _ hm, hx'⟩
+
+/-- `hidden_adt(Ω) ⊆ hidden(Ω)` (as sets). -/
+theorem Env.hiddenAdt_subset_hiddenOf (Ω : Env) : Ω.hiddenAdt ⊆ Ω.hiddenOf.toFinset := by
+  intro x hx
+  rcases mem_foldl_union_hiddenAdt Ω.bindings ∅ hx with hx | ⟨bv, hm, hxv⟩
+  · exact absurd hx (Finset.notMem_empty _)
+  · exact Multiset.mem_toFinset.mpr (Env.mem_hiddenOf_bindings.mpr
+      ⟨bv, hm, Multiset.mem_add.mpr (Or.inl hxv)⟩)
+
+/-- `hidden(Ω) ⊆ S` (as sets) holds binding by binding. -/
+theorem Env.hiddenOf_toFinset_subset_iff {Ω : Env} {S : Finset Lifetime} :
+    Ω.hiddenOf.toFinset ⊆ S ↔ ∀ i v, Ω.lookup i = some v → v.hiddenOf.toFinset ⊆ S := by
+  constructor
+  · intro h i v hl x hx
+    exact h (Multiset.mem_toFinset.mpr (Env.mem_hiddenOf.mpr
+      ⟨i, v, hl, Multiset.mem_toFinset.mp hx⟩))
+  · intro h x hx
+    obtain ⟨i, v, hl, hxv⟩ := Env.mem_hiddenOf.mp (Multiset.mem_toFinset.mp hx)
+    exact h i v hl (Multiset.mem_toFinset.mpr hxv)
+
+/-- The hidden lifetimes of a value read in `Ω` are hidden in `Ω` (as sets). -/
+theorem EnvRead.hiddenOf_subset {Ω : Env} {π : Path} {w : Value} (h : EnvRead Ω π w) :
+    w.hiddenOf.toFinset ⊆ Ω.hiddenOf.toFinset := by
+  cases h with
+  | base hlook hread =>
+      intro x hx
+      exact Multiset.mem_toFinset.mpr (Env.mem_hiddenOf.mpr ⟨_, _, hlook,
+        Multiset.mem_of_le hread.hiddenOf_le (Multiset.mem_toFinset.mp hx)⟩)
 
 /-- The non-layout lifetimes of a value read inside `v` occur in `v`. -/
 theorem Read.lifetimesNL_subset {v w : Value} {P : PathElems} (h : Read v P w) :

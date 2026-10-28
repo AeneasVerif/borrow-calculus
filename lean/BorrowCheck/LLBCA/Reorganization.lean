@@ -923,6 +923,52 @@ def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 def lftSwap (η η' : Lifetime) (α : Lifetime) : Lifetime :=
   if α = η then η' else if α = η' then η else α
 
+/-- `π_c` is a *typed hidden position* of `Ω` (`doc/Proofs/llbca.typ`, § Reorganizations),
+    a position which BC places cannot reach: the content of a CMB, the fields of a folded ADT
+    value, the content of a VML, an RL or a CRL, the content `v_b` of an ARB and the part
+    `v_l` of an ARL. The reference states it in prose; the Lean has one disjunct per listed
+    position, in the same order. -/
+def Env.TypedHiddenPos (Ω : Env) (π_c : Path) : Prop :=
+  ∃ (π_p : Path) (v_p : Value), EnvRead Ω π_p v_p ∧
+    ((∃ (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
+        (v_c : Value),
+        v_p = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c ∧
+        π_c = π_p ++ ([.cycle] : PathElems)) ∨
+     (∃ (T : String) (n : Nat) (αs? : Option (List (Option Lifetime))) (τs : List BC.Value)
+        (vs : List Value) (ηs : List Lifetime) (f : Nat),
+        v_p = .adt T n false αs? τs vs ηs ∧ f < vs.length ∧
+        π_c = π_p ++ ([.field f] : PathElems)) ∨
+     (∃ (α₀ α : Lifetime) (v_l : Value) (τ_f : BC.Value) (τ_s : List BC.Value),
+        v_p = .virtualMutLoan α₀ α v_l τ_f τ_s ∧
+        π_c = π_p ++ ([.loan] : PathElems)) ∨
+     (∃ (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value)
+        (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
+        (τ_s : List BC.Value),
+        v_p = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s ∧
+        π_c = π_p ++ ([.loan] : PathElems)) ∨
+     (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime) (τ_f : BC.Value)
+        (τ_s : List BC.Value) (v_c : Value),
+        v_p = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c ∧
+        π_c = π_p ++ ([.loan] : PathElems)) ∨
+     (∃ (α β : Option Lifetime) (τ_p τ_f : BC.Value) (v_b : Value),
+        v_p = .activatedResBorrow α τ_p β τ_f v_b ∧
+        π_c = π_p ++ ([.loan] : PathElems)) ∨
+     (∃ (α β : Option Lifetime) (τ_p τ_c τ_f : BC.Value) (v_l : Value) (ηs : List Lifetime),
+        v_p = .activatedResLoan α τ_p τ_c β τ_f v_l ηs ∧
+        π_c = π_p ++ ([.loan] : PathElems)))
+
+/-- `ghost_unused(𝒟, Δ, Ω, π, Ω')` (`doc/Proofs/llbca.typ`, § Reorganizations): no typing
+    of an enclosing typed hidden position uses the list of the ghost holder at `π`. For every
+    typed hidden position `π_c` that is a prefix of `π` (possibly `π` itself),
+    `∀ c, c', Γ', Α', τ. Ω(π_c) = c ∧ Ω'(π_c) = c' ∧ has_type(𝒟, Δ, Γ', Α', c, τ) ⇒
+    has_type(𝒟, Δ, Γ', Α', c', τ)`. -/
+@[typst "pghostunused" [true, true, true, true, true] false]
+def ghostUnused (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (π : Path) (Ω' : Env) : Prop :=
+  ∀ π_c : Path, Ω.TypedHiddenPos π_c → π_c.IsPrefix π →
+    ∀ (c c' : Value) (Γ' : LftCtx) (Α' : BC.LftSet) (τ : BC.Value),
+      EnvRead Ω π_c c ∧ EnvRead Ω' π_c c' ∧ HasType D Δ Γ' Α' c τ →
+      HasType D Δ Γ' Α' c' τ
+
 @[rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -978,13 +1024,15 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Env.substLifetimesNL σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-UnwrapGhost: replace a ghost holder `GH(v, η⃗)` by its content `v` when no
-      lifetime of `η⃗` occurs outside layout annotations in the BC image of `v`. The context is
+      lifetime of `η⃗` occurs outside layout annotations in the BC image of `v`, and no typing
+      of an enclosing typed hidden position uses `η⃗` (`ghostUnused`). The context is
       unchanged (the Lean-only premise `Γ' = Γ`, which the generated document substitutes). -/
   | unwrapGhost : ∀ {π : Path} {v : Value} {ηs : List Lifetime},
       Γ' = Γ →
       EnvRead Ω π (.ghost v ηs) →
       ηs.toFinset ∩ v.toBC.lifetimes = ∅ →
       EnvWrite Ω π v Ω' →
+      ghostUnused D Δ Ω π Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | subtype :
       Γ' = Γ →

@@ -256,6 +256,87 @@ theorem Write.hiddenAdt_subset_union {source target old new : Value} {P : PathEl
       · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
 
 
+private theorem mem_foldl_retained {x : Lifetime} :
+    ∀ (l : List Value) (acc : Multiset Lifetime),
+      x ∈ l.foldl (fun acc v => acc + v.retained) acc ↔ x ∈ acc ∨ ∃ v ∈ l, x ∈ v.retained
+  | [], acc => by simp
+  | v :: l, acc => by
+      rw [List.foldl_cons, mem_foldl_retained l, Multiset.mem_add]
+      simp only [List.mem_cons, exists_eq_or_imp]
+      tauto
+
+private theorem mem_foldl_retained_set {x : Lifetime} {vs : List Value} {i : Nat}
+    {c c' new : Value} (hget : vs[i]? = some c)
+    (ih : x ∈ c'.retained → x ∈ c.retained ∨ x ∈ new.retained)
+    (hx : x ∈ (vs.set i c').foldl (fun acc v => acc + v.retained) 0) :
+    x ∈ vs.foldl (fun acc v => acc + v.retained) 0 ∨ x ∈ new.retained := by
+  rcases (mem_foldl_retained _ _).mp hx with hx | ⟨w, hw, hxw⟩
+  · simp at hx
+  · rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+    · exact Or.inl ((mem_foldl_retained _ _).mpr (Or.inr ⟨w, hw, hxw⟩))
+    · rcases ih hxw with hxc | hxn
+      · exact Or.inl ((mem_foldl_retained _ _).mpr
+          (Or.inr ⟨c, List.mem_of_getElem? hget, hxc⟩))
+      · exact Or.inr hxn
+
+/-- A retained lifetime of the result of a write is retained in the source or in the written
+    value. -/
+theorem Write.mem_retained {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old) {x : Lifetime}
+    (hx : x ∈ target.retained) : x ∈ source.retained ∨ x ∈ new.retained := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      exact Or.inr hx
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.retained] at hx ⊢
+      exact ih (hread.after_child rfl) hx
+  | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.retained, Multiset.mem_add] at hx ⊢
+      rcases hx with hx | hx
+      · rcases ih (hread.after_child rfl) hx with hx | hx
+        · exact Or.inl (Or.inl hx)
+        · exact Or.inr hx
+      · exact Or.inl (Or.inr hx)
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      simp only [Value.retained] at hx ⊢
+      exact mem_foldl_retained_set hget
+        (ih (hread.after_child (by simpa [Value.childAt] using hget))) hx
+  | fieldAdt hv hget hP hout hinner ih =>
+      subst_vars
+      simp only [Value.retained] at hx ⊢
+      exact mem_foldl_retained_set hget
+        (ih (hread.after_child (by simpa [Value.childAt] using hget))) hx
+
+/-- A hidden lifetime of the result of a write is hidden in the source or in the written
+    value. -/
+theorem Write.mem_hiddenOf {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old) {x : Lifetime}
+    (hx : x ∈ target.hiddenOf) : x ∈ source.hiddenOf ∨ x ∈ new.hiddenOf := by
+  simp only [Value.hiddenOf, Multiset.mem_add, Finset.mem_val] at hx ⊢
+  rcases hx with hx | hx
+  · rcases Finset.mem_union.mp (hwrite.hiddenAdt_subset_union hread hx) with hx | hx
+    · exact Or.inl (Or.inl hx)
+    · exact Or.inr (Or.inl hx)
+  · rcases hwrite.mem_retained hread hx with hx | hx
+    · exact Or.inl (Or.inr hx)
+    · exact Or.inr (Or.inr hx)
+
 /-- A write below an ADT value keeps its header and hidden list. -/
 theorem Write.adt_target_inv {old new : Value} {S : PathElems} {T : String} {n : Nat}
     {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
@@ -364,24 +445,24 @@ theorem HiddenWf.swap {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
           cases ho with
           | base hl' hr' => exact ⟨_, hl', hr'⟩
         obtain rfl := Option.some.inj (hl.symm.trans hlr)
-        rw [Env.hiddenAdt_consAnon] at hsub
-        have hΩ : ∀ j v, Ω.lookup j = some v → v.hiddenAdt ⊆ Γ.hidden := fun j v hl₀ =>
-          (EnvRead.hiddenAdt_subset (EnvRead.base (π := ⟨j, []⟩) hl₀ (.base rfl rfl))).trans
-            (Finset.union_subset_right hsub)
-        intro x hx
-        rw [Env.hiddenAdt_consAnon] at hx
-        rcases Finset.mem_union.mp hx with hx | hx
-        · exact hΩ _ _ hl ((hu.hiddenAdt_subset.trans hro.hiddenAdt_subset) hx)
-        · obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenAdt hx
-          by_cases hj : j = π.pos
+        rw [Env.hiddenOf_toFinset_consAnon] at hsub
+        have hΩ : ∀ j v, Ω.lookup j = some v → v.hiddenOf.toFinset ⊆ Γ.hidden :=
+          Env.hiddenOf_toFinset_subset_iff.mp (Finset.union_subset_right hsub)
+        rw [Env.hiddenOf_toFinset_consAnon]
+        refine Finset.union_subset (fun x hx => ?_)
+          (Env.hiddenOf_toFinset_subset_iff.mpr (fun j v hl' => ?_))
+        · exact hΩ _ _ hl (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
+            (hu.hiddenOf_le.trans hro.hiddenOf_le) (Multiset.mem_toFinset.mp hx)))
+        · by_cases hj : j = π.pos
           · subst hj
             rw [Env.lookup_update_self hl] at hl'
             cases hl'
-            rcases Finset.mem_union.mp (hW.hiddenAdt_subset_union hro hx') with hx' | hx'
-            · exact hΩ _ _ hl hx'
-            · exact Finset.union_subset_left hsub hx'
+            intro x hx
+            rcases hW.mem_hiddenOf hro (Multiset.mem_toFinset.mp hx) with hx' | hx'
+            · exact hΩ _ _ hl (Multiset.mem_toFinset.mpr hx')
+            · exact Finset.union_subset_left hsub (Multiset.mem_toFinset.mpr hx')
           · rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
-            exact hΩ _ _ hl' hx'
+            exact hΩ _ _ hl'
   case refine_5 =>
     cases hw with
     | base hl hW hΩ' =>
@@ -444,7 +525,7 @@ theorem HiddenWf.moveOut {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Pat
     (ho : EnvRead Ω π old) (hu : Read old Q u) (hw : EnvWrite Ω π (.bot none τ) Ω')
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ (Env.consAnon u Ω') :=
   HiddenWf.swap ho hu hw (by simp [Value.toBC, BC.Value.lifetimes])
-    (h.consAnon Read.botNone_not_adt (by simp [Value.hiddenAdt]))
+    (h.consAnon Read.botNone_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]))
 
 
 /-- A mutable read never crosses a shared loan: no strict prefix of its path reads one. -/
@@ -627,6 +708,58 @@ theorem HiddenConstraintsValid.moveOut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
     HiddenConstraintsValid Γ (Env.consAnon u Ω') :=
   HiddenConstraintsValid.swap hl hmr hu hQ hw (h.consAnon _)
 
+/-- **Rewriting the value at a mutable place keeps `hidden_constraints_valid`** when every shared
+    loan of the overwritten value `old` (with its contents) is read in the new value `w`. A
+    mutable read crosses no shared loan, so every other shared loan is untouched. -/
+theorem HiddenConstraintsValid.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
+    {root old w : Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
+    (hshr : ∀ S vis ℓ ρ v_l, Read old S (.shrLoan vis ℓ ρ v_l) →
+      ∃ S', Read w S' (.shrLoan vis ℓ ρ v_l))
+    (hw : EnvWrite Ω π w Ω')
+    (h : HiddenConstraintsValid Γ Ω) :
+    HiddenConstraintsValid Γ Ω' := by
+  classical
+  have hro : Read root π.projs old := hmr.toRead
+  have hfwd : ∀ {π_l : Path} {vis ℓ ρ v_l},
+      EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) →
+        ∃ π_l', EnvRead Ω' π_l' (.shrLoan vis ℓ ρ v_l) := by
+    intro π_l vis ℓ ρ v_l hr
+    obtain ⟨j, R⟩ := π_l
+    by_cases hpre : π.IsPrefix ⟨j, R⟩
+    · obtain ⟨hpos, S, hS⟩ := hpre
+      simp only at hpos hS
+      subst hpos hS
+      obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup π.pos = some root' ∧
+          Read root' (π.projs ++ S) (.shrLoan vis ℓ ρ v_l) := by
+        cases hr with
+        | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+      obtain rfl := Option.some.inj (hl.symm.trans hl')
+      obtain ⟨m, hm, hmS⟩ := hrd.split
+      obtain rfl := hm.det hro
+      obtain ⟨S', hS'⟩ := hshr S vis ℓ ρ v_l hmS
+      have hw' : EnvWrite Ω ⟨π.pos, π.projs⟩ w Ω' := hw
+      exact ⟨⟨π.pos, π.projs ++ S'⟩, hw'.read_append.mpr hS'⟩
+    · by_cases hpre' : (⟨j, R⟩ : Path).IsPrefix π
+      · obtain ⟨hpos, S, hS⟩ := hpre'
+        simp only at hpos hS
+        have hSne : S ≠ [] := by
+          rintro rfl
+          apply hpre
+          exact ⟨hpos.symm, by rw [← hS, List.append_nil]⟩
+        obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup j = some root' ∧
+            Read root' R (.shrLoan vis ℓ ρ v_l) := by
+          cases hr with
+          | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+        rw [hpos, hl] at hl'
+        obtain rfl := Option.some.inj hl'
+        exact (hmr.not_shrLoan_above hS.symm hSne hrd vis ℓ ρ v_l rfl).elim
+      · exact ⟨⟨j, R⟩, (hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr⟩
+  intro c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hrest⟩ := h c hc
+  obtain ⟨π_l', hr'⟩ := hfwd hr
+  exact ⟨π_l', vis, ℓ, ρ, v_l, P, v, hr', hrest⟩
+
 
 /-- Every shared loan of a box lies below its dereference. -/
 theorem Read.box_shrLoan_prefix {v v_l : Value} {S : PathElems} {vis : Bool} {ℓ : LoanId}
@@ -671,7 +804,7 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
     (ho : EnvRead Ω π old) (hw : EnvWrite Ω π w Ω')
     (hwr : ∀ S r, Read w S r → (∃ T n cons αs? τs vs ηs, r = .adt T n cons αs? τs vs ηs) →
       ∃ S', S = e :: S' ∧ Read old S' r)
-    (hwh : w.hiddenAdt = old.hiddenAdt)
+    (hwh : w.hiddenAdt = old.hiddenAdt) (hwret : w.retained = old.retained)
     (hwl : w.toBC.lifetimes ⊆ old.toBC.lifetimes ∪ X)
     (hX : ∀ x r, Ω.bindings[π.pos]? = some (.named x, r) → ∀ a ∈ X, a ∉ Γ.hidden)
     (h : HiddenWf D Γ Ω) : HiddenWf D Γ Ω' := by
@@ -731,16 +864,16 @@ theorem HiddenWf.wrapAt {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path
           cases ho with
           | base hl' hr' => exact ⟨_, hl', hr'⟩
         obtain rfl := Option.some.inj (hl.symm.trans hlr)
-        intro x hx
-        obtain ⟨j, v, hl', hx'⟩ := Env.mem_hiddenAdt hx
+        have hΩ := Env.hiddenOf_toFinset_subset_iff.mp hsub
+        refine Env.hiddenOf_toFinset_subset_iff.mpr (fun j v hl' => ?_)
         by_cases hj : j = π.pos
         · subst hj
           rw [Env.lookup_update_self hl] at hl'
           cases hl'
-          rw [hW.hiddenAdt_congr hro hwh] at hx'
-          exact hsub ((EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
+          rw [hW.hiddenOf_congr hro hwh hwret]
+          exact hΩ _ _ hl
         · rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
-          exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenAdt_subset hx')
+          exact hΩ _ _ hl'
   case refine_5 =>
     cases hw with
     | base hl hW hΩ' =>
@@ -786,12 +919,12 @@ theorem Read.leaf_eq {w r : Value} {S : PathElems} (hleaf : ∀ e, w.childAt e =
 theorem HiddenWf.wrapHead {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v w : Value} {e : PathElem}
     (hwr : ∀ S r, Read w S r → (∃ T n cons αs? τs vs ηs, r = .adt T n cons αs? τs vs ηs) →
       ∃ S', S = e :: S' ∧ Read v S' r)
-    (hwh : w.hiddenAdt = v.hiddenAdt)
+    (hwh : w.hiddenAdt = v.hiddenAdt) (hwret : w.retained = v.retained)
     (h : HiddenWf D Γ (Env.consAnon v Ω)) : HiddenWf D Γ (Env.consAnon w Ω) := by
   have hw : EnvWrite (Env.consAnon v Ω) ⟨0, []⟩ w (Env.consAnon w Ω) :=
     .base rfl (.base rfl rfl) (by simp [Env.consAnon, Env.update, Env.updateElems])
   refine HiddenWf.wrapAt (X := w.toBC.lifetimes) (consAnon_envRead_zero.mpr (.base rfl rfl)) hw
-    hwr hwh Finset.subset_union_right ?_ h
+    hwr hwh hwret Finset.subset_union_right ?_ h
   intro x r hx
   simp [Env.bindings_consAnon] at hx
 

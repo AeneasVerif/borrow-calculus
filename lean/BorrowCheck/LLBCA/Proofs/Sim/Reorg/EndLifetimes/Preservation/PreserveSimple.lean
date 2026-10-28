@@ -193,10 +193,10 @@ private theorem extForgettable_mutLoan_inv {Δ' : BC.TyVarCtx}
 /-- Inversion of `Forgettable-CyclicMutableLoan`; the LLBCα counterpart of the
     `*_inv` family of `Preserve.lean`. -/
 private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {vis : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
+    chainForget D Δ Γ μ Α Y inside (.mutLoan α (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
       injection htarget with hvis hℓ hA hα hf hs
@@ -229,7 +229,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (hnewWf : ∀ {Α : BC.LftSet},
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       new.WellFormed D Δ (Γ.killSet Alpha) Α true)
-    (hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    (hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside new)
     (hnewEndable :
@@ -373,9 +373,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | activatedResLoan hv hnf hloan hi =>
             cases hv
             refine .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) ?_ hi
-            have h2 := extForgettable_normalize_loan hloan
-            rw [endLftOpt_coe]
-            exact h2
+            exact hloan.of_subtype (.mutLoan rfl rfl (normalizeL_le β) (.refl rfl))
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -434,8 +432,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | activatedResBorrow hv hm hi =>
             cases hv
             refine .activatedResBorrow rfl ?_ hi
-            rw [endLftOpt_coe, endLftOpt_coe]
-            exact extForgettable_normalize_reservedBorrow hm
+            exact hm.of_subtype
+              (.resBorrow rfl rfl (normalizeL_le α) (le_normalizeL β) (.refl rfl) (.refl rfl))
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
@@ -476,10 +474,10 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       · intro μ Α Y inside hf
         cases hf with
         | ifThenElse hv => cases hv
-        | resLoan hv ht hc hl =>
+        | resLoan hv hY hcs ht hc hl =>
             cases hv
             rw [extKill_dead hd] at ht
-            exact .resLoan rfl ht (hc.mu_dead_none hd).change_alpha_inside hl
+            exact .resLoan rfl hY hcs ht ((hc.mu_dead_none hd).of_filterLe_dead hd) hl
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
@@ -526,13 +524,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       · intro μ Α Y inside hf
         cases hf with
         | ifThenElse hv => cases hv
-        | resBorrow hv hb =>
+        | resBorrow hv hbT hbF =>
             cases hv
-            apply Forgettable.resBorrow rfl
-            have hn := extForgettable_normalize_borrow hb
-            have hd' : BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha).toLftCtx).ctx β := hd
-            rw [BC.LftCtx.endLft, if_pos hd'] at hn
-            simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using hn
+            exact .resBorrow rfl
+              (fun h => (hbT h).of_subtype
+                (.resBorrow (α := some α) (α' := some α) rfl rfl (.refl rfl) (.deadLe hd)
+                  (.refl rfl) (.refl rfl)))
+              (fun h => (hbF h).of_subtype (.mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)))
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
@@ -572,11 +570,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | ifThenElse hv => cases hv
         | cyclicResBorrow hv hb =>
             cases hv
-            apply Forgettable.cyclicResBorrow rfl
-            have hn := extForgettable_normalize_borrow hb
-            have hd' : BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha).toLftCtx).ctx β := hd
-            rw [BC.LftCtx.endLft, if_pos hd'] at hn
-            simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using hn
+            exact .cyclicResBorrow rfl
+              (hb.of_subtype (.mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)))
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
@@ -603,7 +598,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               D Δ (Γ.killSet Alpha) Α true := by
         intro Α holdWf
         exact ⟨holdWf.1, .empty, holdWf.2.2⟩
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
@@ -665,7 +660,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         intro Α holdWf
         exact ⟨.empty, holdWf.2.1, ExtSubtype.sharedExists_dead_none hinv.wellFormed.declsWf hdead
           holdWf.2.2.1 holdWf.2.2.2, holdWf.2.2.2⟩
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.deadShrBorrow α τ₀ τ) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
@@ -714,7 +709,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               D Δ (Γ.killSet Alpha) Α true :=
         fun holdWf => ⟨.deadLe .empty, ExtSubtype.sharedExists_dead_none hinv.wellFormed.declsWf
           hdead holdWf.2.1 holdWf.2.2.1, holdWf.2.2⟩
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.shrBorrow ℓ α₀ τ₀ α τ) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
@@ -775,18 +770,25 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             rcases Finset.mem_insert.mp hβ with rfl | hβ
             · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
             · exact Or.inr (Finset.mem_insert_of_mem hβ)
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.shrLoan vis ℓ α inner) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.shrLoan vis ℓ none inner) :=
         fun hf => by
           refine .shrLoan rfl (fun _ => Or.inr (Or.inl BC.LftDead.empty)) ?_
-          refine (Forgettable.shrLoan_inv hf).2.change_alpha
-            (fun b hb => Or.inr (Or.inr ⟨b, ?_, BC.LftLe.refl rfl⟩))
-          split
-          case isTrue => exact Finset.mem_insert_of_mem hb
-          case isFalse => exact hb
+          refine (Forgettable.shrLoan_inv hf).2.change_alpha_core (.of_kept fun b hb => ?_)
+            Forgettable.witnessCover_forbidden Forgettable.witnessCover_budget
+            Forgettable.witnessCover_hidden
+          split at hb
+          case isTrue =>
+            rw [if_pos (by assumption)]
+            rcases Finset.mem_insert.mp hb with rfl | hb
+            · exact Or.inl hdead
+            · exact Or.inr (Finset.mem_insert_of_mem hb)
+          case isFalse =>
+            rw [if_neg (by assumption)]
+            exact Or.inr hb
       have hnewEnd :
           (Value.shrLoan vis ℓ α inner).Endable
             D Δ (Γ.killSet Alpha) →
@@ -842,16 +844,17 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       /- `Forgettable-MutableBorrow` states the give-back check in `Γ ∖ β`;
          killing the already-dead `α` is a no-op in the `Ctx.Le` order
          (`Ctx.Le.kill_dead`), so the check transfers to `Γ ∖ ∅ = Γ`. -/
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.mutBorrow ℓ α₀ none τ_p_0 τ_p current) := by
         intro μ Α Y inside hf
-        obtain ⟨hsub_cf, hinner_cf⟩ :=
+        obtain ⟨Y₁, hY₁, hsub_cf, hinner_cf⟩ :=
           Forgettable.mutBorrow_inv hf
         rw [extKill_dead (Γ := BC.ExtLftCtx.ext (Γ.killSet Alpha).toLftCtx) hdead] at hsub_cf
-        exact .mutBorrow rfl hsub_cf (hinner_cf.mu_dead_none hdead).change_alpha_inside
+        exact .mutBorrow rfl hY₁ (Finset.inter_empty _) hsub_cf
+          ((hinner_cf.mu_dead_none hdead).of_filterLe_dead hdead)
       have hnewEnd :
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Endable
             D Δ (Γ.killSet Alpha) →
@@ -904,14 +907,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current).WellFormed
               D Δ (Γ.killSet Alpha) Α true :=
         fun holdWf => ⟨holdWf.1, .empty, holdWf.2.2⟩
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) := by
         intro μ Α Y inside hf
-        obtain ⟨hsub_cf, hin_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
-        exact .cyclicMutBorrow rfl hsub_cf (hin_cf.mu_dead_none hdead).change_alpha_inside
+        obtain ⟨Y₁, hY₁, hsub_cf, hin_cf⟩ := Forgettable.cyclicMutBorrow_inv hf
+        exact .cyclicMutBorrow rfl hY₁ (Finset.inter_empty _) hsub_cf
+          ((hin_cf.mu_dead_none hdead).of_filterLe_dead hdead)
       have hnewEnd :
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).Endable
             D Δ (Γ.killSet Alpha) →
@@ -928,7 +932,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current)
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) :=
         fun hw => .cyclicMutBorrow rfl rfl (.deadLe .empty)
-          (extSealRefl _) (BC.ExtSubtype.refl_ext _)
+          (extSealRefl _) (BC.ExtSubtype.refl_ext _) (.refl rfl) hw.2.2.1
       obtain ⟨Αo, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
@@ -961,7 +965,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.fakeMutLoan none inner).WellFormed
               D Δ (Γ.killSet Alpha) Α true :=
         fun holdWf => holdWf
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.fakeMutLoan α inner) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
@@ -1012,16 +1016,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               D Δ (Γ.killSet Alpha) Α true :=
         fun holdWf =>
           ⟨fun _ => .empty, holdWf.2.1, holdWf.2.2.1, holdWf.2.2.2⟩
-      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
             Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.cyclicMutLoan vis ℓ Α_c none τ_f τs) :=
         fun hf =>
           .cyclicMutLoan rfl
-            (.mutLoan rfl (fun _ h => by cases h)
-              (extForgettable_mutLoan_inv (Forgettable.cyclicMutLoan_inv hf))
-              (Or.inr BC.LftDead.empty))
+            ((Forgettable.cyclicMutLoan_inv hf).of_subtype
+              (.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)))
       have hnewEnd :
           (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).Endable
             D Δ (Γ.killSet Alpha) →

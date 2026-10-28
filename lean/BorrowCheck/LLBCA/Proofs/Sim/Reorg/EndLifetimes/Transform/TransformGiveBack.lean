@@ -1832,7 +1832,7 @@ structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     new.WellFormed D Δ (Γ.killSet Alpha) Α mode
   /-- Forgettability transport, which the `∅`-indexed `newWf` used to supply on
       its own through `transportForgettableBackward`. -/
-  newForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+  newForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
     Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside old →
     Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside new
   newEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha)
@@ -2139,9 +2139,9 @@ private theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hsource₀, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
-    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, hsource, htrace⟩ :=
+    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀, hsource, -, htrace⟩ :=
       hlinks.cyclicLinks.borrowOrigin hinner
-    exact ⟨π_b ++ (.deref :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, v_c,
+    exact ⟨π_b ++ (.deref :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀,
       hborrow.append (.derefMutBorrow rfl rfl hsource),
       .moved rfl hπ
         ((PathElems.branches_givenBack vis_l R).trans
@@ -2269,16 +2269,21 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
       simp at hvalue
     obtain ⟨R, hpath, hinner⟩ :=
       hborrow.mutBorrow_prefix_inner hread hprefix hneq
-    obtain ⟨R', δ, θ_p_0, θ_p, θ_c_0, θ_c, htarget, htrace⟩ :=
+    obtain ⟨R', δ, θ_p_0, θ_p, θ_c_0, θ_c, v'_c, htarget, hrel, htrace⟩ :=
       hlinks.cyclicLinks.borrowTarget hinner
-    exact ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
-      δ, θ_p_0, θ_p, θ_c_0, θ_c, v_c,
+    refine ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
+      δ, θ_p_0, θ_p, θ_c_0, θ_c, v'_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      .refl rfl, .refl v_c,
+      ?_, hrel.hiddenGrows,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩
+    -- TODO(exadt-w3): `v'_c.toBC ≤ v_c.toBC` in `Γ.killSet Alpha`: the retained value of the
+    -- linked cyclic borrow is now related by content subtyping steps (`ContentRel`), whose
+    -- contexts are existentially quantified; needs `ContentRel` to record the steps' context
+    -- (the one of the sequence links) and `Subtype.toBC` along them.
+    sorry
   · obtain ⟨v₁_c, hread₁, hsub₁⟩ :=
       hwrite_b.cyclicMutBorrowTarget_subtype hD hbindingsWf
         hborrow hdata_b hread hprefix
@@ -2455,9 +2460,9 @@ private theorem Env.giveBack_cyclicMutBorrowOriginTrace {Δ : TyVarCtx}
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hsource₀, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
-    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, hsource, htrace⟩ :=
+    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀, hsource, -, htrace⟩ :=
       hlinks.cyclicLinks.borrowOrigin hinner
-    refine ⟨π_b ++ (.deref :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, v_c,
+    refine ⟨π_b ++ (.deref :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀,
       hborrow.append (.derefMutBorrow rfl rfl hsource),
       .moved rfl hπ ?_⟩
     cases vis_l with

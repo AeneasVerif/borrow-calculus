@@ -123,7 +123,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hΓback : BC.Ctx.Le Γ.freeze Γ :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf hΓ hΓback hinv.core.bindings_wf
+    Env.AnonDroppable.mono hΓ hΓback
       hinv.core.anonDroppable
   have hcyc : CyclicSetsCovered Γ.freeze target := by
     have hsrc : CyclicSetsCovered Γ source := hinv.cyclicSetsCovered

@@ -216,7 +216,11 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
         | field i | ifThenElse => simp [Value.childAt] at hc)
-      rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
+      -- TODO(exadt-w3): `ContentRel v w → RetainedTransform v w`: Subtype-CyclicMutableBorrow
+      -- / -CyclicReservedLoan now subtype the retained content; `placeEval` needs place
+      -- evaluation along content subtyping steps and `hasType` (typing at the loan's future
+      -- type) is not preserved (Re-review 10 link).
+      rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => sorry))
     sharedLoanUnique := ?_
     reservedRecords := hsteps.reservedRecords.wrap rfl rfl
     borrowEdgeOrigin := ?_

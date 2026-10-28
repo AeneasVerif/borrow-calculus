@@ -49,7 +49,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         hcp, hpf, hseq.mono_ext hD hΓ hf, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.mono_equiv hΓ hΓ', hforget.mono hD hΓ hΓ' ⟨_, _, _, hc⟩⟩
+      exact ⟨hΓ.lftDead hd, ht.mono_equiv hΓ hΓ', hforget.mono hΓ hΓ'⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
@@ -60,7 +60,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv),
         h.2.2.1.mono_ext hD hΓ h.2.2.2.2.2.1,
         value_wf_restore hD hΓ hΓ' (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
-        h.2.2.2.2.1.mono hD hΓ hΓ' ⟨_, _, _, h.2.2.2.1⟩, h.2.2.2.2.2⟩
+        h.2.2.2.2.1.mono hΓ hΓ', h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       exact ⟨hΓ.lftLe h.1,
         (CyclicCover.mono hΓ (fun _ => hdead) h.2.1).retarget (filterLe_ctx_restore hΓ),
@@ -83,7 +83,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hD hΓ hΓ' (fun hr => hvars (.var rfl rfl hr)) hw
       exact ⟨τ, ht, hw', htype.mono_equiv hΓ hΓ', hvars (.base rfl rfl), hwt,
-        fun hi => (hforget hi).mono hD hΓ hΓ' ⟨_, _, _, hw'⟩⟩
+        fun hi => (hforget hi).mono hΓ hΓ'⟩
   | tuple vs =>
       apply values_wf_of_get
       intro i hi
@@ -114,7 +114,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
         hΓ.lftLe h.2.1, h.2.2.1.mono_equiv (LftCtx.ctxLe_kill hΓ _)
           (LftCtx.ctxLe_kill hΓ' _), h.2.2.2.1.mono_ext hD hΓ h.2.2.2.2.2.1,
-        h.2.2.2.2.1.mono hD hΓ hΓ' ⟨_, _, _, h.1⟩, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+        h.2.2.2.2.1.mono hΓ hΓ', h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
@@ -150,7 +150,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       cases v with
       | none => exact h
       | some v =>
-          exact ⟨h.1.mono hD hΓ hΓ' ⟨_, _, _, h.2.2.1⟩, h.2.1,
+          exact ⟨h.1.mono hΓ hΓ', h.2.1,
             value_wf_restore hD hΓ hΓ' (fun hr => hvars (.bot rfl rfl hr)) h.2.2.1,
             h.2.2.2⟩
 termination_by sizeOf v
@@ -196,19 +196,19 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       rlToRb := by
         intro π res vis ℓ a₀ b₀ b α p f ts current hr
         obtain ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
-        exact ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, hp.mono hΓ, hf.mono hΓ⟩
+        exact ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, BC.ExtSubtype.equiv_ext hΓ hΓ' hp, BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       rbToRl := by
         intro π res_b ℓ a₀ α b₀ β p f_0 f ts hr
         obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
-        exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ, hf.mono hΓ⟩
+        exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, BC.ExtSubtype.equiv_ext hΓ hΓ' hp, BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       crlToCrb := by
         intro π vis ℓ A b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono_equiv hΓ hΓ', hf.mono hΓ⟩
+        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono_equiv hΓ hΓ', BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono_equiv hΓ hΓ', hf.mono hΓ⟩
+        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono_equiv hΓ hΓ', BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
@@ -230,7 +230,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
     obtain ⟨_, hwb⟩ := h.readValue hr
-    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, hs.mono h.declsWf hΓ hwb.2.2.1⟩
+    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl,
+      hs.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓ hwb.2.2.1⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
@@ -246,7 +247,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.SimInvariant D Δ Γ' held Ω := by
   refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hty hvars
     h.core.wellFormedAndLive,
-    Env.AnonDroppable.mono h.core.wellFormedAndLive.declsWf hΓ hΓ' h.core.bindings_wf
+    Env.AnonDroppable.mono hΓ hΓ'
       h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic, ?_, ?_, ?_⟩
   · have hw := h.hiddenWf

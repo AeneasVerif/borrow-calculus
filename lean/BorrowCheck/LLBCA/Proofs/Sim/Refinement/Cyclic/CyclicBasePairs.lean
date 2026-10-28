@@ -173,7 +173,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
-          HasType D Δ Γ ∅ current p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f) := by
+          HasType D Δ Γ ∅ current p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f) := by
     constructor
     · intro π_l vis k A α f ts hloan
       obtain ⟨oldLoan, hloan₀, hloanRel⟩ := hrel.read_back hloan

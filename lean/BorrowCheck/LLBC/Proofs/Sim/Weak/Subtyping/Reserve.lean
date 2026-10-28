@@ -43,55 +43,53 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun Γx Α Λ v w _ => Subtype D Δ Γx Α (Λ ∪ v.loanSet) v w)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun Α Λ v w _ => Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w)
   case literalValue =>
-    intro Γx Α Λ v w lit hv hw
+    intro Α Λ v w lit hv hw
     exact .literalValue hv hw
   case fnPtr =>
-    intro Γx Α Λ v w f τs τ_fn τ'_fn τ_fn_0 n C' τs' τ' hv hw hshape hs
+    intro Α Λ v w f τs τ_fn τ'_fn τ_fn_0 n C' τs' τ' hv hw hshape hs
     exact .fnPtr hv hw hshape hs
-  case fnPtr => intros; trivial
   case symbolicElim =>
-    intro Γx Α Λ v w s lv hv hw
+    intro Α Λ v w s lv hv hw
     exact .symbolicElim hv hw
   case symbolicSubtype =>
-    intro Γx Α Λ v w s vis lv lv' hv hw hs ih
+    intro Α Λ v w s vis lv lv' hv hw hs ih
     subst v; subst w
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .symbolicSubtype rfl rfl ih
   case ifThenElse =>
-    intro Γx Α Λ source target v v' s b τ_i_0 τ τ' hs ht hi ho ih
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hs ht hi ho ih
     subst source; subst target
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .ifThenElse rfl rfl ih ho
   case refl =>
-    intro Γx Α Λ v w he
+    intro Α Λ v w he
     exact .refl he
   case transRule =>
-    intro Γx Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     apply Subtype.transRule ih₀
     simpa [Finset.union_assoc] using h₁
   case resBorrow =>
-    intro Γx Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     exact .resBorrow hv hv' hα hβ hpre hseq hf hres
   case cyclicResBorrow =>
-    intro Γx Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
     exact .cyclicResBorrow hv hv' hβ hpre hf hseq
   case activatedResBorrow =>
-    intro Γx Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
+    intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
     subst v; subst v'
     exact .activatedResBorrow rfl rfl hmeta ih ht
   case activatedResBorrowLeft =>
-    intro Γx Α Λ v v' vb α β p f hv hd hsub ht ih
+    intro Α Λ v v' vb α β p f hv hd hsub ht ih
     subst v
     exact .activatedResBorrowLeft rfl hd ih ht
   case activatedResBorrowRight =>
-    intro Γx Α Λ v v' α β p f hv ht
+    intro Α Λ v v' α β p f hv ht
     exact .activatedResBorrowRight hv ht
   case resLoan =>
-    intro Γx Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih
     subst v; subst v'
     apply Subtype.resLoan rfl rfl hα hβ hp
     · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
@@ -102,51 +100,52 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     · exact ht
     · exact hvis
   case cyclicResLoan =>
-    intro Γx Α Λ v v' vc vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
-    exact .cyclicResLoan hv hv' hβ hpre hseq hd
+    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub ih
+    subst v; subst v'
+    apply Subtype.cyclicResLoan rfl rfl hβ hpre hseq hd
+    simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case activatedResLoan =>
-    intro Γx Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
+    intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
     subst v; subst v'
     exact .activatedResLoan rfl rfl hmeta hd ih ht
   case activatedResLoanLeft =>
-    intro Γx Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih
+    intro Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih
     subst v
     exact .activatedResLoanLeft rfl hv' hX hf hd ih ht
   case ghost =>
-    intro Γx Α Λ v v' v₀ v'₀ ηs hv hv' hsub ih
+    intro Α Λ v v' v₀ v'₀ ηs hv hv' hsub ih
     subst v
     exact .ghost rfl hv' ih
-  case ghost =>
-    intros
-    trivial
   case activatedResLoanRight =>
-    intro Γx Α Λ v v' α β p c f ηs hv hd hpc hcf ht
+    intro Α Λ v v' α β p c f ηs hv hd hpc hcf ht
     exact .activatedResLoanRight hv hd hpc hcf ht
   case mutBorrow =>
-    intro Γx Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hs ih
+    intro Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hs ih
     subst v; subst w
     apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case cyclicMutBorrow =>
-    intro Γx Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
-    exact .cyclicMutBorrow hv hw hα hp hc
+    intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hw hα hp hc hsub htype ih
+    subst v; subst w
+    refine Subtype.cyclicMutBorrow rfl rfl hα hp hc ?_ htype
+    simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case deadMutBorrow =>
-    intro Γx Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hw hα hp hc
+    intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
   case shrBorrow =>
-    intro Γx Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc
+    intro Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc
     exact .shrBorrow hv hw hα hc
   case deadShrBorrow =>
-    intro Γx Α Λ v w α β τ₀ τ τ' hv hw hα hc
+    intro Α Λ v w α β τ₀ τ τ' hv hw hα hc
     exact .deadShrBorrow hv hw hα hc
   case mutLoan =>
-    intro Γx Α Λ v w vis vis' ℓ α₀ α β tf ts ts' hv hw hα hprefix hseq hdead
+    intro Α Λ v w vis vis' ℓ α₀ α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .mutLoan hv hw hα hprefix hseq hdead
   case cyclicMutLoan =>
-    intro Γx Α Λ v w vis vis' ℓ A α β tf ts ts' hv hw hα hprefix hseq hdead
+    intro Α Λ v w vis vis' ℓ A α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .cyclicMutLoan hv hw hα hprefix hseq hdead
   case virtualMutLoan =>
-    intro Γx Α Λ v w vc vc' α₀ α β tf ts ts' hv hw hα hprefix hs hseq hb hf ih ihf
+    intro Α Λ v w vc vc' α₀ α β tf ts ts' hv hw hα hprefix hs hseq hb hf ih
     subst v; subst w
     apply Subtype.virtualMutLoan rfl rfl hα hprefix
     · simpa only [Value.loanSet_virtualMutLoan] using ih
@@ -154,11 +153,11 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     · exact hb
     · exact hf
   case fakeMutLoan =>
-    intro Γx Α Λ v w vc vc' α β hv hw hα hs ih
+    intro Α Λ v w vc vc' α β hv hw hα hs ih
     subst v; subst w
     exact .fakeMutLoan rfl rfl hα ih
   case virtualMutLoanDeadLeft =>
-    intro Γx Α Λ v w vc α₀ α tf ts vl hv hd hlen hfirst hlast hsteps hviews ih
+    intro Α Λ v w vc α₀ α tf ts vl hv hd hlen hfirst hlast hsteps hviews ih
     subst v
     refine .virtualMutLoanDeadLeft vl rfl hd hlen hfirst hlast ?_ hviews
     intro i hi
@@ -183,31 +182,31 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     simp only [Finset.mem_union] at hℓ ⊢
     tauto
   case fakeMutLoanDeadLeft =>
-    intro Γx Α Λ v w vc α hv hd hs ih
+    intro Α Λ v w vc α hv hd hs ih
     subst v
     exact .fakeMutLoanDeadLeft rfl hd ih
   case shrLoan =>
-    intro Γx Α Λ v w vc vc' vis vis' ℓ α β hv hw hα hvisible hh hs ih
+    intro Α Λ v w vc vc' vis vis' ℓ α β hv hw hα hvisible hh hs ih
     subst v; subst w
     apply Subtype.shrLoan rfl rfl hα hvisible hh
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case shrLoanDeadLeft =>
-    intro Γx Α Λ v w vc vis ℓ α hv hd hs ih
+    intro Α Λ v w vc vis ℓ α hv hd hs ih
     subst v
     apply Subtype.shrLoanDeadLeft rfl hd
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case box =>
-    intro Γx Α Λ v w vc vc' hv hw hs ih
+    intro Α Λ v w vc vc' hv hw hs ih
     subst v; subst w
     exact .box rfl rfl ih
   case tuple =>
-    intro Γx Α Λ v w vs ws hv hw hlen hs ih
+    intro Α Λ v w vs ws hv hw hlen hs ih
     subst v; subst w
     apply Subtype.tuple rfl rfl hlen
     intro i hi
     exact (ih i hi).narrowLoans (saturated_component_subset (tuple_source_cover hi))
   case adt =>
-    intro Γx Α Λ v w T n cons cons' αs αs' ts ts' vs ws ηs
+    intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws ηs
       hv hw hshape hshape' hlents hargs hh hlen hs hf ih
     subst v; subst w
     apply Subtype.adt rfl rfl hshape hshape' hlents hargs hh hlen
@@ -218,39 +217,32 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
           (tuple_source_cover hi)
     · exact hf
   case bot =>
-    intro Γx Α Λ v w vc vc' τ hv hw hs hf hc ih ihf
+    intro Α Λ v w vc vc' τ hv hw hs hf hc ih
     subst v; subst w
     exact .bot rfl rfl ih hf hc
   case botBotEmpty =>
-    intro Γx Α Λ v w τ τ' hv hw hc
+    intro Α Λ v w τ τ' hv hw hc
     exact .botBotEmpty hv hw hc
   case botBotValue =>
-    intro Γx Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih ihf
+    intro Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih
     subst v; subst w
     exact .botBotValue rfl rfl hc ih hf ht
   case virtualMutLoanRight =>
-    intro Γx Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih ihf
+    intro Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih
     subst v; subst w
     exact .virtualMutLoanRight rfl rfl hl ih hf ht hseq
   case fakeMutLoanRight =>
-    intro Γx Α Λ v w vc vc' α hv hw hs ih
+    intro Α Λ v w vc vc' α hv hw hs ih
     subst v; subst w
     exact .fakeMutLoanRight rfl rfl ih
   case shrLoanRight =>
-    intro Γx Α Λ v w vc vc' vis ℓ α hv hw hf hvf hh hs ih
+    intro Α Λ v w vc vc' vis ℓ α hv hw hf hvf hh hs ih
     subst v; subst w
     apply Subtype.shrLoanRight rfl rfl
     · simpa only [Finset.mem_union, not_or] using And.intro hf hvf
     · exact hvf
     · exact hh
     · simpa [Finset.insert_union] using ih
-  case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
-  | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse =>
-    intros
-    trivial
 
 end BorrowCheck.LLBCA
 

@@ -38,28 +38,32 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Subtype D Δ Γ Α Λ v v') :
     v'.namespaceAtoms ⊆ v.namespaceAtoms := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
   case refl =>
     intros
     subst_vars
     exact List.Subset.refl _
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ a ha
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ a ha
     exact ih₀ (ih₁ ha)
-  case literalValue | cyclicMutBorrow | shrBorrow
+  case literalValue | shrBorrow
     | mutLoan | cyclicMutLoan | resBorrow
-    | cyclicResBorrow | cyclicResLoan | botBotEmpty
+    | cyclicResBorrow | botBotEmpty
     | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
       intros
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
+  case cyclicMutBorrow | cyclicResLoan =>
+      intros
+      subst_vars
+      rename_i ih
+      simpa only [Value.namespaceAtoms] using ih
   case deadMutBorrow =>
-      intro _ Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' ηs hv hv' hg hp hc
+      intro Α Λ v v' α β τ_p_0 p p' τ_c_0 c c' ηs hv hv' hg hp hc
       subst_vars
       simp only [Value.namespaceAtoms, List.Subset.refl]
   case deadShrBorrow =>
-      intro _ Α Λ v v' α β τ₀ τ τ' hv hv' hg hs
+      intro Α Λ v v' α β τ₀ τ τ' hv hv' hg hs
       subst_vars
       simp only [Value.namespaceAtoms, List.Subset.refl]
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot
@@ -72,7 +76,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.namespaceAtoms]
       assumption
   case virtualMutLoanDeadLeft =>
-      intro _ Α Λ v v' inner α₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
+      intro Α Λ v v' inner α₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
       subst hv
       have hchain (k : Nat) (hk : k < vl.length) :
           vl[k].namespaceAtoms ⊆ vl[0].namespaceAtoms := by
@@ -84,7 +88,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       simpa only [Value.namespaceAtoms, hstart, hend] using
         hchain (f :: fs).length (by omega)
   case tuple =>
-      intro _ Α Λ v v' vs vs' hv hv' hlen hi ih
+      intro Α Λ v v' vs vs' hv hv' hlen hi ih
       subst_vars
       simp only [Value.namespaceAtoms]
       intro a ha
@@ -118,13 +122,6 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i ih
       simp only [Value.namespaceAtoms]
       exact List.cons_subset_cons _ ih
-  case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
-    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-    | activatedResLoan | cyclicResLoan | box | bot | tuple | mutBorrow
-    | adt | ifThenElse | fnPtr | ghost =>
-      intros
-      trivial
 
 private def NamespaceAtom.At : NamespaceAtom → Value → Prop
   | .literal l, .lit _ lv => l = lv.lit
@@ -1758,8 +1755,9 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value),
-      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
+    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+      v_c.ContentRel D Δ v'_c ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs ∧
       PathElems.branches π'.projs = PathElems.branches π.projs := by
@@ -1776,10 +1774,10 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
         rfl
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
-      obtain ⟨Q', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, htarget, htrace⟩ :=
+      obtain ⟨Q', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, htarget, hc, htrace⟩ :=
         hrel.2.2.1.cyclicLinks.borrowTarget hinner
-      exact ⟨⟨π.pos, Q'⟩, β, τ'_p_0, τ'_p, τ'_c_0, τ'_c,
-        EnvRead.base htargetLook htarget, rfl, htrace,
+      exact ⟨⟨π.pos, Q'⟩, β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c,
+        EnvRead.base htargetLook htarget, hc, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
@@ -1789,8 +1787,9 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value),
-      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
+    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value) (v₀_c : Value),
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧
+      v₀_c.ContentRel D Δ v_c ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs ∧
       PathElems.branches π₀.projs = PathElems.branches π.projs := by
@@ -1807,10 +1806,10 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
         rfl
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
-      obtain ⟨Q₀, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, hsource, htrace⟩ :=
+      obtain ⟨Q₀, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c, hsource, hc, htrace⟩ :=
         hrel.2.2.1.cyclicLinks.borrowOrigin hinner
-      exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c,
-        EnvRead.base hsourceLook hsource, rfl, htrace,
+      exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c,
+        EnvRead.base hsourceLook hsource, hc, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
@@ -1854,12 +1853,12 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
       obtain ⟨out', π', he, ht⟩ := ih
         (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π', .enterActivatedResBorrow rfl he, ht⟩
-  | cyclicResBorrow hv hp hk hl hi ih =>
-      have hr := BindingRetargets.reservedRecordsRel hbindings.forall₂
-      obtain ⟨π_l, vis, β_l, ts, hl', hpos, htrace⟩ := hr.cyclicResLoan_target hl
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hcap (π_l ++ [PathElem.loan])
-      exact ⟨out', π', .cyclicResBorrow hv hp hk hl' he, ht⟩
+  | cyclicResBorrow _ _ _ _ _ _ =>
+      -- TODO(exadt-w3): the jump lands at the retargeted cyclic reserved loan, whose content
+      -- `c₁` is the subtyped content (`ContentSteps c c₁`, Subtype-CyclicReservedLoan), so the
+      -- evaluation continues in `c₁`, not in `c` where the induction hypothesis evaluates:
+      -- needs place evaluation transported along content subtyping steps.
+      sorry
   | base hP hout =>
       exact ⟨_, pre', .base hP hout, .refl⟩
   | derefBox hv hP hinner ih =>
@@ -1948,21 +1947,16 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hsteps⟩
-  | cyclicMutLoan hv hborrow hinner ih =>
+  | cyclicMutLoan _ _ _ _ =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
          borrow and continues in its retained value, discarding the incoming
-         path exactly as `derefShrBorrow` does. Retargeting keeps both the
-         loan identifier and the retained value, so the jump lands at the
-         retargeted borrow and continues in the very same value. -/
-      subst hv
-      obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, hborrow', _, _, _⟩ :=
-        BindingRetargets.envRead_cyclicMutBorrow_target
-          hbindings.forall₂ hborrow
-      have hroot' := hborrow.append
-        (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hsteps⟩ :=
-        ih hroot' hcap (π_b' ++ [PathElem.cycle])
-      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hpe', hsteps⟩
+         path exactly as `derefShrBorrow` does. Retargeting keeps the loan
+         identifier, but Subtype-CyclicMutableBorrow subtypes the retained value. -/
+      -- TODO(exadt-w3): the jump lands at the retargeted borrow, whose content `v'_c` is the
+      -- subtyped content (`ContentRel v_c v'_c`), so the evaluation continues in `v'_c`, not
+      -- in `v_c` where the induction hypothesis evaluates: needs place evaluation transported
+      -- along content subtyping steps.
+      sorry
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -2308,7 +2302,7 @@ private theorem BindingRetargets.loanPullback (hD : D.WellFormed) {Δ : TyVarCtx
   · obtain ⟨ρ, res, vis, α, p, c, β, ts, hr, hp, hpos, htrace⟩ :=
       (BindingRetargets.reservedRecordsRel h).resLoan_origin hread
     exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq htrace⟩
-  · obtain ⟨ρ, vis, β, ts, hr, hpos, htrace⟩ :=
+  · obtain ⟨ρ, vis, β, ts, c₀, hr, _, hpos, htrace⟩ :=
       (BindingRetargets.reservedRecordsRel h).cyclicResLoan_origin hread
     exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
@@ -2429,7 +2423,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         BindingRetargets.envRead_mutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
-    · obtain ⟨π₀, γ, σ_p_0, σ_p, σ_c_0, σ_c, hsource, hpos, htrace, _⟩ :=
+    · obtain ⟨π₀, γ, σ_p_0, σ_p, σ_c_0, σ_c, w₀, hsource, _, hpos, htrace, _⟩ :=
         BindingRetargets.envRead_cyclicMutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, res₀, α₀, ts₀, β₀, g₀, f₀, hsource, hf, hpos, htrace⟩ :=
@@ -2504,9 +2498,15 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_origin h hloan'
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
-  obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, hborrow', _, _, _⟩ :=
+  obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hc, _, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutBorrow_target h hborrow
-  exact ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v_c, hborrow', htype⟩
+  refine ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', ?_⟩
+  -- TODO(exadt-w3): `HasType v'_c τ_f` for the subtyped content (`ContentRel v_c v'_c`) is
+  -- not preserved: Subtype-CyclicMutableBorrow types `v'_c` at the new current type `τ'_c`
+  -- only. Re-review 10: restate `cmlToCmb`/`cmbToCml` as a type-level link (content typed at
+  -- the CMB current type by its WF clause, plus `Compat`/pin between `τ_c` and `τ_f`,
+  -- oriented so that `τ_c ≤ τ'_c` preserves it).
+  sorry
 
 private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -2520,12 +2520,15 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
       (τ_f : BC.Value) (τs' : List BC.Value),
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
       HasType D Δ Γ ∅ v'_c τ_f := by
-  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, hborrow, _, _, _⟩ :=
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hc, _, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutBorrow_origin h hborrow'
   obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
   obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_target h hloan
-  exact ⟨π_l', vis', α', τ_f, τs', hloan', htype⟩
+  refine ⟨π_l', vis', α', τ_f, τs', hloan', ?_⟩
+  -- TODO(exadt-w3): as in `cmlToCmbData`: `HasType v'_c τ_f` from `HasType v_c τ_f` and
+  -- `ContentRel v_c v'_c` is not preserved; needs the Re-review 10 type-level link.
+  sorry
 
 /-- WF-CYCLE survives retargeting. The containment itself is *not* transported;
     it is rebuilt from the general path fact
@@ -2638,17 +2641,25 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
     crlToCrb := by
       intro π_l vis ℓ Α_c b₀ β f ts c hl
-      obtain ⟨ρ_l, vis₀, β₀, ts₀, hl₀, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
+      obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hc, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
       obtain ⟨ρ_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
       obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.cyclicResBorrow_target hb
-      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht, .transRule hf' hf⟩
+      refine ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ?_, .transRule hf' hf⟩
+      -- TODO(exadt-w3): `HasType c p` for the subtyped content (`ContentSteps c₀ c`);
+      -- Subtype-CyclicReservedLoan has no typing premise for its new content. Re-review 10:
+      -- `crlToCrb`/`crbToCrl` are constructed together, by choice, in the Reorg-Subtype case
+      -- (generic preservation is false).
+      sorry
     crbToCrl := by
       intro π_b ℓ Α_c b₀ β g f p ts hb
       obtain ⟨ρ_b, β₀, ts₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
-      obtain ⟨π_l, vis', β_l', ts_l', hl', hpos', htrace'⟩ := hr.cyclicResLoan_target hl
-      exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule hf₀ hf⟩
+      obtain ⟨π_l, vis', β_l', ts_l', c', hl', hc, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
+      refine ⟨π_l, vis', β_l', f_l, ts_l', c', hl', ?_, .transRule hf₀ hf⟩
+      -- TODO(exadt-w3): as in `crlToCrb`: `HasType c' p` from `HasType c p` and
+      -- `ContentSteps c c'` is not preserved; built by choice in the Reorg-Subtype case.
+      sorry
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

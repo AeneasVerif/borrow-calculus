@@ -383,11 +383,18 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let a ← ppArg args[args.size - 2]!
       let b ← ppArg args[args.size - 1]!
       return s!"{a} plus.double {b}"
-    -- Arithmetic `a + b`
+    -- Arithmetic `a + b`; on finite multisets, `+` is the multiset sum `⊎`.
     if fn == ``HAdd.hAdd then
       let a ← ppArg args[args.size - 2]!
       let b ← ppArg args[args.size - 1]!
+      if args.size ≥ 1 && args[0]!.isAppOf `Multiset then
+        return s!"{a} union.plus {b}"
       return s!"{a} + {b}"
+    -- The multiset difference `Y ∖ Y'` of finite multisets.
+    if fn == ``HSub.hSub && args.size ≥ 1 && args[0]!.isAppOf `Multiset then
+      let a ← ppArg args[args.size - 2]!
+      let b ← ppArg args[args.size - 1]!
+      return s!"{a} without {b}"
     -- Boolean negation `!b`
     if fn == ``Bool.not then
       return s!"not {← ppArg args[args.size - 1]!}"
@@ -454,8 +461,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``LT.lt then
       return s!"{← ppArg args[args.size - 2]!} < {← ppArg args[args.size - 1]!}"
     if fn == ``LE.le then
-      -- On finite sets and sets, `≤` is inclusion.
-      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf `Set) then
+      -- On finite sets and sets, `≤` is inclusion, and on finite multisets it is the
+      -- multiset inclusion.
+      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf `Set ||
+          args[0]!.isAppOf `Multiset) then
         return s!"{← ppArg args[args.size - 2]!} subset.eq {← ppArg args[args.size - 1]!}"
       return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
@@ -511,13 +520,24 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- Reorg-Subtype-Exists, written inline in the reference.
     if fn == ``Inter.inter then
       let expl ← explicitArgs fn args
-      return s!"{← ppArg expl[0]!} inter {← ppArg expl[1]!}"
+      -- A union operand is parenthesized: `Y ∩ (A ∪ B) = ∅`.
+      let operand (e : Expr) : TypstM String := do
+        let r ← ppArg e
+        return if e.isAppOf ``Union.union then s!"({r})" else r
+      return s!"{← operand expl[0]!} inter {← operand expl[1]!}"
     if fn == ``SDiff.sdiff then
       let expl ← explicitArgs fn args
       return s!"{← ppArg expl[0]!} without {← ppArg expl[1]!}"
     if fn == ``HasSubset.Subset then
       let expl ← explicitArgs fn args
       return s!"{← ppArg expl[0]!} subset.eq {← ppArg expl[1]!}"
+    -- `{α^?, β^?}`: the set of the lifetimes among some optional lifetimes.
+    if fn == `BorrowCheck.LLBCA.optLftSet then
+      match litListElems? args[args.size - 1]! with
+      | some elems =>
+        let parts ← elems.mapM ppArg
+        return "{" ++ ", ".intercalate parts.toList ++ "}"
+      | none => return "{" ++ (← ppTypst args[args.size - 1]!) ++ "}"
     -- `{γ⃗}`: the set of the elements of a list.
     if fn == `List.toFinset then
       return "{" ++ (← ppTypst args[args.size - 1]!) ++ "}"
@@ -525,6 +545,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- and finite sets used as multisets, are implicit in the reference.
     if fn == `BorrowCheck.LLBCA.LftMultiset.ofSet || fn == `BorrowCheck.LLBCA.LftMultiset.ofMultiset ||
         fn == `Multiset.ofList || fn == `Finset.val then
+      return ← ppTypst args[args.size - 1]!
+    -- A finite multiset used as a set stands for its support, implicitly in the reference.
+    if fn == `Multiset.toFinset then
       return ← ppTypst args[args.size - 1]!
     -- A multiset used as a list (`hidden(v)` as a retained list) is implicit in the reference.
     if fn == `Multiset.toList then

@@ -179,117 +179,113 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype D Δ Γ Α Λ v v') : v.mutBorrowViews = v'.mutBorrowViews := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v v' _ => v.mutBorrowViews = v'.mutBorrowViews)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v.mutBorrowViews = v'.mutBorrowViews)
   case refl =>
-    intro Γ Α Λ v v' he
+    intro Α Λ v v' he
     subst v'
     rfl
   case fnPtr =>
-    intro Γ Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' _ hs
+    intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' _ hs
     subst v; subst v'
     simp only [Value.mutBorrowViews]
-  case fnPtr =>
-    intros
-    trivial
   case transRule =>
-    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₀.trans ih₁
   case literalValue =>
-    intro Γ Α Λ v v' lit hv hv'
+    intro Α Λ v v' lit hv hv'
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case symbolicElim =>
-    intro Γ Α Λ v v' s lit hv hv'
+    intro Α Λ v v' s lit hv hv'
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case symbolicSubtype =>
-    intro Γ Α Λ v v' s vis lit lit' hv hv' hs ih
+    intro Α Λ v v' s vis lit lit' hv hv' hs ih
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case ifThenElse =>
-    intro Γ Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih
     subst source; subst target
     simpa only [Value.mutBorrowViews] using ih
   case resBorrow =>
-    intro Γ Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case cyclicResBorrow =>
-    intro Γ Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case activatedResBorrow =>
-    intro Γ Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
+    intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case activatedResBorrowLeft =>
-    intro Γ Α Λ v v' vb α β p f hv hd hsub ht ih
+    intro Α Λ v v' vb α β p f hv hd hsub ht ih
     subst v
     simpa only [Value.mutBorrowViews] using ih
   case activatedResBorrowRight =>
-    intro Γ Α Λ v v' α β p f hv ht
+    intro Α Λ v v' α β p f hv ht
     subst v'
     simp only [Value.mutBorrowViews]
   case resLoan =>
-    intro Γ Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts' hv hv' hα hβ hp hsub
-      hpre hseq hd hf ht hvis ih ihf
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts' hv hv' hα hβ hp hsub
+      hpre hseq hd hf ht hvis ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case cyclicResLoan =>
-    intro Γ Α Λ v v' vc vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
+    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub ih
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    simpa only [Value.mutBorrowViews] using ih
   case activatedResLoan =>
-    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
+    intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih
+    intro Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hf hd hsub ht ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case activatedResLoanRight =>
-    intro Γ Α Λ v v' α β p c f ηs hv hd hpc hcf ht
+    intro Α Λ v v' α β p c f ηs hv hd hpc hcf ht
     subst v'
     simp only [Value.mutBorrowViews]
   case mutBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih
+    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih
     subst v; subst v'
     simp only [Value.mutBorrowViews, hp.toShape, ih]
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp hc
+    intro Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hv' hα hp hc hsub htype ih
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    simpa only [Value.mutBorrowViews] using ih
   case deadMutBorrow =>
-    intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hv' hα hp hc
+    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ηs hv hv' hα hp hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case shrBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadShrBorrow =>
-    intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' hα hc
+    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case mutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ α₀ α β tf ts ts' hv hv' hα hprefix hseq hdead
+    intro Α Λ v v' vis vis' ℓ α₀ α β tf ts ts' hv hv' hα hprefix hseq hdead
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case cyclicMutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ A α β tf ts ts' hv hv' hα hprefix hseq hdead
+    intro Α Λ v v' vis vis' ℓ A α β tf ts ts' hv hv' hα hprefix hseq hdead
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case virtualMutLoan =>
-    intro Γ Α Λ v v' vc vc' α₀ α β tf ts ts' hv hv' hα hprefix hs hseq hb hf ih ihf
+    intro Α Λ v v' vc vc' α₀ α β tf ts ts' hv hv' hα hprefix hs hseq hb hf ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case fakeMutLoan =>
-    intro Γ Α Λ v v' vc vc' α β hv hv' hα hs ih
+    intro Α Λ v v' vc vc' α β hv hv' hα hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ v v' vc α₀ α tf ts vl hv hd hlen hfirst hlast hsteps hviews ih
+    intro Α Λ v v' vc α₀ α tf ts vl hv hd hlen hfirst hlast hsteps hviews ih
     subst v
     have hwalk : ∀ i (hi : i ≤ (tf :: ts).length),
         vc.mutBorrowViews = (vl[i]'(by omega)).mutBorrowViews := by
@@ -303,65 +299,58 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact (ihwalk (by omega)).trans (ih i (by omega))
     simpa only [Value.mutBorrowViews, hlast] using hwalk (tf :: ts).length (by omega)
   case fakeMutLoanDeadLeft =>
-    intro Γ Α Λ v v' vc α hv hd hs ih
+    intro Α Λ v v' vc α hv hd hs ih
     subst v
     simpa only [Value.mutBorrowViews] using ih
   case shrLoan =>
-    intro Γ Α Λ v v' vc vc' vis vis' ℓ α β hv hv' hα hvis hh hs ih
+    intro Α Λ v v' vc vc' vis vis' ℓ α β hv hv' hα hvis hh hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case shrLoanDeadLeft =>
-    intro Γ Α Λ v v' vc vis ℓ α hv hd hs ih
+    intro Α Λ v v' vc vis ℓ α hv hd hs ih
     subst v
     simpa only [Value.mutBorrowViews] using ih
   case box =>
-    intro Γ Α Λ v v' vc vc' hv hv' hs ih
+    intro Α Λ v v' vc vc' hv hv' hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case tuple =>
-    intro Γ Α Λ v v' vs vs' hv hv' hlen hs ih
+    intro Α Λ v v' vs vs' hv hv' hlen hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using values_mutBorrowViews_eq hlen ih
   case adt =>
-    intro Γ Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' ηs hv hv' hshape hshape' hlents hargs hheader
+    intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs' ηs hv hv' hshape hshape' hlents hargs hheader
       hlen hs hf ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using values_mutBorrowViews_eq hlen ih
   case bot =>
-    intro Γ Α Λ v v' vc vc' τ hv hv' hs hf hc ih ihf
+    intro Α Λ v v' vc vc' τ hv hv' hs hf hc ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case botBotEmpty =>
-    intro Γ Α Λ v v' τ τ' hv hv' hc
+    intro Α Λ v v' τ τ' hv hv' hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case botBotValue =>
-    intro Γ Α Λ v v' vc vc' τ τ' hv hv' hc hs hf ht ih ihf
+    intro Α Λ v v' vc vc' τ τ' hv hv' hc hs hf ht ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case virtualMutLoanRight =>
-    intro Γ Α Λ v v' vc vc' α tf ts hv hv' hl hs hf ht hseq ih ihf
+    intro Α Λ v v' vc vc' α tf ts hv hv' hl hs hf ht hseq ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case fakeMutLoanRight =>
-    intro Γ Α Λ v v' vc vc' α hv hv' hs ih
+    intro Α Λ v v' vc vc' α hv hv' hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case shrLoanRight =>
-    intro Γ Α Λ v v' vc vc' vis ℓ α hv hv' hf hvf hh hs ih
+    intro Α Λ v v' vc vc' vis ℓ α hv hv' hf hvf hh hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case ghost =>
-    intro Γ Α Λ v v' vc vc' ηs hv hv' hs ih
+    intro Α Λ v v' vc vc' ηs hv hv' hs ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
-  case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
-  | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse | ghost =>
-    intros
-    trivial
 
 theorem EnvSubtype.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Γ₀ : BC.LftCtx} {Ω Ω' : Env}

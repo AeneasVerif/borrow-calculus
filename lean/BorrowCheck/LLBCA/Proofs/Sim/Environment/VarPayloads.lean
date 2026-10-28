@@ -84,11 +84,10 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype D Δ Γ Α Λ v v') : varPayloads v' = varPayloads v := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v v' _ => varPayloads v' = varPayloads v)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => varPayloads v' = varPayloads v)
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro Γ Α Λ v₀ v₁ v₂ hs ht ihs iht
+    intro Α Λ v₀ v₁ v₂ hs ht ihs iht
     exact iht.trans ihs
   case literalValue | symbolicElim | symbolicSubtype =>
     intros
@@ -105,12 +104,13 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst_vars
     simp only [varPayloads]
     assumption
-  case resBorrow | cyclicResBorrow | cyclicResLoan | activatedResLoanRight | activatedResBorrowRight =>
+  case resBorrow | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
     intros
     subst_vars
     simp only [varPayloads]
+  case cyclicResLoan => intros; subst_vars; simp only [varPayloads]; assumption
   case mutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
-  case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]
+  case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
   case deadMutBorrow => intros; subst_vars; simp only [varPayloads]
   case shrBorrow => intros; subst_vars; simp only [varPayloads]
   case deadShrBorrow => intros; subst_vars; simp only [varPayloads]
@@ -119,7 +119,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoan => intros; subst_vars; simp only [varPayloads]; assumption
   case fakeMutLoan => intros; subst_vars; simp only [varPayloads]; assumption
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ v v' vi α₀ α τ_f τs vl hs hd hlen hstart hlast hsub hto ih
+    intro Α Λ v v' vi α₀ α τ_f τs vl hs hd hlen hstart hlast hsub hto ih
     subst v
     have hall : ∀ i (hi : i < vl.length),
         varPayloads vl[i] = varPayloads vl[0] := by
@@ -156,32 +156,10 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
   case fakeMutLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
   case shrLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case shrLoan => intros; trivial
   case fnPtr =>
     intros
     subst_vars
     simp only [varPayloads]
-  case fnPtr => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
-    intros
-    trivial
-  case ifThenElse => intros; trivial
-  case ghost => intros; trivial
 
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by

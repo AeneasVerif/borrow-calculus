@@ -241,7 +241,7 @@ private theorem subtype_toExt_of_extLike {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {source target : Value} {P : PathElems} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool}
+    {source target : Value} {P : PathElems} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
@@ -263,11 +263,8 @@ theorem Write.rebase_cyclicBase_forgettable
           cases suffix with
           | cons head tail => exact hfb
           | nil =>
-              -- TODO(exadt-w3): invert ExtForgettable-MutableBorrow at the current `old`,
-              -- compose its extended typing premise in `kill(Γ, β)` with `hs : new ≤ old`,
-              -- and transfer the current's forgettability along `hs`
-              -- (`ExtForgettable.of_extSubtype`).
-              exact (sorry : BC.Subtype D Δ.toBC Γ.ctx ∅ new old → _) hs
+              exact hfb.cons (subtype_toExt_of_extLike hΓ
+                (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs.of_empty_alpha))
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -309,10 +306,10 @@ theorem Write.rebase_cyclicBase_forgettable
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | mutBorrow hv ht hi =>
+      | mutBorrow hv hY hcs ht hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .mutBorrow rfl
+          exact .mutBorrow rfl hY hcs
             (Chain.cons (subtype_toExt_of_extLike (extLike_kill hΓ _)
               ((hw.rebase_cyclicBase_image hr hs hsw.2.1 ∅).kill_mono _)) ht)
             (ih hr hs hi hsw.2.1 hΓ rfl)
@@ -324,10 +321,10 @@ theorem Write.rebase_cyclicBase_forgettable
   | resLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | resLoan hv ht hi hf =>
+      | resLoan hv hY hcs ht hi hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .resLoan rfl
+          exact .resLoan rfl hY hcs
             (Chain.cons (subtype_toExt_of_extLike (extLike_kill hΓ _)
               ((hw.rebase_cyclicBase_image hr hs hsw.1 ∅).kill_mono _)) ht)
             (ih hr hs hi hsw.1 hΓ rfl) hf
@@ -339,12 +336,10 @@ theorem Write.rebase_cyclicBase_forgettable
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | cyclicMutBorrow hv ht hf =>
+      | cyclicMutBorrow hv hY hcs ht hf =>
           cases hv
           have hr := hread.after_child rfl
-          have hEq := hw.hiddenOf_congr hr (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
-          exact .cyclicMutBorrow rfl (ht.mono_budget (LftMultiset.count_le_of_le hEq.symm.le))
-            ((ih hr hs hf hsw.2.2.1 hΓ rfl).of_hiddenOf_eq hEq)
+          exact .cyclicMutBorrow rfl hY hcs ht (ih hr hs hf hsw.2.2.1 hΓ rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
@@ -367,8 +362,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | activatedResLoan hv hnf hxf hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .activatedResLoan rfl hnf hxf
-            ((ih hr hs hi hsw.2.1 hΓ rfl).of_hiddenOf_eq (hw.hiddenOf_congr hr (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])))
+          exact .activatedResLoan rfl hnf hxf (ih hr hs hi hsw.2.1 hΓ rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -380,8 +374,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | activatedResBorrow hv hf hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .activatedResBorrow rfl hf
-            ((ih hr hs hi hsw.2.1 hΓ rfl).of_hiddenOf_eq (hw.hiddenOf_congr hr (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])))
+          exact .activatedResBorrow rfl hf (ih hr hs hi hsw.2.1 hΓ rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -435,9 +428,11 @@ theorem Write.rebase_cyclicBase_forgettable
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
-            have hh := hf i hi hjY
-            rw [he] at hh
-            simpa only [List.getElem_set_self] using ih hr hs hh (Values.WeakWellFormed.get hsw hget) hΓ rfl
+            -- TODO(exadt-w3): Forgettable-Tuple checks the component in
+            -- `Γ.withConsumed (Γ.consumed ∪ ⊎_(j≠i) Y_j)`, whose consumed set is not empty, while
+            -- this transport (the rebasing step prepended to the chains, through
+            -- `subtype_toExt_of_extLike`) requires `Γ.consumed = ∅`.
+            sorry
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY
       | ifThenElse hv | lit hv | var hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
@@ -480,12 +475,9 @@ theorem Write.rebase_cyclicBase_forgettable
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
-            have hh := hf i hi hjY
-            rw [he] at hh
-            simpa only [List.getElem_set_self] using
-              ih hr (hs.mono (BC.ExtLftCtx.ctxLe_extendC _ _)) hh
-                (Values.WeakWellFormed.get hsw.2.1 hget)
-                (by simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hΓ.1, hΓ.2]) rfl
+            -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks the field in a context
+            -- consuming the siblings' budgets, while this transport requires `Γ.consumed = ∅`.
+            sorry
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -516,7 +508,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | ghost hv => cases hv
 theorem Write.refine_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {μ : Option Lifetime}
-    {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {Y : LftMultiset} {allow inside : Bool}
+    {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {Y : Multiset Lifetime} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
@@ -539,11 +531,11 @@ theorem Write.rebase_cyclicBase_forgettable_root
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ.ctx ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
-    (hf : Forgettable D Δ Γ μ Α (source.hiddenOf : LftMultiset) inside source)
+    (hf : Forgettable D Δ Γ μ Α source.hiddenOf inside source)
     (hsw : source.WeakWellFormed D Δ) (hΓ : Γ.exists = ∅ ∧ Γ.consumed = ∅) :
-    Forgettable D Δ Γ μ Α (target.hiddenOf : LftMultiset) inside target :=
-  (hwrite.rebase_cyclicBase_forgettable hread hs hf hsw hΓ).of_hiddenOf_eq
-    (hwrite.hiddenOf_congr hread (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
+    Forgettable D Δ Γ μ Α target.hiddenOf inside target := by
+  rw [hwrite.hiddenOf_congr hread (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])]
+  exact hwrite.rebase_cyclicBase_forgettable hread hs hf hsw hΓ
 
 theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -333,12 +333,15 @@ private theorem activation_cmb_target
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
-    obtain ⟨R, b, promise'₀, promise', stored'₀, stored', ht, -⟩ := hlinks.cyclicLinks.borrowTarget hi
-    obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-    exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise'₀, promise',
-      stored'₀, stored', inner,
-      Env.activateReserved_returned_read hwBorrow ht,
-      .refl hwi⟩
+    obtain ⟨R, b, promise'₀, promise', stored'₀, stored', inner₁, ht, -, -⟩ :=
+      hlinks.cyclicLinks.borrowTarget hi
+    refine ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise'₀, promise',
+      stored'₀, stored', inner₁,
+      Env.activateReserved_returned_read hwBorrow ht, ?_⟩
+    -- TODO(exadt-w3): `SharedTransform inner inner₁` along the content subtyping steps
+    -- `ContentRel inner inner₁` (Subtype-CyclicMutableBorrow); only the reflexive case was
+    -- available.
+    sorry
   · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
@@ -358,11 +361,13 @@ private theorem activation_crl_target
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
-    obtain ⟨R, visible', b, suffix', ht⟩ := hlinks.cyclicResLoanTarget hi
-    obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-    exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, suffix', inner,
-      Env.activateReserved_returned_read hwBorrow ht,
-      .refl hwi⟩
+    obtain ⟨R, visible', b, suffix', inner₁, ht, -⟩ := hlinks.cyclicResLoanTarget hi
+    refine ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', b, suffix',
+      inner₁, Env.activateReserved_returned_read hwBorrow ht, ?_⟩
+    -- TODO(exadt-w3): `SharedTransform inner inner₁` along the content subtyping steps
+    -- `ContentSteps inner inner₁` (Subtype-CyclicReservedLoan); only the reflexive case was
+    -- available.
+    sorry
   · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf
       hloan hlocalLoan (fun hl hv => hwLoan.return_targetRoot_wf hbindings₁ hl hv hwf.declsWf) hr hp
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
@@ -431,7 +436,7 @@ include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂
 theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
+    (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l)
     (hseq : subtypedValSequence D Δ (.ext Γ) (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
     (hwReturned : returned.WellFormed D Δ Γ

@@ -658,24 +658,764 @@ theorem Value.hiddenOf_le {v v' : Value} (hadt : v.hiddenAdt ⊆ v'.hiddenAdt)
     (hret : v.retained ≤ v'.retained) : v.hiddenOf ≤ v'.hiddenOf :=
   add_le_add (Finset.val_le_iff.mpr hadt) hret
 
-/-- Typing of a value at its own BC image (the empty chain). -/
+/-! ### From a positional typing to a chain (`HasTypeY.toChain`) -/
+
+theorem _root_.BorrowCheck.BC.ExtLftCtx.noForbidden_iff {Γ : BC.ExtLftCtx} {τ : BC.Value} :
+    Γ.NoForbidden τ ↔ ∀ γ ∈ τ.lifetimes, γ ∉ Γ.forbidden := by
+  unfold BC.ExtLftCtx.NoForbidden
+  constructor
+  · intro h γ hγ hf
+    have hmem : γ ∈ τ.lifetimes ∩ Γ.forbidden := Finset.mem_inter.mpr ⟨hγ, hf⟩
+    rw [h] at hmem
+    exact Finset.notMem_empty _ hmem
+  · intro h
+    exact Finset.eq_empty_of_forall_notMem fun γ hγ =>
+      h γ (Finset.mem_inter.mp hγ).1 (Finset.mem_inter.mp hγ).2
+
+/-- A lifetime of an optional lifetime that is not forbidden is not forbidden. -/
+theorem _root_.BorrowCheck.BC.ExtLftCtx.NotForbidden.not_mem {Γ : BC.ExtLftCtx}
+    {α : Option Lifetime} (h : Γ.NotForbidden α) {γ : Lifetime}
+    (hγ : γ ∈ BC.LftVar.freeLifetimes (do let a ← α; pure (BC.LftVar.free a))) :
+    γ ∉ Γ.forbidden := by
+  cases α with
+  | none => exact absurd hγ (by simp)
+  | some a =>
+    have hγa : γ = a := by simpa using hγ
+    subst hγa
+    exact h γ rfl
+
+theorem LftMultiset.card_filter_castSucc {n : Nat} (Xs : Fin (n + 1) → Finset Lifetime)
+    (γ : Lifetime) :
+    (Finset.univ.filter (fun i => γ ∈ Xs i)).card =
+      (Finset.univ.filter (fun i : Fin n => γ ∈ Xs i.castSucc)).card +
+        (if γ ∈ Xs (Fin.last n) then 1 else 0) := by
+  rw [Finset.card_filter, Fin.sum_univ_castSucc, ← Finset.card_filter]
+
+/-- **Appending a step binding `X`** to a chain, in a budget counting it once more. -/
+theorem Chain.snoc_bind {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Y Y' : LftMultiset}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value} {X : Finset Lifetime}
+    (h : Chain D Δ Γ Y Α m a b)
+    (h' : BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α m b c)
+    (hY : ∀ γ, Y.count γ + (if γ ∈ X then 1 else 0) ≤ Y'.count γ) :
+    Chain D Δ Γ Y' Α m a c := by
+  obtain ⟨n, τs, Xs, h0, hn, hX, hsteps⟩ := h
+  refine ⟨n + 1, Fin.snoc τs c, Fin.snoc Xs X, ?_, ?_, ?_, ?_⟩
+  · rw [← h0]
+    exact Fin.snoc_castSucc (α := fun _ => BC.Value) c τs 0
+  · exact Fin.snoc_last (α := fun _ => BC.Value) c τs
+  · intro γ
+    rw [LftMultiset.card_filter_castSucc]
+    simp only [Fin.snoc_castSucc, Fin.snoc_last]
+    exact (Nat.add_le_add_right (hX γ) _).trans (hY γ)
+  · intro i
+    induction i using Fin.lastCases with
+    | last =>
+      simp only [Fin.snoc_last, Fin.succ_last, Fin.snoc_castSucc]
+      rw [hn]
+      exact h'
+    | cast i =>
+      have e : i.castSucc.succ = i.succ.castSucc := rfl
+      have h1 := Fin.snoc_castSucc (α := fun _ => BC.Value) c τs i.succ
+      have h2 := Fin.snoc_castSucc (α := fun _ => BC.Value) c τs i.castSucc
+      have h3 := Fin.snoc_castSucc (α := fun _ => Finset Lifetime) X Xs i
+      rw [e, h1, h2, h3]
+      exact hsteps i
+
+private theorem Chain.append_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Y₁ : LftMultiset}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b : BC.Value}
+    (h₁ : Chain D Δ Γ Y₁ Α m a b) :
+    ∀ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime) (Y : LftMultiset),
+      τs 0 = b →
+      (∀ γ, Y₁.count γ + (Finset.univ.filter (fun i => γ ∈ Xs i)).card ≤ Y.count γ) →
+      (∀ i, BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ Xs i)) Α m
+        (τs i.castSucc) (τs i.succ)) →
+      Chain D Δ Γ Y Α m a (τs (Fin.last n)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro τs Xs Y h0 hY _
+    have e : τs (Fin.last 0) = τs 0 := rfl
+    rw [e, h0]
+    exact h₁.mono_budget (fun γ => (Nat.le_add_right _ _).trans (hY γ))
+  | succ n ih =>
+    intro τs Xs Y h0 hY hsteps
+    have hpre := ih (fun i => τs i.castSucc) (fun i => Xs i.castSucc)
+      ⟨fun γ => Y₁.count γ + (Finset.univ.filter (fun i : Fin n => γ ∈ Xs i.castSucc)).card⟩
+      h0 (fun _ => le_rfl) (fun i => hsteps i.castSucc)
+    refine hpre.snoc_bind (hsteps (Fin.last n)) (fun γ => ?_)
+    have h := hY γ
+    rw [LftMultiset.card_filter_castSucc] at h
+    show Y₁.count γ + _ + _ ≤ _
+    omega
+
+/-- **Concatenation of chains**, in a budget covering both. -/
+theorem Chain.append {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Y₁ Y₂ Y : LftMultiset}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {a b c : BC.Value}
+    (h₁ : Chain D Δ Γ Y₁ Α m a b) (h₂ : Chain D Δ Γ Y₂ Α m b c)
+    (hY : ∀ γ, Y₁.count γ + Y₂.count γ ≤ Y.count γ) :
+    Chain D Δ Γ Y Α m a c := by
+  obtain ⟨n, τs, Xs, h0, hn, hX, hsteps⟩ := h₂
+  rw [← hn]
+  exact Chain.append_aux h₁ n τs Xs Y h0
+    (fun γ => (Nat.add_le_add_left (hX γ) _).trans (hY γ)) hsteps
+
+/-- The list whose first `k` elements are those of `finals` and the others those of
+    `images`. -/
+def mixedList (images finals : List BC.Value) (hlen : finals.length = images.length) (k : Nat) :
+    List BC.Value :=
+  List.ofFn (n := images.length) fun j =>
+    if j.val < k then finals[j.val]'(lt_of_lt_of_eq j.isLt hlen.symm) else images[j]
+
+/-- **Running the chains of the components one after the other**: if, for each component
+    `k`, the chain of `k` lifts to the whole value while every other component sits at its
+    initial or its final type, then the whole value goes from its initial types to its final
+    types, in the sum of the component budgets. -/
+theorem Chain.lift_seq {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} (F : List BC.Value → BC.Value)
+    (images finals : List BC.Value) (Ys : List (Multiset Lifetime))
+    (hlenF : finals.length = images.length) (hlenY : Ys.length = images.length)
+    (hcomp : ∀ k (hk : k < images.length) (ts : List BC.Value) (hts : ts.length = images.length),
+      (∀ j (hj : j < images.length), j ≠ k →
+        ts[j]'(hts ▸ hj) = images[j] ∨ ts[j]'(hts ▸ hj) = finals[j]'(hlenF ▸ hj)) →
+      Chain D Δ Γ (Ys[k]'(hlenY ▸ hk) : LftMultiset) Α m (F (ts.set k images[k]))
+        (F (ts.set k (finals[k]'(hlenF ▸ hk))))) :
+    Chain D Δ Γ ((lftBudgetSum Ys : Multiset Lifetime) : LftMultiset) Α m
+      (F images) (F finals) := by
+  have hlenM : ∀ k, (mixedList images finals hlenF k).length = images.length := fun k => by
+    simp [mixedList]
+  have hgetM : ∀ k j (hj : j < images.length),
+      (mixedList images finals hlenF k)[j]'((hlenM k).symm ▸ hj) =
+        if j < k then finals[j]'(hlenF ▸ hj) else images[j] := by
+    intro k j hj
+    simp [mixedList]
+  have key : ∀ k, k ≤ images.length →
+      Chain D Δ Γ (((Ys.take k).sum : Multiset Lifetime) : LftMultiset) Α m
+        (F images) (F (mixedList images finals hlenF k)) := by
+    intro k
+    induction k with
+    | zero =>
+      intro _
+      have he : mixedList images finals hlenF 0 = images := by
+        apply List.ext_getElem (hlenM 0)
+        intro j h₁ h₂
+        rw [hgetM 0 j h₂]
+        simp
+      rw [he]
+      exact Chain.refl _
+    | succ k ih =>
+      intro hk
+      have hk' : k < images.length := hk
+      have hstep := hcomp k hk' (mixedList images finals hlenF k) (hlenM k) (fun j hj hjk => by
+        rw [hgetM k j hj]
+        by_cases hjk' : j < k
+        · rw [if_pos hjk']
+          exact Or.inr rfl
+        · rw [if_neg hjk']
+          exact Or.inl rfl)
+      have hset₁ : (mixedList images finals hlenF k).set k images[k] =
+          mixedList images finals hlenF k := by
+        apply List.ext_getElem (by simp)
+        intro j h₁ h₂
+        rw [List.getElem_set]
+        by_cases hjk : k = j
+        · subst hjk
+          rw [if_pos rfl, hgetM k k hk']
+          simp
+        · rw [if_neg hjk]
+      have hset₂ : (mixedList images finals hlenF k).set k (finals[k]'(hlenF ▸ hk')) =
+          mixedList images finals hlenF (k + 1) := by
+        apply List.ext_getElem (by simp [hlenM])
+        intro j h₁ h₂
+        rw [List.getElem_set, hgetM (k + 1) j (by simpa [hlenM] using h₂)]
+        by_cases hjk : k = j
+        · subst hjk
+          rw [if_pos rfl, if_pos (Nat.lt_succ_self k)]
+        · rw [if_neg hjk, hgetM k j (by simpa [hlenM] using h₂)]
+          by_cases hjk' : j < k
+          · rw [if_pos hjk', if_pos (Nat.lt_succ_of_lt hjk')]
+          · rw [if_neg hjk', if_neg (by omega)]
+      rw [hset₁, hset₂] at hstep
+      refine Chain.append (ih (Nat.le_of_lt hk)) hstep (fun γ => ?_)
+      rw [List.sum_take_succ Ys k (hlenY ▸ hk')]
+      simp [Multiset.count_add]
+  have hfin := key images.length le_rfl
+  have he : mixedList images finals hlenF images.length = finals := by
+    apply List.ext_getElem ((hlenM _).trans hlenF.symm)
+    intro j h₁ h₂
+    rw [hgetM _ j (hlenF ▸ h₂), if_pos (hlenF ▸ h₂)]
+  rw [he, List.take_of_length_le (by omega)] at hfin
+  exact hfin
+
+/-- The split of `⟨Γ.ctx, X, Γ.consumed⟩` among `n` components giving `X` to the component
+    `k` only (its siblings see `X` as consumed). -/
+def oneSplit (Γ : BC.ExtLftCtx) (X : Finset Lifetime) (n k : Nat) : List BC.ExtLftCtx :=
+  List.ofFn (n := n) fun j =>
+    if j.val = k then ⟨Γ.ctx, X, Γ.consumed⟩ else ⟨Γ.ctx, ∅, Γ.consumed ∪ X⟩
+
+theorem oneSplit_getElem (Γ : BC.ExtLftCtx) (X : Finset Lifetime) (n k j : Nat)
+    (hj : j < (oneSplit Γ X n k).length) :
+    (oneSplit Γ X n k)[j] =
+      if j = k then ⟨Γ.ctx, X, Γ.consumed⟩ else ⟨Γ.ctx, ∅, Γ.consumed ∪ X⟩ := by
+  simp only [oneSplit, List.getElem_ofFn]
+
+theorem oneSplit_getElem_fin (Γ : BC.ExtLftCtx) (X : Finset Lifetime) (n k : Nat)
+    (j : Fin (oneSplit Γ X n k).length) :
+    (oneSplit Γ X n k)[j] =
+      if j.val = k then ⟨Γ.ctx, X, Γ.consumed⟩ else ⟨Γ.ctx, ∅, Γ.consumed ∪ X⟩ :=
+  oneSplit_getElem Γ X n k j.val j.isLt
+
+theorem oneSplit_split {Γ : BC.ExtLftCtx} (hΓ : Γ.exists = ∅) (X : Finset Lifetime)
+    (n k : Nat) : (Γ.withExists (Γ.exists ∪ X)).Split (oneSplit Γ X n k) := by
+  have hctx : (Γ.withExists (Γ.exists ∪ X)).ctx = Γ.ctx := rfl
+  have hex : (Γ.withExists (Γ.exists ∪ X)).exists = X := by
+    simp [BC.ExtLftCtx.withExists, hΓ]
+  have hcs : (Γ.withExists (Γ.exists ∪ X)).consumed = Γ.consumed := rfl
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro j
+    rw [oneSplit_getElem_fin, hctx]
+    by_cases hj : j.val = k
+    · rw [if_pos hj]
+    · rw [if_neg hj]
+  · intro γ hγ
+    rw [hex]
+    obtain ⟨j, -, hγj⟩ := Finset.mem_biUnion.mp hγ
+    rw [oneSplit_getElem_fin] at hγj
+    by_cases hj : j.val = k
+    · rw [if_pos hj] at hγj
+      exact hγj
+    · rw [if_neg hj] at hγj
+      exact absurd hγj (Finset.notMem_empty γ)
+  · intro i j hij
+    rw [oneSplit_getElem_fin, oneSplit_getElem_fin]
+    by_cases hi : i.val = k
+    · have hj : j.val ≠ k := fun hj => hij (Fin.ext (hi.trans hj.symm))
+      rw [if_pos hi, if_neg hj]
+      exact Finset.inter_empty X
+    · rw [if_neg hi]
+      exact Finset.empty_inter _
+  · intro j
+    rw [oneSplit_getElem_fin, hex, hcs]
+    by_cases hj : j.val = k
+    · rw [if_pos hj]
+      simp
+    · rw [if_neg hj]
+      simp
+
+theorem oneSplit_component {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {X : Finset Lifetime} {ts : List BC.Value} {k : Nat}
+    {a b : BC.Value} (hk : k < ts.length)
+    (hstep : BC.ExtSubtype D Δ ⟨Γ.ctx, X, Γ.consumed⟩ Α m a b)
+    (hsib : ∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes,
+      γ ∉ Γ.consumed ∧ γ ∉ X) :
+    ∀ i (hi : i < (ts.set k a).length),
+      BC.ExtSubtype D Δ ((oneSplit Γ X ts.length k)[i]'(by simpa [oneSplit] using hi)) Α m
+        (ts.set k a)[i] ((ts.set k b)[i]'(by simpa using hi)) := by
+  intro i hi
+  have hi' : i < ts.length := by simpa using hi
+  rw [oneSplit_getElem]
+  by_cases hik : i = k
+  · subst hik
+    rw [if_pos rfl]
+    simpa using hstep
+  · rw [if_neg hik]
+    rw [List.getElem_set_ne (fun h => hik h.symm), List.getElem_set_ne (fun h => hik h.symm)]
+    refine .refl rfl rfl ?_
+    rw [BC.ExtLftCtx.noForbidden_iff]
+    intro γ hγ hf
+    obtain ⟨hc, hx⟩ := hsib i hi' hik γ hγ
+    simp only [BC.ExtLftCtx.forbidden, Finset.empty_union, Finset.mem_union] at hf
+    rcases hf with hf | hf
+    · exact hc hf
+    · exact hx hf
+
+/-- One component of a tuple moves along an extended subtyping step binding `X` while its
+    siblings stay put (ExtSubtype-Tuple with the split giving `X` to the moving component). -/
+theorem ExtSubtype.tuple_one {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {X : Finset Lifetime} {ts : List BC.Value} {k : Nat}
+    {a b : BC.Value} (hΓ : Γ.exists = ∅) (hk : k < ts.length)
+    (hstep : BC.ExtSubtype D Δ ⟨Γ.ctx, X, Γ.consumed⟩ Α m a b)
+    (hsib : ∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes,
+      γ ∉ Γ.consumed ∧ γ ∉ X) :
+    BC.ExtSubtype D Δ (Γ.withExists (Γ.exists ∪ X)) Α m
+      (.tuple (ts.set k a)) (.tuple (ts.set k b)) :=
+  BC.ExtSubtype.tuple (Γs := oneSplit Γ X ts.length k) rfl rfl (by simp)
+    (oneSplit_split hΓ X ts.length k) (by simp [oneSplit])
+    (oneSplit_component hk hstep hsib)
+
+/-- One field of a constructor application moves along an extended subtyping step binding
+    `X` while the other fields stay put (ExtSubtype-Cons). -/
+theorem ExtSubtype.cons_one {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {X : Finset Lifetime} {T : String} {n : Nat} {τs : List BC.Value}
+    {ts : List BC.Value} {k : Nat}
+    {a b : BC.Value} (hΓ : Γ.exists = ∅) (hk : k < ts.length)
+    (hstep : BC.ExtSubtype D Δ ⟨Γ.ctx, X, Γ.consumed⟩ Α m a b)
+    (hsib : ∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes,
+      γ ∉ Γ.consumed ∧ γ ∉ X) :
+    BC.ExtSubtype D Δ (Γ.withExists (Γ.exists ∪ X)) Α m
+      (.cons T n τs (ts.set k a)) (.cons T n τs (ts.set k b)) :=
+  BC.ExtSubtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+    (oneSplit_split hΓ X ts.length k) (by simp [oneSplit])
+    (oneSplit_component hk hstep hsib)
+
+/-- The step context of a chain over a context with the ctx of `Γ` and no bindable
+    lifetime. -/
+theorem Chain.step_ctx {Γ Γk : BC.ExtLftCtx} (hctx : Γk.ctx = Γ.ctx) (hex : Γk.exists = ∅)
+    (X : Finset Lifetime) : Γk.withExists (Γk.exists ∪ X) = ⟨Γ.ctx, X, Γk.consumed⟩ := by
+  simp [BC.ExtLftCtx.withExists, hctx, hex]
+
+/-- **Lifting the chain of one tuple component** (its siblings avoid the consumed lifetimes
+    and the budget of the component). -/
+theorem Chain.tuple_one {Δ : TyVarCtx} {Γ Γk : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {ts : List BC.Value} {k : Nat} {Yk : Multiset Lifetime}
+    {a b : BC.Value} (hΓ : Γ.exists = ∅) (hk : k < ts.length)
+    (hctx : Γk.ctx = Γ.ctx) (hex : Γk.exists = ∅) (hcons : Γ.consumed ⊆ Γk.consumed)
+    (h : Chain D Δ Γk Yk Α m a b)
+    (hsib : ∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes,
+      γ ∉ Γ.consumed ∧ γ ∉ Yk) :
+    Chain D Δ Γ Yk Α m (.tuple (ts.set k a)) (.tuple (ts.set k b)) :=
+  h.mapGen (fun τ => .tuple (ts.set k τ)) (fun _ => le_rfl) (fun X hX _ _ hab =>
+    ExtSubtype.tuple_one hΓ hk
+      (BC.ExtSubtype.drop_consumed hcons (Chain.step_ctx hctx hex X ▸ hab))
+      (fun j hj hjk γ hγ => ⟨(hsib j hj hjk γ hγ).1, fun hγX =>
+        (hsib j hj hjk γ hγ).2 (LftMultiset.Bounds.mem_ofMultiset hX hγX)⟩))
+
+/-- **Lifting the chain of one field of a constructor application.** -/
+theorem Chain.cons_one {Δ : TyVarCtx} {Γ Γk : BC.ExtLftCtx} {Α : BC.LftSet}
+    {m : BC.ExtSubtypeMode} {T : String} {n : Nat} {τs : List BC.Value} {ts : List BC.Value}
+    {k : Nat} {Yk : Multiset Lifetime}
+    {a b : BC.Value} (hΓ : Γ.exists = ∅) (hk : k < ts.length)
+    (hctx : Γk.ctx = Γ.ctx) (hex : Γk.exists = ∅) (hcons : Γ.consumed ⊆ Γk.consumed)
+    (h : Chain D Δ Γk Yk Α m a b)
+    (hsib : ∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes,
+      γ ∉ Γ.consumed ∧ γ ∉ Yk) :
+    Chain D Δ Γ Yk Α m (.cons T n τs (ts.set k a)) (.cons T n τs (ts.set k b)) :=
+  h.mapGen (fun τ => .cons T n τs (ts.set k τ)) (fun _ => le_rfl) (fun X hX _ _ hab =>
+    ExtSubtype.cons_one hΓ hk
+      (BC.ExtSubtype.drop_consumed hcons (Chain.step_ctx hctx hex X ▸ hab))
+      (fun j hj hjk γ hγ => ⟨(hsib j hj hjk γ hγ).1, fun hγX =>
+        (hsib j hj hjk γ hγ).2 (LftMultiset.Bounds.mem_ofMultiset hX hγX)⟩))
+
+/-- A part of a list of multisets is below the sum of the others. -/
+theorem lftBudgetSumExcept_ge {Ys : List (Multiset Lifetime)} {j k : Nat} (hjk : j ≠ k)
+    (hk : k < Ys.length) : Ys[k] ≤ lftBudgetSumExcept Ys j := by
+  have hmem : Ys[k] ∈ Ys.eraseIdx j := by
+    rw [List.mem_eraseIdx_iff_getElem]
+    exact ⟨k, hk, fun h => hjk h.symm, rfl⟩
+  unfold lftBudgetSumExcept
+  generalize Ys.eraseIdx j = l at hmem ⊢
+  induction l with
+  | nil => simp at hmem
+  | cons a l ih =>
+    rcases List.mem_cons.mp hmem with h | h
+    · rw [h, List.sum_cons]
+      exact Multiset.le_add_right _ _
+    · rw [List.sum_cons]
+      exact (ih h).trans (Multiset.le_add_left _ _)
+
+/-- A part of a list of multisets is below their sum. -/
+theorem lftBudgetSum_ge {Ys : List (Multiset Lifetime)} {i : Nat} (hi : i < Ys.length) :
+    Ys[i] ≤ lftBudgetSum Ys := by
+  unfold lftBudgetSum
+  have hmem : Ys[i] ∈ Ys := List.getElem_mem hi
+  generalize Ys[i] = m at hmem ⊢
+  clear hi
+  induction Ys with
+  | nil => simp at hmem
+  | cons a l ih =>
+    rcases List.mem_cons.mp hmem with h | h
+    · rw [h, List.sum_cons]
+      exact Multiset.le_add_right _ _
+    · rw [List.sum_cons]
+      exact (ih h).trans (Multiset.le_add_left _ _)
+
+/-- The sum of the parts other than `i` is below the sum of all parts. -/
+theorem lftBudgetSumExcept_le_sum (Ys : List (Multiset Lifetime)) (i : Nat) :
+    lftBudgetSumExcept Ys i ≤ lftBudgetSum Ys := by
+  unfold lftBudgetSumExcept lftBudgetSum
+  induction Ys generalizing i with
+  | nil => simp
+  | cons a l ih =>
+    cases i with
+    | zero =>
+      simp only [List.eraseIdx_cons_zero, List.sum_cons]
+      exact Multiset.le_add_left _ _
+    | succ i =>
+      simp only [List.eraseIdx_cons_succ, List.sum_cons]
+      exact add_le_add_right (ih i) a
+
+/-- The forbidden lifetimes of `Γ` are forbidden in `Γ[consumed := Γ.consumed ∪ S]`. -/
+theorem withConsumed_forbidden_sub (Γ : BC.ExtLftCtx) (S : Finset Lifetime) {γ : Lifetime}
+    (h : γ ∉ (Γ.withConsumed (Γ.consumed ∪ S)).forbidden) : γ ∉ Γ.forbidden ∧ γ ∉ S := by
+  simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, Finset.mem_union,
+    not_or] at h ⊢
+  exact ⟨⟨h.1, h.2.1⟩, h.2.2⟩
+
+/-- **The split case of `HasTypeY.toChain`** (HasType-Tuple, HasType-Cons): the chains of the
+    components, each in the context consuming the budgets of its siblings, run one after the
+    other; the images and the types of the components avoid the forbidden lifetimes. -/
+theorem Chain.of_split {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} (F : List BC.Value → BC.Value)
+    (hF : ∀ (ts : List BC.Value) (k : Nat) (Γk : BC.ExtLftCtx) (Yk : Multiset Lifetime)
+      (a b : BC.Value), k < ts.length → Γk.ctx = Γ.ctx → Γk.exists = ∅ →
+      Γ.consumed ⊆ Γk.consumed → Chain D Δ Γk Yk Α .regular a b →
+      (∀ j (hj : j < ts.length), j ≠ k → ∀ γ ∈ ts[j].lifetimes, γ ∉ Γ.consumed ∧ γ ∉ Yk) →
+      Chain D Δ Γ Yk Α .regular (F (ts.set k a)) (F (ts.set k b)))
+    (hΓ : Γ.exists = ∅) (images finals : List BC.Value) (Ys : List (Multiset Lifetime))
+    (hlenF : finals.length = images.length) (hlenY : Ys.length = images.length)
+    (hY : lftBudgetSum Ys ≤ Y)
+    (hIH : ∀ i (hi : i < images.length),
+      Chain D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset))
+          (Ys[i]'(hlenY ▸ hi)) Α .regular images[i] (finals[i]'(hlenF ▸ hi)) ∧
+        (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)).NoForbidden
+          images[i] ∧
+        (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)).NoForbidden
+          (finals[i]'(hlenF ▸ hi))) :
+    Chain D Δ Γ Y Α .regular (F images) (F finals) ∧
+      (∀ τ ∈ images, Γ.NoForbidden τ) ∧ (∀ τ ∈ finals, Γ.NoForbidden τ) := by
+  have havoid : ∀ i (hi : i < images.length) {τ : BC.Value},
+      (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)).NoForbidden τ →
+        Γ.NoForbidden τ := by
+    intro i hi τ hτ
+    rw [BC.ExtLftCtx.noForbidden_iff] at hτ ⊢
+    exact fun γ hγ => (withConsumed_forbidden_sub Γ _ (hτ γ hγ)).1
+  have hsibling : ∀ j (hj : j < images.length) k (hk : k < images.length), j ≠ k →
+      ∀ {τ : BC.Value},
+        (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys j).toFinset)).NoForbidden τ →
+        ∀ γ ∈ τ.lifetimes, γ ∉ Γ.consumed ∧ γ ∉ Ys[k]'(hlenY ▸ hk) := by
+    intro j hj k hk hjk τ hτ γ hγ
+    rw [BC.ExtLftCtx.noForbidden_iff] at hτ
+    obtain ⟨hnf, hnS⟩ := withConsumed_forbidden_sub Γ _ (hτ γ hγ)
+    refine ⟨fun hc => hnf (Finset.mem_union_right _ hc), fun hk' => hnS ?_⟩
+    exact Multiset.mem_toFinset.mpr
+      (Multiset.mem_of_le (lftBudgetSumExcept_ge hjk (hlenY ▸ hk)) hk')
+  refine ⟨?_, ?_, ?_⟩
+  · refine (Chain.lift_seq F images finals Ys hlenF hlenY (fun k hk ts hts hts' => ?_)).mono_budget
+      (fun γ => Multiset.count_le_of_le γ hY)
+    refine hF ts k (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) _ _ _
+      (by omega) rfl hΓ Finset.subset_union_left (hIH k hk).1
+      (fun j hj hjk γ hγ => ?_)
+    have hj' : j < images.length := by omega
+    rcases hts' j hj' hjk with he | he
+    · rw [he] at hγ
+      exact hsibling j hj' k hk hjk (hIH j hj').2.1 γ hγ
+    · rw [he] at hγ
+      exact hsibling j hj' k hk hjk (hIH j hj').2.2 γ hγ
+  · intro τ hτ
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
+    exact havoid i hi (hIH i hi).2.1
+  · intro τ hτ
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
+    exact havoid i (hlenF ▸ hi) (hIH i (hlenF ▸ hi)).2.2
+
+/-- A tuple whose components avoid the forbidden lifetimes avoids them. -/
+theorem noForbidden_tuple {Γ : BC.ExtLftCtx} {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, Γ.NoForbidden τ) : Γ.NoForbidden (.tuple τs) := by
+  rw [BC.ExtLftCtx.noForbidden_iff]
+  intro γ hγ
+  simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+    false_or] at hγ
+  obtain ⟨τ, hτ, hγτ⟩ := hγ
+  exact (BC.ExtLftCtx.noForbidden_iff.mp (h τ hτ)) γ hγτ
+
+/-- A constructor application whose fields avoid the forbidden lifetimes avoids them (the
+    layout annotations do not count). -/
+theorem noForbidden_cons {Γ : BC.ExtLftCtx} {T : String} {n : Nat} {τs υs : List BC.Value}
+    (h : ∀ υ ∈ υs, Γ.NoForbidden υ) : Γ.NoForbidden (.cons T n τs υs) := by
+  rw [BC.ExtLftCtx.noForbidden_iff]
+  intro γ hγ
+  simp only [BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty,
+    false_or] at hγ
+  obtain ⟨υ, hυ, hγυ⟩ := hγ
+  exact (BC.ExtLftCtx.noForbidden_iff.mp (h υ hυ)) γ hγυ
+
+/-- A lifetime of a set bound by a budget avoiding `S` is not in `S`. -/
+theorem notMem_of_bounds {Y : Multiset Lifetime} {S : Finset Lifetime}
+    (hdisj : Y.toFinset ∩ S = ∅) {X : Finset Lifetime} (hX : (LftMultiset.ofMultiset Y).Bounds X)
+    {γ : Lifetime} (hγX : γ ∈ X) : γ ∉ S := fun hγS => by
+  have hmem : γ ∈ Y.toFinset ∩ S :=
+    Finset.mem_inter.mpr ⟨Multiset.mem_toFinset.mpr (hX.mem_ofMultiset hγX), hγS⟩
+  rw [hdisj] at hmem
+  exact Finset.notMem_empty _ hmem
+
+/-- A type avoiding the forbidden lifetimes of `Γ` and the lifetimes `X` avoids those of a
+    step context binding `X`, and of its seal. -/
+theorem noForbidden_step {Γ : BC.ExtLftCtx} {X : Finset Lifetime} {τ : BC.Value}
+    (hτ : Γ.NoForbidden τ) (hX : ∀ γ ∈ τ.lifetimes, γ ∉ X) :
+    (Γ.withExists (Γ.exists ∪ X)).NoForbidden τ ∧
+      (Γ.withExists (Γ.exists ∪ X)).seal.NoForbidden τ := by
+  rw [BC.ExtLftCtx.noForbidden_iff] at hτ
+  have h : ∀ γ ∈ τ.lifetimes, γ ∉ (Γ.withExists (Γ.exists ∪ X)).forbidden := by
+    intro γ hγ hf
+    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withExists, Finset.mem_union] at hf
+    rcases hf with (hf | hf) | hf
+    · exact hτ γ hγ (Finset.mem_union_left _ hf)
+    · exact hX γ hγ hf
+    · exact hτ γ hγ (Finset.mem_union_right _ hf)
+  refine ⟨BC.ExtLftCtx.noForbidden_iff.mpr h, BC.ExtLftCtx.noForbidden_iff.mpr ?_⟩
+  intro γ hγ hf
+  simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.seal, Finset.empty_union] at hf
+  exact h γ hγ hf
+
+/-- An optional lifetime not forbidden in `Γ` and outside `X` is not forbidden in a step
+    context binding `X`. -/
+theorem notForbidden_step {Γ : BC.ExtLftCtx} {X : Finset Lifetime} {α : Option Lifetime}
+    (hα : Γ.NotForbidden α) (hX : ∀ a, α = some a → a ∉ X) :
+    (Γ.withExists (Γ.exists ∪ X)).NotForbidden α := by
+  intro a ha hf
+  simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withExists, Finset.mem_union] at hf
+  have hαa := hα a ha
+  simp only [BC.ExtLftCtx.forbidden, Finset.mem_union, not_or] at hαa
+  rcases hf with (hf | hf) | hf
+  · exact hαa.1 hf
+  · exact hX a ha hf
+  · exact hαa.2 hf
+
+theorem noForbidden_mutBorrow {Γ : BC.ExtLftCtx} {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hα : Γ.NotForbidden α) (hp : Γ.NoForbidden τ_p) (hc : Γ.NoForbidden τ_c) :
+    Γ.NoForbidden (.mutBorrow α τ_p τ_c) := by
+  rw [BC.ExtLftCtx.noForbidden_iff] at hp hc ⊢
+  intro γ hγ
+  simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+  rcases hγ with (hγ | hγ) | hγ
+  · exact hα.not_mem hγ
+  · exact hp γ hγ
+  · exact hc γ hγ
+
+theorem noForbidden_resLoan {Γ : BC.ExtLftCtx} {α β : Option Lifetime}
+    {τ_p τ_c τ_f : BC.Value} (hα : Γ.NotForbidden α) (hβ : Γ.NotForbidden β)
+    (hp : Γ.NoForbidden τ_p) (hc : Γ.NoForbidden τ_c) (hf : Γ.NoForbidden τ_f) :
+    Γ.NoForbidden (.resLoan α τ_p τ_c β τ_f) := by
+  rw [BC.ExtLftCtx.noForbidden_iff] at hp hc hf ⊢
+  intro γ hγ
+  simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+  rcases hγ with (((hγ | hγ) | hγ) | hγ) | hγ
+  · exact hα.not_mem hγ
+  · exact hp γ hγ
+  · exact hc γ hγ
+  · exact hβ.not_mem hγ
+  · exact hf γ hγ
+
+theorem noForbidden_ifThenElse {Γ : BC.ExtLftCtx} {s : SymbolId} {τ₀ τ₁ : BC.Value}
+    (h₀ : Γ.NoForbidden τ₀) (h₁ : Γ.NoForbidden τ₁) : Γ.NoForbidden (.ifThenElse s τ₀ τ₁) := by
+  rw [BC.ExtLftCtx.noForbidden_iff] at h₀ h₁ ⊢
+  intro γ hγ
+  simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+  rcases hγ with hγ | hγ
+  · exact h₀ γ hγ
+  · exact h₁ γ hγ
+
+/-- In a context binding nothing and consuming nothing, nothing is forbidden. -/
+theorem noForbidden_of_empty {Γ : BC.ExtLftCtx} (hΓ : Γ.exists = ∅) (hC : Γ.consumed = ∅)
+    (τ : BC.Value) : Γ.NoForbidden τ := by
+  simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, hΓ, hC]
+
+/-- `HasTypeY.toChain`, together with the fact that the image of the value and its type avoid
+    the forbidden lifetimes (so that a sibling, which sees the budget of the value as consumed,
+    may stay put while the value moves). -/
+private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) :
+    Γ.exists = ∅ →
+      Chain D Δ Γ Y Α .regular v.toBC τ ∧ Γ.NoForbidden v.toBC ∧ Γ.NoForbidden τ := by
+  induction h with
+  | exact htgt _ hnf =>
+    intro _
+    subst htgt
+    exact ⟨Chain.refl _, hnf, hnf⟩
+  | @tail Γ _ _ _ _ _ _ _ _ hch hY _ hnf ih =>
+    intro hΓ
+    obtain ⟨hc, hv, _⟩ := ih hΓ
+    refine ⟨hc.append hch (fun γ => ?_), hv, hnf⟩
+    simp only [LftMultiset.count_ofMultiset]
+    rw [← Multiset.count_add]
+    exact Multiset.count_le_of_le γ hY
+  | @tuple Γ Α Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum _ _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := Y) BC.Value.tuple
+      (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
+        Chain.tuple_one hΓ hk hctx hex hcons hch hsib)
+      hΓ (vs.map Value.toBC) τs Ys (by simp [hlen]) (by simp [hlenY]) hsum
+      (fun i hi => by
+        have hi' : i < vs.length := by simpa using hi
+        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) hΓ)
+    refine ⟨?_, ?_, noForbidden_tuple hres.2.2⟩
+    · simpa only [Value.toBC] using hres.1
+    · simpa only [Value.toBC] using noForbidden_tuple hres.2.1
+  | @cons Γ Α Y _ _ T n _ τs υs _ τs' Ys hsrc htgt hlen hlenY hsum _ _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := Y)
+      (BC.Value.cons T n τs)
+      (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
+        Chain.cons_one hΓ hk hctx hex hcons hch hsib)
+      hΓ (υs.map Value.toBC) τs' Ys (by simp [hlen]) (by simp [hlenY]) hsum
+      (fun i hi => by
+        have hi' : i < υs.length := by simpa using hi
+        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) hΓ)
+    refine ⟨?_, ?_, noForbidden_cons hres.2.2⟩
+    · simpa only [Value.toBC] using hres.1
+    · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
+  | @mutBorrow Γ Α Y Y_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
+      hYc hdisj _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    obtain ⟨hc, hvc, hτc⟩ := ih hΓ
+    have hO2 : Γ.NoForbidden τ_p ∧ Γ.NoForbidden τ'_p := ⟨hnfp, hnfp'⟩
+    have hXα : ∀ X, (LftMultiset.ofMultiset Y_c).Bounds X →
+        (Γ.withExists (Γ.exists ∪ X)).NotForbidden α :=
+      fun X hX => notForbidden_step hnf.1 (fun a ha haX => notMem_of_bounds hdisj hX haX
+        (by simp [optLftSet, ha]))
+    have hcont : Chain D Δ Γ Y_c Α .regular (.mutBorrow α τ_p v_c.toBC)
+        (.mutBorrow α τ_p τ'_c) :=
+      hc.mapGen (fun c => .mutBorrow α τ_p c) (fun _ => le_rfl) (fun X hX _ _ hab =>
+        .mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hXα X hX, hXα X hX⟩
+          (.refl rfl rfl (noForbidden_step hO2.1 (fun γ hγ hγX =>
+            notMem_of_bounds hdisj hX hγX (by simp [hγ]))).2) hab)
+    have hlast : BC.ExtSubtype D Δ.toBC Γ Α .regular (.mutBorrow α τ_p τ'_c)
+        (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow rfl rfl hge hnf hp (.refl rfl rfl hτc)
+    refine ⟨?_, ?_, noForbidden_mutBorrow hnf.2 hO2.2 hτc⟩
+    · simpa only [Value.toBC] using
+        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hYc)
+    · simpa only [Value.toBC] using noForbidden_mutBorrow hnf.1 hO2.1 hvc
+  | @resLoan Γ Α Y Y_c _ _ _ _ _ α α' β β' _ τ_p τ'_p τ'_c τ_f τ'_f τ_s v_c hsrc htgt
+      hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    obtain ⟨hc, hvc, hτc⟩ := ih hΓ
+    have hO2 : Γ.NoForbidden τ_p ∧ Γ.NoForbidden τ'_p ∧
+        Γ.NoForbidden (latestFuture τ_f τ_s) ∧ Γ.NoForbidden τ'_f := ⟨hnfp, hnfp', hnff, hnff'⟩
+    have hXo : ∀ X, (LftMultiset.ofMultiset Y_c).Bounds X → ∀ {o : Option Lifetime},
+        Γ.NotForbidden o → o ∈ [α, α', β, β'] → (Γ.withExists (Γ.exists ∪ X)).NotForbidden o :=
+      fun X hX o ho hmem => notForbidden_step ho (fun a ha haX => notMem_of_bounds hdisj hX haX
+        (by
+          subst ha
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+          simp only [optLftSet, Finset.mem_union, List.mem_toFinset, List.mem_filterMap,
+            List.mem_cons, List.not_mem_nil, or_false, id_eq]
+          exact Or.inl (Or.inl (Or.inl (Or.inl ⟨some a, hmem, rfl⟩)))))
+    have hcont : Chain D Δ Γ Y_c Α .regular (.resLoan α τ_p v_c.toBC β (latestFuture τ_f τ_s))
+        (.resLoan α τ_p τ'_c β (latestFuture τ_f τ_s)) :=
+      hc.mapGen (fun c => .resLoan α τ_p c β (latestFuture τ_f τ_s)) (fun _ => le_rfl)
+        (fun X hX _ _ hab =>
+          .resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl)
+            ⟨hXo X hX hnf.1 (by simp), hXo X hX hnf.1 (by simp), hXo X hX hnf.2.2.1 (by simp),
+              hXo X hX hnf.2.2.1 (by simp)⟩
+            (.refl rfl rfl (noForbidden_step hO2.1 (fun γ hγ hγX =>
+              notMem_of_bounds hdisj hX hγX (by simp [hγ]))).2) hab
+            (.refl rfl rfl (noForbidden_step hO2.2.2.1 (fun γ hγ hγX =>
+              notMem_of_bounds hdisj hX hγX (by simp [hγ]))).2))
+    have hlast : BC.ExtSubtype D Δ.toBC Γ Α .regular
+        (.resLoan α τ_p τ'_c β (latestFuture τ_f τ_s)) (.resLoan α' τ'_p τ'_c β' τ'_f) :=
+      .resLoan rfl rfl hge hle hnf hp (.refl rfl rfl hτc) hf
+    refine ⟨?_, ?_, noForbidden_resLoan hnf.2.1 hnf.2.2.2 hO2.2.1 hτc hO2.2.2.2⟩
+    · simpa only [Value.toBC] using
+        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hYc)
+    · simpa only [Value.toBC] using noForbidden_resLoan hnf.1 hnf.2.2.1 hO2.1 hvc hO2.2.2.1
+  | shrLoanHidden hsrc _ ih =>
+    intro hΓ
+    subst hsrc
+    simpa only [Value.toBC] using ih hΓ
+  | ghost hsrc _ ih =>
+    intro hΓ
+    subst hsrc
+    simpa only [Value.toBC] using ih hΓ
+  | box hsrc htgt _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    obtain ⟨hc, hv, hτ⟩ := ih hΓ
+    refine ⟨?_, ?_, ?_⟩
+    · simpa only [Value.toBC] using
+        hc.mapGen BC.Value.box (fun _ => le_rfl) (fun _ _ _ _ hab => .box rfl rfl hab)
+    · simpa only [BC.ExtLftCtx.NoForbidden, Value.toBC, BC.Value.lifetimes] using hv
+    · simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hτ
+  | @bot Γ Α Y v _ _ X htgt hX _ hxf _ hct hO3 =>
+    intro _
+    subst htgt
+    refine ⟨Chain.of_step (X := X) (fun γ hγ => ?_)
+      (.bot rfl rfl hxf (BC.Compat.symm hct) (fun h => by cases h)), hO3, ?_⟩
+    · exact Multiset.count_pos.mpr (Multiset.mem_of_le hX (Finset.mem_val.mpr hγ))
+    · simp [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes]
+  | @ifThenElseTrue Γ Α Y Y_v _ v _ _ τ τ' s hsrc htgt hYv hdisj hnf _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    obtain ⟨hc, hv, hτ'⟩ := ih hΓ
+    have hcont : Chain D Δ Γ Y_v Α .regular (.ifThenElse s v.toBC τ) (.ifThenElse s τ' τ) :=
+      hc.mapGen (fun c => .ifThenElse s c τ) (fun _ => le_rfl) (fun X hX _ _ hab =>
+        .ifThenElse rfl rfl hab (.refl rfl rfl (noForbidden_step hnf (fun γ hγ hγX =>
+          notMem_of_bounds hdisj hX hγX hγ)).1))
+    refine ⟨?_, ?_, noForbidden_ifThenElse hτ' hnf⟩
+    · simpa only [Value.toBC, if_true] using
+        hcont.mono_budget (LftMultiset.count_le_of_le hYv)
+    · simpa only [Value.toBC, if_true] using noForbidden_ifThenElse (s := s) hv hnf
+  | @ifThenElseFalse Γ Α Y Y_v _ v _ _ τ τ' s hsrc htgt hYv hdisj hnf _ ih =>
+    intro hΓ
+    subst hsrc htgt
+    obtain ⟨hc, hv, hτ'⟩ := ih hΓ
+    have hcont : Chain D Δ Γ Y_v Α .regular (.ifThenElse s τ v.toBC) (.ifThenElse s τ τ') :=
+      hc.mapGen (fun c => .ifThenElse s τ c) (fun _ => le_rfl) (fun X hX _ _ hab =>
+        .ifThenElse rfl rfl (.refl rfl rfl (noForbidden_step hnf (fun γ hγ hγX =>
+          notMem_of_bounds hdisj hX hγX hγ)).1) hab)
+    refine ⟨?_, ?_, noForbidden_ifThenElse hnf hτ'⟩
+    · simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+        hcont.mono_budget (LftMultiset.count_le_of_le hYv)
+    · simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+        noForbidden_ifThenElse (s := s) hnf hv
+
+/-- **A positional typing is a chain** (`doc/Proofs/llbca.typ`, § Basic: the positional typing
+    `𝒟, Δ, Γ, Α, Y ⊢ v ≤ τ` lifts to `chain(𝒟, Δ, Γ, Y, Α, regular, toBC(v), τ)` when
+    `Γ.exists = ∅`): the per-component chains of HasType-Tuple / -Cons are run one component
+    after the other (a component binding `X` sees its siblings at their images or at their
+    types, which avoid `X` since `X` is consumed for them), the chain of the content of
+    HasType-MutableBorrow / -ReservedLoan is lifted with the outer node unchanged, and
+    HasType-Bot is one ExtSubtype-Bot step. -/
+theorem HasTypeY.toChain {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) (hΓ : Γ.exists = ∅) :
+    Chain D Δ Γ Y Α .regular v.toBC τ :=
+  (HasTypeY.toChain_aux h hΓ).1
+
+/-- `has_type(𝒟, Δ, Γ, Α, v, τ)` gives a chain over `ext(Γ)` with budget `hidden(v)`
+    (`HasTypeY.toChain`). -/
+theorem HasType.toChain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
+    {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
+    Chain D Δ (.ext Γ) v.hiddenOf Α .regular v.toBC τ :=
+  HasTypeY.toChain h rfl
+
+/-- HasType-Tail along one extended subtyping step binding nothing. -/
+theorem HasTypeY.tail_ext {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ τ' : BC.Value} (h : HasTypeY D Δ Γ Α Y v τ)
+    (h' : BC.ExtSubtype D Δ.toBC Γ Α .regular τ τ') (hnf : Γ.NoForbidden τ') :
+    HasTypeY D Δ Γ Α Y v τ' :=
+  .tail (Y₂ := 0) h (Chain.of_ext h') (by simp) (by simp) hnf
+
+/-- Typing of a value at its own BC image (HasType-Exact in `ext(Γ)`). -/
 theorem HasType.refl {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} (v : Value) :
     HasType D Δ Γ Α v v.toBC :=
-  Chain.refl _
+  .exact rfl (Multiset.sub_le_self _ _) (BC.ExtLftCtx.noForbidden_ext _ _)
 
-/-- Typing from one extended subtyping step binding hidden lifetimes `X` of the value. -/
-theorem HasType.of_step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
-    {τ : BC.Value} {X : Finset Lifetime} (hX : X ⊆ v.hiddenAdt)
-    (h : BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular v.toBC τ) :
+/-- HasType-Exact in `ext(Γ)`, at any type equal to the image. -/
+theorem HasType.of_exact {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
+    {τ : BC.Value} (hτ : τ = v.toBC) : HasType D Δ Γ Α v τ :=
+  hτ ▸ HasType.refl v
+
+/-- **Typing by a chain binding the list held by the root** (HasType-Exact followed by
+    HasType-Tail with the budget `own(v)`): e.g. a constructor application folded with its
+    own hidden list. -/
+theorem HasType.of_tail_own {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
+    {τ : BC.Value} (hown : (v.own : Multiset Lifetime) ≤ v.hiddenOf)
+    (h : Chain D Δ (.ext Γ) (v.own : Multiset Lifetime) Α .regular v.toBC τ) :
     HasType D Δ Γ Α v τ :=
-  Chain.of_step_ext (LftMultiset.bounds_ofMultiset fun _ hγ =>
-    Value.mem_hiddenOf_of_mem_hiddenAdt (hX hγ)) h
+  .tail (Y₁ := v.hiddenOf - v.own) (.exact rfl le_rfl (BC.ExtLftCtx.noForbidden_ext _ _)) h
+    (by rw [Multiset.sub_add_cancel hown]) (by simp [BC.ExtLftCtx.ext])
+    (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- Typing from an extended subtyping derivation in `ext(Γ)` (no lifetime bound). -/
 theorem HasType.of_ext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value} (h : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular v.toBC τ) :
     HasType D Δ Γ Α v τ :=
-  .of_step (Finset.empty_subset _) h
+  (HasType.refl v).tail_ext h (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- Typing from a plain BC subtyping derivation (`plain ⇒ extended`, `X = ∅`). -/
 theorem HasType.of_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -684,21 +1424,12 @@ theorem HasType.of_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v 
   .of_ext h.toExt
 
 /-- **Typing along an extended step of the type**: a typing followed by a step in
-    `ext(Γ)` (a step of the chain binding nothing). -/
+    `ext(Γ)` (HasType-Tail binding nothing). -/
 theorem HasType.trans_ext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ τ' : BC.Value} (h : HasType D Δ Γ Α v τ)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ τ') :
     HasType D Δ Γ Α v τ' :=
-  Chain.snoc h h'
-
-/-- **Typing below a step of the image**: a value whose BC image is below the image of a
-    typed value in `ext(Γ)` (a step of the chain binding nothing), and which keeps its hidden
-    lifetimes, is typed at the same type. -/
-theorem HasType.cons_ext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v v' : Value}
-    {τ : BC.Value} (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular v'.toBC v.toBC)
-    (hhid : v.hiddenOf ≤ v'.hiddenOf) (h : HasType D Δ Γ Α v τ) :
-    HasType D Δ Γ Α v' τ :=
-  Chain.cons h' (Chain.mono_budget h (LftMultiset.count_le_of_le hhid))
+  HasTypeY.tail_ext h h' (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- `HasType.trans_ext` along a plain BC subtyping step. -/
 theorem HasType.trans_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -713,6 +1444,21 @@ theorem HasType.kill_chain {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {α : Option Life
     {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasType D Δ (Γ₀.kill α) Α v τ) :
     Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill α) v.hiddenOf Α .regular v.toBC τ := by
   rw [BC.ExtLftCtx.kill_ext]
+  exact h.toChain
+
+/-- A typing in `kill(Γ₀, α^?)` is a typing in the context of `kill(ext(Γ₀), α^?)`. -/
+theorem HasType.kill_ctx {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {α : Option Lifetime}
+    {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasType D Δ (Γ₀.kill α) Α v τ) :
+    HasType D Δ ((BC.ExtLftCtx.ext Γ₀).kill α).ctx Α v τ := by
+  rw [BC.ExtLftCtx.kill_ext]
+  exact h
+
+/-- The converse of `HasType.kill_ctx`. -/
+theorem HasType.of_kill_ctx {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {α : Option Lifetime}
+    {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    (h : HasType D Δ ((BC.ExtLftCtx.ext Γ₀).kill α).ctx Α v τ) :
+    HasType D Δ (Γ₀.kill α) Α v τ := by
+  rw [BC.ExtLftCtx.kill_ext] at h
   exact h
 
 /-- Prepending a plain BC subtyping step of `Γ₀` to a chain over `kill(ext(Γ₀), α^?)` (plain
@@ -724,14 +1470,6 @@ theorem Chain.cons_kill_subtype {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {α : Option
     Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill α) Y Α .regular a c :=
   Chain.cons (by rw [BC.ExtLftCtx.kill_ext]; exact (hsub.kill_mono α).toExt) h
 
-/-- Converse of `HasType.kill_chain`. -/
-theorem HasType.of_kill_chain {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {α : Option Lifetime}
-    {Α : BC.LftSet} {v : Value} {τ : BC.Value}
-    (h : Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill α) v.hiddenOf Α .regular v.toBC τ) :
-    HasType D Δ (Γ₀.kill α) Α v τ := by
-  rw [BC.ExtLftCtx.kill_ext] at h
-  exact h
-
 /-- **Induction along a typing chain**: a property of the BC image of the value that
     every step (binding some hidden lifetimes of the value) preserves holds of the type. -/
 theorem HasType.induction {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -739,7 +1477,7 @@ theorem HasType.induction {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v :
     (hs : ∀ X, (LftMultiset.ofMultiset v.hiddenOf).Bounds X → ∀ a b,
       BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular a b → P a → P b) :
     P τ :=
-  Chain.induction_ext P h h0 hs
+  Chain.induction_ext P h.toChain h0 hs
 
 /-- **Backward induction along a typing chain**: a property of the type that every
     step reflects holds of the BC image of the value. -/
@@ -748,63 +1486,14 @@ theorem HasType.induction_back {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     (hs : ∀ X, (LftMultiset.ofMultiset v.hiddenOf).Bounds X → ∀ a b,
       BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular a b → P b → P a) :
     P v.toBC :=
-  Chain.induction_back_ext P h hτ hs
-
-/-- **Transport of a typing chain** along an invariant `I` of the types of the chain: the
-    steps are mapped by a transformation `F` of the types, keeping the bound sets, to a value
-    hiding at least as much. -/
-theorem HasType.mapInv {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α Α' : BC.LftSet} {v v' : Value} {τ : BC.Value}
-    (I : BC.Value → Prop) (F : BC.Value → BC.Value)
-    (h : HasType D Δ Γ Α v τ) (hI : I v.toBC) (hbc : v'.toBC = F v.toBC)
-    (hhid : v.hiddenOf ≤ v'.hiddenOf)
-    (hstep : ∀ X, (LftMultiset.ofMultiset v.hiddenOf).Bounds X → ∀ a b, I a →
-      BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular a b →
-      I b ∧ BC.ExtSubtype D' Δ'.toBC ⟨Γ', X, ∅⟩ Α' .regular (F a) (F b)) :
-    HasType D' Δ' Γ' Α' v' (F τ) := by
-  have h' := Chain.mapInv (Γ' := .ext Γ') (Y' := v'.hiddenOf) (Α' := Α') (m' := .regular)
-    (D' := D') (Δ' := Δ') I F h hI (LftMultiset.count_le_of_le hhid)
-    (fun X hX a b hIa hab => by
-      obtain ⟨hIb, hst⟩ := hstep X hX a b hIa (Chain.ext_ctx Γ X ▸ hab)
-      exact ⟨hIb, (Chain.ext_ctx Γ' X).symm ▸ hst⟩)
-  unfold HasType
-  rw [hbc]
-  exact h'
-
-/-- **Transport of a typing chain**: the steps are mapped by a transformation `F` of the
-    types, keeping the bound sets, to a value hiding at least as much. -/
-theorem HasType.mapGen {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α Α' : BC.LftSet} {v v' : Value} {τ : BC.Value}
-    (F : BC.Value → BC.Value)
-    (h : HasType D Δ Γ Α v τ) (hbc : v'.toBC = F v.toBC)
-    (hhid : v.hiddenOf ≤ v'.hiddenOf)
-    (hstep : ∀ X, (LftMultiset.ofMultiset v.hiddenOf).Bounds X → ∀ a b,
-      BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular a b →
-      BC.ExtSubtype D' Δ'.toBC ⟨Γ', X, ∅⟩ Α' .regular (F a) (F b)) :
-    HasType D' Δ' Γ' Α' v' (F τ) :=
-  h.mapInv (fun _ => True) F trivial hbc hhid
-    (fun X hX a b _ hab => ⟨trivial, hstep X hX a b hab⟩)
-
-/-- Transport of a typing chain step by step, keeping the types and the bound sets. -/
-theorem HasType.map {D' : BC.DeclCtx} {Δ Δ' : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α Α' : BC.LftSet} {v v' : Value} {τ : BC.Value}
-    (h : HasType D Δ Γ Α v τ) (hbc : v'.toBC = v.toBC) (hhid : v.hiddenOf ≤ v'.hiddenOf)
-    (hstep : ∀ X, (LftMultiset.ofMultiset v.hiddenOf).Bounds X → ∀ a b,
-      BC.ExtSubtype D Δ.toBC ⟨Γ, X, ∅⟩ Α .regular a b →
-      BC.ExtSubtype D' Δ'.toBC ⟨Γ', X, ∅⟩ Α' .regular a b) :
-    HasType D' Δ' Γ' Α' v' τ :=
-  h.mapGen id hbc hhid hstep
+  Chain.induction_back_ext P h.toChain hτ hs
 
 /-- **Typing relates compatible types** (closed world). -/
 theorem HasType.toCompatRec (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ)
     (hw : v.toBC.WellFormedL D Δ.toBC) (hc : v.toBC.Closed := by lcv_close) :
-    BC.Compat D v.toBC τ := by
-  have hP := h.induction (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed ∧ v.toBC.shape = a.shape)
-    ⟨hw, hc, rfl⟩ (fun _ _ _ _ hab ⟨hwa, hca, hsa⟩ =>
-      ⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca,
-        hsa.trans hab.toShape⟩)
-  exact BC.Compat.ofShapeRec hw hP.1 hc hP.2.1 hP.2.2
+    BC.Compat D v.toBC τ :=
+  h.toChain.toCompatRec hD hw hc
 
 /-- A pinned view relates types of the same shape. -/
 theorem pinned_toShape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -815,8 +1504,7 @@ theorem pinned_toShape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
 /-- **Typing relates types of the same shape.** -/
 theorem HasType.toShape {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value} (h : HasType D Δ Γ Α v τ) : v.toBC.shape = τ.shape :=
-  h.induction (fun a => v.toBC.shape = a.shape) rfl
-    (fun _ _ _ _ hab hsa => hsa.trans hab.toShape)
+  h.toChain.toShape
 
 /-- Typing relates compatible types (well-formed image). -/
 theorem HasType.wf_compat {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -828,7 +1516,7 @@ theorem HasType.wf_compat {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v :
 theorem HasType.wf_fwd {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value} (h : HasType D Δ Γ Α v τ) (hD : D.WellFormed)
     (hw : v.toBC.WellFormed D Δ.toBC) : τ.WellFormed D Δ.toBC :=
-  h.induction (fun a => a.WellFormed D Δ.toBC) hw (fun _ _ _ _ hab hwa => hab.wf_fwd hD hwa)
+  h.toChain.wf_fwd hD hw
 
 /-- A pinned view relates compatible types (closed world). -/
 theorem pinned_toCompatRec (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -843,12 +1531,6 @@ theorem pinned_wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.ExtL
     (h : Pin D Δ Γ Α m a b) (hc : a.Closed := by lcv_close) :
     a.WellFormedL D Δ.toBC ↔ b.WellFormedL D Δ.toBC :=
   h.wellFormedL_iff hD hc
-
-/-- Enlarging the enclosing shared-loan set of a typing. -/
-theorem HasType.mono_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {v : Value}
-    {τ : BC.Value} (h : HasType D Δ Γ Α v τ) (hsub : Α ⊆ Α') : HasType D Δ Γ Α' v τ :=
-  h.map rfl le_rfl (fun _ _ _ _ hab =>
-    BC.ExtSubtype.retarget_alpha hab (fun _ hβ => Or.inr (Or.inl (hsub hβ))))
 
 /-- The reflexive pinned view (with no bound lifetime). -/
 theorem pinned_refl {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
@@ -871,13 +1553,6 @@ theorem pinned_wf_fwd {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (h : Pin D Δ Γ Α m a b) (hD : D.WellFormed)
     (hw : a.WellFormed D Δ.toBC) : b.WellFormed D Δ.toBC :=
   h.wf_fwd hD hw
-
-/-- Typing depends only on the BC image and the hidden lifetimes of the value. -/
-theorem HasType.hwrap_congr {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {v v' : Value} {τ : BC.Value} (heq : v'.toBC = v.toBC)
-    (hhid : v'.hiddenOf = v.hiddenOf)
-    (h : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α v' τ :=
-  h.map heq hhid.ge (fun _ _ _ _ hab => hab)
 
 end BorrowCheck.LLBCA
 

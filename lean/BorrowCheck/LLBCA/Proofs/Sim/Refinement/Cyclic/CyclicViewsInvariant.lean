@@ -3,7 +3,10 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsTyping
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReadForgettable
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableNative
 
 @[expose] public section
 

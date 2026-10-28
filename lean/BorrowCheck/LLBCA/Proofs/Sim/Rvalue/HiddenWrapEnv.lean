@@ -158,32 +158,28 @@ theorem Write.hwrap_cyclicMutBorrow_source {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S (.shrLoan false ℓ' βw cur) w')
     (hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S cur) (hS : S ≠ []) :
-    ∃ c', w' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' ∧ c'.toBC = c.toBC ∧
-      c'.hiddenOf = c.hiddenOf := by
+    ∃ c', w' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' ∧
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
       cases hv
       subst hp
-      exact ⟨_, hout, hi.toBC_congr (hr.after_child rfl) (by simp only [Value.toBC]),
-        hi.hiddenOf_congr (hr.after_child rfl) (by simp only [Value.hiddenAdt])
-          (by simp only [Value.retained])⟩
+      exact ⟨_, hout, _, hr.after_child rfl, hi⟩
   | _ => simp_all
 
 theorem Write.hwrap_cyclicMutBorrow_target {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (hw : Write w S (.shrLoan false ℓ' βw cur) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c'))
     (hr : Read w S cur) (hS : S ≠ []) :
-    ∃ c, w = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ c'.toBC = c.toBC ∧
-      c'.hiddenOf = c.hiddenOf := by
+    ∃ c, w = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
       cases hout
       subst hv hp
-      exact ⟨_, rfl, hi.toBC_congr (hr.after_child rfl) (by simp only [Value.toBC]),
-        hi.hiddenOf_congr (hr.after_child rfl) (by simp only [Value.hiddenAdt])
-          (by simp only [Value.retained])⟩
+      exact ⟨_, rfl, _, hr.after_child rfl, hi⟩
   | _ => simp_all
 
 theorem Write.hwrap_resLoan_source {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
@@ -214,32 +210,28 @@ theorem Write.hwrap_cyclicResLoan_source {vis : Bool} {ℓ : LoanId} {β₀ β :
     {τ_f : BC.Value} {τs : List BC.Value}
     (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) S (.shrLoan false ℓ' βw cur) w')
     (hr : Read (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) S cur) (hS : S ≠ []) :
-    ∃ c', w' = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c' ∧ c'.toBC = c.toBC ∧
-      c'.hiddenOf = c.hiddenOf := by
+    ∃ c', w' = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c' ∧
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicResLoan hv hp hout hi =>
       cases hv
       subst hp
-      exact ⟨_, hout, hi.toBC_congr (hr.after_child rfl) (by simp only [Value.toBC]),
-        hi.hiddenOf_congr (hr.after_child rfl) (by simp only [Value.hiddenAdt])
-          (by simp only [Value.retained])⟩
+      exact ⟨_, hout, _, hr.after_child rfl, hi⟩
   | _ => simp_all
 
 theorem Write.hwrap_cyclicResLoan_target {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hw : Write w S (.shrLoan false ℓ' βw cur) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c'))
     (hr : Read w S cur) (hS : S ≠ []) :
-    ∃ c, w = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c ∧ c'.toBC = c.toBC ∧
-      c'.hiddenOf = c.hiddenOf := by
+    ∃ c, w = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c ∧
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicResLoan hv hp hout hi =>
       cases hout
       subst hv hp
-      exact ⟨_, rfl, hi.toBC_congr (hr.after_child rfl) (by simp only [Value.toBC]),
-        hi.hiddenOf_congr (hr.after_child rfl) (by simp only [Value.hiddenAdt])
-          (by simp only [Value.retained])⟩
+      exact ⟨_, rfl, _, hr.after_child rfl, hi⟩
   | _ => simp_all
 
 theorem Write.hwrap_shrLoan_source {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -889,27 +881,28 @@ theorem Env.hwrap_cyclicMutBorrow_origin {ρ : Path} {ℓ : LoanId} {β : Option
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c' : Value}
     (hvw : vw = false)
     (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c')) :
-    ∃ π c, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧ c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+    ∃ π c, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
+      (c' = c ∨ ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c') := by
   subst hvw
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, hrS, hw⟩⟩
   · cases h
   · subst h
-    exact ⟨π, c', hr₀, rfl, rfl⟩
-  · obtain ⟨c, rfl, heq, hhid⟩ := hw.hwrap_cyclicMutBorrow_target hrS hS
-    exact ⟨π, c, hr₀, heq, hhid⟩
+    exact ⟨π, c', hr₀, .inl rfl⟩
+  · obtain ⟨c, rfl, hrel⟩ := hw.hwrap_cyclicMutBorrow_target hrS hS
+    exact ⟨π, c, hr₀, .inr hrel⟩
 
 theorem Env.hwrap_cyclicMutBorrow_forward {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
     (hvw : vw = false)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c)) :
     ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c') ∧
-      c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+      (c' = c ∨ ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c') := by
   subst hvw
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
-  · exact ⟨ρ, c, hr', rfl, rfl⟩
-  · obtain ⟨c', rfl, heq, hhid⟩ := hw.hwrap_cyclicMutBorrow_source hrS hS
-    exact ⟨ρ, c', hr', heq, hhid⟩
+  · exact ⟨ρ, c, hr', .inl rfl⟩
+  · obtain ⟨c', rfl, hrel⟩ := hw.hwrap_cyclicMutBorrow_source hrS hS
+    exact ⟨ρ, c', hr', .inr hrel⟩
 
 theorem Env.hwrap_resLoan_origin {ρ : Path} {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
@@ -938,27 +931,28 @@ theorem Env.hwrap_cyclicResLoan_origin {ρ : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c' : Value}
     (hvw : vw = false)
     (hr : EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c')) :
-    ∃ π c, EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) ∧ c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+    ∃ π c, EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) ∧
+      (c' = c ∨ ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c') := by
   subst hvw
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, hrS, hw⟩⟩
   · cases h
   · subst h
-    exact ⟨π, c', hr₀, rfl, rfl⟩
-  · obtain ⟨c, rfl, heq, hhid⟩ := hw.hwrap_cyclicResLoan_target hrS hS
-    exact ⟨π, c, hr₀, heq, hhid⟩
+    exact ⟨π, c', hr₀, .inl rfl⟩
+  · obtain ⟨c, rfl, hrel⟩ := hw.hwrap_cyclicResLoan_target hrS hS
+    exact ⟨π, c, hr₀, .inr hrel⟩
 
 theorem Env.hwrap_cyclicResLoan_forward {π : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
     (hvw : vw = false)
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)) :
     ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c') ∧
-      c'.toBC = c.toBC ∧ c'.hiddenOf = c.hiddenOf := by
+      (c' = c ∨ ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c') := by
   subst hvw
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
-  · exact ⟨ρ, c, hr', rfl, rfl⟩
-  · obtain ⟨c', rfl, heq, hhid⟩ := hw.hwrap_cyclicResLoan_source hrS hS
-    exact ⟨ρ, c', hr', heq, hhid⟩
+  · exact ⟨ρ, c, hr', .inl rfl⟩
+  · obtain ⟨c', rfl, hrel⟩ := hw.hwrap_cyclicResLoan_source hrS hS
+    exact ⟨ρ, c', hr', .inr hrel⟩
 
 theorem Env.hwrap_shrLoan_forward {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {c : Value}
@@ -1951,184 +1945,6 @@ theorem PlaceEval.hwrap_back {Γ : LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} 
           | _ => simp only [reduceCtorEq] at *
 
 end HwWalk
-
-private theorem Value.hwrap_loanId_mem {v : Value} {ℓ : LoanId}
-    (h : v.loanId = some ℓ) : ℓ ∈ v.loanSet := by
-  rcases Value.loanId_eq_some_iff.mp h with
-    ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, A, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
-    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, A, b₀, b, f, ts, c, rfl⟩
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-
-theorem CompatType.hwrap_congr {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
-    (heq : v'.toBC = v.toBC) (h : CompatType D v τ) : CompatType D v' τ := by
-  unfold CompatType at *
-  rw [heq]
-  exact h
-
-/-- **Well-formedness survives the hidden-loan wrap**, wherever the wrapped
-    value sits — including inside the retained content of dead and cyclic
-    borrows. The caller supplies the binding-local facts (`hwfOut`, `halOut`);
-    every cross-value obligation of `Env.WellFormed` is transported here. -/
-theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {i : Nat} {b : Binder} {P : PathElems} {root cur out : Value}
-    {ℓ' : LoanId} {βw : Option Lifetime}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hget : Ω.bindings[i]? = some (b, root)) (hcur : Read root P cur)
-    (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
-    (hfresh : ℓ' ∉ Ω.loanSet)
-    (hwfOut : out.WellFormed D Δ Γ ∅) (halOut : out.AllValidLifetimes Γ) :
-    Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
-  have hl : Ω.lookup i = some root := by
-    unfold Env.lookup
-    rw [hget]
-    rfl
-  have hmem : ∀ {p}, p ∈ (Ω.update i out).bindings → p ∈ Ω.bindings ∨ p = (b, out) := by
-    intro p hp
-    rw [Env.bindings_update _ _ _ hget] at hp
-    exact List.mem_or_eq_of_mem_set hp
-  refine
-    { declsWf := hwf.declsWf
-      tyVarsWf := hwf.tyVarsWf
-      bindingsWf := ?_
-      mlToMb := ?_
-      mbToMl := ?_
-      cmlToCmb := ?_
-      cmbToCml := ?_
-      rlToRb := ?_
-      rbToRl := ?_
-      crlToCrb := ?_
-      crbToCrl := ?_
-      loanUnique := ?_
-      borrowUnique := ?_
-      sbToSl := ?_
-      symbolicAgreement := ?_
-      symbolicConditionalAgreement := ?_
-      conditionalAgreement := ?_
-      allLive := ?_ }
-  · intro p hp
-    rcases hmem hp with h | rfl
-    · exact hwf.bindingsWf p h
-    · exact hwfOut
-  · intro π_l vis ℓ α_l₀ α_l τ_f τs hr
-    obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := hwf.mlToMb hr₀
-    obtain ⟨ρ, c', hb'⟩ := Env.hwrap_mutBorrow_forward hl hcur hwrite hb
-    exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', hb', hrel⟩
-  · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
-    obtain ⟨π, c, hr₀⟩ := Env.hwrap_mutBorrow_origin hl hcur hwrite hr
-    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl', hrel⟩ := hwf.mbToMl hr₀
-    obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
-      (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, vis, α_l₀, α_l, τ_f, τs, hl'', hrel⟩
-  · intro π_l vis ℓ Α_c α τ_f τs hr
-    obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
-    obtain ⟨ρ, c', hb', heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite rfl hb
-    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty.hwrap_congr heq hhid⟩
-  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
-    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite rfl hr
-    obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCml hr₀
-    obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
-      (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, vis, α, τ_f, τs, hl'', hty.hwrap_congr heq hhid⟩
-  · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
-    obtain ⟨π, c, hr₀⟩ := Env.hwrap_resLoan_origin hl hcur hwrite hr
-    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRb hr₀
-    obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
-      (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb', h₁, h₂⟩
-  · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b₀ τ_f_b τ_s_b hr
-    obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl', h₁, h₂⟩ :=
-      hwf.rbToRl hr₀
-    obtain ⟨ρ, c', hl''⟩ := Env.hwrap_resLoan_forward hl hcur hwrite hl'
-    exact ⟨ρ, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, c', hl'', h₁, h₂⟩
-  · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
-    obtain ⟨π, c, hr₀, heq, hhid⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite rfl hr
-    obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrb hr₀
-    obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
-      (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', hty.hwrap_congr heq hhid, hsub⟩
-  · intro π_b ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b hr
-    obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀
-    obtain ⟨ρ, c', hl'', heq, hhid⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite rfl hl'
-    exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', hty.hwrap_congr heq hhid, hsub⟩
-  · intro π π' ℓ v v' hr hr' hv hv'
-    have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
-        w.loanId = some ℓ →
-        (ρ = ⟨i, P⟩ ∧ ℓ = ℓ') ∨
-        ∃ π₀ w₀, Env.NestedPath i P π₀ ρ ∧ EnvRead Ω π₀ w₀ ∧ w₀.loanId = some ℓ := by
-      intro ρ w hr hw
-      rcases Env.hwrap_origin hl hcur hwrite hr with
-        ⟨hρ, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, rfl | ⟨S, hS, -, hwS⟩⟩
-      · simp only [Value.loanId, Option.some.injEq] at hw
-        exact .inl ⟨hρ, hw.symm⟩
-      · exact .inr ⟨π₀, w, hπ, hr₀, hw⟩
-      · exact .inr ⟨π₀, w₀, hπ, hr₀, (hwS.hwrap_loanId hS).symm.trans hw⟩
-    have hnot : ∀ {π₀ : Path} {w₀ : Value}, EnvRead Ω π₀ w₀ → w₀.loanId = some ℓ' →
-        False := fun hr₀ hw₀ => hfresh (hr₀.loanSet_subset (Value.hwrap_loanId_mem hw₀))
-    rcases hside hr hv with ⟨rfl, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, hw₀⟩
-    · rcases hside hr' hv' with ⟨rfl, -⟩ | ⟨π₀', w₀', -, hr₀', hw₀'⟩
-      · rfl
-      · exact (hnot hr₀' hw₀').elim
-    · rcases hside hr' hv' with ⟨-, rfl⟩ | ⟨π₀', w₀', hπ', hr₀', hw₀'⟩
-      · exact (hnot hr₀ hw₀).elim
-      · have he := hwf.loanUnique hr₀ hr₀' hw₀ hw₀'
-        subst he
-        exact hπ'.functional hπ
-  · intro π π' ℓ v v' hr hr' hv hv'
-    have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
-        w.mutBorrowId = some ℓ →
-        ∃ π₀ w₀, Env.NestedPath i P π₀ ρ ∧ EnvRead Ω π₀ w₀ ∧
-          w₀.mutBorrowId = some ℓ := by
-      intro ρ w hr hw
-      rcases Env.hwrap_origin hl hcur hwrite hr with
-        ⟨-, rfl⟩ | ⟨π₀, w₀, hπ, hr₀, rfl | ⟨S, hS, -, hwS⟩⟩
-      · simp [Value.mutBorrowId] at hw
-      · exact ⟨π₀, w, hπ, hr₀, hw⟩
-      · exact ⟨π₀, w₀, hπ, hr₀, (hwS.hwrap_mutBorrowId hS).symm.trans hw⟩
-    obtain ⟨π₀, w₀, hπ, hr₀, hw₀⟩ := hside hr hv
-    obtain ⟨π₀', w₀', hπ', hr₀', hw₀'⟩ := hside hr' hv'
-    have he := hwf.borrowUnique hr₀ hr₀' hw₀ hw₀'
-    subst he
-    exact hπ'.functional hπ
-  · intro π_b ℓ α₀ τ₀ α τ hr
-    obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_l, vis, β, v_l, hl', hle, hss⟩ := hwf.sbToSl hr₀
-    obtain ⟨ρ, c', hl'', hrel⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hl'
-    refine ⟨ρ, vis, β, c', hl'', hle, ?_⟩
-    rcases hrel with rfl | ⟨S, hrS, hwS⟩
-    · exact hss
-    · exact hss.hwrap hrS hwS
-  · intro π π' s vis vis' v_lit v'_lit hr hr'
-    obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π₀', -, hr₀'⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr'
-      (fun e => by cases e with | _ => rfl)
-    exact hwf.symbolicAgreement hr₀ hr₀'
-  · intro π π' s v_lit vis b v τ_i_0 τ hr hr'
-    obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-      (fun e => by cases e with | _ => rfl)
-    obtain ⟨π₀', c, -, hr₀'⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr'
-    exact hwf.symbolicConditionalAgreement hr₀ hr₀'
-  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
-    obtain ⟨π₀, c, -, hr₀⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr
-    obtain ⟨π₀', c', -, hr₀'⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr'
-    exact hwf.conditionalAgreement hr₀ hr₀'
-  · intro p hp
-    rcases hmem hp with h | rfl
-    · exact hwf.allLive p h
-    · exact halOut
 
 end BorrowCheck.LLBCA
 

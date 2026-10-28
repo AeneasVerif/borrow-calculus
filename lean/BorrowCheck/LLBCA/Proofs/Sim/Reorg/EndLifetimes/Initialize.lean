@@ -127,7 +127,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     obtain ⟨_, hwb⟩ := h.readValue hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono h.declsWf hΓΓ' hwb.2.2.1⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ'
+      hwb.2.2.1⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -247,8 +248,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed.mono_allowDead,
-    Env.AnonDroppable.mono hinv.core.wellFormedAndLive.declsWf
-      (BC.Ctx.Le.killSet_self Γ Alpha) hkillBack hinv.core.bindings_wf hinv.core.anonDroppable,
+    Env.AnonDroppable.mono (BC.Ctx.Le.killSet_self Γ Alpha) hkillBack hinv.core.anonDroppable,
     hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic,

@@ -380,39 +380,41 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (hb : v.BorrowBound R) : w.BorrowBound R := by
   revert hb
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>
     intros; subst_vars
     rename_i ih hb
     exact ih hb
-  case ifThenElse => intros; trivial
   case resLoan =>
-    intro _ Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h
+    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩
     intro id hm
     rw [hc.zeroLoans] at hm
     exact h.1 id hm
-  case cyclicResLoan | activatedResLoanRight | activatedResBorrowRight =>
+  case activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; assumption
+  case cyclicResLoan =>
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hc ih h
+    subst hs; subst ht
+    refine ⟨?_, ih h.2⟩
+    intro id hm
+    rw [hc.zeroLoans] at hm
+    exact h.1 id hm
   case resBorrow | cyclicResBorrow => intros; subst_vars; trivial
   case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft
     | ghost =>
     intros; subst_vars; rename_i ih h
     exact ih h
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb
     exact ih₁ (ih₀ hb)
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
       hsource htarget hge hpromise hinner ih hb
     subst source
     subst target
@@ -420,15 +422,22 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro ℓ' hmem
     rw [hinner.zeroLoans] at hmem
     exact hb.1 ℓ' hmem
-  case cyclicMutBorrow => intros; subst_vars; assumption
+  case cyclicMutBorrow =>
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c c c' hs ht ha hp hcur hc
+      htype ih h
+    subst hs; subst ht
+    refine ⟨?_, ih h.2⟩
+    intro id hm
+    rw [hc.zeroLoans] at hm
+    exact h.1 id hm
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hs ht hge hp hc hb
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hs ht hge hp hc hb
     subst source
     subst target
     trivial
   case shrBorrow => intros; subst_vars; trivial
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ' hs ht hge hview hb
+    intro Α Λ source target α β τ₀ τ τ' hs ht hge hview hb
     subst source
     subst target
     trivial
@@ -437,7 +446,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoan => intros; subst_vars; apply_assumption; assumption
   case fakeMutLoan => intros; subst_vars; apply_assumption; assumption
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs hb
+    intro Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs hb
     subst v
     have hchain : ∀ i (hi : i ≤ (τ_f :: τs).length),
         (vl[i]'(by omega)).BorrowBound R := by
@@ -470,23 +479,6 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoanRight => intros; subst_vars; apply_assumption; assumption
   case fakeMutLoanRight => intros; subst_vars; apply_assumption; assumption
   case shrLoanRight => intros; subst_vars; apply_assumption; assumption
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case shrLoan => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case fnPtr => intros; trivial
 
 theorem Value.BorrowBound.mono {R S : LoanId → LoanId → Prop} {v : Value}
     (h : v.BorrowBound R) (hRS : ∀ {a b}, R a b → S a b) : v.BorrowBound S := by

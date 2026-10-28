@@ -1,6 +1,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsEnv
+public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 
 @[expose] public section
 
@@ -591,6 +593,276 @@ decreasing_by
 theorem InitialViews.hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : InitialViews D Δ Γ v w) : w.hiddenOf = v.hiddenOf := by
   simp only [Value.hiddenOf, h.hiddenAdt_eq, h.retained_eq]
+
+theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} {τ : BC.Value}
+    (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
+  h.toBC_eq.trans ht
+
+theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} {τ : BC.Value}
+    (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
+  simpa only [CompatType, h.toBC_eq] using ht
+
+/-- Structural forgettability is unchanged by initial-only preparation,
+    including retained values and named-variable forget constraints. -/
+theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_s : LftCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool}
+    {v w : Value}
+    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ μ Α Y inside v) :
+    Forgettable D Δ Γ μ Α Y inside w := by
+  cases hf with
+  | resLoan hv hY hcs ht hc hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .resLoan rfl hY hcs (by rw [hr.toBC_eq]; exact ht)
+        (hr.forgettable hc) hf
+  | resBorrow hv hfT hfF =>
+      subst v
+      rw [h.invert]
+      exact .resBorrow rfl hfT hfF
+  | cyclicResLoan hv hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .cyclicResLoan rfl hf
+  | cyclicResBorrow hv hf =>
+      subst v
+      rw [h.invert]
+      exact .cyclicResBorrow rfl hf
+  | activatedResLoan hv hnf hloan hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResLoan rfl hnf hloan (hr.forgettable hc)
+  | ghost hv hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .ghost rfl (hr.forgettable hc)
+  | activatedResBorrow hv hf hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResBorrow rfl hf (hr.forgettable hc)
+  | var hv hx =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .var rfl hx
+  | lit hv =>
+      subst v
+      rw [h.invert]
+      exact .lit rfl
+  | fnPtr hv =>
+      subst v
+      rw [h.invert]
+      exact .fnPtr rfl
+  | @tuple _ _ Α _ inside v vs Ys hv hlenY hsumY hfund hf =>
+      subst v
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      refine .tuple rfl (by omega) hsumY ?_ ?_
+      · intro i hi hi'
+        have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
+        simp only [List.get_eq_getElem] at hh
+        rw [hh]
+        exact hfund i (by omega) hi'
+      intro i hi hi'
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
+      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi')
+  | mutBorrow hv hY hcs hs hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .mutBorrow rfl hY hcs (by rw [hr.toBC_eq]; exact hs)
+        (hr.forgettable hf)
+  | deadMutBorrow hv hnf =>
+      subst v
+      rw [h.invert]
+      exact .deadMutBorrow rfl hnf
+  | mutLoan hv hf =>
+      subst v
+      rw [h.invert]
+      exact .mutLoan rfl hf
+  | cyclicMutLoan hv hf =>
+      subst v
+      rw [h.invert]
+      exact .cyclicMutLoan rfl hf
+  | cyclicMutBorrow hv hY hcs hs hin =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .cyclicMutBorrow rfl hY hcs hs (hr.forgettable hin)
+  | virtualMutLoan hv hloan hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .virtualMutLoan rfl hloan (hr.forgettable hf)
+  | fakeMutLoan hv hi hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .fakeMutLoan rfl hi (hr.forgettable hf)
+  | shrLoan hv hi hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .shrLoan rfl hi (hr.forgettable hf)
+  | shrBorrow hv =>
+      subst v
+      obtain ⟨σ₀, rfl, hs⟩ := h.invert
+      exact .shrBorrow rfl
+  | @deadShrBorrow _ _ Α _ inside v β τ c hv =>
+      subst v
+      rw [h.invert]
+      exact .deadShrBorrow rfl
+  | box hv hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .box rfl (hr.forgettable hf)
+  | @adt _ _ Α _ inside v T T_d n cons αs τs vs ηs Γ' Ys hv hT hα hτ hc hlen hfold hΓ' hlenY
+      hconsY hnconsY hf =>
+      subst v
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen' := hr.forall₂.length_eq
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓ' (Ys := Ys) (by omega) ?_ ?_ ?_
+      · intro hcn
+        refine ⟨(hconsY hcn).1, fun i hi hi' => ?_⟩
+        have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
+        simp only [List.get_eq_getElem] at hh
+        rw [hh]
+        exact (hconsY hcn).2 i (by omega) hi'
+      · intro hcn i hi hi'
+        rw [hnconsY hcn i (by omega) hi']
+        have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
+        simp only [List.get_eq_getElem] at hh
+        rw [hh]
+      intro i hi hi'
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
+      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi')
+  | @bot _ _ Α _ inside v c τ hv =>
+      subst v
+      cases c with
+      | none =>
+          rw [h.invert]
+          exact .bot rfl
+      | some c =>
+          obtain ⟨d, rfl, hr⟩ := h.invert
+          exact .bot rfl
+  | ifThenElse hv hc ht =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .ifThenElse rfl (hr.forgettable hc) ht
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
+/-- Initial-view refinement keeps the list held by the root. -/
+theorem InitialViews.own_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : w.own = v.own := by
+  unfold InitialViews at h
+  split at h
+  case h_2 | h_3 => rfl
+  case h_18 =>
+      cases h
+      rfl
+  case h_10 =>
+      obtain ⟨hh, -⟩ := h
+      cases hh
+      exact Value.own_adt_congr
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_11 | h_12 | h_13 | h_14 | h_15
+  | h_16 | h_17 =>
+      obtain ⟨hh, -⟩ := h
+      cases hh
+      rfl
+
+/-- Related lists have the same length and pointwise related elements. -/
+private theorem InitialViewsList.get_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) :
+    ws.length = vs.length ∧
+      ∀ i (hi : i < vs.length) (hi' : i < ws.length), InitialViews D Δ Γ vs[i] ws[i] := by
+  have hf := InitialViewsList.forall₂ h
+  exact ⟨hf.length_eq.symm, fun i hi hi' => List.forall₂_iff_get.mp hf |>.2 i hi hi'⟩
+
+/-- **Initial-view changes keep a positional typing**: they keep the structure, the BC image,
+    the hidden lifetimes and the list `own(·)` of every node; HasType-Bot by
+    `InitialViews.forgettable`. -/
+theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (ht : HasTypeY D Δ Γ Α Y v τ) :
+    ∀ w : Value, InitialViews D Δ Γ_s v w → HasTypeY D Δ Γ Α Y w τ := by
+  induction ht with
+  | exact htgt hY hnf =>
+    intro w h
+    refine .exact (htgt.trans h.toBC_eq.symm) ?_ (h.toBC_eq ▸ hnf)
+    rw [h.hiddenOf_eq, h.own_eq]
+    exact hY
+  | tail _ hch hY hcons hnf ih =>
+    intro w h
+    exact .tail (ih w h) hch hY hcons hnf
+  | tuple hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨ws, rfl, hws⟩ := h.invert
+    obtain ⟨hlen', hget⟩ := InitialViewsList.get_rel hws
+    exact .tuple rfl htgt (by omega) (by omega) hsum
+      (fun i hi hi' => by
+        rw [(hget i (by omega) hi).hiddenOf_eq]
+        exact hfund i (by omega) hi')
+      (fun i hi hi' hi'' => ih i (by omega) hi' hi'' _ (hget i (by omega) hi))
+  | cons hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨ws, rfl, hws⟩ := h.invert
+    obtain ⟨hlen', hget⟩ := InitialViewsList.get_rel hws
+    exact .cons rfl htgt (by omega) (by omega) hsum
+      (fun k hk hk' => by
+        rw [(hget k (by omega) hk).hiddenOf_eq]
+        exact hfund k (by omega) hk')
+      (fun k hk hk' hk'' => ih k (by omega) hk' hk'' _ (hget k (by omega) hk))
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hdisj (ih d hd)
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj (ih d hd)
+  | shrLoanHidden hsrc _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .shrLoanHidden rfl (ih d hd)
+  | ghost hsrc _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .ghost rfl (ih d hd)
+  | box hsrc htgt _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .box rfl htgt (ih d hd)
+  | bot htgt hX hXc hxf hf hct hnf =>
+    intro w h
+    exact .bot htgt hX hXc (h.toBC_eq ▸ hxf) (h.forgettable hf) (h.compatType_exact hct)
+      (h.toBC_eq ▸ hnf)
+  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .ifThenElseTrue rfl htgt hYv hdisj hnf (ih d hd)
+  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    intro w h
+    subst hsrc
+    obtain ⟨d, rfl, hd⟩ := h.invert
+    exact .ifThenElseFalse rfl htgt hYv hdisj hnf (ih d hd)
+
+/-- Initial-view changes preserve ordinary typing even in killed contexts:
+    the exact converted type is unchanged. -/
+theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
+  unfold HasType at ht ⊢
+  rw [h.hiddenOf_eq]
+  exact HasTypeY.of_initialViews ht w h
 
 end BorrowCheck.LLBCA
 

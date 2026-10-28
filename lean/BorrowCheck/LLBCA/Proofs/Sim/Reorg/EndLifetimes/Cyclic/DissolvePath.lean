@@ -149,7 +149,7 @@ theorem Env.brokenCycle_disjoint {Γ : LftCtx} {Ω : Env}
       (ts ts_b : List BC.Value) (current : Value),
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) ∧
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) ∧
-      HasType D Δ Γ ∅ current p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f ∧
+      HasType D Δ Γ ∅ current p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f ∧
       Path.Disjoint π_l π_b) := by
   have hcases : (¬ (∀ {π_l vis ℓ Α_c α f ts},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α f ts) →

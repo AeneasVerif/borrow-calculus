@@ -672,6 +672,7 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
       (∀ x : Value, (∀ y ∈ x.allLifetimes, y ∈ X) →
         (x.mapOptLifetimes (Γ.substDead γ₀)).substLifetimes ρ =
           x.mapOptLifetimes (Γ.substDead γ)) ∧
+      (∀ x ∈ Γ.lifetimes ∪ X, ρ x = x) ∧
       ∃ S : Finset Lifetime, ∀ x, x ∉ S → ρ x = x := by
   have hsub : ∀ δ, Γ.lifetimes ∪ X ⊆ (Γ.freshBelow δ).lifetimes ∪ X := fun δ y hy => by
     rcases Finset.mem_union.mp hy with hy | hy
@@ -707,7 +708,7 @@ theorem fnPtr_rechoose_γ {Γ : LftCtx} {m : Nat} {C' : List LftVarConstraint}
     rw [hΓρ, hsymm, Value.substLifetimes_eq_self
       (fun y hy => hfix y (Finset.mem_union_right _ (hx y hy)))] at this
     exact this.symm
-  refine ⟨ρ, ?_, fun x hx => ?_, hmap, hCs, hunopen, hsupp⟩
+  refine ⟨ρ, ?_, fun x hx => ?_, hmap, hCs, hunopen, hfix, hsupp⟩
   · rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hmap, hfb,
       hCs C' hX]
   · rw [Value.substLifetimes_openBody, hmap, hunopen x hx]

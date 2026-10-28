@@ -65,29 +65,29 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : w.zeroLoans = v.zeroLoans := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v w _ => w.zeroLoans = v.zeroLoans)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v w _ => w.zeroLoans = v.zeroLoans)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.zeroLoans]
   case ifThenElse =>
     intros; subst_vars; simp only [Value.zeroLoans]; assumption
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih 
     exact congrArg (List.cons _) ih
-  case resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
+  case resBorrow | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
+  case cyclicResLoan =>
+    intros
+    subst_vars
+    rename_i ih
+    exact congrArg (List.cons _) ih
   case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft
     | ghost =>
     intros; subst_vars; assumption
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow => intros; subst_vars; rfl
   case cyclicMutBorrow => intros; subst_vars; rfl
@@ -107,7 +107,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoan => intros; subst_vars; assumption
   case fakeMutLoan => intros; subst_vars; assumption
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs
+    intro Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs
     subst v
     have hchain : ∀ i (hi : i ≤ (τ_f :: τs).length),
         (vl[i]'(by omega)).zeroLoans = (vl[0]'(by omega)).zeroLoans := by
@@ -140,23 +140,6 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case virtualMutLoanRight => intros; subst_vars; assumption
   case fakeMutLoanRight => intros; subst_vars; assumption
   case shrLoanRight => intros; subst_vars; assumption
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case shrLoan => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case fnPtr => intros; trivial
 
 theorem SubtypeSteps.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w : Value} (h : SubtypeSteps D Δ Γ v w) : w.zeroLoans = v.zeroLoans := by
@@ -425,40 +408,56 @@ private theorem Values.ownerZeroKeys_congr {vs ws : List Value}
     | cons v vs ih => simp only [List.flatMap_cons, List.map_cons, List.flatten_cons, ih]
   rw [hflat, hflat, hm]
 
+/-- Retained values related by subtyping steps carry the same zero loans. -/
+theorem Value.ContentRel.zeroLoans {a b : Value} (h : Value.ContentRel D Δ a b) :
+    a.zeroLoans = b.zeroLoans := by
+  induction h with
+  | refl => rfl
+  | tail _ hs ih =>
+      obtain ⟨_, _, _, hs⟩ := hs
+      exact ih.trans hs.zeroLoans.symm
+
 theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : w.ownerZeroKeys = v.ownerZeroKeys := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]
   case ifThenElse =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]; assumption
-  case ifThenElse => intros; trivial
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β p₀ p p' c c' hs ht ha hp hc ih
+    intro Α Λ source target ℓ α₀ α β p₀ p p' c c' hs ht ha hp hc ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case resLoan =>
-    intro _ Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
-  case cyclicMutBorrow | cyclicResLoan | resBorrow | cyclicResBorrow
+  case resBorrow | cyclicResBorrow
   | mutLoan | cyclicMutLoan | botBotEmpty
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
+  case cyclicMutBorrow =>
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c c c' hs ht ha hp hcur hc
+      htype ih
+    subst hs; subst ht
+    simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
+  case cyclicResLoan =>
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hc ih
+    subst hs; subst ht
+    simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 p p' τ_c_0 c c' ηs hs ht ha hp hc
+    intro Α Λ source target α β τ_p_0 p p' τ_c_0 c c' ηs hs ht ha hp hc
     subst hs; subst ht
     rfl
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ' hs ht ha htau
+    intro Α Λ source target α β τ₀ τ τ' hs ht ha htau
     subst hs; subst ht
     rfl
   case shrBorrow => intros; subst_vars; rfl
@@ -473,7 +472,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
     · assumption
     · assumption
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target c α₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
+    intro Α Λ source target c α₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
     subst hs
     have hchain : ∀ i (hi : i ≤ (f :: ts).length),
         (vl[i]'(by omega)).ownerZeroKeys = (vl[0]'(by omega)).ownerZeroKeys := by
@@ -483,10 +482,6 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCt
       | succ i ih' => exact (ih i (by omega)).trans (ih' (by omega))
     have he := hchain (f :: ts).length le_rfl
     simpa only [hfirst, hlast, Value.ownerZeroKeys] using he
-  case lit | var | tuple | adt | mutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow
-  | mutLoan | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-  | box | bot | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | fnPtr | ghost => intros; trivial
 
 private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, c)) : (ℓ, c.zeroLoans) ∈ v.ownerZeroKeys := by
@@ -675,9 +670,9 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hid
           rcases hid with ⟨rfl, rfl⟩
-          obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, htrace⟩ :=
+          obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, inner₀, hread₀, hrel, htrace⟩ :=
             hsub.cyclicLinks.borrowOrigin hinner
-          exact ⟨⟨π.pos, Q₀⟩, _, inner, .base hlook₀ hread₀, rfl, rfl⟩
+          exact ⟨⟨π.pos, Q₀⟩, _, inner₀, .base hlook₀ hread₀, rfl, hrel.zeroLoans⟩
       | lit l
       | var name v
       | tuple vs

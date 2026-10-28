@@ -10,25 +10,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 
 namespace BorrowCheck.LLBCA
 
-private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {μ : Option BC.Lifetime} {Α : BC.LftSet} {α : Option BC.Lifetime}
-    {τ : BC.Value}
-    (h : BC.ExtForgettable D Δ (.ext Γ) μ Α false
-      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
-    BC.LftDead Γ α := by
-  cases h with
-  | resLoan he | resBorrow he => cases he
-  | mutLoan he _ hf hd =>
-      injection he with hα _
-      rw [BC.LftVar.monadLift_inj] at hα
-      subst hα
-      rcases hd with hfalse | hdead
-      · cases hfalse
-      · exact hdead
-  | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
-  | box he | adt he | cons he | consExists he | struct he | bot he | symbolic he
-  | ifThenElse he | fnPtr he => cases he
-
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -39,7 +20,7 @@ theorem Forgettable.overwritable_of_wellFormed
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead hEnv.declsWf
-  have key : ∀ n, ∀ {v : Value} {π : Path} {Y : LftMultiset}, sizeOf v < n →
+  have key : ∀ n, ∀ {v : Value} {π : Path} {Y : Multiset Lifetime}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
       v.ClosedCycles → EnvRead Ω π v →
       Forgettable D Δ (.ext Γ) none ∅ Y false v → Overwritable Ω v := by
@@ -52,9 +33,9 @@ theorem Forgettable.overwritable_of_wellFormed
         intro v π Y hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
-        | resLoan hv hf ht hfuture =>
+        | resLoan hv _ _ hf ht hfuture =>
             subst hv
-            exact (((bc_forgettable_mutLoan_dead hfuture).leDead hwf.2.1).not_live hal.2.2.1).elim
+            exact (((chainForget.mutLoan_dead hfuture).leDead hwf.2.1).not_live hal.2.2.1).elim
         | resBorrow hv hf =>
             subst hv
             exact .resBorrow rfl
@@ -63,7 +44,7 @@ theorem Forgettable.overwritable_of_wellFormed
             exact .cyclicResBorrow rfl
         | cyclicResLoan hv hf =>
             subst hv
-            exact ((bc_forgettable_mutLoan_dead hf).not_live hal.2.1).elim
+            exact ((chainForget.mutLoan_dead hf).not_live hal.2.1).elim
         | @activatedResLoan _ _ _ _ _ source inner α β p c f ηs hv _ hf hi =>
             subst hv
             have hread : Read (.activatedResLoan α p c β f inner ηs) _ inner :=
@@ -113,8 +94,9 @@ theorem Forgettable.overwritable_of_wellFormed
             exact ih (by simp only [Value.tuple.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf i hi) (Values.AllValidLifetimes.get hal i hi)
               (hc.read_without_cycle hread (by simp)) (hr.append hread)
-              (hfields i hi (hlenY ▸ hi))
-        | mutBorrow hv hsub hinner =>
+              ((hfields i hi (hlenY ▸ hi)).equiv
+                ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
+        | mutBorrow hv _ _ hsub hinner =>
             subst hv
             exact .mutBorrow rfl
         | deadMutBorrow hv hbc =>
@@ -122,18 +104,18 @@ theorem Forgettable.overwritable_of_wellFormed
             exact .deadMutBorrow rfl
         | mutLoan hv hbc =>
             subst hv
-            exact ((bc_forgettable_mutLoan_dead hbc).not_live hal.2.1).elim
+            exact ((chainForget.mutLoan_dead hbc).not_live hal.2.1).elim
         | cyclicMutLoan hv hbc =>
             subst hv
             obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread, hpre⟩ := hc.1 (Read.base rfl rfl)
             have hlen := hpre.length_le
             simp at hlen
-        | cyclicMutBorrow hv hsub hbc =>
+        | cyclicMutBorrow hv _ _ hsub hbc =>
             subst hv
             exact .cyclicMutBorrow rfl
         | virtualMutLoan hv hbc hinner =>
             subst hv
-            exact ((bc_forgettable_mutLoan_dead hbc).not_live hal.2.1).elim
+            exact ((chainForget.mutLoan_dead hbc).not_live hal.2.1).elim
         | fakeMutLoan hv hdead hforget =>
             rename_i v_inner β
             subst hv
@@ -178,7 +160,7 @@ theorem Forgettable.overwritable_of_wellFormed
               .shrLoan rfl rfl (.base rfl rfl)
             have hinner := ih (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
               hwi hal.2 (hc.read_without_cycle hread (by simp)) (hr.append hread)
-              (hforget.of_shrLoan_alpha_of_notForbidden hguard)
+              (hforget.of_shrLoan_alpha (fun _ => Or.inl hdead))
             exact .shrLoan rfl hno hinner
         | shrBorrow hv =>
             subst hv
@@ -201,7 +183,8 @@ theorem Forgettable.overwritable_of_wellFormed
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
               (hc.read_without_cycle hread (by simp)) (hr.append hread)
-              (hfields i hi (hlenY ▸ hi))
+              ((hfields i hi (hlenY ▸ hi)).equiv
+                ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
         | bot hv =>
             rename_i ov τ
             subst hv

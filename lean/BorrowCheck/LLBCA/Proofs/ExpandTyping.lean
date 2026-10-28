@@ -11,6 +11,7 @@ public import BorrowCheck.BC.Proofs.ExpandSubtyping
 public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.BC.Proofs.SigWellFormed
+public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 
 @[expose] public section
 
@@ -20,7 +21,7 @@ open BorrowCheck.BC (LftCtx)
 
 /-- A chain is preserved by conditional simplification of its types (closed world). -/
 theorem Chain.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {Y : LftMultiset} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
+    {Γ : BC.ExtLftCtx} {Y : Multiset Lifetime} {Α : BC.LftSet} {m : BC.ExtSubtypeMode}
     {a b : BC.Value} (s : SymbolId) (c : Bool) (h : Chain D Δ Γ Y Α m a b)
     (hw : a.WellFormedL D Δ.toBC) (hc : a.Closed) :
     Chain D Δ Γ Y Α m (a.expandFn s c) (b.expandFn s c) :=
@@ -42,6 +43,18 @@ theorem Pin.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (fun _ _ _ ⟨hwa, hca⟩ hab =>
       ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩,
         hab.expandRec hD s c hwa hca⟩)
+
+/-- `chain_forget` is preserved by conditional simplification of its type (closed world): the
+    chain by `Chain.expandRec`, the final BC forgettability by `BC.ExtForgettable.expandRec`. -/
+theorem chainForget.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {τ : BC.Value} (s : SymbolId) (c : Bool)
+    (h : chainForget D Δ Γ μ Α Y inside τ) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
+    chainForget D Δ Γ μ Α Y inside (τ.expandFn s c) := by
+  obtain ⟨Y₁, X, τ', hY, hcs, hch, hf⟩ := h
+  have hP := hch.induction (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) ⟨hw, hc⟩
+    (fun _ _ _ _ hab ⟨hwa, hca⟩ => ⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩)
+  exact ⟨Y₁, X, _, hY, hcs, hch.expandRec hD s c hw hc, hf.expandRec hD s c hP.1 hP.2⟩
 
 theorem Value.GuardsAgree.child {s : SymbolId} {c : Bool} {v w : Value} {e : PathElem}
     (h : v.GuardsAgree s c) (hc : v.childAt e = some w) : w.GuardsAgree s c :=
@@ -178,13 +191,13 @@ theorem Value.hiddenOf_expandFn (s : SymbolId) (b : Bool) (v : Value) :
 
 /-- **Simplification preserves LLBCα forgettability.** -/
 theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (c : Bool) {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset}
+    (s : SymbolId) (c : Bool) {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
     {inside : Bool} {v : Value}
     (hf : Forgettable D Δ Γ μ Α Y inside v) (hw : v.WeakWellFormed D Δ)
     {Γv : BC.LftCtx} (hv : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
     Forgettable D Δ Γ μ Α Y inside (v.expandFn s c) := by
   have key : ∀ n : Nat, ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y : LftMultiset} {inside : Bool} {v : Value},
+      {Y : Multiset Lifetime} {inside : Bool} {v : Value},
       sizeOf v < n → Forgettable D Δ Γ μ Α Y inside v → v.WeakWellFormed D Δ →
       v.AllValidLifetimes Γv → v.GuardsAgree s c →
       Forgettable D Δ Γ μ Α Y inside (v.expandFn s c) := by
@@ -240,18 +253,14 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicMutLoan rfl hbc'
-      | cyclicMutBorrow he hchain hin =>
+      | cyclicMutBorrow he hY hcs hchain hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn]
-          exact .cyclicMutBorrow rfl
-            (by
-              rw [Value.hiddenOf_expandFn]
-              exact hchain.expandRec hD s c hw.2.2.2.2.1.toL hw.2.2.2.2.1.closed)
-            (by
-              rw [Value.hiddenOf_expandFn]
-              exact ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2.2 (hg.child (e := .cycle) rfl))
+          exact .cyclicMutBorrow rfl hY hcs
+            (hchain.expandRec hD s c hw.2.2.2.2.1.toL hw.2.2.2.2.1.closed)
+            (ih (by simp at hsz; omega) hin hw.2.2.1 hv.2.2.2.2.2.2 (hg.child (e := .cycle) rfl))
       | virtualMutLoan he hbc hin =>
           subst he
           rename_i w β₀ β f ts
@@ -291,22 +300,38 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rename_i β τ ow
           simp only [Value.expandFn]
           exact .deadShrBorrow rfl
-      | resBorrow he hbc =>
+      | resBorrow he hbcT hbcF =>
           subst he
           rename_i res ℓ α₀ α β₀ β p f₀ f ts
           simp only [Value.WeakWellFormed] at hw
-          have hwf : (BC.Value.mutBorrow β f (latestFuture p ts)).WellFormedL D Δ.toBC :=
-            BC.Value.WellFormedL.mutBorrow_iff.mpr
-              ⟨latestFuture_compat hw.1.symm (fun τ hτ => (hw.2.2.2.2.2 τ hτ).2),
-                hw.2.2.1.toL, latestFuture_wellFormed hw.2.1.toL (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).toL)⟩
           simp only [Value.AllValidLifetimes] at hv
-          have hlc : (BC.Value.mutBorrow β f (latestFuture p ts)).Closed :=
-            ⟨by lc_opt, hw.2.2.1.closed, latestFuture_closed hw.2.1.closed (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).closed)⟩
-          have hbc' := hbc.expandRec hD s c hwf (by lcv_close)
-          simp only [BC.Value.expandFn] at hbc'
-          rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
-          simp only [Value.expandFn]
-          exact .resBorrow rfl hbc'
+          cases res with
+          | false =>
+            have hwf : (BC.Value.mutBorrow β f (latestFuture p ts)).WellFormedL D Δ.toBC :=
+              BC.Value.WellFormedL.mutBorrow_iff.mpr
+                ⟨latestFuture_compat hw.1.symm (fun τ hτ => (hw.2.2.2.2.2 τ hτ).2),
+                  hw.2.2.1.toL, latestFuture_wellFormed hw.2.1.toL (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).toL)⟩
+            have hlc : (BC.Value.mutBorrow β f (latestFuture p ts)).Closed :=
+              ⟨by lc_opt, hw.2.2.1.closed, latestFuture_closed hw.2.1.closed (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).closed)⟩
+            have hbc' := (hbcF rfl).expandRec hD s c hwf (by lcv_close)
+            simp only [BC.Value.expandFn] at hbc'
+            rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
+            simp only [Value.expandFn]
+            exact .resBorrow rfl (fun h => by cases h) (fun _ => hbc')
+          | true =>
+            have hwf : (BC.Value.resBorrow (some α) (latestFuture p ts) β f).WellFormedL D Δ.toBC :=
+              BC.Value.WellFormedL.resBorrow_iff.mpr
+                ⟨(latestFuture_compat hw.1.symm (fun τ hτ => (hw.2.2.2.2.2 τ hτ).2)).symm,
+                  latestFuture_wellFormed hw.2.1.toL (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).toL),
+                  hw.2.2.1.toL⟩
+            have hlc : (BC.Value.resBorrow (some α) (latestFuture p ts) β f).Closed :=
+              ⟨by lc_opt, latestFuture_closed hw.2.1.closed (fun τ hτ => ((hw.2.2.2.2.2 τ hτ).1).closed),
+                by lc_opt, hw.2.2.1.closed⟩
+            have hbc' := (hbcT rfl).expandRec hD s c hwf (by lcv_close)
+            simp only [BC.Value.expandFn] at hbc'
+            rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
+            simp only [Value.expandFn]
+            exact .resBorrow rfl (fun _ => hbc') (fun h => by cases h)
       | activatedResBorrow he hbc hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
@@ -315,9 +340,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [BC.Value.expandFn] at hbc'
           simp only [Value.expandFn]
           exact .activatedResBorrow rfl hbc'
-            (by
-              rw [Value.hiddenOf_expandFn]
-              exact ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.1 (hg.child (e := .loan) rfl))
+            (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.1 (hg.child (e := .loan) rfl))
       | cyclicResBorrow he hbc =>
           subst he
           rename_i Α_c ℓ β₀ β f₀ f p ts
@@ -335,9 +358,9 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicResBorrow rfl hbc'
-      | resLoan he hsub hin hbc =>
+      | resLoan he hY hcs hsub hin hbc =>
           subst he
-          rename_i w res vis ℓ α₀ β₀ α β p f ts
+          rename_i w res vis ℓ α₀ β₀ α β p f ts _
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
@@ -352,7 +375,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [BC.Value.expandFn] at hbc'
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
-          exact .resLoan rfl hsub'
+          exact .resLoan rfl hY hcs hsub'
             (ih (by simp at hsz; omega) hin hw.1 hv.2.2.2.2.1 hgw) hbc'
       | activatedResLoan he hnf hloan hin =>
           subst he
@@ -365,9 +388,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [BC.Value.expandFn] at hloan'
           simp only [Value.expandFn]
           exact .activatedResLoan rfl hnf hloan'
-            (by
-              rw [Value.hiddenOf_expandFn]
-              exact ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.1 (hg.child (e := .loan) rfl))
+            (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.1 (hg.child (e := .loan) rfl))
       | ghost he hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
@@ -424,16 +445,16 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simpa only [List.getElem_map] using
             ih (by simp only [Value.tuple.sizeOf_spec] at hsz; omega) (hin i hi hi') hwi hvi
               (hg.child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi]))
-      | mutBorrow he hsub hin =>
+      | mutBorrow he hY hcs hsub hin =>
           subst he
-          rename_i w ℓ β₀ β p₀ p
+          rename_i w ℓ β₀ β p₀ p _
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
           have hsub' := hsub.expandRec hD s c hw.2.1.toBC (by lcv_close)
           rw [← Value.toBC_expand s c w hgw] at hsub'
           simp only [Value.expandFn]
-          exact .mutBorrow rfl hsub'
+          exact .mutBorrow rfl hY hcs hsub'
             (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw)
       | adt he hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hconsY hnconsY hin =>
           subst he
@@ -514,18 +535,6 @@ theorem subtypeSequence.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           (hcs τ' (List.mem_cons_self ..))
           (fun τ'' h'' => hcs τ'' (List.mem_cons_of_mem _ h'')) h.2⟩
 
-theorem HasType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
-    (hw : v.WeakWellFormed D Δ)
-    (hg : v.GuardsAgree s c) (h : HasType D Δ Γ Α v τ) :
-    HasType D Δ Γ Α (v.expandFn s c) (τ.expandFn s c) :=
-  h.mapInv (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) (BC.Value.expandFn s c)
-    ⟨hw.toBC, hw.toBC_closed⟩ (Value.toBC_expand s c v hg)
-    (le_of_eq (Value.hiddenOf_expandFn s c v).symm)
-    (fun _ _ _ _ ⟨hwa, hca⟩ hab =>
-      ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩,
-        hab.expandRec hD s c hwa hca⟩)
-
 theorem CompatType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (s : SymbolId) (c : Bool) {v : Value} {τ : BC.Value}
     (hw : v.WeakWellFormed D Δ) (hτ : τ.WellFormedL D Δ.toBC) (hlc : τ.LCv [])
@@ -545,6 +554,261 @@ theorem CompatType.expand_left {D : BC.DeclCtx} {Δ : TyVarCtx}
   unfold CompatType at h ⊢
   rw [Value.toBC_expand s c v hg]
   exact (BC.Value.compat_expandRec s c _ hw.toBC (BC.Value.ClosedIn.toLCv hw.toBC_closed)).trans h
+
+/-- Simplification does not introduce lifetimes. -/
+theorem _root_.BorrowCheck.BC.Value.lifetimes_expandFn_subset (s : SymbolId) (c : Bool)
+    (τ : BC.Value) : (τ.expandFn s c).lifetimes ⊆ τ.lifetimes := by
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic | bot => simp only [BC.Value.expandFn, subset_refl]
+  | tuple τs ih =>
+      intro γ hγ
+      simp only [BC.Value.expandFn, BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff,
+        Finset.notMem_empty, false_or, List.mem_map] at hγ ⊢
+      obtain ⟨_, ⟨τ, hτ, rfl⟩, hγτ⟩ := hγ
+      exact ⟨τ, hτ, ih τ hτ hγτ⟩
+  | mutBorrow α p q ihp ihq =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union subset_rfl ihp) ihq
+  | shrBorrow α τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union subset_rfl ih
+  | mutLoan α τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union subset_rfl ih
+  | shrLoan α τ ih =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union subset_rfl ih
+  | resLoan α p q β f ihp ihq ihf =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl ihp) ihq) subset_rfl) ihf
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.expandFn, BC.Value.lifetimes]
+      exact Finset.union_subset_union (Finset.union_subset_union
+        (Finset.union_subset_union subset_rfl ihp) subset_rfl) ihf
+  | box τ ih =>
+      simpa only [BC.Value.expandFn, BC.Value.lifetimes] using ih
+  | adt T αs τs ih =>
+      intro γ hγ
+      simp only [BC.Value.expandFn, BC.Value.lifetimes, Finset.mem_union,
+        BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty, false_or, List.mem_map] at hγ ⊢
+      rcases hγ with hγ | ⟨_, ⟨τ, hτ, rfl⟩, hγτ⟩
+      · exact Or.inl hγ
+      · exact Or.inr ⟨τ, hτ, ih τ hτ hγτ⟩
+  | cons T n τs υs _ ihυ =>
+      intro γ hγ
+      simp only [BC.Value.expandFn, BC.Value.lifetimes, BC.Values.mem_foldl_lifetimes_iff,
+        Finset.notMem_empty, false_or, List.mem_map] at hγ ⊢
+      obtain ⟨_, ⟨υ, hυ, rfl⟩, hγυ⟩ := hγ
+      exact ⟨υ, hυ, ihυ υ hυ hγυ⟩
+  | fnPtr n C τs τ ihs ih =>
+      intro γ hγ
+      simp only [BC.Value.expandFn, BC.Value.lifetimes, Finset.mem_union,
+        BC.Values.mem_foldl_lifetimes_iff, Finset.notMem_empty, false_or, List.mem_map] at hγ ⊢
+      rcases hγ with (hγ | ⟨_, ⟨τ', hτ', rfl⟩, hγτ⟩) | hγ
+      · exact Or.inl (Or.inl hγ)
+      · exact Or.inl (Or.inr ⟨τ', hτ', ihs τ' hτ' hγτ⟩)
+      · exact Or.inr (ih hγ)
+  | ifThenElse s' τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.expandFn]
+      by_cases hs : s = s'
+      · subst hs
+        cases c with
+        | true =>
+            simp only [if_true, BC.Value.lifetimes]
+            exact ih₀.trans Finset.subset_union_left
+        | false =>
+            simp only [if_true, Bool.false_eq_true, if_false, BC.Value.lifetimes]
+            exact ih₁.trans Finset.subset_union_right
+      · simp only [hs, if_false, BC.Value.lifetimes]
+        exact Finset.union_subset_union ih₀ ih₁
+
+private theorem noForbidden_expandFn (s : SymbolId) (c : Bool) {Γ : BC.ExtLftCtx}
+    {τ : BC.Value} (h : Γ.NoForbidden τ) : Γ.NoForbidden (τ.expandFn s c) := by
+  unfold BC.ExtLftCtx.NoForbidden at h ⊢
+  exact Finset.subset_empty.mp (h ▸ Finset.inter_subset_inter
+    (BC.Value.lifetimes_expandFn_subset s c τ) subset_rfl)
+
+private theorem disj_expandFn (s : SymbolId) (c : Bool) {X : Finset Lifetime}
+    {τ : BC.Value} (h : X ∩ τ.lifetimes = ∅) : X ∩ (τ.expandFn s c).lifetimes = ∅ :=
+  BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset h (BC.Value.lifetimes_expandFn_subset s c τ)
+
+/-- Simplification keeps the list held by the root, except at a resolved conditional (which
+    holds none). -/
+private theorem Value.own_expandFn (s : SymbolId) (c : Bool) :
+    ∀ v : Value, (v.expandFn s c).own = v.own ∨ v.own = []
+  | .ifThenElse _ _ _ _ _ => Or.inr rfl
+  | .adt _ _ true _ _ _ _ => Or.inl (by simp only [Value.expandFn, Value.own, if_true])
+  | .adt _ _ false _ _ _ _ => Or.inl (by simp only [Value.expandFn, Value.own])
+  | .bot none _ | .bot (some _) _ | .var .. | .tuple .. | .mutBorrow .. | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
+  | .activatedResBorrow .. | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan ..
+  | .ghost .. | .cyclicResLoan .. | .box .. | .lit .. | .mutLoan .. | .shrBorrow ..
+  | .deadMutBorrow .. | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. =>
+      Or.inl (by simp only [Value.expandFn, Value.own])
+
+private theorem Value.exactBudget_expandFn (s : SymbolId) (c : Bool) (v : Value) :
+    (v.expandFn s c).hiddenOf - ((v.expandFn s c).own : Multiset Lifetime) ≤
+      v.hiddenOf - (v.own : Multiset Lifetime) := by
+  rw [Value.hiddenOf_expandFn]
+  rcases Value.own_expandFn s c v with h | h
+  · rw [h]
+  · rw [h, Multiset.coe_nil, tsub_zero]
+    exact Multiset.sub_le_self _ _
+
+/-- The immediate children of a value inherit its weak well-formedness, lifetime validity
+    and guard agreement. -/
+private theorem Value.expand_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv : BC.LftCtx}
+    {s : SymbolId} {c : Bool} {v w : Value} {e : PathElem} (hc : v.childAt e = some w)
+    (hw : v.WeakWellFormed D Δ) (hv : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
+    w.WeakWellFormed D Δ ∧ w.AllValidLifetimes Γv ∧ w.GuardsAgree s c := by
+  have hr : Read v [e] w := Read.cons_iff.mpr ⟨w, hc, .base rfl rfl⟩
+  exact ⟨hw.read hr, hv.read hr, hg.child hc⟩
+
+/-- **Simplification keeps a positional typing.** -/
+theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    (s : SymbolId) (c : Bool) {Γv : BC.LftCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value} (h : HasTypeY D Δ Γ Α Y v τ) :
+    Γ.exists = ∅ → v.WeakWellFormed D Δ → v.AllValidLifetimes Γv → v.GuardsAgree s c →
+      HasTypeY D Δ Γ Α Y (v.expandFn s c) (τ.expandFn s c) := by
+  induction h with
+  | @exact Γ Α Y v _ htgt hY hnf =>
+    intro _ hw _ hg
+    subst htgt
+    refine .exact (Value.toBC_expand s c v hg).symm
+      ((Value.exactBudget_expandFn s c v).trans hY) ?_
+    rw [Value.toBC_expand s c v hg]
+    exact noForbidden_expandFn s c hnf
+  | @tail Γ Α Y Y₁ Y₂ v τ τ' h₁ hch hY hcons hnf ih =>
+    intro hΓ hw hv hg
+    have hτ : τ.WellFormed D Δ.toBC := (h₁.toChain hΓ).wf_fwd hD hw.toBCWF
+    exact .tail (ih hΓ hw hv hg) (hch.expandRec hD s c hτ.toL hτ.closed) hY hcons
+      (noForbidden_expandFn s c hnf)
+  | @tuple Γ Α Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    have hch : ∀ i (hi : i < vs.length), vs[i].WeakWellFormed D Δ ∧
+        vs[i].AllValidLifetimes Γv ∧ vs[i].GuardsAgree s c := fun i hi =>
+      Value.expand_child (e := .field i) (by simp [Value.childAt, hi]) hw hv hg
+    refine .tuple (vs := vs.map (Value.expandFn s c)) (τs := τs.map (BC.Value.expandFn s c))
+      (by simp only [Value.expandFn]) (by simp only [BC.Value.expandFn]) (by simpa using hlen)
+      (by simpa using hlenY) hsum (fun i hi hi' => ?_) (fun i hi hi' hi'' => ?_)
+    · simpa [Value.hiddenOf_expandFn] using hfund i (by simpa using hi) hi'
+    · have hi₀ : i < vs.length := by simpa using hi
+      have hi₁ : i < τs.length := by simpa using hi'
+      simpa using ih i hi₀ hi₁ hi'' hΓ (hch i hi₀).1 (hch i hi₀).2.1 (hch i hi₀).2.2
+  | @cons Γ Α Y _ _ T n αs? τs υs ηs τs' Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    have hch : ∀ k (hk : k < υs.length), υs[k].WeakWellFormed D Δ ∧
+        υs[k].AllValidLifetimes Γv ∧ υs[k].GuardsAgree s c := fun k hk =>
+      Value.expand_child (e := .field k) (by simp [Value.childAt, hk]) hw hv hg
+    refine .cons (υs := υs.map (Value.expandFn s c)) (τs' := τs'.map (BC.Value.expandFn s c))
+      (by simp only [Value.expandFn, if_true]; rfl) (by simp only [BC.Value.expandFn])
+      (by simpa using hlen) (by simpa using hlenY) hsum (fun k hk hk' => ?_)
+      (fun k hk hk' hk'' => ?_)
+    · simpa [Value.hiddenOf_expandFn] using hfund k (by simpa using hk) hk'
+    · have hk₀ : k < υs.length := by simpa using hk
+      have hk₁ : k < τs'.length := by simpa using hk'
+      simpa using ih k hk₀ hk₁ hk'' hΓ (hch k hk₀).1 (hch k hk₀).2.1 (hch k hk₀).2.2
+  | @mutBorrow Γ Α Y Y_c _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
+      hYc hdisj _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hv hg
+    have hτp : τ_p.WellFormed D Δ.toBC := hw.2.2.1
+    have hc' : τ'_p.Closed := (hp.closed_iff hD).mpr hτp.closed
+    have hτ'p : τ'_p.WellFormedL D Δ.toBC := (hp.wellFormedL_iff hD hc').mpr hτp.toL
+    refine .mutBorrow (by simp only [Value.expandFn]; rfl) (by simp only [BC.Value.expandFn])
+      hge hnf
+      (hp.expandRec hD s c hτ'p hc') (noForbidden_expandFn s c hnfp)
+      (noForbidden_expandFn s c hnfp') hYc ?_ (ih hΓ hwc hvc hgc)
+    refine BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hdisj ?_
+    exact Finset.union_subset_union (Finset.union_subset_union subset_rfl
+      (BC.Value.lifetimes_expandFn_subset s c τ_p)) (BC.Value.lifetimes_expandFn_subset s c τ'_p)
+  | @resLoan Γ Α Y Y_c _ _ ℓ α₀ β₀ α α' β β' vis τ_p τ'_p τ'_c τ_f τ'_f τ_s v_c hsrc htgt
+      hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hv hg
+    have hτp : τ_p.WellFormed D Δ.toBC := hw.2.2.2.1
+    have hc' : τ'_p.Closed := (hp.closed_iff hD).mpr hτp.closed
+    have hτ'p : τ'_p.WellFormedL D Δ.toBC := (hp.wellFormedL_iff hD hc').mpr hτp.toL
+    have hlat : (latestFuture τ_f τ_s).WellFormed D Δ.toBC :=
+      BC.Value.WellFormed.latestFuture hw.2.2.2.2.1 (fun τ hτ => (hw.2.2.2.2.2 τ hτ).1)
+    have hlatE : (latestFuture τ_f τ_s).expandFn s c =
+        latestFuture (τ_f.expandFn s c) (τ_s.map (BC.Value.expandFn s c)) :=
+      (latestFuture_map _ _ _).symm
+    refine .resLoan (by simp only [Value.expandFn]; rfl) (by simp only [BC.Value.expandFn])
+      hge hle
+      hnf (hp.expandRec hD s c hτ'p hc') (hlatE ▸ hf.expandRec hD s c hlat.toL hlat.closed)
+      (noForbidden_expandFn s c hnfp) (noForbidden_expandFn s c hnfp')
+      (hlatE ▸ noForbidden_expandFn s c hnff) (noForbidden_expandFn s c hnff') hYc ?_
+      (ih hΓ hwc hvc hgc)
+    refine BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hdisj ?_
+    rw [← hlatE]
+    exact Finset.union_subset_union (Finset.union_subset_union (Finset.union_subset_union
+      (Finset.union_subset_union subset_rfl (BC.Value.lifetimes_expandFn_subset s c τ_p))
+      (BC.Value.lifetimes_expandFn_subset s c τ'_p))
+      (BC.Value.lifetimes_expandFn_subset s c _)) (BC.Value.lifetimes_expandFn_subset s c τ'_f)
+  | @shrLoanHidden Γ Α Y _ v_c _ ℓ α hsrc _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hv hg
+    exact .shrLoanHidden (by simp only [Value.expandFn]; rfl) (ih hΓ hwc hvc hgc)
+  | @ghost Γ Α Y _ v_c _ ηs hsrc _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .loan) rfl hw hv hg
+    exact .ghost (by simp only [Value.expandFn]; rfl) (ih hΓ hwc hvc hgc)
+  | @box Γ Α Y _ v_c _ _ hsrc htgt _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hv hg
+    exact .box (by simp only [Value.expandFn]) (by simp only [BC.Value.expandFn])
+      (ih hΓ hwc hvc hgc)
+  | @bot Γ Α Y v _ τ_b X htgt hX hXc hxf hf hct hnf =>
+    intro _ hw hv hg
+    subst htgt
+    have hbc := Value.toBC_expand s c v hg
+    exact .bot (by simp only [BC.Value.expandFn]) hX hXc
+      (hbc ▸ hxf.expandRec hD s c hw.toBC hw.toBC_closed) (hf.expandFn hD s c hw hv hg)
+      (CompatType.expand_left s c hw hg hct) (hbc ▸ noForbidden_expandFn s c hnf)
+  | @ifThenElseTrue Γ Α Y Y_v _ v_c _ τ_i_0 τ τ' s' hsrc htgt hYv hdisj hnf _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .ifThenElse) rfl hw hv hg
+    by_cases hs : s = s'
+    · subst hs
+      have hc : true = c := hg (.base rfl rfl)
+      subst hc
+      simpa only [Value.expandFn, BC.Value.expandFn, if_true] using
+        (ih hΓ hwc hvc hgc).mono_budget hYv
+    · simp only [Value.expandFn, BC.Value.expandFn, hs, if_false]
+      exact .ifThenElseTrue rfl rfl hYv (disj_expandFn s c hdisj) (noForbidden_expandFn s c hnf)
+        (ih hΓ hwc hvc hgc)
+  | @ifThenElseFalse Γ Α Y Y_v _ v_c _ τ_i_0 τ τ' s' hsrc htgt hYv hdisj hnf _ ih =>
+    intro hΓ hw hv hg
+    subst hsrc htgt
+    obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .ifThenElse) rfl hw hv hg
+    by_cases hs : s = s'
+    · subst hs
+      have hc : false = c := hg (.base rfl rfl)
+      subst hc
+      simpa only [Value.expandFn, BC.Value.expandFn, if_true, Bool.false_eq_true, if_false]
+        using (ih hΓ hwc hvc hgc).mono_budget hYv
+    · simp only [Value.expandFn, BC.Value.expandFn, hs, if_false]
+      exact .ifThenElseFalse rfl rfl hYv (disj_expandFn s c hdisj) (noForbidden_expandFn s c hnf)
+        (ih hΓ hwc hvc hgc)
+
+theorem HasType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    (hw : v.WeakWellFormed D Δ) {Γv : BC.LftCtx} (hv : v.AllValidLifetimes Γv)
+    (hg : v.GuardsAgree s c) (h : HasType D Δ Γ Α v τ) :
+    HasType D Δ Γ Α (v.expandFn s c) (τ.expandFn s c) := by
+  unfold HasType at h ⊢
+  rw [Value.hiddenOf_expandFn]
+  exact HasTypeY.expandFn hD s c h rfl hw hv hg
 
 /-- Simplifying the conditional types preserves closedness. -/
 theorem closedIn_expand (s : SymbolId) (c : Bool) (τ : BC.Value) :
@@ -702,7 +966,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           refine ⟨τ, hty, ih (by simp at hsz; omega) hww hv hgw, ?_,
             Value.Frozen.expandFn s c w hfz, hτw, ?_⟩
-          · simpa only [hfix] using HasType.expandFn hD s c hweak hgw hht
+          · simpa only [hfix] using HasType.expandFn hD s c hweak hv hgw hht
           · intro hforg
             exact ((hforget hforg).expandFn hD s c hweak hv hgw).of_hiddenOf_eq
               (Value.hiddenOf_expandFn s c w)
@@ -758,7 +1022,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨BC.Compat.expandFn s c hpw hqw hcp, hdead,
-            HasType.expandFn hD s c (hww.weak hD) hgw hht,
+            HasType.expandFn hD s c (hww.weak hD) hv.2.2.2.2.2.2 hgw hht,
             ih (by simp at hsz; omega) hww hv.2.2.2.2.2.2 hgw, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
             hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩
@@ -770,7 +1034,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨ih (by simp at hsz; omega) hww hv.2.2.1 hgw, hle,
-            HasType.expandFn hD s c hweak hgw hht,
+            HasType.expandFn hD s c hweak hv.2.2.1 hgw hht,
             subtypeSequence.expandFn hD s c hfw.toL (fun _x _hx => (htw _x _hx).toL) hfw.closed
               (fun _x _hx => (htw _x _hx).closed) hseq,
             (hforg.expandFn hD s c hweak hv.2.2.1 hgw).of_hiddenOf_eq
@@ -815,7 +1079,8 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           obtain ⟨hrb, hww, hht⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hht' := HasType.expandFn (τ := BC.Value.mutBorrow β f p) hD s c (hww.weak hD) hgw hht
+          have hht' := HasType.expandFn (τ := BC.Value.mutBorrow β f p) hD s c (hww.weak hD)
+            hv.2.2.1 hgw hht
           have hrb' := hτ hrb
           simp only [BC.Value.expandFn] at hht' hrb'
           simp only [Value.expandFn, Value.WellFormed]
@@ -846,14 +1111,15 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             forall_wf_map s c hD htw⟩
           intro hr
           obtain ⟨hd, hht, hforg⟩ := hres hr
-          exact ⟨hd, HasType.expandFn hD s c hweak hgw hht,
+          exact ⟨hd, HasType.expandFn hD s c hweak hv.2.2.2.2.1 hgw hht,
             (hforg.expandFn hD s c hweak hv.2.2.2.2.1 hgw).of_hiddenOf_eq (Value.hiddenOf_expandFn s c _)⟩
       | activatedResLoan α p q β f w =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hdead, hrl, hww, hht⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hht' := HasType.expandFn (τ := BC.Value.mutLoan β f) hD s c (hww.weak hD) hgw hht
+          have hht' := HasType.expandFn (τ := BC.Value.mutLoan β f) hD s c (hww.weak hD)
+            hv.2.2.1 hgw hht
           have hrl' := hτ hrl
           simp only [BC.Value.expandFn] at hht' hrl'
           simp only [Value.expandFn, Value.WellFormed]
@@ -962,7 +1228,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 have hk₀ : k < (T_d.fieldTypes n as ts (ηs.map some)).length := by omega
                 have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hn k
                   hk₀ Γ Α
-                have hht := HasType.expandFn hD s c (hweak k hk) (hgv k hk)
+                have hht := HasType.expandFn hD s c (hweak k hk) (hvv.get k hk) (hgv k hk)
                   (hh' k hk hk₀)
                 simpa only [List.getElem_map] using hht.trans_subtype hsub
       | bot ow τ =>

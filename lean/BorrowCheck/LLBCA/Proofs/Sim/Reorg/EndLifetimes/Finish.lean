@@ -2566,7 +2566,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
     (hctx : BC.EndCtx Γ₀ Γ₁ Ξ) :
     ∀ {v v' : Value},
       v.EndLifetimes D Ξ v' →
-      ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+      ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
         Forgettable D Δ (.ext Γ₀) μ Α Y inside v →
         v.noLifetimeFor Ξ →
         v.BCWellFormed D Δ → v.WeakWellFormed D Δ → v.AllValidLifetimes Γv →
@@ -3036,14 +3036,14 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               current' τ'_f := by
           rwa [BC.endLifetime_free_eq_self hnone.1] at htype
         have hforget :=
-          Forgettable.endLifetimesTerminal hD
-            hΑ
+          Forgettable.endLifetimesTerminal hD (Α := ∅)
+            (fun β hβ => absurd hβ (Finset.notMem_empty β))
             hwf.1.bcWellFormed ((hwf.1).weak hD) hnone.2.2
-            (hwf.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)) hcurrent hvalid.2.2.1
+            hwf.2.2.2.2.1 hcurrent hvalid.2.2.1
         exact ⟨hcurrentWf, hle', htype',
           subtypeSequence.endLifetimesCtx hD
             hctx hΑ hwf.2.2.2.1 hwf.2.2.2.2.2.1 hf (List.Forall₂.of_get hlen hs),
-          hforget.change_alpha (fun _ _ => Or.inl rfl),
+          hforget,
           hf.wf_fwd hD hwf.2.2.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
             (List.Forall₂.of_get hlen hs) hwf.2.2.2.2.2.2⟩
@@ -4560,7 +4560,7 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     hinv.allValid.endLifetimes (Γ' := Γ.killSet Alpha)
       (fun _ _ hlive => hlive)
       (fun η hη _ => (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid hη))
-      hnone hinv.hiddenInv.hiddenSub hend
+      hnone ((Env.hiddenAdt_subset_hiddenOf _).trans hinv.hiddenInv.hiddenSub) hend
   have hwf' :=
     hinv.wellFormed.endLifetimes
       hnone hinv.allValid hend
@@ -4595,7 +4595,7 @@ theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
     hinv.allValid.endLifetimes (Γ' := Γ.killSet Alpha)
       (fun _ _ hlive => hlive)
       (fun η hη _ => (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid hη))
-      hnone hinv.hiddenInv.hiddenSub hend
+      hnone ((Env.hiddenAdt_subset_hiddenOf _).trans hinv.hiddenInv.hiddenSub) hend
   have hwf' := hinv.wellFormed.endLifetimes hnone hinv.allValid hend
   have hdrop' : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω' :=
     Env.AnonDroppable.endLifetimes hinv.anonDroppable hnone hend hinv.wellFormed hwf'

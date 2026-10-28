@@ -110,15 +110,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   revert hw
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ _ v v' _ =>
+    (motive := fun _ _ v v' _ =>
       v.WeakWellFormed D Δ → v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
-    intro Γ Α Λ v v' he hw
+    intro Α Λ v v' he hw
     subst v'
     exact ⟨hw, .refl rfl⟩
   case transRule =>
-    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hw
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hw
     obtain ⟨hm, hc₀⟩ := ih₀ hw
     obtain ⟨hf, hc₁⟩ := ih₁ hm
     exact ⟨hf, hc₀.trans hc₁⟩
@@ -128,21 +127,20 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.toBC, Literal.toBC]
     exact ⟨trivial, .literalValue rfl rfl⟩
   case fnPtr =>
-    intro Γ Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hτ' hs hw
+    intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hτ' hs hw
     subst hv; subst hv'
     simp only [Value.toBC]
     obtain ⟨hτs, hτ, f_d, hf, ⟨n, κs, hc⟩, hlτ, hc₀, hw₀⟩ := hw
     have hc' := hs.wf_compat hD hτ
     exact ⟨⟨hτs, hs.wf_fwd hD hτ, f_d, hf, ⟨n, κs, hc.1, hc.2.trans hc'⟩, hlτ,
       hc₀.trans hc', hw₀⟩, hc'⟩
-  case fnPtr => intros; trivial
   case symbolicElim =>
     intros
     subst_vars
     simp only [Value.toBC]
     exact ⟨trivial, .symbolic rfl (.refl rfl)⟩
   case symbolicSubtype =>
-    intro Γ Α Λ source target s vis l l' he he' h ih hw
+    intro Α Λ source target s vis l l' he he' h ih hw
     subst source; subst target
     have hc := (ih trivial).2
     simp only [Value.toBC] at hc
@@ -155,7 +153,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
           (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
   case ifThenElse =>
-    intro Γ Α Λ source target inner inner' s b τ_i_0 τ τ' hv hw' hr ht ih hw
+    intro Α Λ source target inner inner' s b τ_i_0 τ τ' hv hw' hr ht ih hw
     subst source; subst target
     obtain ⟨hinner, hchild⟩ := ih hw.1
     have hc := ht.wf_compat hD hw.2.1
@@ -167,7 +165,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
     | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
   case mutBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih hw
+    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.1
     obtain ⟨hc', hcc⟩ := ih hw.2.1
@@ -175,17 +173,18 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hcc.symm.trans (hw.1.trans hpc), hc', hwp, hpc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c α β p₀ p c₀ c p' c' inner hv hv' ha hp hc hw
+    intro Α Λ v v' ℓ Α_c α β p₀ p c₀ c p' c' inner inner' hv hv' ha hp hc hsub htype ih hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.2.1
     have hpc := (hp.wf_compat hD hwp).symm
     have hcc := hc.wf_compat hD hw.2.2.2.2.1
-    exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hw.2.1.trans hcc, hw.2.2.1,
+    obtain ⟨hw', hinner⟩ := ih hw.2.2.1
+    exact ⟨⟨hpc.symm.trans (hw.1.trans hcc), hinner.symm.trans (hw.2.1.trans hcc), hw',
       hwp, hc.wf_fwd hD hw.2.2.2.2.1, hpc.symm.trans hw.2.2.2.2.2.1,
       hw.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case deadMutBorrow =>
-    intro Γ Α Λ v v' α β p₀ p p' c₀ c c' ηs hv hv' ha hp hc hw
+    intro Α Λ v v' α β p₀ p p' c₀ c c' ηs hv hv' ha hp hc hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.1
     have hpc := (hp.wf_compat hD hwp).symm
@@ -195,34 +194,34 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       hw.2.2.2.2.2.1.trans hcc, hw.2.2.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case shrBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hs hw
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hs hw
     subst v; subst v'
     have hc := hs.wf_compat hD hw.2.2
     exact ⟨⟨hw.1.trans hc, hw.2.1, hs.wf_fwd hD hw.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case deadShrBorrow =>
-    intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' ha hs hw
+    intro Α Λ v v' α β τ₀ τ τ' hv hv' ha hs hw
     subst v; subst v'
     have hc := hs.wf_compat hD hw.1
     exact ⟨⟨hs.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case mutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ α₀ α β f ts ts' hv hv' ha hpre hs hd hw
+    intro Α Λ v v' vis vis' ℓ α₀ α β f ts ts' hv hv' ha hpre hs hd hw
     subst v; subst v'
     have hn : (Value.mutLoan vis' ℓ α₀ β f ts').WeakWellFormed D Δ :=
       ⟨hw.1, sequence_weak hD hs hw.1⟩
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed
       ((mutLoan_shape hw).trans (mutLoan_shape hn).symm)⟩
   case cyclicMutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ Α_c α β f ts ts' hv hv' ha hpre hs hd hw
+    intro Α Λ v v' vis vis' ℓ Α_c α β f ts ts' hv hv' ha hpre hs hd hw
     subst v; subst v'
     have hn : (Value.cyclicMutLoan vis' ℓ Α_c β f ts').WeakWellFormed D Δ :=
       ⟨hw.1, sequence_weak hD hs hw.1⟩
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed
       ((cyclicMutLoan_shape hw).trans (cyclicMutLoan_shape hn).symm)⟩
   case resLoan =>
-    intro Γ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih ihf hw
+    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+      hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih hw
     subst v; subst v'
     have hwp := hp.wf_bwd hD hw.2.2.2.1
     obtain ⟨hc, hcc⟩ := ih hw.1
@@ -233,7 +232,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed
       ((resLoan_shape hw).trans (hpc.toShape.trans (resLoan_shape hn).symm))⟩
   case resBorrow =>
-    intro Γ Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres hw
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres hw
     subst v; subst v'
     have hwf := hf.wf_bwd hD hw.2.2.1
     have hfc := (hf.wf_compat hD hwf).symm
@@ -246,14 +245,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.resBorrow_toBC_shape]
     exact congrArg₂ BC.Shape.mutBorrow hfc.toShape hc.toShape
   case cyclicResLoan =>
-    intro Γ Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hw
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hsub ih hw
     subst v; subst v'
-    have hn : (Value.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' c).WeakWellFormed D Δ :=
-      ⟨hw.1, hw.2.1, sequence_weak hD hs hw.2.1⟩
+    have hn : (Value.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' c').WeakWellFormed D Δ :=
+      ⟨(ih hw.1).1, hw.2.1, sequence_weak hD hs hw.2.1⟩
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed
       ((cyclicResLoan_shape hw).trans (cyclicResLoan_shape hn).symm)⟩
   case cyclicResBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs hw
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs hw
     subst v; subst v'
     have hwf := hf.wf_bwd hD hw.2.1
     have hfc := (hf.wf_compat hD hwf).symm
@@ -263,19 +262,19 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hfc.symm.trans hw.1, hwf, hfc.symm.trans hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hts⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hfc hc⟩
   case activatedResLoan =>
-    intro Γ Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih hw
+    intro Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih hw
     subst v; subst v'
     obtain ⟨hl, hc⟩ := ih hw.2.1
     exact ⟨⟨hs.wf_fwd hD hw.1, hl, ht.wf_compat hD hl.toBCWF⟩,
       by simpa only [Value.toBC] using hs.wf_compat hD hw.1⟩
   case activatedResBorrow =>
-    intro Γ Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih hw
+    intro Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih hw
     subst v; subst v'
     obtain ⟨hb, hc⟩ := ih hw.2.1
     exact ⟨⟨hs.wf_fwd hD hw.1, hb, ht.wf_compat hD hb.toBCWF⟩,
       by simpa only [Value.toBC] using hs.wf_compat hD hw.1⟩
   case activatedResLoanLeft =>
-    intro Γ Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hw
+    intro Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw.2.1
     have hr := hw.1
@@ -286,17 +285,17 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_
     simpa only [Value.toBC, ht, BC.Value.shape] using (hr.1.symm.trans hr.2.1).toShape
   case ghost =>
-    intro Γ Α Λ v v' v₀ v'₀ ηs hv hv' hs ih hw
+    intro Α Λ v v' v₀ v'₀ ηs hv hv' hs ih hw
     subst v; subst v'
     simp only [Value.WeakWellFormed, Value.toBC] at hw ⊢
     exact ih hw
   case activatedResBorrowLeft =>
-    intro Γ Α Λ v v' b α β p f hv hd hi ht ih hw
+    intro Α Λ v v' b α β p f hv hd hi ht ih hw
     subst v
     obtain ⟨hn, hc⟩ := ih hw.2.1
     exact ⟨hn, by simpa only [Value.toBC] using BC.Compat.resBorrow rfl (.refl ht.symm)⟩
   case activatedResLoanRight =>
-    intro Γ Α Λ v v' α β p c f ηs hv hd hpc hcf ht hw
+    intro Α Λ v v' α β p c f ηs hv hd hpc hcf ht hw
     subst v'
     have hf : f.WellFormed D Δ.toBC :=
       (BC.Value.WellFormed.mutLoan_iff.mp (ht.wf_fwd hD hw.toBCWF)).1
@@ -309,7 +308,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     exact ht.toShape.trans (by simpa only [Value.toBC, BC.Value.shape] using hcf.toShape.symm)
   case activatedResBorrowRight =>
-    intro Γ Α Λ v v' α β p f hv ht hw
+    intro Α Λ v v' α β p f hv ht hw
     subst v'
     have hr := ht.wf_fwd hD hw.toBCWF
     rw [BC.Value.WellFormed.mutBorrow_iff] at hr
@@ -319,7 +318,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using ht.toShape
   case virtualMutLoan =>
-    intro Γ Α Λ v v' inner inner' α₀ α β f ts ts' hv hv' ha hpre hi hs ht hf ih ihf hw
+    intro Α Λ v v' inner inner' α₀ α β f ts ts' hv hv' ha hpre hi hs ht hf ih hw
     subst v; subst v'
     obtain ⟨hc, hcc⟩ := ih hw.1
     have hts := sequence_weak hD hs hw.2.2.1
@@ -330,7 +329,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using he.toShape
   case fakeMutLoan =>
-    intro Γ Α Λ v v' inner inner' α β hv hv' ha hi ih hw
+    intro Α Λ v v' inner inner' α β hv hv' ha hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC
@@ -338,7 +337,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.WeakWellFormed.toBC_closed (v := .fakeMutLoan β inner') hn) ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ v v' inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih hw
+    intro Α Λ v v' inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih hw
     subst v
     have hchain : ∀ i (hi : i < vs.length), vs[i].WeakWellFormed D Δ := by
       intro i
@@ -355,13 +354,13 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simp only [Value.toBC, BC.Value.shape, he]
   case fakeMutLoanDeadLeft =>
-    intro Γ Α Λ v v' inner α hv hd hi ih hw
+    intro Α Λ v v' inner α hv hd hi ih hw
     subst v
     obtain ⟨hn, hc⟩ := ih hw
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   case shrLoan =>
-    intro Γ Α Λ v v' inner inner' vis vis' ℓ α β hv hv' ha _ hh hi ih hw
+    intro Α Λ v v' inner inner' vis vis' ℓ α β hv hv' ha _ hh hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC
@@ -369,18 +368,18 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.WeakWellFormed.toBC_closed (v := .shrLoan vis' ℓ β inner') hn)
       (shrLoan_shape.trans (hc.toShape.trans shrLoan_shape.symm))⟩
   case shrLoanDeadLeft =>
-    intro Γ Α Λ v v' inner vis ℓ α hv hd hi ih hw
+    intro Α Λ v v' inner vis ℓ α hv hd hi ih hw
     subst v
     obtain ⟨hn, hc⟩ := ih hw
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed
       (shrLoan_shape.trans hc.toShape)⟩
   case box =>
-    intro Γ Α Λ v v' inner inner' hv hv' hi ih hw
+    intro Α Λ v v' inner inner' hv hv' hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     exact ⟨hn, by simpa only [Value.toBC] using BC.Compat.box rfl rfl hc⟩
   case tuple =>
-    intro Γ Α Λ v v' vs vs' hv hv' hlen hs ih hw
+    intro Α Λ v v' vs vs' hv hv' hlen hs ih hw
     subst v; subst v'
     have hn : Values.WeakWellFormed D Δ vs' := by
       apply Values.WeakWellFormed.of_mem
@@ -394,7 +393,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using (ih i hi (hw.get (List.getElem?_eq_getElem hi))).2
   case adt =>
-    intro Γ Α Λ v v' T n cons cons' as? as'? ts ts' vs vs' ηs
+    intro Α Λ v v' T n cons cons' as? as'? ts ts' vs vs' ηs
       hv hv' hshape hshape' hlenτ hargs hboth hlen hfields htyped ih hw
     subst v; subst v'
     have hsrc := hw
@@ -466,24 +465,24 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [adt_shape, adt_shape]
     exact congrArg (BC.Shape.adt T) hshapes
   case bot =>
-    intro Γ Α Λ v v' inner inner' τ hv hv' hi hf hc ih ihf hw
+    intro Α Λ v v' inner inner' τ hv hv' hi hf hc ih hw
     subst v; subst v'
     obtain ⟨hn, hcomp⟩ := ih hw
     exact ⟨⟨hc, hn, hc.wf_fwd hD hn.toBCWF⟩,
       by simpa only [Value.toBC] using hcomp.trans (hc.trans (BC.Compat.bot rfl (.refl rfl)).symm)⟩
   case botBotEmpty =>
-    intro Γ Α Λ v v' τ τ' hv hv' hc hw
+    intro Α Λ v v' τ τ' hv hv' hc hw
     subst v; subst v'
     exact ⟨hc.wf_fwd hD hw,
       by simpa only [Value.toBC] using bot_compat hc⟩
   case botBotValue =>
-    intro Γ Α Λ v v' inner inner' τ τ' hv hv' hc hi hf ht ih ihf hw
+    intro Α Λ v v' inner inner' τ τ' hv hv' hc hi hf ht ih hw
     subst v; subst v'
     obtain ⟨hn, hcomp⟩ := ih hw.2.1
     exact ⟨⟨ht, hn, hc.wf_fwd hD hw.2.2⟩,
       by simpa only [Value.toBC] using bot_compat hc⟩
   case virtualMutLoanRight =>
-    intro Γ Α Λ v v' inner inner' α f ts hv hv' hl hi hf ht hs ih ihf hw
+    intro Α Λ v v' inner inner' α f ts hv hv' hl hi hf ht hs ih hw
     subst v; subst v'
     obtain ⟨hc, hcomp⟩ := ih hw
     have hbase := ht.wf_compat hD hc.toBCWF
@@ -494,7 +493,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.toBC, BC.Value.shape] using
       (hcomp.trans (hbase.trans (weak_latestFutureWF hwf hts).2)).toShape
   case fakeMutLoanRight =>
-    intro Γ Α Λ v v' inner inner' α hv hv' hi ih hw
+    intro Α Λ v v' inner inner' α hv hv' hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC
@@ -502,37 +501,13 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.WeakWellFormed.toBC_closed (v := .fakeMutLoan α inner') hn) ?_⟩
     simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   case shrLoanRight =>
-    intro Γ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih hw
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih hw
     subst v; subst v'
     obtain ⟨hn, hc⟩ := ih hw
     exact ⟨hn, BC.Compat.ofShapeRec hw.toBC
       (Value.WeakWellFormed.toBC (v := .shrLoan vis ℓ α inner') hn) hw.toBC_closed
       (Value.WeakWellFormed.toBC_closed (v := .shrLoan vis ℓ α inner') hn)
       (hc.toShape.trans shrLoan_shape.symm)⟩
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case ifThenElse => intros; trivial
-  case ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

@@ -36,9 +36,9 @@ structure SequenceLinks
   sharedBorrowOrigins : source.SharedBorrowOrigins D Δ Γ target
   /-- The cyclic pair transports both ways across the sequence, exactly as it
       does across a single `Subtype` step: `Subtype-CyclicMutableLoan` fixes the
-      base future type and `Subtype-CyclicMutableBorrow` fixes the retained
-      value, so only the *position* of the read has to be tracked. -/
-  cyclicLinks : source.CyclicLinks target
+      base future type and `Subtype-CyclicMutableBorrow` subtypes the retained
+      value (`Value.ContentRel`). -/
+  cyclicLinks : source.CyclicLinks D Δ target
   /-- Ordered reserved occurrences transport through the actual subtype
       sequence; retained RL/CRL nodes cannot be treated as leaf endpoints. -/
   reservedRecords :
@@ -50,13 +50,15 @@ theorem SequenceLinks.cyclicResLoanTarget
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {current : Value}
     (hr : Read source P (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
-    ∃ Q vis' β' ts', Read target Q (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current) := by
+    ∃ Q vis' β' ts' current', Read target Q (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current') ∧
+      ContentSteps D Δ current current' := by
   obtain ⟨Q, out, d, hout, hd, hrel, htrace⟩ :=
     Value.reservedRecords_target h.reservedRecords hr rfl
-  have hk : d.key = (2, ℓ, [β₀], f, some current, Α_c) := hrel.1.symm
-  rw [d.eq_of_key hk] at hd
+  have hk : d.key = (2, ℓ, [β₀], f, Α_c) := hrel.1.symm
+  obtain ⟨current', hc, hsteps⟩ := optionRel_exists_left hrel.2.2
+  rw [d.eq_of_key hk hc] at hd
   obtain ⟨vis', β', ts', rfl, hβ⟩ := Value.reservedDescriptor_cyclicResLoan hd
-  exact ⟨Q, vis', β', ts', hout⟩
+  exact ⟨Q, vis', β', ts', current', hout, hsteps⟩
 
 end BorrowCheck.LLBCA
 

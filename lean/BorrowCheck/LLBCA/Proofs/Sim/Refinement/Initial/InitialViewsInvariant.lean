@@ -32,8 +32,8 @@ theorem InitialViews.hasType
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w)
-    (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
-  simpa only [HasType, h.toBC_eq, h.hiddenOf_eq] using ht
+    (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ :=
+  h.hasType_exact ht
 
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
@@ -342,11 +342,10 @@ theorem HiddenWf.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γv Γ : LftCtx}
   · obtain ⟨vs₀, hr₀⟩ := back hr
     obtain ⟨vs₀', hr₀'⟩ := back hr'
     exact hdisj π π' T T' n n' cons cons' αs? αs'? τs τs' vs₀ vs₀' ηs ηs' hr₀ hr₀' hne
-  · intro x hx
-    obtain ⟨i, w, hl', hx'⟩ := Env.mem_hiddenAdt hx
+  · refine Env.hiddenOf_toFinset_subset_iff.mpr (fun i w hl' => ?_)
     obtain ⟨v, hl, hrel⟩ := henv.lookup_back hl'
-    rw [hrel.hiddenAdt_eq] at hx'
-    exact hsub ((EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
+    rw [hrel.hiddenOf_eq]
+    exact Env.hiddenOf_toFinset_subset_iff.mp hsub i v hl
   · intro x w hm
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     have hp := henv i

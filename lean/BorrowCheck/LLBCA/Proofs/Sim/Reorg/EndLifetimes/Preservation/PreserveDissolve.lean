@@ -62,10 +62,10 @@ private theorem dissolveFrozenOpt_not_dead
 
 /-- Inversion of `Forgettable-CyclicMutableLoan`. -/
 private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {vis : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ μ Α Y inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
+    chainForget D Δ Γ μ Α Y inside (.mutLoan α (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
       injection htarget with hvis hℓ hA hα hf hs
@@ -234,25 +234,30 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       exact hx
     exact hwrite_b.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hborrow
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
-  have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+  have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
       LftMultiset.ShiftLe Y Y' (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α_l restored else restored).hiddenOf →
-      ((Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf : LftMultiset) ⊆ Y →
+      (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
     intro μ Α' Y Y' inside hside hsh _ hf
-    obtain ⟨hbcInner, hallow⟩ :=
-      BC.ExtForgettable.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
-    rw [BC.ExtLftCtx.seal_ext] at hbcInner
-    have hY : (restored.hiddenOf : LftMultiset) ⊆ Y' := by
-      have hcov := hsh.cover (fun γ => by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, LftMultiset.ofMultiset,
-          Finset.empty_val, add_zero, Multiset.count_zero]
-        exact Nat.zero_le _)
+    have _hcf := Forgettable.cyclicMutLoan_inv hf
+    /- TODO(exadt-w3): invert `chain_forget` of `mutLoan α_l latest(τ_f, τ⃗)` (`_hcf`) at a
+       mutable-loan head: the BC forgettability of the future type `latest(τ_f, τ⃗)` itself (not
+       of the chain's target) and the guard of ExtForgettable-MutableLoan. -/
+    obtain ⟨hbcInner, hallow⟩ :
+        BC.ExtForgettable D Δ.toBC (BC.ExtLftCtx.ext (Γ.killSet Alpha)) μ Α' inside
+            (latestFuture τ_f τs) ∧
+          (inside = true ∨ BC.LftDead (BC.ExtLftCtx.ext (Γ.killSet Alpha)).ctx α_l) :=
+      sorry
+    have hY : restored.hiddenOf ≤ Y' := by
+      have hcov := hsh.cover (by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+        exact Multiset.zero_le _)
       cases vis with
       | true => simpa only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained] using hcov
       | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hcov
@@ -260,11 +265,8 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        have h₀ :
-            Forgettable D Δ (.ext (Γ.killSet Alpha)) μ (Ω.alphaAt (Γ.killSet Alpha) π_l) Y' true restored :=
-          transportForgettableBackward_budget hinv.wellFormed.declsWf hrestoredWf hY
-            hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
-        exact h₀.change_alpha (fun _ _ => Or.inl rfl)
+        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hY
+          hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
       · exact hfrozen.elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward_budget hinv.wellFormed.declsWf
@@ -454,6 +456,27 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
   have hcorr :=
     Env.DissolveCorrEnv.dissolve hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
+  /- The dissolve moves the hidden lists of `v_c` (the cyclic mutable borrow's retained
+     value, whose hidden lists become retained ones) to the restored value, which has the
+     same (`subtypedValSequence.hiddenAdtM_eq`): the ADT hidden lists of `Ω₂` are those of
+     `Ω`, pairwise distinct by E1. -/
+  have hnodup₂ : Ω₂.hiddenAdtM.Nodup := by
+    have hloanW : EnvRead Ω₁ π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
+      (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+    have h₁ := hwrite_b.hiddenAdtM_add hborrow
+    have h₂ := hwrite_l.hiddenAdtM_add hloanW
+    have hnew : (if vis then Value.fakeMutLoan α_l restored else restored).hiddenAdtM =
+        v_c.hiddenAdtM := by
+      rw [← hsequence.hiddenAdtM_eq]
+      cases vis with
+      | false => rfl
+      | true => simp only [↓reduceIte, Value.hiddenAdtM]
+    simp only [Value.hiddenAdtM, add_zero] at h₁ h₂
+    rw [hnew] at h₂
+    have heq : Ω₂.hiddenAdtM = Ω.hiddenAdtM := by
+      rw [h₂, h₁]
+    rw [heq]
+    exact hinv.hiddenInv.hiddenDistinct.nodup
   have hdata : Value.DissolveData D Δ (Γ.killSet Alpha) Ω.loanSet ℓ τ_f τs
       v_c restored (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     { retainedWf := ⟨_, hborrowWf.2.2.2.1⟩
@@ -490,6 +513,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
+    (.of_retained (by simp only [Value.hiddenAdt]) (by
+      simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Multiset.coe_toList, le_refl]))
+    (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (hlinks.returned_reservedRecords vis α_l)
     (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
     (Env.AnnotationsWf.of_wellFormed hbindings₁)
@@ -558,7 +584,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     borrowUnique := Env.dissolve_borrowUnique hinv.wellFormed
       hborrow hdisj hwrite_b hwrite_l hlinks
     sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr hloan hdata hinv.allValid
-      hrestoredVal₂ hshrLive
+      hrestoredVal₂ hnodup₂ hshrLive
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.dissolve_noHardShrBorrow (Γ' := Γ.killSet Alpha)
@@ -642,7 +668,12 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · intro μ Α Y Y' inside hside hsh _ hf
       cases hf with
       | ifThenElse hv => cases hv
-      | cyclicResLoan hv hf => cases hv; exact .ghost rfl (.mutLoan rfl hf)
+      | cyclicResLoan hv hf =>
+          cases hv
+          /- TODO(exadt-w3): the budget of the leaf moves from `Y` to `Y'`: `Y ≤ Y'` from the
+             shift `hsh`, i.e. `hidden(CRL) = hidden(current) ≤ η⃗ = hidden(GH(mutLoan, η⃗))`
+             (the ghost holder retains the hidden lifetimes of the returned content). -/
+          exact .ghost rfl (.mutLoan rfl (hf.mono_budget sorry))
       | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
       | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
@@ -683,30 +714,16 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
   · intro μ Α Y Y' inside hside hsh _ hf
-    have hY : (out.hiddenOf : LftMultiset) ⊆ Y' := by
-      have hcov := hsh.cover (fun γ => by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, LftMultiset.ofMultiset,
-          Finset.empty_val, add_zero, Multiset.count_zero]
-        exact Nat.zero_le _)
-      simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hcov
     cases hf with
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>
         cases hv
-        cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
-        | mutBorrow hv _ hs hc =>
-            injection hv with hβ hp hc'
-            rw [BC.LftVar.monadLift_inj] at hβ
-            subst hβ hp hc'
-            apply Forgettable.mutBorrow rfl
-            · rw [hto]
-              exact Chain.of_ext hs
-            · exact (transportForgettableBackward_budget hD hwout hY houtHid.1 hto
-                hc.change_alpha_inside).change_alpha (fun _ _ => .inl rfl)
-        | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | consExists hv | struct hv
-        | bot hv | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv
-        | fnPtr hv => cases hv
+        /- TODO(exadt-w3): Forgettable-MutableBorrow of the resolved borrow from the leaf premise
+           `chain_forget` of `mutBorrow β_b f_b latest(p, τ⃗)`: invert the chain at a mutable-borrow
+           head (ExtForgettable-MutableBorrow after the chain: the typing of the current type in
+           `kill(Γ, β)` and the forgettability of the current), then rebuild with
+           `Chain.of_ext` and `transportForgettableBackward_budget` for `out`. -/
+        exact (fun _ => sorry) hf
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv

@@ -183,7 +183,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
-    (hal : Value.AllValidLifetimes Γ v) {Y : LftMultiset}
+    (hal : Value.AllValidLifetimes Γ v) {Y : Multiset Lifetime}
     (h : Forgettable D Δ (.ext Γ) none ∅ Y false v) :
     v.StructMoveable D Δ Γ := by
   /- The recursion runs in the permissive mode: a *visible* shared loan of a
@@ -191,7 +191,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
      `Value.WellFormed.to_empty_alpha` only holds there. The mode of the
      hypothesis is irrelevant, since the permissive one is implied by both. -/
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
-  have key : ∀ n, ∀ {v : Value} {Y : LftMultiset}, sizeOf v < n →
+  have key : ∀ n, ∀ {v : Value} {Y : Multiset Lifetime}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
       Forgettable D Δ (.ext Γ) none ∅ Y false v → v.StructMoveable D Δ Γ := by
     intro n
@@ -207,15 +207,15 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv
             simp only [Value.StructMoveable]
             exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
-        | resLoan hv hf ht hc =>
+        | resLoan hv _ _ hf ht hc =>
             subst hv
-            exact absurd hal.2.2.1 ((extForgettable_mutLoan_inv hc).1.leDead hwf.2.1).not_live
+            exact absurd hal.2.2.1 ((chainForget.mutLoan_dead hc).leDead hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicResLoan hv hf =>
             subst hv
-            exact absurd hal.2.1 (extForgettable_mutLoan_inv hf).1.not_live
+            exact absurd hal.2.1 (chainForget.mutLoan_dead hf).not_live
         | activatedResLoan hv _ _ hi =>
             subst hv
             simp only [Value.StructMoveable]
@@ -246,8 +246,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.tuple.sizeOf_spec] at hsize
             exact ih (by omega) (Values.WellFormed.get hwf i hi)
-              (Values.AllValidLifetimes.get hal i hi) (hfields i hi (hlenY ▸ hi))
-        | mutBorrow hv _ _ =>
+              (Values.AllValidLifetimes.get hal i hi) ((hfields i hi (hlenY ▸ hi)).equiv
+                ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
+        | mutBorrow hv _ _ _ _ =>
             subst hv
             simp only [Value.StructMoveable]
         | deadMutBorrow hv hbc =>
@@ -277,13 +278,11 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   hwf.2.2.1 hal hwf.1
         | mutLoan hv hbc =>
             subst hv
-            exact absurd hal.2.1
-              (extForgettable_mutLoan_inv hbc).1.not_live
+            exact absurd hal.2.1 (chainForget.mutLoan_dead hbc).not_live
         | virtualMutLoan hv hbc _ =>
             subst hv
-            exact absurd hal.2.1
-              (extForgettable_mutLoan_inv hbc).1.not_live
-        | cyclicMutBorrow hv _ _ =>
+            exact absurd hal.2.1 (chainForget.mutLoan_dead hbc).not_live
+        | cyclicMutBorrow hv _ _ _ _ =>
             subst hv
             simp only [Value.StructMoveable]
         | cyclicMutLoan hv hbc =>
@@ -294,12 +293,16 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                `τ_f` is below the latest future, which the BC premise makes
                forgettable. -/
             subst hv
-            obtain ⟨hdead, hforgetLatest⟩ := extForgettable_mutLoan_inv hbc
+            have hdead := chainForget.mutLoan_dead hbc
             simp only [Value.StructMoveable]
-            refine ⟨lft_eq_none_of_dead hdead hal.1,
-              BC.Value.SubMoveable.of_extForgettable
-                (BC.ExtForgettable.of_extSubtype hD hwf.2.2.2.1
-                  (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest)⟩
+            refine ⟨lft_eq_none_of_dead hdead hal.1, ?_⟩
+            /- TODO(exadt-w3): the base future type `τ_f` is moveable (`SubMoveable`). The
+               leaf premise is now `chain_forget` of `mutLoan α latest(τ_f, τ⃗)`: the BC
+               forgettability is of the chain's target, not of `latest(τ_f, τ⃗)`. Needs the
+               inversion of `chain_forget` at a mutable-loan head giving the forgettability (or
+               moveability) of the future type, as `chainForget.mutLoan_dead` gives the
+               deadness. -/
+            sorry
         | fakeMutLoan hv hd hinner =>
             subst hv
             simp only [Value.StructMoveable]
@@ -338,7 +341,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simp at hγ
               | false => simp at hγ
             have hinner' : Forgettable D Δ (.ext Γ) none ∅ Y false v_inner := by
-              refine hinner.retarget_alpha (fun γ hγ => Or.inl ?_)
+              refine hinner.change_alpha_core (.of_kept fun γ hγ => Or.inl ?_)
+                Forgettable.witnessCover_forbidden Forgettable.witnessCover_budget
+                Forgettable.witnessCover_hidden
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
@@ -356,7 +361,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsize
             exact ih (by omega) (Values.WellFormed.get hwf.2.1 i hi)
-              (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi) (hfields i hi (hlenY ▸ hi))
+              (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi)
+              ((hfields i hi (hlenY ▸ hi)).equiv
+                ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal h
 
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
@@ -414,7 +421,7 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
-    (hal : Value.AllValidLifetimes Γ v) {Y : LftMultiset}
+    (hal : Value.AllValidLifetimes Γ v) {Y : Multiset Lifetime}
     (h : Forgettable D Δ (.ext Γ) none ∅ Y false v) : v.StructMoveable D Δ Γ :=
   h.structMoveable hD hwf hal
 

@@ -180,7 +180,7 @@ include hwf hloan hborrow hcut hto hwrite hwCut hbindings in
 theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
+    (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l)
     (hforget : Forgettable₀ D Δ (.ext Γ) ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
@@ -216,13 +216,19 @@ theorem Env.activateCyclic_wellFormed
         exact Forgettable.of_hiddenOf_eq (w := current)
           (Forgettable.write hcut hborrow (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC])
             (by simp [Value.hiddenAdt]) (by simp [Value.retained])
-            (fun hf => hf.resBorrow_makeCyclic) hforget)
+            (fun hf => hf.resBorrow_makeCyclic (fun h => absurd h Bool.false_ne_true)) hforget)
           (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
     | true =>
         exact Forgettable.of_hiddenOf_eq (w := current)
           (Forgettable.write hcut hborrow (by simp only [↓reduceIte, Value.toBC]; rfl)
             (by simp [Value.hiddenAdt]) (by simp [Value.retained])
-            (fun hf => hf.resBorrow_makeCyclic) hforget)
+            (fun hf => hf.resBorrow_makeCyclic (fun _ =>
+              -- TODO(exadt-w3): `α_b` and `β_b` not forbidden in the context of an arbitrary
+              -- position under `Forgettable.write` (consumed sets hold sibling budgets), for the
+              -- ExtSubtype-ReservedBorrow-Right prefix of `chainForget.mutBorrow_of_resBorrow`;
+              -- or the hypothesis-free `chain_forget` decomposition at a reserved-borrow head
+              -- (see `Forgettable.of_resBorrow_activate`, TransformReservedCyclicActivate).
+              sorry)) hforget)
           (hcut.hiddenOf_congr hborrow (by simp [Value.hiddenAdt]) (by simp [Value.retained]))
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :

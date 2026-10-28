@@ -583,7 +583,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply hb.write hw hp.borrowGraph_read
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hchild
-  | unwrapGhost hΓ hr hdisj hw =>
+  | unwrapGhost hΓ hr hdisj hw _ =>
       have hchild := hb.read hr
       apply hb.write hw hr
       · intro ℓ h

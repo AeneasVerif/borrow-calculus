@@ -294,7 +294,7 @@ private theorem resolve_target_absent {π : Path} {v : Value} (hr : EnvRead Ω�
   intro P w d hread hd
   obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
     Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique
-      hl hb hdisj hwl hwb hto hlinks (hr.append hread) hd
+      hl hb hdisj hwl (Multiset.coe_toList _).ge hwb hto hlinks (hr.append hread) hd
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   have hi : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
   exact fun he => hn (hi.trans he)
@@ -636,7 +636,7 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
           (SharedSubtypeVT.trans hm.strict_isShared hwf.declsWf hwReturned
-            (hbase.mono_of_wf hwf.declsWf hwReturned hΓ) hs)
+            (hbase.mono_of_wf hwf.declsWf hwReturned hΓ hm.strict_isShared) hs)
       · exact .cyclicResBorrow rfl ht hge hmem hc hs
   | cyclicResBorrowExists hv ht hmρ hge hmem hc hs =>
       intro hm hΓ π hr
@@ -652,7 +652,8 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrowExists rfl rfl rfl (.refl rfl) hge (BC.Compat.refl rfl)
           ((resolve_returned_view hwf hl hb hcurrent hsequence
-            (hm.cross_isShared _ _) hmem).mono_of_wf hwf.declsWf hwReturned hΓ) hs
+            (hm.cross_isShared _ _) hmem).mono_of_wf hwf.declsWf hwReturned hΓ
+            (hm.cross_isShared _ _)) hs
       · exact .cyclicResBorrowExists rfl ht hmρ hge hmem hc hs
   | adt hv ht hd hα hlenτ hcompat hn hη hf hlen hs ih =>
       intro hm hΓ π hr
@@ -737,13 +738,17 @@ private theorem resolve_cmb_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
-    obtain ⟨Q', β, p'₀, promise', s'₀, stored', htarget, ht⟩ := hlinks.cyclicLinks.borrowTarget hread
+    obtain ⟨Q', β, p'₀, promise', s'₀, stored', inner', htarget, -, -⟩ :=
+      hlinks.cyclicLinks.borrowTarget hread
     have hn : NoConsumedReserved ℓ inner := NoConsumedReserved.read (resolve_current_absent hwf hl hb hdisj)
       (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-    refine ⟨π_b ++ (.deref :: Q'), β, p'₀, promise', s'₀, stored', inner,
+    refine ⟨π_b ++ (.deref :: Q'), β, p'₀, promise', s'₀, stored', inner',
       hwb.read_written.append (.derefMutBorrow rfl rfl htarget), ?_⟩
     rw [Value.resolveReservedAt_id hn]
-    exact .refl
+    -- TODO(exadt-w3): `SubtypeSteps D Δ Γ inner inner'` from `ContentRel inner inner'`: the
+    -- content subtyping steps of the sequence links (Subtype-CyclicMutableBorrow) are recorded
+    -- with existentially quantified contexts; needs `ContentRel` to record them (`ext(Γ)`).
+    sorry
   · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
     exact ⟨π, α, promise₀, promise, stored₀, stored, Value.resolveReservedAt ℓ returned inner,
       by simpa only [Value.resolveReservedAt] using ht, .refl⟩
@@ -763,13 +768,16 @@ private theorem resolve_crl_target
       exact hk (Value.cyclicResLoan.inj he).2.1
     obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hne
-    obtain ⟨Q', vis'', b', ts', htarget⟩ := hlinks.cyclicResLoanTarget hread
+    obtain ⟨Q', vis'', b', ts', inner', htarget, -⟩ := hlinks.cyclicResLoanTarget hread
     have hn : NoConsumedReserved ℓ inner := NoConsumedReserved.read (resolve_current_absent hwf hl hb hdisj)
       (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-    refine ⟨π_b ++ (.deref :: Q'), vis'', b', ts', inner,
+    refine ⟨π_b ++ (.deref :: Q'), vis'', b', ts', inner',
       hwb.read_written.append (.derefMutBorrow rfl rfl htarget), ?_⟩
     rw [Value.resolveReservedAt_id hn]
-    exact .refl
+    -- TODO(exadt-w3): `SubtypeSteps D Δ Γ inner inner'` from `ContentSteps D Δ inner inner'`:
+    -- the content steps of Subtype-CyclicReservedLoan are recorded with existentially
+    -- quantified contexts; needs `ContentSteps` to record them (`ext(Γ)`).
+    sorry
   · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
     exact ⟨π, vis', b, ts, Value.resolveReservedAt ℓ returned inner,
       by simpa only [Value.resolveReservedAt, if_neg hk] using ht, .refl⟩

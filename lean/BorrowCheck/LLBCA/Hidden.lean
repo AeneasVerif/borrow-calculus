@@ -20,7 +20,9 @@ namespace BorrowCheck.LLBCA
 /-! ### Replacing hidden lists -/
 
 /-- `v ≈^Y_hidden v'` on values (the value-level part of `Env.Rehide`): `v'` is `v` where
-    the hidden lists of some ADT values have been replaced, and where some values at *typed
+    the hidden lists of some ADT values have been replaced, where some lifetimes have been
+    removed from retained lists (the retained list `η⃗'` of the DMB, ARL and GH values of `v'`
+    is a sublist `η⃗' <+ η⃗` of that of `v`), and where some values at *typed
     hidden positions* have been wrapped in ghost holders `GH(w, η⃗)` with `{η⃗} ⊆ Y`
     (`doc/Proofs/llbca.typ`, § Reorganizations). The flag `typed` records whether `v` sits at
     a typed hidden position, which BC places cannot reach: the content of a CMB, the fields of
@@ -47,6 +49,13 @@ inductive Value.Rehide (Y : Finset Lifetime) : Bool → Value → Value → Prop
       v' = .tuple vs' →
       (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length), Rehide Y false vs[i] vs'[i]) →
+      Rehide Y typed v v'
+  /-- Some lifetimes may be removed from the retained list of a dead mutable borrow. -/
+  | deadMutBorrow : ∀ {typed : Bool} {v v' : Value} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs ηs' : List Lifetime},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs →
+      v' = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs' →
+      ηs'.Sublist ηs →
       Rehide Y typed v v'
   | mutBorrow : ∀ {typed : Bool} {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c v'_c : Value},
@@ -90,9 +99,10 @@ inductive Value.Rehide (Y : Finset Lifetime) : Bool → Value → Value → Prop
       Rehide Y true v_c v'_c →
       Rehide Y typed v v'
   | activatedResLoan : ∀ {typed : Bool} {v v' : Value} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {v_l v'_l : Value} {ηs : List Lifetime},
+      {τ_p τ_c τ_f : BC.Value} {v_l v'_l : Value} {ηs ηs' : List Lifetime},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
-      v' = .activatedResLoan α τ_p τ_c β τ_f v'_l ηs →
+      v' = .activatedResLoan α τ_p τ_c β τ_f v'_l ηs' →
+      ηs'.Sublist ηs →
       Rehide Y true v_l v'_l →
       Rehide Y typed v v'
   | cyclicResLoan : ∀ {typed : Bool} {v v' : Value} {vis : Bool} {ℓ : LoanId}
@@ -128,14 +138,15 @@ inductive Value.Rehide (Y : Finset Lifetime) : Bool → Value → Value → Prop
       v' = .ifThenElse s b v'₀ τ_i_0 τ →
       Rehide Y false v₀ v'₀ →
       Rehide Y typed v v'
-  | ghost : ∀ {typed : Bool} {v v' v₀ v'₀ : Value} {ηs : List Lifetime},
+  | ghost : ∀ {typed : Bool} {v v' v₀ v'₀ : Value} {ηs ηs' : List Lifetime},
       v = .ghost v₀ ηs →
-      v' = .ghost v'₀ ηs →
+      v' = .ghost v'₀ ηs' →
+      ηs'.Sublist ηs →
       Rehide Y false v₀ v'₀ →
       Rehide Y typed v v'
 
 /-- `Ω ≈^Y_hidden Ω'`: `Ω'` is `Ω` where the hidden lists of some ADT values have been
-    replaced, and where some values at typed hidden positions have been wrapped in ghost
+    replaced, where some lifetimes have been removed from retained lists, and where some values at typed hidden positions have been wrapped in ghost
     holders `GH(v, η⃗)` with `{η⃗} ⊆ Y` (`Value.Rehide`, binding by binding; the frames are
     kept). -/
 @[typst "jrehide" [true, true, true] false]
@@ -154,8 +165,9 @@ def Env.Rehide (Y : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       instantiates the existential lifetimes of its constructor, or is empty and the
       value is an unfolded constructor application (`cons`);
     - the lifetimes of the hidden lists of the ADT values are pairwise distinct (within a
-      list and between lists), and `hidden_adt(Ω) ⊆ Γ.hidden` (the retained lists of DMB and
-      ARL values are not constrained);
+      list and between lists), and `hidden(Ω) ⊆ Γ.hidden` (a multiset used as a set stands
+      for its support: the retained lists of DMB, ARL and GH values hold hidden lifetimes
+      too, possibly repeated);
     - for every named binding `x ↦ w` of `Ω`, in every frame,
       `lifetimes_nl(toBC(w)) ∩ Γ.hidden = ∅`.
 
@@ -171,7 +183,7 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
       EnvRead Ω π (.adt T n cons αs? τs vs ηs) →
       EnvRead Ω π' (.adt T' n' cons' αs'? τs' vs' ηs') →
       π ≠ π' → Disjoint ηs.toFinset ηs'.toFinset) ∧
-    Ω.hiddenAdt ⊆ Γ.hidden) ∧
+    Ω.hiddenOf.toFinset ⊆ Γ.hidden) ∧
   (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
 
 /-- `hidden_constraints_valid(Γ, Ω)`: every hidden constraint `λ ≤ η` of `Γ` is

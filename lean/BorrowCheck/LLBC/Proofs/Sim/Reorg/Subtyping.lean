@@ -665,16 +665,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
       v.WeakWellFormed D Δ → SubtypeResult D Δ Λ v' w := by
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ Α Λ v v' _ =>
+    (motive := fun Α Λ v v' _ =>
       v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
         v.WeakWellFormed D Δ → SubtypeResult D Δ Λ v' w)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case refl =>
-    intro Γ Α Λ v v' he hm w hr hweak
+    intro Α Λ v v' he hm w hr hweak
     subst v'
     exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
   case literalValue =>
-    intro Γ Α Λ v v' lit hv hv' hm w hr hweak
+    intro Α Λ v v' lit hv hv' hm w hr hweak
     subst v; subst v'
     have hr' : ToLLBC D Δ (.lit none ⟨false, lit⟩) w :=
       ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
@@ -683,16 +682,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro e u he
     simp [Value.childAt] at he
   case fnPtr =>
-    intro Γ Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hτ' hsub hm w hr hweak
+    intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hτ' hsub hm w hr hweak
     subst v; subst v'
     have hr' : ToLLBC D Δ (.fnPtr f τs τ'_fn τ_fn_0) w :=
       ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
     exact subtype_result (Γ := Γ) (Α := Α) (.fnPtr rfl rfl hτ' hsub)
       hD hweak hm hr hr' (.refl D Λ w) (fun he => by simp [Value.childAt] at he)
       (fun _ => (hm.root.layout.fnDeclared rfl).2)
-  case fnPtr => intros; trivial
   case symbolicElim =>
-    intro Γ Α Λ v v' s lit hv hv' hm w hr hweak
+    intro Α Λ v v' s lit hv hv' hm w hr hweak
     subst v; subst v'
     have hr' : ToLLBC D Δ (.lit (some (s, false)) lit) w :=
       ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
@@ -701,7 +699,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro e u he
     simp [Value.childAt] at he
   case symbolicSubtype =>
-    intro Γ Α Λ v v' s vis lit lit' hv hv' hsub ih hm w hr hweak
+    intro Α Λ v v' s vis lit lit' hv hv' hsub ih hm w hr hweak
     subst v; subst v'
     have hrlit : ToLLBC D Δ (.lit none lit) w :=
       ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
@@ -721,7 +719,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro e u he
     simp [Value.childAt] at he
   case ifThenElse =>
-    intro Γ Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hsub hτ ih hm w hr hweak
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hsub hτ ih hm w hr hweak
     subst source; subst target
     have hi := hm.read (.ifThenElse rfl rfl (.base rfl rfl))
     obtain ⟨w', hr', hc, hm'⟩ := ih hi (ToLLBC.cases_iff.mp hr) hweak.1
@@ -732,12 +730,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case transRule =>
-    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm w hr hweak
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm w hr hweak
     obtain ⟨w₁, hr₁, hc₁, hm₁⟩ := ih₀ hm hr hweak
     obtain ⟨w₂, hr₂, hc₂, hm₂⟩ := ih₁ hm₁ hr₁ (h₀.weak_compat hD hweak).1
     exact ⟨w₂, hr₂, hc₁.trans hc₂ Finset.subset_union_left, hm₂⟩
   case resBorrow =>
-    intro Γ Α Λ v v' res_b res_b' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts'
+    intro Α Λ v v' res_b res_b' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts'
       hv hv' hα hβ hprefix hseq hf hres hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
@@ -749,7 +747,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro e u he
     simp [Value.childAt] at he
   case cyclicResBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts'
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts'
       hv hv' hβ hprefix hf hseq hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
@@ -761,7 +759,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     intro e u he
     simp [Value.childAt] at he
   case activatedResBorrow =>
-    intro Γ Α Λ v v' vb vb' α α' β β' p p' f f'
+    intro Α Λ v v' vb vb' α α' β β' p p' f f'
       hv hv' hmeta hsub htarget ih hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.activatedResBorrow α p β f vb)
@@ -775,12 +773,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case activatedResBorrowLeft =>
-    intro Γ Α Λ v v' vb α β p f hv hd hsub htarget ih hm w hr hweak
+    intro Α Λ v v' vb α β p f hv hd hsub htarget ih hm w hr hweak
     subst v
     exact ih (hm.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
       (ToLLBC.cases_iff.mp hr) hweak.2.1
   case activatedResBorrowRight =>
-    intro Γ Α Λ v v' α β p f hv' htype hm w hr hweak
+    intro Α Λ v v' α β p f hv' htype hm w hr hweak
     subst v'
     have hs' : Subtype D Δ Γ Α Λ v (.activatedResBorrow α p β f v) :=
       .activatedResBorrowRight rfl htype
@@ -790,8 +788,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm
   case resLoan =>
-    intro Γ Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-      hv hv' hα hβ hp hsub hprefix hseq hdead hforget htype hvis ih ihf hm w hr hweak
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+      hv hv' hα hβ hp hsub hprefix hseq hdead hforget htype hvis ih hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.resLoan res ℓ α₀ α p vc vis β₀ β f ts)
         (.resLoan res' ℓ α₀ α' p' vc' vis' β₀ β' f ts') :=
@@ -807,21 +805,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case cyclicResLoan =>
-    intro Γ Α Λ v v' vc vis vis' ℓ Α_c β₀ β β' f ts ts'
-      hv hv' hβ hprefix hseq hdead hm w hr hweak
-    subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.cyclicResLoan vis ℓ Α_c β₀ β f ts vc)
-        (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' vc) :=
-      .cyclicResLoan rfl rfl hβ hprefix hseq hdead
-    obtain ⟨τ, wc, rfl, hrc, hAnn⟩ := ToLLBC.cases_iff.mp hr
-    apply subtype_result hs' hD hweak hm (.cyclicResLoan rfl hrc hAnn rfl)
-      (.cyclicResLoan rfl hrc hAnn rfl) (.refl D Λ _)
-    intro e u he
-    have hu : u = vc := by unfold Value.childAt at he; grind
-    subst u
-    exact hm.read (.cyclicResLoan rfl rfl (.base rfl rfl))
+    -- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content
+    -- (`v_c ≤ v'_c` under `filter(Γ, β₀, Α)`, `insert ℓ Λ`): as for Subtype-ReservedLoan, build
+    -- the `SubtypeResult` of the loan from the induction hypothesis for the content
+    -- (`ToLLBC-CyclicReservedLoan` converts the content, so the image changes under the hole
+    -- `.resLoan ℓ τ .hole`), with the weak well-formedness of the content.
+    intros
+    sorry
   case activatedResLoan =>
-    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs
+    intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs
       hv hv' hmeta hd hsub htarget ih hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.activatedResLoan α p c β f vl ηs)
@@ -847,9 +839,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     -- `MemoryFacts` of the holder itself).
     intros
     sorry
-  case ghost => intros; trivial
   case activatedResLoanRight =>
-    intro Γ Α Λ v v' α β p c f ηs hv' hd hpc hcf htype hm w hr hweak
+    intro Α Λ v v' α β p c f ηs hv' hd hpc hcf htype hm w hr hweak
     subst v'
     have hs' : Subtype D Δ Γ Α Λ v (.activatedResLoan α p c β f v ηs) :=
       .activatedResLoanRight rfl hd hpc hcf htype
@@ -859,7 +850,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm
   case mutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ α₀ α β τ_f ts ts'
+    intro Α Λ v v' vis vis' ℓ α₀ α β τ_f ts ts'
       hv hv' hα hprefix hseq hdead hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.mutLoan vis ℓ α₀ α τ_f ts)
@@ -889,7 +880,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u he
       simp [Value.childAt] at he
   case cyclicMutLoan =>
-    intro Γ Α Λ v v' vis vis' ℓ Α_c α β τ_f ts ts'
+    intro Α Λ v v' vis vis' ℓ Α_c α β τ_f ts ts'
       hv hv' hα hprefix hseq hdead hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.cyclicMutLoan vis ℓ Α_c α τ_f ts)
@@ -919,7 +910,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u he
       simp [Value.childAt] at he
   case shrBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hshared hm w hr hweak
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hshared hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.shrBorrow ℓ α₀ τ₀ α τ)
         (.shrBorrow ℓ α₀ τ₀ β τ') := .shrBorrow rfl rfl hα hshared
@@ -945,7 +936,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u he
       simp [Value.childAt] at he
   case box =>
-    intro Γ Α Λ v v' vi vi' hv hv' hsub ih hm w hr hweak
+    intro Α Λ v v' vi vi' hv hv' hsub ih hm w hr hweak
     subst v; subst v'
     have hi := hm.read (.derefBox rfl rfl (.base rfl rfl))
     have hparent : Subtype D Δ Γ Α Λ (.box vi) (.box vi') := .box rfl rfl hsub
@@ -968,7 +959,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case fakeMutLoan =>
-    intro Γ Α Λ v v' vi vi' α β hv hv' hα hsub ih hm w hr hweak
+    intro Α Λ v v' vi vi' α β hv hv' hα hsub ih hm w hr hweak
     subst v; subst v'
     have hi := hm.read (.fakeMutLoan rfl rfl (.base rfl rfl))
     have hparent : Subtype D Δ Γ Α Λ (.fakeMutLoan α vi) (.fakeMutLoan β vi') :=
@@ -991,7 +982,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case fakeMutLoanRight =>
-    intro Γ Α Λ v v' vi vi' α hv hv' hsub ih hm w hr hweak
+    intro Α Λ v v' vi vi' α hv hv' hsub ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ vi (.fakeMutLoan α vi') := .fakeMutLoanRight rfl rfl hsub
     obtain ⟨w', hr', hc, hm'⟩ := ih hm hr hweak
@@ -1010,13 +1001,13 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case fakeMutLoanDeadLeft =>
-    intro Γ Α Λ v v' vi α hv hdead hsub ih hm w hr hweak
+    intro Α Λ v v' vi α hv hdead hsub ih hm w hr hweak
     subst v
     have hi := hm.read (.fakeMutLoan rfl rfl (.base rfl rfl))
     rw [ToLLBC.cases_iff] at hr
     exact ih hi hr hweak
   case shrLoan =>
-    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hα hvisible hhidden hsub ih hm w hr hweak
+    intro Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hα hvisible hhidden hsub ih hm w hr hweak
     subst v; subst v'
     have hi := hm.read (.shrLoan rfl rfl (.base rfl rfl))
     have hparent : Subtype D Δ Γ Α Λ (.shrLoan vis ℓ α vi) (.shrLoan vis' ℓ β vi') :=
@@ -1043,7 +1034,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case shrLoanDeadLeft =>
-    intro Γ Α Λ v v' vi vis ℓ α hv hdead hsub ih hm w hr hweak
+    intro Α Λ v v' vi vis ℓ α hv hdead hsub ih hm w hr hweak
     subst v
     have hi := hm.read (.shrLoan rfl rfl (.base rfl rfl))
     rw [ToLLBC.cases_iff] at hr
@@ -1051,7 +1042,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     obtain ⟨w', hr', hc, hm'⟩ := ih hi hri hweak
     exact ⟨w', hr', hc.shrLoan.trans (ValueChange.shrLoan_remove D Λ ℓ w') (by intro k hk; exact hk), hm'⟩
   case shrLoanRight =>
-    intro Γ Α Λ v v' vi vi' vis ℓ α hv hv' hΛ hvfresh hhidden hsub ih hm w hr hweak
+    intro Α Λ v v' vi vi' vis ℓ α hv hv' hΛ hvfresh hhidden hsub ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ vi (.shrLoan vis ℓ α vi') :=
       .shrLoanRight rfl rfl hΛ hvfresh hhidden hsub
@@ -1078,7 +1069,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ v v' vi α₀ α τ_f ts vl hv hdead hlen hfirst hlast hsubs htos ih hm w hr hweak
+    intro Α Λ v v' vi α₀ α τ_f ts vl hv hdead hlen hfirst hlast hsubs htos ih hm w hr hweak
     subst v
     have hi := hm.read (.virtualMutLoan rfl rfl (.base rfl rfl))
     rw [ToLLBC.cases_iff] at hr
@@ -1094,7 +1085,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     rw [hlast] at hr' hm'
     exact ⟨w', hr', hc, hm'⟩
   case mutBorrow =>
-    intro Γ Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p vi vi' hv hv' hα hp hsub ih hm w hr hweak
+    intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p vi vi' hv hv' hα hp hsub ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.mutBorrow ℓ α₀ α τ_p_0 τ_p vi)
         (.mutBorrow ℓ α₀ β τ_p_0 τ'_p vi') :=
@@ -1127,36 +1118,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vi hv hv' hα hp hc hm w hr hweak
-    subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c vi)
-        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi) := .cyclicMutBorrow rfl rfl hα hp hc
-    have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
-      simpa only [Value.toBC] using hm.root.layout.bcWf
-    obtain ⟨hbc, hw₁⟩ := mutBorrow_ext_compat (β := β) hD hw₀ hp hc
-    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
-    have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk hbc
-    have hr' : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi) w := by
-      rw [ToLLBC.cases_iff] at hr
-      obtain ⟨τ_w, wi, rfl, hAnn, hri⟩ := hr
-      exact .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hri rfl
-    have ha := hm.root.annotations
-    simp only [Value.AnnotationsWf] at ha
-    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs ηs he; cases he) hparent hm hr hr' rfl
-    · simpa only [Value.toBC] using hw₁
-    · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1, ha.2.2⟩
-    · intro T tag cons αs ts vs ηs he
-      cases he
-    · intro k α₀ τ₀ α τ he
-      cases he
-    · intro e u hg
-      have he : u = vi := by unfold Value.childAt at hg; grind
-      subst u
-      exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+    -- TODO(exadt-w3): Subtype-CyclicMutableBorrow now subtypes the retained content
+    -- (`v_c ≤ v'_c`, with `HasType v'_c τ'_c`); `ToLLBC-CyclicMutableBorrow` converts the
+    -- content, so the image changes: combine the layout argument below (old proof,
+    -- `mutBorrow_ext_compat` / `Value.MemoryWf.of_subtype_layout`) with the induction
+    -- hypothesis for the content.
+    intros
+    sorry
   case deadMutBorrow =>
-    intro Γ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα hp hc hm w hr hweak
+    intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα hp hc hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs)
         (.deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c ηs) := .deadMutBorrow rfl rfl hα hp hc
@@ -1183,7 +1153,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u hg
       simp [Value.childAt] at hg
   case deadShrBorrow =>
-    intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' hα hs hm w hr hweak
+    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hs hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ₀ τ) (.deadShrBorrow β τ₀ τ') :=
       .deadShrBorrow rfl rfl hα hs
@@ -1213,7 +1183,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u hg
       simp [Value.childAt] at hg
   case botBotEmpty =>
-    intro Γ Α Λ v v' τ τ' hv hv' hc hm w hr hweak
+    intro Α Λ v v' τ τ' hv hv' hc hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.bot none τ) (.bot none τ') := .botBotEmpty rfl rfl hc
     have ha := hm.root.annotations
@@ -1236,7 +1206,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u hg
       simp [Value.childAt] at hg
   case bot =>
-    intro Γ Α Λ v v' vi vi' τ hv hv' hsub hforget htype ih hforgetIh hm w hr hweak
+    intro Α Λ v v' vi vi' τ hv hv' hsub hforget htype ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ vi (.bot (some vi') τ) := .bot rfl rfl hsub hforget htype
     obtain ⟨w', hr', hc, hm'⟩ := ih hm hr hweak
@@ -1256,7 +1226,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case botBotValue =>
-    intro Γ Α Λ v v' vi vi' τ τ' hv hv' hcomp hsub hforget htype ih hforgetIh hm w hr hweak
+    intro Α Λ v v' vi vi' τ τ' hv hv' hcomp hsub hforget htype ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.bot (some vi) τ) (.bot (some vi') τ') :=
       .botBotValue rfl rfl hcomp hsub hforget htype
@@ -1282,8 +1252,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case virtualMutLoan =>
-    intro Γ Α Λ v v' vi vi' α₀ α β τ_f ts ts' hv hv' hα hprefix
-      hsub hseq hbase hforget ih hforgetIh hm w hr hweak
+    intro Α Λ v v' vi vi' α₀ α β τ_f ts ts' hv hv' hα hprefix
+      hsub hseq hbase hforget ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.virtualMutLoan α₀ α vi τ_f ts)
         (.virtualMutLoan α₀ β vi' τ_f ts') :=
@@ -1312,8 +1282,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case virtualMutLoanRight =>
-    intro Γ Α Λ v v' vi vi' α τ_f ts hv hv' hlive hsub hforget hbase hseq
-      ih hforgetIh hm w hr hweak
+    intro Α Λ v v' vi vi' α τ_f ts hv hv' hlive hsub hforget hbase hseq
+      ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ vi (.virtualMutLoan α α vi' τ_f ts) :=
       .virtualMutLoanRight rfl rfl hlive hsub hforget hbase hseq
@@ -1337,7 +1307,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case tuple =>
-    intro Γ Α Λ v v' vs vs' hv hv' hlen hsubs ih hm w hr hweak
+    intro Α Λ v v' vs vs' hv hv' hlen hsubs ih hm w hr hweak
     subst v; subst v'
     have hwfields : Values.WeakWellFormed D Δ vs := by
       simpa only [Value.WeakWellFormed] using hweak
@@ -1370,7 +1340,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
       exact hmems' u hu
   case adt =>
-    intro Γ Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs' ηs
+    intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs' ηs
       hv hv' hshape hshape' hlents hargs hheader hlen hsubs hfieldTypes ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.adt T tag cons αs ts vs ηs) (.adt T tag cons' αs' ts' vs' ηs) :=
@@ -1449,29 +1419,6 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     · intro e u hg
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
       exact hmems' u hu
-  case lit => intros; trivial
-  case ifThenElse => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case resLoan => intros; trivial
-  case activatedResLoan => intros; trivial
-  case cyclicResLoan => intros; trivial
 
 theorem subtyped_sequence_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {ts : List BC.Value}

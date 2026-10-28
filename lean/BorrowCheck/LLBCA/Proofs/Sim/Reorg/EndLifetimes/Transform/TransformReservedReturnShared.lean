@@ -403,10 +403,14 @@ private theorem return_cmb_target
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf).2.2.2.1
     obtain ⟨innerCut, hcutRead, hcutShared⟩ := hcut.cmbTarget_shared hwf.declsWf
       hwCurrent hwCut hborrow hlocalCut hi hn
-    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', ht, -⟩ :=
+    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', inner₁, ht, -, -⟩ :=
       hlinks.cyclicLinks.borrowTarget hcutRead
     obtain ⟨π', hr'⟩ := hwrite.returned_read ht
-    exact ⟨π', b, promise'₀, promise', currentType'₀, currentType', innerCut, hr', hcutShared⟩
+    refine ⟨π', b, promise'₀, promise', currentType'₀, currentType', inner₁, hr', ?_⟩
+    -- TODO(exadt-w3): `SharedTransform inner inner₁` from `hcutShared` (to `innerCut`) and the
+    -- content subtyping steps `ContentRel innerCut inner₁` (Subtype-CyclicMutableBorrow): the
+    -- shared transform is not transported along content subtyping steps in general.
+    exact (fun _ => sorry) hcutShared
   · obtain ⟨inner', hr', hs⟩ := hwrite.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf hloan
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, inner', hr', hs⟩
@@ -427,9 +431,13 @@ private theorem return_crl_target (hdead : BC.LftDead Γ (some β₀))
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf).2.2.2.1
     obtain ⟨innerCut, hcutRead, hcutShared⟩ := hcut.crlTarget_shared hwf.declsWf
       hwCurrent hwCut hborrow hlocalCut hi hn
-    obtain ⟨R, visible', b, suffix', ht⟩ := hlinks.cyclicResLoanTarget hcutRead
+    obtain ⟨R, visible', b, suffix', inner₁, ht, -⟩ := hlinks.cyclicResLoanTarget hcutRead
     obtain ⟨π', hr'⟩ := hwrite.returned_read ht
-    exact ⟨π', visible', b, suffix', innerCut, hr', hcutShared⟩
+    refine ⟨π', visible', b, suffix', inner₁, hr', ?_⟩
+    -- TODO(exadt-w3): `SharedTransform inner inner₁` from `hcutShared` (to `innerCut`) and the
+    -- content subtyping steps `ContentSteps innerCut inner₁` (Subtype-CyclicReservedLoan): the
+    -- shared transform is not transported along content subtyping steps in general.
+    exact (fun _ => sorry) hcutShared
   · obtain ⟨inner', hr', hs⟩ := hwrite.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf hloan
       hlocalRoot (fun hl hv => hwrite.return_targetRoot_wf hbindings hl hv hwf.declsWf) hr hp
     exact ⟨π, visible, a, suffix, inner', hr', hs⟩

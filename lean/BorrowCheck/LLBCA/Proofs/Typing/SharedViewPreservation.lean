@@ -975,19 +975,18 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       VTC D Δ Γ' m v τ → SharedSubtypeVT D Δ Γ' m v' τ := by
     intro Γx Α Λ v v' hsub
     apply Subtype.rec (t := hsub)
-      (motive_1 := fun Γx Α _ v v' _ => Γx = .ext Γ →
+      (motive := fun Α _ v v' _ => Γx = .ext Γ →
         ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw) →
         v.WellFormed D Δ Γwf Αw true →
         ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value},
         BC.Ctx.Le Γ Γ' ∧ BC.Ctx.Le Γwf Γ' → m.IsShared →
         VTC D Δ Γ' m v τ → SharedSubtypeVT D Δ Γ' m v' τ)
-      (motive_2 := fun _ _ _ _ _ _ _ => True)
     case refl =>
-      intro _ Α Λ v v' hv hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' hv hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v'
       exact hc.toVT
     case fnPtr =>
-      intro _ Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hshape hsubFn
+      intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hshape hsubFn
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       cases hc with
@@ -995,26 +994,25 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           /- The view is anchored on the pinned initial visible type, which
              `Subtype-FnPtr` does not change. -/
           exact .fnPtr rfl hτ hs
-    case fnPtr => intros; trivial
     case transRule =>
-      intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx
       have hshared₁ := ih₀₁ rfl Αw hret hwf hP hm hc
       have hwf₁ := Value.WellFormed.subtype_of_le_retarget hD hΓwf hret hwf h₀₁
       exact lift h₁₂ Αw hret hwf₁ (ih₁₂ rfl Αw hret hwf₁) hP hm hshared₁
     case literalValue =>
-      intro _ Α Λ v v' lit hv hv' hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' lit hv hv' hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       cases hc with
       | lit hτ hs => exact .lit rfl hτ hs
     case symbolicElim =>
-      intro _ Α Λ v v' s v_lit hv hv' hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' s v_lit hv hv' hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       cases hc with
       | symbolicElim hτ hs => exact .symbolicElim rfl hτ hs
       | symbolicSubtype hτ hs => exact .symbolicSubtype rfl hτ hs
     case symbolicSubtype =>
-      intro _ Α Λ v v' s vis v_lit v'_lit hv hv' hsubLit ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' s vis v_lit v'_lit hv hv' hsubLit ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | symbolicElim hτ hs =>
@@ -1024,7 +1022,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .symbolicSubtype rfl hτ
             (lift hsubLit Αw hret (by trivial) (ih rfl Αw hret (by trivial)) hP hm hs)
     case ifThenElse =>
-      intro _ Α Λ source target v v' s b τ_i_0 τ₁ τ'₁ hsrc htgt hsubInner hτ ih
+      intro Α Λ source target v v' s b τ_i_0 τ₁ τ'₁ hsrc htgt hsubInner hτ ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst source; subst target
       cases hc with
@@ -1037,7 +1035,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .ifThenElseFalse rfl rfl hc'
             (lift hsubInner Αw hret hwf.1 (ih rfl Αw hret hwf.1) hP hm hs)
     case mutBorrow =>
-      intro _ Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
+      intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
         hv hv' hα hpromise hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hretC := BC.LftSet.filterLe_ctxLe_kept_to (μ := some α₀) hΓwf hret
@@ -1051,7 +1049,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (lift hsubInner _ hretC hwf.2.2.2.1 (ih rfl _ hretC hwf.2.2.2.1) hP
               (hm.cross_isShared _ _) hinner) hs
     case deadMutBorrow =>
-      intro _ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα
+      intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα
         hpromise hcurrent hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
@@ -1071,8 +1069,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (BC.LftLe.deadLe (BC.LftDead.leDead hαd hge)) hcompat
             (Pin.cons (deadLower_step hαd) hview)
     case cyclicMutBorrow =>
-      intro _ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hv hv'
-        hα hpromise hcurrent hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c hv hv'
+        hα hpromise hcurrent hcontent htype ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | cyclicMutBorrow hτ hαB hpromiseS hsharedC =>
@@ -1088,13 +1086,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (BC.LftLe.deadLe (BC.LftDead.leDead hαd hαB)) hcompat
             (Pin.cons (deadLower_step hαd) hview)
     case shrBorrow =>
-      intro _ Α Λ v v' ℓ α₀ τ₀ α β τ_b τ'_b hv hv' hα hstored
+      intro Α Λ v v' ℓ α₀ τ₀ α β τ_b τ'_b hv hv' hα hstored
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       cases hc with
       | shrBorrow hτ hge hview => exact .shrBorrow rfl hτ hge hview
     case deadShrBorrow =>
-      intro _ Α Λ v v' α β τ₀ τ_b τ'_b hv hv' hα hstored
+      intro Α Λ v v' α β τ₀ τ_b τ'_b hv hv' hα hstored
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
@@ -1108,7 +1106,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
             (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
     case mutLoan =>
-      intro _ Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs' hv hv' hα hprefix
+      intro Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs' hv hv' hα hprefix
         hseq hdead hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       obtain ⟨suffix, rfl⟩ := hprefix
@@ -1123,7 +1121,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | mutLoan hge hmem hview => exact .mutLoan rfl hge (hmem' hmem) hview
       | mutLoanExists hmρ hge hmem hview => exact .mutLoanExists rfl hmρ hge (hmem' hmem) hview
     case cyclicMutLoan =>
-      intro _ Α Λ v v' vis vis' ℓ Α_c α β τ_f τs τs' hv hv' hα hprefix
+      intro Α Λ v v' vis vis' ℓ Α_c α β τ_f τs τs' hv hv' hα hprefix
         hseq hdead hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       /- `SharedSubtype-CyclicMutableLoan` puts no constraint on the view's
@@ -1140,8 +1138,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
               · exact Or.inr (Or.inl hmem))
             hview
     case virtualMutLoan =>
-      intro _ Α Λ v v' v_inner v'_inner α₀ α β τ_f τs τs'
-        hv hv' hα hprefix hsubInner hseq hbase hforget ih _
+      intro Α Λ v v' v_inner v'_inner α₀ α β τ_f τs τs'
+        hv hv' hα hprefix hsubInner hseq hbase hforget ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       obtain ⟨suffix, rfl⟩ := hprefix
@@ -1160,7 +1158,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .virtualMutLoanSkip rfl
             (lift hsubInner Αw hret hwf.1 (ih rfl Αw hret hwf.1) hP hm hinner)
     case fakeMutLoan =>
-      intro _ Α Λ v v' v_inner v'_inner α β hv hv' hα hsubInner ih
+      intro Α Λ v v' v_inner v'_inner α β hv hv' hα hsubInner ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hinnerLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
@@ -1183,7 +1181,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | fakeMutLoanSkip hinner =>
           exact .fakeMutLoanSkip rfl (hinnerLift hP hm hinner)
     case virtualMutLoanDeadLeft =>
-      intro _ Α Λ v v' v_inner α₀ α τ_f τs vl
+      intro Α Λ v v' v_inner α₀ α τ_f τs vl
         hv hdead hlen hfirst hlast hsubs htos ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v
       have hwfs : ∀ i, (hi : i ≤ (τ_f :: τs).length) →
@@ -1237,7 +1235,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             hsharedChain (τ_f :: τs).length (Nat.le_refl _)
           simpa only [List.get_eq_getElem, hlast] using hfinal
     case fakeMutLoanDeadLeft =>
-      intro _ Α Λ v v' v_inner α hv hdead hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner α hv hdead hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v
       have hinnerLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
           BC.Ctx.Le Γ Γ'' ∧ BC.Ctx.Le Γwf Γ'' → m''.IsShared →
@@ -1258,7 +1256,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
                 (LftCtx.kill_toLftCtx Γ' _ ▸ BC.Ctx.Le.kill_self _ _)))
       | fakeMutLoanSkip hinner => exact hinnerLift hP hm hinner
     case shrLoan =>
-      intro _ Α Λ v v' v_inner v'_inner vis vis' ℓ α β hv hv' _ _ _
+      intro Α Λ v v' v_inner v'_inner vis vis' ℓ α β hv hv' _ _ _
         hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       /- The payload's well-formedness index is the *source*'s
@@ -1294,7 +1292,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | shrLoan hτ hinner => exact .shrLoan rfl hτ (hinnerLift hP hm hinner)
       | shrLoanLeft hinner => exact .shrLoanLeft rfl (hinnerLift hP hm hinner)
     case shrLoanDeadLeft =>
-      intro _ Α Λ v v' v_inner vis ℓ α hv hdead hsubInner ih
+      intro Α Λ v v' v_inner vis ℓ α hv hdead hsubInner ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v
       /- Dropping a shared loan of a dead lifetime moves the payload from
@@ -1320,7 +1318,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .shrLoanRight rfl (hinnerLift hP hm hinner)
       | shrLoanLeft hinner => exact hinnerLift hP hm hinner
     case shrLoanRight =>
-      intro _ Α Λ v v' v_inner v'_inner vis ℓ α hv hv' hfresh
+      intro Α Λ v v' v_inner v'_inner vis ℓ α hv hv' hfresh
         _hvalueFresh hguard hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hwfInner :
@@ -1341,13 +1339,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       exact .shrLoanLeft rfl
         (lift hsubInner _ hretInner hwfInner (ih rfl _ hretInner hwfInner) hP hm hc.toVT)
     case box =>
-      intro _ Α Λ v v' v_inner v'_inner hv hv' hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner v'_inner hv hv' hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | box hτ hinner =>
           exact .box rfl hτ (lift hsubInner Αw hret hwf (ih rfl Αw hret hwf) hP hm hinner)
     case tuple =>
-      intro _ Α Λ v v' vs vs' hv hv' hlen hsubs ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' vs vs' hv hv' hlen hsubs ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | tuple hτ hlenShared hshareds =>
@@ -1357,19 +1355,19 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact lift (hsubs i hiSource) Αw hret hwfi (ih i hiSource rfl Αw hret hwfi) hP hm
             (hshareds i hiSource)
     case bot =>
-      intro _ Α Λ v v' v_inner v'_inner τ_b hv hv' hsubInner
-        hforget hcompat ih _ hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner v'_inner τ_b hv hv' hsubInner
+        hforget hcompat ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       exact .botEnter rfl
         (lift hsubInner Αw hret hwf (ih rfl Αw hret hwf) hP hm hc.toVT)
     case botBotEmpty =>
-      intro _ Α Λ v v' τ₀ τ₁ hv hv' hcompat hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' τ₀ τ₁ hv hv' hcompat hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       cases hc with
       | botBot hτ hview => exact .botBot rfl hτ (BC.Compat.trans (BC.Compat.symm hcompat) hview)
     case botBotValue =>
-      intro _ Α Λ v v' v_inner w_inner τ₀ τ₁ hv hv' hcompat
-        hsubInner hforget hinnerCompat ih _ hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner w_inner τ₀ τ₁ hv hv' hcompat
+        hsubInner hforget hinnerCompat ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | botBot hτ hview => exact .botBot rfl hτ (BC.Compat.trans (BC.Compat.symm hcompat) hview)
@@ -1377,18 +1375,18 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .botEnter rfl
             (lift hsubInner Αw hret hwf.2.2.1 (ih rfl Αw hret hwf.2.2.1) hP hm hinner)
     case virtualMutLoanRight =>
-      intro _ Α Λ v v' v_inner v'_inner α τ_f τs hv hv'
-        hlive hsubInner hforget hbase hseq ih _ hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner v'_inner α τ_f τs hv hv'
+        hlive hsubInner hforget hbase hseq ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       exact .virtualMutLoanSkip rfl
         (lift hsubInner Αw hret hwf (ih rfl Αw hret hwf) hP hm hc.toVT)
     case fakeMutLoanRight =>
-      intro _ Α Λ v v' v_inner v'_inner α hv hv' hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v_inner v'_inner α hv hv' hsubInner ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       exact .fakeMutLoanSkip rfl
         (lift hsubInner Αw hret hwf (ih rfl Αw hret hwf) hP hm hc.toVT)
     case adt =>
-      intro _ Α Λ v v' T n cons cons' αs αs' τs τs' vs vs' ηs
+      intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs' ηs
         hv hv' hshape hshape' hlenτ hcompatτ hbcsub hlen hfieldsub hfieldTypes ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
@@ -1418,8 +1416,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
             (hlen.symm.trans hlenμ)
             (fun k hk => hfield k (by omega) (hfieldsv k (by omega)))
     case resLoan =>
-      intro _ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
-        hv hv' ha hb hp hi hpre hs hd hf ht hvis ih ihf hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+        hv hv' ha hb hp hi hpre hs hd hf ht hvis ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hretC := BC.LftSet.filterLe_ctxLe_kept_to (μ := some α₀) hΓwf hret
       have hcLift : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τ'' : BC.Value},
@@ -1439,7 +1437,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           exact .resLoanExists rfl hmρ ha₀ hb₀ (hpc.trans hp₀)
             (hcLift hP (hm.cross_isShared _ _) hcurrent) (hmem' hmem) hview
     case resBorrow =>
-      intro _ Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres
+      intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       have hmem' : ∀ {τ_view : BC.Value}, τ_view ∈ p :: ts → τ_view ∈ p :: ts' :=
@@ -1450,7 +1448,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | resBorrowExists hmρ ha₀ hb₀ hmem hc' hview =>
           exact .resBorrowExists rfl hmρ ha₀ hb₀ (hmem' hmem) hc' hview
     case cyclicResLoan =>
-      intro _ Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd
+      intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       have hmem' : ∀ {τ_view : BC.Value}, τ_view ∈ f :: ts → τ_view ∈ f :: ts' :=
@@ -1461,7 +1459,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | cyclicResLoanExists hmρ hb₀ hmem hview =>
           exact .cyclicResLoanExists rfl hmρ hb₀ (hmem' hmem) hview
     case cyclicResBorrow =>
-      intro _ Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs
+      intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       have hmem' : ∀ {τ_view : BC.Value}, τ_view ∈ p :: ts → τ_view ∈ p :: ts' :=
@@ -1473,66 +1471,42 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | cyclicResBorrowExists hτ hmρ hb₀ hmem hc' hview =>
           exact .cyclicResBorrowExists rfl hτ hmρ hb₀ (hmem' hmem) hc' hview
     case activatedResLoanRight =>
-      intro _ Α Λ v v' α β p c f ηs hv hd hpc hcf ht hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' α β p c f ηs hv hd hpc hcf ht hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v'
       exact .activatedResLoanSkip rfl hc.toVT
     case activatedResBorrowRight =>
-      intro _ Α Λ v v' α β p f hv ht hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' α β p f hv ht hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v'
       exact .activatedResBorrowSkip rfl hc.toVT
     case activatedResLoan =>
-      intro _ Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih
+      intro Α Λ v v' l l' α α' β β' p p' c c' f f' ηs hv hv' hs hd hi ht ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hpayload := hc.toVT.activatedLoan_payload_aux hD rfl hwf
       exact .activatedResLoanSkip rfl
         (lift hi Αw hret hwf.2.2.1 (ih rfl Αw hret hwf.2.2.1) hP hm hpayload)
     case activatedResBorrow =>
-      intro _ Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih
+      intro Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       have hpayload := hc.toVT.activatedBorrow_payload_aux hD rfl hwf
       exact .activatedResBorrowSkip rfl
         (lift hi Αw hret hwf.2.1 (ih rfl Αw hret hwf.2.1) hP hm hpayload)
     case activatedResLoanLeft =>
-      intro _ Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' l α β p c f ηs X v₀ hv hv' hX hf hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       exact .ghost rfl (lift hi Αw hret hwf.2.2.1 (ih rfl Αw hret hwf.2.2.1) hP hm
         (hc.toVT.activatedLoan_payload_aux hD rfl hwf))
     case activatedResBorrowLeft =>
-      intro _ Α Λ v v' b α β p f hv hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' b α β p f hv hd hi ht ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v
       exact lift hi Αw hret hwf.2.1 (ih rfl Αw hret hwf.2.1) hP hm
         (hc.toVT.activatedBorrow_payload_aux hD rfl hwf)
     case ghost =>
-      intro _ Α Λ v v' v₀ v'₀ ηs hv hv' hs ih hΓx Αw hret hwf Γ' m τ hP hm hc
+      intro Α Λ v v' v₀ v'₀ ηs hv hv' hs ih hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx; subst v; subst v'
       cases hc with
       | ghost h0 => exact .ghost rfl (lift hs Αw hret hwf (ih rfl Αw hret hwf) hP hm h0)
-    case ghost => intros; trivial
-    case resLoan => intros; trivial
-    case resBorrow => intros; trivial
-    case cyclicResLoan => intros; trivial
-    case cyclicResBorrow => intros; trivial
-    case activatedResLoan => intros; trivial
-    case activatedResBorrow => intros; trivial
-    case lit => intros; trivial
-    case var => intros; trivial
-    case tuple => intros; trivial
-    case mutBorrow => intros; trivial
-    case deadMutBorrow => intros; trivial
-    case mutLoan => intros; trivial
-    case cyclicMutLoan => intros; trivial
-    case cyclicMutBorrow => intros; trivial
-    case virtualMutLoan => intros; trivial
-    case fakeMutLoan => intros; trivial
-    case shrLoan => intros; trivial
-    case shrBorrow => intros; trivial
-    case deadShrBorrow => intros; trivial
-    case box => intros; trivial
-    case bot => intros; trivial
-    case adt => intros; trivial
-    case ifThenElse => intros; trivial
   exact lift hsub Αw hret hwf (key hsub rfl Αw hret hwf) ⟨hΓΓ', hWfΓ'⟩ hm hshared
 
 /-- Shared views are preserved by a subtyping step of a well-formed value. -/

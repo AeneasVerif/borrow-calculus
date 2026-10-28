@@ -56,10 +56,10 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside τ) :
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf inside v :=
-  transportForgettableBackward_budget hD hwf (fun _ => le_refl _) hdist hto hforget
+  transportForgettableBackward_budget hD hwf (le_refl _) hdist hto hforget
 
-/-- At `inside = true` the forgettability index is inert, so the value may be
-    well formed at any index `Α'`. -/
+/-- The value may be well formed at any index `Α'`
+    (`transportForgettableBackward_budget_w`). -/
 theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
@@ -68,9 +68,7 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α true τ) :
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf true v :=
-  (Forgettable.of_toBC hD hwf hdist hto
-    (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
-
+  transportForgettableBackward_budget_w hD hwf (le_refl _) hdist hto hforget
 
 end BorrowCheck.LLBCA
 

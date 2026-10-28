@@ -566,8 +566,9 @@ theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Value} (hle : Ct
   have hm : LftMorph (Option.map id) Γ Γ₀ := by
     rw [Option.map_id]; exact LftMorph.of_ctxLe hle
   obtain ⟨γ', δ', βs', σ₂, C₂, C₂', τs₂, τs₂', τ₂, τ₂', hγ', hw₀, hw₁, hfr', hcl₂', hδ', hm₂,
-    hlive₂, hclι, hsat₂, hlen₀, hlen₁, hτs', hτs, hτ', hτ⟩ :=
-    hm.fnPtr_inst_step hγ hv₀ hv₁ hfr hcl' hδ hlive hsat
+    hlive₂, hclι, hsat₂, hlen₀, hlen₁, hτs', hτs, hτ', hτ, -, -, -, -⟩ :=
+    hm.fnPtr_inst_step hγ hv₀ hv₁ hfr hcl' hδ hlive hsat (Z := ∅)
+      (Finset.notMem_empty _) (fun _ _ => Finset.notMem_empty _) (Finset.notMem_empty _) ∅
   simp only [Value.substLifetimes_id] at hγ' hw₀ hw₁ hfr' hδ'
   refine FnRel.of_at hR hγ' hw₀ hw₁ hfr' hδ' ⟨by omega, hcl₂', ιs.map σ₂, by simp [hιlen],
     hlive₂, hclι hcl, hsat₂, ?_, ?_⟩

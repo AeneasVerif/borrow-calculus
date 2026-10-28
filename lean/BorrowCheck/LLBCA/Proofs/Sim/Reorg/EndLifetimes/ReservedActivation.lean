@@ -305,7 +305,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain rfl := hm rfl
     exact hmk hold
   · intro μ Α' Y Y' inside _ hsh _ hforget
-    exact hforget.resBorrow_makeCyclic.mono_budget (hsh.mono (by
+    exact (hforget.resBorrow_makeCyclic (fun _ =>
+      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩)).mono_budget (hsh.mono (by
       simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
       exact Multiset.zero_le _))
 
@@ -527,7 +528,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : EnvRead Ω π old)
     (hn : new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true)
     (hto : new.toBC = old.toBC)
-    (hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool},
+    (hforget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside new)
@@ -639,18 +640,18 @@ theorem Value.resLoan_activation_hiddenGrows {res vis : Bool} {ℓ : LoanId} {α
     lifetime `β_l.getD β₀` of the loan its activation creates (`β₀ ≤ β_l` by well-formedness:
     `β_l = ∅` forces `β₀` dead). -/
 theorem Forgettable.resLoan_loanPremises {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res vis : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
     {current : Value} (hle : BC.LftLe Γ (some β₀) β_l)
     (hf : Forgettable D Δ (.ext Γ) μ Α Y inside
       (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)) :
-    BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside (.mutLoan β_l (latestFuture f_l ts_l)) ∧
-    BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside
+    chainForget D Δ (.ext Γ) μ Α Y inside (.mutLoan β_l (latestFuture f_l ts_l)) ∧
+    chainForget D Δ (.ext Γ) μ Α Y inside
       (.mutLoan (some (β_l.getD β₀)) (latestFuture f_l ts_l)) := by
-  have hext : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α inside
+  have hext : chainForget D Δ (.ext Γ) μ Α Y inside
       (.mutLoan β_l (latestFuture f_l ts_l)) := by
     cases hf with
-    | resLoan hv _ _ hbc =>
+    | resLoan hv _ _ _ _ hbc =>
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.resLoan.inj hv
         exact hbc
     | var hv | lit hv | mutLoan hv | deadMutBorrow hv | cyclicMutLoan hv | cyclicMutBorrow hv
@@ -659,26 +660,20 @@ theorem Forgettable.resLoan_loanPremises {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     | activatedResLoan hv | cyclicResLoan hv | box hv | bot hv | fnPtr hv | tuple hv
     | mutBorrow hv | adt hv | ifThenElse hv | ghost hv => cases hv
   refine ⟨hext, ?_⟩
-  cases hext with
-  | mutLoan htarget _ hinner hallow =>
-      injection htarget with hβ hτ
-      rw [BC.LftVar.monadLift_inj] at hβ
-      subst hβ
-      subst hτ
-      refine .mutLoan (β := some (β_l.getD β₀)) rfl (BC.ExtLftCtx.notForbidden_ext _ _) hinner ?_
-      rcases hallow with hin | hd
-      · exact .inl hin
-      · cases β_l with
-        | none => exact .inr (BC.LftDead.leDead .empty hle)
-        | some b => exact .inr hd
-  | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | shrLoan hv
-  | mutBorrow hv | resBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv
-  | symbolic hv | ifThenElse hv => cases hv
+  cases β_l with
+  | some b => exact hext
+  | none =>
+      -- prefix the chain by ExtSubtype-MutableLoan `mutLoan β₀ L ≤ mutLoan ∅ L` (`β₀ ≤ ∅`)
+      obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := hext
+      refine ⟨Y₁, X, τ', hY, hc, Chain.cons ?_ hch, hf⟩
+      exact .mutLoan rfl rfl hle
+        ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
+        (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext _)
 
 /-- Forgettability of the value written at the loan by ReorgEnd-ReservedBorrow-Activate, from
     that of the reserved loan. -/
 theorem Forgettable.resLoan_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res vis : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
     {current : Value} (hle : BC.LftLe Γ (some β₀) β_l)
     (hf : Forgettable D Δ (.ext Γ) μ Α Y inside
@@ -688,10 +683,9 @@ theorem Forgettable.resLoan_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
       else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) := by
   obtain ⟨hext, hbeta⟩ := Forgettable.resLoan_loanPremises hle hf
-  have hml : ∀ {Y' : LftMultiset},
-      Forgettable D Δ (.ext Γ) μ Α Y' inside (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
-    intro Y'
-    have hm : Forgettable D Δ (.ext Γ) μ Α Y' inside
+  have hml :
+      Forgettable D Δ (.ext Γ) μ Α Y inside (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) := by
+    have hm : Forgettable D Δ (.ext Γ) μ Α Y inside
         (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l) := .mutLoan rfl hbeta
     unfold Value.activationMutLoan Value.reservedFutureView
     split
@@ -704,7 +698,7 @@ theorem Forgettable.resLoan_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 /-- Forgettability of the value written at the loan by ReorgEnd-ReservedBorrow-Cyclic, from
     that of the reserved loan. -/
 theorem Forgettable.resLoan_cyclicActivation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside res vis : Bool} {ℓ : LoanId}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
     {Α_c : BC.LftSet} {current cut : Value} (hle : BC.LftLe Γ (some β₀) β_l)
     (hf : Forgettable D Δ (.ext Γ) μ Α Y inside
@@ -714,10 +708,9 @@ theorem Forgettable.resLoan_cyclicActivation {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
   obtain ⟨hext, hbeta⟩ := Forgettable.resLoan_loanPremises hle hf
-  have hcl : ∀ {Y' : LftMultiset}, Forgettable D Δ (.ext Γ) μ Α Y' inside
+  have hcl : Forgettable D Δ (.ext Γ) μ Α Y inside
       (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
-    intro Y'
-    have hc : Forgettable D Δ (.ext Γ) μ Α Y' inside
+    have hc : Forgettable D Δ (.ext Γ) μ Α Y inside
         (.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut) :=
       .cyclicResLoan rfl hbeta
     unfold Value.activationCyclicResLoan Value.reservedFutureView
@@ -829,14 +822,13 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
         | true => simp only [↓reduceIte, Value.toBC]; rfl)
     (fun {_ _ Y Y' _} hsh hf => by
-      have hY : Y ⊆ Y' := hsh.mono (by
+      have hY : Y ≤ Y' := hsh.mono (by
         simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
         exact Multiset.zero_le _)
-      have hcov := hsh.cover (fun γ => by
-        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, LftMultiset.ofMultiset,
-          Finset.empty_val, add_zero, Multiset.count_zero]
-        exact Nat.zero_le _)
-      have hret : (returned.hiddenOf : LftMultiset) ⊆ Y' := by
+      have hcov := hsh.cover (by
+        simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero]
+        exact Multiset.zero_le _)
+      have hret : returned.hiddenOf ≤ Y' := by
         cases res_b with
         | false =>
             simpa only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
@@ -899,7 +891,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
         (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) Ω')
     (hhidCut : Value.HiddenGrows current cut)
-    (hforgetNew : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool},
+    (hforgetNew : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside
         (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l) →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside

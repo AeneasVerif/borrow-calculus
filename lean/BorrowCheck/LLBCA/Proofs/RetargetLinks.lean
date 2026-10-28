@@ -274,22 +274,22 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v.MutLoanTargets D Δ Γ v' := by
   have hwf : v.WellFormed D Δ Γ Α true := hwf.to_allowDead
-  suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = .ext Γ → ∀ Αw : BC.LftSet,
+  generalize hΓgen : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = Γx at hsub
+  suffices H : Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γ Αw true → v.MutLoanTargets D Δ Γ v' from
-    H rfl Α (fun _ hβ => Or.inr hβ) hwf
+    H hΓgen.symm Α (fun _ hβ => Or.inr hβ) hwf
+  clear hΓgen
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γx Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
+    (motive := fun Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       source.WellFormed D Δ Γ Αw true → source.MutLoanTargets D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α₀ α f ts hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -299,7 +299,6 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih rfl _ (by assumption) hw.1).read hi
     exact ⟨.ifThenElse :: Q', vis', β, ts', .ifThenElse rfl rfl hr', hb, ha, ht⟩
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -346,15 +345,18 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intros
-    subst_vars
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+      hret hw
+    subst hΓx; subst v; subst v'
     apply Value.MutLoanTargets.loanWrap
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact .refl
+    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -393,22 +395,19 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanRight
     · rfl
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq hΓx Αw hret hwfS
+    intro Α Λ source target heq hΓx Αw hret hwfS
     subst hΓx
     subst target
     exact Value.MutLoanTargets.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
         (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -439,7 +438,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -462,7 +461,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -484,7 +483,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -507,7 +506,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -532,9 +531,9 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _ hΓx Αw hret hwfS
+      hseq hbase hforget ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS.1
@@ -565,7 +564,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -597,7 +596,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -641,7 +640,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
+    intro Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS
@@ -670,7 +669,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' ℓ α β
+    intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget _ _ _ hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -702,7 +701,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis ℓ α
+    intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -732,7 +731,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case box =>
-    intro _ Α Λ source target inner inner'
+    intro Α Λ source target inner inner'
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -764,7 +763,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen
+    intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -799,7 +798,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -835,8 +834,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS
@@ -848,7 +847,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     exact ⟨.bot :: Q', vis', β, τs',
       Read.bot rfl rfl hread', hbranches, hαβ, hsub'⟩
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ'
+    intro Α Λ source target τ τ'
       hsource htarget hcompat hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -870,8 +869,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS.2.2.1
@@ -902,8 +901,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS
@@ -917,7 +916,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
       Read.virtualMutLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -932,7 +931,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
       Read.fakeMutLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis ℓ α
+    intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -949,14 +948,17 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutLoanTargets D Δ Γ v_c v_c := Value.MutLoanTargets.refl
+    /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
+       well-formedness index `Α_c` is enlarged to cover the step's index. -/
+    have ih : Value.MutLoanTargets D Δ Γ v_c v'_c :=
+      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -984,7 +986,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     /- A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan,
        and it is not a mutable loan/borrow/shared loan, so every read is
        refuted. -/
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -999,22 +1001,6 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         simp [Value.childAt] at hchild
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.mutLoanTarget {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
@@ -1145,22 +1131,22 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v.MutLoanOrigins D Δ Γ v' := by
   have hwf : v.WellFormed D Δ Γ Α true := hwf.to_allowDead
-  suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = .ext Γ → ∀ Αw : BC.LftSet,
+  generalize hΓgen : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = Γx at hsub
+  suffices H : Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γ Αw true → v.MutLoanOrigins D Δ Γ v' from
-    H rfl Α (fun _ hβ => Or.inr hβ) hwf
+    H hΓgen.symm Α (fun _ hβ => Or.inr hβ) hwf
+  clear hΓgen
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γx Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
+    (motive := fun Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       source.WellFormed D Δ Γ Αw true → source.MutLoanOrigins D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α₀ β f ts hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -1170,7 +1156,6 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih rfl _ (by assumption) hw.1).read hi
     exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -1217,15 +1202,18 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intros
-    subst_vars
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+      hret hw
+    subst hΓx; subst v; subst v'
     apply Value.MutLoanOrigins.loanWrap
     · rfl
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact .refl
+    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -1264,22 +1252,19 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq hΓx Αw hret hwfS
+    intro Α Λ source target heq hΓx Αw hret hwfS
     subst hΓx
     subst target
     exact Value.MutLoanOrigins.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
         (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1309,7 +1294,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1332,7 +1317,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1354,7 +1339,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1377,7 +1362,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1402,9 +1387,9 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _ hΓx Αw hret hwfS
+      hseq hbase hforget ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -1434,7 +1419,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1465,7 +1450,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1492,7 +1477,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.virtualMutLoan rfl rfl hread₀,
       hbranches, hδγ, hsub₀⟩
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
+    intro Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS
@@ -1504,7 +1489,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.fakeMutLoan rfl rfl hread₀,
       hbranches, hδγ, hsub₀⟩
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' ℓ α β
+    intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget _ _ _ hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1535,7 +1520,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis ℓ α
+    intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1548,7 +1533,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.shrLoan rfl rfl hread₀,
       hbranches, hδγ, hsub₀⟩
   case box =>
-    intro _ Α Λ source target inner inner'
+    intro Α Λ source target inner inner'
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1579,7 +1564,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen
+    intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1613,7 +1598,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1647,8 +1632,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -1677,7 +1662,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ'
+    intro Α Λ source target τ τ'
       hsource htarget hcompat hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1699,8 +1684,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -1729,8 +1714,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -1759,7 +1744,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1789,7 +1774,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis ℓ α
+    intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1821,14 +1806,17 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutLoanOrigins D Δ Γ v_c v_c := Value.MutLoanOrigins.refl
+    /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
+       well-formedness index `Α_c` is enlarged to cover the step's index. -/
+    have ih : Value.MutLoanOrigins D Δ Γ v_c v'_c :=
+      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -1856,7 +1844,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     /- A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan,
        and it is not a mutable loan/borrow/shared loan, so every read is
        refuted. -/
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -1871,22 +1859,6 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         simp [Value.childAt] at hchild
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
@@ -2015,22 +1987,22 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v.MutBorrowTargets D Δ Γ v' := by
   have hwf : v.WellFormed D Δ Γ Α true := hwf.to_allowDead
-  suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = .ext Γ → ∀ Αw : BC.LftSet,
+  generalize hΓgen : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = Γx at hsub
+  suffices H : Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       v.WellFormed D Δ Γ Αw true → v.MutBorrowTargets D Δ Γ v' from
-    H rfl Α (fun _ hβ => Or.inr hβ) hwf
+    H hΓgen.symm Α (fun _ hβ => Or.inr hβ) hwf
+  clear hΓgen
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γx Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
+    (motive := fun Α _ source target _ => Γx = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Αw) →
       source.WellFormed D Δ Γ Αw true → source.MutBorrowTargets D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q ℓ α₀ α p₀ p c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -2040,7 +2012,6 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih rfl _ (by assumption) hw.1).read hi
     exact ⟨.ifThenElse :: Q', β, p', c', .ifThenElse rfl rfl hr', hb, ha, hp, hc⟩
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -2087,15 +2058,18 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intros
-    subst_vars
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+      hret hw
+    subst hΓx; subst v; subst v'
     apply Value.MutBorrowTargets.loanWrap
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact .refl
+    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -2134,22 +2108,19 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanRight
     · rfl
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq hΓx Αw hret hwfS
+    intro Α Λ source target heq hΓx Αw hret hwfS
     subst hΓx
     subst target
     exact Value.MutBorrowTargets.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwfS
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
         (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2182,7 +2153,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2205,7 +2176,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2227,7 +2198,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ'
       hsource htarget hle hshared hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2250,7 +2221,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2272,9 +2243,9 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _ hΓx Αw hret hwfS
+      hseq hbase hforget ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2303,7 +2274,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2333,7 +2304,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2376,7 +2347,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
+    intro Α Λ source target inner α hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     have ih := ih rfl Αw hret hwfS
@@ -2404,7 +2375,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' ℓ α β
+    intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget _ _ _ hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2434,7 +2405,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis ℓ α
+    intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2463,7 +2434,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case box =>
-    intro _ Α Λ source target inner inner'
+    intro Α Λ source target inner inner'
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2493,7 +2464,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen
+    intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2527,7 +2498,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2561,8 +2532,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2574,7 +2545,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     exact ⟨.bot :: Q', β, τ', w',
       Read.bot rfl rfl hread', hbranches, hαβ, hsub'⟩
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ'
+    intro Α Λ source target τ τ'
       hsource htarget hcompat hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2596,8 +2567,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2626,8 +2597,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _ hΓx Αw hret hwfS
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
@@ -2640,7 +2611,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.virtualMutLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2654,7 +2625,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.fakeMutLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis ℓ α
+    intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2670,14 +2641,17 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hΓx Αw hret hwfS
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ihc hΓx Αw hret hwfS
     subst hΓx
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutBorrowTargets D Δ Γ v_c v_c := Value.MutBorrowTargets.refl
+    /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
+       well-formedness index `Α_c` is enlarged to cover the step's index. -/
+    have ih : Value.MutBorrowTargets D Δ Γ v_c v'_c :=
+      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
+        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
+        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
     constructor
     intro Q k γ₀ γ pin σ_p w hread
     cases Q with
@@ -2705,7 +2679,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     /- A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan,
        and it is not a mutable loan/borrow/shared loan, so every read is
        refuted. -/
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hΓx Αw hret hwfS
     subst hΓx
     subst source
@@ -2720,22 +2694,6 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         simp [Value.childAt] at hchild
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.mutBorrowTarget (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
@@ -2849,16 +2807,14 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.MutBorrowOrigins v' := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ _ source target _ =>
+    (motive := fun _ _ source target _ =>
       source.MutBorrowOrigins target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q ℓ α₀ α p₀ p c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -2868,11 +2824,10 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hi
     exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih 
     apply Value.MutBorrowOrigins.loanWrap
     · rfl
     · intro e
@@ -2905,13 +2860,14 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case cyclicResLoan =>
     intros
     subst_vars
+    rename_i ih
     apply Value.MutBorrowOrigins.loanWrap
     · rfl
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact .refl
+    · exact ih
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -2950,18 +2906,15 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq
+    intro Α Λ source target heq
     subst target
     exact Value.MutBorrowOrigins.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
     exact ih₀₁.trans ih₁₂
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih
     subst source
     subst target
@@ -2992,7 +2945,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc
     subst source
     subst target
@@ -3014,7 +2967,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -3035,7 +2988,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -3057,7 +3010,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
@@ -3078,9 +3031,9 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _
+      hseq hbase hforget ih
     subst source
     subst target
     constructor
@@ -3106,7 +3059,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih
     subst source
     subst target
@@ -3133,7 +3086,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
@@ -3147,7 +3100,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
       Read.virtualMutLoan rfl rfl hread₀, hbranches⟩
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih
+    intro Α Λ source target inner α hsource hdead hinner ih
     subst source
     constructor
     intro Q ℓ γ₀ γ pin σ_p w hread
@@ -3156,7 +3109,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
       Read.fakeMutLoan rfl rfl hread₀, hbranches⟩
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' ℓ α β
+    intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget hle _ hguard hinner ih
     subst source
     subst target
@@ -3183,7 +3136,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis ℓ α
+    intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih
     subst source
     constructor
@@ -3193,7 +3146,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
       Read.shrLoan rfl rfl hread₀, hbranches⟩
   case box =>
-    intro _ Α Λ source target inner inner'
+    intro Α Λ source target inner inner'
       hsource htarget hinner ih
     subst source
     subst target
@@ -3221,7 +3174,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen
+    intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih
     subst source
     subst target
@@ -3253,7 +3206,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     subst source
     subst target
@@ -3285,8 +3238,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih
     subst source
     subst target
     constructor
@@ -3311,7 +3264,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ'
+    intro Α Λ source target τ τ'
       hsource htarget hcompat
     subst source
     subst target
@@ -3332,8 +3285,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih
     subst source
     subst target
     constructor
@@ -3359,8 +3312,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih
     subst source
     subst target
     constructor
@@ -3386,7 +3339,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih
     subst source
     subst target
@@ -3413,7 +3366,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis ℓ α
+    intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih
     subst source
     subst target
@@ -3442,13 +3395,10 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ih
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutBorrowOrigins v_c v_c := Value.MutBorrowOrigins.refl
     constructor
     intro Q k γ₀ γ pin σ_p w hread
     cases Q with
@@ -3476,7 +3426,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     /- A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan,
        and it is not a mutable loan/borrow/shared loan, so every read is
        refuted. -/
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
@@ -3490,22 +3440,6 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         simp [Value.childAt] at hchild
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -3644,16 +3578,14 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.SharedLoanOriginsOrFresh Λ v' := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ Λ source target _ =>
+    (motive := fun _ Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -3664,11 +3596,10 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     rcases ih.read hi with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
     · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
     · exact Or.inr hf
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih 
     apply Value.SharedLoanOriginsOrFresh.loanWrap (Finset.subset_insert _ _)
     · rfl
     · intro e
@@ -3701,13 +3632,14 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case cyclicResLoan =>
     intros
     subst_vars
-    apply Value.SharedLoanOriginsOrFresh.loanWrap (Finset.Subset.refl _)
+    rename_i ih
+    apply Value.SharedLoanOriginsOrFresh.loanWrap (Finset.subset_insert _ _)
     · rfl
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact .refl
+    · exact ih
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -3746,18 +3678,15 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq
+    intro Α Λ source target heq
     subst target
     exact Value.SharedLoanOriginsOrFresh.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
     exact ih₀₁.trans ih₁₂ Finset.subset_union_left
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih
     subst source
     subst target
@@ -3787,7 +3716,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc
     subst source
     subst target
@@ -3809,7 +3738,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -3830,7 +3759,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -3852,7 +3781,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
@@ -3873,9 +3802,9 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _
+      hseq hbase hforget ih
     subst source
     subst target
     constructor
@@ -3903,7 +3832,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih
     subst source
     subst target
@@ -3932,7 +3861,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
@@ -3948,7 +3877,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         Read.virtualMutLoan rfl rfl hread₀, hbranches⟩
     · exact Or.inr hfresh
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih
+    intro Α Λ source target inner α hsource hdead hinner ih
     subst source
     constructor
     intro Q visT ℓ γ w hread
@@ -3958,7 +3887,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         Read.fakeMutLoan rfl rfl hread₀, hbranches⟩
     · exact Or.inr hfresh
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' k α β
+    intro Α Λ source target inner inner' vis vis' k α β
       hsource htarget hle _ hguard hinner ih
     subst source
     subst target
@@ -3990,7 +3919,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis k α
+    intro Α Λ source target inner vis k α
       hsource hdead hinner ih
     subst source
     constructor
@@ -4002,7 +3931,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     · exact Or.inr (fun hmem =>
         hfresh (Finset.mem_insert_of_mem hmem))
   case box =>
-    intro _ Α Λ source target inner inner'
+    intro Α Λ source target inner inner'
       hsource htarget hinner ih
     subst source
     subst target
@@ -4030,7 +3959,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen
+    intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih
     subst source
     subst target
@@ -4065,7 +3994,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
                 hfresh (Finset.mem_union_left _
                   (Finset.mem_union_left _ hmem)))
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     subst source
     subst target
@@ -4100,8 +4029,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
                 hfresh (Finset.mem_union_left _
                   (Finset.mem_union_left _ hmem)))
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih
     subst source
     subst target
     constructor
@@ -4127,7 +4056,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ'
+    intro Α Λ source target τ τ'
       hsource htarget hcompat
     subst source
     subst target
@@ -4148,8 +4077,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih
     subst source
     subst target
     constructor
@@ -4176,8 +4105,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih
     subst source
     subst target
     constructor
@@ -4203,7 +4132,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih
     subst source
     subst target
@@ -4230,7 +4159,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis k α
+    intro Α Λ source target inner inner' vis k α
       hsource htarget hfreshRoot hfreshSource hguard hinner ih
     subst source
     subst target
@@ -4262,14 +4191,10 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ih
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.SharedLoanOriginsOrFresh (insert ℓ Λ) v_c v_c :=
-      Value.SharedLoanOriginsOrFresh.refl
     constructor
     intro Q visT ℓ γ w hread
     cases Q with
@@ -4299,7 +4224,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     /- A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan,
        and it is not a mutable loan/borrow/shared loan, so every read is
        refuted. -/
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
@@ -4313,22 +4238,6 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         simp [Value.childAt] at hchild
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.sharedLoanOriginOrFresh {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -4404,10 +4313,17 @@ structure Value.CyclicLinksR (R : Value → Value → Prop)
       Read source Q₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧ R v₀_c v_c ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
 
+/-- Lean-only: retained values related by LLBCα subtyping steps (in any context).
+    `Subtype-CyclicMutableBorrow` subtypes the retained value (Re-review 10). -/
+def Value.ContentRel (D : BC.DeclCtx) (Δ : TyVarCtx) (a b : Value) : Prop :=
+  Relation.ReflTransGen
+    (fun a b => ∃ (Γ : BC.ExtLftCtx) (Α : BC.LftSet) (Λ : Finset LoanId),
+      Subtype D Δ Γ Α Λ a b) a b
+
 /-- The instantiation used across a `Subtype` step, where
-    `Subtype-CyclicMutableBorrow` keeps the retained value fixed. -/
-abbrev Value.CyclicLinks (source target : Value) : Prop :=
-  Value.CyclicLinksR Eq source target
+    `Subtype-CyclicMutableBorrow` subtypes the retained value. -/
+abbrev Value.CyclicLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (source target : Value) : Prop :=
+  Value.CyclicLinksR (Value.ContentRel D Δ) source target
 
 private theorem Value.CyclicLinksR.mono {R R' : Value → Value → Prop}
     (hRR' : ∀ {a b : Value}, R a b → R' a b) {v w : Value}
@@ -4420,38 +4336,35 @@ private theorem Value.CyclicLinksR.mono {R R' : Value → Value → Prop}
     obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread₀, hrel, hb⟩ := h.borrowOrigin hread
     exact ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread₀, hRR' hrel, hb⟩
 
-/-- A `Subtype`-flavoured cyclic link is a link for any reflexive relation. -/
+/-- A `Subtype`-flavoured cyclic link is a link for any relation containing the subtyping
+    steps of retained values. -/
 theorem Value.CyclicLinks.toR {R : Value → Value → Prop}
-    (hR : ∀ x : Value, R x x) {v w : Value}
-    (h : v.CyclicLinks w) : Value.CyclicLinksR R v w :=
-  h.mono (fun heq => heq ▸ hR _)
+    (hR : ∀ {a b : Value}, Value.ContentRel D Δ a b → R a b) {v w : Value}
+    (h : v.CyclicLinks D Δ w) : Value.CyclicLinksR R v w :=
+  h.mono hR
 
-/-- The `Eq`-flavoured reading of `Value.CyclicLinksR.borrowTarget`: the
-    retained value is literally preserved. -/
-theorem Value.CyclicLinks.borrowTarget {v w : Value} (h : v.CyclicLinks w)
+/-- `Value.CyclicLinksR.borrowTarget` for a `Subtype`-flavoured link: the retained value is
+    related by subtyping steps. -/
+theorem Value.CyclicLinks.borrowTarget {v w : Value} (h : v.CyclicLinks D Δ w)
     {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hread : Read v Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value),
-      Read w Q' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) ∧
-      PathElems.borrowTrace Q' = PathElems.borrowTrace Q := by
-  obtain ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, v'_c, hread', hrel, hb⟩ :=
-    Value.CyclicLinksR.borrowTarget h hread
-  subst hrel
-  exact ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, hread', hb⟩
+    ∃ (Q' : PathElems) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value)
+      (v'_c : Value),
+      Read w Q' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+      Value.ContentRel D Δ v_c v'_c ∧ PathElems.borrowTrace Q' = PathElems.borrowTrace Q :=
+  Value.CyclicLinksR.borrowTarget h hread
 
-/-- The `Eq`-flavoured reading of `Value.CyclicLinksR.borrowOrigin`. -/
-theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks w)
+/-- `Value.CyclicLinksR.borrowOrigin` for a `Subtype`-flavoured link. -/
+theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks D Δ w)
     {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hread : Read w Q (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
-    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value),
-      Read v Q₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v_c) ∧
-      PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q := by
-  obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread₀, hrel, hb⟩ :=
-    Value.CyclicLinksR.borrowOrigin h hread
-  subst hrel
-  exact ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, hb⟩
+    ∃ (Q₀ : PathElems) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value)
+      (v₀_c : Value),
+      Read v Q₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧
+      Value.ContentRel D Δ v₀_c v_c ∧ PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q :=
+  Value.CyclicLinksR.borrowOrigin h hread
 
 private theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
     (h : Value.CyclicLinksR R v w) :
@@ -4470,8 +4383,8 @@ theorem Value.CyclicLinksR.refl {R : Value → Value → Prop}
   · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread, hR _, rfl⟩
 
-private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks v :=
-  Value.CyclicLinksR.refl (fun _ => rfl)
+private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks D Δ v :=
+  Value.CyclicLinksR.refl (fun _ => .refl)
 
 private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
@@ -4496,8 +4409,8 @@ private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     exact ⟨Q₂, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, v₂_c, hread₂, hR _ _ _ hrel₂ hrel₁, hb₂.trans hb₁⟩
 
 private theorem Value.CyclicLinks.trans {u v w : Value}
-    (h₀ : u.CyclicLinks v) (h₁ : v.CyclicLinks w) :
-    u.CyclicLinks w :=
+    (h₀ : u.CyclicLinks D Δ v) (h₁ : v.CyclicLinks D Δ w) :
+    u.CyclicLinks D Δ w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
 
 private theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
@@ -4531,9 +4444,9 @@ theorem Value.CyclicLinks.chain {vl : List Value} {n : Nat}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.CyclicLinks (vl[i]?.getD default) (vl[i + 1]?.getD default)) :
-    source.CyclicLinks target :=
-  Value.CyclicLinksR.chain (fun _ => rfl) (fun _ _ _ h h' => h.trans h')
+      Value.CyclicLinks D Δ (vl[i]?.getD default) (vl[i + 1]?.getD default)) :
+    source.CyclicLinks D Δ target :=
+  Value.CyclicLinksR.chain (fun _ => .refl) (fun _ _ _ h h' => h.trans h')
     hfirst hlast hsteps
 
 private theorem read_of_single_child {S inner : Value} {e : PathElem}
@@ -4638,7 +4551,7 @@ theorem Value.CyclicLinks.wrap {S T inner inner' : Value} {e : PathElem}
     (hSchild : S.childAt e = some inner)
     (hTchild : T.childAt e = some inner')
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot)
-    (h : inner.CyclicLinks inner') : S.CyclicLinks T :=
+    (h : inner.CyclicLinks D Δ inner') : S.CyclicLinks D Δ T :=
   Value.CyclicLinksR.wrap hSinv hTinv hSchild hTchild hSroot hTroot h
 
 /-- Transport through a wrapper added on the *target* side only. The path
@@ -4690,7 +4603,7 @@ private theorem Value.CyclicLinks.wrapRight {S T inner' : Value} {e : PathElem}
       PathElems.branches (e :: Q) = PathElems.branches Q)
     (htrace : ∀ Q : PathElems,
       PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q)
-    (h : S.CyclicLinks inner') : S.CyclicLinks T :=
+    (h : S.CyclicLinks D Δ inner') : S.CyclicLinks D Δ T :=
   Value.CyclicLinksR.wrapRight hTinv hTchild hTroot hbranch htrace h
 
 /-- Transport through a wrapper present on the *source* side only. -/
@@ -4717,7 +4630,7 @@ private theorem Value.CyclicLinks.wrapLeft {S T inner : Value} {e : PathElem}
       PathElems.branches (e :: Q) = PathElems.branches Q)
     (htrace : ∀ Q : PathElems,
       PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q)
-    (h : inner.CyclicLinks T) : S.CyclicLinks T :=
+    (h : inner.CyclicLinks D Δ T) : S.CyclicLinks D Δ T :=
   Value.CyclicLinksR.wrapLeft hSinv hSchild hSroot hbranch htrace h
 
 private theorem read_of_leaf {S : Value}
@@ -4755,7 +4668,7 @@ private theorem Value.CyclicLinks.leaf {S T : Value}
     (hS : ∀ {e : PathElem} {u : Value}, S.childAt e ≠ some u)
     (hT : ∀ {e : PathElem} {u : Value}, T.childAt e ≠ some u)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot) :
-    S.CyclicLinks T :=
+    S.CyclicLinks D Δ T :=
   Value.CyclicLinksR.leaf hS hT hSroot hTroot
 
 
@@ -4855,8 +4768,8 @@ private theorem cyclicLinks_fields {S T : Value} {vs vs' : List Value}
     (hTfield : ∀ i, i < vs'.length → T.childAt (.field i) = vs'[i]?)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot)
     (hlen : vs.length = vs'.length)
-    (h : ∀ i (hi : i < vs.length), (vs[i]).CyclicLinks (vs'[i])) :
-    S.CyclicLinks T :=
+    (h : ∀ i (hi : i < vs.length), (vs[i]).CyclicLinks D Δ (vs'[i])) :
+    S.CyclicLinks D Δ T :=
   cyclicLinksR_fields hS hT hSfield hTfield hSroot hTroot hlen h
 
 /-- `Subtype-CyclicMutableLoan` keeps the loan identifier and the base future
@@ -4894,7 +4807,7 @@ private theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
 
 private theorem Value.CyclicLinks.cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
-    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).CyclicLinks
+    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).CyclicLinks D Δ
       (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') :=
   Value.CyclicLinksR.cyclicMutLoan
 
@@ -4968,23 +4881,21 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
 private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet}
     {α β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c : Value} :
-    (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).CyclicLinks
+    (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).CyclicLinks D Δ
       (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) :=
-  Value.CyclicLinksR.cyclicMutBorrow rfl Value.CyclicLinks.refl
+  Value.CyclicLinksR.cyclicMutBorrow .refl Value.CyclicLinks.refl
 
 
 /-- Cyclic mutable loans and cyclic mutable borrows correspond, in both
-    directions, across a single `Subtype` step. Neither of the two rules that
-    relate them touches the payload of `Env.WellFormed.{cmlToCmb,cmbToCml}`:
-    `Subtype-CyclicMutableLoan` fixes the base future type `τ_f` and
-    `Subtype-CyclicMutableBorrow` fixes the retained value `v_c`. -/
+    directions, across a single `Subtype` step: `Subtype-CyclicMutableLoan` fixes the base
+    future type `τ_f`, and `Subtype-CyclicMutableBorrow` subtypes the retained value
+    (`Value.ContentRel`). -/
 theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
-    v.CyclicLinks v' := by
+    v.CyclicLinks D Δ v' := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ _ source target _ => source.CyclicLinks target)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ source target _ => source.CyclicLinks D Δ target)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -4997,7 +4908,6 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
     · trivial
     · trivial
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -5016,11 +4926,10 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · trivial
     · trivial
     · exact ih
-  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih 
     apply Value.CyclicLinks.wrap (e := .loan)
     · apply Value.single_child_of_equations
       intro e
@@ -5087,7 +4996,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · rfl
     · trivial
     · trivial
-    · exact .refl
+    · assumption
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -5145,18 +5054,15 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · intro Q; rfl
     · intro Q; rfl
     · exact .refl
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-    | ghost =>
-    intros; trivial
   case refl =>
-    intro _ Α Λ source target heq
+    intro Α Λ source target heq
     subst target
     exact Value.CyclicLinks.refl
   case transRule =>
-    intro _ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
     exact ih₀₁.trans ih₁₂
   case mutBorrow =>
-    intro _ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hsource htarget hle hp hcur ih
     subst source
     subst target
@@ -5181,7 +5087,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case deadMutBorrow =>
-    intro _ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs
       hsource htarget hle hp hc
     subst source
     subst target
@@ -5190,7 +5096,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
   case shrBorrow =>
-    intro _ Α Λ source target ℓ α₀ τ₀ α β τ τ' hsource htarget hle hshared
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ' hsource htarget hle hshared
     subst source
     subst target
     exact Value.CyclicLinks.leaf
@@ -5198,7 +5104,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
   case deadShrBorrow =>
-    intro _ Α Λ source target α β τ₀ τ τ' hsource htarget hle hshared
+    intro Α Λ source target α β τ₀ τ τ' hsource htarget hle hshared
     subst source
     subst target
     exact Value.CyclicLinks.leaf
@@ -5206,7 +5112,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
   case mutLoan =>
-    intro _ Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
@@ -5215,9 +5121,9 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
   case virtualMutLoan =>
-    intro _ Α Λ source target inner inner' α₀ α β τ_f
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hbase hforget ih _
+      hseq hbase hforget ih
     subst source
     subst target
     exact ih.wrap (e := .loan)
@@ -5241,7 +5147,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case fakeMutLoan =>
-    intro _ Α Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih
     subst source
     subst target
@@ -5266,11 +5172,11 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case virtualMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     obtain ⟨hfirst', hlast', ih'⟩ := listChain_getD hlen hfirst hlast ih
-    have hchain : inner.CyclicLinks target :=
+    have hchain : inner.CyclicLinks D Δ target :=
       Value.CyclicLinks.chain hfirst' hlast' ih'
     exact hchain.wrapLeft (e := .loan)
       (by
@@ -5284,7 +5190,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case fakeMutLoanDeadLeft =>
-    intro _ Α Λ source target inner α hsource hdead hinner ih
+    intro Α Λ source target inner α hsource hdead hinner ih
     subst source
     exact ih.wrapLeft (e := .loan)
       (by
@@ -5298,7 +5204,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case shrLoan =>
-    intro _ Α Λ source target inner inner' vis vis' ℓ α β
+    intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget hle _ hguard hinner ih
     subst source
     subst target
@@ -5323,7 +5229,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case shrLoanDeadLeft =>
-    intro _ Α Λ source target inner vis ℓ α hsource hdead hinner ih
+    intro Α Λ source target inner vis ℓ α hsource hdead hinner ih
     subst source
     exact ih.wrapLeft (e := .loan)
       (by
@@ -5337,7 +5243,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case box =>
-    intro _ Α Λ source target inner inner' hsource htarget hinner ih
+    intro Α Λ source target inner inner' hsource htarget hinner ih
     subst source
     subst target
     exact ih.wrap (e := .deref)
@@ -5361,7 +5267,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case tuple =>
-    intro _ Α Λ source target vs vs' hsource htarget hlen hcomponents ih
+    intro Α Λ source target vs vs' hsource htarget hlen hcomponents ih
     subst source
     subst target
     exact cyclicLinks_fields
@@ -5385,7 +5291,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hc)
       (fun i _ => rfl) (fun i _ => rfl) trivial trivial hlen ih
   case adt =>
-    intro _ Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     subst source
     subst target
@@ -5410,8 +5316,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hc)
       (fun i _ => rfl) (fun i _ => rfl) trivial trivial hlen ih
   case bot =>
-    intro _ Α Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _
+    intro Α Λ source target inner inner' τ
+      hsource htarget hinner hforget hcompat ih
     subst source
     subst target
     exact ih.wrapRight (e := .bot)
@@ -5426,7 +5332,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case botBotEmpty =>
-    intro _ Α Λ source target τ τ' hsource htarget hcompat
+    intro Α Λ source target τ τ' hsource htarget hcompat
     subst source
     subst target
     exact Value.CyclicLinks.leaf
@@ -5434,8 +5340,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by intro e u hc; simp [Value.childAt] at hc)
       trivial trivial
   case botBotValue =>
-    intro _ Α Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _
+    intro Α Λ source target inner inner' τ τ'
+      hsource htarget hcompat hinner hforget htype ih
     subst source
     subst target
     exact ih.wrap (e := .bot)
@@ -5459,8 +5365,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl rfl trivial trivial
   case virtualMutLoanRight =>
-    intro _ Α Λ source target inner inner' α τ_f τs
-      hsource htarget hlive hinner hforget hbase hseq ih _
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih
     subst source
     subst target
     exact ih.wrapRight (e := .loan)
@@ -5475,7 +5381,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case fakeMutLoanRight =>
-    intro _ Α Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih
     subst source
     subst target
@@ -5491,7 +5397,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case shrLoanRight =>
-    intro _ Α Λ source target inner inner' vis ℓ α
+    intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih
     subst source
     subst target
@@ -5507,38 +5413,22 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case cyclicMutBorrow =>
-    intro _ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hcontent htype ih
     subst source
     subst target
-    exact Value.CyclicLinks.cyclicMutBorrow
+    exact Value.CyclicLinksR.cyclicMutBorrow (.single ⟨_, _, _, hcontent⟩) ih
   case cyclicMutLoan =>
-    intro _ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
     subst source
     subst target
     exact Value.CyclicLinks.cyclicMutLoan
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case adt => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
 
 theorem SubtypeSteps.cyclicLinks {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v') :
-    v.CyclicLinks v' := by
+    v.CyclicLinks D Δ v' := by
   induction hsteps with
   | refl => exact Value.CyclicLinks.refl
   | step hsub => exact hsub.cyclicLinks

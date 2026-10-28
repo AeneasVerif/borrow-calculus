@@ -487,6 +487,42 @@ def Value.retained : Value → Multiset Lifetime
 def Value.hiddenOf (v : Value) : Multiset Lifetime :=
   v.hiddenAdt.val + v.retained
 
+/-- `strip_retained(v, X)`: `v` with the lifetimes of `X` removed from every retained list (of
+    the DMB, ARL and GH values occurring in `v`, including inside retained values). -/
+def Value.stripRetained (X : Finset Lifetime) : Value → Value
+  | .lit q l => .lit q l
+  | .var name v => .var name (v.stripRetained X)
+  | .tuple vs => .tuple (vs.map (Value.stripRetained X))
+  | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p (v.stripRetained X)
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ηs =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (ηs.filter (· ∉ X))
+  | .cyclicMutLoan vis ℓ Α_c α τ_f τs => .cyclicMutLoan vis ℓ Α_c α τ_f τs
+  | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (v.stripRetained X)
+  | .virtualMutLoan α₀ α v τ_f τs => .virtualMutLoan α₀ α (v.stripRetained X) τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α (v.stripRetained X)
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.stripRetained X)
+  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α τ
+  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f => .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow α τ_p β τ_f (v_b.stripRetained X)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α τ_p (v_c.stripRetained X) vis β₀ β τ_f τs
+  | .activatedResLoan α τ_p τ_c β τ_f v_l ηs =>
+      .activatedResLoan α τ_p τ_c β τ_f (v_l.stripRetained X) (ηs.filter (· ∉ X))
+  | .ghost v ηs => .ghost (v.stripRetained X) (ηs.filter (· ∉ X))
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs (v_c.stripRetained X)
+  | .box v => .box (v.stripRetained X)
+  | .adt T n cons αs? τs vs ηs => .adt T n cons αs? τs (vs.map (Value.stripRetained X)) ηs
+  | .bot none τ => .bot none τ
+  | .bot (some v) τ => .bot (some (v.stripRetained X)) τ
+  | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
+  | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.stripRetained X) τ_i_0 τ
+
 /-- `α^? ∉ hidden(v)`: the optional lifetime `α^?` is not hidden in `v` (`∅` never is). -/
 @[typst "pnothidden" [true, true] false]
 def Value.NotHidden (v : Value) (α : Option Lifetime) : Prop :=
@@ -935,6 +971,16 @@ def Env.hiddenOf (Ω : Env) : Multiset Lifetime :=
 @[typst "phiddenadt" [true] false]
 def Env.hiddenAdt (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl (fun acc bv => acc ∪ bv.2.hiddenAdt) ∅
+
+/-- `strip_retained(Ω, X)`: `Ω` with the lifetimes of `X` removed from every retained list
+    (`Value.stripRetained` on every bound value, all frames, named and anonymous bindings;
+    binders and frames are kept). -/
+@[typst "pstripret" [true, true] false]
+def Env.stripRetained (Ω : Env) (X : Finset Lifetime) : Env :=
+  { elems := Ω.elems.map (fun e =>
+      match e with
+      | .binding b v => .binding b (v.stripRetained X)
+      | .frame => .frame) }
 
 /-- The value at binding position `i`.
 

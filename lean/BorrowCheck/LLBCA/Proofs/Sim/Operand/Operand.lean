@@ -344,7 +344,8 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Value.substSymbols])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenAdt]), hhcv.consAnon _,
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
+    hhcv.consAnon _,
     hcsc.consAnon Read.lit_not_cyclic⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
@@ -375,7 +376,8 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
-    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenAdt]), hhcv.consAnon _,
+    hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
+    hhcv.consAnon _,
     hcsc.consAnon Read.lit_not_cyclic⟩
 
 theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
@@ -1002,6 +1004,67 @@ theorem Copy.hiddenAdt_eq_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine foldl_hiddenAdt_of_empty _ ∅ fun w hw => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega)
+
+private theorem mem_foldl_retained_copy {x : Lifetime} :
+    ∀ (l : List Value) (acc : Multiset Lifetime),
+      x ∈ l.foldl (fun acc w => acc + w.retained) acc ↔ x ∈ acc ∨ ∃ w ∈ l, x ∈ w.retained
+  | [], acc => by simp
+  | w :: l, acc => by
+      rw [List.foldl_cons, mem_foldl_retained_copy l, Multiset.mem_add]
+      simp only [List.mem_cons, exists_eq_or_imp]
+      tauto
+
+/-- A lifetime retained by a copied value is retained by the original (Copy-Ghost copies the
+    retained list of a ghost holder). -/
+theorem Copy.mem_retained {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') {x : Lifetime} (hx : x ∈ v'.retained) :
+    x ∈ v.retained := by
+  induction h with
+  | activatedResLoanSkip hv _ ih | activatedResBorrowSkip hv _ ih
+  | ifThenElseSkip hv _ ih | virtualMutLoanSkip hv _ ih
+  | fakeMutLoanSkip hv _ ih | botSkip hv _ ih =>
+      subst hv
+      simp only [Value.retained, Multiset.mem_add]
+      first
+        | exact ih hx
+        | exact Or.inl (ih hx)
+  | shrLoan hv _ ih =>
+      subst hv
+      simp only [Value.retained]
+      exact ih hx
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' | shrBorrow _ hv' =>
+      subst hv'
+      simp [Value.retained] at hx
+  | ifThenElse hv ho _ _ _ ih =>
+      subst hv ho
+      simp only [Value.retained] at hx ⊢
+      exact ih hx
+  | var hv hv' _ _ ih =>
+      subst hv hv'
+      simp only [Value.retained] at hx ⊢
+      exact ih hx
+  | ghost hv hv' _ ih =>
+      subst hv hv'
+      simp only [Value.retained, Multiset.mem_add] at hx ⊢
+      rcases hx with hx | hx
+      · exact Or.inl (ih hx)
+      · exact Or.inr hx
+  | tuple hv hv' hlen _ ih =>
+      subst hv hv'
+      simp only [Value.retained] at hx ⊢
+      rcases (mem_foldl_retained_copy _ _).mp hx with hx | ⟨w, hw, hxw⟩
+      · simp at hx
+      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+        exact (mem_foldl_retained_copy _ _).mpr (Or.inr ⟨_, List.getElem_mem (by omega),
+          ih i (by omega) hxw⟩)
+
+/-- The hidden lifetimes of a copied value are hidden in the original (as sets). -/
+theorem Copy.hiddenOf_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') : v'.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset := by
+  intro x hx
+  simp only [Value.hiddenOf, h.hiddenAdt_eq_empty, Finset.empty_val, zero_add,
+    Multiset.mem_toFinset] at hx ⊢
+  exact Multiset.mem_add.mpr (Or.inr (h.mem_retained hx))
 
 /-- A copied value contains no cyclic value: `Copy` has no cyclic clause. -/
 theorem Copy.noCyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -2404,7 +2467,7 @@ theorem wf_consAnon_unghost {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {v : Value}
 private theorem scalar_push_facts {s : Value} (hs : s.IsScalar) :
     s.ClosedCycles ∧ s.NoMutOrCyclicBorrow ∧
     (∀ P T n cons αs? τs vs ηs, ¬ Read s P (.adt T n cons αs? τs vs ηs)) ∧
-    s.hiddenAdt = ∅ ∧ (∀ P r, Read s P r → ¬ r.IsCyclic) := by
+    s.hiddenOf = 0 ∧ (∀ P r, Read s P r → ¬ r.IsCyclic) := by
   have hcyc : ∀ P r, Read s P r → ¬ r.IsCyclic := by
     intro P r hr hc
     rw [Read.scalar_eq hs hr] at hc
@@ -2473,8 +2536,8 @@ private theorem scalar_push_facts {s : Value} (hs : s.IsScalar) :
     rw [← he] at hs
     exact hs
   · cases s with
-    | lit => simp [Value.hiddenAdt]
-    | fnPtr => simp [Value.hiddenAdt]
+    | lit => simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+    | fnPtr => simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]
     | var => exact absurd hs id
     | tuple => exact absurd hs id
     | mutLoan => exact absurd hs id
@@ -2526,7 +2589,7 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
       (Env.ClosedCycles.tail_consAnonList (held := [v]) hclosed) hcl
   · exact Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
       (Env.BorrowDepAcyclic.tail_consAnonList (held := [v]) hacyc) hnm
-  · exact HiddenWf.consAnon hadt hhid (HiddenWf.of_consAnon hhwf)
+  · exact HiddenWf.consAnon hadt (by rw [hhid]; simp) (HiddenWf.of_consAnon hhwf)
   · exact HiddenConstraintsValid.consAnon _ (HiddenConstraintsValid.of_consAnon
       (fun P vis ℓ ρ w hr => (hreadv hr).2 vis ℓ ρ w rfl) hhcv)
   · exact CyclicSetsCovered.consAnon hcyc
@@ -4220,7 +4283,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   · exact Env.ClosedCycles.consAnon (w := target) hclosed
       hcopy.closedCycles
   · simpa [Env.consAnonList] using
-      HiddenWf.consAnon hcopy.noAdt hcopy.hiddenAdt_eq_empty
+      HiddenWf.consAnon hcopy.noAdt
+        (hcopy.hiddenOf_subset.trans ((hread.hiddenOf_subset).trans hhwf.2.1.2.2))
         (by simpa [Env.consAnonList] using hhwf)
   · exact hhcv.consAnon target
 
@@ -4473,12 +4537,8 @@ theorem operand_sim_held_realization_of_namespace
           simpa using HiddenWf.regroup (W := Value.tuple vals) (fun _ _ h => h)
             (fun _ _ h => Value.childAt_tuple_inv h)
             (fun _ _ _ _ _ _ _ h => by cases h)
-            (fun x hx => by
-              simp only [Value.hiddenAdt] at hx
-              rcases mem_foldl_union_cases (fun v : Value => v.hiddenAdt) vals ∅ hx with
-                hx | hx
-              case inl => exact absurd hx (Finset.notMem_empty _)
-              case inr => exact hx)
+            (fun x hx => Value.mem_hiddenOf_fields (by
+              simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hx))
             hhwfStack
         · rw [consAnonList_append] at hhcvStack
           simpa using HiddenConstraintsValid.regroup (W := Value.tuple vals) (fun _ _ h => h)
@@ -4714,12 +4774,9 @@ theorem operand_sim_held_realization_of_namespace
             (fun _ _ _ _ _ _ _ h => by
               cases h
               exact ⟨rfl, rfl, _, hd⟩)
-            (fun x hx => by
-              simp only [Value.hiddenAdt, List.toFinset_nil, Finset.union_empty] at hx
-              rcases mem_foldl_union_cases (fun v : Value => v.hiddenAdt) vals ∅ hx with
-                hx | hx
-              case inl => exact absurd hx (Finset.notMem_empty _)
-              case inr => exact hx)
+            (fun x hx => Value.mem_hiddenOf_fields (by
+              simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, List.toFinset_nil,
+                Finset.union_empty] using hx))
             hhwfStack
         · rw [consAnonList_append] at hhcvStack
           simpa using HiddenConstraintsValid.regroup

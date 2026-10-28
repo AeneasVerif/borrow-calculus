@@ -2,7 +2,9 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.ExtSubtyping
+public import BorrowCheck.BC.Proofs.ExtLiveLoan
 public import BorrowCheck.BC.Proofs.ExtModeChange
+public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.LLBCA.Proofs.Typing.HasType
 public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.LLBCA.Path
@@ -1494,6 +1496,181 @@ theorem subtypeSequence.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α Α' :
   | cons τ τs ih =>
       exact ⟨BC.ExtSubtype.retarget_alpha h.1 (fun _ hβ => Or.inr (Or.inl (hΑ hβ))), ih h.2⟩
 
+/-- Changing the consumed set of equivalent contexts by the same set keeps them equivalent. -/
+theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.withConsumed_union {Γ Γ' : BC.ExtLftCtx}
+    (h : Γ.Equiv Γ') (S : Finset Lifetime) :
+    (Γ.withConsumed (Γ.consumed ∪ S)).Equiv (Γ'.withConsumed (Γ'.consumed ∪ S)) :=
+  ⟨h.1, h.2.1, h.2.2.1, Finset.union_subset_union h.2.2.2 subset_rfl⟩
+
+/-- `chain_forget` under an equivalent context: the chain transports by `Chain.equiv`, the
+    final BC forgettability by `BC.ExtSubtype.equiv_all`. -/
+theorem chainForget.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α Y inside τ) (hE : Γ.Equiv Γ') :
+    chainForget D Δ Γ' μ Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  refine ⟨Y₁, X, τ', hY, BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hc hE.2.2.2,
+    hch.equiv hE, BC.ExtSubtype.equiv_all.2 hf _ ?_⟩
+  rw [hE.2.2.1]
+  exact hE.withExists _
+
+/-- Enlarging the budget of `chain_forget`. -/
+theorem chainForget.mono_budget {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α Y inside τ) (hY : Y ≤ Y') :
+    chainForget D Δ Γ μ Α Y' inside τ := by
+  obtain ⟨Y₁, X, τ', hY₁, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', le_trans hY₁ hY, hc, hch, hf⟩
+
+/-- A BC forgettability derivation binding nothing is a `chain_forget` (empty chain). -/
+theorem chainForget.of_extForgettable {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : BC.ExtForgettable D Δ.toBC Γ μ Α inside τ) :
+    chainForget D Δ Γ μ Α Y inside τ := by
+  refine ⟨0, ∅, τ, by simp only [Finset.empty_val, add_zero]; exact Multiset.zero_le _,
+    by simp, Chain.refl τ, ?_⟩
+  rw [Chain.empty_ctx]
+  exact h
+
+/-- `chain_forget` outside a mutable borrow implies `chain_forget` inside one (the chain is
+    kept, the final BC forgettability by `BC.ExtForgettable.inside_true`). -/
+theorem chainForget.inside_true {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α Y inside τ) : chainForget D Δ Γ μ Α Y true τ := by
+  obtain ⟨Y₁, X, τ', hY, hcs, hch, hf⟩ := h
+  refine ⟨Y₁, X, τ', hY, hcs, hch, ?_⟩
+  cases inside with
+  | false => exact hf.inside_true
+  | true => exact hf
+
+/-- A `chain_forget` of a mutable-loan image outside a mutable borrow, in `ext(Γ₀)`, has a dead
+    loan lifetime: chains cannot remove a live loan (Re-review 8). -/
+theorem chainForget.mutLoan_dead {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {α : Option Lifetime} {τ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y false
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
+    BC.LftDead Γ₀ α := by
+  by_contra hlive
+  obtain ⟨Y₁, X, τ', -, -, hch, hf⟩ := h
+  have hL : BC.LiveLoanSpine Γ₀ τ' :=
+    hch.induction (BC.LiveLoanSpine Γ₀) (.mutLoanLive rfl hlive)
+      (fun _ _ _ _ hab ha => hab.liveLoanSpine (by simp [BC.ExtSubtypeMode.IsShared]) ha)
+  exact hf.not_liveLoanSpine rfl hL
+
+/-- **LLBCα forgettability is invariant under a change to an equivalent context** (mutually
+    weakening lifetime contexts, same bindable lifetimes, at most the consumed lifetimes):
+    every premise context is built from the conclusion context by an operation preserving the
+    equivalence (`kill`, `extendC`), the BC premises transport by `BC.ExtSubtype.equiv_all`
+    and the chains by `Chain.equiv`. No well-formedness is needed. -/
+theorem Forgettable.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v) (hE : Γ.Equiv Γ') :
+    Forgettable D Δ Γ' μ Α Y inside v := by
+  induction h generalizing Γ' with
+  | var hv ht => exact .var hv ht
+  | lit hv => exact .lit hv
+  | deadMutBorrow hv hnf => exact .deadMutBorrow hv (hE.notForbidden hnf)
+  | mutLoan hv hbc => exact .mutLoan hv (hbc.equiv hE)
+  | cyclicMutLoan hv hbc => exact .cyclicMutLoan hv (hbc.equiv hE)
+  | cyclicMutBorrow hv hY hcs hch _ ih =>
+    refine .cyclicMutBorrow hv hY (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2)
+      (hch.equiv hE) (ih hE)
+  | virtualMutLoan hv hbc _ ih =>
+    exact .virtualMutLoan hv (hbc.equiv hE) (ih hE)
+  | fakeMutLoan hv hallow _ ih =>
+    exact .fakeMutLoan hv (hallow.imp_right hE.lftDead) (ih hE)
+  | shrLoan hv hvis _ ih =>
+    refine .shrLoan hv (fun hvt => ?_) (ih hE)
+    rcases hvis hvt with hin | hdead | ⟨γ, hγ, hβγ⟩
+    · exact Or.inl hin
+    · exact Or.inr (Or.inl (hE.lftDead hdead))
+    · exact Or.inr (Or.inr ⟨γ, hγ, hE.lftLe hβγ⟩)
+  | shrBorrow hv => exact .shrBorrow hv
+  | deadShrBorrow hv => exact .deadShrBorrow hv
+  | resBorrow hv hbcT hbcF =>
+    exact .resBorrow hv (fun h => (hbcT h).equiv hE) (fun h => (hbcF h).equiv hE)
+  | activatedResBorrow hv hbc _ ih =>
+    exact .activatedResBorrow hv (hbc.equiv hE) (ih hE)
+  | cyclicResBorrow hv hbc => exact .cyclicResBorrow hv (hbc.equiv hE)
+  | resLoan hv hY hcs hch _ hbc ih =>
+    refine .resLoan hv hY (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2)
+      (hch.equiv (hE.kill _)) ?_ (hbc.equiv hE)
+    rw [hE.filterLe_eq]
+    exact ih hE
+  | activatedResLoan hv hnf hbc _ ih =>
+    exact .activatedResLoan hv (hE.notForbidden hnf) (hbc.equiv hE) (ih hE)
+  | ghost hv _ ih => exact .ghost hv (ih hE)
+  | cyclicResLoan hv hbc => exact .cyclicResLoan hv (hbc.equiv hE)
+  | box hv _ ih => exact .box hv (ih hE)
+  | bot hv => exact .bot hv
+  | fnPtr hv => exact .fnPtr hv
+  | tuple hv hlenY hsum hfund _ ih =>
+    exact .tuple hv hlenY hsum hfund (fun i hi hi' =>
+      ih i hi hi' (BC.ExtLftCtx.Equiv.withConsumed_union hE _))
+  | mutBorrow hv hY hcs hch _ ih =>
+    refine .mutBorrow hv hY (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcs hE.2.2.2)
+      (hch.equiv (hE.kill _)) ?_
+    rw [hE.filterLe_eq]
+    exact ih hE
+  | adt hv hd hshape hlenτ hm hlenvs hclause hΓ₁ hlenY hconsY hnconsY _ ih =>
+    subst hΓ₁
+    exact .adt hv hd hshape hlenτ hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.equiv hE⟩) rfl hlenY hconsY
+      hnconsY (fun k hk hk' =>
+        ih k hk hk' (BC.ExtLftCtx.Equiv.withConsumed_union (hE.extendC _) _))
+  | ifThenElse hv _ hbc ih =>
+    exact .ifThenElse hv (ih hE) (hbc.equiv hE)
+
+/-- **LLBCα positional typing is invariant under a change to an equivalent context**
+    (`BC.ExtLftCtx.Equiv`): the chains and the BC premises transport by
+    `Chain.equiv` / `BC.ExtSubtype.equiv_all`, the split contexts of HasType-Tuple / -Cons
+    stay equivalent, `filter` is unchanged (`BC.ExtLftCtx.Equiv.filterLe_eq`), and the
+    forgettability of HasType-Bot transports by `Forgettable.equiv`. -/
+theorem HasTypeY.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) (hE : Γ.Equiv Γ') : HasTypeY D Δ Γ' Α Y v τ := by
+  induction h generalizing Γ' with
+  | exact htgt hY hnf => exact .exact htgt hY (hE.noForbidden hnf)
+  | tail _ hch hY hcons hnf ih =>
+    exact .tail (ih hE) (hch.equiv hE) hY
+      (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hcons hE.2.2.2) (hE.noForbidden hnf)
+  | tuple hsrc htgt hlen hlenY hsum hfund _ ih =>
+    exact .tuple hsrc htgt hlen hlenY hsum hfund (fun i hi hi' hi'' =>
+      ih i hi hi' hi'' (BC.ExtLftCtx.Equiv.withConsumed_union hE _))
+  | cons hsrc htgt hlen hlenY hsum hfund _ ih =>
+    exact .cons hsrc htgt hlen hlenY hsum hfund (fun k hk hk' hk'' =>
+      ih k hk hk' hk'' (BC.ExtLftCtx.Equiv.withConsumed_union hE _))
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+    refine .mutBorrow hsrc htgt (hE.lftLe hge) ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2⟩
+      (BC.ExtSubtype.equiv_all.1 hp _ hE.sealed) (hE.noForbidden hnfp) (hE.noForbidden hnfp')
+      hYc hdisj ?_
+    rw [hE.filterLe_eq]
+    exact ih hE
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    refine .resLoan hsrc htgt (hE.lftLe hge) (hE.lftLe hle)
+      ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2.1, hE.notForbidden hnf.2.2.1,
+        hE.notForbidden hnf.2.2.2⟩
+      (BC.ExtSubtype.equiv_all.1 hp _ hE.sealed) (BC.ExtSubtype.equiv_all.1 hf _ hE.sealed)
+      (hE.noForbidden hnfp) (hE.noForbidden hnfp') (hE.noForbidden hnff) (hE.noForbidden hnff')
+      hYc hdisj ?_
+    rw [hE.filterLe_eq]
+    exact ih hE
+  | shrLoanHidden hsrc _ ih => exact .shrLoanHidden hsrc (ih hE)
+  | ghost hsrc _ ih => exact .ghost hsrc (ih hE)
+  | box hsrc htgt _ ih => exact .box hsrc htgt (ih hE)
+  | bot htgt hX hXc hxf hf hct hnf =>
+    refine .bot htgt hX (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hXc hE.2.2.2) ?_
+      (hf.equiv hE) hct (hE.noForbidden hnf)
+    refine BC.ExtSubtype.equiv_all.2 hxf _ ?_
+    rw [hE.2.2.1]
+    exact hE.withExists _
+  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+    exact .ifThenElseTrue hsrc htgt hYv hdisj (hE.noForbidden hnf) (ih hE)
+  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    exact .ifThenElseFalse hsrc htgt hYv hdisj (hE.noForbidden hnf) (ih hE)
+
 /-- LLBCα typing is preserved between equivalent lifetime contexts (each a weakening of the
     other; `BC.ExtSubtype.mono_withExists`). A one-way weakening is not enough: the typing
     may bind hidden lifetimes of the value, and a weaker context may place them above more
@@ -1502,8 +1679,7 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {v : 
     {τ : BC.Value} (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ' Α v τ :=
-  h.map rfl le_rfl (fun X _ _ _ hab =>
-    BC.ExtSubtype.mono_withExists (Γ := ⟨Γ, X, ∅⟩) (Γ' := ⟨Γ', X, ∅⟩) hΓΓ' hΓ'Γ rfl rfl hab)
+  HasTypeY.equiv h ⟨hΓΓ', hΓ'Γ, rfl, subset_rfl⟩
 
 /-- LLBCα typing is preserved between equivalent lifetime contexts (`HasType.mono`). -/
 theorem HasType.mono_equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -1511,49 +1687,6 @@ theorem HasType.mono_equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
     (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ' Α v τ :=
   h.mono hΓΓ' hΓ'Γ
-
-/-- **Retargeting the enclosing shared-loan set of a typing.** Every step of the
-    `HasType` chain is an extended subtyping derivation at `Α`, so it retargets with it. -/
-theorem HasType.retarget_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
-    {v : Value} {τ : BC.Value}
-    (h : HasType D Δ Γ Α v τ)
-    (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ)
-    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
-    HasType D Δ Γ Α' v τ := by
-  refine h.map rfl le_rfl (fun X hX _ _ hab => ?_)
-  refine BC.ExtSubtype.retarget_alpha_of_notForbidden hab hΑ ?_
-  intro γ hγ a ha hmem
-  simp only [BC.ExtLftCtx.forbidden, Finset.union_empty] at hmem
-  exact hnf γ hγ a ha (hX.mem_ofMultiset hmem)
-
-/-- `HasType.retarget_alpha` with the finer hypothesis of
-    `BC.ExtSubtype.retarget_alpha`: a lifetime of `Α` may also be kept in `Α'`, and only
-    the witnesses actually used must not be hidden in `S ⊇ hidden(v)`. -/
-theorem HasType.retarget_alpha_hidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
-    {v : Value} {τ : BC.Value} {S : Finset Lifetime}
-    (h : HasType D Δ Γ Α v τ) (hS : ∀ γ ∈ v.hiddenOf, γ ∈ S)
-    (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Α' ∨
-      ∃ γ ∈ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ β γ) :
-    HasType D Δ Γ Α' v τ := by
-  refine h.map rfl le_rfl (fun X hX _ _ hab => ?_)
-  refine BC.ExtSubtype.retarget_alpha hab (fun β hβ => ?_)
-  rcases hΑ β hβ with hdead | hmem | ⟨γ, hγ, hnf, hle⟩
-  · exact Or.inl hdead
-  · exact Or.inr (Or.inl hmem)
-  · refine Or.inr (Or.inr ⟨γ, hγ, ?_, hle⟩)
-    intro a ha hmem
-    simp only [BC.ExtLftCtx.forbidden, Finset.union_empty] at hmem
-    exact hnf a ha (hS _ (hX.mem_ofMultiset hmem))
-
-/-- **Relaxing the enclosing shared-loan set of a typing upwards.** The special
-    case of `HasType.retarget_alpha` in which no lifetime is dropped. -/
-theorem HasType.relax_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
-    {v : Value} {τ : BC.Value}
-    (h : HasType D Δ Γ Α v τ)
-    (hΑ : ∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ)
-    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
-    HasType D Δ Γ Α' v τ :=
-  h.retarget_alpha (fun β hβ => Or.inr (hΑ β hβ)) hnf
 
 /-- Typing descends along a BC subtyping step into the *source*: if `target`'s
     BC image is below `source`'s and `source` is typed at `τ`, then so is
@@ -1566,8 +1699,16 @@ theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
     (hhid : source.hiddenOf ≤ target.hiddenOf)
     (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ :=
-  h.cons_ext (BC.ExtSubtype.retarget_alpha hback.toExt (fun β hβ => absurd hβ (by simp))) hhid
+    HasType D Δ Γ Α target τ := by
+  -- TODO(exadt-w3): FALSE as stated for the positional typing (decision needed): with
+  -- `source = (U::0 [γ] int, x)` and `target = (U::0 [] int, GH(x, [γ]))` (same image, same
+  -- hidden lifetimes), `source` is typed at `(U, toBC(x))` by folding its first component with
+  -- its own `γ`, but in `target` HasType-Tuple must fund the second component with `γ`, so the
+  -- first cannot fold. Kept (not deleted) so that its ≈56 end-write callers compile; the
+  -- intended replacement is a positional write-back lemma along the write path (the replaced
+  -- subvalue `w` becomes `w'` with `toBC(w') ≤ toBC(w)` binding nothing, `hidden(w) ⊆
+  -- hidden(w')`, at the same position), which needs the callers to provide the path.
+  sorry
 
 /-- `HasType.ofSubtypeBack` with the backward step taken at the typing's own index. -/
 theorem HasType.ofSubtypeBack_at {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
@@ -1575,475 +1716,10 @@ theorem HasType.ofSubtypeBack_at {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
     (hhid : source.hiddenOf ≤ target.hiddenOf)
     (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ :=
-  h.cons_ext hback.toExt hhid
-
-/-- **Retargeting the enclosing shared-loan set** for LLBCα forgettability: the
-    exact counterpart of `BC.Forgettable.change_alpha`, and the primitive from
-    which both weakening in `Α` and collapsing to `∅` follow.
-
-    The only LLBCα rule that reads `Α` is `Forgettable-SharedLoan`, and its side
-    condition composes: a lifetime subsumed by some `β ∈ Α` is itself dead as
-    soon as `β` is, and otherwise subsumed by whatever subsumes `β` in `Α'`.
-    Every other rule either threads `Α` into a BC premise -- retargeted by
-    `BC.Forgettable.change_alpha` under the very same hypothesis -- or resets it
-    to `∅`. -/
-theorem Forgettable.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v)
-    (hΑ : ∀ β ∈ Α, inside = true ∨ BC.LftDead Γ.ctx β ∨ β ∈ Α' ∨
-      ∃ γ ∈ Α', Γ.NotForbidden γ ∧ BC.LftLe Γ.ctx β γ) :
-    Forgettable D Δ Γ μ Α' Y inside v := by
-  revert Α'
-  apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y inside v _ =>
-      ∀ Α' : BC.LftSet,
-        (∀ β ∈ Α, inside = true ∨ BC.LftDead Γ.ctx β ∨ β ∈ Α' ∨
-          ∃ γ ∈ Α', Γ.NotForbidden γ ∧ BC.LftLe Γ.ctx β γ) →
-        Forgettable D Δ Γ μ Α' Y inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
-  case fnPtr => intros; exact .fnPtr (by assumption)
-  case ifThenElse =>
-      intros; rename_i he hv ht ih Α' hΑ
-      exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha hΑ)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
-  case lit =>
-    intros
-    rename_i hv _ _
-    exact .lit hv
-  case var =>
-    intros
-    rename_i hv hconstraint _ _
-    exact .var hv hconstraint
-  case tuple =>
-    intros
-    rename_i hv hlenY hsumY hfund _ ih Α'' hΑ''
-    exact .tuple hv hlenY hsumY hfund (fun i hi hi' => ih i hi hi' Α'' hΑ'')
-  case mutBorrow =>
-    -- the inner premise sits at `inside = true`, where the index is inert
-    intros
-    rename_i hv hsub _ ih _ _
-    exact .mutBorrow hv hsub (ih _ (fun _ _ => Or.inl rfl))
-  case deadMutBorrow =>
-    -- the premises do not depend on the enclosing shared-loan set
-    intros
-    rename_i hv hnf _ _
-    exact .deadMutBorrow hv hnf
-  case mutLoan =>
-    intros
-    rename_i hv hbc _ hΑ''
-    exact .mutLoan hv (hbc.change_alpha hΑ'')
-  case cyclicMutLoan =>
-    intros
-    rename_i hv hbc _ hΑ''
-    exact .cyclicMutLoan hv (hbc.change_alpha hΑ'')
-  case cyclicMutBorrow =>
-    -- the premises do not depend on the enclosing shared-loan set
-    intros
-    rename_i hv hch _ ih _ _
-    exact .cyclicMutBorrow hv hch (ih _ (fun _ _ => Or.inl rfl))
-  case virtualMutLoan =>
-    intros
-    rename_i hv hbc _ ih Α'' hΑ''
-    exact .virtualMutLoan hv (hbc.change_alpha hΑ'') (ih Α'' hΑ'')
-  case fakeMutLoan =>
-    intros
-    rename_i hv hallow _ ih Α'' hΑ''
-    exact .fakeMutLoan hv hallow (ih Α'' hΑ'')
-  case shrLoan =>
-    intros
-    rename_i Γ _ _ _ _ _ _ vis _ β hv hvis _ ih Α'' hΑ''
-    have hallow : vis = true →
-        _ ∨ BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α'', BC.LftLe Γ.ctx β γ := fun hvistrue => by
-      rcases hvis hvistrue with hin | hdead | ⟨γ, hγ, hle⟩
-      · exact Or.inl hin
-      · exact Or.inr (Or.inl hdead)
-      · rcases hΑ'' γ hγ with hin | hdead | hmem | ⟨δ, hδ, -, hle'⟩
-        · exact Or.inl hin
-        · exact Or.inr (Or.inl (BC.LftDead.leDead hdead hle))
-        · exact Or.inr (Or.inr ⟨γ, hmem, hle⟩)
-        · exact Or.inr (Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle'⟩)
-    refine .shrLoan hv hallow (ih _ (fun b hb => ?_))
-    by_cases hvt : vis = true
-    case pos =>
-      rw [if_pos hvt] at hb ⊢
-      rcases Finset.mem_insert.mp hb with hbeq | hbΑ
-      case inl =>
-        subst hbeq
-        exact Or.inr (Or.inr (Or.inl (Finset.mem_insert_self _ _)))
-      case inr =>
-        rcases hΑ'' b hbΑ with hin | hdead | hmem | ⟨γ, hγ, hnf, hle⟩
-        · exact Or.inl hin
-        · exact Or.inr (Or.inl hdead)
-        · exact Or.inr (Or.inr (Or.inl (Finset.mem_insert_of_mem hmem)))
-        · exact Or.inr (Or.inr (Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hnf, hle⟩))
-    case neg =>
-      rw [if_neg hvt] at hb ⊢
-      exact hΑ'' b hb
-  case shrBorrow =>
-    intros
-    rename_i hv _ _
-    exact .shrBorrow hv
-  case deadShrBorrow =>
-    intros
-    rename_i hv _ _
-    exact .deadShrBorrow hv
-  case resLoan =>
-    intros
-    rename_i hv ht _ hbc ih Α'' hΑ''
-    exact .resLoan hv ht (ih _ (fun _ _ => Or.inl rfl)) (hbc.change_alpha hΑ'')
-  case resBorrow =>
-    intros
-    rename_i hv hf Α'' hΑ''
-    exact .resBorrow hv (hf.change_alpha hΑ'')
-  case activatedResLoan =>
-    intros
-    rename_i hv hnf hf hi ih Α'' hΑ''
-    exact .activatedResLoan hv hnf (hf.change_alpha hΑ'') (ih Α'' hΑ'')
-  case ghost =>
-    intros
-    rename_i hv hi ih Α'' hΑ''
-    exact .ghost hv (ih Α'' hΑ'')
-  case activatedResBorrow =>
-    intros
-    rename_i hv hf hi ih Α'' hΑ''
-    exact .activatedResBorrow hv (hf.change_alpha hΑ'') (ih Α'' hΑ'')
-  case cyclicResLoan =>
-    intros
-    rename_i hv hf Α'' hΑ''
-    exact .cyclicResLoan hv (hf.change_alpha hΑ'')
-  case cyclicResBorrow =>
-    intros
-    rename_i hv hf Α'' hΑ''
-    exact .cyclicResBorrow hv (hf.change_alpha hΑ'')
-  case box =>
-    intros
-    rename_i hv _ ih Α'' _
-    exact .box hv (ih Α'' (fun _ _ => Or.inl rfl))
-  case adt =>
-    intros
-    rename_i Γ _ _ _ _ _ _ _ _ _ _ _ _ _ Γ' _ hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY
-      hconsY hnconsY _ ih Α'' hΑ''
-    have hle : BC.Ctx.Le Γ.ctx Γ'.ctx := by
-      rw [hΓ']
-      exact Γ.ctxLe_extendC _
-    exact .adt hv hd hshape hlenτ hm hlenvs
-      (fun hc => by
-        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.change_alpha hΑ''⟩)
-      hΓ' hlenY hconsY hnconsY
-      (fun k hk hk' => ih k hk hk' Α'' (fun β hβ => by
-        rcases hΑ'' β hβ with hin | hdead | hmem | ⟨γ, hγ, hnf, hβγ⟩
-        · exact Or.inl hin
-        · exact Or.inr (Or.inl (hle.lftDead hdead))
-        · exact Or.inr (Or.inr (Or.inl hmem))
-        · refine Or.inr (Or.inr (Or.inr ⟨γ, hγ, hnf.of_subset ?_, hle.lftLe hβγ⟩))
-          rw [hΓ']
-          exact Γ.forbidden_extendC _))
-  case bot =>
-    intros
-    rename_i hv _ _
-    exact .bot hv
-
-/-- `Forgettable.change_alpha_core` when every lifetime of `Α'` is not forbidden (as in
-    `ext(Γ₀)`, where the hypothesis is discharged automatically). -/
-theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v)
-    (hΑ : ∀ β ∈ Α, inside = true ∨ BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α', BC.LftLe Γ.ctx β γ)
-    (hnf : ∀ γ ∈ Α', Γ.NotForbidden γ := by
-      exact fun γ _ => BC.ExtLftCtx.notForbidden_ext _ γ) :
-    Forgettable D Δ Γ μ Α' Y inside v :=
-  h.change_alpha_core (fun β hβ => (hΑ β hβ).imp_right (Or.imp_right
-    (fun ⟨γ, hγ, hle⟩ => Or.inr ⟨γ, hγ, hnf γ hγ, hle⟩)))
-
-/-- Inside a mutable borrow the index is **inert**: the first disjunct of
-    `Forgettable-SharedLoan` always fires, so `Α` may be replaced by anything. -/
-theorem Forgettable.change_alpha_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : LftMultiset} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y true v) :
-    Forgettable D Δ Γ μ Α' Y true v :=
-  h.change_alpha_core (fun _ _ => Or.inl rfl)
-
-/-- The lifetime that `Forgettable-SharedLoan` adds to the enclosing set can be
-    removed again when the loan's own side condition holds. -/
-theorem Forgettable.of_shrLoan_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside vis : Bool} {β : Option Lifetime} {v : Value}
-    (h : Forgettable D Δ Γ μ (if vis = true then insert β Α else Α) Y inside v)
-    (hguard : vis = true → inside = true ∨ BC.LftDead Γ.ctx β ∨
-      ∃ γ ∈ Α, Γ.NotForbidden γ ∧ BC.LftLe Γ.ctx β γ) :
-    Forgettable D Δ Γ μ Α Y inside v :=
-  h.change_alpha_core (fun b hb => by
-    by_cases hvt : vis = true
-    case pos =>
-      rw [if_pos hvt] at hb
-      rcases Finset.mem_insert.mp hb with hbeq | hbΑ
-      case inl =>
-        subst hbeq
-        rcases hguard hvt with hin | hdead | hex
-        · exact Or.inl hin
-        · exact Or.inr (Or.inl hdead)
-        · exact Or.inr (Or.inr (Or.inr hex))
-      case inr => exact Or.inr (Or.inr (Or.inl hbΑ))
-    case neg =>
-      rw [if_neg hvt] at hb
-      exact Or.inr (Or.inr (Or.inl hb)))
-
-/-- `Forgettable.of_shrLoan_alpha` with the guard of LLBCα Forgettable-SharedLoan, when every
-    lifetime of `Α` is not forbidden (automatic in `ext(Γ₀)`). -/
-theorem Forgettable.of_shrLoan_alpha_of_notForbidden {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside vis : Bool}
-    {β : Option Lifetime} {v : Value}
-    (h : Forgettable D Δ Γ μ (if vis = true then insert β Α else Α) Y inside v)
-    (hguard : vis = true → inside = true ∨ BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α, BC.LftLe Γ.ctx β γ)
-    (hnf : ∀ γ ∈ Α, Γ.NotForbidden γ := by
-      exact fun γ _ => BC.ExtLftCtx.notForbidden_ext _ γ) :
-    Forgettable D Δ Γ μ Α Y inside v :=
-  h.of_shrLoan_alpha (fun hvis => (hguard hvis).imp_right (Or.imp_right
-    (fun ⟨γ, hγ, hle⟩ => ⟨γ, hγ, hnf γ hγ, hle⟩)))
-
-/-- A forgettability derivation with no enclosing shared loan is a derivation at
-    any `Α`. -/
-theorem Forgettable.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ ∅ Y inside v) :
-    Forgettable D Δ Γ μ Α Y inside v :=
-  h.change_alpha_core (fun β hβ => absurd hβ (Finset.notMem_empty β))
-
-/-- The `BC.AlphaRetarget`-shaped special case of `Forgettable.change_alpha`:
-    every lifetime of `Α` is either dead or subsumed by one of `Α'`, whatever
-    `inside` is. -/
-theorem Forgettable.retarget_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v)
-    (hΑ : ∀ β ∈ Α, BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α', BC.LftLe Γ.ctx β γ)
-    (hnf : ∀ γ ∈ Α', Γ.NotForbidden γ := by
-      exact fun γ _ => BC.ExtLftCtx.notForbidden_ext _ γ) :
-    Forgettable D Δ Γ μ Α' Y inside v :=
-  h.change_alpha (fun β hβ => Or.inr (hΑ β hβ)) hnf
-
-/-- **Enlarging the budget** of a forgettability derivation: the budgets of its parts and
-    of its chains only grow. -/
-theorem Forgettable.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y Y' : LftMultiset} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v) (hY : Y ⊆ Y') :
-    Forgettable D Δ Γ μ Α Y' inside v := by
-  revert Y'
-  apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y inside v _ =>
-      ∀ Y' : LftMultiset, Y ⊆ Y' → Forgettable D Δ Γ μ Α Y' inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
-  case fnPtr =>
-    intros
-    exact .fnPtr (by assumption)
-  case ifThenElse =>
-    intros
-    rename_i he _ ht ih Y' hY'
-    exact .ifThenElse he (ih Y' hY') ht
-  case lit =>
-    intros
-    exact .lit (by assumption)
-  case var =>
-    intros
-    exact .var (by assumption) (by assumption)
-  case tuple =>
-    intros
-    rename_i hv hlenY hsumY hfund hk _ Y' hY'
-    exact .tuple hv hlenY (LftMultiset.subset_trans hsumY hY') hfund hk
-  case mutBorrow =>
-    intros
-    rename_i hv hch _ ih Y' hY'
-    exact .mutBorrow hv (hch.mono_budget hY') (ih Y' hY')
-  case deadMutBorrow =>
-    intros
-    exact .deadMutBorrow (by assumption) (by assumption)
-  case mutLoan =>
-    intros
-    exact .mutLoan (by assumption) (by assumption)
-  case cyclicMutLoan =>
-    intros
-    exact .cyclicMutLoan (by assumption) (by assumption)
-  case cyclicMutBorrow =>
-    intros
-    exact .cyclicMutBorrow (by assumption) (by assumption) (by assumption)
-  case virtualMutLoan =>
-    intros
-    rename_i hv hbc _ ih Y' hY'
-    exact .virtualMutLoan hv hbc (ih Y' hY')
-  case fakeMutLoan =>
-    intros
-    rename_i hv hallow _ ih Y' hY'
-    exact .fakeMutLoan hv hallow (ih Y' hY')
-  case shrLoan =>
-    intros
-    rename_i hv hvis _ ih Y' hY'
-    exact .shrLoan hv hvis (ih Y' hY')
-  case shrBorrow =>
-    intros
-    exact .shrBorrow (by assumption)
-  case deadShrBorrow =>
-    intros
-    exact .deadShrBorrow (by assumption)
-  case resLoan =>
-    intros
-    rename_i hv hch _ hbc ih Y' hY'
-    exact .resLoan hv (hch.mono_budget hY') (ih Y' hY') hbc
-  case resBorrow =>
-    intros
-    exact .resBorrow (by assumption) (by assumption)
-  case activatedResLoan =>
-    intros
-    exact .activatedResLoan (by assumption) (by assumption) (by assumption) (by assumption)
-  case ghost =>
-    intros
-    rename_i hv _ ih Y' hY'
-    exact .ghost hv (ih Y' hY')
-  case activatedResBorrow =>
-    intros
-    exact .activatedResBorrow (by assumption) (by assumption) (by assumption)
-  case cyclicResLoan =>
-    intros
-    exact .cyclicResLoan (by assumption) (by assumption)
-  case cyclicResBorrow =>
-    intros
-    exact .cyclicResBorrow (by assumption) (by assumption)
-  case box =>
-    intros
-    rename_i hv _ ih Y' hY'
-    exact .box hv (ih Y' hY')
-  case adt =>
-    intros
-    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hk _ Y' hY'
-    exact .adt hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY
-      (fun hc => ⟨LftMultiset.subset_trans (hconsY hc).1 hY', (hconsY hc).2⟩) hnconsY hk
-  case bot =>
-    intros
-    exact .bot (by assumption)
-
-/-- The root budget of a value is that of another value with the same hidden lifetimes. -/
-theorem Forgettable.of_hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {v w : Value}
-    (h : Forgettable D Δ Γ μ Α (w.hiddenOf : LftMultiset) inside v)
-    (heq : v.hiddenOf = w.hiddenOf) :
-    Forgettable D Δ Γ μ Α (v.hiddenOf : LftMultiset) inside v :=
-  heq ▸ h
-
-/-- The root budget of a value whose hidden lifetimes grew. -/
-theorem Forgettable.of_hiddenOf_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {v w : Value}
-    (h : Forgettable D Δ Γ μ Α (w.hiddenOf : LftMultiset) inside v)
-    (hle : w.hiddenOf ≤ v.hiddenOf) :
-    Forgettable D Δ Γ μ Α (v.hiddenOf : LftMultiset) inside v :=
-  h.mono_budget (fun γ => Multiset.count_le_of_le γ hle)
-
-/-- Retargeting `Α` retargets its filter below `μ`. -/
-theorem BC.LftSet.filterLe_retarget {Γ : BC.LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet}
-    (h : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
-    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
-      BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ μ Α', BC.LftLe Γ β γ := by
-  intro β hβ
-  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
-  rcases h γ hγ with hdead | ⟨δ, hδ, hγδ⟩
-  · exact Or.inl (hdead.leDead hβγ)
-  · exact Or.inr ⟨β, BC.LftSet.mem_filterLe.mpr ⟨hv, hle, δ, hδ, .trans hβγ hγδ⟩,
-      BC.LftLe.refl rfl⟩
-
-/-- Weakening the context retargets the filter. -/
-theorem BC.LftSet.filterLe_ctxLe_retarget {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
-    {μ : Option Lifetime} {Α : BC.LftSet} :
-    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
-      BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
-  intro β hβ
-  rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hmem | hdead
-  · exact Or.inr ⟨β, hmem, BC.LftLe.refl rfl⟩
-  · exact Or.inl hdead
-
-/-- The filter below `μ` retargets to the set it filters. -/
-theorem BC.LftSet.filterLe_retarget_self {Γ : BC.LftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} :
-    ∀ β ∈ BC.LftSet.filterLe Γ μ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ := by
-  intro β hβ
-  obtain ⟨-, -, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
-  exact Or.inr ⟨γ, hγ, hβγ⟩
+    HasType D Δ Γ Α target τ := by
+  -- TODO(exadt-w3): FALSE as stated for the positional typing, as `HasType.ofSubtypeBack`
+  -- (same counterexample; decision needed).
+  sorry
 
 /-- The retargeting hypothesis of `Value.WellFormed.change_alpha_core`: every lifetime of
     `Α` is dead, kept in `Α'`, or below a lifetime of `Α'` that is not hidden in `S`. -/
@@ -2156,6 +1832,652 @@ private theorem mem_hiddenOf_foldl {vs : List Value} {w : Value} (hw : w ∈ vs)
   rcases hγ with hγ | hγ
   · exact Or.inl (hiddenAdt_subset_foldl hw ∅ hγ)
   · exact Or.inr (Multiset.mem_of_le (retained_le_foldl hw 0) hγ)
+
+/-- Retargeting the enclosing shared-loan set of `chain_forget`: every lifetime of `Α` is dead,
+    kept in `Α'`, or below a witness of `Α'` outside `S`, where `S` covers the forbidden
+    lifetimes of `Γ` and the budget `Y`. The chain's binders are paid from `Y`, so the witnesses
+    are never forbidden in its step contexts (ExtSubtype-SharedLoan-Subsumed and
+    ExtForgettable-SharedLoan only accept non-forbidden witnesses). There is no `inside = true`
+    exception: the chain reads the index at any `inside` (session 2026-10-27u, D-α). -/
+theorem chainForget.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} {S : Finset Lifetime} (h : chainForget D Δ Γ μ Α Y inside τ)
+    (hΑ : AlphaRetargetHidden Γ.ctx S Α Α') (hS : Γ.forbidden ⊆ S) (hY : ∀ a ∈ Y, a ∈ S) :
+    chainForget D Δ Γ μ Α' Y inside τ := by
+  obtain ⟨Y₁, X, τ', hYX, hc, hch, hf⟩ := h
+  have hY₁ : ∀ a ∈ Y₁, a ∈ S := fun a ha =>
+    hY a (Multiset.mem_of_le (le_trans (Multiset.le_add_right _ _) hYX) ha)
+  have hXS : ∀ a ∈ X, a ∈ S := fun a ha =>
+    hY a (Multiset.mem_of_le (le_trans (Multiset.le_add_left _ _) hYX) (Finset.mem_val.mpr ha))
+  have hnf : ∀ {X' : Finset Lifetime}, (∀ a ∈ X', a ∈ S) → ∀ γ : Option Lifetime,
+      (∀ a, γ = some a → a ∉ S) → (Γ.withExists (Γ.exists ∪ X')).NotForbidden γ := by
+    intro X' hX' γ hγ a ha hfa
+    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withExists, Finset.mem_union] at hfa
+    rcases hfa with (hfa | hfa) | hfa
+    · exact hγ a ha (hS (Finset.mem_union_left _ hfa))
+    · exact hγ a ha (hX' a hfa)
+    · exact hγ a ha (hS (Finset.mem_union_right _ hfa))
+  refine ⟨Y₁, X, τ', hYX, hc, hch.map (fun _ => le_rfl) (fun X' hX' a b hab => ?_), ?_⟩
+  · refine hab.retarget_alpha (fun β hβ => ?_)
+    rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
+    · exact Or.inl hd
+    · exact Or.inr (Or.inl hm)
+    · exact Or.inr (Or.inr ⟨γ, hγ, hnf (fun a ha => hY₁ a (hX'.mem_ofMultiset ha)) γ hγS, hle⟩)
+  · refine hf.change_alpha (fun β hβ => ?_)
+    rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
+    · exact Or.inr (Or.inl hd)
+    · exact Or.inr (Or.inr (Or.inl hm))
+    · exact Or.inr (Or.inr (Or.inr ⟨γ, hγ, hnf hXS γ hγS, hle⟩))
+
+/-- A set covering a multiset covers a smaller one. -/
+private theorem mem_of_le_cover {S : Finset Lifetime} {m m' : Multiset Lifetime} (h : m ≤ m')
+    (hm' : ∀ a ∈ m', a ∈ S) : ∀ a ∈ m, a ∈ S :=
+  fun a ha => hm' a (Multiset.mem_of_le h ha)
+
+/-- A lifetime of a sum of budgets is in one of them. -/
+private theorem exists_mem_of_mem_lftBudgetSum {Ys : List (Multiset Lifetime)} {a : Lifetime}
+    (h : a ∈ lftBudgetSum Ys) : ∃ j, ∃ hj : j < Ys.length, a ∈ Ys[j] := by
+  unfold lftBudgetSum at h
+  induction Ys with
+  | nil => simp at h
+  | cons y ys ih =>
+    rw [List.sum_cons, Multiset.mem_add] at h
+    rcases h with h | h
+    · exact ⟨0, by simp, h⟩
+    · obtain ⟨j, hj, hj'⟩ := ih h
+      exact ⟨j + 1, by simp only [List.length_cons]; omega, by simpa using hj'⟩
+
+/-- **Retargeting the enclosing shared-loan set** for LLBCα forgettability: the counterpart of
+    `BC.Forgettable.change_alpha`. Every lifetime of `Α` is dead, kept in `Α'`, or below a
+    witness of `Α'` outside `S`, where `S` covers the forbidden lifetimes of `Γ`, the budget `Y`
+    and the hidden lifetimes of `v` (they cover every budget of the derivation, including the
+    root budgets `hidden(·)` of the fields of a folded ADT value): the leaf premises
+    `chain_forget` bind lifetimes of these budgets, and a bound lifetime cannot witness a hidden
+    shared loan (`chainForget.change_alpha_core`). There is no `inside = true` exception
+    (session 2026-10-27u, D-α: FALSE with it). -/
+theorem Forgettable.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    {S : Finset Lifetime} (h : Forgettable D Δ Γ μ Α Y inside v)
+    (hΑ : AlphaRetargetHidden Γ.ctx S Α Α') (hS : Γ.forbidden ⊆ S) (hY : ∀ a ∈ Y, a ∈ S)
+    (hv : ∀ a ∈ v.hiddenOf, a ∈ S) :
+    Forgettable D Δ Γ μ Α' Y inside v := by
+  suffices H : ∀ Α'' : BC.LftSet, AlphaRetargetHidden Γ.ctx S Α Α'' → Γ.forbidden ⊆ S →
+      (∀ a ∈ Y, a ∈ S) → (∀ a ∈ v.hiddenOf, a ∈ S) → Forgettable D Δ Γ μ Α'' Y inside v from
+    H Α' hΑ hS hY hv
+  clear hΑ hS hY hv
+  induction h with
+  | var he ht =>
+    intro _ _ _ _ _
+    exact .var he ht
+  | lit he =>
+    intro _ _ _ _ _
+    exact .lit he
+  | deadMutBorrow he hnf =>
+    intro _ _ _ _ _
+    exact .deadMutBorrow he hnf
+  | mutLoan he hbc =>
+    intro _ hΑ hS hY _
+    exact .mutLoan he (hbc.change_alpha_core hΑ hS hY)
+  | cyclicMutLoan he hbc =>
+    intro _ hΑ hS hY _
+    exact .cyclicMutLoan he (hbc.change_alpha_core hΑ hS hY)
+  | cyclicMutBorrow he hY₁ hcs hch _ ih =>
+    intro _ hΑ hS hY hv
+    exact .cyclicMutBorrow he hY₁ hcs hch (ih _ (.of_kept fun _ hβ => Or.inr hβ) hS hY (mem_of_le_cover
+      (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | virtualMutLoan he hbc _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    exact .virtualMutLoan rfl (hbc.change_alpha_core hΑ hS hY) (ih _ hΑ hS hY (mem_of_le_cover
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | fakeMutLoan he hallow _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    exact .fakeMutLoan rfl hallow (ih _ hΑ hS hY (mem_of_le_cover
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | shrLoan he hvis _ ih =>
+    intro _ hΑ hS hY hv
+    refine .shrLoan he (fun hvt => ?_) (ih _ ?_ hS hY (mem_of_le_cover
+      (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+    · rcases hvis hvt with hin | hdead | ⟨γ, hγ, hle⟩
+      · exact Or.inl hin
+      · exact Or.inr (Or.inl hdead)
+      · rcases hΑ.weak γ hγ with hd | ⟨δ, hδ, hγδ⟩
+        · exact Or.inr (Or.inl (hd.leDead hle))
+        · exact Or.inr (Or.inr ⟨δ, hδ, hle.trans hγδ⟩)
+    · split_ifs
+      · exact hΑ.insert _
+      · exact hΑ
+  | shrBorrow he =>
+    intro _ _ _ _ _
+    exact .shrBorrow he
+  | deadShrBorrow he =>
+    intro _ _ _ _ _
+    exact .deadShrBorrow he
+  | resBorrow he hbcT hbcF =>
+    intro _ hΑ hS hY _
+    exact .resBorrow he (fun h => (hbcT h).change_alpha_core hΑ hS hY)
+      (fun h => (hbcF h).change_alpha_core hΑ hS hY)
+  | activatedResBorrow he hbc _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    exact .activatedResBorrow rfl (hbc.change_alpha_core hΑ hS hY) (ih _ hΑ hS hY
+      (mem_of_le_cover (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | cyclicResBorrow he hbc =>
+    intro _ hΑ hS hY _
+    exact .cyclicResBorrow he (hbc.change_alpha_core hΑ hS hY)
+  | resLoan he hY₁ hcs hch _ hbc ih =>
+    intro _ hΑ hS hY hv
+    exact .resLoan he hY₁ hcs hch (ih _ (hΑ.filterLe _) hS hY (mem_of_le_cover
+      (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+      (hbc.change_alpha_core hΑ hS hY)
+  | activatedResLoan he hnf hbc _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    refine .activatedResLoan rfl hnf (hbc.change_alpha_core hΑ hS hY) (ih _ hΑ hS hY
+      (mem_of_le_cover ?_ hv))
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+    exact Multiset.le_add_right _ _
+  | ghost he _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    refine .ghost rfl (ih _ hΑ hS hY (mem_of_le_cover ?_ hv))
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+    exact Multiset.le_add_right _ _
+  | cyclicResLoan he hbc =>
+    intro _ hΑ hS hY _
+    exact .cyclicResLoan he (hbc.change_alpha_core hΑ hS hY)
+  | box he _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    exact .box rfl (ih _ hΑ hS hY (mem_of_le_cover
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | bot he =>
+    intro _ _ _ _ _
+    exact .bot he
+  | fnPtr he =>
+    intro _ _ _ _ _
+    exact .fnPtr he
+  | tuple he hlenY hsum hfund _ ih =>
+    intro _ hΑ hS hY _
+    have hsumS := mem_of_le_cover hsum hY
+    refine .tuple he hlenY hsum hfund (fun i hi hi' => ih i hi hi' _ hΑ ?_
+      (mem_of_le_cover (lftBudgetSum_ge hi') hsumS)
+      (mem_of_le_cover (hfund i hi hi') (mem_of_le_cover (lftBudgetSum_ge hi') hsumS)))
+    intro a ha
+    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, Finset.mem_union] at ha
+    rcases ha with ha | ha | ha
+    · exact hS (Finset.mem_union_left _ ha)
+    · exact hS (Finset.mem_union_right _ ha)
+    · exact hsumS a (Multiset.mem_of_le (lftBudgetSumExcept_le_sum _ i)
+        (Multiset.mem_toFinset.mp ha))
+  | mutBorrow he hY₁ hcs hch _ ih =>
+    intro _ hΑ hS hY hv
+    exact .mutBorrow he hY₁ hcs hch (ih _ (hΑ.filterLe _) hS hY (mem_of_le_cover
+      (by rw [he]; simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+  | @adt Γ μ Α Y inside v T T_d n cons αs? τs vs ηs Γ' Ys he hd hshape hlenτ hm hlenvs
+      hclause hΓ' hlenY hconsY hnconsY _ ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    have hle : BC.Ctx.Le Γ.ctx Γ'.ctx := by
+      rw [hΓ']
+      exact Γ.ctxLe_extendC _
+    have hex : Γ'.exists ⊆ Γ.exists := by
+      rw [hΓ']
+      exact Finset.inter_subset_left
+    have hcons : Γ'.consumed = Γ.consumed := by
+      rw [hΓ']
+      rfl
+    have hfield : ∀ k (hk : k < vs.length), ∀ a ∈ vs[k].hiddenOf, a ∈ S := by
+      intro k hk a ha
+      apply hv a
+      have hm := mem_hiddenOf_foldl (List.getElem_mem hk) ha
+      simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Multiset.mem_add,
+        Finset.mem_val, Finset.mem_union] at hm ⊢
+      rcases hm with hm | hm
+      · exact Or.inl (Or.inl hm)
+      · exact Or.inr hm
+    have hYk : ∀ k (hk : k < vs.length) (hk' : k < Ys.length), ∀ a ∈ Ys[k], a ∈ S := by
+      intro k hk hk'
+      cases cons with
+      | true =>
+        exact mem_of_le_cover (lftBudgetSum_ge hk') (mem_of_le_cover (hconsY rfl).1 hY)
+      | false =>
+        rw [hnconsY rfl k hk hk']
+        exact hfield k hk
+    refine .adt rfl hd hshape hlenτ hm hlenvs (fun hc => ?_) hΓ' hlenY hconsY hnconsY
+      (fun k hk hk' => ih k hk hk' _ (hΑ.ctxLe hle) ?_ (hYk k hk hk') (hfield k hk))
+    · obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+      exact ⟨αs, hsome, hlenα, hforget.change_alpha_core hΑ hS hY⟩
+    · intro a ha
+      simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withConsumed, Finset.mem_union] at ha
+      rcases ha with ha | ha | ha
+      · exact hS (Finset.mem_union_left _ (hex ha))
+      · rw [hcons] at ha
+        exact hS (Finset.mem_union_right _ ha)
+      · cases cons with
+        | true =>
+          exact mem_of_le_cover (hconsY rfl).1 hY a (Multiset.mem_of_le
+            (lftBudgetSumExcept_le_sum Ys k) (Multiset.mem_toFinset.mp ha))
+        | false =>
+          obtain ⟨j, hj, hj'⟩ := exists_mem_of_mem_lftBudgetSum (Multiset.mem_of_le
+            (lftBudgetSumExcept_le_sum Ys k) (Multiset.mem_toFinset.mp ha))
+          exact hYk j (hlenY ▸ hj) hj a hj'
+  | ifThenElse he _ hbc ih =>
+    intro _ hΑ hS hY hv
+    subst he
+    exact .ifThenElse rfl (ih _ hΑ hS hY (mem_of_le_cover
+      (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hv))
+      (hbc.change_alpha_core hΑ hS hY)
+
+/-- **Retargeting the enclosing shared-loan set of a positional typing.** A lifetime of `Α` is
+    dead, kept, or below a lifetime of `Α'` outside `S`, where `S` covers the budget and the
+    consumed lifetimes (so the witnesses are never forbidden in a step context). -/
+theorem HasTypeY.retarget_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) :
+    ∀ {Α' : BC.LftSet} {S : Finset Lifetime}, Γ.exists = ∅ → (∀ γ ∈ Y, γ ∈ S) →
+      Γ.consumed ⊆ S → (∀ γ ∈ v.hiddenOf, γ ∈ S) →
+      (∀ β ∈ Α, BC.LftDead Γ.ctx β ∨ β ∈ Α' ∨
+        ∃ γ ∈ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ.ctx β γ) →
+      HasTypeY D Δ Γ Α' Y v τ := by
+  have hnfX : ∀ {Γ : BC.ExtLftCtx} {S X : Finset Lifetime} {γ : Option Lifetime},
+      Γ.exists = ∅ → Γ.consumed ⊆ S → X ⊆ S → (∀ a, γ = some a → a ∉ S) →
+      (Γ.withExists (Γ.exists ∪ X)).NotForbidden γ := by
+    intro Γ S X γ hΓ hC hX hγ a ha hf
+    simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.withExists, hΓ, Finset.empty_union,
+      Finset.mem_union] at hf
+    rcases hf with hf | hf
+    · exact hγ a ha (hX hf)
+    · exact hγ a ha (hC hf)
+  have hfilter : ∀ {Γ₀ : BC.LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet}
+      {S : Finset Lifetime},
+      (∀ β ∈ Α, BC.LftDead Γ₀ β ∨ β ∈ Α' ∨
+        ∃ γ ∈ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ₀ β γ) →
+      ∀ β ∈ BC.LftSet.filterLe Γ₀ μ Α, BC.LftDead Γ₀ β ∨ β ∈ BC.LftSet.filterLe Γ₀ μ Α' ∨
+        ∃ γ ∈ BC.LftSet.filterLe Γ₀ μ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ₀ β γ := by
+    intro Γ₀ μ Α Α' S hΑ β hβ
+    obtain ⟨hv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+    rcases hΑ γ hγ with hd | hm | ⟨δ, hδ, _, hγδ⟩
+    · exact Or.inl (hd.leDead hβγ)
+    · exact Or.inr (Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hv, hle, γ, hm, hβγ⟩))
+    · exact Or.inr (Or.inl (BC.LftSet.mem_filterLe.mpr ⟨hv, hle, δ, hδ, hβγ.trans hγδ⟩))
+  have hstep : ∀ {Γ : BC.ExtLftCtx} {Α Α' : BC.LftSet} {S X : Finset Lifetime} {a b : BC.Value},
+      Γ.exists = ∅ → Γ.consumed ⊆ S → X ⊆ S →
+      (∀ β ∈ Α, BC.LftDead Γ.ctx β ∨ β ∈ Α' ∨
+        ∃ γ ∈ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ.ctx β γ) →
+      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α .regular a b →
+      BC.ExtSubtype D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) Α' .regular a b := by
+    intro Γ Α Α' S X a b hΓ hC hX hΑ hab
+    refine hab.retarget_alpha (fun β hβ => ?_)
+    rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
+    · exact Or.inl hd
+    · exact Or.inr (Or.inl hm)
+    · exact Or.inr (Or.inr ⟨γ, hγ, hnfX hΓ hC hX hγS, hle⟩)
+  induction h with
+  | exact htgt hY hnf =>
+    intro _ _ _ _ _ _ _
+    exact .exact htgt hY hnf
+  | @tail Γ _ Y Y₁ Y₂ _ _ _ _ hch hY hcons hnfτ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    have hY₁ : ∀ γ ∈ Y₁, γ ∈ S := fun γ hγ =>
+      hYS γ (Multiset.mem_of_le (le_trans (Multiset.le_add_right _ _) hY) hγ)
+    have hY₂ : ∀ γ ∈ Y₂, γ ∈ S := fun γ hγ =>
+      hYS γ (Multiset.mem_of_le (le_trans (Multiset.le_add_left _ _) hY) hγ)
+    refine .tail (ih hΓ hY₁ hC hV hΑ) (hch.map (fun _ => le_rfl) (fun X hX _ _ hab => ?_)) hY hcons
+      hnfτ
+    exact hstep hΓ hC (fun γ hγ => hY₂ γ (hX.mem_ofMultiset hγ)) hΑ hab
+  | @tuple Γ _ Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    have hsumS : ∀ γ ∈ lftBudgetSum Ys, γ ∈ S := fun γ hγ => hYS γ (Multiset.mem_of_le hsum hγ)
+    refine .tuple hsrc htgt hlen hlenY hsum hfund (fun i hi hi' hi'' => ih i hi hi' hi'' hΓ
+      (fun γ hγ => hsumS γ (Multiset.mem_of_le (lftBudgetSum_ge hi'') hγ)) ?_
+      (fun γ hγ => hsumS γ (Multiset.mem_of_le (lftBudgetSum_ge hi'')
+        (Multiset.mem_of_le (hfund i hi hi'') hγ))) hΑ)
+    exact Finset.union_subset hC (fun γ hγ => hsumS γ (Multiset.mem_of_le
+      (lftBudgetSumExcept_le_sum Ys i) (Multiset.mem_toFinset.mp hγ)))
+  | @cons Γ _ Y _ _ _ _ _ _ _ _ _ Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    have hsumS : ∀ γ ∈ lftBudgetSum Ys, γ ∈ S := fun γ hγ => hYS γ (Multiset.mem_of_le hsum hγ)
+    refine .cons hsrc htgt hlen hlenY hsum hfund (fun k hk hk' hk'' => ih k hk hk' hk'' hΓ
+      (fun γ hγ => hsumS γ (Multiset.mem_of_le (lftBudgetSum_ge hk'') hγ)) ?_
+      (fun γ hγ => hsumS γ (Multiset.mem_of_le (lftBudgetSum_ge hk'')
+        (Multiset.mem_of_le (hfund k hk hk'') hγ))) hΑ)
+    exact Finset.union_subset hC (fun γ hγ => hsumS γ (Multiset.mem_of_le
+      (lftBudgetSumExcept_le_sum Ys k) (Multiset.mem_toFinset.mp hγ)))
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    exact .mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj
+      (ih hΓ (fun γ hγ => hYS γ (Multiset.mem_of_le hYc hγ)) hC
+        (fun γ hγ => hV γ (by rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+          using hγ)) (hfilter hΑ))
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    refine .resLoan hsrc htgt hge hle hnf hp ?_ hnfp hnfp' hnff hnff' hYc hdisj
+      (ih hΓ (fun γ hγ => hYS γ (Multiset.mem_of_le hYc hγ)) hC
+        (fun γ hγ => hV γ (by rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained]
+          using hγ)) (hfilter hΑ))
+    refine hf.retarget_alpha (fun β hβ => ?_)
+    rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
+    · exact Or.inl hd
+    · exact Or.inr (Or.inl hm)
+    · refine Or.inr (Or.inr ⟨γ, hγ, fun a ha hfa => ?_, hle⟩)
+      simp only [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.seal, Finset.empty_union, hΓ] at hfa
+      exact hγS a ha (hC hfa)
+  | shrLoanHidden hsrc _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    exact .shrLoanHidden hsrc (ih hΓ hYS hC (fun γ hγ => hV γ (by
+      rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hγ)) hΑ)
+  | ghost hsrc _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    refine .ghost hsrc (ih hΓ hYS hC (fun γ hγ => hV γ ?_) hΑ)
+    rw [hsrc]
+    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
+    exact Multiset.mem_of_le (Multiset.le_add_right _ _) hγ
+  | box hsrc htgt _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    exact .box hsrc htgt (ih hΓ hYS hC (fun γ hγ => hV γ (by
+      rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hγ)) hΑ)
+  | @bot Γ _ Y _ _ _ X htgt hX hXc hxf hf hct hnfv =>
+    intro Α' S hΓ hYS hC hV hΑ
+    have hXS : X ⊆ S := fun γ hγ => hYS γ (Multiset.mem_of_le hX (Finset.mem_val.mpr hγ))
+    refine .bot htgt hX hXc (hxf.change_alpha (fun β hβ => ?_))
+      (hf.change_alpha_core hΑ ?_ hYS hV) hct hnfv
+    · rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
+      · exact Or.inr (Or.inl hd)
+      · exact Or.inr (Or.inr (Or.inl hm))
+      · exact Or.inr (Or.inr (Or.inr ⟨γ, hγ, hnfX hΓ hC hXS hγS, hle⟩))
+    · intro a hfa
+      simp only [BC.ExtLftCtx.forbidden, hΓ, Finset.empty_union] at hfa
+      exact hC hfa
+  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    exact .ifThenElseTrue hsrc htgt hYv hdisj hnf
+      (ih hΓ (fun γ hγ => hYS γ (Multiset.mem_of_le hYv hγ)) hC (fun γ hγ => hV γ (by
+        rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hγ)) hΑ)
+  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    intro Α' S hΓ hYS hC hV hΑ
+    exact .ifThenElseFalse hsrc htgt hYv hdisj hnf
+      (ih hΓ (fun γ hγ => hYS γ (Multiset.mem_of_le hYv hγ)) hC (fun γ hγ => hV γ (by
+        rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hγ)) hΑ)
+
+/-- `HasType.retarget_alpha` with the finer hypothesis of
+    `BC.ExtSubtype.retarget_alpha`: a lifetime of `Α` may also be kept in `Α'`, and only
+    the witnesses actually used must not be hidden in `S ⊇ hidden(v)`. -/
+theorem HasType.retarget_alpha_hidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
+    {v : Value} {τ : BC.Value} {S : Finset Lifetime}
+    (h : HasType D Δ Γ Α v τ) (hS : ∀ γ ∈ v.hiddenOf, γ ∈ S)
+    (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ β ∈ Α' ∨
+      ∃ γ ∈ Α', (∀ a, γ = some a → a ∉ S) ∧ BC.LftLe Γ β γ) :
+    HasType D Δ Γ Α' v τ :=
+  HasTypeY.retarget_alpha h rfl hS (by simp [BC.ExtLftCtx.ext]) hS hΑ
+
+/-- **Retargeting the enclosing shared-loan set of a typing.** (`HasType.retarget_alpha_hidden`). -/
+theorem HasType.retarget_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
+    {v : Value} {τ : BC.Value}
+    (h : HasType D Δ Γ Α v τ)
+    (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ)
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
+    HasType D Δ Γ Α' v τ :=
+  h.retarget_alpha_hidden (S := v.hiddenOf.toFinset) (fun _ hγ => Multiset.mem_toFinset.mpr hγ)
+    (fun β hβ => (hΑ β hβ).imp_right fun ⟨γ, hγ, hle⟩ =>
+      Or.inr ⟨γ, hγ, fun a ha hmem => hnf γ hγ a ha (Multiset.mem_toFinset.mp hmem), hle⟩)
+
+/-- Enlarging the enclosing shared-loan set of a typing. -/
+theorem HasType.mono_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {v : Value}
+    {τ : BC.Value} (h : HasType D Δ Γ Α v τ) (hsub : Α ⊆ Α') : HasType D Δ Γ Α' v τ :=
+  h.retarget_alpha_hidden (S := v.hiddenOf.toFinset) (fun _ hγ => Multiset.mem_toFinset.mpr hγ)
+    (fun _ hβ => Or.inr (Or.inl (hsub hβ)))
+
+/-- **Relaxing the enclosing shared-loan set of a typing upwards.** The special
+    case of `HasType.retarget_alpha` in which no lifetime is dropped. -/
+theorem HasType.relax_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
+    {v : Value} {τ : BC.Value}
+    (h : HasType D Δ Γ Α v τ)
+    (hΑ : ∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ)
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ v.hiddenOf) :
+    HasType D Δ Γ Α' v τ :=
+  h.retarget_alpha (fun β hβ => Or.inr (hΑ β hβ)) hnf
+
+/-- The set covering everything a witness of `Forgettable.change_alpha_core` must avoid: the
+    forbidden lifetimes of `Γ`, the budget and the hidden lifetimes of the value. -/
+def Forgettable.witnessCover (Γ : BC.ExtLftCtx) (Y : Multiset Lifetime) (v : Value) :
+    Finset Lifetime :=
+  Γ.forbidden ∪ Y.toFinset ∪ v.hiddenOf.toFinset
+
+theorem Forgettable.witnessCover_forbidden {Γ : BC.ExtLftCtx} {Y : Multiset Lifetime}
+    {v : Value} : Γ.forbidden ⊆ Forgettable.witnessCover Γ Y v :=
+  Finset.subset_union_left.trans Finset.subset_union_left
+
+theorem Forgettable.witnessCover_budget {Γ : BC.ExtLftCtx} {Y : Multiset Lifetime}
+    {v : Value} : ∀ a ∈ Y, a ∈ Forgettable.witnessCover Γ Y v :=
+  fun _ ha => Finset.mem_union_left _ (Finset.mem_union_right _ (Multiset.mem_toFinset.mpr ha))
+
+theorem Forgettable.witnessCover_hidden {Γ : BC.ExtLftCtx} {Y : Multiset Lifetime}
+    {v : Value} : ∀ a ∈ v.hiddenOf, a ∈ Forgettable.witnessCover Γ Y v :=
+  fun _ ha => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr ha)
+
+/-- `Forgettable.change_alpha_core` with witnesses outside `Forgettable.witnessCover`: not
+    forbidden, not in the budget, not hidden in the value. -/
+theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v)
+    (hΑ : ∀ β ∈ Α, BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α', BC.LftLe Γ.ctx β γ)
+    (hnf : ∀ γ ∈ Α', ∀ a, γ = some a → a ∉ Forgettable.witnessCover Γ Y v) :
+    Forgettable D Δ Γ μ Α' Y inside v :=
+  h.change_alpha_core (.of_notHidden hΑ hnf) Forgettable.witnessCover_forbidden
+    Forgettable.witnessCover_budget Forgettable.witnessCover_hidden
+
+/-- Enlarging the enclosing shared-loan set of a forgettability derivation. -/
+theorem Forgettable.mono_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v) (hsub : Α ⊆ Α') :
+    Forgettable D Δ Γ μ Α' Y inside v :=
+  h.change_alpha_core (.of_kept fun _ hβ => Or.inr (hsub hβ)) Forgettable.witnessCover_forbidden
+    Forgettable.witnessCover_budget Forgettable.witnessCover_hidden
+
+/-- The filter below a dead lifetime retargets to any index: its lifetimes are dead. -/
+theorem AlphaRetargetHidden.filterLe_dead {Γ : BC.LftCtx} {S : Finset Lifetime}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} (hd : BC.LftDead Γ μ) :
+    AlphaRetargetHidden Γ S (BC.LftSet.filterLe Γ μ Α) Α' :=
+  .of_kept fun _ hβ => Or.inl (hd.leDead (BC.LftSet.mem_filterLe.mp hβ).2.1)
+
+/-- Forgettability at the filter below a dead lifetime is forgettability at any index. -/
+theorem Forgettable.of_filterLe_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ μ' : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {v : Value} (h : Forgettable D Δ Γ μ (BC.LftSet.filterLe Γ.ctx μ' Α) Y inside v)
+    (hd : BC.LftDead Γ.ctx μ') :
+    Forgettable D Δ Γ μ Α' Y inside v :=
+  h.change_alpha_core (.filterLe_dead hd) Forgettable.witnessCover_forbidden
+    Forgettable.witnessCover_budget Forgettable.witnessCover_hidden
+
+/-- The lifetime that `Forgettable-SharedLoan` adds to the enclosing set can be removed again
+    when it is dead or below a witness of `Α` outside `Forgettable.witnessCover` (no
+    `inside = true` exception, `Forgettable.change_alpha_core`). -/
+theorem Forgettable.of_shrLoan_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside vis : Bool}
+    {β : Option Lifetime} {v : Value}
+    (h : Forgettable D Δ Γ μ (if vis = true then insert β Α else Α) Y inside v)
+    (hguard : vis = true → BC.LftDead Γ.ctx β ∨
+      ∃ γ ∈ Α, (∀ a, γ = some a → a ∉ Forgettable.witnessCover Γ Y v) ∧ BC.LftLe Γ.ctx β γ) :
+    Forgettable D Δ Γ μ Α Y inside v := by
+  refine h.change_alpha_core (fun b hb => ?_) Forgettable.witnessCover_forbidden
+    Forgettable.witnessCover_budget Forgettable.witnessCover_hidden
+  by_cases hvt : vis = true
+  case pos =>
+    rw [if_pos hvt] at hb
+    rcases Finset.mem_insert.mp hb with hbeq | hbΑ
+    case inl =>
+      subst hbeq
+      rcases hguard hvt with hdead | hex
+      · exact Or.inl hdead
+      · exact Or.inr (Or.inr hex)
+    case inr => exact Or.inr (Or.inl hbΑ)
+  case neg =>
+    rw [if_neg hvt] at hb
+    exact Or.inr (Or.inl hb)
+
+/-- A forgettability derivation with no enclosing shared loan is a derivation at
+    any `Α`. -/
+theorem Forgettable.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ ∅ Y inside v) :
+    Forgettable D Δ Γ μ Α Y inside v :=
+  h.mono_alpha (Finset.empty_subset _)
+
+/-- **Enlarging the budget** of a forgettability derivation: the budgets of its parts and
+    of its chains only grow. -/
+theorem Forgettable.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v) (hY : Y ≤ Y') :
+    Forgettable D Δ Γ μ Α Y' inside v := by
+  revert Y'
+  apply Forgettable.rec (t := h)
+    (motive := fun Γ μ Α Y inside v _ =>
+      ∀ Y' : Multiset Lifetime, Y ≤ Y' → Forgettable D Δ Γ μ Α Y' inside v)
+  case fnPtr =>
+    intros
+    exact .fnPtr (by assumption)
+  case ifThenElse =>
+    intros
+    rename_i he _ ht ih Y' hY'
+    exact .ifThenElse he (ih Y' hY') (ht.mono_budget hY')
+  case lit =>
+    intros
+    exact .lit (by assumption)
+  case var =>
+    intros
+    exact .var (by assumption) (by assumption)
+  case tuple =>
+    intros
+    rename_i hv hlenY hsumY hfund hk _ Y' hY'
+    exact .tuple hv hlenY (le_trans hsumY hY') hfund hk
+  case mutBorrow =>
+    intros
+    rename_i hv hY₁ hcs hch _ ih Y' hY'
+    exact .mutBorrow hv (le_trans hY₁ hY') hcs hch (ih Y' hY')
+  case deadMutBorrow =>
+    intros
+    exact .deadMutBorrow (by assumption) (by assumption)
+  case mutLoan =>
+    intros
+    rename_i hv hbc Y' hY'
+    exact .mutLoan hv (hbc.mono_budget hY')
+  case cyclicMutLoan =>
+    intros
+    rename_i hv hbc Y' hY'
+    exact .cyclicMutLoan hv (hbc.mono_budget hY')
+  case cyclicMutBorrow =>
+    intros
+    rename_i hv hY₁ hcs hch _ ih Y' hY'
+    exact .cyclicMutBorrow hv (le_trans hY₁ hY') hcs hch (ih Y' hY')
+  case virtualMutLoan =>
+    intros
+    rename_i hv hbc _ ih Y' hY'
+    exact .virtualMutLoan hv (hbc.mono_budget hY') (ih Y' hY')
+  case fakeMutLoan =>
+    intros
+    rename_i hv hallow _ ih Y' hY'
+    exact .fakeMutLoan hv hallow (ih Y' hY')
+  case shrLoan =>
+    intros
+    rename_i hv hvis _ ih Y' hY'
+    exact .shrLoan hv hvis (ih Y' hY')
+  case shrBorrow =>
+    intros
+    exact .shrBorrow (by assumption)
+  case deadShrBorrow =>
+    intros
+    exact .deadShrBorrow (by assumption)
+  case resLoan =>
+    intros
+    rename_i hv hY₁ hcs hch _ hbc ih Y' hY'
+    exact .resLoan hv (le_trans hY₁ hY') hcs hch (ih Y' hY') (hbc.mono_budget hY')
+  case resBorrow =>
+    intros
+    rename_i hv hbcT hbcF Y' hY'
+    exact .resBorrow hv (fun h => (hbcT h).mono_budget hY') (fun h => (hbcF h).mono_budget hY')
+  case activatedResLoan =>
+    intros
+    rename_i hv hnf hbc _ ih Y' hY'
+    exact .activatedResLoan hv hnf (hbc.mono_budget hY') (ih Y' hY')
+  case ghost =>
+    intros
+    rename_i hv _ ih Y' hY'
+    exact .ghost hv (ih Y' hY')
+  case activatedResBorrow =>
+    intros
+    rename_i hv hbc _ ih Y' hY'
+    exact .activatedResBorrow hv (hbc.mono_budget hY') (ih Y' hY')
+  case cyclicResLoan =>
+    intros
+    rename_i hv hbc Y' hY'
+    exact .cyclicResLoan hv (hbc.mono_budget hY')
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hbc Y' hY'
+    exact .cyclicResBorrow hv (hbc.mono_budget hY')
+  case box =>
+    intros
+    rename_i hv _ ih Y' hY'
+    exact .box hv (ih Y' hY')
+  case adt =>
+    intros
+    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hk _ Y' hY'
+    exact .adt hv hd hshape hlenτ hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.mono_budget hY'⟩) hΓ' hlenY
+      (fun hc => ⟨le_trans (hconsY hc).1 hY', (hconsY hc).2⟩) hnconsY hk
+  case bot =>
+    intros
+    exact .bot (by assumption)
+
+/-- The root budget of a value is that of another value with the same hidden lifetimes. -/
+theorem Forgettable.of_hiddenOf_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {v w : Value}
+    (h : Forgettable D Δ Γ μ Α w.hiddenOf inside v)
+    (heq : v.hiddenOf = w.hiddenOf) :
+    Forgettable D Δ Γ μ Α v.hiddenOf inside v :=
+  heq ▸ h
+
+/-- The root budget of a value whose hidden lifetimes grew. -/
+theorem Forgettable.of_hiddenOf_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {v w : Value}
+    (h : Forgettable D Δ Γ μ Α w.hiddenOf inside v)
+    (hle : w.hiddenOf ≤ v.hiddenOf) :
+    Forgettable D Δ Γ μ Α v.hiddenOf inside v :=
+  h.mono_budget hle
+
+/-- Retargeting `Α` retargets its filter below `μ`. -/
+theorem BC.LftSet.filterLe_retarget {Γ : BC.LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet}
+    (h : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
+      BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ μ Α', BC.LftLe Γ β γ := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  rcases h γ hγ with hdead | ⟨δ, hδ, hγδ⟩
+  · exact Or.inl (hdead.leDead hβγ)
+  · exact Or.inr ⟨β, BC.LftSet.mem_filterLe.mpr ⟨hv, hle, δ, hδ, .trans hβγ hγδ⟩,
+      BC.LftLe.refl rfl⟩
+
+/-- Weakening the context retargets the filter. -/
+theorem BC.LftSet.filterLe_ctxLe_retarget {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
+    {μ : Option Lifetime} {Α : BC.LftSet} :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
+      BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
+  intro β hβ
+  rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hmem | hdead
+  · exact Or.inr ⟨β, hmem, BC.LftLe.refl rfl⟩
+  · exact Or.inl hdead
+
+/-- The filter below `μ` retargets to the set it filters. -/
+theorem BC.LftSet.filterLe_retarget_self {Γ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ := by
+  intro β hβ
+  obtain ⟨-, -, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  exact Or.inr ⟨γ, hγ, hβγ⟩
 
 /-- **Retargeting the enclosing shared-loan set** for LLBCα well-formedness: the
     counterpart of `BC.Subtype.change_alpha` and `BC.Subtype.relax_alpha` taken
@@ -2324,7 +2646,8 @@ theorem Value.WellFormed.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
             | none => exact hwf
             | some w =>
                 simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained] at hS
-                exact ⟨hwf.1.retarget_alpha hΑw, hwf.2.1,
+                exact ⟨hwf.1.change_alpha_core hΑ
+                  (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext]) hS hS, hwf.2.1,
                   ih hwf.2.2.1 hS hΑ (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs ηs =>
             simp only [Value.WellFormed] at hwf ⊢
@@ -2459,276 +2782,14 @@ theorem BC.Value.WellFormed.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cons τ τs ih =>
       exact ih (hs τ (by simp)) (fun τ' hτ' => hs τ' (by simp [hτ']))
 
-/-- LLBCα forgettability is preserved between mutually weakening lifetime contexts, in
-    extended contexts which neither bind nor consume a lifetime, for a well-formed value
-    (in some context).
-
-    A one-way weakening does not suffice: Forgettable-MutableBorrow,
-    -CyclicMutableBorrow and -ReservedLoan compare in a context binding the hidden
-    lifetimes of the borrowed value, and extended subtyping with bindable lifetimes is
-    only invariant under a change to an equivalent context (`BC.ExtSubtype.mono_withExists`,
-    whose docstring gives a counterexample for a one-way weakening). -/
-theorem Forgettable.mono_gen {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value} (hD : D.WellFormed)
-    (hΓΓ' : BC.Ctx.Le Γ.ctx Γ'.ctx) (hΓ'Γ : BC.Ctx.Le Γ'.ctx Γ.ctx) (hX : Γ.exists = ∅)
-    (hX' : Γ'.exists = ∅) (hY₀ : Γ.consumed = ∅) (hY : Γ'.consumed = Γ.consumed)
-    (hwf : ∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) (h : Forgettable D Δ Γ μ Α Y inside v) :
-    Forgettable D Δ Γ' μ Α Y inside v := by
-  suffices H : Γ.exists = ∅ → Γ.consumed = ∅ → (∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) →
-      ∀ Γ' : BC.ExtLftCtx, BC.Ctx.Le Γ.ctx Γ'.ctx → BC.Ctx.Le Γ'.ctx Γ.ctx → Γ'.exists = ∅ →
-      Γ'.consumed = Γ.consumed → Forgettable D Δ Γ' μ Α Y inside v from
-    H hX hY₀ hwf Γ' hΓΓ' hΓ'Γ hX' hY
-  clear hΓΓ' hΓ'Γ hX hX' hY hY₀ hwf Γ'
-  apply Forgettable.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ μ Α Y inside v _ => Γ.exists = ∅ → Γ.consumed = ∅ →
-      (∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad) → ∀ Γ' : BC.ExtLftCtx,
-      BC.Ctx.Le Γ.ctx Γ'.ctx → BC.Ctx.Le Γ'.ctx Γ.ctx → Γ'.exists = ∅ →
-      Γ'.consumed = Γ.consumed → Forgettable D Δ Γ' μ Α Y inside v)
-  case literalValue => intros; trivial
-  case symbolicElim => intros; trivial
-  case symbolicSubtype => intros; trivial
-  case ifThenElse => intros; trivial
-  case fnPtr => intros; trivial
-  case fnPtr => intros; exact .fnPtr (by assumption)
-  case ifThenElse =>
-      intros; rename_i he hv ht ih hX hY₀ hwf Γ' hle hge hX' hY
-      obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-      subst he
-      exact .ifThenElse rfl (ih hX hY₀ ⟨Γ₀, Α₀, ad, hw.1⟩ Γ' hle hge hX' hY)
-        (ht.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩ hw.2.1)
-  case refl => intros; trivial
-  case transRule => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case virtualMutLoanDeadLeft => intros; trivial
-  case fakeMutLoanDeadLeft => intros; trivial
-  case shrLoan => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case botBotEmpty => intros; trivial
-  case botBotValue => intros; trivial
-  case virtualMutLoanRight => intros; trivial
-  case fakeMutLoanRight => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoanLeft => intros; trivial
-  case activatedResBorrowLeft => intros; trivial
-  case activatedResLoanRight => intros; trivial
-  case activatedResBorrowRight => intros; trivial
-  case ghost => intros; trivial
-  case lit =>
-    intros
-    exact .lit (by assumption)
-  case var =>
-    intros
-    exact .var (by assumption) (by assumption)
-  case tuple =>
-    intros
-    rename_i hv hlenY hsumY hfund _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    exact .tuple rfl hlenY hsumY hfund (fun i hi hi' =>
-      ih i hi hi' hX hY₀ ⟨Γ₀, Α₀, ad, Values.WellFormed.get hw i hi⟩ Γ' hle hge hX' hY)
-  case mutBorrow =>
-    intros
-    rename_i hv hsub _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    have hE : BC.ExtLftCtx.Equiv _ Γ' := ⟨hle, hge, hX'.trans hX.symm, hY.subset⟩
-    exact .mutBorrow rfl (hsub.equiv (hE.kill _))
-      (ih hX hY₀ ⟨_, _, _, hw.2.2.2.1⟩ Γ' hle hge hX' hY).change_alpha_inside
-  case deadMutBorrow =>
-    intros
-    rename_i hv hnf hX _ _ Γ' hle hge hX' hY
-    have hE : BC.ExtLftCtx.Equiv _ Γ' := ⟨hle, hge, hX'.trans hX.symm, hY.subset⟩
-    exact .deadMutBorrow hv (hE.notForbidden hnf)
-  case mutLoan =>
-    intros
-    rename_i hv hbc hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, -, hτf, hτs⟩ := hw
-    exact .mutLoan rfl (hbc.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutLoan_iff.mpr
-        ⟨BC.Value.WellFormed.latestFuture hτf hτs, by simp⟩))
-  case cyclicMutLoan =>
-    intros
-    rename_i hv hbc hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, -, hτf, hτs⟩ := hw
-    exact .cyclicMutLoan rfl (hbc.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutLoan_iff.mpr
-        ⟨BC.Value.WellFormed.latestFuture hτf hτs, by simp⟩))
-  case cyclicMutBorrow =>
-    intros
-    rename_i hv hch _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    have hE : BC.ExtLftCtx.Equiv _ Γ' := ⟨hle, hge, hX'.trans hX.symm, hY.subset⟩
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    refine .cyclicMutBorrow rfl (hch.equiv hE) ?_
-    rw [hE.filterLe_eq]
-    exact ih hX hY₀ ⟨_, _, _, hw.2.2.2.1⟩ Γ' hle hge hX' hY
-  case virtualMutLoan =>
-    intros
-    rename_i hv hbc _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨hvi, -, -, -, -, hτf, hτs⟩ := hw
-    exact .virtualMutLoan rfl (hbc.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutLoan_iff.mpr
-        ⟨BC.Value.WellFormed.latestFuture hτf hτs, by simp⟩))
-      (ih hX hY₀ ⟨_, _, _, hvi⟩ Γ' hle hge hX' hY)
-  case fakeMutLoan =>
-    intros
-    rename_i hv hallow _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    exact .fakeMutLoan rfl (hallow.imp_right hle.lftDead) (ih hX hY₀ ⟨_, _, _, hw⟩ Γ' hle hge hX' hY)
-  case shrLoan =>
-    intros
-    rename_i he hvis _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst he
-    refine .shrLoan rfl (fun hv => ?_) (ih hX hY₀ ⟨_, _, _, hw.2⟩ Γ' hle hge hX' hY)
-    rcases hvis hv with hin | hdead | ⟨γ, hγ, hβγ⟩
-    · exact Or.inl hin
-    · exact Or.inr (Or.inl (hle.lftDead hdead))
-    · exact Or.inr (Or.inr ⟨γ, hγ, hle.lftLe hβγ⟩)
-  case shrBorrow =>
-    intros
-    exact .shrBorrow (by assumption)
-  case deadShrBorrow =>
-    intros
-    exact .deadShrBorrow (by assumption)
-  case box =>
-    intros
-    rename_i hv _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    exact .box rfl (ih hX hY₀ ⟨_, _, _, hw⟩ Γ' hle hge hX' hY)
-  case adt =>
-    intros
-    rename_i Γ μ _ _ _ _ _ _ _ _ _ τs _ ηs Γ₁ _ he hd hshape hlenτ' hm hlenvs hclause hΓ₁
-      hlenY hconsY hnconsY _ ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst he
-    obtain ⟨-, hvs, hτs⟩ := hw
-    have hX₁ : Γ₁.exists = ∅ := by
-      rw [hΓ₁]
-      simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hX]
-    have hY₁ : Γ₁.consumed = ∅ := by
-      rw [hΓ₁]
-      simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hY₀]
-    have hle₁ : BC.Ctx.Le Γ₁.ctx (Γ'.extendC (BC.LftOptConstraint.leEach μ ηs)).ctx := by
-      rw [hΓ₁]
-      exact hle.extend (fun _ h => absurd h List.not_mem_nil) _
-    have hge₁ : BC.Ctx.Le (Γ'.extendC (BC.LftOptConstraint.leEach μ ηs)).ctx Γ₁.ctx := by
-      rw [hΓ₁]
-      exact hge.extend (fun _ h => absurd h List.not_mem_nil) _
-    exact .adt rfl hd hshape hlenτ' hm hlenvs
-      (fun hc => by
-        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-          (BC.Value.WellFormed.adt_iff.mpr ⟨⟨_, hd, by simpa using hlenα, hlenτ'⟩, hτs,
-            by simp⟩)⟩) rfl hlenY hconsY hnconsY
-      (fun k hk hk' => ih k hk hk' hX₁ hY₁ ⟨_, _, _, Values.WellFormed.get hvs k hk⟩ _ hle₁ hge₁
-        (by simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hX'])
-        (by rw [hΓ₁]; simp [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hY]))
-  case bot =>
-    intros
-    exact .bot (by assumption)
-  case resLoan =>
-    intros
-    rename_i hv ht hi hf ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, -, hvc, -, -, -, -, -, -, hτf, hτs⟩ := hw
-    have hE : BC.ExtLftCtx.Equiv _ Γ' := ⟨hle, hge, hX'.trans hX.symm, hY.subset⟩
-    exact .resLoan rfl (ht.equiv (hE.kill _))
-      (ih hX hY₀ ⟨_, _, _, hvc⟩ Γ' hle hge hX' hY).change_alpha_inside
-      (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-        (BC.Value.WellFormed.mutLoan_iff.mpr
-          ⟨BC.Value.WellFormed.latestFuture hτf hτs, by simp⟩))
-  case resBorrow =>
-    intros
-    rename_i hv hf hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, -, -, -, hcomp, -, hτp, hτf, hτs⟩ := hw
-    exact .resBorrow rfl (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutBorrow_iff.mpr
-        ⟨BC.Compat.symm hcomp, hτf, BC.Value.WellFormed.latestFuture hτp hτs, by simp⟩))
-  case activatedResLoan =>
-    intros
-    rename_i hv hnf hf hi ih hX hY₀ hwf Γ' hle hge hX' hY
-    have hE : BC.ExtLftCtx.Equiv _ Γ' := ⟨hle, hge, hX'.trans hX.symm, hY.subset⟩
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, hRL, hvl, -⟩ := hw
-    exact .activatedResLoan rfl (hE.notForbidden hnf)
-      (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-        (BC.Value.WellFormed.mutLoan_iff.mpr
-          ⟨(BC.Value.WellFormed.resLoan_iff.mp hRL).2.2.2.2.1, by simp⟩))
-      (ih hX hY₀ ⟨_, _, _, hvl⟩ Γ' hle hge hX' hY)
-  case ghost =>
-    intros
-    rename_i hv hi ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    exact .ghost rfl (ih hX hY₀ ⟨_, _, _, hw⟩ Γ' hle hge hX' hY)
-  case activatedResBorrow =>
-    intros
-    rename_i hv hf hi ih hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨hRB, hvb, -⟩ := hw
-    exact .activatedResBorrow rfl (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩ hRB)
-      (ih hX hY₀ ⟨_, _, _, hvb⟩ Γ' hle hge hX' hY)
-  case cyclicResLoan =>
-    intros
-    rename_i hv hf hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, -, -, -, hτf, hτs⟩ := hw
-    exact .cyclicResLoan rfl (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutLoan_iff.mpr
-        ⟨BC.Value.WellFormed.latestFuture hτf hτs, by simp⟩))
-  case cyclicResBorrow =>
-    intros
-    rename_i hv hf hX hY₀ hwf Γ' hle hge hX' hY
-    obtain ⟨Γ₀, Α₀, ad, hw⟩ := hwf
-    subst hv
-    obtain ⟨-, -, hcomp, -, -, hτf, hτp, hτs⟩ := hw
-    exact .cyclicResBorrow rfl (hf.mono hD hle ⟨hX, hY₀⟩ ⟨hX', hY.trans hY₀⟩
-      (BC.Value.WellFormed.mutBorrow_iff.mpr
-        ⟨hcomp, hτf, BC.Value.WellFormed.latestFuture hτp hτs, by simp⟩))
-
-/-- LLBCα forgettability is preserved between mutually weakening lifetime contexts, for a
-    well-formed value (in some context) (`Forgettable.mono_gen`). -/
+/-- LLBCα forgettability is preserved between mutually weakening lifetime contexts
+    (`Forgettable.equiv`: the contexts `ext(Γ)` and `ext(Γ')` are equivalent). -/
 theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : LftMultiset} {inside : Bool} {v : Value} (hD : D.WellFormed)
-    (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
-    (hwf : ∃ Γ₀ Α₀ ad, v.WellFormed D Δ Γ₀ Α₀ ad)
-    (h : Forgettable D Δ (.ext Γ) μ Α Y inside v) :
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ (.ext Γ) μ Α Y inside v)
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ) :
     Forgettable D Δ (.ext Γ') μ Α Y inside v :=
-  Forgettable.mono_gen (Γ := .ext Γ) (Γ' := .ext Γ') hD hΓΓ' hΓ'Γ rfl rfl rfl rfl hwf h
+  h.equiv ⟨hΓΓ', hΓ'Γ, rfl, subset_rfl⟩
 
 /-- The (*) conditions survive a change between two contexts deriving the same
     orderings (each a weakening of the other): both contexts have the same live
@@ -3484,7 +3545,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨τ, hlookup,
               ih (fun h => absurd h (by simp)) hwfInner (by simp_all; omega),
               (htype.mono hΓΓ' hΓ'Γ), hvalueFrozen.mono hFrozenSubset hHiddenSubset, hwfτ,
-              fun hconstraint => (hforget hconstraint).mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hwfInner⟩⟩
+              fun hconstraint => (hforget hconstraint).mono hΓΓ' hΓ'Γ⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
@@ -3515,7 +3576,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha_core
                 (AlphaRetargetHidden.filterLe_ctxLe hΓΓ'), hcp, hpf, hs.mono_ext hD hΓΓ' hf,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, ((hh hv).2.1.mono hΓΓ' hΓ'Γ),
-                (hh hv).2.2.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hc⟩⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
+                (hh hv).2.2.mono hΓΓ' hΓ'Γ⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf,
               hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
@@ -3535,7 +3596,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1,
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
-              hwf.2.2.2.2.1.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hwf.2.2.2.1⟩, hwf.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.mono hΓΓ' hΓ'Γ, hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1,
               (CyclicCover.mono hΓΓ' hDeadBack hwf.2.1).retarget
@@ -3565,7 +3626,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hΓΓ'.lftLe hwf.2.1,
               (hwf.2.2.1.mono (LftCtx.ctxLe_kill hΓΓ' _) (LftCtx.ctxLe_kill hΓ'Γ _)),
               hwf.2.2.2.1.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1,
-              hwf.2.2.2.2.1.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hwf.1⟩,
+              hwf.2.2.2.2.1.mono hΓΓ' hΓ'Γ,
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
@@ -3609,7 +3670,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             cases vopt with
             | none => exact hwf
             | some v =>
-                exact ⟨hwf.1.mono hD hΓΓ' hΓ'Γ ⟨_, _, _, hwf.2.2.1⟩, hwf.2.1,
+                exact ⟨hwf.1.mono hΓΓ' hΓ'Γ, hwf.2.1,
                   ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs ηs =>
             simp only [Value.WellFormed] at hwf ⊢
@@ -3695,34 +3756,58 @@ theorem subtypeSequence.prefixLatest_shape {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {
       simp only [latestFuture]
       exact ih h.2
 
-/-- LLBC^α shared subtyping is preserved by context weakening. -/
+/-- **A pinned relation in `shared-strict` is preserved by a one-way weakening**, for a
+    well-formed target: each step (binding some `X`) is carried to `⟨Γ', X, ∅⟩` by the
+    shared-mode branch of `BC.ExtSubtype.mono_gen` (no cone condition; the mode lifetime
+    condition is vacuous in `shared-strict`). -/
+theorem Pin.mono_sharedStrict {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx}
+    (hle : BC.Ctx.Le Γ Γ') {Α : BC.LftSet} {a b : BC.Value}
+    (hw : BC.Value.WellFormed D Δ.toBC b) (h : Pin D Δ (.ext Γ) Α .sharedStrict a b) :
+    Pin D Δ (.ext Γ') Α .sharedStrict a b := by
+  have H := Pin.induction_back_ext
+    (P := fun c => BC.Value.WellFormed D Δ.toBC c ∧ Pin D Δ (.ext Γ') Α .sharedStrict c b) h
+    ⟨hw, Relation.ReflTransGen.refl⟩ (fun X a' b' hab hP => by
+      have hwa := hab.wf_bwd hD hP.1
+      have hstep := BC.ExtSubtype.mono_gen.1 hab hD hwa hP.1
+        ⟨Γ', X, ∅⟩ Α .sharedStrict ⟨hle, subset_rfl, subset_rfl, subset_rfl⟩
+        (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
+        (fun _ hm => by cases hm)
+      exact ⟨hwa, Relation.ReflTransGen.head ⟨X, by rw [Chain.ext_ctx]; exact hstep⟩ hP.2⟩)
+  exact H.2
+
+/-- LLBC^α shared subtyping (in a shared mode) is preserved by context weakening. -/
 theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode}
-    {v : Value} {τ : BC.Value} (hD : D.WellFormed)
+    {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hsh : m.IsShared)
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hw : BC.Value.WellFormed D Δ.toBC τ)
     (h : SharedSubtypeVT D Δ Γ m v τ) :
     SharedSubtypeVT D Δ Γ' m v τ := by
   induction h generalizing Γ' with
   | lit hv hτ hs => exact .lit hv hτ (hs.mono_ext hD hΓΓ' (.lit rfl))
-  | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hΓΓ' (.lit rfl))
-  | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ' (.lit rfl))
+  | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hsh hΓΓ' (.lit rfl))
+  | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hsh hΓΓ' (.lit rfl))
   | ifThenElseTrue hv hτ hs hc ih =>
       rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-      -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
-      exact .ifThenElseTrue hv hτ (ih hΓΓ' hw.2.1) (Pin.ext_equiv hΓΓ' sorry hc)
+      -- TODO(exadt-w3): a pinned view in the shared mode `m` under the one-way weakening:
+      -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when the
+      -- lifetime `ρ` of `m = shared-exists(ρ)` is not in `X` (`ModeOk`), which pins do not
+      -- record; `Pin.mono_sharedStrict` covers `shared-strict`. Here the reverse weakening.
+      exact .ifThenElseTrue hv hτ (ih hsh hΓΓ' hw.2.1) (Pin.ext_equiv hΓΓ' sorry hc)
   | ifThenElseFalse hv hτ hc hs ih =>
       rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-      -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
-      exact .ifThenElseFalse hv hτ (Pin.ext_equiv hΓΓ' sorry hc) (ih hΓΓ' hw.2.2)
+      -- TODO(exadt-w3): a pinned view in the shared mode `m` under the one-way weakening:
+      -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when the
+      -- lifetime `ρ` of `m = shared-exists(ρ)` is not in `X` (`ModeOk`), which pins do not
+      -- record; `Pin.mono_sharedStrict` covers `shared-strict`. Here the reverse weakening.
+      exact .ifThenElseFalse hv hτ (Pin.ext_equiv hΓΓ' sorry hc) (ih hsh hΓΓ' hw.2.2)
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | fnPtr hv hτ hs => exact .fnPtr hv hτ (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | tuple hv hτ hlen _ ih =>
       rw [hτ, BC.Value.WellFormed.tuple_iff] at hw
-      exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ' (hw _ (List.getElem_mem _)))
+      exact .tuple hv hτ hlen (fun i hi => ih i hi hsh hΓΓ' (hw _ (List.getElem_mem _)))
   | mutBorrow hv hτ hα hp _ ih =>
       rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
-      exact .mutBorrow hv hτ (hΓΓ'.lftLe hα) (hp.mono_ext hD hΓΓ' hw.2.1) (ih hΓΓ' hw.2.2.1)
+      exact .mutBorrow hv hτ (hΓΓ'.lftLe hα) (hp.mono_ext hD hΓΓ' hw.2.1)
+        (ih hsh.strict_isShared hΓΓ' hw.2.2.1)
   | mutBorrowExists hv hτ hm hα hc _ _ =>
       -- TODO(exadt-w3): SharedSubtype-MutableBorrow-Exists continues in the mode
       -- `cross(Γ, m, γ^?)`, which may differ in the weaker context `Γ'`; this needs the
@@ -3730,25 +3815,27 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       exact sorry
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
       rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
+      have hcur := Pin.mono_sharedStrict hD hΓΓ' hw.2.2.1 (hsh.strict_eq ▸ hcurrent)
       exact .cyclicMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-        -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
-        (hpromise.mono_ext hD hΓΓ' hw.2.1) (Pin.ext_equiv hΓΓ' sorry hcurrent)
+        (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
   | cyclicMutBorrowExists hv hτ hm hα hc hcurrent =>
       exact .cyclicMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-        -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
+        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening:
+        -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when
+        -- `ρ ∉ X` (`ModeOk`), which pins do not record (a stronger context may turn a `cross`
+        -- result into `shared-exists(ρ)`); here the reverse weakening `Ctx.Le Γ' Γ` is used.
         (Pin.ext_equiv hΓΓ' sorry hcurrent)
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
+      have hcur := Pin.mono_sharedStrict hD hΓΓ' hw.2.2.1 (hsh.strict_eq ▸ hcurrent)
       exact .deadMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-        -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
-        (hpromise.mono_ext hD hΓΓ' hw.2.1) (Pin.ext_equiv hΓΓ' sorry hcurrent)
+        (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
   | deadMutBorrowExists hv hτ hm hα hc hcurrent =>
       exact .deadMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (`Chain.ext_equiv`: a
-        -- one-way weakening does not preserve a pinned view, whose steps bind lifetimes).
+        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening:
+        -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when
+        -- `ρ ∉ X` (`ModeOk`), which pins do not record (a stronger context may turn a `cross`
+        -- result into `shared-exists(ρ)`); here the reverse weakening `Ctx.Le Γ' Γ` is used.
         (Pin.ext_equiv hΓΓ' sorry hcurrent)
   | shrBorrow hv hτ hα hshared =>
       rw [hτ] at hw
@@ -3772,17 +3859,18 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       exact .cyclicMutLoan hv hmem (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
   | fakeMutLoan hv hτ hα _ ih =>
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hΓΓ' hw.1)
+      exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hsh.strict_isShared hΓΓ' hw.1)
   | fakeMutLoanExists hv hτ hm hα _ ih =>
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .fakeMutLoanExists hv hτ hm (hΓΓ'.lftLe hα) (ih hΓΓ' hw.1)
+      exact .fakeMutLoanExists hv hτ hm (hΓΓ'.lftLe hα)
+        (ih BC.ExtSubtypeMode.isShared_sharedStrict hΓΓ' hw.1)
   | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hΓΓ' hw)
+      exact .virtualMutLoanSkip hv (ih hsh hΓΓ' hw)
   | fakeMutLoanSkip hv _ ih =>
-      exact .fakeMutLoanSkip hv (ih hΓΓ' hw)
+      exact .fakeMutLoanSkip hv (ih hsh hΓΓ' hw)
   | shrLoan hv hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoan hv hτ (ih hΓΓ' hw.1)
+      exact .shrLoan hv hτ (ih hsh hΓΓ' hw.1)
   | resBorrow hv ha hb hmem hf hs =>
       have hrb := BC.Value.WellFormed.resBorrow_iff.mp (hs.wf_bwd hD hw)
       exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hf.mono_ext hD hΓΓ' hrb.2.2.1)
@@ -3800,17 +3888,17 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
         (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw))
   | activatedResBorrow hv ht hi ih =>
       rw [ht, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .activatedResBorrow hv ht (ih hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
+      exact .activatedResBorrow hv ht (ih hsh hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
         ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩))
-  | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hΓΓ' hw)
+  | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hsh hΓΓ' hw)
   | resBorrowRight hτ hinner ih =>
       rw [hτ, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .resBorrowRight hτ (ih hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
+      exact .resBorrowRight hτ (ih hsh hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
         ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩))
   | resLoan hv ha hb hp hi hmem hs ih =>
       have hrl := BC.Value.WellFormed.resLoan_iff.mp (hs.wf_bwd hD hw)
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
-        (ih hΓΓ' hrl.2.2.2.1) hmem (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+        (ih hsh.strict_isShared hΓΓ' hrl.2.2.2.1) hmem (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | resLoanExists hv hm ha hb hp hi hmem hs ih =>
       -- TODO(exadt-w3): as for SharedSubtype-MutableBorrow-Exists, the content of the
       -- loan is compared in the mode `cross(Γ, m, α'^?)`, which may differ in the weaker
@@ -3825,46 +3913,47 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       rw [ht, BC.Value.WellFormed.resLoan_iff] at hw
       exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp
         (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.2.1))
-        (ih hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
-  | ghost hv hi ih => exact .ghost hv (ih hΓΓ' hw)
-  | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hΓΓ' hw)
+        (ih hsh hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
+  | ghost hv hi ih => exact .ghost hv (ih hsh hΓΓ' hw)
+  | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hsh hΓΓ' hw)
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       rw [hτ, BC.Value.WellFormed.resLoan_iff] at hw
       exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf
-        (ih hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
+        (ih hsh hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
   | box hv hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.box_iff] at hw
-      exact .box hv hτ (ih hΓΓ' hw)
+      exact .box hv hτ (ih hsh hΓΓ' hw)
   | botBot hv hτ hcompat => exact .botBot hv hτ hcompat
-  | botEnter hv _ ih => exact .botEnter hv (ih hΓΓ' hw)
+  | botEnter hv _ ih => exact .botEnter hv (ih hsh hΓΓ' hw)
   | bot hτ hcompat => exact .bot hτ hcompat
-  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΓΓ' hw)
+  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hsh hΓΓ' hw)
   | mutLoanRight hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .mutLoanRight hτ (ih (LftCtx.ctxLe_kill hΓΓ' _) hw.1)
+      exact .mutLoanRight hτ
+        (ih BC.ExtSubtypeMode.isShared_sharedStrict (LftCtx.ctxLe_kill hΓΓ' _) hw.1)
   | shrLoanRight hτ _ ih =>
       rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoanRight hτ (ih hΓΓ' hw.1)
+      exact .shrLoanRight hτ (ih hsh hΓΓ' hw.1)
   | mutLoanRightExists hτ hm _ hs ih =>
       rw [hτ] at hw
-      exact .mutLoanRightExists hτ hm (ih hΓΓ' (hs.wf_bwd hD hw))
+      exact .mutLoanRightExists hτ hm (ih hsh hΓΓ' (hs.wf_bwd hD hw))
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hfield hlen _ ih =>
       rw [hτ] at hw
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs hfield hlen
-        (fun k hk hk' => ih k hk hk' hΓΓ' (by
+        (fun k hk hk' => ih k hk hk' hsh hΓΓ' (by
           subst hfield
           exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk'))
   | adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
       rw [hτ] at hw
       exact .adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen
-        (fun k hk hk' => ih k hk hk' hΓΓ' (by
+        (fun k hk hk' => ih k hk hk' hsh hΓΓ' (by
           subst hfield
           exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk'))
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       rw [hτ, BC.Value.WellFormed.cons_iff] at hw
       exact .cons hv hτ hlenτ hcompat hlen
-        (fun k hk => ih k hk hΓΓ' (hw.2.2 _ (List.getElem_mem _)))
+        (fun k hk => ih k hk hsh hΓΓ' (hw.2.2 _ (List.getElem_mem _)))
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Values.MutLoansLive.pointwise {Γ : BC.LftCtx} :
@@ -3897,11 +3986,9 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     v'.MutLoansLive Γ.ctx := by
   revert h
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γ _ _ v v' _ =>
+    (motive := fun _ _ v v' _ =>
       v.MutLoansLive Γ.ctx → v'.MutLoansLive Γ.ctx)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
   case fnPtr => intros; subst_vars; trivial
-  case fnPtr => intros; trivial
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -3909,16 +3996,15 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       intros; rename_i he₀ he₁ hs ht ih h
       subst he₀; subst he₁
       exact ih h
-  case ifThenElse => intros; trivial
   case refl =>
-    intro _ _ Λ v v' hv h
+    intro _ Λ v v' hv h
     subst v'
     exact h
   case transRule =>
-    intro _ _ Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ h
+    intro _ Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ h
     exact ih₁₂ (ih₀₁ h)
   case mutBorrow =>
-    intro _ _ Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
+    intro _ Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hinner ih h
     subst v
     subst v'
@@ -3926,13 +4012,14 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case cyclicMutBorrow =>
     intros
     subst_vars
-    assumption
+    rename_i ih h
+    exact ih h
   case deadMutBorrow | shrBorrow | deadShrBorrow =>
     intros
     subst_vars
     trivial
   case mutLoan =>
-    intro _ _ Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
+    intro _ Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead h
     subst v
     subst v'
@@ -3942,21 +4029,21 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst_vars
     trivial
   case virtualMutLoan =>
-    intro _ _ Λ v v' v_inner v'_inner α₀ α β τ_f
+    intro _ Λ v v' v_inner v'_inner α₀ α β τ_f
       τs τs' hv hv' hα hprefix hinner hseq hbase
-      hforget ih _ h
+      hforget ih h
     subst v
     subst v'
     change v_inner.MutLoansLive _ at h
     exact ih h
   case fakeMutLoan =>
-    intro _ _ Λ v v' v_inner v'_inner α β
+    intro _ Λ v v' v_inner v'_inner α β
       hv hv' hα hinner ih h
     subst v
     subst v'
     exact ih h
   case virtualMutLoanDeadLeft =>
-    intro Γ _ Λ v v' v_inner α₀ α τ_f τs vl
+    intro _ Λ v v' v_inner α₀ α τ_f τs vl
       hv hdead hlen hfirst hlast hsubs htos ih h
     subst v
     change v_inner.MutLoansLive _ at h
@@ -3975,26 +4062,26 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     rw [hlast] at hlastMll
     exact hlastMll
   case fakeMutLoanDeadLeft =>
-    intro _ _ Λ v v' v_inner α hv hdead hinner ih h
+    intro _ Λ v v' v_inner α hv hdead hinner ih h
     subst v
     exact ih h
   case shrLoan =>
-    intro _ _ Λ v v' v_inner v'_inner _ _ ℓ α β
+    intro _ Λ v v' v_inner v'_inner _ _ ℓ α β
       hv hv' hα _ _ hinner ih h
     subst v
     subst v'
     exact ih h
   case shrLoanDeadLeft =>
-    intro _ _ Λ v v' v_inner _ ℓ α hv hdead hinner ih h
+    intro _ Λ v v' v_inner _ ℓ α hv hdead hinner ih h
     subst v
     exact ih h
   case box =>
-    intro _ _ Λ v v' v_inner v'_inner hv hv' hinner ih h
+    intro _ Λ v v' v_inner v'_inner hv hv' hinner ih h
     subst v
     subst v'
     exact ih h
   case tuple =>
-    intro _ _ Λ v v' vs vs' hv hv' hlen hsubs ih h
+    intro _ Λ v v' vs vs' hv hv' hlen hsubs ih h
     subst v
     subst v'
     exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
@@ -4005,8 +4092,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h
   case bot =>
-    intro _ _ Λ v v' v_inner v'_inner τ hv hv' hinner
-      hforget hcompat ih _ h
+    intro _ Λ v v' v_inner v'_inner τ hv hv' hinner
+      hforget hcompat ih h
     subst v
     subst v'
     exact ih h
@@ -4015,29 +4102,28 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst_vars
     trivial
   case botBotValue =>
-    intro _ _ Λ v v' v_inner w_inner τ τ' hv hv' hcompat
-      hinner hforget hinnerCompat ih _ h
+    intro _ Λ v v' v_inner w_inner τ τ' hv hv' hcompat
+      hinner hforget hinnerCompat ih h
     subst v
     subst v'
     exact ih h
   case virtualMutLoanRight =>
-    intro _ _ Λ v v' v_inner v'_inner α τ_f τs
-      hv hv' hlive hinner hforget hbase hseq ih _ h
+    intro _ Λ v v' v_inner v'_inner α τ_f τs
+      hv hv' hlive hinner hforget hbase hseq ih h
     subst v
     subst v'
     exact ih h
   case fakeMutLoanRight =>
-    intro _ _ Λ v v' v_inner v'_inner α hv hv' hinner ih h
+    intro _ Λ v v' v_inner v'_inner α hv hv' hinner ih h
     subst v
     subst v'
     exact ih h
   case shrLoanRight =>
-    intro _ _ Λ v v' v_inner v'_inner _ ℓ α hv hv' hfresh
+    intro _ Λ v v' v_inner v'_inner _ ℓ α hv hv' hfresh
       _ _ hinner ih h
     subst v
     subst v'
     exact ih h
-  case lit => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -4047,7 +4133,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case cyclicResLoan =>
     intros
     subst_vars
-    assumption
+    rename_i ih h
+    exact ih h
   case cyclicResBorrow => intros; subst_vars; trivial
   case activatedResLoan =>
     intros
@@ -4082,28 +4169,6 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst_vars
     apply_assumption
     assumption
-  case resLoan => intros; trivial
-  case resBorrow => intros; trivial
-  case cyclicResLoan => intros; trivial
-  case cyclicResBorrow => intros; trivial
-  case activatedResLoan => intros; trivial
-  case activatedResBorrow => intros; trivial
-  case ghost => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
 
 theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs ∈ τ_f :: τs := by

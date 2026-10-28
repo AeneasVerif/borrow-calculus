@@ -569,9 +569,9 @@ private theorem Env.dissolve_cyclicMutBorrowOriginTrace
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, u_c, hsource₀, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
-    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, hsource, htrace⟩ :=
+    obtain ⟨R₀, δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀, hsource, -, htrace⟩ :=
       hlinks.cyclicLinks.borrowOrigin hinner
-    refine ⟨π_b ++ (.cycle :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, w_c,
+    refine ⟨π_b ++ (.cycle :: R₀), δ, θ_p_0, θ_p, θ_c_0, θ_c, w₀,
       hborrow.append (.cyclicMutBorrow rfl rfl hsource),
       .moved rfl hπ ?_⟩
     cases vis_l with
@@ -842,16 +842,21 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
   by_cases hprefix : Path.IsPrefix π_b π
   · obtain ⟨R, hpath, hinner⟩ :=
       hborrow.cyclicMutBorrow_prefix_inner hread hprefix hnotOuter
-    obtain ⟨R', δ, θ_p_0, θ_p, θ_c_0, θ_c, htarget, htrace⟩ :=
+    obtain ⟨R', δ, θ_p_0, θ_p, θ_c_0, θ_c, w'_c, htarget, hrel, htrace⟩ :=
       hlinks.cyclicLinks.borrowTarget hinner
-    exact ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
-      δ, θ_p_0, θ_p, θ_c_0, θ_c, w_c,
+    refine ⟨π_l ++ (if vis_l then PathElem.loan :: R' else R'),
+      δ, θ_p_0, θ_p, θ_c_0, θ_c, w'_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      .refl rfl, .refl w_c,
+      ?_, hrel.hiddenGrows,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩
+    -- TODO(exadt-w3): `w'_c.toBC ≤ w_c.toBC` in `Γ.killSet Alpha`: the retained value of the
+    -- linked cyclic borrow is related by content subtyping steps (`ContentRel`), whose
+    -- contexts are existentially quantified; needs `ContentRel` to record the steps' context
+    -- and `Subtype.toBC` along them.
+    sorry
   · obtain ⟨w₁_c, hread₁, hsub₁⟩ :=
       hwrite_b.cyclicMutBorrowTarget_subtype hD hbindingsWf
         hborrow hdata_b hread hprefix

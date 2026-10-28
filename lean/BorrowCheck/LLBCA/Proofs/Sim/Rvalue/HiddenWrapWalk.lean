@@ -513,18 +513,23 @@ theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
         exact (not_notAboveCut hS hna').elim
       case inr => exact hρ.trans hρ'.symm
   case refine_4 =>
-    intro x hx
-    obtain ⟨j, w, hl', hx'⟩ := Env.mem_hiddenAdt hx
+    have hroot := Env.hiddenOf_toFinset_subset_iff.mp hsub
+    refine Env.hiddenOf_toFinset_subset_iff.mpr (fun j w hl' => ?_)
     by_cases hj : j = i
     case pos =>
       subst hj
       rw [Env.lookup_update_self hl] at hl'
       cases hl'
-      rw [hwrite.hiddenAdt_congr hcur (by simp only [Value.hiddenAdt])] at hx'
-      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl (.base rfl rfl)).hiddenAdt_subset hx')
+      intro x hx
+      rcases hwrite.mem_hiddenOf hcur (Multiset.mem_toFinset.mp hx) with hx | hx
+      case inl => exact hroot j root hl (Multiset.mem_toFinset.mpr hx)
+      case inr =>
+        have hx' : x ∈ cur.hiddenOf := by
+          simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hx
+        exact hroot j root hl (Multiset.mem_toFinset.mpr (Multiset.mem_of_le hcur.hiddenOf_le hx'))
     case neg =>
       rw [Env.lookup_update_ne (Ne.symm hj)] at hl'
-      exact hsub ((EnvRead.base (π := ⟨j, []⟩) hl' (.base rfl rfl)).hiddenAdt_subset hx')
+      exact hroot j w hl'
   case refine_5 =>
     intro x w hm
     obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm

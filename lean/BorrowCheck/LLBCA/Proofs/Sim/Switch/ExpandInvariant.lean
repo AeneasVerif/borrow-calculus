@@ -1458,6 +1458,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       have hvl := hvr hry
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
+        ((hvr hrb).read ((Read.cons_iff (e := .cycle)).mpr ⟨_, rfl, .base rfl rfl⟩))
         (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1473,6 +1474,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       have hvl := hvr hrl
       simp only [Value.AllValidLifetimes] at hvb hvl
       exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
+        ((hvr hry).read ((Read.cons_iff (e := .cycle)).mpr ⟨_, rfl, .base rfl rfl⟩))
         (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1522,6 +1524,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
     · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
+        ((hvr hry).read ((Read.cons_iff (e := .loan)).mpr ⟨_, rfl, .base rfl rfl⟩))
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
   · intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1539,6 +1542,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
     · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
+        ((hvr hrl).read ((Read.cons_iff (e := .loan)).mpr ⟨_, rfl, .base rfl rfl⟩))
         (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1781,10 +1785,44 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     unfold Env.BorrowDepAcyclic
     intro ℓ n hd
     exact h hd.of_expand
-  · -- TODO(exadt-w3): `hidden_wf(Γ, Ω)` is preserved by simplification: `expandFn`
-    -- keeps every ADT value's hidden list (`Value.hiddenAdt_expandFn`) and the reads of
-    -- the simplified environment come from reads of `Ω` (`EnvRead.of_expand`).
-    sorry
+  · have hhw : HiddenWf D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+    obtain ⟨hdecl, ⟨hnodup, hdisj, hsub⟩, hnamed⟩ := hhw
+    rw [Env.consAnonList_nil]
+    have back : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool}
+        {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+        {ηs : List Lifetime}, EnvRead (Ω.expandFn s c) π (.adt T n cons αs? τs vs ηs) →
+        ∃ π₀ τs₀ vs₀, EnvRead Ω π₀ (.adt T n cons αs? τs₀ vs₀ ηs) ∧
+          Env.trPath s Ω π₀ = π := by
+      intro π T n cons αs? τs vs ηs hr
+      obtain ⟨π₀, y, hy, hx, hne, htr⟩ := EnvRead.of_expand hr
+      obtain ⟨τs₀, vs₀, rfl, -⟩ := Value.expand_eq_adt hx.symm hne
+      exact ⟨π₀, τs₀, vs₀, hy, htr⟩
+    refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩
+    · intro π T n cons αs? τs vs ηs hr
+      obtain ⟨π₀, τs₀, vs₀, hr₀, -⟩ := back hr
+      exact hdecl _ _ _ _ _ _ _ _ hr₀
+    · intro π T n cons αs? τs vs ηs hr
+      obtain ⟨π₀, τs₀, vs₀, hr₀, -⟩ := back hr
+      exact hnodup _ _ _ _ _ _ _ _ hr₀
+    · intro π π' T T' n n' cons cons' αs? αs'? τs τs' vs vs' ηs ηs' hr hr' hne
+      obtain ⟨π₀, τs₀, vs₀, hr₀, rfl⟩ := back hr
+      obtain ⟨π₀', τs₀', vs₀', hr₀', rfl⟩ := back hr'
+      exact hdisj _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr₀ hr₀' (fun he => hne (he ▸ rfl))
+    · intro x hx
+      apply hsub
+      obtain ⟨bv, hbv, hxv⟩ := Env.mem_hiddenOf_bindings.mp (Multiset.mem_toFinset.mp hx)
+      rw [Env.expand_bindings] at hbv
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hbv
+      rw [Value.hiddenOf_expandFn] at hxv
+      exact Multiset.mem_toFinset.mpr (Env.mem_hiddenOf_bindings.mpr ⟨q, hq, hxv⟩)
+    · intro x w hmem
+      rw [Env.expand_bindings] at hmem
+      obtain ⟨⟨b, q⟩, hq, he⟩ := List.mem_map.mp hmem
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+      rw [Value.toBC_expand s c q (hg.mem hq)]
+      exact Finset.subset_empty.mp ((Finset.inter_subset_inter
+        (BC.Value.lifetimes_expandFn_subset s c _) subset_rfl).trans (hnamed x q hq).subset)
   · -- TODO(exadt-w3): `hidden_constraints_valid(Γ, Ω)` is preserved by simplification:
     -- the witnessing shared loans, reads and ADT values survive `expandFn`
     -- (`EnvRead.expandFn`, `Read.expandFn`).

@@ -84,25 +84,29 @@ private theorem Env.resolveReserved_identity_weak
     obtain ⟨ρ, b, p'₀, p', c₀, c, body, hbr, hc⟩ := hs.cmlToCmb ho
     obtain ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr', ht, -⟩ :=
       Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hbr hΩa
-    exact ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr',
-      (ht.toCompatRec hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC
-        (hbr'.weak_value hbindings₂).2.2.1.toBC_closed).trans hc⟩
+    refine ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr', ?_⟩
+    rcases ht with ht | hrel
+    · exact (ht.toCompatRec hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC
+        (hbr'.weak_value hbindings₂).2.2.1.toBC_closed).trans hc
+    · exact (hrel.weak_compat hs.declsWf (hs.read hbr).2.2.1).2.symm.trans hc
   · intro π k A b p'₀ p' c₀ c body hr
     obtain ⟨π₀, b₀, q₀, q, d₀, d, body₀, ho, ht, -⟩ :=
       Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr hΩa
     obtain ⟨ρ, visible, a, future, suffix, hl', hc⟩ := hs.cmbToCml ho
     obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
       Env.resolveReserved_cml_target hl hb hdisj hwl hwb hlinks hl'
-    exact ⟨ρ', visible', a', future, suffix', hl'',
-      (ht.toCompatRec hs.declsWf (hr.weak_value hbindings₂).2.2.1.toBC
-        (hr.weak_value hbindings₂).2.2.1.toBC_closed).trans hc⟩
+    refine ⟨ρ', visible', a', future, suffix', hl'', ?_⟩
+    rcases ht with ht | hrel
+    · exact (ht.toCompatRec hs.declsWf (hr.weak_value hbindings₂).2.2.1.toBC
+        (hr.weak_value hbindings₂).2.2.1.toBC_closed).trans hc
+    · exact (hrel.weak_compat hs.declsWf (hs.read ho).2.2.1).2.symm.trans hc
   · intros; rename_i hl' hb'
     obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
-      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
-        hl hb hdisj hwl hwb hto hlinks hl' rfl hΩa
+      Env.resolveReserved_reserved_origin_keys hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hlinks hl' rfl
     obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
-      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
-        hl hb hdisj hwl hwb hto hlinks hb' rfl hΩa
+      Env.resolveReserved_reserved_origin_keys hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hlinks hb' rfl
     have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
     have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂
@@ -110,11 +114,11 @@ private theorem Env.resolveReserved_identity_weak
     exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.2.2.2.1 hwb'.1 hwb'.2.2.1
   · intros; rename_i hl' hb'
     obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
-      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
-        hl hb hdisj hwl hwb hto hlinks hl' rfl hΩa
+      Env.resolveReserved_reserved_origin_keys hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hlinks hl' rfl
     obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
-      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
-        hl hb hdisj hwl hwb hto hlinks hb' rfl hΩa
+      Env.resolveReserved_reserved_origin_keys hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hlinks hb' rfl
     have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
     have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂

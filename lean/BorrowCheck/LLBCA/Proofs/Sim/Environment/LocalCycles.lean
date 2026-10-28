@@ -586,14 +586,13 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     {Λ : Finset LoanId} {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v.ClosedCycles → v'.ClosedCycles := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
   case refl =>
     intros
     subst_vars
     assumption
   case transRule =>
-    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
   case literalValue | symbolicElim =>
     intros
@@ -620,8 +619,13 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case cyclicMutBorrow =>
     intros
     subst_vars
-    rename_i h
-    exact h.cyclicMutBorrow_congr
+    /- TODO(exadt-w3): Subtype-CyclicMutableBorrow now subtypes the retained content
+       `v_c ≤ v'_c` (Re-review 10). Obligation: `CMB(ℓ, v_c).ClosedCycles` and the content
+       step give `CMB(ℓ, v'_c).ClosedCycles`. The induction hypothesis needs
+       `v_c.ClosedCycles`, which fails for the cyclic mutable loans of identity `ℓ` closed by
+       this root; the motive must be generalized to `ClosedCycles` up to a set of exempt
+       identities (cyclic mutable loans with an identity in the set need no ancestor). -/
+    sorry
   case shrBorrow =>
     intros
     subst_vars
@@ -646,7 +650,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     exact .resLoan (ih (h.child (e := .loan) trivial rfl))
   case resBorrow =>
     intros
@@ -655,8 +659,11 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case cyclicResLoan =>
     intros
     subst_vars
-    rename_i h
-    exact h.cyclicResLoan_congr
+    /- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content
+       `v_c ≤ v'_c` (Re-review 10). Obligation: `CRL(ℓ, v_c).ClosedCycles` and the content
+       step give `CRL(ℓ, v'_c).ClosedCycles`; as for the cyclic mutable borrow case, the
+       motive must exempt the cyclic reserved borrows of identity `ℓ` closed by this root. -/
+    sorry
   case cyclicResBorrow =>
     intros
     subst_vars
@@ -700,7 +707,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case virtualMutLoan =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     exact .virtualMutLoan (ih (h.child (e := .loan) trivial rfl))
   case fakeMutLoan =>
     intros
@@ -708,7 +715,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     rename_i ih h
     exact .fakeMutLoan (ih (h.child (e := .loan) trivial rfl))
   case virtualMutLoanDeadLeft =>
-    intro Γ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
     subst source
     have hc := h.child (e := .loan) trivial rfl
     have hchain : ∀ i (hi : i < vs.length), vs[i].ClosedCycles := by
@@ -739,14 +746,14 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     rename_i ih h
     exact .box (ih h.unbox)
   case tuple =>
-    intro Γ Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro Α Λ source target vs vs' hv hv' hlen hs ih h
     subst source; subst target
     apply Value.ClosedCycles.tuple
     intro i hi
     exact ih i (by omega)
       (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
   case adt =>
-    intro Γ Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
+    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Value.ClosedCycles.adt
@@ -756,7 +763,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case bot =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply Value.ClosedCycles.bot
     intro w hw
     cases hw
@@ -770,7 +777,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case botBotValue =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     apply Value.ClosedCycles.bot
     intro w hw
     cases hw
@@ -778,7 +785,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
   case virtualMutLoanRight =>
     intros
     subst_vars
-    rename_i ih ihf h
+    rename_i ih h
     exact .virtualMutLoan (ih h)
   case fakeMutLoanRight =>
     intros
@@ -786,13 +793,9 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet
     rename_i ih h
     exact .fakeMutLoan (ih h)
   case shrLoanRight =>
-    intro Γ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
     exact .shrLoan (ih h)
-  case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse | ghost => intros; trivial
 
 end BorrowCheck.LLBCA
 

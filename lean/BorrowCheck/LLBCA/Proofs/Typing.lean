@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
+public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 
 @[expose] public section
 

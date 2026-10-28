@@ -114,20 +114,17 @@ private theorem Values.cmbCount_chain_le {vl : List Value} (h0 : 0 < vl.length) 
 /-- **W1a** — LLBCα subtyping never creates a cyclic mutable borrow.
 
     `Subtype-CyclicMutableBorrow` is the only rule whose target is a
-    `.cyclicMutBorrow`, and its source is a `.cyclicMutBorrow` with the *same*
-    retained value, so the count is preserved there; every other rule either
-    keeps or drops sub-values. -/
+    `.cyclicMutBorrow`, and its source is a `.cyclicMutBorrow` whose retained value is
+    subtyped (induction); every other rule either keeps or drops sub-values. -/
 private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -136,7 +133,7 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
   case resLoan =>
     intros
     subst_vars
-    rename_i ih ihf
+    rename_i ih 
     exact ih
   case activatedResLoan | activatedResBorrow | activatedResBorrowLeft =>
     intros
@@ -147,13 +144,15 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     subst_vars
     simp only [Value.cmbCount]
     assumption
-  case resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
+  case resBorrow | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | ghost =>
-    intros; trivial
+  case cyclicResLoan =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
+    assumption
   case refl =>
     intros
     subst_vars
@@ -169,7 +168,9 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
   case cyclicMutBorrow =>
     intros
     subst_vars
-    exact Nat.le_refl _
+    simp only [Value.cmbCount]
+    rename_i ih
+    exact Nat.add_le_add_left ih 1
   case deadMutBorrow =>
     intros
     subst_vars
@@ -201,7 +202,7 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     simp only [Value.cmbCount]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
+    intro _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
     subst hv
     have h0 : 0 < vl.length := by
       simp only [List.length_cons] at hlen
@@ -233,7 +234,7 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     simp only [Value.cmbCount]
     assumption
   case tuple =>
-    intro _ _ _ _ _ vs vs' hv hv' hlen _ ih
+    intro _ _ _ _ vs vs' hv hv' hlen _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -267,28 +268,11 @@ private theorem Subtype.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : F
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ vs vs' _ hv hv'
+    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' _ hv hv'
       hshape hshape' hlenτ hcompat hfold hlen hfields htyped ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
-  case lit => intros; trivial
-  case var => intros; trivial
-  case tuple => intros; trivial
-  case mutBorrow => intros; trivial
-  case deadMutBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case cyclicMutLoan => intros; trivial
-  case cyclicMutBorrow => intros; trivial
-  case virtualMutLoan => intros; trivial
-  case fakeMutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case shrBorrow => intros; trivial
-  case deadShrBorrow => intros; trivial
-  case box => intros; trivial
-  case bot => intros; trivial
-  case adt => intros; trivial
-  case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : BC.ExtLftCtx} {Α : BC.LftSet}

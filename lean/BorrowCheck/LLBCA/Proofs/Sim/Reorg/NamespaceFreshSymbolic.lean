@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 
 @[expose] public section
 
@@ -263,7 +264,8 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans])
         (by trivial))
     exact hinv.borrowDepAcyclic
-  · exact HiddenWf.replace_head Read.lit_not_adt (by simp only [Value.hiddenAdt])
+  · exact HiddenWf.replace_head Read.lit_not_adt
+      (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero])
       (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter]) hinv.hiddenWf
   · exact HiddenConstraintsValid.replace_head
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
@@ -725,16 +727,33 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           (Env.BorrowBound.write (Env.borrowBound_self _) hew (.base hl hread)
             (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) (by trivial))
           hinv.borrowDepAcyclic
-      · -- TODO(exadt-w3): hiddenWf preservation by FreshSymbolic: a literal leaf at a
-        -- mutable path is replaced by a tagged literal; every ADT value read in the new
-        -- environment is read in the old one with the same header and hidden list
-        -- (`Write.leaf_read_origin`), `hidden(Ω)` and the BC views' lifetimes of the
-        -- named bindings are unchanged.
-        sorry
-      · -- TODO(exadt-w3): hiddenConstraintsValid preservation by FreshSymbolic: shared
-        -- loans, the ADT values below them and the mutable borrows / reserved loans on
-        -- the way are read back in the old environment with the same lifetimes.
-        sorry
+      · have hwf₀ : HiddenWf D Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+        have hwf₁ : HiddenWf D Γ (Ω.update π.pos out) :=
+          HiddenWf.wrapAt (e := .deref) (X := ∅) (.base hl hread) hew
+            (fun _ _ hr hadt => Read.adt_of_oneChild (by simp) (by simp [Value.childAt]) hr hadt)
+            (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
+            (by simp [Value.toBC, BC.Value.lifetimes]) (by simp) hwf₀
+        simpa only [Env.consAnonList_nil] using hwf₁
+      · have hcv₀ : HiddenConstraintsValid Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.hiddenConstraintsValid
+        have hcv₁ : HiddenConstraintsValid Γ (Ω.update π.pos out) :=
+          HiddenConstraintsValid.writeMut hl (hm root hl)
+            (fun S vis ℓ ρ v_l hr => by
+              cases S with
+              | nil => cases hr.det (.base rfl rfl)
+              | cons e S =>
+                  obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+                  cases e with
+                  | deref => simp [Value.childAt] at hc
+                  | loan => simp [Value.childAt] at hc
+                  | bot => simp [Value.childAt] at hc
+                  | var => simp [Value.childAt] at hc
+                  | cycle => simp [Value.childAt] at hc
+                  | field i => simp [Value.childAt] at hc
+                  | ifThenElse => simp [Value.childAt] at hc)
+            hew hcv₀
+        simpa only [Env.consAnonList_nil] using hcv₁
       · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` preserved by FreshSymbolic: a literal
         -- leaf at a mutable path is replaced by a tagged literal; the cyclic pairs of `Ω'`
         -- are read back in `Ω` at the same places (`Write.leaf_read_origin`) and an anchor walk
@@ -1059,8 +1078,8 @@ private theorem namespaceRegression_invariant :
       ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
         fun π π' T T' n n' c c' αs αs' τs τs' vs vs' ηs ηs' hr => (noAdt hr).elim, ?_⟩,
       fun x w _ => by simp [LftCtx.ofBC]⟩
-    simp [Env.consAnonList, Env.hiddenAdt, namespaceRegressionEnv, Env.bindings,
-      Value.hiddenAdt, LftCtx.ofBC]
+    simp [Env.consAnonList, Env.hiddenAdt, Env.hiddenOf, namespaceRegressionEnv, Env.bindings,
+      Value.hiddenAdt, Value.hiddenOf, Value.retained, LftCtx.ofBC]
   · intro c hc
     simp [LftCtx.hconstraints, LftCtx.ofBC] at hc
   · rw [Env.consAnonList_nil]
