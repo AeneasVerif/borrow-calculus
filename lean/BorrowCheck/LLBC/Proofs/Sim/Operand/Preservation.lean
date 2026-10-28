@@ -990,10 +990,19 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨ht', hl, htransfer⟩ :=
         ih (ht.read (.ghost rfl rfl (.base rfl rfl))) (hw.read (.ghost rfl rfl (.base rfl rfl)))
       refine ⟨?_, by simpa only [Value.operandLayout] using hl, ?_⟩
-      · -- TODO(exadt-w3): `LayoutTree` of the `Copy-Ghost` result `GH(v'₀, η⃗)` from that of
-        -- `v'₀` (`ht'`): the ghost holder is transparent for `toBC`/`ToLLBC`, so the root and
-        -- read obligations of `LayoutTree` transfer through the extra `loan` projection.
-        sorry
+      · -- the ghost holder is transparent for `toBC` and the operand layout
+        rename_i v'₀ ηs
+        refine LayoutTree.of_children ⟨?_, ?_, by intros; contradiction, by intros; contradiction,
+          by intros; contradiction⟩ ?_
+        · simpa only [Value.toBC] using ht'.root.bcWf
+        · simpa only [Value.operandLayout, Value.toBC] using ht'.root.aligned
+        · intro e u hg
+          have he : u = v'₀ := by
+            unfold Value.childAt at hg
+            grind
+          subst u
+          intro P' u' hr'
+          exact ht' hr'
       · intro w he
         obtain ⟨w', hcw, htw⟩ := htransfer (ToLLBC.cases_iff.mp he)
         exact ⟨w', hcw, .ghost rfl htw⟩
