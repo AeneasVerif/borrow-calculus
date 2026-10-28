@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWriteWalk
 
 @[expose] public section
 
@@ -754,12 +755,13 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | ifThenElse => simp [Value.childAt] at hc)
             hew hcv₀
         simpa only [Env.consAnonList_nil] using hcv₁
-      · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` preserved by FreshSymbolic: a literal
-        -- leaf at a mutable path is replaced by a tagged literal; the cyclic pairs of `Ω'`
-        -- are read back in `Ω` at the same places (`Write.leaf_read_origin`) and an anchor walk
-        -- of `Ω` is one of `Ω'` (the walk never enters the literal leaf; the values it passes
-        -- through are rewritten only below the leaf's path).
-        sorry
+      · have hcc₀ : CyclicSetsCovered Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+        have hcc₁ : CyclicSetsCovered Γ (Ω.update π.pos out) :=
+          CyclicSetsCovered.wrapWrite hl (hm root hl) hw
+            (WwShape.leaf (fun _ => rfl) rfl (fun _ => rfl))
+            rfl hcc₀
+        simpa only [Env.consAnonList_nil] using hcc₁
 
 /-- The BC image of a mutable LLBCα write, read through an injective symbol
     namespace: transported from `envWrite_toBC` along a left inverse of the

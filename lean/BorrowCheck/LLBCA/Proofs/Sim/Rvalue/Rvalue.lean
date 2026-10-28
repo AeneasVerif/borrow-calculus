@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.EnlargeWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrapWalk
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWriteWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowGraphCut
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
@@ -741,6 +742,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwr : BC.EnvWrite Ω.toBC π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
     RvSim D Δ Γ Ω (.resBorrow p) (.resBorrow (some α) τ_p (some β) τ_f) Ω_r' := by
   have hhwfΩ := hinv.hiddenWf
+  have hccΩ := hinv.cyclicSetsCovered
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwfHeld
@@ -837,12 +839,29 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · -- TODO(exadt-w3): hiddenConstraintsValid preservation by Rv-ReservedBorrow: a justifying
     -- read through the new reserved loan needs the constraint's shorter lifetime below `α`.
     exact sorry
-  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Rv-ReservedBorrow: the current value
-    -- is wrapped in a reserved loan at its place (paths one `loan` deeper) and the pushed
-    -- reserved borrow holds no cyclic value; an anchor walk crossing the new loan passes
-    -- `filter_{Γ,α}` (Path-OuterLoans enters a reserved loan through the filter), so the members
-    -- it collected above the place that are not below `α` must be shown dead or not needed.
-    exact sorry
+  · have hcc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hccΩ
+    have hsh : WwShape Γ current loan [.loan] := by
+      refine .wrap (fun e c hc => ?_) rfl
+        (fun h => .enterResLoan rfl (by rw [BC.LftSet.filterLe_empty]; exact h))
+      cases e with
+      | loan =>
+          simp only [loan, Value.childAt, Option.some.injEq] at hc
+          exact ⟨rfl, hc.symm⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [loan, Value.childAt] at hc
+    have hcc₁ : CyclicSetsCovered Γ Ω' := by
+      cases hwrite with
+      | base hl' hw he =>
+          cases Option.some.inj (hl'.symm.trans hlook)
+          subst he
+          exact CyclicSetsCovered.wrapWrite hlook (hmut _ hlook) hw hsh rfl hcc₀
+    have htLeaf : ∀ e, target.childAt e = none := by
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+    simpa [Env.consAnonList] using
+      hcc₁.consAnon (fun _ _ hr => by
+        rw [Read.leaf_eq htLeaf hr]
+        simp [target, Value.IsCyclic])
   · exact envWrite_toBC hpl hacc hwrite hwr
       (by simp only [loan, Value.toBC, latestFuture, hto]; rfl) hclosed hmut hup hreal
   · simp only [target, Value.toBC, latestFuture]
