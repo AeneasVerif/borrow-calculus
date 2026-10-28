@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω')
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω')
     (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l rv_l w Ω'_l ∧

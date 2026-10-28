@@ -3982,9 +3982,14 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       rw [hτ] at hw
       exact .mutLoanRightExists hτ hm (ih hsh hΓΓ' (hs.wf_bwd hD hw))
         (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
-  | adt hv hτ hd hlenα hlenτ hcompat hm hηs hfield hlen _ ih =>
+  | resBorrowRightExists hτ hm _ hs ih =>
       rw [hτ] at hw
-      exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs hfield hlen
+      exact .resBorrowRightExists hτ hm (ih hsh hΓΓ' (hs.wf_bwd hD hw))
+        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+  | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
+      rw [hτ] at hw
+      exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs
+        (fun ρ hmρ l hl => hΓΓ'.lftLe (hηρ ρ hmρ l hl)) hfield hlen
         (fun k hk hk' => ih k hk hk' hsh hΓΓ' (by
           subst hfield
           exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk'))

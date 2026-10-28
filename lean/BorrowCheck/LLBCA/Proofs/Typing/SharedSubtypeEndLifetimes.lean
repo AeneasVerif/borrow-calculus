@@ -1278,6 +1278,11 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       -- the extended-subtyping step `τ₁ ≤ &mut_loan α^? τ'` in `shared-exists(ρ^?)`
       -- (`ExtSubtype.endLifetimesSan`).
       sorry
+  | resBorrowRightExists =>
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: end the view premise (IH)
+      -- and the extended-subtyping step `τ₁ ≤ &res α^? τ_p β^? τ_f` in `shared-exists(ρ^?)`
+      -- (`ExtSubtype.endLifetimesSan`).
+      sorry
   | mutLoanExists =>
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Exists: `ρ^? ≤ β^?` and the premise in
       -- `shared-exists(ρ^?)` after ending lifetimes.
@@ -1305,7 +1310,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       -- instantiated with `ρ^?`, which ending lifetimes maps to `end_Ξ(ρ^?)`; needs
       -- `TypeDecl.fieldTypes_endLifetimes` at `existsArgs n ρ^?`.
       sorry
-  | adt hv hτ hd hlenα hlenτV hcompat hm hη hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτV hcompat hm hη hηρ hfieldTypes hlen hfields ih =>
       rename_i Γ₀ m₀ v₀ τ₀ T T_d n cons αs? τs αs' τs' τf vs ηs
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -1383,7 +1388,16 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
           refine .adt rfl rfl hd (by simpa [BC.endLftArgs] using hlenα)
             (hlenτ.symm.trans (hlenτV.trans hlenBC'))
             (fun j hj => ?_)
-            hm hη rfl ?_ ?_
+            hm hη (fun ρ' hm' l hl => by
+              cases m₀ with
+              | sharedExists ρ =>
+                  simp only [BC.ExtSubtypeMode.endLft,
+                    BC.ExtSubtypeMode.sharedExists.injEq] at hm'
+                  subst hm'
+                  exact hctx.lftLeLeft (hηρ ρ rfl l hl)
+              | regular => cases hm'
+              | fnptr => cases hm'
+              | sharedStrict => cases hm') rfl ?_ ?_
           · have hc := ((hendsBC j (by simp only [List.length_map]; omega)).wellFormedL_compat
               hD (by rw [getElem_map_san]; exact BC.Value.closedIn_sanitize _ []) |>.2
                 (hwfτsT _ (List.getElem_mem _)))

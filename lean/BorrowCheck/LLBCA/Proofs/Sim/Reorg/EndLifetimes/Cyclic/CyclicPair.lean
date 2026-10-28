@@ -1208,6 +1208,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       exact .shrLoanRight hτ (ih hm hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
   | mutLoan he hle hmem hshared =>
       subst he
       cases hsrc
@@ -1328,6 +1330,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LftCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | mutBorrow he hτ hle hpromise hinner ih =>
       subst he
       cases hsrc

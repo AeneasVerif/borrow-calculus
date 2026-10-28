@@ -480,14 +480,21 @@ private theorem no_live_reserved_empty_future
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, -⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
+      have hshcB : ∀ c ∈ Value.sharedHiddenConstraints Γ m child,
+          BC.LftLe Γ (some c.shorter) (some c.longer) :=
+        Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. The cyclic content `child` is seen in
+             `m = shared-exists(ρ)`; `HasType.sharedView` and `SharedSubtypeVT.trans`
+             need `shared_hidden_constraints(Γ, m, child)` in `Γ`, which the access coherence does not carry. -/
+          sorry)
       have hbaseView :=
-        HasType.sharedView hm.1 hwf.declsWf hchild hw.2.2.1 hmem
+        HasType.sharedView hm.1 hwf.declsWf Γ hshcB hchild hw.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hr hborrow)
       have htarget : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ_view
           (.resLoan (some α) p c none f) :=
         BC.ExtSubtype.trans_ext
           (BC.SharedSubtype.toExt hm.1 (.sharedMutLoanRight rfl rfl rfl (.refl rfl))) hs
-      have hview := SharedSubtypeVT.trans hm.1 hwf.declsWf hchild hbaseView htarget
+      have hview := SharedSubtypeVT.trans hm.1 hwf.declsWf hchild hshcB hbaseView htarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
       have hmemℓ : ℓ ∈ Ω.loanSet := hr.loanSet_subset
@@ -506,6 +513,7 @@ private theorem no_live_reserved_empty_future
   | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
   | mutLoanRightExists ht => cases ht
+  | resBorrowRightExists ht => cases ht
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
@@ -539,7 +547,13 @@ theorem Env.WellFormedAndLive.accessCoherent
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv hs (BC.SharedSubtype.toExt hm.1 hview)
+  have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv (Γs := Γ)
+    (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+      /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+         `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in the view
+         context, which the access coherence does not carry. -/
+      sorry))
+    hs (BC.SharedSubtype.toExt hm.1 hview)
   obtain ⟨out, π, hp, ⟨m', hm', ht⟩, hout⟩ := placeEval_shared_subtype hwf hacyc ha
     (.immut rfl rfl) v ⟨m, hm, hs'⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr

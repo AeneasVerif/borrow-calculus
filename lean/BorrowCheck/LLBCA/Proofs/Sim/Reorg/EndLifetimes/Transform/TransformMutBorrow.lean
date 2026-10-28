@@ -76,6 +76,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | mutBorrow hv hτ hle hpromise hinner =>
       subst hv
       injection hsrc

@@ -32,12 +32,14 @@ def CoreOpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Env.CoreSimInvariant D Δ Γ (v :: held) Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
-/-- Core rvalue simulation with exact value and environment conversion. -/
+/-- Core rvalue simulation with exact value and environment conversion. The rvalue
+    evaluation returns a lifetime context `Γ'` (the `Rv-SharedBorrow` rules record hidden
+    constraints) which BC does not see: `toBC(Γ') = toBC(Γ)`. -/
 def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
-  ∃ (Ω' : Env) (v : Value),
-    EvalRv D Δ Γ Ω rv v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
+  ∃ (Γ' : LftCtx) (Ω' : Env) (v : Value),
+    EvalRv D Δ Γ Ω rv v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧ Env.CoreSimInvariant D Δ Γ' [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 
@@ -61,12 +63,13 @@ def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Rvalue simulation including cycle containment and counted
-    borrow-dependency acyclicity in the result's simulation invariant. -/
+    borrow-dependency acyclicity in the result's simulation invariant. As for
+    `CoreRvSim`, the returned lifetime context has the same BC view. -/
 def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
-  ∃ (Ω' : Env) (v : Value),
-    EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+  ∃ (Γ' : LftCtx) (Ω' : Env) (v : Value),
+    EvalRv D Δ Γ Ω rv v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧ Env.SimInvariant D Δ Γ' [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-! ### Statement and block simulation

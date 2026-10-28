@@ -619,7 +619,7 @@ theorem SharedSubtypeVT.pending_current
   | cyclicResLoanExists hv | cyclicResBorrow hv | cyclicResBorrowExists hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv | ghost hv => cases hv
-  | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht => cases ht
+  | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht => cases ht
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared

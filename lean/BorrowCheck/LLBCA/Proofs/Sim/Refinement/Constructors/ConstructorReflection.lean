@@ -164,6 +164,12 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       rw [BC.LftVar.some_free_eq_monadLift] at h₃
       subst h₂ h₃ h₄
       exact (hi.pendingBorrow_not_live_mutBorrow hm.1 hm.2 hv).elim
+  | resBorrowRightExists he hρ hi hs₁ =>
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: the reserved borrow is seen at
+      -- `τ₁`, related to the reserved-borrow target only by an extended subtyping in
+      -- `shared-exists(ρ)`; as for SharedSubtype-ReservedBorrow-Exists (extended view step,
+      -- plain conclusion).
+      sorry
   | lit he | var he | mutBorrow he | mutBorrowExists he | cyclicMutBorrow he
   | cyclicMutBorrowExists he | deadMutBorrow he | deadMutBorrowExists he
   | shrBorrow he | deadShrBorrow he
@@ -212,7 +218,7 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
   | resLoan he | resLoanExists he | cyclicResLoan he | cyclicResLoanExists he
   | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | mutLoanRightExists he | shrLoanRight he
+  | shrLoanLeft he | mutLoanRight he | mutLoanRightExists he | resBorrowRightExists he | shrLoanRight he
   | adt he | adtView he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he | ghost he => cases he
 
@@ -466,7 +472,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | fakeMutLoanExists he ht | shrLoan he ht | box he ht | botBot he ht | adt he ht
       | adtView he ht =>
           cases ht
-      | bot ht | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht => cases ht
+      | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht => cases ht
       | fnPtr he ht => cases ht
     unfold BC.ConstructorRefines at hcf
     split at hcf
@@ -519,7 +525,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
       | deadMutBorrow | deadMutBorrowExists | shrBorrow
       | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | botBot | adt | adtView | cons
-      | bot | mutLoanRight | mutLoanRightExists | shrLoanRight =>
+      | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_2 =>
@@ -622,7 +628,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | box
-      | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists | shrLoanRight =>
+      | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_3 =>
@@ -679,7 +685,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | lit he ht => cases ht
       | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
       | deadMutBorrow | deadMutBorrowExists | fakeMutLoan | fakeMutLoanExists | shrLoan
-      | box | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists
+      | box | botBot | adt | adtView | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists
       | shrLoanRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
@@ -687,7 +693,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i old new
       have hi := BC.SubtypeM.transRule himage
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw hs (BC.SharedSubtype.toExt hm.1
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hs (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hm hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
       exact .sharedMutLoanRight rfl (α := none) rfl rfl (hr.mono (BC.Ctx.Le.kill_self bases.ctx
@@ -698,7 +710,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       have hi := BC.SubtypeM.transRule himage
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw hs (BC.SharedSubtype.toExt hm.1
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hs (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hm hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
       exact .shrLoanRight rfl rfl hr.of_empty_alpha
@@ -767,7 +785,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | var | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
       | deadMutBorrow | deadMutBorrowExists | shrBorrow
       | deadShrBorrow | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
-      | cons | bot | mutLoanRight | mutLoanRightExists | shrLoanRight =>
+      | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
     case h_7 =>
@@ -829,7 +847,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (BC.InitialLoanPath.resLoan (Γ := bases.ctx) (β := none) rfl .empty
           (.refl rfl)).toShared hηF
       have hi := BC.SubtypeM.transRule himage hOldDrop
-      have hv' := SharedSubtypeVT.trans hm.1 hD hw hs (BC.SharedSubtype.toExt hm.1 hNewDrop)
+      have hv' := SharedSubtypeVT.trans hm.1 hD hw (Γs := bases.ctx)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hs (BC.SharedSubtype.toExt hm.1 hNewDrop)
       have hnew := Value.cyclicSnapshot_constructor_reflection hD hm hw hv hl.unfoldStep.2.2.2.2 hlc.2.2.2.2
         hb hi hv' hcf
       have hsw := v.cyclicSnapshot_wellFormed true hD hw.to_allowDead hb (fun _ => rfl)
@@ -857,7 +881,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | none => simp [BC.LftVar.ofOpt]
         | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       by_cases hmutable : BC.SharedSubtype D Δ.toBC bases.ctx v.toBC (.mutBorrow (some β) f old)
-      · have hold := SharedSubtypeVT.trans hm.1 hD hw (hw.shared_toBC hm.1 hD)
+      · have hshc : ∀ c ∈ Value.sharedHiddenConstraints bases.ctx m v,
+            BC.LftLe bases.ctx (some c.shorter) (some c.longer) := by
+          /- TODO(exadt-w3): S-ADT. The reserved borrow is seen in the live shared mode `m`;
+             `shared_toBC` and `SharedSubtypeVT.trans` need the recorded constraints
+             `∀ c ∈ shared_hidden_constraints(Γ, m, v), Γ ⊢ c.shorter ≤ c.longer` (`ρ ≤ η` for
+             the hidden lifetimes `η` of the folded ADT values of `v` seen in
+             `shared-exists(ρ)`), which this reflection lemma does not carry. -/
+          sorry
+        have hold := SharedSubtypeVT.trans hm.1 hD hw hshc (hw.shared_toBC _ hm.1 hD hshc)
           (BC.SharedSubtype.toExt hm.1 hmutable)
         have hlold : (BC.Value.mutBorrow (some β) f old).AllValidLifetimes bases.ctx :=
           (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
@@ -903,6 +935,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
                   rw [BC.LftVar.some_free_eq_monadLift] at h₃
                   subst h₂ h₃ h₄
                   exact hi.cyclicBorrow_live_currentSim hw
+              | resBorrowRightExists ht hρ hi hs₁ =>
+                  /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for
+                     MutableLoan-Right-Exists): the cyclic reserved borrow is seen at `τ₁`, related to
+                     the reserved-borrow target only by extended subtyping in `shared-exists(ρ)`;
+                     needs "an extended subtype of a mutable-borrow view in a live shared mode keeps
+                     its current component" to extract `p ≤ new`. -/
+                  sorry
               | lit he ht => cases ht
               | var he ht | mutBorrow he ht | mutBorrowExists he ht | cyclicMutBorrow he ht
               | cyclicMutBorrowExists he ht | deadMutBorrow he ht | deadMutBorrowExists he ht

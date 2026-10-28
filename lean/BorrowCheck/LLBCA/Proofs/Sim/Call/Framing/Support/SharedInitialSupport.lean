@@ -48,7 +48,14 @@ theorem prepare_initial_access_supported
     hsub.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco
       hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans (BC.ExtSubtypeMode.isShared_sharedExists _) hwf.declsWf
-    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) hv
+    (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) (Γs := Γ)
+    (Value.sharedHiddenConstraints_hyp_cases (BC.ExtSubtypeMode.isShared_sharedExists _)
+      (fun ρ hρ => by
+        /- TODO(exadt-w3): S-ADT. The linked shared loan's content `v_l` is seen in
+           `shared-exists(α₀)`; `SharedSubtypeVT.trans` needs
+           `shared_hidden_constraints(Γ, shared-exists(α₀), v_l)` in `Γ` (`α₀ ≤ η` for the hidden
+           `η` of its folded ADT values), which `sb_to_sl` does not record. -/
+        sorry)) hv
     (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists _) he)
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread

@@ -38,7 +38,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Γ' Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -69,7 +69,7 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.resBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.resBorrow p) out Γ' Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -206,12 +206,12 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Γ' Ω') :
     FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   cases h with
-  | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
+  | shrBorrowFresh he hp hl hge hΓ' hsub hav hf hwrite hv =>
       subst out
       have hr := place_noShrDeref_envRead hc hp
       have hn := place_no_var hw hc hp (by simp) (by simp)
@@ -221,12 +221,12 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (empty_payloads_var_frozen (by simp [varPayloads]))
         (write_var_frozen_no_var hvars hwrite hn
           (read_payloads_var_frozen hvars hr (by simp [varPayloads])))
-  | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
+  | shrBorrowBorrow he hen hp hl hβ hge hpe hΓ' hss hal hf hwrite hv =>
       subst out
       obtain ⟨hft, hv'⟩ := hiddenWrap_framed (enlargeCyclicSets_var_frozen hen hvars)
         (hpe.read_at_output (envRead_enterSharedLoan hl)) hwrite
       exact ⟨(enlargeCyclicSets_frameTransport hen).outFrames.trans hft, hv'⟩
-  | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
+  | shrBorrowLoan he hen hp hβ hge hpe hΓ' hss hal hf hwrite hv =>
       subst out
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
       obtain ⟨hft, hv'⟩ := hiddenWrap_framed (enlargeCyclicSets_var_frozen hen hvars)

@@ -995,6 +995,17 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (Finset.mem_sdiff.mp hα).2 →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-AddHiddenConstraint: record a hidden constraint `λ ≤ η` justified by
+      `hidden_constraints_valid`. The proofs that the extended context is well formed,
+      required by `LftCtx.addConstraint`, follow from the first two premises. -/
+  | addHiddenConstraint : ∀ {«λ» η : Lifetime},
+      (hlive : LftLive Γ.toBC «λ») →
+      (hη : η ∈ Γ.hidden) →
+      Γ' = Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1 (Γ.hiddenLive hη)
+        (Finset.mem_sdiff.mp hlive).2 →
+      HiddenConstraintsValid Γ' Ω →
+      Ω' = Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
      collapses the single non-frozen lifetime `α` onto `β` and fixes every
      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. The resulting
@@ -1187,6 +1198,7 @@ attribute [docRule "EnlargeCyclicSets"] DirectReorgEnd.enlargeCyclicSets
 attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
+attribute [docRule "AddHiddenConstraint"] DirectReorg.addHiddenConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "RenameHidden", docKeepEqualities] DirectReorg.renameHidden

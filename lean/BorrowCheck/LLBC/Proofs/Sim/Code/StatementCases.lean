@@ -111,19 +111,19 @@ theorem callPtrOutOfFuel_case {p : BC.Place} {op : BC.Operand} {αs : List Lifet
   exact ⟨.outOfFuel, .callPtrOutOfFuel rfl rfl rfl, .outOfFuel rfl rfl, trivial⟩
 
 theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
-    {v_rv v_dest : Value} {π : Path}
-    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
-    (hp : Place Γ Ω₁ p .mut v_dest π)
+    {v_rv v_dest : Value} {π : Path} {Γ₁ : LftCtx}
+    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Γ₁ Ω₁)
+    (hp : Place Γ₁ Ω₁ p .mut v_dest π)
     (hover : Overwritable (Env.consAnon v_rv Ω₁) v_dest)
     (hc : Compat D v_rv v_dest) (hw : EnvWrite Ω₁ π v_rv Ω₂)
-    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ Ω') :
+    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ₁ Ω') :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
   intro sl hcode hs Ω_l hEnv
   rw [BC.Statement.subst] at hcode
   obtain ⟨rv_l, rfl, hrvCode⟩ := Program.statement_erasure_inv hcode
   obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.code_toLLBC hrvCode hs hEnv
-  have hs₁ := hrv.held_executionState hs
+  have hs₁ := hrv.held_executionState_out hs
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   simp only [Capa.toLLBC] at hp_l
   have hover_l := hover.toLLBC (.binding rfl rfl hRv hEnv₁) hDest

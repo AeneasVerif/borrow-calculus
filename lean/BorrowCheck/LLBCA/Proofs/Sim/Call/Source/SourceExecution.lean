@@ -256,16 +256,16 @@ private theorem source_statement_step
       rcases assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
           hf hcs hty hrvsym hinv hv
           (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self, ← hΓc] using htarget) with
-        ⟨η, E', hη, he, hi, hm, hout, hv'⟩ | habort
+        ⟨η, Γ', E', hη, he, hΓ', hi, hm, hout, hv'⟩ | habort
       swap
       · exact ⟨.abort, habort, _, hρ, trivial, trivial, trivial⟩
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
-          (.state .unit Γc E') := by
-        refine ⟨η, η.injective, ?_, hm⟩
+          (.state .unit Γ' E') := by
+        refine ⟨η, η.injective, ?_, by rw [hΓ']; exact hm⟩
         intro s hs
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame Γ₀ E
-          (.state .unit Γc E') := by
+          (.state .unit Γ' E') := by
         exact ⟨hout, hv'⟩
       exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>

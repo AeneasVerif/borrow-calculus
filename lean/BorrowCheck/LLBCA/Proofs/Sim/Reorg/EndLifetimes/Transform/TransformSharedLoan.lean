@@ -87,6 +87,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | shrLoan hv hτ hinner =>
       subst hv
       injection hsrc

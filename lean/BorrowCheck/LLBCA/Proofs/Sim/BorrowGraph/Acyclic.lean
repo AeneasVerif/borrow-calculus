@@ -157,10 +157,10 @@ theorem Value.zeroLoans_unghost (v : Value) : v.unghost.zeroLoans = v.zeroLoans 
     (fun _ _ h => by simpa only [Value.zeroLoans] using h) rfl
 
 /-- `Env.BorrowDepAcyclic.assign_restore_of_zeroLoans` for an evaluated rvalue. -/
-theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
-    (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
+    (hrv : EvalRv D Δ Γ₀ Ω rv v_rv Γ Ω₁)
     (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :

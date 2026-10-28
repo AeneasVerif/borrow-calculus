@@ -411,11 +411,11 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1 hm)
-  | adt hv hσ hT hlenα hlenτ hc hn hη hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hn hη hηρ hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hηρ hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri
@@ -452,6 +452,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         BC.ExtSubtypeMode.isShared_sharedStrict)
   | mutLoanRightExists hσ hmE hs hb ih =>
       exact .mutLoanRightExists hσ hmE (ih hΓ hrel hsrc hw hm) hb
+  | resBorrowRightExists hσ hmE hs hb ih =>
+      exact .resBorrowRightExists hσ hmE (ih hΓ hrel hsrc hw hm) hb
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw hm)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel

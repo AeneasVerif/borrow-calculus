@@ -331,9 +331,21 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem
+          HasType.sharedView hmd.1 hwf.declsWf Γ
+            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+                 the view context, which `SharedSubtypeVTAny` does not carry. -/
+              sorry))
+            hwfC hcmlWf.2.2.1 hmem
             (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset
@@ -356,7 +368,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | fakeMutLoan hv ht | fakeMutLoanExists hv ht | shrLoan hv ht | box hv ht | tuple hv ht
   | botBot hv ht | adt hv ht | adtView hv ht | cons hv ht | lit hv ht | var hv ht =>
       cases htarget.trans ht
-  | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht | resBorrowRight ht
+  | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht
+  | resBorrowRight ht
   | resLoanDeadRight ht | bot ht =>
       cases htarget.trans ht
 

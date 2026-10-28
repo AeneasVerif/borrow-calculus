@@ -204,16 +204,16 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       The destination must also be overwritable with the rvalue held. The simulation
       obtains the forgettability premise from BC's (`Forgettable.of_toBC`). -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
+      {p rv v_rv} {Γ₁ : LftCtx} {Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
-      EvalRv D Δ Γ Ω rv v_rv Ω₁ →
-      Place Γ Ω₁ p .mut v_dest π_dest →
-      Forgettable₀ D Δ (.ext Γ) ∅ false v_dest →
+      EvalRv D Δ Γ Ω rv v_rv Γ₁ Ω₁ →
+      Place Γ₁ Ω₁ p .mut v_dest π_dest →
+      Forgettable₀ D Δ (.ext Γ₁) ∅ false v_dest →
       Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
-      o = .state .unit Γ Ω' →
+      o = .state .unit Γ₁ Ω' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Assign-Abort: the rvalue evaluation aborts. -/
   | assignAbort : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}

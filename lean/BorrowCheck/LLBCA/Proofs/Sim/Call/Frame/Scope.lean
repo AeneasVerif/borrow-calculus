@@ -236,6 +236,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | equiv h₁ h₂ he => exact congrArg envScope he
   | freshLifetime hf _ hg he => exact congrArg envScope he
   | addConstraint ha hb hg he => exact congrArg envScope he
+  | addHiddenConstraint hl hη hg hv he => exact congrArg envScope he
   | collapseLifetimes hm he hf hfix hg hs =>
       rw [hs]
       exact scope_substLifetimes _ _
@@ -385,15 +386,15 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
   have hkl : k < ops.length := by omega
   simpa using scope_op (hops k hk ops[k] (List.getElem?_eq_getElem hkl))
 
-theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
+theorem scope_rv {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
   | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
   | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
-  | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
-  | shrBorrowBorrow he hc hp hr hl hg hpe hs hv hf hw ho =>
+  | shrBorrowFresh he hp hb hg hΓ' hs hv hf hw ho => exact scope_write hw
+  | shrBorrowBorrow he hc hp hr hl hg hpe hΓ' hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
-  | shrBorrowLoan he hc hp hl hg hpe hs hv hf hw ho =>
+  | shrBorrowLoan he hc hp hl hg hpe hΓ' hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
   | boolNot he hop ht hv => exact scope_op hop
   | binOpArith he h₁ ht₁ h₂ ht₂ hab hv => exact (scope_op h₂).trans (scope_op h₁)

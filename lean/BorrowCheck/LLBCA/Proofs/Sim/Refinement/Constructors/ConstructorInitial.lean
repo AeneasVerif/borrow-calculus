@@ -1101,7 +1101,7 @@ theorem SharedSubtypeVT.adt_constructor
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | resLoanExists hv | resBorrowExists hv | cyclicResLoanExists hv
   | cyclicResBorrowExists hv | ghost hv => cases hv
-  | adt hv ht hd hlenα hlenτ hcompat hc hη hf hlen hs =>
+  | adt hv ht hd hlenα hlenτ hcompat hc hη hηρ hf hlen hs =>
       cases hv
       injection ht with _ hα hτ
       rw [BC.LftVar.map_ofOpt_inj] at hα
@@ -1131,7 +1131,8 @@ theorem SharedSubtypeVT.adt_constructor
   | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
-  | virtualMutLoanExists | fakeMutLoanExists | mutLoanRightExists => simp_all only [reduceCtorEq]
+  | virtualMutLoanExists | fakeMutLoanExists | mutLoanRightExists | resBorrowRightExists =>
+      simp_all only [reduceCtorEq]
 
 private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop
   | .adt U _ _ => U = T ∧ Td.constructors.length = 1 ∧ c = 0 ∧ Td.ctorExists 0 = []

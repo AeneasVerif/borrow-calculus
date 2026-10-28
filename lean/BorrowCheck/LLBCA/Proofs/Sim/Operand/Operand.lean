@@ -3597,7 +3597,7 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubt
   | fnPtr hv | mutBorrowExists hv | cyclicMutBorrowExists hv | deadMutBorrowExists hv
   | mutLoanExists hv | virtualMutLoanExists hv | fakeMutLoanExists hv | resBorrowExists hv
   | cyclicResBorrowExists hv | resLoanExists hv | cyclicResLoanExists hv | adtView hv | ghost hv => cases hv
-  | bot ht | mutLoanRight ht | shrLoanRight ht | mutLoanRightExists ht
+  | bot ht | mutLoanRight ht | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
 
 
@@ -4173,7 +4173,8 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | bot hτ hcompat
   | mutLoanRight hτ hinner
   | mutBorrowExists hv hτ | cyclicMutBorrowExists hv hτ | deadMutBorrowExists hv hτ
-  | cyclicResBorrowExists hv hτ | fakeMutLoanExists hv hτ | mutLoanRightExists hτ =>
+  | cyclicResBorrowExists hv hτ | fakeMutLoanExists hv hτ | mutLoanRightExists hτ
+  | resBorrowRightExists hτ =>
       clear recurse
       cases hcp with
       | var hsource htarget hconstraint => simp_all

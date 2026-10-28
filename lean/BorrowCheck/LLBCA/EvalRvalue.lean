@@ -370,10 +370,41 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
 
 /-! ### Rvalue evaluation
 
-`Γ, Ω ⊢ rv ⇓ (v, Ω')`. -/
+`Γ, Ω ⊢ rv ⇓ (v, Γ', Ω')`. -/
 
-@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
-inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
+/-- `shared_hidden_constraints(Γ, m, v)` (`doc/Proofs/llbca.typ`, § Rvalues): the hidden
+    constraints `ρ ≤ η` recorded when shared-borrowing `v` in mode `m`, for each hidden
+    lifetime `η` of a folded ADT value seen in mode `shared-exists(ρ)`. The mode propagates as in
+    BC extended subtyping, crossing mutable borrows and reserved loans with their initial
+    lifetime `α₀`. -/
+@[typst "pshc" [true, true, true] false]
+noncomputable def Value.sharedHiddenConstraints (Γ : LftCtx) :
+    BC.ExtSubtypeMode → Value → Finset BC.LftConstraint
+  | .sharedStrict, _ => ∅
+  | .sharedExists (some ρ), .adt _ _ _ _ _ vs ηs =>
+      (ηs.map (fun η => (⟨ρ, η⟩ : BC.LftConstraint))).toFinset ∪
+        vs.foldl (fun acc v =>
+          acc ∪ Value.sharedHiddenConstraints Γ (.sharedExists (some ρ)) v) ∅
+  | m, .mutBorrow _ α₀ _ _ _ v_c =>
+      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
+  | m, .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ =>
+      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
+  | m, .tuple vs =>
+      vs.foldl (fun acc v => acc ∪ Value.sharedHiddenConstraints Γ m v) ∅
+  | m, .box v => Value.sharedHiddenConstraints Γ m v
+  | m, .virtualMutLoan _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
+  | m, .fakeMutLoan _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .shrLoan _ _ _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .activatedResBorrow _ _ _ _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .activatedResLoan _ _ _ _ _ v _ => Value.sharedHiddenConstraints Γ m v
+  | m, .ghost v _ => Value.sharedHiddenConstraints Γ m v
+  | m, .bot (some v) _ => Value.sharedHiddenConstraints Γ m v
+  | m, .ifThenElse _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
+  | _, _ => ∅
+
+@[rules "Rvalue evaluation rules", "Rv",
+  typst "jevalg" [true, true, true, true, true, true, true, true]]
+inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → LftCtx → Env → Prop where
   /-- An operand is an rvalue.
 
       The reference uses one and the same judgement for operands and rvalues, so
@@ -383,7 +414,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   | op : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω' o},
       rv = .op o →
       EvalOp D Δ Γ Ω o v Ω' →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
@@ -396,32 +427,35 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p τ_p v_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value itself is stored in the new shared loan,
       and the shared subtyping is taken directly from it, exactly as in
       `Rv-SharedBorrow-Borrow` and `Rv-SharedBorrow-Loan`. To create the loan at a
       strictly larger value, raise it at the place with `Reorg-Subtype` first. The new
       loan identifier is fresh for the whole environment (`ℓ ∉ Ω`); since `v_a` is read
-      out of `Ω`, that already gives `ℓ ∉ v_a`. -/
-  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω' p v_a τ_c π ℓ}
-      {α β : Lifetime},
+      out of `Ω`, that already gives `ℓ ∉ v_a`. The resulting lifetime context `Γ'`
+      records the hidden constraints `shared_hidden_constraints(Γ, shared-exists(β), v_a)`,
+      and the shared view is checked in `Γ'` (as in the two other rules). -/
+  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+      {Ω rv v Ω' p v_a τ_c π ℓ} {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_a τ_c →
+      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
       v = .shrBorrow ℓ β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ' Ω'
   /-- Rv-SharedBorrow-Borrow: reborrow a sub-value of an existing shared borrow. The
       borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
       ADT, so the rule looks up the shared loan `ℓ` the borrow points to and projects the
       shared value it holds. The reached value is wrapped in a fresh hidden shared loan
       `ℓ'`, which the new borrow points to. -/
   | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ : LftCtx} {Ω rv v Ω' Ω₁ p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P}
+      {Γ Γ' : LftCtx} {Ω rv v Ω' Ω₁ p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P}
       {vis_l : Bool} {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
       EnlargeCyclicSets Γ Ω Ω₁ →
@@ -430,29 +464,31 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α₀ β →
       PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_a τ_c →
+      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ' Ω'
   /-- Rv-SharedBorrow-Loan: borrow a sub-value of an existing shared loan. The reached
       value is wrapped in a fresh hidden shared loan `ℓ'`, which the new borrow points
       to. -/
   | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ : LftCtx} {Ω rv v Ω' Ω₁ p v_l v_a τ_c π π' α β ℓ ℓ' P},
+      {Γ Γ' : LftCtx} {Ω rv v Ω' Ω₁ p v_l v_a τ_c π π' α β ℓ ℓ' P},
       rv = .shrBorrow (p ++ P) →
       EnlargeCyclicSets Γ Ω Ω₁ →
       Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ (.sharedExists (some β)) v_a τ_c →
+      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ' Ω'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
       {Γ : LftCtx} {Ω rv v Ω' p v_c τ_p τ_f π ℓ} {α β : Lifetime},
       rv = .resBorrow p →
@@ -463,7 +499,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
   /-- Rv-BoolNot (computes the negated boolean value via `bool_neg`) -/
   | boolNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω' o b}
       {q : Option (SymbolId × Bool)},
@@ -471,7 +507,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
       v = .lit none ⟨false, BC.Literal.boolNeg b⟩ →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
   /-- Rv-BinOp-Arith (computes the result via `arith`, defined on non-transparent
       literals; `arith_abort` on non-transparent literals is `arith_abort` on the
       underlying literals) -/
@@ -485,7 +521,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
       ¬ BC.Literal.arithAbort «⊙_arith» τ_int n m →
       v = .lit none ⟨false, BC.Literal.arith «⊙_arith» τ_int n m⟩ →
-      EvalRv D Δ Γ Ω rv v Ω₂
+      EvalRv D Δ Γ Ω rv v Γ Ω₂
   /-- Rv-BinOp-Cmp (computes the result via `cmp`, defined on non-transparent
       literals) -/
   | binOpCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω₂ o₁ o₂ Ω₁}
@@ -497,7 +533,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .int τ_int m⟩) Ω₂ →
       (Value.lit q₁ ⟨false, .int τ_int m⟩).toBC = .lit (.int τ_int) →
       v = .lit none ⟨false, BC.Literal.cmp «⊙_cmp» τ_int n m⟩ →
-      EvalRv D Δ Γ Ω rv v Ω₂
+      EvalRv D Δ Γ Ω rv v Γ Ω₂
   /-- Rv-BinOp-BoolCmp (computes the result via `cmp`, defined on non-transparent
       literals) -/
   | binOpBoolCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω₂ o₁ o₂ Ω₁}
@@ -509,13 +545,13 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .bool b'⟩) Ω₂ →
       (Value.lit q₁ ⟨false, .bool b'⟩).toBC = .lit .bool →
       v = .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» b b'⟩ →
-      EvalRv D Δ Γ Ω rv v Ω₂
+      EvalRv D Δ Γ Ω rv v Γ Ω₂
   /-- Rv-New -/
   | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω rv v Ω' o v_inner},
       rv = .new o →
       EvalOp D Δ Γ Ω o v_inner Ω' →
       v = .box v_inner →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
   /-- Rv-FnPtr: as in BC, the binder of the pointer type is opened with fresh
       lifetimes `β⃗`, the lifetime arguments `κ⃗`, opened, must be live, and the
       forget clauses are checked assuming the constraints recorded in the
@@ -548,7 +584,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
       v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Γ Ω'
 
 /-- `𝒟, Δ, Γ, Ω ⊢ rv ⇓ abort`: the second conclusion form of rvalue evaluation,
     which gives back `abort`. -/

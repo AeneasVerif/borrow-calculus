@@ -53,6 +53,8 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | box he hτ hi ih =>
       subst he
       cases hsrc
@@ -113,6 +115,8 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | var he hτ hc =>
       subst he
       cases hsrc
@@ -257,6 +261,8 @@ private theorem Value.SharedTransform.ghost_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | ghost he hi ih =>
       subst he
       cases hsrc
@@ -362,6 +368,8 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | fakeMutLoan he hτ hle hi ih =>
       subst he
       cases hsrc
@@ -468,6 +476,8 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | cyclicMutBorrow he hτ hle hp hc =>
       subst he
       cases hsrc
@@ -567,6 +577,8 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | virtualMutLoan he hle hmem hs =>
       subst he
       cases hsrc
@@ -670,6 +682,8 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | botBot he hτ hc =>
       subst he
       cases hsrc
@@ -789,6 +803,8 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | mutBorrow he hτ hle hp hi ih =>
       subst he
       cases hsrc
@@ -916,6 +932,8 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | shrLoan he hτ hi ih =>
       subst he
       cases hsrc
@@ -1057,6 +1075,8 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | tuple he hτ hlen hcomponents ih =>
       subst he
       cases hsrc
@@ -1231,10 +1251,13 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | adt he hτv hd hα hlenτ hcompat hn hηlen hfield hlen hcomponents ih =>
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | adt he hτv hd hα hlenτ hcompat hn hηlen hηρ hfield hlen hcomponents ih =>
       subst he
       cases hsrc
-      refine .adt rfl hτv hd hα hlenτ hcompat hn hηlen hfield (by simpa using hlen)
+      refine .adt rfl hτv hd hα hlenτ hcompat hn hηlen
+        hηρ hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
@@ -1429,6 +1452,8 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | tuple he hτ hτlen hviews ih =>
       subst he
       cases hsrc
@@ -1572,10 +1597,13 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | adt he hτv hd hα hlenτ hcompat hn hηlen hfield hτlen hviews ih =>
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | adt he hτv hd hα hlenτ hcompat hn hηlen hηρ hfield hτlen hviews ih =>
       subst he
       cases hsrc
-      exact .adt rfl hτv hd hα hlenτ hcompat hn hηlen hfield (by omega)
+      exact .adt rfl hτv hd hα hlenτ hcompat hn hηlen
+        hηρ hfield (by omega)
         (fun i hiTarget hiField => by
           have hiSource : i < vs.length := by omega
           exact (hcomponents i hiSource).sharedView hm hΓΓ'
@@ -1714,6 +1742,8 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | ifThenElseTrue he hτ hi hpin ih =>
       subst he
       cases hsrc

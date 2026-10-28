@@ -1032,6 +1032,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | addConstraint hα hβ hΓ hΩ =>
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
+  | addHiddenConstraint hlive hη hΓ hhcv hΩ =>
+      subst Ω'
+      exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
   | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
       rename_i σ α β
       subst Ω'
@@ -1206,6 +1209,15 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hβ' := (Finset.mem_sdiff.mp hβ).1
       have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα' hβ'
       have hle : Γ.toLftCtx.Le (Γ.toLftCtx.addConstraint ⟨α, β⟩ hα' hβ') :=
+        ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
+      exact ⟨hs.1.mono hle, hs.2⟩
+  | addHiddenConstraint hlive hη hΓ hhcv hΩ =>
+      rename_i «λ» η
+      subst hΓ; subst hΩ
+      have hlv := (Finset.mem_sdiff.mp hlive).1
+      have hη' := Γ.hiddenLive hη
+      have hctx := BC.Ctx.Le.addConstraint ⟨«λ», η⟩ hlv hη'
+      have hle : Γ.toLftCtx.Le (Γ.toLftCtx.addConstraint ⟨«λ», η⟩ hlv hη') :=
         ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
       exact ⟨hs.1.mono hle, hs.2⟩
   | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>

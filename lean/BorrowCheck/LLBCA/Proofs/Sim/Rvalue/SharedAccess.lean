@@ -118,14 +118,30 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr hwhole hsi
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+             `∀ c ∈ shared_hidden_constraints(Γ, md, v), Γ ⊢ c.shorter ≤ c.longer`
+             (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+          hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs'⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · have hrc := hread.append (.resLoan rfl rfl (.base rfl rfl))
         obtain ⟨Α, hwc⟩ := hwf.wellFormed_of_envRead hrc
         have hcs : SharedSubtypeVT D Δ _ .sharedStrict _ _ := hmd.1.strict_eq ▸ hc
-        have hc' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwc
-          (SharedSubtypeVT.liftStrict hmd.1 hcs) hsi
+        have hc' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwc (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+             `∀ c ∈ shared_hidden_constraints(Γ, md, v_c), Γ ⊢ c.shorter ≤ c.longer`
+             (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+          (SharedSubtypeVT.liftStrict Γ hmd.1
+            /- TODO(exadt-w3): S-ADT. Lifting the reserved-loan content's `shared-strict`
+               view to the access mode needs `Γ ⊢ η ≥ ρ` for the folded ADT values of the
+               content seen in `shared-exists(ρ)` (`shared_hidden_constraints`), which the
+               access invariant does not carry. -/
+            sorry hcs) hsi
         obtain ⟨va, π', he, ht, hl⟩ := decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty
           hac hcap _ ⟨_, hmd, hc'⟩ P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
           Env.ZeroReach.empty
@@ -151,7 +167,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr hwhole hsi
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+             `∀ c ∈ shared_hidden_constraints(Γ, md, v), Γ ⊢ c.shorter ≤ c.longer`
+             (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+          hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs'⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · cases ho
@@ -215,10 +237,11 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf hwc
+            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf Γ
+              Value.sharedHiddenConstraints_sharedStrict_hyp hwc
               hwb.2.2.2.2.1 hm hty
           have hview' := SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict
-            hwf.declsWf hwc hview (hmd.1.strict_eq ▸ hc)
+            hwf.declsWf hwc (Value.sharedHiddenConstraints_sharedStrict_hyp (Γ₀ := Γ₀)) hview (hmd.1.strict_eq ▸ hc)
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c (.of_strict hview') _ rfl _ rfl
             (π_l ++ [PathElem.loan]) _ (hwf.allLive_read hrc) halσ.unfoldStep.2.2 hrc Env.ZeroReach.empty
@@ -565,7 +588,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem
+        HasType.sharedView hmd.1 hwf.declsWf Γ
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       rcases hshared.mutLoan_source_inv hmd with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
@@ -590,7 +619,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             rcases hcase with hsub | hsub
             · obtain ⟨v_a, π', hpe, hrelA, halA⟩ :=
                 decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hacyc hVempty hCardEmpty hinner hcap v_c
-                  ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub⟩
+                  ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+                    (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+                      /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+                         `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+                         the view context, which `SharedSubtypeVTAny` does not carry. -/
+                      sorry))
+                    hviewC hsub⟩
                   P₀ rfl _ rfl
                   (π_b ++ [PathElem.cycle]) (π_b ++ [PathElem.cycle])
                   halC halσ.unfoldStep.2 hreadC Env.ZeroReach.empty
@@ -679,7 +714,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
            strictly shrinks `|Ω.loanSet| - |V|`. The hypothesis is
            re-established at the jump target by `Env.ZeroReach.jump`. -/
         have hrelC : SharedSubtypeVTAny D Δ _ v_c _ :=
-          ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub⟩
+          ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+                 the view context, which `SharedSubtypeVTAny` does not carry. -/
+              sorry))
+            hviewC hsub⟩
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
           rfl
@@ -1019,7 +1060,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr hwhole hsi
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+             `∀ c ∈ shared_hidden_constraints(Γ, md, v), Γ ⊢ c.shorter ≤ c.longer`
+             (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+          hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs'⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · cases ho
@@ -1041,7 +1088,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
-        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr hwhole hsi
+        have hs' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwr (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+             `∀ c ∈ shared_hidden_constraints(Γ, md, v), Γ ⊢ c.shorter ≤ c.longer`
+             (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+          hwhole hsi
         exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ ⟨_, hmd, hs'⟩
           P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
       · -- TODO(exadt-w3): SharedSubtype-ReservedLoan-Exists, BC entering the reserved loan
@@ -1103,11 +1156,28 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hvWf⟩ := hwf.wellFormed_of_envRead hread
           have hstep := hb.trans_ext (.mutLoanDeadLeft rfl rfl hmd.1.ne_fnptr hdead
             (BC.ExtSubtype.refl_ext _))
-          have hinner' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hvWf hinner hstep
+          have hinner' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hvWf
+            (Γs := Γ) (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+                 `∀ c ∈ shared_hidden_constraints(Γ, md, v), Γ ⊢ c.shorter ≤ c.longer`
+                 (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+              sorry))
+            hinner hstep
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty haccInner hcap _ ⟨_, hmd, hinner'⟩
             P₀ rfl targetInner rfl pre ρ
             hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | resBorrowRightExists hσ hmρ hinner hb ih =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -1176,7 +1246,8 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   subst k
   obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
-    (.of_strict (hwf.sharedSubtype_refl BC.ExtSubtypeMode.isShared_sharedStrict hread hto))
+    (.of_strict (hwf.sharedSubtype_refl Γ BC.ExtSubtypeMode.isShared_sharedStrict
+      Value.sharedHiddenConstraints_sharedStrict_hyp hread hto))
     _ rfl _ rfl pre ρ hal
     (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 

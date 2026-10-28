@@ -347,7 +347,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
-  | adt hv hτ hT' hlenα hlenτ hcompat hm' hη hfields hlen htyping ih =>
+  | adt hv hτ hT' hlenα hlenτ hcompat hm' hη hηρ hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
       rw [BC.LftVar.map_ofOpt_inj] at hα
@@ -482,9 +482,21 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem
+        HasType.sharedView hmd.1 hwf.declsWf Γ
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hviewC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
         hread_l.loanSet_subset
@@ -498,7 +510,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (by rw [coeLft_eq_map]; exact hrelC) halC
         (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-  | resLoanDeadRight | resBorrowRight | mutLoanRightExists =>
+  | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists =>
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
@@ -637,7 +649,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hh := hs.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
     | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-    | resLoanDeadRight | resBorrowRight | mutLoanRightExists | adtView =>
+    | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists | adtView =>
         simp_all only [reduceCtorEq]
     | mutLoan hv hle hmem hs =>
         subst hv
@@ -673,9 +685,21 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have halC := hwf.allLive_read hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem
+          HasType.sharedView hmd.1 hwf.declsWf Γ
+            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+                 the view context, which `SharedSubtypeVTAny` does not carry. -/
+              sorry))
+            hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

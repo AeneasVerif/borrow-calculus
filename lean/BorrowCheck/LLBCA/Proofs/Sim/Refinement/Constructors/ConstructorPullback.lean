@@ -875,6 +875,14 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
       -- live shared mode is one, or a dead loan" (as in `constructor_child`).
       sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro s b child pin other he hl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the intermediate type `τ₁`
+      -- is only related to the constructor-sensitive target by extended subtyping, so the
+      -- induction hypothesis (which needs `τ₁` to be a valid constructor-sensitive head)
+      -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
+      -- live shared mode is one, or a dead loan" (as in `constructor_child`).
+      sorry
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv
   | shrBorrow hv | deadShrBorrow hv
@@ -938,7 +946,8 @@ theorem SharedSubtypeVT.constructor_source
   | adtView hv ht hρ hd hα hlenτ hc hi hf hlen hs
   | fakeMutLoan hv ht hle hs | fakeMutLoanExists hv ht hρ hle hs | shrLoan hv ht hs
   | botBot hv ht hc
-  | bot ht hc | mutLoanRight ht hs | mutLoanRightExists ht hρ hs hb | shrLoanRight ht hs =>
+  | bot ht hc | mutLoanRight ht hs | mutLoanRightExists ht hρ hs hb | resBorrowRightExists ht hρ hs hb
+  | shrLoanRight ht hs =>
       cases ht
       trivial
   | tuple hv ht hlen hs => cases ht; exact ⟨_, hv⟩
@@ -1110,7 +1119,7 @@ theorem SharedSubtypeVT.box_components
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1149,7 +1158,7 @@ theorem SharedSubtypeVT.mutBorrow_components
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1191,7 +1200,7 @@ private theorem SharedSubtypeVT.crb_components
   | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resBorrow | resBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1220,7 +1229,7 @@ theorem SharedSubtypeVT.shrBorrow_components
   | deadShrBorrow | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | virtualMutLoanSkip | fakeMutLoanSkip
   | shrLoan | box | botBot | botEnter
-  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | shrLoanRight
+  | adt | adtView | cons | bot | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resBorrow | resBorrowExists | cyclicResBorrow | cyclicResBorrowExists | activatedResBorrow
   | activatedResBorrowSkip | resBorrowRight
   | resLoan | resLoanExists | cyclicResLoan | cyclicResLoanExists | activatedResLoan
@@ -1411,7 +1420,13 @@ theorem SharedSubtypeVT.constructor_pullback
         have hwi := (BC.Value.WellFormedV.mutLoan_iff.mp hw).1
         have hb := BC.SubtypeM.transRule
           (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)) hbase
-        have hs := SharedSubtypeVT.trans hm.1 hD hvw hold
+        have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+            (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                 `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                 constructor pullback/reflection does not carry. -/
+              sorry))
+            hold
           (BC.SharedSubtype.toExt hm.1
             (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl)))
         obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1419,7 +1434,12 @@ theorem SharedSubtypeVT.constructor_pullback
         have hc' : BC.ConstructorRefines D (.mutLoan none inner) (.mutLoan none ζ) := by
           rw [BC.ConstructorRefines]
           exact hc
-        exact ⟨_, hc', SharedSubtypeVT.trans hm.1 hD hvw hs
+        exact ⟨_, hc', SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+            (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                 `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                 constructor pullback/reflection does not carry. -/
+              sorry)) hs
             (BC.SharedSubtype.toExt hm.1
               (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl))),
           .mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty) ht⟩
@@ -1429,7 +1449,13 @@ theorem SharedSubtypeVT.constructor_pullback
     have hwi := (BC.Value.WellFormedV.shrLoan_iff.mp hw).1
     have hb := BC.SubtypeM.transRule
       (BC.SubtypeM.shrLoanRight rfl rfl (.refl rfl)) hbase
-    have hs := SharedSubtypeVT.trans hm.1 hD hvw hold
+    have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+        (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+             `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+             constructor pullback/reflection does not carry. -/
+          sorry))
+        hold
       (BC.SharedSubtype.toExt hm.1 (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf hr hm hwi hli.unfoldStep.2 hlb hbc hb hctor hs hnew
@@ -1487,7 +1513,13 @@ theorem SharedSubtypeVT.constructor_pullback
     obtain ⟨ζ, hc, hζ, ht⟩ :=
       BC.ExtSubtype.constructor_pullback hm hD hwF hicl hli hlb hbc hbase hctor hs ht
           ((SharedSubtypeVT.reservedViewBase (m := m) he hvw).wellFormedWF hD hvw)
-    exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw (.reservedViewBase he hvw) hζ, ht⟩
+    exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+        (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+             `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+             constructor pullback/reflection does not carry. -/
+          sorry))
+        (.reservedViewBase he hvw) hζ, ht⟩
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
   · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
@@ -1504,7 +1536,13 @@ theorem SharedSubtypeVT.constructor_pullback
                     (hh.1.symm.trans hh.2.1))
               have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
                 (.refl rfl)).toShared hwF
-              have hs := SharedSubtypeVT.trans hm.1 hD hvw hold (BC.SharedSubtype.toExt hm.1 hback)
+              have hs := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+                  (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+                    /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                       `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                       constructor pullback/reflection does not carry. -/
+                    sorry))
+                  hold (BC.SharedSubtype.toExt hm.1 hback)
               obtain ⟨ζ, hc, hv, ht⟩ := constructor_pullback hwf hr hm hh.2.2.2.2.1
                 hli.unfoldStep.2.2.2.2 hlb hbc (.transRule hforward hbase) hctor hs hnew
               have hζ := hc.sharedSubtypeRec (Γ := Γ) hD hhF.2.2.2.2.1
@@ -1512,7 +1550,13 @@ theorem SharedSubtypeVT.constructor_pullback
               have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
               exact ⟨_, hc.resLoan_future,
                 .resLoanDeadRight (α := none) (β := none) rfl .empty hh.1 hcf
-                  (SharedSubtypeVT.trans hm.1 hD hvw hv (BC.SharedSubtype.toExt hm.1
+                  (SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+                      (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+                        /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                           `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                           constructor pullback/reflection does not carry. -/
+                        sorry))
+                      hv (BC.SharedSubtype.toExt hm.1
                     (BC.SubtypeM.sharedMutLoanRight rfl (α := none) rfl rfl (.refl rfl)))),
                 .transRule (.sharedResLoanActivate rfl (α := none) (β := none) rfl rfl .empty hh.1
                     hcf)
@@ -1574,7 +1618,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | box he ht | tuple he ht
               | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
               | fnPtr he ht => cases ht
-              | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht
+              | resBorrowRight ht | bot ht | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht
               | shrLoanRight ht => cases ht
     · cases β with
       | none => exact hheadI.elim
@@ -1595,6 +1639,12 @@ theorem SharedSubtypeVT.constructor_pullback
                 rw [BC.LftVar.some_free_eq_monadLift] at h₃
                 subst h₂ h₃ h₄
                 exact hi
+            | resBorrowRightExists ht hρ hi hs₁ =>
+                /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists: `v ⊑ τ₁` with
+                   `τ₁ ≤ &β^? res_borrow(…)` in `shared-exists(ρ)`; needs "an extended subtype of a
+                   reserved borrow in a live shared mode comes from a mutable-borrow view" to
+                   recover `v ⊑ &β mut (f | p)` (as for MutableLoan-Right-Exists). -/
+                sorry
             | resBorrow he ha hb hmem hf hs | resBorrowExists he hρ ha hb hmem hf hs =>
                 subst v
                 exact (hreservedBase ⟨_, rfl⟩).elim
@@ -1655,7 +1705,13 @@ theorem SharedSubtypeVT.constructor_pullback
           have hold' := BC.SubtypeM.transRule (hc.sharedSubtypeRec hD hproxyF) hproxy
           obtain ⟨ζ, hζ, hs, ht⟩ :=
             BC.SharedSubtype.constructor_pullback hD hwF hicl hli hlb hbc hbase hctor hold' ht (hv.wellFormedWF hD hvw)
-          exact ⟨ζ, hζ, SharedSubtypeVT.trans hm.1 hD hvw hv (BC.SharedSubtype.toExt hm.1 hs), ht⟩
+          exact ⟨ζ, hζ, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+              (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+                /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                   `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                   constructor pullback/reflection does not carry. -/
+                sorry))
+              hv (BC.SharedSubtype.toExt hm.1 hs), ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
   have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
   have hri : ∀ α p current β f, initial ≠ .resLoan α p current β f :=
@@ -1753,11 +1809,23 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨ζ, hc, hs, ht⟩ :=
         BC.ExtSubtype.constructor_pullback hm hD hwF hicl hli hlb hbc hbase hctor' hsI hsT
           (hview.wellFormedWF hD hvw)
-      exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw hview hs, ht⟩
+      exact ⟨ζ, hc, SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hview hs, ht⟩
   case h_4 =>
       have hb := BC.SubtypeM.transRule hbase
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) .empty (.refl rfl))
-      have ht := SharedSubtypeVT.trans hm.1 hD hvw hnew (BC.SharedSubtype.toExt hm.1
+      have ht := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hnew (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.mutLoanDeadLeft (α := none) rfl rfl (by decide) (.empty) (.refl rfl)))
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback hwf hr hm hw hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
@@ -1768,7 +1836,13 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨b₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hbc.1
       have hb := BC.SubtypeM.transRule hbase
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl))
-      have ht := SharedSubtypeVT.trans hm.1 hD hvw hnew (BC.SharedSubtype.toExt hm.1
+      have ht := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hnew (BC.SharedSubtype.toExt hm.1
         (BC.SubtypeM.sharedShrLoanLeft rfl rfl rfl (.refl rfl)))
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback hwf hr hm hw hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
@@ -1816,7 +1890,13 @@ theorem SharedSubtypeVT.constructor_pullback
         hbase.cons_pullback_form hD hwF hmi hsi hri (BC.SubtypeM.refl rfl) hbase hwF
       obtain ⟨cons, αv, τv, values, ηs, rfl⟩ :=
         hnew.constructor_source hm hvw hvl hlt hheadT hnc hncy hna hnb hconditional hng
-      have hold' := SharedSubtypeVT.trans hm.1 hD hvw hold (BC.SharedSubtype.toExt hm.1 hnorm)
+      have hold' := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+               constructor pullback/reflection does not carry. -/
+            sorry))
+          hold (BC.SharedSubtype.toExt hm.1 hnorm)
       have hw' := hform.wellFormed hD hwF
       have hli' := (hform.initial_supportRec hD hw).1 Γ hli
       have hicl' := ((hform.sharedSubtypeRec (Γ := Γ) hD hwF).closed_iff hD).mpr hicl
@@ -1905,7 +1985,13 @@ theorem SharedSubtypeVT.constructor_pullback
           have hback :=
             (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
               (.refl rfl)).toShared hwtF
-          have hn := SharedSubtypeVT.trans hm.1 hD hvw hnew (BC.SharedSubtype.toExt hm.1 hback)
+          have hn := SharedSubtypeVT.trans hm.1 hD hvw (Γs := Γ)
+              (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+                /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+                   `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+                   constructor pullback/reflection does not carry. -/
+                sorry))
+              hnew (BC.SharedSubtype.toExt hm.1 hback)
           obtain ⟨ν, hc, hv, ht⟩ :=
             constructor_pullback hwf hr hm hw hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn
           have hh := BC.Value.WellFormed.resLoan_iff.mp hwtF
