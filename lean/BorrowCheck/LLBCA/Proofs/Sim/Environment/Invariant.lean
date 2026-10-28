@@ -936,7 +936,9 @@ def Env.CyclicSetsCoveredAt (Γ : LftCtx) (Ω : Env) : Prop :=
     retained value with its loan's future views, the current value of a reserved (resp.
     cyclic reserved) loan with its borrow's promised views, and the current value of a
     cyclic reserved loan with its own future views (the second transport of the nested
-    reserved return). -/
+    reserved return). The last clause records the same for a (non-cyclic) reserved loan's
+    future views, which become the stored views of the mutable (resp. cyclic) pair its
+    activation (resp. cyclic cut) creates. -/
 def Env.TransportHiddenFree (Ω : Env) : Prop :=
   (∀ ⦃π_b π_l : Path⦄ {ℓ : LoanId} {α₀ α₀' α_l : Lifetime} {α : Option Lifetime}
       {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool},
@@ -966,6 +968,10 @@ def Env.TransportHiddenFree (Ω : Env) : Prop :=
   (∀ ⦃π : Path⦄ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {current : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs current) →
+    ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenAdt) ∧
+  (∀ ⦃π : Path⦄ {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value} {current : Value},
+    EnvRead Ω π (.resLoan res ℓ α₀ α τ_p current vis β₀ β τ_f τs) →
     ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenAdt)
 
 /-- Lean-only conjuncts of the reorganization invariant about the hidden lifetimes and the

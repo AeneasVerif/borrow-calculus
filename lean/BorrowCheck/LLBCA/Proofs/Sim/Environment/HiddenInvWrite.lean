@@ -341,7 +341,7 @@ def Value.hiddenInvHead :
   | .virtualMutLoan _ _ _ τ_f τs => some (2, none, ∅, none, τ_f :: τs)
   | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ _ => some (3, some ℓ, Α_c, none, [])
   | .cyclicMutLoan _ ℓ Α_c _ τ_f τs => some (4, some ℓ, Α_c, none, τ_f :: τs)
-  | .resLoan _ ℓ _ _ _ _ _ _ _ _ _ => some (5, some ℓ, ∅, none, [])
+  | .resLoan _ ℓ _ _ _ _ _ _ _ τ_f τs => some (5, some ℓ, ∅, none, τ_f :: τs)
   | .resBorrow _ ℓ _ _ p ts _ _ _ _ => some (6, some ℓ, ∅, none, p :: ts)
   | .cyclicResLoan _ ℓ Α_c β₀ _ τ_f τs _ => some (7, some ℓ, Α_c, some β₀, τ_f :: τs)
   | .cyclicResBorrow ℓ Α_c β₀ _ _ _ p ts => some (8, some ℓ, Α_c, some β₀, p :: ts)
@@ -417,14 +417,14 @@ theorem Value.hiddenInvHead_eq_cyclicMutLoan {v : Value} {ℓ : LoanId} {Α_c : 
   | box | adt | bot | fnPtr | ifThenElse | ghost =>
       simp [Value.hiddenInvHead] at h
 
-theorem Value.hiddenInvHead_eq_resLoan {v : Value} {ℓ : LoanId}
-    (h : v.hiddenInvHead = some (5, some ℓ, ∅, none, [])) :
-    ∃ res α₀ α τ_p c vis β₀ β τ_f τs, v = .resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs := by
+theorem Value.hiddenInvHead_eq_resLoan {v : Value} {ℓ : LoanId} {τ_f : BC.Value}
+    {τs : List BC.Value} (h : v.hiddenInvHead = some (5, some ℓ, ∅, none, τ_f :: τs)) :
+    ∃ res α₀ α τ_p c vis β₀ β, v = .resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f τs := by
   cases v with
-  | resLoan res ℓ' α₀ α τ_p c vis β₀ β τ_f τs =>
+  | resLoan res ℓ' α₀ α τ_p c vis β₀ β τ_f' τs' =>
       simp only [Value.hiddenInvHead] at h
       cases h
-      exact ⟨res, α₀, α, τ_p, c, vis, β₀, β, τ_f, τs, rfl⟩
+      exact ⟨res, α₀, α, τ_p, c, vis, β₀, β, rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
@@ -577,7 +577,7 @@ theorem EnvWrite.headReadsBack {Ω Ω' : Env} {π : Path} {old new : Value}
     and at most the BC lifetimes. -/
 theorem Env.TransportHiddenFree.of_headReadsBack {Ω Ω' : Env} (h : Ω.TransportHiddenFree)
     (hb : Env.HeadReadsBack Ω' Ω) : Ω'.TransportHiddenFree := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   case refine_1 =>
     intro π_b π_l ℓ α₀ α₀' α_l α τ_p_0 τ_p τ_f τs v_c vis hbr hlr σ hσ
     obtain ⟨wb, hwb, hheadb, hchb⟩ := hb hbr
@@ -623,7 +623,7 @@ theorem Env.TransportHiddenFree.of_headReadsBack {Ω Ω' : Env} (h : Ω.Transpor
       hlr hbr σ hσ
     obtain ⟨wl, hwl, hheadl, hchl⟩ := hb hlr
     obtain ⟨wb, hwb, hheadb, -⟩ := hb hbr
-    obtain ⟨res₁, α₀₁, α₁, σ₁, c, vis₁, β₀₁, β₁, σ₂, σs, rfl⟩ :=
+    obtain ⟨res₁, α₀₁, α₁, σ₁, c, vis₁, β₀₁, β₁, rfl⟩ :=
       Value.hiddenInvHead_eq_resLoan hheadl
     obtain ⟨res₂, α₀₂, α₂, β₀₂, β₂, f₀₂, f₂, rfl⟩ := Value.hiddenInvHead_eq_resBorrow hheadb
     obtain ⟨c₀, hc₀, hadt, hbc⟩ := hchl .loan current rfl (by simp [Value.hiddenInvHead])
@@ -656,7 +656,16 @@ theorem Env.TransportHiddenFree.of_headReadsBack {Ω Ω' : Env} (h : Ω.Transpor
     simp only [Value.childAt, Option.some.injEq] at hc₀
     subst hc₀
     rw [hadt]
-    exact h.2.2.2.2.2 hwl σ hσ
+    exact h.2.2.2.2.2.1 hwl σ hσ
+  case refine_7 =>
+    intro π res vis ℓ α₀ β₀ α β τ_p τ_f τs current hlr σ hσ
+    obtain ⟨wl, hwl, hheadl, hchl⟩ := hb hlr
+    obtain ⟨res₁, α₀₁, α₁, σ₁, c, vis₁, β₀₁, β₁, rfl⟩ := Value.hiddenInvHead_eq_resLoan hheadl
+    obtain ⟨c₀, hc₀, hadt, -⟩ := hchl .loan current rfl (by simp [Value.hiddenInvHead])
+    simp only [Value.childAt, Option.some.injEq] at hc₀
+    subst hc₀
+    rw [hadt]
+    exact h.2.2.2.2.2.2 hwl σ hσ
 
 /-- Every member of the anchor set `A` is kept in `A'` or dead. -/
 def LftSetKept (Γ : LftCtx) (A A' : BC.LftSet) : Prop :=
