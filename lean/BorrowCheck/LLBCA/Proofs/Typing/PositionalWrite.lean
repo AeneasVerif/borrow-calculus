@@ -3232,6 +3232,91 @@ theorem HasType.write_back_grow_of_step_nf {D : BC.DeclCtx} (hD : D.WellFormed) 
   rw [hroot]
   exact hY.mono_budget le_rfl (Multiset.le_add_right _ _)
 
+/-- **The leaf of a growth write-back from a step** (the growth form of
+    `HasTypeY.leaf_of_step`): a value typed only by HasType-Exact, -Tail and -Bot keeps its
+    typing when replaced by a value whose image is a step below its own, whose hidden
+    lifetimes grow by `S` (`hS`, with the non-own part bounded, `hown`), and whose
+    forgettability follows from the replaced value's at the funding budget raised by `S`. -/
+theorem HasTypeY.leaf_of_step_grow {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {old new : Value} {S : Multiset Lifetime} (hwf : old.WeakWellFormed D Δ)
+    (hS : new.hiddenOf = old.hiddenOf + S)
+    (hown : new.hiddenOf - (new.own : Multiset Lifetime) ≤
+      old.hiddenOf - (old.own : Multiset Lifetime) + S)
+    (hns : old.NoStructuralTyping)
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y U : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ →
+      ForgettableU D Δ Γ μ Α Y U inside old → ForgettableU D Δ Γ μ Α (Y + S) U inside new)
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {τ : BC.Value}
+    (hΓ : Γ.exists = ∅) (h : HasTypeY D Δ Γ Α Y U old τ) :
+    HasTypeY D Δ Γ Α (Y + S) U new τ := by
+  generalize hv : old = v at h
+  induction h with
+  | @exact _ _ Yn _ _ _ htgt hY hnf =>
+    subst hv htgt
+    obtain ⟨hst, hnf'⟩ := hleafStep hΓ hnf
+    have hY' : new.hiddenOf - (new.own : Multiset Lifetime) ≤ Yn + S :=
+      hown.trans (add_le_add_left hY S)
+    exact .tail (Y₂ := 0) (U₁ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp)
+      (by rw [add_zero]; exact Multiset.zero_le _) (Multiset.zero_le _) (by simp) hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih =>
+    refine .tail (ih hΓ hv) hch ?_ hU (hU₁.trans (Multiset.le_add_right _ _)) hcons hnf
+    rw [add_right_comm]
+    exact add_le_add_left hY S
+  | tuple hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | cons hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | mutBorrow hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | resLoan hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | shrLoanHidden hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ghost hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | box hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | @bot Γn _ Yn Un _ _ _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnf =>
+    subst hv htgt
+    refine HasTypeY.bot_write_back_grow_nf (Γ₀ := Γn.ctx)
+      (K := Γn.consumed ∪ (Yn + Un + old.hiddenOf).toFinset) hD
+      (fun h hnf => hleafStep h.1 hnf) (fun h hf => hleafForget h.1 hf) hwf (.base rfl rfl)
+      (.base rfl rfl) ?_
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inr (Multiset.mem_toFinset.mp hγ)))))
+      hΓ (BC.Ctx.Le.refl _) Finset.subset_union_left
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
+          (Or.inl (Multiset.mem_toFinset.mp hγ)))))))
+      (fun γ hγ => Finset.mem_union_right _ (Multiset.mem_toFinset.mpr
+        (Multiset.mem_add.mpr (Or.inl (Multiset.mem_add.mpr
+          (Or.inr (Multiset.mem_toFinset.mp hγ)))))))
+      hY hc hch hxf hcompat hf hct hnf
+    intro Q c R c' hrc hQR hwc
+    obtain ⟨hQ, hR⟩ := List.append_eq_nil_iff.mp hQR
+    subst hQ hR
+    have hc₀ : c = old := hrc.det (.base rfl rfl)
+    subst hc₀
+    have hc₁ : c' = new := hwc.det (.base rfl rfl)
+    subst hc₁
+    exact hS
+  | ifThenElseTrue hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ifThenElseFalse hsrc =>
+    subst hv hsrc
+    exact hns.elim
+
 end WriteBackGrow
 
 end BorrowCheck.LLBCA
