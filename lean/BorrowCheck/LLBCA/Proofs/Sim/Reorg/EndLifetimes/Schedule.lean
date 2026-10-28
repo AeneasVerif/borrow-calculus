@@ -468,15 +468,25 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | adt =>
       simp only [reduceCtorEq] at *
 
+/-- The extended context of an ADT field, without consumed lifetimes, binds nothing when the
+    ADT's context binds nothing. -/
+private theorem ExtLftCtx.extendC_withConsumed_exists {Γ : BC.ExtLftCtx} (hX : Γ.exists = ∅)
+    (C : List BC.LftOptConstraint) : ((Γ.extendC C).withConsumed ∅).exists = ∅ := by
+  simp only [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, hX,
+    Finset.empty_inter]
+
+/-- A field of a forgettable ADT value is forgettable in the field context of
+    Forgettable-Adt, `Γ ∪ {μ^? ≤ η⃗}`, with no consumed lifetime. -/
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    {T : String} {n? : Nat} {cons : Bool}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {values : List Value} {ηs : List Lifetime}
-    (h : Forgettable D Δ (.ext Γ) μ Α Y inside
+    (h : Forgettable D Δ Γ μ Α Y inside
       (.adt T n? cons αs τs values ηs))
     (i : Nat) (hi : i < values.length) :
-    ∃ Y' : Multiset Lifetime, Forgettable D Δ (.ext Γ) μ Α Y' inside values[i] := by
+    ∃ (C : List BC.LftOptConstraint) (Y' : Multiset Lifetime),
+      Forgettable D Δ ((Γ.extendC C).withConsumed ∅) μ Α Y' inside values[i] := by
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -484,16 +494,9 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | adt htarget _ _ _ _ _ _ hΓ' hlenY hlenU _ _ hUs hfields =>
       injection htarget
       subst_vars
-      rename_i ηs₀ _ _ _ _ _ _ _ _ _ _
-      by_cases hext : (BC.ExtLftCtx.ext Γ).extendC (BC.LftOptConstraint.leEach μ ηs₀) = .ext Γ
-      · rw [hext] at hfields
-        exact ⟨_, (ForgettableU.mono_budget (hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
-          (hUs i (hlenU ▸ hi) (hlenY ▸ hi))).equiv
-          ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩⟩
-      · -- TODO(exadt-w3): a field of an ADT value with hidden lifetimes `η⃗`, forgotten
-        -- under a mutable borrow (`μ^? ≠ ∅`), is forgettable in `ext(Γ) ∪ {μ^? ≤ η⃗}`
-        -- (Forgettable-Adt), not in `ext(Γ)`; the endable evidence needs it in `ext(Γ)`.
-        sorry
+      exact ⟨_, _, (ForgettableU.mono_budget (hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
+        (hUs i (hlenU ▸ hi) (hlenY ▸ hi))).equiv
+        ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩⟩
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
@@ -1744,6 +1747,10 @@ private theorem Env.ReorgInvariant.mutBorrow_current_pending {Δ : TyVarCtx}
     BC.LftDead (Γ.killSet Alpha) α :=
   .leDead (.mem hα₀) (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread hinv.wellFormed.declsWf).1
 
+/-- Evidence that a value read on the way to an ending target is endable. The forgettable
+    case is read in any extended context strengthening `ext(Γ.killSet Alpha)` and binding and
+    consuming nothing: the fields of an ADT value with hidden lifetimes are forgotten in
+    `ext(Γ) ∪ {μ^? ≤ η⃗}` (Forgettable-Adt). -/
 private inductive Value.EndableEvidence
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (v : Value) : Prop where
@@ -1751,10 +1758,13 @@ private inductive Value.EndableEvidence
       v = source →
       source.Endable D Δ (Γ.killSet Alpha) →
       EndableEvidence D Δ Γ Alpha v
-  | forgettable : ∀ {source : Value} {μ : Option Lifetime} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {inside : Bool},
+  | forgettable : ∀ {source : Value} {Γe : BC.ExtLftCtx} {μ : Option Lifetime}
+      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
       v = source →
-      Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside source →
+      Γe.exists = ∅ →
+      Γe.consumed = ∅ →
+      BC.Ctx.Le (Γ.killSet Alpha) Γe.ctx →
+      Forgettable D Δ Γe μ Α Y inside source →
       EndableEvidence D Δ Γ Alpha v
   | source : ∀ {source : Value},
       v = source →
@@ -1788,7 +1798,7 @@ private theorem Value.EndableEvidence.toSource {D : BC.DeclCtx} {Δ : TyVarCtx}
   | endable hv hend =>
       subst hv
       exact BCValueEndableSource_of_endable (hend.toBC hw) (toBC_allLive (hw.weak hD) hl rfl)
-  | forgettable hv hf =>
+  | forgettable hv _ _ _ hf =>
       subst hv
       -- TODO(exadt-w3): the evidence is LLBCα forgettability, whose BC image is
       -- *extended* forgettability (`hf.toBC hw`), while `BCValueEndableSource` (and the
@@ -1942,7 +1952,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       have henv' := henv.append (.resLoan rfl rfl (.base rfl rfl))
       refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.1 ?_
       cases res with
-      | false => exact .forgettable rfl ((hwf.2.2.2.2.2.2.2.1 rfl).2.2)
+      | false => exact .forgettable rfl rfl rfl (BC.Ctx.Le.refl _) ((hwf.2.2.2.2.2.2.2.1 rfl).2.2)
       | true =>
           have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
           have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC (by simpa
@@ -1954,7 +1964,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       subst_vars
       have henv' := henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.1
-        (.forgettable rfl (hinv.wellFormed.crlCurrentForgettable henv))
+        (.forgettable rfl rfl rfl (BC.Ctx.Le.refl _) (hinv.wellFormed.crlCurrentForgettable henv))
   | @activatedResLoan source result current α β p c f P Q _ hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResLoan rfl rfl (.base rfl rfl))
@@ -2001,13 +2011,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       | endable heq hend =>
           subst_vars
           exact .endable rfl (by simpa only [Value.Endable] using hend)
-      | forgettable heq hforget =>
+      | forgettable heq hX hC hle hforget =>
           subst_vars
           cases hforget with
           | ghost htarget hin =>
               injection htarget
               subst_vars
-              exact .forgettable rfl hin
+              exact .forgettable rfl hX hC hle hin
           | _ => simp only [reduceCtorEq] at *
       | source heq hsource =>
           subst_vars
@@ -2022,13 +2032,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             subst_vars
             exact .endable rfl (by
               simpa only [Value.Endable] using hend)
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             subst_vars
             cases hforget with
             | box htarget hforgetInner =>
                 injection htarget
                 subst_vars
-                exact .forgettable rfl hforgetInner
+                exact .forgettable rfl hX hC hle hforgetInner
             | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
@@ -2052,13 +2062,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
                promised type. -/
             simp only [Value.Endable] at hend
             exact .endable rfl hend.2
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             subst_vars
             cases hforget with
             | mutBorrow htarget _ _ hsub _ hforgetInner =>
                 injection htarget
                 subst_vars
-                exact .forgettable rfl hforgetInner
+                exact .forgettable rfl hX hC hle hforgetInner
             | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
@@ -2093,7 +2103,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hend
             exact Or.inl ⟨∅, σ_c, .refl rfl, (BC.Value.Endable_mutBorrow.mp hend).2,
               hvalid.2.2.2.2.2.1⟩
-        | forgettable heq hforget =>
+        | forgettable heq _ _ _ hforget =>
             subst_vars
             cases hforget with
             | cyclicMutBorrow htarget hsub hforgetInner =>
@@ -2120,7 +2130,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       have henv' := henv.append
         (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
       exact ih henv' hwf.1 hvalid.2.2.1
-        (.forgettable rfl hwf.2.2.2.2.1)
+        (.forgettable rfl rfl rfl (BC.Ctx.Le.refl _) hwf.2.2.2.2.1)
   | fakeMutLoan hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2131,13 +2141,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             subst_vars
             exact .endable rfl (by
               simpa only [Value.Endable] using hend)
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             subst_vars
             cases hforget with
             | fakeMutLoan htarget hallow hforgetInner =>
                 injection htarget
                 subst_vars
-                exact .forgettable rfl hforgetInner
+                exact .forgettable rfl hX hC hle hforgetInner
             | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
@@ -2152,7 +2162,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       have henv' := henv.append
         (Read.bot rfl rfl (Read.base rfl rfl))
       exact ih henv' hwf.2.2.1 hvalid
-        (.forgettable rfl hwf.1)
+        (.forgettable rfl rfl rfl (BC.Ctx.Le.refl _) hwf.1)
   | @shrLoan _ _ _ vis _ _ _ _ hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2163,13 +2173,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             subst_vars
             exact .endable rfl (by
               simpa only [Value.Endable] using hend)
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             subst_vars
             cases hforget with
             | shrLoan htarget hallow hforgetInner =>
                 injection htarget
                 subst_vars
-                exact .forgettable rfl hforgetInner
+                exact .forgettable rfl hX hC hle hforgetInner
             | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
@@ -2208,12 +2218,12 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
                 have hcomponent :=
                   Values.Endable.get hendTuple index hi
                 rwa [hget] at hcomponent)
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             have hforgetTuple := heq.symm ▸ hforget
             obtain ⟨_, hforgetComponent⟩ :=
               hforgetTuple.tuple_get index hi
             rw [hget] at hforgetComponent
-            exact .forgettable rfl hforgetComponent
+            exact .forgettable rfl hX hC hle hforgetComponent
         | source heq hsource =>
             have hsourceTuple :
                 BCValueEndableSource D Δ Γ Alpha
@@ -2308,12 +2318,13 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
                     have hcomponent :=
                       hendAdt values[index] (List.getElem_mem hi)
                     rwa [hget] at hcomponent)
-        | forgettable heq hforget =>
+        | forgettable heq hX hC hle hforget =>
             have hforgetAdt := heq.symm ▸ hforget
-            obtain ⟨_, hcomponent⟩ :=
+            obtain ⟨C, _, hcomponent⟩ :=
               Forgettable.adt_get hforgetAdt index hi
             rw [hget] at hcomponent
-            exact .forgettable rfl hcomponent
+            exact .forgettable rfl (ExtLftCtx.extendC_withConsumed_exists hX C) rfl
+              (hle.trans (BC.ExtLftCtx.ctxLe_extendC _ C)) hcomponent
         | source heq hsource =>
             have hsourceAdt :
                 BCValueEndableSource D Δ Γ Alpha
@@ -2448,7 +2459,7 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
           have hanon : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
             hinv.anonDroppable
           exact hinv.read_endableEvidence hrootRead hrootWf hrootValid
-            (.forgettable rfl (hanon (b := .anon) (v := root) hmem rfl)) hinner
+            (.forgettable rfl rfl rfl (BC.Ctx.Le.refl _) (hanon (b := .anon) (v := root) hmem rfl)) hinner
 
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}

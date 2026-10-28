@@ -1372,6 +1372,136 @@ private theorem Values.noLifetimeFor.eraseHidden {Ξ : LftCtx} :
           (fun u hu => h u (List.mem_cons_of_mem _ hu)) w hw
 end
 
+/-- The folds over a list of values of a quantity preserved pointwise agree. -/
+private theorem foldl_congr_pointwise {β : Type} (g : β → β → β) (f : Value → β) (a : β)
+    {vs vs' : List Value} (hlen : vs.length = vs'.length)
+    (h : ∀ i (hi : i < vs.length), f vs'[i] = f vs[i]) :
+    vs'.foldl (fun acc v => g acc (f v)) a = vs.foldl (fun acc v => g acc (f v)) a := by
+  have hmap : vs'.map f = vs.map f := by
+    apply List.ext_getElem (by simp [hlen])
+    intro i h₁ h₂
+    simp only [List.getElem_map]
+    exact h i (by simpa using h₂)
+  have := congrArg (List.foldl g a) hmap
+  simpa only [List.foldl_map] using this
+
+/-- Ending lifetimes keeps the hidden lifetimes: the hidden lists of the ADT values
+    (EndValue-Adt and EndValue-Cons) and the retained lists (dead mutable borrows, activated reserved
+    loans, ghost holders) are untouched. -/
+private theorem Value.EndLifetimes.hidden_eq {Ξ : LftCtx} {v v' : Value}
+    (hend : v.EndLifetimes D Ξ v') :
+    v'.hiddenAdt = v.hiddenAdt ∧ v'.retained = v.retained := by
+  induction hend with
+  | lit h₁ h₂ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | var h₁ h₂ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | mutLoan h₁ h₂ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | cyclicMutLoan h₁ h₂ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | fakeMutLoan h₁ h₂ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | shrLoan h₁ h₂ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | shrBorrow h₁ h₂ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | deadShrBorrow h₁ h₂ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | resBorrow h₁ h₂ _ _ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | activatedResBorrow h₁ h₂ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | cyclicResBorrow h₁ h₂ _ _ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | resLoan h₁ h₂ _ _ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | activatedResLoan h₁ h₂ _ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ⟨ih.1, by rw [ih.2]⟩
+  | ghost h₁ h₂ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ⟨ih.1, by rw [ih.2]⟩
+  | cyclicResLoan h₁ h₂ _ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | box h₁ h₂ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | botNone h₁ h₂ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | botSome h₁ h₂ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | tuple h₁ h₂ hlen _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ⟨foldl_congr_pointwise (· ∪ ·) Value.hiddenAdt ∅ hlen (fun i hi => (ih i hi).1),
+        foldl_congr_pointwise (· + ·) Value.retained 0 hlen (fun i hi => (ih i hi).2)⟩
+  | mutBorrow h₁ h₂ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | deadMutBorrow h₁ h₂ _ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | cyclicMutBorrow h₁ h₂ _ _ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | virtualMutLoan h₁ h₂ _ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+  | adt h₁ h₂ _ _ _ _ hlenυ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ⟨by rw [foldl_congr_pointwise (· ∪ ·) Value.hiddenAdt ∅ hlenυ
+          (fun i hi => (ih i hi).1)],
+        foldl_congr_pointwise (· + ·) Value.retained 0 hlenυ (fun i hi => (ih i hi).2)⟩
+  | cons h₁ h₂ _ _ hlenυ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ⟨by rw [foldl_congr_pointwise (· ∪ ·) Value.hiddenAdt ∅ hlenυ
+          (fun i hi => (ih i hi).1)],
+        foldl_congr_pointwise (· + ·) Value.retained 0 hlenυ (fun i hi => (ih i hi).2)⟩
+  | fnPtr h₁ h₂ _ _ _ _ =>
+      subst_vars
+      simp [Value.hiddenAdt, Value.retained]
+  | ifThenElse h₁ h₂ _ _ _ ih =>
+      subst_vars
+      simp only [Value.hiddenAdt, Value.retained]
+      exact ih
+
+/-- Ending lifetimes keeps `hidden(v)`. -/
+private theorem Value.EndLifetimes.hiddenOf_eq {Ξ : LftCtx} {v v' : Value}
+    (hend : v.EndLifetimes D Ξ v') : v'.hiddenOf = v.hiddenOf := by
+  obtain ⟨h₁, h₂⟩ := hend.hidden_eq
+  simp only [Value.hiddenOf, h₁, h₂]
+
 /-- Ending lifetimes commutes with erasing hidden-loan lifetimes: the
     shared-loan rule keeps the loan's lifetime unchanged. -/
 private theorem Value.EndLifetimes.eraseHidden {Ξ : LftCtx} {v v' : Value}
@@ -2591,10 +2721,7 @@ private theorem Forgettable.endLifetimesStructural₀ {Δ : TyVarCtx}
     Forgettable₀ D Δ (.ext Γ₁) Α inside v' := by
   have h := Forgettable.endLifetimesStructural hD hctx hend hforget hnone hwf hww hvv hΑ
   rw [BC.LftCtx.endLft_none] at h
-  -- TODO(exadt-w3): ending lifetimes keeps the hidden lifetimes, `hidden(v') = hidden(v)`
-  -- (EndLifetimes-Adt/-Cons keep the hidden lists, the retained lists are untouched); needed
-  -- to restate the root budget of the ended value.
-  have hhid : v'.hiddenOf = v.hiddenOf := sorry
+  have hhid : v'.hiddenOf = v.hiddenOf := hend.hiddenOf_eq
   exact h.of_hiddenOf_eq hhid
 
 private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
