@@ -5148,8 +5148,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     refine ⟨π_b, β.map σ, τ_p_0.substLifetimes σ, τ_p.substLifetimes σ,
       τ_c_0.substLifetimes σ, τ_c.substLifetimes σ,
       v_c.substLifetimes σ, hborrow', ?_⟩
-    simpa only [hτ_f, Finset.image_empty] using
-      HasType.substLifetimes σ htype
+    simpa only [hτ_f] using BC.Compat.substLifetimes σ htype
   · intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨v₀, hread₀, hv₀⟩ := EnvRead.substLifetimes_inv σ hread
     obtain ⟨A', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v_c', rfl, rfl, hβ, hτ_p_0, hτ_p, hτ_c_0, hτ_c,
@@ -5162,8 +5161,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       τ_f.substLifetimes σ,
       τs.map (BC.Value.substLifetimes σ),
       hloan', ?_⟩
-    simpa only [hv_c, Finset.image_empty] using
-      HasType.substLifetimes σ htype
+    simpa only [hτ_c] using BC.Compat.substLifetimes σ htype
   · intro π π' ℓ v v' hread hread' hid hid'
     obtain ⟨v₀, hread₀, rfl⟩ := EnvRead.substLifetimes_inv σ hread
     obtain ⟨v₀', hread₀', rfl⟩ := EnvRead.substLifetimes_inv σ hread'
@@ -5278,10 +5276,10 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
       hloan, hrel.mono h.declsWf hΓΓ' hwb.2.2.2.2⟩
   · intro π_l vis ℓ A α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, (htype.mono hΓΓ' hΓ'Γ)⟩
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩
   · intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, (htype.mono hΓΓ' hΓ'Γ)⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     obtain ⟨_, hwb⟩ := h.readValue hread

@@ -571,11 +571,11 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     mbToMl := Env.dissolve_mbToMl hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     cmlToCmb := Env.dissolve_cmlToCmb hinv.wellFormed.declsWf
-      hinv.wellFormed hbindings₁
+      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
       (Multiset.coe_toList _).symm.le
     cmbToCml := Env.dissolve_cmbToCml hinv.wellFormed.declsWf
-      hinv.wellFormed hbindings₁
+      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
       (Multiset.coe_toList _).symm.le
     loanUnique := Env.dissolve_loanUnique hinv.wellFormed

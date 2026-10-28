@@ -310,15 +310,11 @@ theorem Value.cyclicSnapshot_pairs
     rw [Value.cyclicSnapshot] at hcstar
     have hceq := hcstar.inv_cyclicMutBorrow
     subst hceq
-    have hcw := (hv.read_at hc).2.2.2.1
-    have hpayloadBounds := (hb.subread hc).subread_at
-      (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
-    have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
+    have hcmb := hv.read_at hc
     refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
-    show HasType D Δ Γ ∅ _ (bases ℓ)
+    show BC.Compat D τ_c (bases ℓ)
     rw [htable]
-    exact HasType.of_subtype (hpayloadRepr.toBC_subtype_empty
-      (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1 (hcw.weak hD))
+    exact (hcmb.2.2.1.wf_compat hD (hcmb.2.2.2.1.weak hD).toBCWF).symm
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, ts₀, rfl, -, hcurrent⟩ := hsub.invert_back

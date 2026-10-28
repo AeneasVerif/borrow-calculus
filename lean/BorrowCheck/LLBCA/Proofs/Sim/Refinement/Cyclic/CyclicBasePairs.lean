@@ -169,7 +169,8 @@ theorem EnvWrite.rebase_cyclicBase_pairs
   have hsourcePairs := hwf.toWellFormed
   have htargetPairs :
       (∀ {π_l vis k Α_c α f ts}, EnvRead Ω' π_l (.cyclicMutLoan vis k Α_c α f ts) →
-        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasType D Δ Γ ∅ child f) ∧
+        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧
+          BC.Compat D c f) ∧
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
@@ -191,14 +192,8 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨rfl, rfl⟩ := hunchanged
       obtain ⟨π_b, β, p₀, p, c₀, c, child, hborrow, ht⟩ := hsourcePairs.cmlToCmb hloan₀
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
-      obtain ⟨child', rfl, hchild⟩ := hborrowRel.invert
-      have hread := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hread' := hborrow'.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread
-        (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
-      cases hout.det hread'
-      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow',
-        HasType.ofSubtypeBack_at (hback ∅) hchild.hiddenOf_eq.ge ht⟩
+      obtain ⟨child', rfl, -⟩ := hborrowRel.invert
+      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', ht⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
       obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back

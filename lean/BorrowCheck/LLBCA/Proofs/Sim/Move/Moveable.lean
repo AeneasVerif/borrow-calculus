@@ -107,8 +107,8 @@ carries the empty lifetime. It is the structural analogue of BC's
 `Value.isMoveable`, plus the
 certificate a cyclic mutable loan needs to justify the environment jump of
 `Moveable-CyclicMutableLoan`: its lifetime is empty, and its base future type —
-the type at which `Env.WellFormed.cmlToCmb` types the value parked in the
-matching cyclic mutable borrow — sits below a moveable BC type. -/
+to which `Env.WellFormed.cmlToCmb` links (by compatibility) the current type of
+the matching cyclic mutable borrow — sits below a moveable BC type. -/
 
 /-- The certificate a cyclic mutable loan's base future type must carry: it is
     below some moveable BC type, by extended subtyping in `ext(Γ)` (the stored

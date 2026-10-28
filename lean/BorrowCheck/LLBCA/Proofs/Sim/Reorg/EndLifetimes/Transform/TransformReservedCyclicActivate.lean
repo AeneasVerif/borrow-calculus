@@ -524,7 +524,8 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k Α' a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k Α' a f ts) →
-      ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧ HasType D Δ Γ ∅ c f := by
+      ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧
+        BC.Compat D t f := by
   intro π visible k A a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -535,50 +536,26 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     obtain ⟨π_b, b, p₀, p, t₀, t, c, hb, htype⟩ := hwf.cmlToCmb hs
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
       (by intro he; cases he) (by intro he; cases he)
-    obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicMutBorrow he.1.symm
-    have hh : c.hiddenOf ≤ c'.hiddenOf := by
-      simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
-        he.2 (by simp [Value.activationEndpoint])
-    exact ⟨π', b, p₀, p, t₀, t, c', ht, (by
-        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
-        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
-        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
-        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
-        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
-        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
-        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
-        -- session 2026-10-27p).
-        sorry)⟩
+    obtain ⟨c', rfl, -⟩ := Value.activationEndpoint_cyclicMutBorrow he.1.symm
+    exact ⟨π', b, p₀, p, t₀, t, c', ht, htype⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π k Α' b p₀ p t₀ t c}, EnvRead Ω' π (.cyclicMutBorrow k Α' b p₀ p t₀ t c) →
       ∃ π_l visible a f ts, EnvRead Ω' π_l (.cyclicMutLoan visible k Α' a f ts) ∧
-        HasType D Δ Γ ∅ c f := by
+        BC.Compat D t f := by
   intro π k A b p₀ p t₀ t c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
   · cases he
   · cases he
-  · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicMutBorrow he.1
-    have hh : c₀.hiddenOf ≤ c.hiddenOf := by
-      simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
-        he.2 (by simp [Value.activationEndpoint])
+  · obtain ⟨c₀, rfl, -⟩ := Value.activationEndpoint_cyclicMutBorrow he.1
     obtain ⟨π_l, visible, a, f, ts, hl, htype⟩ := hwf.cmbToCml hs
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hl
       (by intro he; cases he) (by intro he; cases he)
     have he := Value.activationEndpoint_cyclicMutLoan he.1.symm
     subst after
-    exact ⟨π', visible, a, f, ts, ht, (by
-        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
-        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
-        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
-        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
-        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
-        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
-        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
-        -- session 2026-10-27p).
-        sorry)⟩
+    exact ⟨π', visible, a, f, ts, ht, htype⟩
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}

@@ -1461,8 +1461,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ :=
         hinv.wellFormed.cmlToCmb hsourceLoan
       refine ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c.endHardShrBorrows (Γ.killSet Alpha),
-        hborrow.endHardShrBorrows, ?_⟩
-      exact endHardShrBorrows_hasType hinv hdead hborrow htype
+        hborrow.endHardShrBorrows, htype⟩
     cmbToCml := by
       intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
       obtain ⟨sourceBorrow, hsourceBorrow, hvalue⟩ :=
@@ -1473,8 +1472,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
         hinv.wellFormed.cmbToCml hsourceBorrow
       subst hcurrentEq
-      exact ⟨π_l, vis, α, τ_f, τs, hloan.endHardShrBorrows,
-        endHardShrBorrows_hasType hinv hdead hsourceBorrow htype⟩
+      exact ⟨π_l, vis, α, τ_f, τs, hloan.endHardShrBorrows, htype⟩
     loanUnique := by
       intro π π' ℓ v v' hread hread' hid hid'
       obtain ⟨source, hsource, hvalue⟩ :=

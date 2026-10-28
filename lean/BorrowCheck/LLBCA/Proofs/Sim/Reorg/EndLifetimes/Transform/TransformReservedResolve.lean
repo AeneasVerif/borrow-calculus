@@ -471,19 +471,6 @@ private theorem EnvWrite.clearLoan_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {
     subst hprev
     exact hgrow'
 
-/-- Retained values related by content subtyping steps: the target is weakly well formed and
-    its BC view is compatible with the source's (`Subtype.weak_compat` at each step). -/
-theorem Value.ContentRel.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value}
-    (h : Value.ContentRel D Δ v v') (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) :
-    v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
-  induction h with
-  | refl => exact ⟨hw, .refl rfl⟩
-  | tail _ hs ih =>
-      obtain ⟨_, _, _, hs⟩ := hs
-      obtain ⟨hw₁, hc₁⟩ := ih
-      obtain ⟨hw₂, hc₂⟩ := hs.weak_compat hD hw₁
-      exact ⟨hw₂, hc₁.trans hc₂⟩
-
 theorem Env.resolveReserved_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {ηs : List Lifetime} {π_l π_b π : Path} {vis : Bool} {ℓ k : LoanId}
     {β₀ β_l : Lifetime} {β_b β : Option Lifetime}
@@ -620,24 +607,28 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
     (hgrowLoan : Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
-      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs)) :
+      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs))
+    (hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π vis' k Α' α f ts}, EnvRead Ω₂ π (.cyclicMutLoan vis' k Α' α f ts) →
       ∃ π' β promise₀ promise stored₀ stored child,
         EnvRead Ω₂ π' (.cyclicMutBorrow k Α' β promise₀ promise stored₀ stored child) ∧
-        HasType D Δ Γ ∅ child f := by
+        BC.Compat D stored f := by
   intro π vis' k Α' α f ts hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, vis₀, α₀, ts₀, hsource⟩ := Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
   obtain ⟨π₀b, β, promise₀, promise, stored₀, stored, child, hborrow, htype⟩ := hwf.cmlToCmb hsource
   obtain ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, hsub, hgrow⟩ :=
     Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hborrow
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   refine ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, ?_⟩
-  rcases hsub with hsub | hrel
-  · exact HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le htype
-  · -- TODO(exadt-w3): `HasType D Δ Γ ∅ child' f` from `HasType D Δ Γ ∅ child f` and the
-    -- content subtyping steps `ContentRel D Δ child child'` (Subtype-CyclicMutableBorrow inside
-    -- the resolved reserved loan's content): needs the Re-review 10 type-level link.
-    exact (fun _ => sorry) hrel
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow
+  have hwb₂ := Env.wellFormed_read_at hbindings₂ htarget
+  have hcur : BC.Compat D stored stored' := by
+    rcases hsub with hsub | hrel
+    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
+        (HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le hwb₀.2.2.1)
+    · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
+  exact hcur.symm.trans htype
 
 theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {ηs : List Lifetime} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
@@ -652,22 +643,28 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
     (hgrowLoan : Value.HiddenGrows (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
-      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs)) :
+      (.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs))
+    (hbindings₂ : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π k Α' β promise₀ promise stored₀ stored child},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α' β promise₀ promise stored₀ stored child) →
-      ∃ π' vis' α f ts, EnvRead Ω₂ π' (.cyclicMutLoan vis' k Α' α f ts) ∧ HasType D Δ Γ ∅ child f := by
+      ∃ π' vis' α f ts, EnvRead Ω₂ π' (.cyclicMutLoan vis' k Α' α f ts) ∧
+        BC.Compat D stored f := by
   intro π k Α' β promise₀ promise stored₀ stored child hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, β₀, p₀₀, p₀, c₀₀, c₀, child₀, hsource, hsub, hgrow⟩ :=
     Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   obtain ⟨π₀l, vis₀, α, f, ts, hloan, htype⟩ := hwf.cmbToCml hsource
   obtain ⟨π', vis', α', ts', htarget⟩ := Env.resolveReserved_cml_target hl hb hdisj hwl hwb hlinks hloan
   refine ⟨π', vis', α', f, ts', htarget, ?_⟩
-  rcases hsub with hsub | hrel
-  · exact HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le htype
-  · -- TODO(exadt-w3): `HasType D Δ Γ ∅ child f` from `HasType D Δ Γ ∅ child₀ f` and the
-    -- content subtyping steps `ContentRel D Δ child₀ child`, as in `resolveReserved_cmlToCmb`.
-    exact (fun _ => sorry) hrel
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hsource
+  have hwb₂ := Env.wellFormed_read_at hbindings₂ hr
+  have hcur : BC.Compat D c₀ stored := by
+    rcases hsub with hsub | hrel
+    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
+        (HasType.ofSubtypeBack_at hsub (hgrow hgrowLoan).le hwb₀.2.2.1)
+    · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
+  exact hcur.symm.trans htype
 
 private theorem Value.reservedDescriptor_owned {v : Value} {d : ReservedDescriptor}
     (hd : v.reservedDescriptor = some d) :

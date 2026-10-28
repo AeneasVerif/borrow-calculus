@@ -3120,9 +3120,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             mlToMb := Env.returnReserved_mlToMb hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             mbToMl := Env.returnReserved_mbToMl hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             cmlToCmb := Env.returnReserved_cmlToCmb hloan hinner hwrite hlinks houterWrite
-              hbackCut hbackRoot hgrowF hinv.wellFormed
+              hbackCut hbackRoot hgrowF hinv.wellFormed hlocal.bindingsWf
             cmbToCml := Env.returnReserved_cmbToCml hloan hinner hwrite hlinks houterWrite
-              hbackCut hbackRoot hgrowF hinv.wellFormed
+              hbackCut hbackRoot hgrowF hinv.wellFormed hlocal.bindingsWf
             rlToRb := hreserved.rlToRb
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb

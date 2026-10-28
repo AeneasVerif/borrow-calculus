@@ -223,10 +223,10 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.mono h.declsWf hΓ hwb.2.2.2.2⟩
   · intro π vis ℓ A α τ_f τs hr
     obtain ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
-    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.mono_equiv hΓ hΓ'⟩
+    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht⟩
   · intro π ℓ A β τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
-    exact ⟨π', vis, α, τ_f, τs, hr', ht.mono_equiv hΓ hΓ'⟩
+    exact ⟨π', vis, α, τ_f, τs, hr', ht⟩
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
     obtain ⟨_, hwb⟩ := h.readValue hr

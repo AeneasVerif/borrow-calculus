@@ -780,20 +780,14 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
-    obtain ⟨ρ, c', hb', hrel⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite rfl hb
-    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', (by
-      rcases hrel with rfl | ⟨S', hrS', hwS'⟩
-      · exact hty
-      · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty)⟩
+    obtain ⟨ρ, c', hb', -⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite rfl hb
+    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
-    obtain ⟨π, c, hr₀, hrel⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite rfl hr
+    obtain ⟨π, c, hr₀, -⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite rfl hr
     obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCml hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
       (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, vis, α, τ_f, τs, hl'', (by
-      rcases hrel with rfl | ⟨S', hrS', hwS'⟩
-      · exact hty
-      · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty)⟩
+    exact ⟨ρ, vis, α, τ_f, τs, hl'', hty⟩
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_resLoan_origin hl hcur hwrite hr
     obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRb hr₀

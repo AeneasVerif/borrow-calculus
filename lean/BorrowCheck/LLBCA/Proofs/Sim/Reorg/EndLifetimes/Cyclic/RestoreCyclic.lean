@@ -16,10 +16,11 @@ produces the partner loan, the path dichotomy, and the backward-transported
 value the rule writes at the loan's place.
 
 It is *shorter* than its ordinary counterpart, because
-`Env.WellFormed.cmbToCml` already carries the cross-value typing link
-`HasType D Δ (Γ.killSet Alpha) v_c τ_f` — so no `hfuture` premise is needed —
-and because a cyclic mutable borrow has no fixed lifetime to match against the
-loan's.
+a cyclic mutable borrow has no fixed lifetime to match against the loan's.
+`Env.WellFormed.cmbToCml` only links the borrow's current type to the loan's
+base future type by compatibility (Re-review 10): the retained value is typed at
+the borrow's *current* type, and current-below-future is BC's end-time
+endability check, not a standing invariant.
 
 This module is separate from `Restore.lean` on purpose: it consumes
 `EnvRead.cyclicMutLoan_disjoint_or_inside` from `DissolvePath.lean`, which
@@ -190,11 +191,12 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
         v_c.toBC (τ_f :: τs) :=
     ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
+      -- TODO(exadt-w3): the head step `v_c.toBC ≤ τ_f` of the restored sequence. The
+      -- pairing clause no longer types the retained value at the loan's base future type
+      -- (only `HasType v_c τ_c` at the borrow's current type, and `Compat τ_c τ_f`); the
+      -- head step must come from BC's end-time endability check of the dead borrow
+      -- (current below future, `hinv.bcEnd`), and the typing is extended (it may bind
+      -- hidden lifetimes of the value), while `subtypeSequence` starts in `ext(Γ)`.
       sorry), hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
@@ -373,11 +375,9 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
       (hinv.cyclicMutBorrow_retargetHidden hborrow hloan)
   have hseq : subtypeSequence D Δ (.ext (Γ.killSet Alpha)) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) := ⟨(by
-      -- TODO(exadt-w3): the head step of the restored sequence is the typing of the
-      -- retained value (`has_type`, extended: it may bind hidden lifetimes of the value),
-      -- while `subtypeSequence` starts in `ext(Γ)`; the backward sequence transport must
-      -- start from a head in `⟨Γ, hidden(v), ∅⟩` (as the base premise of
-      -- Subtype-VirtualMutableLoan).
+      -- TODO(exadt-w3): the head step `v_c.toBC ≤ τ_f` of the restored sequence, as in
+      -- `restore_cyclicMutBorrow_at` above: from BC's end-time endability check (the pairing
+      -- clause only gives `Compat τ_c τ_f`), with the extended-typing head issue.
       sorry), hwLoan.2.2.1⟩
   have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan

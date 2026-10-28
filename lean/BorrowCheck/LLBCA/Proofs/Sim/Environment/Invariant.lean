@@ -92,11 +92,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Every cyclic mutable loan has a matching cyclic mutable borrow, whose
-      content is typed at the loan's *base future type*. A cyclic mutable
-      borrow is a dead borrow, so `Value.WellFormed` deliberately does not relate
-      its content to its own promise type `τ_p`; this cross-value link is what
-      `ReorgEnd-CyclicMutableBorrow` consumes to build its `subtypedValSequence`,
-      exactly as `relatedMutb` serves `ReorgEnd-MutableBorrow-Kill`.
+      *current* type `τ_c` is compatible with the loan's *base future type* `τ_f`.
+
+      Lean-only pairing clause (Re-review 10). The borrow's content is typed at
+      its current type `τ_c` by its own `Value.WellFormed` clause, which
+      `Subtype-CyclicMutableBorrow` re-establishes through its typing premise;
+      the content is *not* typed at `τ_f`: subtyping the content may leave `τ_f`
+      behind, and current-below-future is BC's end-time endability check
+      (`ReorgEnd-CyclicMutableBorrow` builds its `subtypedValSequence` from the
+      content), not a standing invariant. The link to `τ_f` is compatibility,
+      which ignores lifetimes and is symmetric, so `τ_c ≤ τ'_c` preserves it.
 
       Under `Env.ClosedCycles` the loan additionally lies inside that borrow;
       during lifetime-ending reorganization that containment is deliberately
@@ -110,16 +115,17 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_f
+        BC.Compat D τ_c τ_f
   /-- Every cyclic mutable borrow has a matching cyclic mutable loan, storing
-      the same lifetime set `Α_c`. -/
+      the same lifetime set `Α_c`, whose base future type is compatible with the
+      borrow's current type (see `cmlToCmb`). -/
   cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
       ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-        HasType D Δ Γ ∅ v_c τ_f
+        BC.Compat D τ_c τ_f
   /-- Pending reservations agree on both real lifetimes and both base contracts. -/
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}

@@ -559,7 +559,9 @@ theorem Env.activateReserved_wellFormed
     mlToMb := Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     mbToMl := Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     cmlToCmb := Env.activateReserved_cmlToCmb hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+      hbindings₂
     cmbToCml := Env.activateReserved_cmbToCml hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+      hbindings₂
     rlToRb := hreserved.rlToRb
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb

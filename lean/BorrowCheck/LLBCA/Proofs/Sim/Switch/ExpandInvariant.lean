@@ -1450,32 +1450,24 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hrb, hty⟩ := hwf.cmlToCmb hry
     have hwb := hrd hrb
-    simp only [Value.WellFormed] at hwb
+    have hwl := hrd hry
+    simp only [Value.WellFormed] at hwb hwl
     refine ⟨Env.trPath s Ω π_b, β, τ_p_0.expandFn s c, τ_p.expandFn s c, τ_c_0.expandFn s c,
       τ_c.expandFn s c, v_c.expandFn s c, ?_, ?_⟩
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-    · have hvb := hvr hrb
-      have hvl := hvr hry
-      simp only [Value.AllValidLifetimes] at hvb hvl
-      exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
-        ((hvr hrb).read ((Read.cons_iff (e := .cycle)).mpr ⟨_, rfl, .base rfl rfl⟩))
-        (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
+    · exact BC.Compat.expandFn s c hwb.2.2.2.2.2.1 hwl.2.2.2.1 hty
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
       Value.expand_eq_cyclicMutBorrow hx.symm hy
     obtain ⟨π_l, vis, α, τ_f, τs, hrl, hty⟩ := hwf.cmbToCml hry
     have hwb := hrd hry
-    simp only [Value.WellFormed] at hwb
+    have hwl := hrd hrl
+    simp only [Value.WellFormed] at hwb hwl
     refine ⟨Env.trPath s Ω π_l, vis, α, τ_f.expandFn s c,
       τs.map (BC.Value.expandFn s c), ?_, ?_⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-    · have hvb := hvr hry
-      have hvl := hvr hrl
-      simp only [Value.AllValidLifetimes] at hvb hvl
-      exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
-        ((hvr hry).read ((Read.cons_iff (e := .cycle)).mpr ⟨_, rfl, .base rfl rfl⟩))
-        (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
+    · exact BC.Compat.expandFn s c hwb.2.2.2.2.2.1 hwl.2.2.2.1 hty
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=

@@ -519,6 +519,27 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
   exact SharedSubtypeVT.trans hm hD hwf hf
     (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
 
+/-- The retained value of a cyclic mutable borrow shared-subtypes every stored future view of
+    its cyclic mutable loan. The pairing clause (`Env.WellFormed.cmlToCmb`, Re-review 10) types
+    the retained value at the borrow's current type `τ_c` only, linked to the loan's base future
+    type `τ_f` by compatibility. -/
+theorem cyclicContent_sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
+    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
+    {allowDead : Bool} {v : Value}
+    {τ_c τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
+    (hseq : subtypeSequence D Δ (.ext Γ) Α τ_f τ_seq)
+    (hmem : τ_view ∈ τ_f :: τ_seq)
+    (h : HasType D Δ Γ Α' v τ_c) (hc : BC.Compat D τ_c τ_f) :
+    SharedSubtypeVT D Δ Γ m v τ_view := by
+  -- TODO(exadt-w3): shared view of the retained value of a cyclic mutable borrow at the
+  -- future views `τ_f :: τ_seq` of its cyclic mutable loan. The old pairing clause typed it at
+  -- `τ_f` (`HasType.sharedView`); Subtype-CyclicMutableBorrow now subtypes the retained value
+  -- to `v'_c : τ'_c` with only `τ_c ≤ τ'_c`, so `HasType v τ_c` and `Compat τ_c τ_f` are all
+  -- that is left. Possibly FALSE (content lifetimes shortened by the subtyping): the
+  -- shared-access consumers (PlaceProj-CyclicMutableLoan) need a decision (Re-review 10).
+  exact (fun _ _ _ _ _ _ _ => sorry) hm hD hwf hseq hmem h hc
+
 /-- Head inversion of `BC.SharedSubtype` at a *mutable loan source*.
 
     This is the liveness-free counterpart of

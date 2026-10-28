@@ -563,8 +563,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+      obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+        cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
       rcases hshared.mutLoan_source_inv hmd with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |

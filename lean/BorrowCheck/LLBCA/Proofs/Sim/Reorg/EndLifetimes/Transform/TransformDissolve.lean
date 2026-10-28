@@ -1834,6 +1834,8 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+    (hbindingsWf₂ :
+      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1860,7 +1862,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       ∃ (π' : Path) (δ : Option Lifetime) (θ_p_0 θ_p θ_c_0 θ_c : BC.Value)
         (w_c : Value),
         EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w_c) ∧
-        HasType D Δ (Γ.killSet Alpha) ∅ w_c τ_f := by
+        BC.Compat D θ_c τ_f := by
   intro π vis ℓ Α_c γ τ_f τs hread
   obtain ⟨π₀, vis₀', δ₀, δs, hsource, _⟩ :=
     Env.dissolve_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
@@ -1878,8 +1880,11 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     Env.dissolve_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret
       hborrow₀ hnotOuter
-  exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow',
-    Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le htype₀⟩
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
+  have hwb' := Env.wellFormed_read_at hbindingsWf₂ hborrow' hD
+  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
+    (Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow', hcur.symm.trans htype₀⟩
 
 theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1890,6 +1895,8 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+    (hbindingsWf₂ :
+      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ Α₀ β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1916,7 +1923,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
       ∃ (π' : Path) (vis : Bool) (γ : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω₂ π' (.cyclicMutLoan vis ℓ Α_c γ τ_f τs) ∧
-        HasType D Δ (Γ.killSet Alpha) ∅ w_c τ_f := by
+        BC.Compat D θ_c τ_f := by
   intro π ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w_c hread
   obtain ⟨π₀, δ₀, θ₀_p_0, θ₀_p, θ₀_c_0, θ₀_c, u_c, hborrow₀, _⟩ :=
     Env.dissolve_cyclicMutBorrowOriginTrace hborrow hwrite_b hwrite_l
@@ -1951,10 +1958,13 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
       hread hborrow'
   subst hpath
   have hvalue := EnvRead.det hread hborrow'
-  injection hvalue with _ _ _ _ _ _ _ hv
-  subst hv
-  exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le htype₀⟩
+  injection hvalue with _ _ _ _ _ _ hτ hv
+  subst hτ hv
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
+  have hwb' := Env.wellFormed_read_at hbindingsWf₂ hread hD
+  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
+    (Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  exact ⟨π_l', vis', γ', τ_f, τs', hloan', hcur.symm.trans htype₀⟩
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/
 theorem Env.dissolve_noHardShrBorrow

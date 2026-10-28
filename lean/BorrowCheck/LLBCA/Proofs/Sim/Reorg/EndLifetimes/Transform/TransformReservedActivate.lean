@@ -463,12 +463,14 @@ theorem Env.activateReserved_cmb_target
       Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂)⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hbindings₂ : ∀ q ∈ Ω₂.bindings, q.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π visible k a future suffix Α_c}, EnvRead Ω₂ π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π' b promise₀ promise stored₀ stored value,
         EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) ∧
-        HasType D Δ Γ ∅ value future := by
+        BC.Compat D stored future := by
   intro π visible k a future suffix A hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
     Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
   obtain ⟨π₀b, b, promise₀, promise, stored₀, stored, value, hb, htype⟩ := hwf.cmlToCmb hs
@@ -476,20 +478,24 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     Env.activateReserved_cmb_target hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hb
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   refine ⟨π', b', p'₀, p', s'₀, s', value', ht, ?_⟩
-  rcases hbelow with hbelow | hrel
-  · exact HasType.ofSubtypeBack_at hbelow hgrow.le htype
-  · -- TODO(exadt-w3): `HasType D Δ Γ ∅ value' future` from `HasType D Δ Γ ∅ value future` and
-    -- the content subtyping steps `ContentRel D Δ value value'` (Subtype-CyclicMutableBorrow
-    -- inside the activated reserved loan's content): needs the Re-review 10 type-level link.
-    exact (fun _ => sorry) hrel
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hb
+  have hwb₂ := Env.wellFormed_read_at hbindings₂ ht
+  have hcur : BC.Compat D stored s' := by
+    rcases hbelow with hbelow | hrel
+    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
+        (HasType.ofSubtypeBack_at hbelow hgrow.le hwb₀.2.2.1)
+    · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
+  exact hcur.symm.trans htype
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hbindings₂ : ∀ q ∈ Ω₂.bindings, q.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π k b promise₀ promise stored₀ stored value Α_c},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) →
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k Α_c a future suffix) ∧
-        HasType D Δ Γ ∅ value future := by
+        BC.Compat D stored future := by
   intro π k b promise₀ promise stored₀ stored value A hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow, hgrow⟩ :=
     Env.activateReserved_cmb_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hr
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
@@ -497,11 +503,14 @@ theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
   obtain ⟨π', visible', a', suffix', ht⟩ :=
     Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
   refine ⟨π', visible', a', future, suffix', ht, ?_⟩
-  rcases hbelow with hbelow | hrel
-  · exact HasType.ofSubtypeBack_at hbelow hgrow.le htype
-  · -- TODO(exadt-w3): `HasType D Δ Γ ∅ value future` from `HasType D Δ Γ ∅ value₀ future` and
-    -- the content subtyping steps `ContentRel D Δ value₀ value`, as in `activateReserved_cmlToCmb`.
-    exact (fun _ => sorry) hrel
+  have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hs
+  have hwb₂ := Env.wellFormed_read_at hbindings₂ hr
+  have hcur : BC.Compat D s₀ stored := by
+    rcases hbelow with hbelow | hrel
+    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
+        (HasType.ofSubtypeBack_at hbelow hgrow.le hwb₀.2.2.1)
+    · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
+  exact hcur.symm.trans htype
 
 private theorem Option.activation_types_origin {a : Option ReservedDescriptor} {d : ReservedDescriptor}
     (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some d)) :
