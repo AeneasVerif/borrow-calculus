@@ -10,6 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
 public import BorrowCheck.LLBCA.Subtyping
 
 @[expose] public section
@@ -51,7 +52,7 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l τ₀
+      SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l τ₀
 
 end BorrowCheck.LLBCA
 

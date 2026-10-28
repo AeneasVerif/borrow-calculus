@@ -13,6 +13,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ShcClosed
+public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Compatibility
@@ -185,14 +186,22 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π v → EnvRead Ω π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π
   /-- Every shared borrow has a corresponding shared loan, whose value shared-subtypes the
-      borrow's initial type. The borrow may be nested inside its matching loan. -/
+      borrow's initial type. The borrow may be nested inside its matching loan.
+
+      Lean-only: the shared view is required *up to the saturation of the hidden constraints*
+      (`SharedSubtypeVT.UpToSat`): in every extension of `Γ` by orderings of a lifetime not
+      hidden below a hidden one in which the hidden constraints justified inside the loan's
+      value, below the lifetimes not hidden under `α₀`, hold (`Value.SatBelow`). A give-back below a live shared loan (ReorgEnd-MutableBorrow-Kill) and
+      `shc_close` create views that need hidden constraints only Reorg-AddHiddenConstraint
+      steps add; at a saturated context the view holds in `Γ` itself
+      (`SharedSubtypeVT.UpToSat.here`). -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l τ₀
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},
