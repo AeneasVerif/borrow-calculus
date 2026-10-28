@@ -2546,12 +2546,15 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   simp [List.getElem_map,
                     List.getElem_set_ne (fun h => hji h.symm)])), ?_⟩
       intro μ Α' Y Y' inside hside hsh hcov hf
-      -- TODO(exadt-w3): Forgettable-Tuple checks each component with its siblings' budgets
-      -- consumed (`Γ.withConsumed (Γ.consumed ∪ ⊎_(j≠i) Y_j)`). Replacing component `index`
-      -- grows its budget (`LftMultiset.ShiftLe.split`), hence the consumed sets of the other
-      -- components, and forgettability is not monotone in the consumed set; the transport
-      -- (`EndWritePreserves.forgettable`) must be stated over contexts `⟨Γ, ∅, C⟩` and the
-      -- sibling budgets re-split so that the siblings' consumed sets do not grow.
+      -- TODO(exadt-w3): Forgettable-Tuple checks component `j` in
+      -- `Γ.withConsumed (Γ.consumed ∪ ⊎_(k≠j) U_k)` at `(Ys[j], Us[j])`. Under P3 the siblings
+      -- are reusable verbatim if the binding budgets `Us` are kept and only `Ys[index]` grows
+      -- (`ForgettableU.write_back_grow` does this along a path). What is missing is the
+      -- recursive transport in that form: `EndWritePreserves.forgettable` is stated in
+      -- `ext(Γ)` and at `U = Y` (`Y ↦ Y'`); it must be restated (with its producers and the
+      -- leaf hypothesis `hnewForget`) as `ForgettableU ⟨Γ, ∅, C⟩ μ Α' Y U → ForgettableU
+      -- ⟨Γ, ∅, C⟩ μ Α' Y' U` with `U` unchanged, for consumed sets `C` avoiding the hidden
+      -- lifetimes added by the write.
       sorry
   | @fieldAdt source new target component out T nn cons αs τs vs ηs index
       P Q hsource hlookup hP htarget hinner ih =>
@@ -2680,10 +2683,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       -- conversion has anything to check.
       case hforget =>
           intro μ Α' Y Y' inside hside hsh hcov hf
-          -- TODO(exadt-w3): as for tuples, Forgettable-Adt checks each field with its siblings'
-          -- budgets consumed, in `Γ ∪ {μ^? ≤ η⃗}` (`extendC`); replacing field `index` grows its
-          -- budget, hence the siblings' consumed sets, and the recursive transport is stated
-          -- in `ext(Γ)`: needs the transport over contexts `⟨Γ', ∅, C⟩` (with `extendC`).
+          -- TODO(exadt-w3): as for tuples, Forgettable-Adt checks each field in
+          -- `(Γ ∪ {μ^? ≤ η⃗}).withConsumed (⊎_(k≠j) U_k)`: the siblings are reusable verbatim
+          -- under P3 (binding budgets kept), but the recursive transport
+          -- `EndWritePreserves.forgettable` is stated in `ext(Γ)` at `U = Y`; it must be
+          -- restated over contexts `⟨Γ', ∅, C⟩` (with `extendC`) and `(Y, U) ↦ (Y', U)`.
           sorry
       cases cons with
       | false =>
