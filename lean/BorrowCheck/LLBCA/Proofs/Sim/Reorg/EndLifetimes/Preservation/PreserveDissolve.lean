@@ -438,7 +438,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
        `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
        restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
     (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r)
+    (hrestoredRet : restored.retained.toFinset ⊆ v_c.hiddenOf.toFinset) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hborrowWf :=
@@ -625,13 +626,36 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
       hwrite_b hsequence hwrite_l,
     (by
-      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-      -- ReorgEnd-CyclicMutableBorrow (dissolving a cyclic pair):
-      -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-      -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-      -- pairs (`Env.TransportHiddenFree`).
-      exact sorry)⟩,
+      have hloanW : EnvRead Ω₁ π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
+        (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+      have hcurSub : v_c.hiddenOf.toFinset ⊆ Γ.hidden := by
+        have h := hborrow.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
+        simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+      have hnewL : (if vis then Value.fakeMutLoan α_l restored else restored).hiddenOf =
+          restored.hiddenOf := by
+        cases vis with
+        | false => rfl
+        | true => simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained]
+      have hsub : Ω₂.hiddenOf.toFinset ⊆ Γ.hidden := by
+        refine hwrite_b.hiddenOf_toFinset_subset₂ hborrow hwrite_l hloanW
+          hinv.hiddenInv.hiddenSub ?_ ?_
+        case refine_1 =>
+          intro x hx
+          simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
+            zero_add, Multiset.coe_toList] at hx
+          exact hcurSub hx
+        case refine_2 =>
+          rw [hnewL]
+          exact (hsequence.hiddenOf_toFinset_subset hrestoredRet).trans hcurSub
+      have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+        -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
+        -- ReorgEnd-CyclicMutableBorrow (dissolving a cyclic pair): the retained value moves from
+        -- `π_b ++ [cycle]` to the loan's position `π_l`, subtyped to the loan's future views, so
+        -- the pairs read inside it have new paths (anchor indices: the loan's instead of the
+        -- stored `Α_c`) and subtyped heads (stored views and contents); needs a read-back along
+        -- the move and that LLBCα subtyping keeps both properties of the pairs it rewrites.
+        exact sorry
+      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

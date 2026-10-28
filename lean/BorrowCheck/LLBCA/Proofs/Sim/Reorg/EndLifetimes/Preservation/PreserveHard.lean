@@ -52,7 +52,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old)
     (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewM : new.hiddenAdtM ≤ old.hiddenAdtM)
+    (hnewRet : new.retained.toFinset ⊆ old.hiddenOf.toFinset) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -114,13 +116,20 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hread hwrite hnoVar hpayloads,
     hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
     (by
-      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-      -- a hard single-write ending step:
-      -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-      -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-      -- pairs (`Env.TransportHiddenFree`).
-      exact sorry)⟩,
+      have hsub : Ω'.hiddenOf.toFinset ⊆ Γ.hidden :=
+        hwrite.hiddenOf_toFinset_subset hread hinv.hiddenInv.hiddenSub
+          ((Value.hiddenOf_toFinset_subset_of hnewM hnewRet).trans
+            (hread.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub))
+      have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧ Ω'.TransportHiddenFree := by
+        -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness of the
+        -- target environment after a hard single-write ending step (the only caller replaces a
+        -- virtual mutable loan by a fake one around the restored, subtyped value): the pairs read
+        -- inside the replacement have subtyped heads (their stored views and contents differ from
+        -- those of the replaced value), so `Env.HeadReadsBack` does not apply; needs that LLBCα
+        -- subtyping keeps both properties of the pairs it rewrites.
+        exact sorry
+      exact ⟨hsub, hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM,
+        hrest.1, hrest.2⟩)⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

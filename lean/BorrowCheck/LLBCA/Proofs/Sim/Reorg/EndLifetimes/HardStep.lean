@@ -428,6 +428,13 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     intro x hx _
     rw [← Value.mem_hiddenAdtM, ← hsequence.hiddenAdtM_eq, Value.mem_hiddenAdtM]
     exact hx
+  have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
+    -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden lifetimes
+    -- of the virtual mutable loan's value. LLBCα subtyping may add retained lifetimes only by
+    -- Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the backward transport uses
+    -- with `η⃗ = []`; needs `retained(v') = retained(v)` as a conclusion of
+    -- `transportSubtypeBackwardCoreH` (threaded to `RestoredSequenceAt`).
+    exact sorry
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
      is too. -/
@@ -570,6 +577,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (fun x hx hΩ => by
           simpa only [Value.hiddenAdt] using
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
+        (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
+        (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -690,6 +699,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (fun x hx hΩ => by
           simpa only [Value.hiddenAdt] using
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
+        (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
+        (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -857,6 +868,13 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
       hvalid_r, hclean_r, hlinks_r⟩ :=
     hrestored
+  have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
+    -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden lifetimes
+    -- of the borrowed value. LLBCα subtyping may add retained lifetimes only by
+    -- Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the backward transport uses
+    -- with `η⃗ = []`; needs `retained(v') = retained(v)` as a conclusion of
+    -- `transportSubtypeBackwardCoreH` (threaded to `RestoredSequenceAt`).
+    exact sorry
   /- `ReorgEnd-MutableBorrow-Kill` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
      index the restore lemma reports — is exactly what such a walk accumulates.
@@ -1273,13 +1291,32 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
               (by simp only [Call.varPayloads])),
         hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
         (by
-          -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-          -- ReorgEnd-MutableBorrow-Cyclic (the cyclic pair is created with `Α_c = ∅`):
-          -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-          -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-          -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-          -- pairs (`Env.TransportHiddenFree`).
-          exact sorry)⟩,
+          have hM : v'_c.hiddenAdtM = v.hiddenAdtM := by
+            simpa only [Value.hiddenAdtM, add_zero] using
+              hwriteInner.hiddenAdtM_add hreadInner
+          have hsub : Ω₁.hiddenOf.toFinset ⊆ Γ.hidden := by
+            refine hwrite_b.hiddenOf_toFinset_subset hborrow hinv.hiddenInv.hiddenSub ?_
+            intro x hx
+            have hx' : x ∈ v'_c.hiddenOf := by
+              simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
+                Multiset.mem_toFinset.mp hx
+            rcases hwriteInner.mem_hiddenOf hreadInner hx' with h | h
+            case inl =>
+              exact (hborrow.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub)
+                (Multiset.mem_toFinset.mpr
+                  (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h))
+            case inr =>
+              simp [Value.hiddenOf, Value.hiddenAdt, Value.retained] at h
+          have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₁ ∧ Ω₁.TransportHiddenFree := by
+            -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
+            -- ReorgEnd-MutableBorrow-Cyclic. The created pair is covered trivially (`Α_c = ∅`) and
+            -- its transport clause comes from the mutable pair's (same retained value up to the
+            -- loan conversion, same future views); the other pairs keep their heads but are now
+            -- read through `cycle` instead of `deref` at `π_b` (anchor reset to `∅`, below the
+            -- dead `α₀`): needs a read-back relating the two paths.
+            exact sorry
+          exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
+            (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2⟩)⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)
@@ -1396,6 +1433,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
+        (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
       hborrow₂, by
@@ -1498,6 +1536,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
+        (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
       hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
