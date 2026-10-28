@@ -914,14 +914,23 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         htargetWeak
   | cyclicMutBorrowKeep hr hw =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c
-      have hweak := hweakEnv.read hr
-      -- TODO(exadt-w3): Subtype-CyclicMutableBorrow now requires the typing of the retained
-      -- value at its current type (`HasType v_c τ_c` at `∅`), which the weak (LLBC-side)
-      -- well-formedness of the environment does not record (only `CompatType v_c τ_c`).
-      apply retag_subtype (Γ := .ext Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (extSubtype_refl_seal _) (BC.ExtSubtype.refl_ext _)
-          (.refl rfl) sorry)
+      -- only the lifetime of the borrow changes: the shape, the LLBC image and the memory
+      -- facts of the content are kept
+      have hmv := hm.read hr
+      have hbc : (BC.Value.mutBorrow β τ_p τ_c).WellFormed D Δ.toBC := by
+        simpa only [Value.toBC] using hmv.root.layout.bcWf
+      have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hbc
+      have hbc' : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.mutBorrow_iff.mpr
+          ⟨hparts.1, hparts.2.1, hparts.2.2.1, by simp [BC.LftVar.ClosedIn]⟩
+      have hshape : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.shape =
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.shape := by
+        simp [Value.toBC, BC.Value.shape]
+      apply value_write_transfer hm hEnv hr hw (hweakEnv.read hr).toBC_closed
+        (htargetWeak.read hw.readback).toBC_closed hshape
       intro w hv
+      refine ⟨w, ?_, ValueChange.refl D Ω.loanSet w,
+        Value.MemoryWf.cyclicMutBorrow hbc' (hmv.read (.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, wi, rfl, hAnn, hi⟩ := hv
       exact .cyclicMutBorrow rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn) hi rfl
