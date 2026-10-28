@@ -212,6 +212,38 @@ theorem MutRead.of_prefix {root m w : Value} {Q S : PathElems}
       obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
       exact ih (h.cons_child hc) hr'
 
+/-- Mutable reads compose. -/
+theorem MutRead.append {a b c : Value} {P Q : PathElems} (h₁ : MutRead a P b)
+    (h₂ : MutRead b Q c) : MutRead a (P ++ Q) c := by
+  induction h₁ with
+  | base hP hv =>
+      subst hP hv
+      exact h₂
+  | derefBox hv hP _ ih =>
+      subst hP
+      exact .derefBox hv rfl (ih h₂)
+  | derefMutBorrow hv hP _ ih =>
+      subst hP
+      exact .derefMutBorrow hv rfl (ih h₂)
+  | fakeMutLoan hv hP _ ih =>
+      subst hP
+      exact .fakeMutLoan hv rfl (ih h₂)
+  | resLoan hv hP _ ih =>
+      subst hP
+      exact .resLoan hv rfl (ih h₂)
+  | virtualBottom hv hP _ ih =>
+      subst hP
+      exact .virtualBottom hv rfl (ih h₂)
+  | ghost hv hP _ ih =>
+      subst hP
+      exact .ghost hv rfl (ih h₂)
+  | fieldTuple hv hg hP _ ih =>
+      subst hP
+      exact .fieldTuple hv hg rfl (ih h₂)
+  | fieldAdt hv hg hP _ ih =>
+      subst hP
+      exact .fieldAdt hv hg rfl (ih h₂)
+
 /-- A mutable read crosses no shared loan. -/
 theorem MutRead.shrLoan_nil {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {u w : Value}
     {S : PathElems} (h : MutRead (.shrLoan vis ℓ α u) S w) : S = [] := by
@@ -853,6 +885,476 @@ theorem CyclicSetsCovered.wrapWrite (hx : x.cycleHead = none) (h : CyclicSetsCov
         (fun δ hδ => Or.inl (BC.LftSet.filterLe_mono hsub hδ))⟩
 
 end WwWalk
+
+/-! ### Restarting an anchor walk below a mutable cut
+
+A walk that starts at a strict ancestor of a cut at a mutable path carries the empty set down
+to where it leaves the cut's spine, so it can be restarted there with the empty set. This lets
+`cyclic_sets_covered` follow a value moved out of a mutable place (`CyclicSetsCovered.moveOut`):
+the source walks are restarted at positions whose values survive the move. -/
+
+section Restart
+
+variable {Γ : LftCtx} {Ω : Env} {i : Nat} {P : PathElems} {root cur : Value}
+
+/-- A position strictly above the cut holds a value of the mutable spine. -/
+theorem Env.spineHead_of_above (hl : Ω.lookup i = some root) (hcur : MutRead root P cur)
+    {π : Path} {v : Value} (hr : EnvRead Ω π v) (hna : ¬ Env.NotAboveCut i P π) :
+    v.mutableSpineHead = true := by
+  obtain ⟨j, R⟩ := π
+  obtain ⟨hj, hp, hne⟩ := Classical.not_not.mp hna
+  simp only at hj hp hne
+  subst hj
+  cases hr with
+  | base hlook hread =>
+      rw [hl] at hlook
+      cases hlook
+      exact MutRead.ancestor_head hcur hread hp hne
+
+/-- A child of a position that is not a strict ancestor of the cut is not one either. -/
+theorem Env.NotAboveCut.child {π : Path} (hna : Env.NotAboveCut i P π) (e : PathElem) :
+    Env.NotAboveCut i P (π ++ [e]) := by
+  rintro ⟨hi, hp, -⟩
+  exact hna.child_empty (B := ({none} : BC.LftSet)) e ⟨hi, hp⟩ |> fun h => by simp at h
+
+/-- A position holding a value off the mutable spine is not a strict ancestor of the cut. -/
+theorem Env.NotAboveCut.of_head (hl : Ω.lookup i = some root) (hcur : MutRead root P cur)
+    {π : Path} {v : Value} (hr : EnvRead Ω π v) (hv : v.mutableSpineHead = false) :
+    Env.NotAboveCut i P π := by
+  by_contra hc
+  rw [Env.spineHead_of_above hl hcur hr hc] at hv
+  cases hv
+
+/-- Case split on whether a read position is a strict ancestor of the cut. -/
+theorem Env.NotAboveCut.byCases {π : Path} {v : Value} (_ : EnvRead Ω π v) {C : Prop}
+    (h₁ : Env.NotAboveCut i P π → C) (h₂ : ¬ Env.NotAboveCut i P π → C) : C := by
+  by_cases h : Env.NotAboveCut i P π
+  · exact h₁ h
+  · exact h₂ h
+
+/-- **Restart of a walk below a mutable cut.** A walk from the empty set ending off the strict
+    ancestors of the cut is, from the first position off them, a walk from the empty set to the
+    same end. -/
+theorem OuterSharedLoans.restart (hl : Ω.lookup i = some root) (hcur : MutRead root P cur)
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {Ps : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v Ps Α' π') :
+    Α = ∅ → EnvRead Ω π v → Env.NotAboveCut i P π' →
+      ∃ σ u Ps', EnvRead Ω σ u ∧ Env.NotAboveCut i P σ ∧
+        OuterSharedLoans Γ Ω ∅ σ u Ps' Α' π' := by
+  induction h with
+  | base hP =>
+      intro hA hr hend
+      subst hA
+      exact ⟨_, _, _, hr, hend, .base hP⟩
+  | ifThenElse hv hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .ifThenElse hv hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | derefBox hv hP hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .derefBox hv hP hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr rfl) hend
+  | derefMutBorrow hv hP hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .derefMutBorrow hv hP hw⟩
+      · subst hv
+        exact ih BC.LftSet.filterLe_empty (EnvRead.ww_child hr rfl) hend
+  | enterSharedLoan hv hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterSharedLoan hv hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | enterVirtualMutLoan hv hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterVirtualMutLoan hv hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | enterFakeMutLoan hv hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterFakeMutLoan hv hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr rfl) hend
+  | cyclicMutLoan hv hb hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .cyclicMutLoan hv hb hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | cyclicResBorrow hv hP hrl hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .cyclicResBorrow hv hP hrl hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | enterVirtualBottom hv hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterVirtualBottom hv hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr rfl) hend
+  | enterActivatedResBorrow hv hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterActivatedResBorrow hv hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | enterResLoan hv hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterResLoan hv hw⟩
+      · subst hv
+        exact ih BC.LftSet.filterLe_empty (EnvRead.ww_child hr rfl) hend
+  | enterActivatedResLoan hv hw _ =>
+      intro hA hr _
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterActivatedResLoan hv hw⟩
+      · have hh := Env.spineHead_of_above hl hcur hr hna
+        subst hv
+        simp [Value.mutableSpineHead] at hh
+  | enterGhost hv hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .enterGhost hv hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr rfl) hend
+  | fieldTuple hv hg hP hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .fieldTuple hv hg hP hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr hg) hend
+  | fieldAdt hv hg hP hw ih =>
+      intro hA hr hend
+      subst hA
+      refine Env.NotAboveCut.byCases (i := i) (P := P) hr (fun hna => ?_) (fun hna => ?_)
+      · exact ⟨_, _, _, hr, hna, .fieldAdt hv hg hP hw⟩
+      · subst hv
+        exact ih rfl (EnvRead.ww_child hr hg) hend
+
+/-- `OuterSharedLoans.relocate` for a walk off the strict ancestors of a mutable cut: the path
+    map need only commute with projections there. -/
+theorem OuterSharedLoans.relocate_below {Ω' : Env} (hl : Ω.lookup i = some root)
+    (hcur : MutRead root P cur) (f : Path → Path)
+    (hf : ∀ (π : Path) (Q : PathElems), Env.NotAboveCut i P π → f (π ++ Q) = f π ++ Q)
+    (hr : ∀ {π : Path} {v : Value}, v.IsCyclic → EnvRead Ω π v → EnvRead Ω' (f π) v)
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {Ps : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v Ps Α' π') :
+    Env.NotAboveCut i P π → OuterSharedLoans Γ Ω' Α (f π) v Ps Α' (f π') := by
+  induction h with
+  | base hP => exact fun _ => .base hP
+  | ifThenElse hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .ifThenElse hv h
+  | derefBox hv hP _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .derefBox hv hP h
+  | derefMutBorrow hv hP _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .derefMutBorrow hv hP h
+  | enterSharedLoan hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterSharedLoan hv h
+  | enterVirtualMutLoan hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterVirtualMutLoan hv h
+  | enterFakeMutLoan hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterFakeMutLoan hv h
+  | cyclicMutLoan hv hb _ ih =>
+      intro _
+      have hnb := Env.NotAboveCut.of_head hl hcur hb rfl
+      have h := ih (hnb.child _)
+      rw [hf _ _ hnb] at h
+      exact .cyclicMutLoan hv (hr trivial hb) h
+  | cyclicResBorrow hv hP hrl _ ih =>
+      intro _
+      have hnb := Env.NotAboveCut.of_head hl hcur hrl rfl
+      have h := ih (hnb.child _)
+      rw [hf _ _ hnb] at h
+      exact .cyclicResBorrow hv hP (hr trivial hrl) h
+  | enterVirtualBottom hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterVirtualBottom hv h
+  | enterActivatedResBorrow hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterActivatedResBorrow hv h
+  | enterResLoan hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterResLoan hv h
+  | enterActivatedResLoan hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterActivatedResLoan hv h
+  | enterGhost hv _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .enterGhost hv h
+  | fieldTuple hv hi hP _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .fieldTuple hv hi hP h
+  | fieldAdt hv hf' hP _ ih =>
+      intro hna
+      have h := ih (hna.child _)
+      rw [hf _ _ hna] at h
+      exact .fieldAdt hv hf' hP h
+
+/-- A cyclic value is off the mutable spine. -/
+theorem Value.IsCyclic.spineHead {v : Value} (h : v.IsCyclic) : v.mutableSpineHead = false := by
+  cases v with
+  | cyclicMutBorrow | cyclicMutLoan | cyclicResLoan | cyclicResBorrow => rfl
+  | _ => exact h.elim
+
+/-- A value with a cyclic head is cyclic. -/
+theorem Value.IsCyclic.of_cycleHead {v : Value} (h : v.cycleHead ≠ none) : v.IsCyclic := by
+  cases v with
+  | cyclicMutBorrow | cyclicMutLoan | cyclicResLoan | cyclicResBorrow => trivial
+  | _ => exact h rfl
+
+/-- A cyclic value has a cyclic head. -/
+theorem Value.IsCyclic.cycleHead_ne {v : Value} (h : v.IsCyclic) : v.cycleHead ≠ none := by
+  cases v with
+  | cyclicMutBorrow | cyclicMutLoan | cyclicResLoan | cyclicResBorrow => simp [Value.cycleHead]
+  | _ => exact h.elim
+
+/-- **Moving a value out of a mutable place keeps `cyclic_sets_covered`.** The value `cur` at
+    `⟨i, P⟩` is replaced by `x` (which holds no cyclic value) and a value `y` is pushed as an
+    anonymous binding; the part `c` of `cur` below `D` (the rest of `cur` being the spine down to
+    `D`) is found in `y` below `W'`, and the cyclic values of `y` all lie in that part. The pairs
+    move with `c`; an anchor walk is restarted off the strict ancestors of `⟨i, P ++ D⟩`
+    (`OuterSharedLoans.restart`) and relocated (`OuterSharedLoans.relocate_below`). -/
+theorem CyclicSetsCovered.moveOut {Γ : LftCtx} {Ω : Env} {i : Nat} {P D W' : PathElems}
+    {root cur c x out y : Value}
+    (hl : Ω.lookup i = some root) (hmr : MutRead root (P ++ D) c) (hcur : Read root P cur)
+    (hwrite : Write root P x out) (hD : ∀ S w, Read cur S w → S <+: D ∨ D <+: S)
+    (hy : Read y W' c) (hyc : ∀ S w, Read y S w → w.IsCyclic → W' <+: S)
+    (hx : ∀ S w, Read x S w → ¬ w.IsCyclic)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ (Env.consAnon y (Ω.update i out)) := by
+  classical
+  let f : Path → Path := fun π =>
+    if π.pos = i ∧ (P ++ D) <+: π.projs then ⟨0, W' ++ π.projs.drop (P ++ D).length⟩
+    else ⟨π.pos + 1, π.projs⟩
+  have hfin : ∀ Q, f ⟨i, P ++ D ++ Q⟩ = ⟨0, W' ++ Q⟩ := by
+    intro Q
+    simp only [f, List.prefix_append, and_self, ↓reduceIte, List.drop_left']
+  have hfout : ∀ π : Path, ¬ (π.pos = i ∧ (P ++ D) <+: π.projs) → f π = ⟨π.pos + 1, π.projs⟩ := by
+    intro π hn
+    simp only [f, hn, ↓reduceIte]
+  have hf : ∀ (π : Path) (Q : PathElems), Env.NotAboveCut i (P ++ D) π →
+      f (π ++ Q) = f π ++ Q := by
+    intro π Q hna
+    by_cases hin : π.pos = i ∧ (P ++ D) <+: π.projs
+    · obtain ⟨j, R⟩ := π
+      obtain ⟨hj, S, rfl⟩ := hin
+      simp only at hj
+      subst hj
+      have e1 : (⟨j, P ++ D ++ S⟩ : Path) ++ Q = ⟨j, P ++ D ++ (S ++ Q)⟩ := by
+        change (⟨j, P ++ D ++ S ++ Q⟩ : Path) = _
+        simp only [List.append_assoc]
+      rw [e1, hfin, hfin]
+      change (⟨0, W' ++ (S ++ Q)⟩ : Path) = ⟨0, W' ++ S ++ Q⟩
+      simp only [List.append_assoc]
+    · have hout : ¬ ((π ++ Q).pos = i ∧ (P ++ D) <+: (π ++ Q).projs) := by
+        rintro ⟨hi, hp⟩
+        simp only [Path.append_pos, Path.append_projs] at hi hp
+        rcases Nat.le_total (P ++ D).length π.projs.length with hle | hle
+        · exact hin ⟨hi, List.prefix_of_prefix_length_le hp (List.prefix_append _ _) hle⟩
+        · have hp' := List.prefix_of_prefix_length_le (List.prefix_append _ _) hp hle
+          by_cases he : π.projs = P ++ D
+          · exact hin ⟨hi, he ▸ List.prefix_refl _⟩
+          · exact hna ⟨hi, hp', he⟩
+      rw [hfout _ hout, hfout _ hin]
+      rfl
+  have hfwd : ∀ {π : Path} {w : Value}, EnvRead Ω π w → Env.NotAboveCut i (P ++ D) π →
+      EnvRead (Env.consAnon y (Ω.update i out)) (f π) w := by
+    intro π w hr hna
+    obtain ⟨j, R⟩ := π
+    cases hr with
+    | @base r hlook hread =>
+        by_cases hj : j = i
+        · subst hj
+          rw [hl] at hlook
+          cases hlook
+          by_cases hin : (P ++ D) <+: R
+          · obtain ⟨Q, rfl⟩ := hin
+            obtain ⟨m, hm, hmQ⟩ := hread.split
+            have he := hm.det hmr.toRead
+            subst he
+            rw [hfin]
+            exact consAnon_envRead_zero.mpr (hy.append hmQ)
+          · rw [hfout ⟨j, R⟩ (fun h => hin h.2)]
+            refine consAnon_envRead_succ.mpr (.base (Env.lookup_update_self hl) ?_)
+            have hdisj : PathElems.Disjoint P R := by
+              refine ⟨fun hPR => ?_, fun hRP => ?_⟩
+              · obtain ⟨S, rfl⟩ := hPR
+                obtain ⟨m, hm, hmS⟩ := hread.split
+                have he := hm.det hcur
+                subst he
+                rcases hD S w hmS with hS | hS
+                · have hp : P ++ S <+: P ++ D := (List.prefix_append_right_inj P).mpr hS
+                  by_cases he : P ++ S = P ++ D
+                  · exact hin (he ▸ List.prefix_refl _)
+                  · exact hna ⟨rfl, hp, he⟩
+                · exact hin ((List.prefix_append_right_inj P).mpr hS)
+              · have hp : R <+: P ++ D := hRP.trans (List.prefix_append _ _)
+                by_cases he : R = P ++ D
+                · exact hin (he ▸ List.prefix_refl _)
+                · exact hna ⟨rfl, hp, he⟩
+            exact (hwrite.read_disjoint_value hdisj).mpr hread
+        · rw [hfout ⟨j, R⟩ (fun h => hj h.1)]
+          refine consAnon_envRead_succ.mpr (.base ?_ hread)
+          rw [Env.lookup_update_ne (Ne.symm hj)]
+          exact hlook
+  have hcyc : ∀ {π : Path} {w : Value}, w.IsCyclic → EnvRead Ω π w →
+      Env.NotAboveCut i (P ++ D) π :=
+    fun hw hr => Env.NotAboveCut.of_head hl hmr hr hw.spineHead
+  have hback : ∀ {π : Path} {w : Value}, w.IsCyclic →
+      EnvRead (Env.consAnon y (Ω.update i out)) π w → ∃ π₀, EnvRead Ω π₀ w ∧ f π₀ = π := by
+    intro π w hw hr
+    obtain ⟨j, R⟩ := π
+    cases j with
+    | zero =>
+        have hR := consAnon_envRead_zero.mp hr
+        obtain ⟨Q, rfl⟩ := hyc R w hR hw
+        obtain ⟨m, hm, hmQ⟩ := hR.split
+        have he := hm.det hy
+        subst he
+        exact ⟨⟨i, P ++ D ++ Q⟩, .base hl (hmr.toRead.append hmQ), hfin Q⟩
+    | succ j =>
+        have hR := consAnon_envRead_succ.mp hr
+        cases hR with
+        | @base r hlook hread =>
+            by_cases hj : j = i
+            · subst hj
+              rw [Env.lookup_update_self hl] at hlook
+              cases hlook
+              rcases write_read_cases hwrite hread with ⟨hdisj, hold⟩ | ⟨S, rfl, hnew⟩ |
+                ⟨S, hp, hS, mid, hold, hwm⟩
+              · refine ⟨⟨j, R⟩, .base hl hold, hfout ⟨j, R⟩ ?_⟩
+                rintro ⟨-, hin⟩
+                exact hdisj.1 ((List.prefix_append _ _).trans hin)
+              · exact (hx S w hnew hw).elim
+              · subst hp
+                have hm := MutRead.ancestor_head hmr hold
+                  ((List.prefix_append _ _).trans (List.prefix_append _ _))
+                  (fun he => hS (show S = [] ∧ D = [] by simpa [List.append_assoc] using he).1)
+                have hcm : mid.IsCyclic :=
+                  Value.IsCyclic.of_cycleHead ((hwm.cycleHead_eq hS).symm ▸ hw.cycleHead_ne)
+                rw [hcm.spineHead] at hm
+                cases hm
+            · refine ⟨⟨j, R⟩, .base ?_ hread, hfout ⟨j, R⟩ (fun h => hj h.1)⟩
+              rw [Env.lookup_update_ne (Ne.symm hj)] at hlook
+              exact hlook
+  have htr : ∀ {π_src : Path} {v_src : Value} {P_src : Projs} {Α_l : BC.LftSet} {π_e : Path}
+      {u : Value}, EnvRead Ω π_src v_src → OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_e →
+      u.IsCyclic → EnvRead Ω π_e u →
+      ∃ σ w P', EnvRead (Env.consAnon y (Ω.update i out)) σ w ∧
+        OuterSharedLoans Γ (Env.consAnon y (Ω.update i out)) ∅ σ w P' Α_l (f π_e) := by
+    intro π_src v_src P_src Α_l π_e u hsrc hwalk hu hue
+    obtain ⟨σ, w, P', hσ, hnσ, hw'⟩ := hwalk.restart hl hmr rfl hsrc (hcyc hu hue)
+    exact ⟨f σ, w, P', hfwd hσ hnσ,
+      hw'.relocate_below hl hmr f hf (fun hc hr => hfwd hr (hcyc hc hr)) hnσ⟩
+  constructor
+  case left =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl'
+    obtain ⟨π_b₀, hb₀, -⟩ := hback (by trivial) hb
+    obtain ⟨π_l₀, hl₀, rfl⟩ := hback (by trivial) hl'
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b₀ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l₀ vis α τ_f τs hb₀ hl₀
+    obtain ⟨σ, w, P', hσ, hw'⟩ := htr hsrc hwalk (by trivial) hl₀
+    exact ⟨σ, w, P', Α_l, hσ, hw', hcov⟩
+  case right =>
+    intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl' hb
+    obtain ⟨π_l₀, hl₀, -⟩ := hback (by trivial) hl'
+    obtain ⟨π_b₀, hb₀, rfl⟩ := hback (by trivial) hb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l₀ vis ℓ Α_c β₀ β τ_f τs v_c π_b₀ β_b τ_b_0 τ_b τ_p τs' hl₀ hb₀
+    obtain ⟨σ, w, P', hσ, hw'⟩ := htr hsrc hwalk (by trivial) hb₀
+    exact ⟨σ, w, P', Α_b, hσ, hw', hcov⟩
+
+/-- `CyclicSetsCovered.moveOut` for an environment write. -/
+theorem CyclicSetsCovered.moveOutEnv {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {D W' : PathElems}
+    {root cur c x y : Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root (π.projs ++ D) c)
+    (hcur : Read root π.projs cur) (hw : EnvWrite Ω π x Ω')
+    (hD : ∀ S w, Read cur S w → S <+: D ∨ D <+: S)
+    (hy : Read y W' c) (hyc : ∀ S w, Read y S w → w.IsCyclic → W' <+: S)
+    (hx : ∀ S w, Read x S w → ¬ w.IsCyclic)
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ (Env.consAnon y Ω') := by
+  cases hw with
+  | base hl' hwr he =>
+      cases Option.some.inj (hl'.symm.trans hl)
+      subst he
+      exact CyclicSetsCovered.moveOut hl hmr hcur hwr hD hy hyc hx h
+
+/-- Borrowing the head anonymous value keeps every hidden constraint justified: a justifying
+    shared loan read in the head is read one `deref` deeper, and its justifying read (inside
+    the loan) is unchanged. -/
+theorem HiddenConstraintsValid.consAnon_mutBorrow {Γ : LftCtx} {Ω : Env} {v : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) :
+    HiddenConstraintsValid Γ (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) := by
+  intro c hc
+  obtain ⟨⟨pos, P_l⟩, vis, ℓ', ρ, v_l, P, w, hr, hrest⟩ := h c hc
+  cases pos with
+  | zero =>
+      exact ⟨⟨0, .deref :: P_l⟩, vis, ℓ', ρ, v_l, P, w,
+        consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hr)),
+        hrest⟩
+  | succ i =>
+      exact ⟨⟨i + 1, P_l⟩, vis, ℓ', ρ, v_l, P, w,
+        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), hrest⟩
+
+end Restart
 
 end BorrowCheck.LLBCA
 

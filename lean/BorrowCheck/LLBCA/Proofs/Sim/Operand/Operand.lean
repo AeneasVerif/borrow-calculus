@@ -27,6 +27,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Regroup
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWriteWalk
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 public import BorrowCheck.LLBCA.Proofs.Unghost
 
@@ -479,16 +480,17 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
           simpa [Env.consAnonList] using
             HiddenConstraintsValid.moveOut hlr (hmut.consAnonList (held := held) _ hlr)
               (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩) hwl hhcv
-    · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Op-Move: the moved value `v` is
-      -- relocated to a fresh anonymous binding and `⊥` is written at its place; every cyclic
-      -- pair of the new environment is a pair of the old one at the relocated places (closed
-      -- cycles: both partners move together or neither does), and an anchor walk relocates
-      -- with them (`OuterSharedLoans.relocate`), except a walk that started outside `v` and
-      -- entered it: it must be restarted at the new root, and the members it accumulated
-      -- outside `v` (visible shared loans above the moved place, reachable by a mutable path
-      -- only through `filter_{Γ,α₀}` of a dereferenced mutable borrow) must be shown dead or
-      -- not needed by the cover.
-      exact sorry
+    · cases place_envRead hpl with
+      | base hlr hrd =>
+          simpa [Env.consAnonList] using
+            CyclicSetsCovered.moveOutEnv (D := []) (W' := []) hlr
+              (by simpa using hmut.consAnonList (held := held) _ hlr) hrd hwl
+              (fun _ _ _ => Or.inr (List.nil_prefix)) (.base rfl rfl)
+              (fun _ _ _ _ => List.nil_prefix)
+              (fun _ _ hr => by
+                rw [Read.leaf_eq (fun _ => rfl) hr]
+                exact id)
+              hcsc
   · change Ω'.toBC.substSymbols ν = Ω_r'
     have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
       simpa using hto_env
