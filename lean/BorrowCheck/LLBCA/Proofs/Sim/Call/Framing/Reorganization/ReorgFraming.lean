@@ -18,7 +18,7 @@ def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : 
       Ω'.toBCWithSymbols σ' = Ω_r') ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ'.hidden)) ∧
-    FrameTransport Ω.outFrames Ω'.outFrames
+    HFrameTransport Γ.hidden Γ'.hidden Ω.outFrames Ω'.outFrames
 
 theorem reorganization_subtype_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}
@@ -43,7 +43,7 @@ theorem reorganization_subtype_frameTransport
   exact ⟨Γ, Ω.withCurFrame bs, rfl,
     Reorg.single (.subtype rfl hs hi.core.wellFormedAndLive.allLive),
     hi, ⟨id, Function.injective_id, (Env.toBCWithSymbols_id _).trans hb⟩,
-    envSubtype_preserves_var_frozen hs hvars, hf⟩
+    envSubtype_preserves_var_frozen hs hvars, HFrameTransport.of_plain hf (subset_refl _)⟩
 
 theorem reorganization_equiv_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCtx}
@@ -56,7 +56,8 @@ theorem reorganization_equiv_frameTransport
   obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hinv.equiv_of_toBC hle hge
   exact ⟨Γ', Ω, hΓ', Reorg.single (.equiv hle' hge' rfl), hi',
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩,
-    payloads_frozen_hidden_mono hle'.2.subset hvars, FrameTransport.refl _⟩
+    payloads_frozen_hidden_mono hle'.2.subset hvars,
+    HFrameTransport.of_plain (FrameTransport.refl _) hle'.2.subset⟩
 
 theorem reorganization_freshLifetime_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α : Lifetime}
@@ -76,7 +77,8 @@ theorem reorganization_freshLifetime_frameTransport
     have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
     exact ⟨Γ.addLive α, Ω, LftCtx.toBC_addLive hαh,
       Reorg.single (.freshLifetime hfresh' hαΩ rfl rfl), hinv.addLive hfresh' hαΩ,
-      ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+      ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars,
+      HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
 
 theorem reorganization_addConstraint_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α β : Lifetime}
@@ -87,7 +89,8 @@ theorem reorganization_addConstraint_frameTransport
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addConstraint ⟨α, β⟩) Ω.toBC :=
   ⟨_, Ω, LftCtx.toBC_addConstraint hα hβ, Reorg.single (.addConstraint hα hβ rfl rfl),
     hinv.addConstraint hα hβ,
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars,
+    HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
 
 theorem reorganization_rename_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
@@ -97,7 +100,7 @@ theorem reorganization_rename_frameTransport
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinj : Function.Injective σ) (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
-    (hsaved : FrameTransport saved Ω.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γ.hidden saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
   -- Reorg-SubstLifetimes, as in `reorganization_step_sim`: the hidden lifetimes are renamed
@@ -109,7 +112,7 @@ theorem reorganization_rename_frameTransport
     ⟨id, Function.injective_id, ?_⟩,
     rename_env_var_frozen_hidden (fun α hα => hfixed α (hf hα))
       (fun α hα => Finset.mem_image_of_mem σ hα) hvars,
-    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed⟩
+    rename_caller_hframeTransport hinv hfixed hsaved hsavedFixed⟩
   rw [Env.toBCWithSymbols_id, Env.toBC_substLifetimes]
 
 theorem reorganization_collapse_frameTransport
@@ -121,7 +124,7 @@ theorem reorganization_collapse_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hσ : σ α = β) (heq : BC.LftEq Γ.toBC (some α) (some β))
     (hn : α ∉ Γ.frozen) (hfix : ∀ γ ≠ α, σ γ = γ)
-    (hsaved : FrameTransport saved Ω.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γ.hidden saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
   -- TODO(exadt-w3): Reorg-CollapseLifetimes with hidden lifetimes (as in

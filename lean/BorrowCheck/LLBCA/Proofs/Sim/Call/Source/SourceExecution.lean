@@ -172,14 +172,14 @@ private theorem source_statement_step
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
       SourceBlockLayoutFor D Δ Γ₀ n b) : SourceStatementLayoutFor D Δ Γ₀ n s := by
-  intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Hs Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hsat hΓc hb hv hsaved hbc
   have hρ := prepareCheckingMap_prepared hprepared
   have hfixed := preparedCheckingMap_env hρ
     (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
   have hstate (r : BC.Result) (hm : BC.Outcome.state r Ξ Ω_s ∈ Out) :
-      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols Γc.hidden E Out
         (.state r Γc E) := by
     apply source_state_result (Ω_s := Ω_s) hρ hinj hagree
     · simpa only [hfixed] using hprepared
@@ -268,9 +268,11 @@ private theorem source_statement_step
         refine ⟨η, η.injective, ?_, by rw [hΓ']; exact hm⟩
         intro s hs
         exact (hη s hs).trans (hagree s hs)
-      have hframe : OutcomeFrame Γ₀ E
+      have hframe : OutcomeFrame Γ₀ Γc.hidden E
           (.state .unit Γ' E') :=
-        ⟨hout, payloads_frozen_transfer
+        ⟨HFrameTransport.of_plain_ctx hout
+          (by have h := congrArg BC.LftCtx.frozen hΓ'; exact fun _ hx => h ▸ hx)
+          hi.1.core.outerFrozen, payloads_frozen_transfer
           (by have h := congrArg BC.LftCtx.frozen hΓ'; exact h) hv'
           (var_payload_frozenValue hi.1)⟩
       exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
@@ -285,7 +287,7 @@ private theorem source_statement_step
           EvalStmt D Δ Γc E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
-          OutcomeFrame Γ₀ E out by
+          OutcomeFrame Γ₀ Γc.hidden E out by
         obtain ⟨out, he, hi, hn, hf⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
       cases htarget with
@@ -304,7 +306,7 @@ private theorem source_statement_step
           refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
             ⟨ν, hinj, hagree, hmem⟩, ?_, hv'⟩
           rw [hframes]
-          exact FrameTransport.refl _
+          exact HFrameTransport.refl _ _
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
@@ -441,7 +443,7 @@ private theorem source_statement_step
           have hguardsOut : ∀ q ∈ E.outFrames.bindings, q.2.GuardsAgree s_r c :=
             fun q hq => hagreeE.outFrames hq
           have hnotOut := hsaved.toBC_symbols_not_mem hnotSaved
-          have hsaved' : FrameTransport saved (E.expandFn s_r c).outFrames := by
+          have hsaved' : HFrameTransport Hs Γc.hidden saved (E.expandFn s_r c).outFrames := by
             rw [Env.expand_outFrames]
             have hnot : ∀ q ∈ saved.bindings, s_r ∉ q.2.toBC.symbols :=
               fun q hq hm => hnotSaved (Env.symbols_of_mem hq
@@ -489,7 +491,7 @@ private theorem source_statement_step
             (Env.Expand.expandFn _ _ E (fun q hq =>
               (hinv.core.wellFormedAndLive.toWellFormed.bindingsWf q
                 (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
-            hebody, hfinal.prepend hf'⟩
+            hebody, hfinal.prepend (HFrameTransport.of_plain hf' (subset_refl _))⟩
           · simp only [BC.Statement.subst, substLitBranches_eq_map,
               substFallback_eq_map, Option.map_none]
           · rw [BC.PartialMap.map_dom]
@@ -585,6 +587,7 @@ private theorem source_statement_step
               obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
                 source_loop_entry (imported ∪ ∅) hinv hinj hv hleC hhcC (hΓc ▸ hsubActual)
                   (hΓcf ▸ hvalidActual)
+              replace hf₁ := HFrameTransport.of_plain hf₁ hleC.2.subset
               have hagree₁ : NamespaceAgrees (imported ∪ ∅) ν₀ ν₁ :=
                 fun s hs => (ha₁ s hs).trans (hagree s hs)
               have hwρe := env_wellFormed_substSymbols ρe hwf
@@ -757,7 +760,7 @@ private theorem source_block_step
       SourceStatementLayoutFor D Δ Γ₀ n s)
     (hBlocks : ∀ tail : BC.Block, BC.Statement.blockRank tail < BC.Statement.blockRank b →
       SourceBlockLayoutFor D Δ Γ₀ n tail) : SourceBlockLayoutFor D Δ Γ₀ n b := by
-  intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Hs Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hΓc hb hv hsaved hbc
   cases b with
@@ -768,7 +771,7 @@ private theorem source_block_step
           obtain ⟨ρ, hρ, hsource, hchecking,
             ⟨Ω_a', hactual, hlayout, Γc', E', ν', hΓc', hr, hi', hinj', hagree', hb', hv', hf'⟩,
             hs', hw', hp'⟩ :=
-            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E Γc hinj₀ hinj hagree
+            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E Γc Hs hinj₀ hinj hagree
               himported hprepared hprotectedEmpty hsig hw hinv hΓc hb hv hsaved hreorg
           have hresult := hlayout
           rw [← hb'] at hresult
@@ -804,11 +807,13 @@ private theorem source_block_step
           obtain ⟨ρ, hρ, hsource, hchecking,
             ⟨Ω_a', hactual, hlayout, Γc₁, E₁, ν₁, hΓc₁, hr, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩,
             hs₁, hw₁, hp₁⟩ :=
-            ht.reorg ν₀ ν imported ∅ _ _ _ _ E Γc hinj₀ hinj hagree
+            ht.reorg ν₀ ν imported ∅ _ _ _ _ E Γc Hs hinj₀ hinj hagree
               himported hprepared rfl hsig hw hinv hΓc hb hv hsaved hreorg
           rw [← hb₁] at hlayout
           -- Saturation of the hidden constraints before the statement (Lean-only).
           obtain ⟨Γs, hrs, hextS, hΓs, his, hsat⟩ := hi₁.saturate
+          replace hf₁ := hf₁.trans
+            (HFrameTransport.of_plain (FrameTransport.refl _) hextS.2.2.1.symm.subset)
           have hr := Reorg.trans hr hrs
           have hwρ := env_wellFormed_substSymbols ρ hw₁
           obtain ⟨C, hheadρ, hC⟩ := (renamedCheckingBodyMap ρ hD hρ.1).statement

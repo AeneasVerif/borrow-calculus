@@ -23,7 +23,7 @@ theorem callee_rename_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved Ω.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved Ω.outFrames)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
     ReorgFrameResult D Δ Γ₀ Γc Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
@@ -68,7 +68,7 @@ theorem callee_collapse_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved Ω.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved Ω.outFrames)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
     ReorgFrameResult D Δ Γ₀ Γc Ω

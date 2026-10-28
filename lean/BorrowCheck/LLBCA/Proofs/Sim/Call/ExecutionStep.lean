@@ -556,9 +556,9 @@ theorem call_frozen_induction_step
               (by rw [LftCtx.toBC_freeze]; exact hcontextEq.1)
               (by rw [LftCtx.toBC_freeze]; exact hcontextEq.2)
             exact ⟨Γc, hΓc, hcle, hcge, hi_lift⟩
-          have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
+          have hsaved : HFrameTransport Γ.hidden Γc.hidden (Ωls ops.length) Ω_e.outFrames := by
             rw [hf_e]
-            exact FrameTransport.refl _
+            exact HFrameTransport.of_plain (FrameTransport.refl _) hcle.2.subset
           obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk f f_d hdecl hwf
           have hprepared := htransport.entry ν Ω_e protectedSymbols
           have himported : sourceCallerSymbols f_d σ (Ωls ops.length) ⊆
@@ -779,7 +779,8 @@ theorem call_frozen_induction_step
                   BC.LftLe Γ_b.toBC (some c.shorter) (some c.longer) := by
                 rw [hcontext_b]
                 exact fun c hc => liftContext_caller_constraint hc
-              have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
+              have hframe_r : HFrameTransport Γ.hidden Γ_b.hidden (Ωls ops.length)
+                  Ω_r.outFrames := by
                 rw [hframes_r]
                 exact hsaved.trans hf_b
               obtain ⟨Γ_r, hΓ_r, hΓ_rBC, hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
@@ -846,7 +847,9 @@ theorem call_frozen_induction_step
                   obtain rfl := hdecl.unique hdecl'
                   rw [hreturned, hout]
                 intro x u' hmem
-                exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hPv hmem
+                exact OutcomeCallerFrame.of_return_mem hargsCaller
+                  (hframe_r.trans (HFrameTransport.of_plain (FrameTransport.refl _)
+                    hΓ_r.2.2.2.symm.subset)) hwrite_dest hPv hmem
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
       | callPtr he =>

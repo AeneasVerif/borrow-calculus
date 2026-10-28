@@ -38,7 +38,7 @@ theorem callee_directReorg_realization
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved E.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
@@ -81,7 +81,7 @@ theorem callee_reorg_realization
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved E.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     (∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
@@ -102,7 +102,7 @@ theorem callee_reorg_realization
       BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ a.2) →
       (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) →
         w.Frozen (payloadBase Γ₀ Γc.hidden)) →
-      FrameTransport saved E.outFrames →
+      HFrameTransport Hs Γc.hidden saved E.outFrames →
       (∃ Ω_a',
         BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbols ν)
           (liftContext Γ b.1 σ.applyLft) Ω_a' ∧
@@ -116,7 +116,7 @@ theorem callee_reorg_realization
     | refl =>
         intro hs hw Γc E ν hn ha hi hΓc hb hv hf
         exact ⟨⟨E.toBCWithSymbols ν, .refl, hb,
-          Γc, E, ν, hΓc, .refl, hi, hn, ha, rfl, hv, .refl _⟩, hs, hw⟩
+          Γc, E, ν, hΓc, .refl, hi, hn, ha, rfl, hv, HFrameTransport.refl _ _⟩, hs, hw⟩
     | @tail b c hpre hstep ih =>
         intro hs hws Γc E ν hn ha hi hΓc hb hv hframe
         obtain ⟨⟨B, hbc, hbB, Γ_i, E_i, ν_i, hΓ_i, hrt, hi_i, hn_i, ha_i, hbi, hv_i, hf_i⟩,
@@ -164,7 +164,7 @@ theorem callee_runtime_reorg
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved E.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)

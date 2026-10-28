@@ -7,6 +7,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenFrameTransport
 
 @[expose] public section
 
@@ -75,6 +76,68 @@ theorem FrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
         p.1 = q.1 ∧ (q.2.expandFn s c).toBC = p.2.toBC ∧
           ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
             (q.2.expandFn s c).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
+          ps qs := by
+    intro ps qs hf
+    induction hf with
+    | nil => intros; exact .nil
+    | @cons p q ps qs hpq _ ih =>
+        intro hps hqs
+        refine .cons ⟨hpq.1, ?_, ?_⟩
+          (ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp'))
+            (fun q' hq' => hqs q' (List.mem_cons_of_mem _ hq')))
+        · rw [Value.toBC_expand s c q.2 (hqs q (List.mem_cons_self ..)), hpq.2.1]
+          exact BC.Value.expand_eq_self s c _ (hps p (List.mem_cons_self ..))
+        · intro Ξ hv
+          rw [Value.eraseHidden_expand, Value.eraseCyclicSets_expand]
+          exact Value.AllValidLifetimes.expandFn s c _ (hpq.2.2 Ξ hv)
+  exact key h.bindings hs hg
+
+/-- `FrameTransport.toBC_symbols_not_mem` for hidden-relative transports. A guard absent from the
+    saved frames is absent from the BC image of every
+    binding they are transported to. -/
+theorem HFrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
+    {H H' : Finset Lifetime} (h : HFrameTransport H H' saved Ω) (hs : s ∉ saved.symbols) :
+    ∀ q ∈ Ω.bindings, s ∉ q.2.toBC.symbols := by
+  have hsaved : ∀ p ∈ saved.bindings, s ∉ p.2.symbols :=
+    fun p hp hm => hs (Env.symbols_of_mem hp hm)
+  have key : ∀ {ps qs : List (Binder × Value)},
+      List.Forall₂ (fun p q : Binder × Value =>
+        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
+            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')) ps qs →
+      (∀ p ∈ ps, s ∉ p.2.symbols) → ∀ q ∈ qs, s ∉ q.2.toBC.symbols := by
+    intro ps qs hf
+    induction hf with
+    | nil => intro _ q hq; cases hq
+    | @cons p q ps qs hpq _ ih =>
+        intro hps q' hq'
+        rcases List.mem_cons.mp hq' with rfl | hq'
+        · rw [hpq.2.1]
+          exact fun hm => hps p (List.mem_cons_self ..) (Value.toBC_symbols_subset p.2 hm)
+        · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) q' hq'
+  exact key h.bindings hsaved
+
+/-- `FrameTransport.expandFn` for hidden-relative transports. Expansion along a guard absent from
+    the transported BC images keeps them,
+    as long as every guard on it selects the expanded branch. -/
+theorem HFrameTransport.expandFn {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
+    {H H' : Finset Lifetime} (h : HFrameTransport H H' Ω₀ Ω) (hs : ∀ p ∈ Ω₀.bindings, s ∉
+      p.2.toBC.symbols)
+    (hg : ∀ p ∈ Ω.bindings, p.2.GuardsAgree s c) :
+    HFrameTransport H H' Ω₀ (Ω.expandFn s c) := by
+  refine ⟨h.frames.trans (Env.expand_frames s c Ω).symm, ?_⟩
+  rw [Env.expand_bindings, List.forall₂_map_right_iff]
+  have key : ∀ {ps qs : List (Binder × Value)},
+      List.Forall₂ (fun p q : Binder × Value =>
+        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
+            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')) ps qs →
+      (∀ p ∈ ps, s ∉ p.2.toBC.symbols) → (∀ q ∈ qs, q.2.GuardsAgree s c) →
+      List.Forall₂ (fun p q : Binder × Value =>
+        p.1 = q.1 ∧ (q.2.expandFn s c).toBC = p.2.toBC ∧
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
+            (q.2.expandFn s c).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
+              (liveWith Ξ H'))
           ps qs := by
     intro ps qs hf
     induction hf with

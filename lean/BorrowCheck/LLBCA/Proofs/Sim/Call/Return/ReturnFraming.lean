@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenFrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Pop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 
@@ -147,14 +148,14 @@ theorem restore_call_return_withHidden
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ_b.hidden))
-    (hframe : FrameTransport saved Ω_r.outFrames)
+    (hframe : HFrameTransport Γ.hidden Γ_b.hidden saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable₀ D Δ (.ext Γ_b) ∅ false p.2) :
     ∃ Γ_r : LftCtx, Γ_r.IsWithHidden Γ Γ_b ∧ Γ_r.toBC = Γ.toBC ∧
       Env.SimInvariant D Δ Γ_r held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
-      FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
+      HFrameTransport Γ.hidden Γ_r.hidden saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ_r.hidden)) := by
   obtain ⟨Γ_r, hr, hrBC⟩ := LftCtx.withHidden_exists hfr
@@ -174,6 +175,7 @@ theorem restore_call_return_withHidden
   refine ⟨Γ_r, hr, hrBC, hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_,
     payloads_frozen_hidden_mono hr.2.2.2.symm.subset hv⟩
   rw [popFrame_outFrames]
-  exact hframe.outFrames
+  exact hframe.outFrames.trans
+    (HFrameTransport.of_plain (FrameTransport.refl _) hr.2.2.2.symm.subset)
 
 end BorrowCheck.LLBCA.Call

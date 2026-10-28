@@ -30,7 +30,7 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Ω'.toBCWithSymbols ν' = Ω_r' ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ'.hidden)) ∧
-    FrameTransport Ω.outFrames Ω'.outFrames
+    HFrameTransport Γ.hidden Γ'.hidden Ω.outFrames Ω'.outFrames
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolId → SymbolId}
     (hν : Function.Injective ν) (S : Finset SymbolId) :
@@ -107,7 +107,7 @@ theorem runtime_fresh_framed
     envWrite_toBCWithSymbols hν' hp ha₀ hwrite hw' hi.closedCycles hm hu hreal,
     hv', ?_⟩
   rw [hout]
-  exact .refl _
+  exact HFrameTransport.refl _ _
 
 theorem runtime_subtype_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -142,7 +142,7 @@ theorem runtime_subtype_framed
     hagree, (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..),
     envSubtype_preserves_var_frozen hs' hv, ?_⟩
   rw [hout]
-  exact .refl _
+  exact HFrameTransport.refl _ _
 
 private theorem runtime_conditional_framed_sat
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -214,7 +214,7 @@ private theorem runtime_conditional_framed_sat
     | false => exact .single (.addIfThenElseFalse hpflag rfl hp hc₀ hl₀ ht₀ hwrite rfl)
     | true => exact .single (.addIfThenElseTrue hpflag rfl hp hc₀ hl₀ ht₀ hwrite rfl)
   · rw [hout]
-    exact .refl _
+    exact HFrameTransport.refl _ _
 
 theorem runtime_conditional_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -237,7 +237,9 @@ theorem runtime_conditional_framed
   obtain ⟨Γ', Ω', ν', hΓ', hr, hrest⟩ :=
     runtime_conditional_framed_sat S b his hsat (htoBCs.trans hΓb) hν
       (payloads_frozen_hidden_mono hext.2.2.1.symm.subset hv) hgBC haBC hc hlBC ht hw
-  exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr, hrest⟩
+  obtain ⟨hi', hν', ha', hb', hv', hf'⟩ := hrest
+  exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr, hi', hν', ha', hb', hv',
+    (HFrameTransport.of_plain (FrameTransport.refl _) hext.2.2.1.symm.subset).trans hf'⟩
 
 theorem runtime_freshLifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -260,7 +262,7 @@ theorem runtime_freshLifetime_framed
     have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
     exact ⟨Γ.addLive α, E, ν, LftCtx.toBC_addLive hαh,
       .single (.freshLifetime hfresh' hαE rfl rfl), hi.addLive hfresh' hαE, hν, fun _ _ => rfl,
-      rfl, hv, .refl _⟩
+      rfl, hv, HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
 
 theorem runtime_addConstraint_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -273,7 +275,8 @@ theorem runtime_addConstraint_framed
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addConstraint ⟨α, β⟩) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
   exact ⟨_, E, ν, LftCtx.toBC_addConstraint hα hβ, .single (.addConstraint hα hβ rfl rfl),
-    hi.addConstraint hα hβ, hν, fun _ _ => rfl, rfl, hv, .refl _⟩
+    hi.addConstraint hα hβ, hν, fun _ _ => rfl, rfl, hv,
+    HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
 
 theorem runtime_equiv_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb Γ'_bc : BC.LftCtx}
@@ -287,7 +290,8 @@ theorem runtime_equiv_framed
   subst hΓb
   obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hi.equiv_of_toBC hle hge
   exact ⟨Γ', E, ν, hΓ', .single (.equiv hle' hge' rfl), hi', hν, fun _ _ => rfl, rfl,
-    payloads_frozen_hidden_mono hle'.2.subset hv, .refl _⟩
+    payloads_frozen_hidden_mono hle'.2.subset hv,
+    HFrameTransport.of_plain (FrameTransport.refl _) hle'.2.subset⟩
 
 theorem runtime_lifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
@@ -297,7 +301,8 @@ theorem runtime_lifetime_framed
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α)
-    (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ = saved)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γ.hidden saved E.outFrames)
+    (hretained : saved.substLifetimes ρ = saved)
     (hstep : BC.DirectReorg D Δ.toBC Γb (E.toBCWithSymbols ν) (Γb.substLifetimes ρ)
       ((E.toBCWithSymbols ν).substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.substLifetimes ρ)
@@ -310,7 +315,7 @@ theorem runtime_lifetime_framed
     refine ⟨Γ.substInj ρ hinj, E.substLifetimes ρ, ν, LftCtx.toBC_substInj ρ hinj Γ,
       Reorg.single (DirectReorg.substLifetimes hinj hfixed hsub rfl),
       Env.SimInvariant.substLifetimes ρ hinj (LftSubstCompat.of_injective hinj) hfixed hsub hi,
-      hν, fun _ _ => rfl, ?_, ?_, rename_caller_frameTransport hi hfixed hsaved hretained⟩
+      hν, fun _ _ => rfl, ?_, ?_, rename_caller_hframeTransport hi hfixed hsaved hretained⟩
     · unfold Env.toBCWithSymbols
       rw [Env.toBC_substLifetimes, env_symbols_lifetimes_commute]
     · exact rename_env_var_frozen_hidden (fun α hα => hfixed α (hf hα))
@@ -364,6 +369,7 @@ theorem runtime_end_framed
     reorganization_endLifetimes_frameTransport hf hi hg' hhid hl₀ he₀ hv
   exact ⟨Γ.killSet (Alpha \ Γ.hidden), E', η, hkill, hr, hi', η.injective, hagree,
     (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..),
-    payloads_frozen_hidden_mono (LftCtx.hidden_subset_killSet hhid) hv', hframe⟩
+    payloads_frozen_hidden_mono (LftCtx.hidden_subset_killSet hhid) hv',
+    HFrameTransport.of_plain hframe (LftCtx.hidden_subset_killSet hhid)⟩
 
 end BorrowCheck.LLBCA.Call

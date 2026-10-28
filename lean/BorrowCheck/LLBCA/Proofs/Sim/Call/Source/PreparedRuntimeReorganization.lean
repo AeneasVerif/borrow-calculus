@@ -86,7 +86,8 @@ theorem runtimeSource_lifetime_step
       w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hfixed : ∀ α ∈ Γc.frozen, ρ' α = α)
-    (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
+    (hretained : saved.substLifetimes ρ' = saved)
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       ((E.toBCWithSymbols ν).substLifetimes ρ')) :
@@ -151,7 +152,7 @@ theorem callee_runtime_direct
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden))
-    (hsaved : FrameTransport saved E.outFrames)
+    {Hs : Finset Lifetime} (hsaved : HFrameTransport Hs Γc.hidden saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
