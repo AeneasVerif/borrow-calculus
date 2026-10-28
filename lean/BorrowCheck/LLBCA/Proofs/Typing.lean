@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
 public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBox
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetLoan
 
 @[expose] public section
 
