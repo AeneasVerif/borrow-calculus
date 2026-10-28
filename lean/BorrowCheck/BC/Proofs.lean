@@ -81,6 +81,7 @@ public import BorrowCheck.BC.Proofs.ExtFieldTypes
 public import BorrowCheck.BC.Proofs.ExtCollapse
 public import BorrowCheck.BC.Proofs.ExtEquivTypes
 public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.BC.Proofs.ExtBorrowRooted
 public import BorrowCheck.BC.Proofs.ExtMonoMu
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive
