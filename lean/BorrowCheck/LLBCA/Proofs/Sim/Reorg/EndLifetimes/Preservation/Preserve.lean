@@ -4624,12 +4624,13 @@ theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
     (hl : EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ π_b β_b f_b₀ f_b p ts_b,
       EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b₀ f_b p ts_b) ∧
-      HasType D Δ Γ ∅ c p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f := by
+      (∃ τ_c, HasType D Δ Γ ∅ c τ_c ∧ BC.Compat D τ_c p) ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hcur, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
   obtain ⟨ρ_b, β_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
   obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ := hr.cyclicResBorrow_target hb
-  exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', hcur.hasType ht, BC.ExtSubtype.trans_ext hf' hf⟩
+  exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht.imp fun _ hp => ⟨hcur.hasType hp.1, hp.2⟩, BC.ExtSubtype.trans_ext hf' hf⟩
 
 theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
@@ -4639,12 +4640,13 @@ theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
     {f₀ f p : BC.Value} {ts : List BC.Value}
     (hb : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) :
     ∃ π_l vis β_l f_l ts_l c, EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l c) ∧
-      HasType D Δ Γ ∅ c p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f f_l := by
+      (∃ τ_c, HasType D Δ Γ ∅ c τ_c ∧ BC.Compat D τ_c p) ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f f_l := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_b, β₀, ts₀, g₀, f₀', hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
   obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
   obtain ⟨π_l, vis', β_l', ts_l', c', hl', hcur, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
-  exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl', hcur.hasType ht, BC.ExtSubtype.trans_ext hf₀ hf⟩
+  exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl', ht.imp fun _ hp => ⟨hcur.hasType hp.1, hp.2⟩, BC.ExtSubtype.trans_ext hf₀ hf⟩
 
 /-- Which of the three loan constructors a value is, or `0`. -/
 private def Value.loanKindIdx : Value → Nat

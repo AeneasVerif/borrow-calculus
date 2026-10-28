@@ -120,8 +120,9 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
   have hbase₁c : base₁.Closed := (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.closed
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial := by
-    -- TODO(exadt-w3): plain certificate: `Env.WellFormed.crbToCrl` now types the
-    -- current of the cyclic reserved loan with the extended `has_type`
+    -- TODO(exadt-w3): plain certificate: `Env.WellFormed.crbToCrl` (D-CRL) only gives
+    -- `∃ τ_c, HasType w τ_c ∧ Compat τ_c base₁`; the typing at `base₁` itself is
+    -- `Env.WellFormed.crlContent_hasType`, with the extended `has_type`
     -- (`∃ X ⊆ hidden(w), ⟨Γ, X, ∅⟩ ⊢^∃ toBC(w) ≤ base₁`), while
     -- `Value.source_constructor_reflection` still takes a PLAIN shared image
     -- `toBC(w) ≤ initial` (composed with `hbase₁`, `hbase`); needs the certificate

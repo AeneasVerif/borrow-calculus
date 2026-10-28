@@ -728,9 +728,10 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
     (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧ d₀.loan ≠ ℓ := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧ d₀.loan ≠ ℓ := by
   have hbackL : BC.Subtype D Δ.toBC Γ ∅
       (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs).toBC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
@@ -783,16 +784,14 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         have hp : Path.IsPrefix π_l (π_l ++ (.loan :: Q₀)) := ⟨rfl, ⟨_, rfl⟩⟩
         rw [he] at hp
         exact hdisj.1 hp
-      -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records now
-      -- relate the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along
-      -- which the typing of the content is not transported in general (Re-review 10).
-      exact ⟨_, v₀, d₀, hs, hd₀, ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel,
+      exact ⟨_, v₀, d₀, hs, hd₀, ReservedDescriptor.RelR.of_steps_weak hD
+        (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hs).reservedCurrent hd₀ hc) hrel,
         Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hs hd₀ hnl₀ hnb₀⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
     have hrel := hw.reserved_types_transport hbackB (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hlocal hn (hΩ₁a hmid)
     rw [hd] at hrel
     have hmidDesc : ∃ d₁, mid.reservedDescriptor = some d₁ ∧
-        ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₁ d := by
+        ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d := by
       generalize he : mid.reservedDescriptor = md at hrel
       cases md with
       | none => cases hrel
@@ -897,9 +896,10 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
     (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧
       (π₀ = π ∨ ∃ Q R, π₀ = π_l ++ (.loan :: Q) ∧ π = π_b ++ (.deref :: R) ∧
         Read current Q v₀ ∧ Read out R v) := by
   have hbackL : BC.Subtype D Δ.toBC Γ ∅
@@ -926,15 +926,16 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
     · rw [← he] at hd; cases hd
     · obtain ⟨Q₀, v₀, d₀, hsource, hd₀, hrel, _⟩ :=
         Value.reservedRecords_origin hlinks.reservedRecords hread hd
-      -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`, as above.
-      exact ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hl.append (.cyclicResLoan rfl rfl hsource),
-        hd₀, ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel,
+      have hs := hl.append (.cyclicResLoan rfl rfl hsource)
+      exact ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hs,
+        hd₀, ReservedDescriptor.RelR.of_steps_weak hD
+          (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hs).reservedCurrent hd₀ hc) hrel,
         Or.inr ⟨Q₀, R, rfl, by rw [hπ, hQ], hsource, hread⟩⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
     have hrel := hw.reserved_types_transport hbackB (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hlocal hn (hΩ₁a hmid)
     rw [hd] at hrel
     have hmidDesc : ∃ d₁, mid.reservedDescriptor = some d₁ ∧
-        ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₁ d := by
+        ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d := by
       generalize he : mid.reservedDescriptor = md at hrel
       cases md with
       | none => cases hrel
@@ -959,9 +960,10 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hto : out.toBC = latestFuture p ts_b)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
     (hr : EnvRead Ω π v) (hd : v.reservedDescriptor = some d) (hne : d.loan ≠ ℓ)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π' v' d', EnvRead Ω₂ π' v' ∧ v'.reservedDescriptor = some d' ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   classical
   have hbackL : BC.Subtype D Δ.toBC Γ ∅
       (Value.ghost (.mutLoan vis ℓ β₀ β_l f_l ts_l) ηs).toBC
@@ -983,9 +985,9 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hv
     obtain ⟨Q', v', d', htarget, hd', hrel, _⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hread hd
-    -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`, as above.
     exact ⟨π_b ++ (.deref :: Q'), v', d', hwb.read_written.append (.derefMutBorrow rfl rfl htarget),
-      hd', ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel⟩
+      hd', ReservedDescriptor.RelR.of_steps_weak hD
+        (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hr).reservedCurrent hd hc) hrel⟩
   · obtain ⟨mid, d₁, hmid, hd₁, hrel₁⟩ := hwl.reserved_target_outside hbackL (resolve_loan_hiddenGrows hηs) hl hr hd hp hΩa
     have hid : d.loan = d₁.loan := congrArg (fun key => key.2.1) hrel₁.1
     have hn₁ : d₁.loan ≠ ℓ := fun he => hne (hid.trans he)
@@ -1023,14 +1025,17 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
       Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hηs hwb hto hlinks hr hd
         (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+        (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
     exact Env.resolveReserved_reserved_target hl hb hdisj hwl hηs hwb hto hlinks hr hd hn
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+        (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
       Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hηs hwb hto hlinks hr hd
         (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+        (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
     have hid : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
     exact fun he => hn (hid.trans he)
 

@@ -120,10 +120,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hp, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
   · intro π vis ℓ Α_c β₀ β f ts c hr
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, (ht.mono hΓΓ' hΓ'Γ), BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
   · intro π ℓ Α_c β₀ β f₀ f p ts hr
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, (ht.mono hΓΓ' hΓ'Γ), BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     obtain ⟨_, hwb⟩ := h.readValue hread

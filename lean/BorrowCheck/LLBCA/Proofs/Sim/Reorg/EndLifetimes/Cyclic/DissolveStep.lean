@@ -556,7 +556,8 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     hinv₂, hnosb₂, hhard₂, by omega⟩
   case inr hpair =>
     obtain ⟨π_l, π_b, vis, ℓ, Α₁, β₀, β_l, β_b, f_l, f_b_0, f_b, p, ts_l, ts_b,
-      current, hloan, hborrow, hcurrent, hfuture, hdisj⟩ := hpair
+      current, hloan, hborrow, -, hfuture, hdisj⟩ := hpair
+    have hcurrent := hinv.wellFormed.crlContent_hasType hloan hborrow
     obtain ⟨Ω₂, out, hsteps, hinv₂, hnosb₂, hhard₂, hcount, hmass, hloan₂, hborrow₂, hto⟩ :=
       hinv.resolve_cyclicResBorrow_noHard_checked hnosb hloan hborrow hcurrent hfuture hdisj
         (hhard.read hloan).2.2

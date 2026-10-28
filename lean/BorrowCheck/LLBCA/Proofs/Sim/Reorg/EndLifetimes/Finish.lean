@@ -4241,8 +4241,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           have hnl := Env.noLifetimeFor_read hnone hr₀
           simp only [Value.noLifetimeFor] at hnl
           exact ⟨π_b, b_b, _, _, _, _, hb',
-            htype.endLifetimesCtx hwf.declsWf hctx (fun _ h => by cases h)
-              hlw.2.2.2.1.bcWellFormed hnl.2.2 hc hp,
+            CompatType.reservedPayload (BC.Compat.endLifetimesRec hwf.declsWf
+              (HasType.reservedCompat hwf.declsWf (hlw.2.2.2.1.weak hwf.declsWf) htype)
+              hlw.2.2.2.1.toBC (Value.EndLifetimes.toBC hc hnl.2.2) hp hlw.2.2.2.1.toBC_closed),
             subtypeEndWF hwf.declsWf hctx hfb hbw.2.2.2.2.2.1 hf_b hf⟩
       | var hs | lit hs | tuple hs | mutLoan hs | mutBorrow hs | deadMutBorrow hs
       | cyclicMutLoan hs | cyclicMutBorrow hs | virtualMutLoan hs
@@ -4267,8 +4268,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           have hnl := Env.noLifetimeFor_read hnone hl
           simp only [Value.noLifetimeFor] at hnl
           exact ⟨π_l, vis, b_l, _, _, _, hl',
-            htype.endLifetimesCtx hwf.declsWf hctx (fun _ h => by cases h)
-              hlw.2.2.2.1.bcWellFormed hnl.2.2 hc hp,
+            CompatType.reservedPayload (BC.Compat.endLifetimesRec hwf.declsWf
+              (HasType.reservedCompat hwf.declsWf (hlw.2.2.2.1.weak hwf.declsWf) htype)
+              hlw.2.2.2.1.toBC (Value.EndLifetimes.toBC hc hnl.2.2) hp hlw.2.2.2.1.toBC_closed),
             subtypeEndWF hwf.declsWf hctx hfl hbw.2.2.2.2.2.1 hf hf_l⟩
       | var hs | lit hs | tuple hs | mutLoan hs | mutBorrow hs | deadMutBorrow hs
       | cyclicMutLoan hs | cyclicMutBorrow hs | virtualMutLoan hs

@@ -2644,21 +2644,21 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨ρ_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
       obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.cyclicResBorrow_target hb
-      refine ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ?_, .transRule hf' hf⟩
-      -- TODO(exadt-w3): `HasType c p` for the subtyped content (`ContentSteps c₀ c`);
-      -- Subtype-CyclicReservedLoan has no typing premise for its new content. Re-review 10:
-      -- `crlToCrb`/`crbToCrl` are constructed together, by choice, in the Reorg-Subtype case
-      -- (generic preservation is false).
-      sorry
+      have hwk := (Env.wellFormed_read_at hwf.bindingsWf hl₀).2.2.2.1.weak hD
+      have hcc := (Value.ContentRel.weak_compat hc hD hwk).2
+      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb',
+        CompatType.reservedPayload (hcc.symm.trans (HasType.reservedCompat hD hwk ht)),
+        .transRule hf' hf⟩
     crbToCrl := by
       intro π_b ℓ Α_c b₀ β g f p ts hb
       obtain ⟨ρ_b, β₀, ts₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', c', hl', hc, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
-      refine ⟨π_l, vis', β_l', f_l, ts_l', c', hl', ?_, .transRule hf₀ hf⟩
-      -- TODO(exadt-w3): as in `crlToCrb`: `HasType c' p` from `HasType c p` and
-      -- `ContentSteps c c'` is not preserved; built by choice in the Reorg-Subtype case.
-      sorry
+      have hwk := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1.weak hD
+      have hcc := (Value.ContentRel.weak_compat hc hD hwk).2
+      exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl',
+        CompatType.reservedPayload (hcc.symm.trans (HasType.reservedCompat hD hwk ht)),
+        .transRule hf₀ hf⟩
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

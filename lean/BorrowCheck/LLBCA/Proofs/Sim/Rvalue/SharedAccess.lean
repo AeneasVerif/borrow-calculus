@@ -209,7 +209,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with hβ hvp hvc
           rw [BC.LftVar.monadLift_eq_some_free] at hβ
           subst hβ hvp hvc
-          obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hty, hf⟩ := hwf.crbToCrl hread
+          obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, -, hf⟩ := hwf.crbToCrl hread
+          have hty := hwf.toWellFormed.crlContent_hasType hl hread
           obtain ⟨Α, hwb⟩ := hwf.wellFormed_of_envRead hread
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc

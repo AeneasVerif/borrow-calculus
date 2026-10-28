@@ -513,8 +513,8 @@ theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
   exact hcur.symm.trans htype
 
 private theorem Option.activation_types_origin {a : Option ReservedDescriptor} {d : ReservedDescriptor}
-    (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some d)) :
-    ∃ d₀, a = some d₀ ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
+    (h : Option.Rel (ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ) a (some d)) :
+    ∃ d₀, a = some d₀ ∧ ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
@@ -524,13 +524,10 @@ private theorem Env.activateReserved_midReserved_origin
     (hr : EnvRead Ω₁ π value) (hd : value.reservedDescriptor = some d)
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     ∃ old d₀, EnvRead Ω π old ∧ old.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hwLoan.read_cases hr with ⟨hdisj, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
-  -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records relate
-  -- the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along which the
-  -- typing of the content is not transported in general (Re-review 10).
-  · exact ⟨value, d, hs, hd, ReservedDescriptor.RelR.refl Value.HasTypeTransport.refl d⟩
+  · exact ⟨value, d, hs, hd, ReservedDescriptor.RelR.refl Value.CompatTransport.refl d⟩
   · have hv : value ≠ .activatedResLoan α_l p_l current.toBC β_l
         (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList := by
       intro he
@@ -575,7 +572,7 @@ theorem Env.activateReserved_reserved_origin
     (hr : EnvRead Ω₂ π value) (hd : value.reservedDescriptor = some d)
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π₀ value₀ d₀, EnvRead Ω π₀ value₀ ∧ value₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧ d₀.loan ≠ ℓ := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧ d₀.loan ≠ ℓ := by
   have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := Env.activateReserved_mid_annotationsWf hloan hwLoan hD hΩw
   have hl₂ := (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written
   have hnl : π ≠ π_l := by
@@ -630,10 +627,8 @@ theorem Env.activateReserved_reserved_origin
         rw [he] at hp
         exact hdisj.1 hp
       exact ⟨_, before, d₀, hs₀, hd₀,
-        -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records relate
-        -- the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along which the
-        -- typing of the content is not transported in general (Re-review 10).
-        ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel,
+        ReservedDescriptor.RelR.of_steps_weak hD
+          (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hs₀).reservedCurrent hd₀ hc) hrel,
         Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique hs₀ hd₀ hnl₀ hnb₀⟩
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
@@ -652,7 +647,7 @@ theorem Env.activateReserved_reserved_target
     (hr : EnvRead Ω π value) (hd : value.reservedDescriptor = some d) (hne : d.loan ≠ ℓ)
     (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π' value' d', EnvRead Ω₂ π' value' ∧ value'.reservedDescriptor = some d' ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := Env.activateReserved_mid_annotationsWf hloan hwLoan hD hΩw
   by_cases hp : Path.IsPrefix π_l π
   · have hv : value ≠ .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l := by
@@ -667,10 +662,8 @@ theorem Env.activateReserved_reserved_target
       Value.reservedRecords_target hlinks.reservedRecords hi hd
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), value', d',
       Env.activateReserved_returned_read hwBorrow ht,
-      -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records relate
-      -- the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along which the
-      -- typing of the content is not transported in general (Re-review 10).
-      hd', ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel⟩
+      hd', ReservedDescriptor.RelR.of_steps_weak hD
+        (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hr).reservedCurrent hd hc) hrel⟩
   · obtain ⟨middle, d₁, hm, hd₁, hrel₁⟩ :=
       hwLoan.reserved_target_outside (.refl activation_loan_toBC)
         Value.resLoan_activation_hiddenGrows hloan hr hd hp (Env.AnnotationsWf.of_weak hΩw)

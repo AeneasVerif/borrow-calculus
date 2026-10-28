@@ -409,11 +409,16 @@ private theorem cyclicContent_noIndirection {Δ : TyVarCtx} {Γ : LftCtx} {v_c w
     (hty : HasType D Δ Γ ∅ v_c τ_c) (hcompat : BC.Compat D τ_c τ_f)
     (hcp : τ_f.CopyableD Γ Δ.toBC) : PathElems.derefCount Q = 0 := by
   -- TODO(exadt-w3): the old pairing clause typed `v_c` at `τ_f`, so `HasType.copyableD`
-  -- moved `CopyableD` back to `v_c.toBC` and `noIndirection_of_copyableD` applied. Now only
-  -- `HasType v_c τ_c` and `Compat τ_c τ_f` are available; `Compat` ignores lifetimes while
-  -- `CopyableD` reads them. Needs a layout-level variant of `noIndirection_of_copyableD`:
-  -- a counted step (box, mutable borrow, cyclic mutable borrow, ADT) of `v_c.toBC` is matched
-  -- in `τ_f` (up to loans) through `Compat`, where `CopyableD` is `False`.
+  -- moved `CopyableD` back to `v_c.toBC` and `noIndirection_of_copyableD` applied. FALSE as
+  -- stated with `HasType v_c τ_c ∧ Compat τ_c τ_f` only: `Compat` makes loans transparent, so
+  -- `v_c` may be a LIVE cyclic reserved loan `crl(true, k, Α, β₀, β, int, [], box(1))`
+  -- (`τ_c = v_c.toBC = mutLoan β int`, `τ_f = int`): its retained value is not in its image and
+  -- its local WF does not relate it to `int`, so the route `[loan, deref]` counts one deref.
+  -- (`CopyableD` of a loan demands a dead lifetime, which is what excluded this before.)
+  -- Needs either proposal P-SHV (retained value below `τ_f`, restoring the old proof) or a
+  -- hypothesis relating every reserved loan's retained value on the route to its future type
+  -- (env-level, from `crlToCrb` and the CRB clause), with a shape-level
+  -- `noIndirection_of_copyableD` (`BC.Compat.toShape`).
   exact (fun _ _ _ _ _ _ _ _ => sorry) @hfroz @hcopyCtx hread hwf hal hty hcompat hcp
 
 /-! ## The two replacement obligations

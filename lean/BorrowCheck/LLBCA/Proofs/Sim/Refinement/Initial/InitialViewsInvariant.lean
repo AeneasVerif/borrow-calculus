@@ -136,7 +136,8 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     have heq := hborrow.invert
     subst borrow
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', hc.hasType ht, hf⟩
+    obtain ⟨τ_c, htc, hcc⟩ := ht
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', ⟨τ_c, hc.hasType htc, hcc⟩, hf⟩
   · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := hrel.invert_back
@@ -144,7 +145,8 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', hc.hasType ht, hf⟩
+    obtain ⟨τ_c, htc, hcc⟩ := ht
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', ⟨τ_c, hc.hasType htc, hcc⟩, hf⟩
   · intro π ℓ α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>

@@ -1411,8 +1411,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         (hinv.allValid.read (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       refine ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb.endHardShrBorrows, ?_, hf⟩
       rw [hc]
-      exact HasType.ofSubtypeBack_at hresult.subtypeBack
-        (Value.endHardShrBorrows_hiddenOf _ _).ge ht
+      exact ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hresult.subtypeBack
+        (Value.endHardShrBorrows_hiddenOf _ _).ge hp.1, hp.2⟩
     crbToCrl := by
       intro π ℓ A β₀ β f₀ f p ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
@@ -1424,8 +1424,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
         (hinv.allValid.read (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
-        hl.endHardShrBorrows, HasType.ofSubtypeBack_at hresult.subtypeBack
-          (Value.endHardShrBorrows_hiddenOf _ _).ge ht, hf⟩
+        hl.endHardShrBorrows, ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hresult.subtypeBack
+          (Value.endHardShrBorrows_hiddenOf _ _).ge hp.1, hp.2⟩, hf⟩
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
