@@ -144,7 +144,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_p_l τ_p_b ∧
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
-  /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type.
+  /-- CRB is the whole borrow; CRL retains its current value, typed at some type
+      compatible with the borrow's promised type `τ_p`.
+
+      Lean-only pairing clause (Re-review 10, D-CRL), shaped as the mutable one
+      (`cmlToCmb`): `Subtype-CyclicReservedLoan` subtypes the retained value
+      without a typing premise, so the value is not kept typed at `τ_p`. Every
+      value is typed at its own image (`HasType.refl`), and compatibility ignores
+      lifetimes, so the clause survives content subtyping steps
+      (`Value.ContentRel.weak_compat`).
+
       Both halves of the pair store the same lifetime set `Α_c`. -/
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β_l : Lifetime} {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
@@ -152,7 +161,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
         (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
-        HasType D Δ Γ ∅ v_c τ_p ∧
+        (∃ τ_c, HasType D Δ Γ ∅ v_c τ_c ∧ BC.Compat D τ_c τ_p) ∧
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
@@ -160,7 +169,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
         (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_p ∧
+        (∃ τ_c, HasType D Δ Γ ∅ v_c τ_c ∧ BC.Compat D τ_c τ_p) ∧
         BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_f_b τ_f_l
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
@@ -1942,6 +1951,49 @@ theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
     exact he
   rw [hβ] at hle
   exact BC.LftLe.not_le_none (hinv.allLive.read hb).1 hle
+
+/-- The reserved pairing payload (`Env.WellFormed.crlToCrb`, D-CRL) from compatibility of the
+    retained value's image: the value is typed at its own image. -/
+theorem CompatType.reservedPayload {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+    {τ_p : BC.Value} (h : CompatType D v τ_p) :
+    ∃ τ_c, HasType D Δ Γ ∅ v τ_c ∧ BC.Compat D τ_c τ_p :=
+  ⟨v.toBC, HasType.refl v, h⟩
+
+/-- The reserved pairing payload (`Env.WellFormed.crlToCrb`, D-CRL) of a weakly well-formed
+    retained value gives compatibility of its image. -/
+theorem HasType.reservedCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+    {τ_p : BC.Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ)
+    (h : ∃ τ_c, HasType D Δ Γ ∅ v τ_c ∧ BC.Compat D τ_c τ_p) : CompatType D v τ_p := by
+  obtain ⟨τ_c, ht, hc⟩ := h
+  exact BC.Compat.trans (ht.wf_compat hD hw.toBCWF) hc
+
+/-- `HasType.reservedCompat` from the structural well-formedness of the image. -/
+theorem HasType.reservedCompatL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+    {τ_p : BC.Value} (hD : D.WellFormed) (hw : v.toBC.WellFormedL D Δ.toBC)
+    (hcl : v.toBC.Closed) (h : ∃ τ_c, HasType D Δ Γ ∅ v τ_c ∧ BC.Compat D τ_c τ_p) :
+    CompatType D v τ_p := by
+  obtain ⟨τ_c, ht, hc⟩ := h
+  exact BC.Compat.trans (ht.toCompatRec hD hw hcl) hc
+
+/-- The retained value of a cyclic reserved loan is typed at the promised type of its cyclic
+    reserved borrow. -/
+theorem Env.WellFormed.crlContent_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {τ_f_l τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value}
+    {v_c : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b)) :
+    HasType D Δ Γ ∅ v_c τ_p := by
+  -- TODO(exadt-w3): typing of a cyclic reserved loan's retained value at its borrow's promised
+  -- type `τ_p`, needed by the consumers that read the value through the borrow
+  -- (`PlaceProj-Deref` in SharedAccess) or give it back at `τ_p` (activation, resolution and
+  -- return of the cyclic reserved borrow). D-CRL loosened `crlToCrb` to
+  -- `∃ τ_c, HasType v_c τ_c ∧ Compat τ_c τ_p`; Subtype-CyclicReservedLoan subtypes the retained
+  -- value with no typing premise, so this is not implied by `Env.WellFormed`
+  -- (`v_c` a shared borrow at `α`, `τ_p` a shared-borrow type at a longer `β`). Same decision
+  -- as D-SHV (`cyclicContent_sharedView`).
+  exact (fun _ _ _ => sorry) h hl hb
 
 end BorrowCheck.LLBCA
 

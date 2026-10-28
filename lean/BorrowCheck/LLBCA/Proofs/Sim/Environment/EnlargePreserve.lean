@@ -1334,7 +1334,8 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     have hA := hagree.2 hr hw
     subst hA
     exact ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hw,
-      hty.of_eraseCyclicSets hu (Value.CmbSetsGrow.child (e := .loan) (hgrow.read hv hr) rfl rfl), hsub⟩
+      hty.imp fun _ hp => ⟨hp.1.of_eraseCyclicSets hu
+        (Value.CmbSetsGrow.child (e := .loan) (hgrow.read hv hr) rfl rfl), hp.2⟩, hsub⟩
   case crbToCrl =>
     intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨v, hv, he⟩ := back hr
@@ -1350,7 +1351,8 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     have hA := hagree.2 hw hr
     subst hA
     exact ⟨π_l, vis, β_l, τ_f_l, τ_s_l, u, hw,
-      hty.of_eraseCyclicSets hu (Value.CmbSetsGrow.child (e := .loan) (hgrow.read hl hw) rfl rfl), hsub⟩
+      hty.imp fun _ hp => ⟨hp.1.of_eraseCyclicSets hu
+        (Value.CmbSetsGrow.child (e := .loan) (hgrow.read hl hw) rfl rfl), hp.2⟩, hsub⟩
   case sbToSl =>
     intro π_b ℓ α₀ τ₀ α τ hr
     obtain ⟨v, hv, he⟩ := back hr

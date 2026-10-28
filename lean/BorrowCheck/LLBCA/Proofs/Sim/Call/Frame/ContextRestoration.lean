@@ -204,11 +204,13 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       crlToCrb := by
         intro π vis ℓ A b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono_equiv hΓ hΓ', BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
+        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb,
+          ht.imp fun _ hp => ⟨hp.1.mono_equiv hΓ hΓ', hp.2⟩, BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono_equiv hΓ hΓ', BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
+        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl,
+          ht.imp fun _ hp => ⟨hp.1.mono_equiv hΓ hΓ', hp.2⟩, BC.ExtSubtype.equiv_ext hΓ hΓ' hf⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_

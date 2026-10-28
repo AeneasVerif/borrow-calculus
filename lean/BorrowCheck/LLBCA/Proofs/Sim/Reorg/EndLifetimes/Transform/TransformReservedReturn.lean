@@ -302,18 +302,18 @@ private theorem EnvRead.return_leaf_not_prefix {Ω : Env} {p q : Path} {leaf out
           exact hs.leaf_not_prefix hleaf hs' hne hpre.2
 
 private theorem return_descriptor_refl {D Δ Γ} (d : ReservedDescriptor) :
-    ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d :=
-  ReservedDescriptor.RelR.refl Value.HasTypeTransport.refl d
+    ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d :=
+  ReservedDescriptor.RelR.refl Value.CompatTransport.refl d
 
 private theorem return_types_origin {D Δ Γ} {a : Option ReservedDescriptor} {b : ReservedDescriptor}
-    (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some b)) :
-    ∃ d, a = some d ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d b := by
+    (h : Option.Rel (ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ) a (some b)) :
+    ∃ d, a = some d ∧ ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d b := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
 private theorem return_types_target {D Δ Γ} {a : ReservedDescriptor} {b : Option ReservedDescriptor}
-    (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) (some a) b) :
-    ∃ d, b = some d ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a d := by
+    (h : Option.Rel (ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ) (some a) b) :
+    ∃ d, b = some d ∧ ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ a d := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
@@ -325,7 +325,7 @@ private theorem Write.clear_reserved_origin {D Δ source cut old P Q p c v} {Γ 
     (hr : Read cut Q v) (hv : v.reservedDescriptor = some d)
     (hsa : source.AnnotationsWf D Δ.toBC) :
     ∃ v₀ d₀, Read source Q v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
   · exact ⟨v, d, hs, hv, return_descriptor_refl d⟩
   · have he := (hs.leaf_exact (by
@@ -351,7 +351,7 @@ private theorem Write.reserved_target_outside {D Δ source target old new P Q v}
     (hr : Read source Q v) (hv : v.reservedDescriptor = some d) (hn : ¬ P <+: Q)
     (hsa : source.AnnotationsWf D Δ.toBC) :
     ∃ v' d', Read target Q v' ∧ v'.reservedDescriptor = some d' ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hpre : Q <+: P
   · obtain ⟨S, hS⟩ := hpre
     have hne : S ≠ [] := by
@@ -752,7 +752,7 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
     (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧
       π₀ ≠ π_l ∧ π₀ ≠ π_l ++ (.loan :: P) := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
   · refine ⟨π, v, d, hs, hv, return_descriptor_refl d, ?_, ?_⟩
@@ -767,10 +767,12 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
       Value.reservedRecords_origin hlinks.reservedRecords hr hv
     obtain ⟨v₀, d₀, hs, hd₀, hcutRel⟩ := hcut.clear_reserved_origin hbackCut (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hborrow hroot hd₁
       (hΩa hloan).cyclicResLoan_child
-    have hseqRel : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₁ d :=
-      -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records relate
-      -- the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along which the
-      -- typing of the content is not transported in general (Re-review 10).
+    have hseqRel : ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d :=
+      -- TODO(exadt-w3): `ContentSteps v w → CompatTransport v w` holds for a weakly well-formed
+      -- `v` (`ReservedDescriptor.RelR.of_steps_weak`, D-CRL); `v` is here a retained value of
+      -- the cut (`Write current P (dead_mut_borrow …) cut`), whose weak well-formedness needs
+      -- the weak-WF write lemma `Write.weakWellFormed` (LLBC/Proofs/Sim/Weak/Preservation, not
+      -- importable here), as `returnReserved_cmb_compat`.
       ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel
     refine ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hloan.append (.cyclicResLoan rfl rfl hs), hd₀,
       hcutRel.trans_types hseqRel, ?_, ?_⟩
@@ -820,7 +822,7 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
     (hr : EnvRead Ω π v) (hv : v.reservedDescriptor = some d) (hk : d.loan ≠ ℓ)
     (hΩa : Ω.AnnotationsWf D Δ.toBC) :
     ∃ π' v' d', EnvRead Ω' π' v' ∧ v'.reservedDescriptor = some d' ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
+      ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hp : Path.IsPrefix π_l π
   · have hne : v ≠ .cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current := by
       intro he
@@ -836,9 +838,8 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
     obtain ⟨R, v', d', ht, hd', hrel, htrace⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hcutRead hd₁
     exact ⟨π_l ++ returnPath vis R, v', d', hwrite.read_written.append ht.returnWrap, hd',
-      -- TODO(exadt-w3): `ContentSteps v w → HasTypeTransport v w`: the reserved records relate
-      -- the retained contents by subtyping steps (Subtype-CyclicReservedLoan), along which the
-      -- typing of the content is not transported in general (Re-review 10).
+      -- TODO(exadt-w3): `ContentSteps v w → CompatTransport v w` for a retained value `v` of the
+      -- cut; needs its weak well-formedness, as in `Env.returnReserved_reserved_origin`.
       hcutRel.trans_types (ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel)⟩
   · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot (return_root_hiddenGrows hgrowRoot) hloan hr hv hp hΩa
     exact ⟨π, v', d', ht, hd', hrel⟩

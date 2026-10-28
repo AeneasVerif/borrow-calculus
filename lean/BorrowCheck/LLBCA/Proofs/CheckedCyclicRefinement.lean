@@ -128,7 +128,9 @@ end
 /-- Target-local pair checks for both cyclic families. These are proof-side
     certificates discharged by checked cyclic-refinement construction. The
     mutable family mirrors `Env.WellFormed.cmlToCmb`: the borrow's current type is
-    compatible with the loan's base future type. -/
+    compatible with the loan's base future type. The reserved family mirrors
+    `Env.WellFormed.crlToCrb`: the loan's retained value is typed at a type
+    compatible with the borrow's promised type. -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
@@ -143,7 +145,8 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
     ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
       (τ_s_b : List BC.Value),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
-      HasType D Δ Γ ∅ v_c τ_p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_b τ_f)
+      (∃ τ_c, HasType D Δ Γ ∅ v_c τ_c ∧ BC.Compat D τ_c τ_p) ∧
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_b τ_f)
 
 end BorrowCheck.LLBCA
 

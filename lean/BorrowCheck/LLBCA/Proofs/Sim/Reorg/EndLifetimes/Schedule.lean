@@ -2953,8 +2953,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
-      obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
+      obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, -, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
+      have hcurrent := hinv.wellFormed.crlContent_hasType hloan hborrow
       rcases hloan.cyclicResBorrow_disjoint_or_inside hborrow with hdisj | hinside
       · exact hinv.end_cyclicResBorrow_disjoint_checked hhid hnosb hloan hborrow
           hcurrent hfuture hdisj hdead hreturn

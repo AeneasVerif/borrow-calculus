@@ -5044,7 +5044,9 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
             refine ⟨ρ, bb.map σ, fb₀.substLifetimes σ, fb.substLifetimes σ, p.substLifetimes σ,
               tsb.map (BC.Value.substLifetimes σ), ?_, ?_, ?_⟩
             · simpa only [Value.substLifetimes] using EnvRead.substLifetimes σ hb
-            · simpa only [Finset.image_empty] using HasType.substLifetimes σ ht
+            · obtain ⟨τ_c, htc, hcc⟩ := ht
+              refine ⟨τ_c.substLifetimes σ, ?_, BC.Compat.substLifetimes σ hcc⟩
+              simpa only [Finset.image_empty] using HasType.substLifetimes σ htc
             · simpa only [Finset.image_empty, ExtSubtypeMode.rename] using BC.ExtSubtype.substLifetimes_ext σ hinj hf
         | deadMutBorrow | deadShrBorrow => simp [Value.substLifetimes] at hv
         | bot opt _ =>
@@ -5066,7 +5068,9 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
             refine ⟨ρ, vis, σ bl, fl.substLifetimes σ,
               tsl.map (BC.Value.substLifetimes σ), c.substLifetimes σ, ?_, ?_, ?_⟩
             · simpa only [Value.substLifetimes] using EnvRead.substLifetimes σ hl
-            · simpa only [Finset.image_empty] using HasType.substLifetimes σ ht
+            · obtain ⟨τ_c, htc, hcc⟩ := ht
+              refine ⟨τ_c.substLifetimes σ, ?_, BC.Compat.substLifetimes σ hcc⟩
+              simpa only [Finset.image_empty] using HasType.substLifetimes σ htc
             · simpa only [Finset.image_empty, ExtSubtypeMode.rename] using BC.ExtSubtype.substLifetimes_ext σ hinj hf
         | deadMutBorrow | deadShrBorrow => simp [Value.substLifetimes] at hv
         | bot opt _ =>
@@ -5242,11 +5246,11 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
       crlToCrb := by
         intro π vis ℓ A b₀ b f ts c hr
         obtain ⟨ρ, β, f₀', f', p, ts', hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨ρ, β, f₀', f', p, ts', hb, (ht.mono hΓΓ' hΓ'Γ), BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
+        exact ⟨ρ, β, f₀', f', p, ts', hb, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨ρ, vis, b, f', ts', c, hl, (ht.mono hΓΓ' hΓ'Γ), BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
+        exact ⟨ρ, vis, b, f', ts', c, hl, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'

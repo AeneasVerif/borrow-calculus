@@ -579,6 +579,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hlinks.returned_reservedRecords vis α'_l)
     (Env.AnnotationsWf.of_wellFormed hinv.wellFormed.bindingsWf)
     (Env.AnnotationsWf.of_wellFormed hbindings₁)
+    (fun q hq => (hinv.wellFormed.bindingsWf q hq).weak hinv.wellFormed.declsWf)
+    hinv.wellFormed.declsWf
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
     hwrite_b.returnedSymbolicOrigins hwrite_l

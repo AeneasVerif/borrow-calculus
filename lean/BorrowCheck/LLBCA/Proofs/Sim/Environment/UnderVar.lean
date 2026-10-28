@@ -28,7 +28,7 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hr
   obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
   have hp := hw_b.2.2.2.2.1.baseToLatest
-  exact (ht.toCompatRec h.declsWf hw_l.2.2.2.1.toBC).trans
+  exact (HasType.reservedCompatL hD hw_l.2.2.2.1.toBC hw_l.2.2.2.1.toBC_closed ht).trans
     ((hp.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1.toL).trans
       (hw_b.2.2.1.symm.trans (hf.toCompatRec h.declsWf hw_b.2.2.2.2.2.1.toL)))
 
@@ -265,7 +265,9 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
     have hs := hw_b.2.2.2.2.1.baseToLatest
     have hpEmpty :=
       ((hs.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1.toL).wellFormedL_iff h.declsWf).mpr he.2.2
-    have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht hpEmpty
+    have hcurrent : v_c.toBC.WellFormedL D BC.TyVarCtx.empty :=
+      ((HasType.reservedCompatL h.declsWf hw_l.2.2.2.1.toBC hw_l.2.2.2.1.toBC_closed ht).wellFormedL_iff
+        h.declsWf hw_l.2.2.2.1.toBC_closed).mpr hpEmpty
     have hn := h.read_no_var_of_emptyWf hchild hcurrent hi
     rw [hp] at hm
     change PathElem.var ∈ (π_l.projs ++ [PathElem.loan]) ++ P at hm

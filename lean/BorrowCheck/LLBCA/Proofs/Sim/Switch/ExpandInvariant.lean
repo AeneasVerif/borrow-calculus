@@ -1515,9 +1515,11 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       τ_s_b.map (BC.Value.expandFn s c), ?_, ?_,
       hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-    · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
-        ((hvr hry).read ((Read.cons_iff (e := .loan)).mpr ⟨_, rfl, .base rfl rfl⟩))
-        (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
+    · exact CompatType.reservedPayload (BC.Compat.trans
+        (CompatType.expand_left s c (hwl.2.2.2.1.weak hD)
+          (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl)
+          (HasType.reservedCompat hD (hwl.2.2.2.1.weak hD) hty))
+        (BC.Value.compat_expand s c τ_p hwb.2.2.2.2.2.2.1).symm)
   · intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f_00, τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
@@ -1533,9 +1535,11 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       τ_s_l.map (BC.Value.expandFn s c), v_c.expandFn s c, ?_, ?_,
       hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-    · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
-        ((hvr hrl).read ((Read.cons_iff (e := .loan)).mpr ⟨_, rfl, .base rfl rfl⟩))
-        (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
+    · exact CompatType.reservedPayload (BC.Compat.trans
+        (CompatType.expand_left s c (hwl.2.2.2.1.weak hD)
+          (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl)
+          (HasType.reservedCompat hD (hwl.2.2.2.1.weak hD) hty))
+        (BC.Value.compat_expand s c τ_p₀ hwb.2.2.2.2.2.2.1).symm)
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', rfl, hy', rfl⟩ := EnvRead.of_expand hr'

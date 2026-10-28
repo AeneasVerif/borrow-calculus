@@ -2460,8 +2460,8 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_b, β, f_b_0, f_b, p, ts_b, hb,
-      HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
-        hlb.2.2.2.2.2.1 (by simpa only [Value.retained] using hretR hl) ht,
+      CompatType.reservedPayload
+        (HasType.reservedCompat h.declsWf (hwl.2.2.2.1.weak h.declsWf) ht),
       transport hwb.2.2.2.2.2.1 hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨π_l, vis, b, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hb
@@ -2470,8 +2470,8 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_l, vis, b, f_l, ts_l, c, hl,
-      HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
-        hlb.2.2.2.2.2.1 (by simpa only [Value.retained] using hretR hl) ht,
+      CompatType.reservedPayload
+        (HasType.reservedCompat h.declsWf (hwl.2.2.2.1.weak h.declsWf) ht),
       transport hwb.2.2.2.2.2.1 hlb.2.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ α₀ τ₀ β τ hborrow
     obtain ⟨π_l, vis, γ, v_l, hloan, hle, hsub⟩ := h.sbToSl hborrow

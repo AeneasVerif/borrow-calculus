@@ -1807,7 +1807,7 @@ theorem Env.cyclicPairCreated
       have he := hr.det hl'
       cases he
       exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb',
-        HasType.ofSubtypeBack_at hsub hhid htype, hfb⟩
+        htype.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hsub hhid hp.1, hp.2⟩, hfb⟩
     crbToCrl := by
       intro π k A b₀ b f₀ f p ts hr
       obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin
@@ -1818,7 +1818,7 @@ theorem Env.cyclicPairCreated
       obtain ⟨π_rl', c', hl', hsub, hhid⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hl
       exact ⟨π_rl', vis_r, b_l, f_l, ts_l, c', hl',
-        HasType.ofSubtypeBack_at hsub hhid ht, hf⟩
+        ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hsub hhid hp.1, hp.2⟩, hf⟩
     mlToMb :=
       Env.cyclicPair_mlToMb hwf hborrow hloan hreadInner hwriteInner hwrite
     mbToMl :=

@@ -809,7 +809,8 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', (by
       rcases hrel with rfl | ⟨S', hrS', hwS'⟩
       · exact hty
-      · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty), hsub⟩
+      · exact hty.imp fun _ hp => ⟨HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hp.1, hp.2⟩),
+      hsub⟩
   · intro π_b ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
@@ -818,7 +819,8 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', (by
       rcases hrel with rfl | ⟨S', hrS', hwS'⟩
       · exact hty
-      · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty), hsub⟩
+      · exact hty.imp fun _ hp => ⟨HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hp.1, hp.2⟩),
+      hsub⟩
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
         w.loanId = some ℓ →

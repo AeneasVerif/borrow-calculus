@@ -174,7 +174,8 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
-          HasType D Δ Γ ∅ current p ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f) := by
+          (∃ τ_c, HasType D Δ Γ ∅ current τ_c ∧ BC.Compat D τ_c p) ∧
+          BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f) := by
     constructor
     · intro π_l vis k A α f ts hloan
       obtain ⟨oldLoan, hloan₀, hloanRel⟩ := hrel.read_back hloan
@@ -206,14 +207,16 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread
-      have htyped' : HasType D Δ Γ ∅ current p' := by
+      have htyped' : ∃ τ_c, HasType D Δ Γ ∅ current τ_c ∧ BC.Compat D τ_c p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
-          exact HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge htyped
+          exact htyped.imp fun _ hp =>
+            ⟨HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hp.1, hp.2⟩
         · obtain ⟨S, hpath, hh⟩ := hinside
           obtain ⟨rfl, hv⟩ := hh.cyclicResBorrow_eq
           cases hv
-          exact HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge (howner hloan₀)
+          exact ⟨_, HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge (howner hloan₀),
+            .refl rfl⟩
         · obtain ⟨S, hpath, hS, v, hv, hw⟩ := habove
           exact (hw.cyclicResBorrow_no_child hS).elim
       exact ⟨π_b, β_b, f_b_0, f_b, p', ts_b', hborrow', htyped', hfuture⟩

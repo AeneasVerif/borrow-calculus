@@ -623,54 +623,42 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
     · cases he
-      exact ⟨_, β_b, f_b_0, f_b, p_b, ts_b, Env.activateCyclic_ownBorrow hcut hwrite, htype,
-        hfuture⟩
+      exact ⟨_, β_b, f_b_0, f_b, p_b, ts_b, Env.activateCyclic_ownBorrow hcut hwrite,
+        ⟨p_b, htype, .refl rfl⟩, hfuture⟩
     · cases he
     · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he.1
-      have hh : c₀.hiddenOf ≤ c.hiddenOf := by
-        simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
-          he.2 (by simp [Value.activationEndpoint])
       obtain ⟨π_b, b_b, f₀', f', p, ts', hb, htype₀, hf⟩ := hwf.crlToCrb hs
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he) (by intro he; cases he)
       have he := Value.activationEndpoint_cyclicResBorrow he.1.symm
       subst after
-      exact ⟨π', b_b, f₀', f', p, ts', ht, (by
-        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
-        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
-        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
-        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
-        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
-        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
-        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
-        -- session 2026-10-27p).
-        sorry), hf⟩
+      -- the activation write keeps the retained value's image
+      have hwk := (Env.wellFormed_read_at hwf.bindingsWf hs hwf.declsWf).2.2.2.1.weak hwf.declsWf
+      have hcc : CompatType D c p := by
+        have h₀ := HasType.reservedCompat hwf.declsWf hwk htype₀
+        unfold CompatType at h₀ ⊢
+        rwa [← hc]
+      exact ⟨π', b_b, f₀', f', p, ts', ht, CompatType.reservedPayload hcc, hf⟩
   · intro π k A b₀ b f₀ f p ts hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
     · cases he
     · cases he
       exact ⟨_, vis && β_l.isSome, β_l.getD β₀, f_l, ts_l, cut,
-        Env.activateCyclic_ownLoan hwrite, htype, hfuture⟩
+        Env.activateCyclic_ownLoan hwrite, ⟨p_b, htype, .refl rfl⟩, hfuture⟩
     · have he := Value.activationEndpoint_cyclicResBorrow he.1
       subst before
       obtain ⟨π_l, visible, b_l, f', ts', c, hl, htype₀, hf⟩ := hwf.crbToCrl hs
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hl
         (by intro he; cases he) (by intro he; cases he)
       obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he.1.symm
-      have hh : c.hiddenOf ≤ c'.hiddenOf := by
-        simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
-          he.2 (by simp [Value.activationEndpoint])
-      exact ⟨π', visible, b_l, f', ts', c', ht, (by
-        -- TODO(exadt-w3): positional typing of the cyclic content `c'` after the activation
-        -- write from that of `c`. For `res = false` the write keeps the image and the hidden
-        -- lists (`HasType.write_congr` once `Env.activateCyclic_endpoint_target` returns the
-        -- write path). For `res = true` the leaf `ARL(…, acrl(cut), hidden(current))` has no
-        -- structural typing rule, so the budget of an enclosing HasType-MutableBorrow /
-        -- -ReservedLoan grows by `hidden(current)`, which may meet its target-side promise
-        -- (counterexample and the HasType-ActivatedReservedLoan proposal: progress report,
-        -- session 2026-10-27p).
-        sorry), hf⟩
+      -- the activation write keeps the retained value's image
+      have hwk := (Env.wellFormed_read_at hwf.bindingsWf hl hwf.declsWf).2.2.2.1.weak hwf.declsWf
+      have hcc : CompatType D c' p := by
+        have h₀ := HasType.reservedCompat hwf.declsWf hwk htype₀
+        unfold CompatType at h₀ ⊢
+        rwa [hc]
+      exact ⟨π', visible, b_l, f', ts', c', ht, CompatType.reservedPayload hcc, hf⟩
 
 end Nested
 

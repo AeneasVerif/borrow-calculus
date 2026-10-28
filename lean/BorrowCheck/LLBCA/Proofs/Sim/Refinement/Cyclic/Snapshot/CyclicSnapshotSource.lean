@@ -337,7 +337,7 @@ theorem Value.cyclicSnapshot_pairs
     have hdec := hrepr.toBC_subtype_empty
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1 (hcw.weak hD)
     exact ⟨Q, b, fb₀, fb, p, _, hborrow',
-      HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge ht, hf⟩
+      ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hp.1, hp.2⟩, hf⟩
 
 end BorrowCheck.LLBCA
 
