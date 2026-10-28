@@ -17,7 +17,7 @@ def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : 
     (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
       Ω'.toBCWithSymbols σ' = Ω_r') ∧
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
-      w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
+      w.Frozen (payloadBase Γ₀ Γ'.hidden)) ∧
     FrameTransport Ω.outFrames Ω'.outFrames
 
 theorem reorganization_subtype_frameTransport
@@ -55,7 +55,8 @@ theorem reorganization_equiv_frameTransport
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ'_bc Ω.toBC := by
   obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hinv.equiv_of_toBC hle hge
   exact ⟨Γ', Ω, hΓ', Reorg.single (.equiv hle' hge' rfl), hi',
-    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
+    ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩,
+    payloads_frozen_hidden_mono hle'.2.subset hvars, FrameTransport.refl _⟩
 
 theorem reorganization_freshLifetime_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α : Lifetime}
@@ -99,12 +100,17 @@ theorem reorganization_rename_frameTransport
     (hsaved : FrameTransport saved Ω.outFrames)
     (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
-  -- TODO(exadt-w3): Reorg-SubstLifetimes with hidden lifetimes (as in
-  -- `reorganization_step_sim`): build `Γ'` with `LftCtx.IsSubst σ Γ Γ'` (σ injective, so
-  -- `toBC(Γ') = σ(toBC(Γ))`); the invariant by `Env.SimInvariant.substLifetimes`, the
-  -- payload provenance by `rename_env_var_frozen` (σ fixes `Γ₀.frozen ⊆ Γ.frozen`), the
-  -- caller frames by `rename_caller_frameTransport`.
-  sorry
+  -- Reorg-SubstLifetimes, as in `reorganization_step_sim`: the hidden lifetimes are renamed
+  -- with the others (`LftCtx.substInj`).
+  have hsub := LftCtx.isSubst_substInj σ hinj Γ
+  refine ⟨Γ.substInj σ hinj, Ω.substLifetimes σ, LftCtx.toBC_substInj σ hinj Γ,
+    Reorg.single (DirectReorg.substLifetimes hinj hfixed hsub rfl),
+    Env.SimInvariant.substLifetimes σ hinj (LftSubstCompat.of_injective hinj) hfixed hsub hinv,
+    ⟨id, Function.injective_id, ?_⟩,
+    rename_env_var_frozen_hidden (fun α hα => hfixed α (hf hα))
+      (fun α hα => Finset.mem_image_of_mem σ hα) hvars,
+    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed⟩
+  rw [Env.toBCWithSymbols_id, Env.toBC_substLifetimes]
 
 theorem reorganization_collapse_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx}
