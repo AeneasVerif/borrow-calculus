@@ -117,8 +117,9 @@ theorem ExtSubtype.lift_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {β β₀ :
 
 /-! ### The mutable-borrow spine -/
 
-/-- `a` is a mutable borrow `&β mut p c` or a reserved borrow of mutable part `(β, p)` and
-    content `c`, wrapped in loans. Proof-only. -/
+/-- `a` is a mutable borrow `&β mut p c`, a reserved borrow of mutable part `(β, p)` and
+    content `c`, or a reserved loan of borrow part `(β, p, c)`, wrapped in loans. A reserved loan
+    may be read as a wrapper (its future continues the spine) or as the core. Proof-only. -/
 inductive MutSpine : BC.Value → Option Lifetime → BC.Value → BC.Value → Prop where
   | mutBorrow {a p c : BC.Value} {β : Option Lifetime} :
       a = .mutBorrow β p c → MutSpine a β p c
@@ -130,6 +131,8 @@ inductive MutSpine : BC.Value → Option Lifetime → BC.Value → BC.Value → 
       a = .resLoan α τ_p τ_c γ a' → MutSpine a' β p c → MutSpine a β p c
   | shrLoan {a a' p c : BC.Value} {α : Option Lifetime} {β : Option Lifetime} :
       a = .shrLoan α a' → MutSpine a' β p c → MutSpine a β p c
+  | resLoanCore {a p c f : BC.Value} {β : Option Lifetime} {γ : Option BC.LftVar} :
+      a = .resLoan β p c γ f → MutSpine a β p c
 
 /-- The heads a `MutSpine` source may have. -/
 def MutSpineHead : BC.Value → Prop
@@ -150,6 +153,7 @@ theorem head_ok {a p c : BC.Value} {β : Option Lifetime} (h : MutSpine a β p c
   | mutLoan he _ => subst he; trivial
   | resLoan he _ => subst he; trivial
   | shrLoan he _ => subst he; trivial
+  | resLoanCore he => subst he; trivial
 
 theorem mutBorrow_inv {α β : Option Lifetime} {p c p' c' : BC.Value}
     (h : MutSpine (.mutBorrow α p c) β p' c') : β = α ∧ p' = p ∧ c' = c := by
@@ -162,6 +166,7 @@ theorem mutBorrow_inv {α β : Option Lifetime} {p c p' c' : BC.Value}
   | mutLoan he _ => cases he
   | resLoan he _ => cases he
   | shrLoan he _ => cases he
+  | resLoanCore he => cases he
 
 theorem resBorrow_inv {α β γ : Option Lifetime} {p c p' c' : BC.Value}
     (h : MutSpine (.resBorrow α c γ p) β p' c') : β = γ ∧ p' = p ∧ c' = c := by
@@ -174,6 +179,7 @@ theorem resBorrow_inv {α β γ : Option Lifetime} {p c p' c' : BC.Value}
   | mutLoan he _ => cases he
   | resLoan he _ => cases he
   | shrLoan he _ => cases he
+  | resLoanCore he => cases he
 
 theorem mutLoan_inv {α : Option BC.LftVar} {τ p c : BC.Value} {β : Option Lifetime}
     (h : MutSpine (.mutLoan α τ) β p c) : MutSpine τ β p c := by
@@ -186,14 +192,20 @@ theorem mutLoan_inv {α : Option BC.LftVar} {τ p c : BC.Value} {β : Option Lif
   | resBorrow he => cases he
   | resLoan he _ => cases he
   | shrLoan he _ => cases he
+  | resLoanCore he => cases he
 
-theorem resLoan_inv {α γ : Option BC.LftVar} {τ_p τ_c τ_f p c : BC.Value} {β : Option Lifetime}
-    (h : MutSpine (.resLoan α τ_p τ_c γ τ_f) β p c) : MutSpine τ_f β p c := by
+theorem resLoan_inv {α : Option Lifetime} {γ : Option BC.LftVar} {τ_p τ_c τ_f p c : BC.Value}
+    {β : Option Lifetime} (h : MutSpine (.resLoan α τ_p τ_c γ τ_f) β p c) :
+    MutSpine τ_f β p c ∨ (β = α ∧ p = τ_p ∧ c = τ_c) := by
   cases h with
   | resLoan he hi =>
     injection he with _ _ _ _ hτ
     subst hτ
-    exact hi
+    exact Or.inl hi
+  | resLoanCore he =>
+    injection he with hα hp hc
+    rw [BC.LftVar.monadLift_inj] at hα
+    exact Or.inr ⟨hα.symm, hp.symm, hc.symm⟩
   | mutBorrow he => cases he
   | resBorrow he => cases he
   | mutLoan he _ => cases he
@@ -210,6 +222,7 @@ theorem shrLoan_inv {α : Option Lifetime} {τ p c : BC.Value} {β : Option Life
   | resBorrow he => cases he
   | mutLoan he _ => cases he
   | resLoan he _ => cases he
+  | resLoanCore he => cases he
 
 /-- The promise and content of a well-formed spine are well formed. -/
 theorem wf {a p c : BC.Value} {β : Option Lifetime} (h : MutSpine a β p c)
@@ -235,6 +248,10 @@ theorem wf {a p c : BC.Value} {β : Option Lifetime} (h : MutSpine a β p c)
     subst he
     rw [BC.Value.WellFormed.shrLoan_iff] at hw
     exact ih hw.1
+  | resLoanCore he =>
+    subst he
+    rw [BC.Value.WellFormed.resLoan_iff] at hw
+    exact ⟨hw.2.2.1, hw.2.2.2.1⟩
 
 end MutSpine
 
@@ -282,6 +299,21 @@ theorem _root_.BorrowCheck.BC.ExtForgettable.resBorrow_inv' {Γ : BC.ExtLftCtx}
   | shrLoan hv | mutBorrow hv | resLoan hv | adt hv | cons hv | consExists hv | struct hv
   | symbolic hv | ifThenElse hv => cases hv
 
+theorem _root_.BorrowCheck.BC.ExtForgettable.resLoan_borrow_inv' {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {inside : Bool} {α : Option Lifetime}
+    {γ : Option BC.LftVar} {p c f : BC.Value}
+    (h : BC.ExtForgettable D Δ.toBC Γ μ Α inside (.resLoan α p c γ f)) :
+    BC.ExtForgettable D Δ.toBC Γ μ Α inside (.mutBorrow α p c) := by
+  cases h with
+  | resLoan hv hb _ =>
+      injection hv with hα hp hc
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hp hc
+      exact hb
+  | var hv | box hv | lit hv | shrBorrow hv | bot hv | fnPtr hv | tuple hv | mutLoan hv
+  | shrLoan hv | mutBorrow hv | resBorrow hv | adt hv | cons hv | consExists hv | struct hv
+  | symbolic hv | ifThenElse hv => cases hv
+
 /-- The kill step of a forgotten spine: `kill(Γ', β^?) ⊢ c ≤ p` at `∅`, in a context binding a part
     of the bindable lifetimes. Proof-only. -/
 def MutKill (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (X : Finset Lifetime)
@@ -326,6 +358,13 @@ theorem MutSpine.xf {Γ₀ : BC.LftCtx} :
     obtain ⟨-, hin⟩ := hf.shrLoan_inv'
     obtain ⟨X, hX, hk⟩ := ih (Γ := Γ.restrict _) hΓ hin
     exact ⟨X, hX.trans (restrict_exists_subset Γ _), hk⟩
+  | @resLoanCore a p c f β γ he =>
+    intro Γ μ Α inside hΓ hf
+    subst he
+    obtain ⟨hk, -⟩ := hf.resLoan_borrow_inv'.mutBorrow_inv'
+    refine ⟨Γ.exists ∩ (Γ.ctx.kill β).live, Finset.inter_subset_left, Γ.consumed, ?_⟩
+    rw [← hΓ]
+    exact hk
 
 /-- The content half of a forgotten spine: the content is extended forgettable at
     `inside = true` and `μ^? = β^?` (the lifetime of the borrow), at some index, in a context
@@ -373,6 +412,13 @@ theorem MutSpine.xfContent {Γ₀ : BC.LftCtx} :
     obtain ⟨-, hin⟩ := hf.shrLoan_inv'
     obtain ⟨X, hX, hk⟩ := ih (Γ := Γ.restrict _) hΓ hin
     exact ⟨X, hX.trans (restrict_exists_subset Γ _), hk⟩
+  | resLoanCore he =>
+    intro Γ μ Α inside hΓ hf
+    subst he
+    obtain ⟨-, hc⟩ := hf.resLoan_borrow_inv'.mutBorrow_inv'
+    have hx := xf_dropConsumed hc
+    rw [hΓ] at hx
+    exact ⟨Γ.exists, subset_rfl, _, hx⟩
 
 /-! ### One step -/
 
@@ -595,14 +641,24 @@ theorem MutSpine.step {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMod
     intro Γ Α m v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f he₀ he₁ _ _ _ _ _ _ _ _ ihf hm
       β₀ p c hR
     subst he₀ he₁ hm
-    exact ((ihf rfl β₀ p c hR.resLoan_inv).wrap (fun _ _ _ h => .resLoan rfl h)).mono_exists
-      (by simp [BC.ExtLftCtx.seal])
+    rcases hR.resLoan_inv with hR' | ⟨rfl, rfl, rfl⟩
+    case inl =>
+      exact ((ihf rfl β₀ p c hR').wrap (fun _ _ _ h => .resLoan rfl h)).mono_exists
+        (by simp [BC.ExtLftCtx.seal])
+    case inr =>
+      exact Or.inl ⟨α', τ'_p, τ'_c, .resLoanCore rfl, ‹BC.LftGe Γ.ctx _ α'›,
+        ⟨Γ.exists, subset_rfl, Or.inr ⟨Γ.consumed, BC.LftSet.filterLe Γ.ctx β₀ Α,
+          fun _ hy => BC.LftSet.le_of_mem_filterLe hy,
+          ‹BC.ExtSubtype _ _ Γ (BC.LftSet.filterLe _ _ _) _ _ τ'_c›⟩⟩,
+        Or.inr ‹BC.ExtSubtype _ _ Γ.seal ∅ _ τ'_p _›.unseal⟩
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁
-    intros
+    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ hxf _ _ β₀ p₀ c₀ hR
     subst he₀ he₁
-    exact Or.inl ⟨_, _, _, .mutLoan rfl ‹MutSpine _ _ _ _›.resLoan_inv, BC.LftLe.refl rfl,
-      ⟨∅, Finset.empty_subset _, Or.inl rfl⟩, Or.inl rfl⟩
+    rcases hR.resLoan_inv with hR' | ⟨rfl, rfl, rfl⟩
+    case inl =>
+      exact Or.inl ⟨_, _, _, .mutLoan rfl hR', BC.LftLe.refl rfl,
+        ⟨∅, Finset.empty_subset _, Or.inl rfl⟩, Or.inl rfl⟩
+    case inr => exact MutStepResult.of_xf (.mutBorrow rfl) hxf
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁
     intros
@@ -777,29 +833,29 @@ private theorem MutSpine.chain_aux (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Α :
               (BC.LftLe.deadLe .empty) (fun _ hx => absurd hx (Finset.notMem_empty _))
               (fun _ hy => absurd hy (Finset.notMem_empty _)) hwp' hwp hps) hp
 
-/-- **The kill chain of a `chain_forget` of a mutable borrow**: a `chain_forget` of `&β mut p σ`
-    in `ext(Γ₀)` gives the chain `kill(Γ₀, β) ⊢ σ ≤* p` at `∅` that Forgettable-MutableBorrow
+/-- **The kill chain of a `chain_forget` of a wrapped mutable borrow** (`MutSpine a β p σ`; e.g. a
+    mutable borrow `&β mut p σ` or a reserved loan of borrow part `(β, p, σ)`): a `chain_forget` of
+    `a` in `ext(Γ₀)` gives the chain `kill(Γ₀, β) ⊢ σ ≤* p` at `∅` that Forgettable-MutableBorrow
     checks, within the budget, when the budget binds no live lifetime below `β`. The content steps
     of the chain run at enclosing sets below the borrow lifetime, which are dead after the kill
     (`ExtSubtype.lift_kill`); the promise steps run backward at `∅`; the chain ends in a kill step
     (the forgettability of the final wrapped mutable borrow, or a stop). -/
-theorem chainForget.mutBorrow_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+theorem chainForget.spine_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β : Option Lifetime}
-    {p σ : BC.Value}
-    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.mutBorrow β p σ))
-    (hw : (BC.Value.mutBorrow β p σ).WellFormed D Δ.toBC)
+    {a p σ : BC.Value} (hR0 : MutSpine a β p σ)
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside a)
+    (hw : a.WellFormed D Δ.toBC)
     (hY : ∀ x ∈ Y, BC.LftLe Γ₀ (some x) β → BC.LftDead Γ₀ (some x)) :
     Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill β) Y ∅ .regular σ p := by
   obtain ⟨Y₁, X, τ', hle, _, hch, hxf⟩ := h
   rw [BC.ExtLftCtx.kill_ext]
   have hY₁ : Y₁ ≤ Y := le_trans (Multiset.le_add_right _ _) hle
-  rw [BC.Value.WellFormed.mutBorrow_iff] at hw
   obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := hch
   have hw0 : (τs 0).WellFormed D Δ.toBC := by
-    rw [h0, BC.Value.WellFormed.mutBorrow_iff]
+    rw [h0]
     exact hw
   have hst := MutSpine.chain_aux (σ := σ) (p₀ := p) (β₀ := β) hD n τs Xs Y₁ hw0
-    (Or.inl ⟨β, p, σ, .mutBorrow h0, BC.LftLe.refl rfl, Chain.refl σ, Chain.refl p⟩) hcov
+    (Or.inl ⟨β, p, σ, h0 ▸ hR0, BC.LftLe.refl rfl, Chain.refl σ, Chain.refl p⟩) hcov
     (fun i γ hγ => hY γ (Multiset.mem_of_le hY₁
       (LftMultiset.Bounds.mem_ofMultiset (LftMultiset.Covers.bounds hcov i) hγ)))
     hsteps
@@ -982,16 +1038,16 @@ private theorem count_finset_val' (X : Finset Lifetime) (γ : Lifetime) :
     rw [if_neg hγ]
     exact Multiset.count_eq_zero.mpr hγ
 
-/-- **The content half of a `chain_forget` of a mutable borrow**: a `chain_forget` of
-    `&β mut p σ` in `ext(Γ₀)`, at any `inside`, gives a `chain_forget` of the content `σ` at
+/-- **The content half of a `chain_forget` of a wrapped mutable borrow** (`MutSpine a β p σ`): a
+    `chain_forget` of `a` in `ext(Γ₀)`, at any `inside`, gives a `chain_forget` of the content `σ` at
     `μ^? = β`, `inside = true` and any index (the second premise of Forgettable-MutableBorrow),
     when every budget lifetime is above and not below `β` (as the hidden lifetimes of the content
     of a borrow of lifetime `β` are, by the hidden constraints `β ≤ η`). -/
-theorem chainForget.mutBorrow_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+theorem chainForget.spine_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    {β : Option Lifetime} {p σ : BC.Value} (Α' : BC.LftSet)
-    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.mutBorrow β p σ))
-    (hw : (BC.Value.mutBorrow β p σ).WellFormed D Δ.toBC)
+    {β : Option Lifetime} {a p σ : BC.Value} (Α' : BC.LftSet) (hR0 : MutSpine a β p σ)
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside a)
+    (hw : a.WellFormed D Δ.toBC)
     (habove : ∀ x ∈ Y, BC.LftLe Γ₀ β (some x)) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) β) :
     chainForget D Δ (.ext Γ₀) β Α' Y true σ := by
   obtain ⟨Y₁, X, τ', hle, _, hch, hxf⟩ := h
@@ -1003,7 +1059,7 @@ theorem chainForget.mutBorrow_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
   have hmem : ∀ i, ∀ γ ∈ Xs i, γ ∈ Y := fun i γ hγ => Multiset.mem_of_le hY₁
     (LftMultiset.Bounds.mem_ofMultiset (LftMultiset.Covers.bounds hcov i) hγ)
   have hst := MutSpine.content_aux (σ := σ) (β₀ := β) (Α' := Α') hD n τs Xs Y₁ hw0
-    (Or.inl ⟨β, p, σ, .mutBorrow h0, BC.LftLe.refl rfl, Chain.refl _⟩) hcov
+    (Or.inl ⟨β, p, σ, h0 ▸ hR0, BC.LftLe.refl rfl, Chain.refl _⟩) hcov
     (fun i γ hγ => ⟨habove γ (hmem i γ hγ), hnb γ (hmem i γ hγ)⟩) hsteps
   rw [hn] at hst
   have hwτ' : τ'.WellFormed D Δ.toBC := by
@@ -1047,6 +1103,49 @@ theorem chainForget.mutBorrow_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
       omega
     · rw [Chain.ext_ctx]
       exact hx
+
+/-- `chainForget.spine_kill` at a mutable borrow. -/
+theorem chainForget.mutBorrow_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β : Option Lifetime}
+    {p σ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.mutBorrow β p σ))
+    (hw : (BC.Value.mutBorrow β p σ).WellFormed D Δ.toBC)
+    (hY : ∀ x ∈ Y, BC.LftLe Γ₀ (some x) β → BC.LftDead Γ₀ (some x)) :
+    Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill β) Y ∅ .regular σ p :=
+  chainForget.spine_kill hD (.mutBorrow rfl) h hw hY
+
+/-- `chainForget.spine_content` at a mutable borrow. -/
+theorem chainForget.mutBorrow_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {β : Option Lifetime} {p σ : BC.Value} (Α' : BC.LftSet)
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.mutBorrow β p σ))
+    (hw : (BC.Value.mutBorrow β p σ).WellFormed D Δ.toBC)
+    (habove : ∀ x ∈ Y, BC.LftLe Γ₀ β (some x)) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) β) :
+    chainForget D Δ (.ext Γ₀) β Α' Y true σ :=
+  chainForget.spine_content hD Α' (.mutBorrow rfl) h hw habove hnb
+
+/-- **The reserved-loan head, borrow part**: a `chain_forget` of `resLoan(α, τ_p, σ, β, τ_f)`
+    gives the kill chain `kill(Γ₀, α) ⊢ σ ≤* τ_p` at `∅` of Forgettable-ReservedLoan. -/
+theorem chainForget.resLoan_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {α : Option Lifetime}
+    {β : Option BC.LftVar} {τ_p σ τ_f : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.resLoan α τ_p σ β τ_f))
+    (hw : (BC.Value.resLoan α τ_p σ β τ_f).WellFormed D Δ.toBC)
+    (hY : ∀ x ∈ Y, BC.LftLe Γ₀ (some x) α → BC.LftDead Γ₀ (some x)) :
+    Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill α) Y ∅ .regular σ τ_p :=
+  chainForget.spine_kill hD (.resLoanCore rfl) h hw hY
+
+/-- **The reserved-loan head, content part**: a `chain_forget` of `resLoan(α, τ_p, σ, β, τ_f)`
+    gives a `chain_forget` of the content `σ` at `μ^? = α`, `inside = true` and any index, when
+    every budget lifetime is above and not below `α`. -/
+theorem chainForget.resLoan_content (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {α : Option Lifetime} {β : Option BC.LftVar} {τ_p σ τ_f : BC.Value} (Α' : BC.LftSet)
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.resLoan α τ_p σ β τ_f))
+    (hw : (BC.Value.resLoan α τ_p σ β τ_f).WellFormed D Δ.toBC)
+    (habove : ∀ x ∈ Y, BC.LftLe Γ₀ α (some x)) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) α) :
+    chainForget D Δ (.ext Γ₀) α Α' Y true σ :=
+  chainForget.spine_content hD Α' (.resLoanCore rfl) h hw habove hnb
 
 end BorrowCheck.LLBCA
 
