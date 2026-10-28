@@ -230,7 +230,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutLoan hs hmem hi =>
       subst hs
       subst heq
-      exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hi
+      exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hm.2 hi
         (by simp) (.symbolic rfl)).elim
   | resBorrow hs ha hb hmem hc hi =>
       subst hs

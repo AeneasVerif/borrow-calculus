@@ -130,7 +130,7 @@ theorem normalize_literal_place
       subst hv
       subst htarget
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs halτ
+      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
         (copyable_of_copy (BC.Copy.lit (Δ := Δ.toBC) rfl rfl))).elim
   | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | fakeMutLoan
@@ -358,7 +358,7 @@ theorem normalize_symbolic_place
       subst hv
       subst htarget
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs halτ
+      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hm.2 hs halτ
         (copyable_of_copy (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl))).elim
   | lit | symbolicElim | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow
   | cyclicMutBorrowExists | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow

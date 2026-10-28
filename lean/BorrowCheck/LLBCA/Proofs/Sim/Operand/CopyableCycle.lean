@@ -474,9 +474,10 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
     This is the `Value.sharedCopy` obligation, arriving through
     `SharedSubtype-CyclicMutableLoan`, whose premise is a `BC.ExtSubtype`
-    from `mut_loan β τ_view`. `BC.ExtSubtype.copyableD` transports
-    `CopyableD` across it, and the `mut_loan` clause of `BC.Value.CopyableD`
-    hands back the view itself. -/
+    from `mut_loan β τ_view`. `BC.ExtSubtype.copyableD_live` transports
+    `CopyableD` across it (in `shared-exists(ρ^?)`, for a lifetime `ρ^?` which is
+    not dead), and the `mut_loan` clause of `BC.Value.CopyableD` hands back the
+    view itself. -/
 theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {β : Option Lifetime}
@@ -486,7 +487,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic)
     (hread : EnvRead Ω ρ (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hmem : τ_view ∈ τ_f :: τs)
-    {m : BC.ExtSubtypeMode}
+    {m : BC.ExtSubtypeMode} (hmlive : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ)
     (hshared : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
@@ -495,16 +496,8 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable
-  have hviewD : τ_view.CopyableD Γ Δ.toBC := by
-    by_cases hm : ∀ ρ, m ≠ .sharedExists ρ
-    case pos =>
-      exact (hshared.copyableD hm hkill hcpD).2
-    case neg =>
-      -- TODO(exadt-w3): `m = shared-exists(ρ^?)`: `τ_view` is relaxed-copyable when
-      -- `mut_loan β τ_view ≤ τ` in `shared-exists(ρ^?)` and `τ` is relaxed-copyable.
-      -- `BC.ExtSubtype.copyableD` excludes this mode (Shared-MutableLoan-Exists does not
-      -- relate the loan lifetimes), so this needs its own induction.
-      sorry
+  have hviewD : τ_view.CopyableD Γ Δ.toBC :=
+    (hshared.copyableD_live hmlive hkill hcpD).2
   obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty, hcompat⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread

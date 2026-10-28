@@ -595,6 +595,25 @@ private theorem mlStep {Δ : BC.TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSubtypeMode}
   rw [BC.ExtLftCtx.seal_ext, hmv.strict_eq]
   exact hf
 
+/-- A well-formed ADT value whose constructor has no existential lifetime hides none. -/
+private theorem Value.WellFormed.adt_hidden_nil {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {T : String} {n : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime} {T_d : BC.TypeDecl}
+    (hwf : (Value.adt T n cons αs? τs vs ηs).WellFormed D Δ Γ Α allowDead)
+    (hd : D.HasTypeDecl T T_d) (h0 : (T_d.ctorExists n).length = 0) : ηs = [] := by
+  simp only [Value.WellFormed] at hwf
+  obtain ⟨⟨T_d', hd', -, -, -, -, hcons, hfields⟩, -, -⟩ := hwf
+  obtain rfl := hd.unique hd'
+  cases cons with
+  | true =>
+      rcases hcons rfl with h | h
+      · exact h
+      · exact List.eq_nil_of_length_eq_zero (h.trans h0)
+  | false =>
+      exact List.eq_nil_of_length_eq_zero
+        (((hfields _ rfl).2.2 rfl).2.1.trans h0)
+
 /-- Shared subtyping from well-formed LLBCα values composes with BC extended
     subtyping in `ext(Γ)`, in every shared mode. -/
 theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.LftSet}
@@ -1106,18 +1125,107 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                     omega)
                   (Values.WellFormed.get hwf.2.1 k hk)
                   (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
-        | consAdt h₀ h₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+        | consAdt h₀ h₁ hd hlenα hlenτ hcompat hnc hγlen hγsub hnodup hnfα hnfτ hf hlenυ
+            hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hv
-            -- TODO(exadt-w3): ExtSubtype-Cons-Adt (folding with existential lifetimes bound
-            -- in `ext(Γ)`, hence none): SharedSubtype-Cons ⇒ SharedSubtype-Adt needs the
-            -- value's hidden lifetimes `η⃗` to be empty (from `Value.WellFormed`).
-            sorry
-        | adtStruct h₀ h₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+            subst hΔx hΓx
+            have hstep := hok.view hD (hτwf hwf hv) hΓ
+              (BC.ExtSubtype.consAdt h₀ h₁ hd hlenα hlenτ hcompat hnc hγlen hγsub hnodup hnfα
+                hnfτ hf hlenυ hsplit hlenΓ hs)
+            subst h₀ h₁
+            -- `ext(Γ₀)` binds nothing: the constructor has no existential lifetime.
+            have hγ : _ = [] := List.eq_nil_of_subset_nil (fun x hx => by
+              simpa [BC.ExtLftCtx.ext] using hγsub (List.mem_toFinset.mpr hx))
+            subst hγ
+            have hsplit' := (show (BC.ExtLftCtx.ext Γ₀).withExists
+                ((BC.ExtLftCtx.ext Γ₀).exists \ ([] : List Lifetime).toFinset) =
+                  BC.ExtLftCtx.ext Γ₀ from ext_withExists Γ₀ _) ▸ hsplit
+            cases hv.toVTI hwf with
+            | absorb habs => exact habs hstep
+            | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
+            | cons hlenτ₀ hcompat₀ hlen hi =>
+                -- SharedSubtype-Adt at the (empty) hidden list of the value.
+                have hη := Value.WellFormed.adt_hidden_nil hwf hd hγlen.symm
+                subst hη
+                have hlenf := congrArg List.length hf
+                simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf
+                refine .adt rfl rfl hd hlenα (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcompat j (by omega))) hnc hγlen hf
+                  (by omega) (fun k hk _ => ?_)
+                have hkυ : k < _ := hlen ▸ hk
+                have hsk := hs k hkυ (by omega)
+                rw [ext_split hsplit' k (by omega)] at hsk
+                exact ihs' hok.1 (hi k hk)
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  (Values.WellFormed.get hwf.2.1 k hk)
+                  (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
+        | adtStruct h₀ h₁ hd hlenα hone hlenτ hcompat hγlen hγsub hnodup hnfα hnfτ hf hlenυ
+            hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hv
-            -- TODO(exadt-w3): ExtSubtype-Adt-Struct (unfolding with existential lifetimes
-            -- bound in `ext(Γ)`, hence none): SharedSubtype-Adt/-Adt-View ⇒ SharedSubtype-Cons
-            -- with the field types at the empty instantiation.
-            sorry
+            subst hΔx hΓx
+            have hstep := hok.view hD (hτwf hwf hv) hΓ
+              (BC.ExtSubtype.adtStruct h₀ h₁ hd hlenα hone hlenτ hcompat hγlen hγsub hnodup
+                hnfα hnfτ hf hlenυ hsplit hlenΓ hs)
+            subst h₀ h₁
+            -- `ext(Γ₀)` binds nothing: the constructor has no existential lifetime.
+            have hγ : _ = [] := List.eq_nil_of_subset_nil (fun x hx => by
+              simpa [BC.ExtLftCtx.ext] using hγsub (List.mem_toFinset.mpr hx))
+            subst hγ
+            have hsplit' := (show (BC.ExtLftCtx.ext Γ₀).withExists
+                ((BC.ExtLftCtx.ext Γ₀).exists \ ([] : List Lifetime).toFinset) =
+                  BC.ExtLftCtx.ext Γ₀ from ext_withExists Γ₀ _) ▸ hsplit
+            have hlenf := congrArg List.length hf
+            simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf
+            /- SharedSubtype-Cons, each field composed with its BC step: the view's field
+               types are those of the step, the instantiation of the (absent) existential
+               lifetimes being empty. -/
+            cases hv.toVTI hwf with
+            | absorb habs => exact habs hstep
+            | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
+            | adt hαv hd' _ hlenτ₀ hcompat₀ hn hη hf₀ hlen hi =>
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv
+                obtain rfl := hd.unique hd'
+                obtain rfl := Nat.lt_one_iff.mp (hone ▸ hn)
+                have hη0 : _ = [] := List.eq_nil_of_length_eq_zero (hη.trans hγlen.symm)
+                subst hη0
+                obtain rfl := hf₀.symm.trans hf
+                refine .cons rfl rfl (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcompat j (by omega))) (by omega)
+                  (fun k hk => ?_)
+                have hsk := hs k (by omega) (by omega)
+                rw [ext_split hsplit' k (by omega)] at hsk
+                have hwk := Values.WellFormed.get hwf.2.1 k hk
+                exact ihs' hok.1 (hi k hk (by omega))
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  hwk (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
+            | adtView hαv hm hd' _ hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv
+                obtain rfl := hd.unique hd'
+                obtain rfl := Nat.lt_one_iff.mp (hone ▸ hn)
+                simp only [BC.TypeDecl.existsArgs, ← hγlen, List.length_nil,
+                  List.replicate_zero] at hf₀
+                simp only [List.map_nil] at hf
+                obtain rfl := hf₀.symm.trans hf
+                refine .cons rfl rfl (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcompat j (by omega))) (by omega)
+                  (fun k hk => ?_)
+                have hsk := hs k (by omega) (by omega)
+                rw [ext_split hsplit' k (by omega)] at hsk
+                have hwk := Values.WellFormed.get hwf.2.1 k hk
+                exact ihs' hok.1 (hi k hk (by omega))
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  hwk (hok.view hD (hτwf hwk (hi k hk (by omega))) hΓ hsk)
         | fnPtr hnf hnf' hγ hΓ' hsrc htgt hlen hfresh hcl hΓ'' hδ hΓ''' hιlen hιlive hcl'
             hsat hargs hres _ _ =>
             intro Γ mv hΓ hok hv
@@ -1275,23 +1383,40 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 exact .cyclicResBorrowExists rfl rfl hm₀ (BC.LftLe.trans hge' hb) hmem (hf.trans hpc)
                   (BC.ExtSubtype.trans_ext hs hstep)
             | mutBorrow hβ hα hp₀ hc₀ =>
-                -- TODO(exadt-w3): ExtSubtype-MutableBorrow-Exists after SharedSubtype-MutableBorrow:
-                -- conclude by SharedSubtype-MutableBorrow-Exists with `γ := α`, lifting the
-                -- `shared-strict` view of the content to `cross(Γ, m, α)`.
-                sorry
+                /- SharedSubtype-MutableBorrow-Exists with `γ^?` the lifetime of the view: its
+                   BC premise is the step itself, the content view is lifted from
+                   `shared-strict` to `cross(Γ, m, γ^?)`. -/
+                rw [BC.LftVar.monadLift_inj] at hβ
+                subst hβ
+                have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)
+                rw [hok.1.strict_eq] at hc₀
+                exact .mutBorrowExists rfl rfl hmv hα (BC.LftLe.trans hge' hα)
+                  (hp₀.wf_compat hD hw0.2.1).symm
+                  (hc₀.liftStrict (hok.1.cross_isShared _ _)) hstep
             | cyclicMutBorrow hβ hα hp₀ hpin =>
-                -- TODO(exadt-w3): ExtSubtype-MutableBorrow-Exists after
-                -- SharedSubtype-CyclicMutableBorrow: the pinned view of the whole borrow
-                -- (SharedSubtype-CyclicMutableBorrow-Exists) from the pinned current view.
+                /- TODO(exadt-w3): ExtSubtype-MutableBorrow-Exists after
+                   SharedSubtype-CyclicMutableBorrow: the pinned whole-borrow view of
+                   SharedSubtype-CyclicMutableBorrow-Exists is built by lifting each step
+                   `τ_i ≤ τ_(i+1)` (binding `X_i`) of the pinned current view to
+                   `&α^? mut (τ_(p,0) | τ_i) ≤ &α^? mut (τ_(p,0) | τ_(i+1))` by
+                   ExtSubtype-MutableBorrow-Exists, which needs `α^? ∉ X_i` (not forbidden);
+                   pins do not record it (same gap as `Chain.mutBorrowExists_lift`). -/
                 sorry
             | deadMutBorrow hβ hα hp₀ hpin =>
-                -- TODO(exadt-w3): as for SharedSubtype-CyclicMutableBorrow.
+                -- TODO(exadt-w3): as for SharedSubtype-CyclicMutableBorrow: lifting the pinned
+                -- current view to the whole borrow needs `α^? ∉ X_i` for each step.
                 sorry
             | cyclicResBorrow hβ hb hmem hf hc₀ =>
-                -- TODO(exadt-w3): ExtSubtype-MutableBorrow-Exists after
-                -- SharedSubtype-CyclicReservedBorrow: conclude by
-                -- SharedSubtype-CyclicReservedBorrow-Exists (whole-borrow premise).
-                sorry
+                /- SharedSubtype-CyclicReservedBorrow-Exists: its whole-borrow premise is the
+                   ExtSubtype-MutableBorrow step built from the two `shared-strict` premises,
+                   followed by the step itself. -/
+                rw [BC.LftVar.monadLift_inj] at hβ
+                subst hβ
+                have hw0 := BC.Value.WellFormed.mutBorrow_iff.mp (hτwf hwf hv)
+                rw [hok.1.strict_eq] at hf hc₀
+                exact .cyclicResBorrowExists rfl rfl hmv (BC.LftLe.trans hge' hb) hmem
+                  ((hf.wf_compat hD hw0.2.1).symm.trans hpc)
+                  (BC.ExtSubtype.trans_ext (mbStep hok.1 hb hf hc₀) hstep)
         | sharedMutLoanExists h₀ h₁ hm hle hnf hs _ =>
             intro Γ mv hΓ hok hv
             subst hΔx hΓx
@@ -1318,11 +1443,21 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
-            | activatedResLoan hαv hβv hd hpc₀ hc₀ hi =>
-                -- TODO(exadt-w3): ExtSubtype-Shared-ReservedLoan-Exists after
-                -- SharedSubtype-ActivatedReservedLoan: the current types are compared in
-                -- `cross(Γ, m, α'^?)`, while the rule's premise is in `strict(m)`.
-                sorry
+            | activatedResLoan hαv hβv hd _ _ hi =>
+                /- The current types are compared in `cross(Γ, m, α'^?)`, which
+                   SharedSubtype-ActivatedReservedLoan (premise in `strict(m)`) cannot
+                   record; the new loan lifetime is dead, so SharedSubtype-ReservedLoan-Dead-Right
+                   applies, with the future view of the activated loan carried by the
+                   SharedSubtype-ActivatedReservedLoan-Skip of its mutable-loan view. -/
+                rw [BC.LftVar.monadLift_inj] at hαv hβv
+                subst hαv hβv
+                exact .resLoanDeadRight rfl (hd.leDead ha') hwt.1 (hwt.1.symm.trans hwt.2.1)
+                  (.activatedResLoanSkip rfl (.mutLoanRightExists rfl hmv hi (by
+                    rw [hmv]
+                    exact .sharedMutLoanExists rfl rfl rfl hb'
+                      ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _,
+                        BC.ExtLftCtx.notForbidden_ext _ _⟩
+                      (by rw [BC.ExtLftCtx.seal_ext]; exact hf'))))
             | resLoanDeadRight hαv hβv hd _ _ hi =>
                 rw [BC.LftVar.monadLift_inj] at hαv hβv
                 subst hαv hβv
@@ -1335,20 +1470,77 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                       (by rw [BC.ExtLftCtx.seal_ext]; exact hf')))
         | sharedResBorrowExists h₀ h₁ _ _ _ _ _ _ =>
             intro Γ mv hΓ hok hv
-            -- TODO(exadt-w3): ExtSubtype-Shared-ReservedBorrow-Exists (compatibility of the
-            -- promised and future types only) after SharedSubtype-ActivatedReservedBorrow /
-            -- -ReservedBorrow-Right: the view of the activated borrow at the new types.
+            /- TODO(exadt-w3): FALSE as stated (ExtSubtype-Shared-ReservedBorrow-Exists after
+               SharedSubtype-ReservedBorrow-Right / -ActivatedReservedBorrow). The step relates
+               the promised types by compatibility only, while every rule concluding at a
+               reserved-borrow type for a non-reserved value types the content.
+               Counterexample: `v = MB ℓ α₀ α τ_f0 τ_f (SB ℓ' a i32 a i32)` in
+               `shared-exists(ρ)`, `Γ ⊬ a ≥ b`: `v ⊑ &res α' (&a i32) β τ_f`
+               (ReservedBorrow-Right over MutableBorrow) and the step
+               `&res α' (&a i32) β τ_f ≤ &res α'' (&b i32) β τ_f` (`Γ ⊢ ρ ≤ α''`), but
+               `v ⊑ &mut β τ_f (&b i32)` (by -MutableBorrow or -MutableBorrow-Exists) needs
+               `Γ ⊢ a ≥ b`. Needs an LLBCα rule (proposal in `reports/exadt-par-w3.md`,
+               session 2: SharedSubtype-ReservedBorrow-Right-Exists). -/
             sorry
-        | sharedAdtStructView h₀ h₁ _ _ _ _ _ _ _ _ _ =>
+        | sharedAdtStructView h₀ h₁ hm hd hone hlenα hlenτv hnfα hnfτ hnfρ hf =>
             intro Γ mv hΓ hok hv
-            -- TODO(exadt-w3): ExtSubtype-Shared-Adt-Struct-View after SharedSubtype-Adt /
-            -- -Adt-View: the fields seen at `existsArgs 0 ρ^?`.
-            sorry
-        | sharedConsAdtView h₀ h₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+            subst hΔx hΓx
+            have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
+              (BC.ExtSubtype.sharedAdtStructView (D := D) (Δ := Δ.toBC) h₀ h₁ hm hd hone hlenα
+                hlenτv hnfα hnfτ hnfρ hf)
+            subst h₀ h₁ hm
+            have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
+            cases hv.toVTI hwf with
+            | absorb habs => exact habs hstep
+            | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
+            | adt hαv hd' _ hlenτ₀ hcompat₀ hn hη hf₀ hlen hi =>
+                /- TODO(exadt-w3): FALSE as stated (SharedSubtype-Adt then
+                   ExtSubtype-Shared-Adt-Struct-View). The view checks the fields at the hidden
+                   lifetimes `η⃗` of the value, the step at `existsArgs 0 ρ^?`, and nothing relates
+                   `η⃗` to `ρ^?`. Counterexample: `struct S<∃e> { f: &e i32 }`,
+                   `v = S { f: SB ℓ η i32 η i32 } [η]` (folded), in `shared-exists(ρ)` with
+                   `Γ ⊬ η ≥ ρ`: `v ⊑ S` (SharedSubtype-Adt, field view `&η i32`) and
+                   `S ≤ cons S 0 [] [&ρ i32]` (the -View step), but
+                   `v ⊑ cons S 0 [] [&ρ i32]` needs `Γ ⊢ η ≥ ρ`. Needs an LLBCα rule change
+                   (see `reports/exadt-par-w3.md`, session 2). -/
+                sorry
+            | adtView hαv hm' hd' _ hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv
+                cases hmv.symm.trans hm'
+                obtain rfl := hd.unique hd'
+                obtain rfl := Nat.lt_one_iff.mp (hone ▸ hn)
+                obtain rfl := hf₀.symm.trans hf
+                exact .cons rfl rfl hlenτ₀ hcompat₀ hlen (fun k hk => hi k hk (by omega))
+        | sharedConsAdtView h₀ h₁ hm hd hnc hlenα hlenτ hcompat hnfα hnfτ hnfρ hf hlenυ hsplit
+            hlenΓ hs _ =>
             intro Γ mv hΓ hok hv
-            -- TODO(exadt-w3): ExtSubtype-Shared-Cons-Adt-View after SharedSubtype-Cons:
-            -- conclude by SharedSubtype-Adt-View.
-            sorry
+            subst hΔx hΓx
+            have hstep := hok.view hD (hτwf hwf hv) hΓ
+              (BC.ExtSubtype.sharedConsAdtView h₀ h₁ hm hd hnc hlenα hlenτ hcompat hnfα hnfτ hnfρ
+                hf hlenυ hsplit hlenΓ hs)
+            subst h₀ h₁ hm
+            have hmv := (hok.2.resolve_right (fun h => by cases h)).symm
+            cases hv.toVTI hwf with
+            | absorb habs => exact habs hstep
+            | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
+            | cons hlenτ₀ hcompat₀ hlen hi =>
+                -- SharedSubtype-Adt-View, each field composed with its BC step.
+                have hlenf := congrArg List.length hf
+                simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf
+                refine .adtView rfl rfl hmv hd hlenα (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcompat j (by omega))) hnc hf
+                  (by omega) (fun k hk _ => ?_)
+                have hkυ : k < _ := hlen ▸ hk
+                have hsk := hs k hkυ (by omega)
+                rw [ext_split hsplit k (by omega)] at hsk
+                exact ihs' hok.1 (hi k hk)
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  (Values.WellFormed.get hwf.2.1 k hk)
+                  (hok.view hD (hτwf (Values.WellFormed.get hwf.2.1 k hk) (hi k hk)) hΓ hsk)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf h' (BC.Ctx.Le.refl _) ⟨hm, Or.inl rfl⟩ h
 
 
