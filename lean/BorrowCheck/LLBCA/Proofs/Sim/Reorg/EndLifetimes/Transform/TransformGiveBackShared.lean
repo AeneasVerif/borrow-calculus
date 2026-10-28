@@ -442,7 +442,15 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         hlen hfirst hlast hsubs htos
         (fun i hi hwf hshared =>
           hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
-            hΓΓ'' hwf (hsubs i hi))
+            hΓΓ'' hwf
+            (by
+              /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
+                 `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
+                 `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
+                 seen through its stored view in the loan's mode). The mode is arbitrary here and no
+                 invariant records the hypothesis. -/
+              exact sorry)
+            (hsubs i hi))
         (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hcurrentWf hmem
         (fun hwf hto => by
           have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD

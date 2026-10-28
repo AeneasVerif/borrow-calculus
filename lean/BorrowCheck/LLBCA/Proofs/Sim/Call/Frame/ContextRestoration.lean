@@ -239,9 +239,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, α, τ_f, τs, hr', ht⟩
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
-    obtain ⟨_, hwb⟩ := h.readValue hr
-    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl,
-      hs.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓ hwb.2.2.1⟩
+    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, hs.equiv hΓ hΓ'⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be

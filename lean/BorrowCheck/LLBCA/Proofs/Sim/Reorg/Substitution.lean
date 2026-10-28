@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenDistinct
 public import BorrowCheck.LLBCA.Proofs.Typing.HiddenConeMono
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeMono
 
 @[expose] public section
 
@@ -5327,9 +5328,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
     exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    obtain ⟨_, hwb⟩ := h.readValue hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
-      hsub.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hwb.2.2.1⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.equiv hΓΓ' hΓ'Γ⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
@@ -5496,6 +5495,55 @@ theorem LftCtx.HiddenExt.coneOn {Γ Γ' : LftCtx} (h : Γ.HiddenExt Γ') :
   intro γ hγ δ hδ
   exact (key hδ γ rfl hγ).1
 
+/-- Adding hidden constraints derives new orderings only from a lifetime which is not hidden
+    to a hidden one: a derivation in `Γ'` using an added constraint `λ ≤ η` (`λ` not hidden,
+    `η` hidden) starts below `λ`, hence at a lifetime which is not hidden, and continues above
+    `η`, hence ends at a hidden lifetime. -/
+theorem LftCtx.HiddenExt.newHiddenFacts {Γ Γ' : LftCtx} (h : Γ.HiddenExt Γ') :
+    Γ.NewHiddenFacts Γ' := by
+  intro a b hab
+  induction hab with
+  | refl heq => exact Or.inl (.refl heq)
+  | assum hc =>
+      rename_i x y
+      by_cases hc₀ : (⟨x, y⟩ : BC.LftConstraint) ∈ Γ.constraints
+      case pos => exact Or.inl (.assum hc₀)
+      case neg =>
+        exact Or.inr ⟨⟨x, rfl, (h.2.2.2.2 _ hc hc₀).1⟩, y, rfl, (h.2.2.2.2 _ hc hc₀).2⟩
+  | trans _ _ ih₁ ih₂ =>
+      rename_i x z y _ _
+      rcases ih₁ with h₁ | ⟨hx, z', hz, hz'⟩
+      case inl =>
+        rcases ih₂ with h₂ | ⟨⟨z'', hz, hz''⟩, hy⟩
+        case inl => exact Or.inl (h₁.trans h₂)
+        case inr =>
+          cases x with
+          | none => exact Or.inl (.deadLe BC.LftDead.empty)
+          | some x =>
+              subst hz
+              by_cases hxh : x ∈ Γ.hidden
+              case pos => exact absurd hxh (LftCtx.not_hidden_of_le h₁ hz'')
+              case neg => exact Or.inr ⟨⟨x, rfl, hxh⟩, hy⟩
+      case inr =>
+        rcases ih₂ with h₂ | ⟨⟨z'', hz₂, hz''⟩, _⟩
+        case inl =>
+          subst hz
+          exact Or.inr ⟨hx, LftCtx.hidden_le_hidden h₂ hz'⟩
+        case inr =>
+          rw [hz] at hz₂
+          cases hz₂
+          exact absurd hz' hz''
+  | deadLe hd =>
+      left
+      refine .deadLe ?_
+      cases hd with
+      | empty => exact BC.LftDead.empty
+      | mem hn =>
+          refine BC.LftDead.mem (fun hl => hn ?_)
+          show _ ∈ Γ'.live
+          rw [h.1]
+          exact hl
+
 /-- **One-way transport of the strict well-formedness** along a weakening which gives the
     hidden lifetimes no new upper bound and kills nothing, for an environment whose hidden
     lifetimes are hidden in `Γ` (the counterpart of `Env.WellFormedAndLive.mono` without the
@@ -5513,6 +5561,8 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (hH : Ω.hiddenOf.toFinset ⊆ Γ.hidden)
+    (hnew : Γ.NewHiddenFacts Γ') (hhidEq : Γ'.hidden = Γ.hidden)
+    (hlsat : Env.LoansHiddenSat Γ' Ω)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   have hD := h.declsWf
@@ -5630,8 +5680,17 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
     intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     obtain ⟨_, hwb⟩ := h.readValue hread
+    have hsat : Value.SatBelowMode Γ' Γ.hidden (.sharedExists (some α₀)) v_l := by
+      intro ρ hρ «λ» hlam hlamρ
+      cases hρ
+      have hsb : Value.HiddenSatBelow Γ' «λ» v_l :=
+        hlsat hloan (hlamρ.trans (hΓΓ'.lftLe hle)) (by rw [hhidEq]; exact hlam)
+      exact Value.ShcProv.shc (m := .sharedExists (some «λ»)) (fun _ h' => by
+        cases h'
+        exact hsb)
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
-      hsub.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hwb.2.2.1⟩
+      hsub.mono h.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hΓΓ' hnew hwb.2.2.1
+        hsat⟩
   case allLive =>
     intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
@@ -5643,6 +5702,7 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
 theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {held : List Value} {Ω : Env}
     (hext : Γ.HiddenExt Γ') (hhwf : HiddenWf D Γ (Env.consAnonList held Ω))
+    (hlsat : Env.LoansHiddenSat Γ' (Env.consAnonList held Ω))
     (h : Env.CoreSimInvariant D Δ Γ held Ω) : Env.CoreSimInvariant D Δ Γ' held Ω := by
   obtain ⟨hwf, hanon⟩ : Env.WellFormedAndLive D Δ Γ' (Env.consAnonList held Ω) ∧
       Env.AnonDroppable D Δ Γ' Ω := by
@@ -5680,7 +5740,7 @@ theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftC
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hLe
         (hwfΓ.tyVarsWf.typesWf ht) (hwfΓ.tyVarsWf.frozen ht) hf⟩
     refine ⟨hwfΓ.mono_cone hle hcone hfrozen hhidden hDeadBack hliveF htyVarsFrozen
-      htyVarsForget hH, ?_⟩
+      htyVarsForget hH hext.newHiddenFacts hext.2.2.1 hlsat, ?_⟩
     intro b v hmem hb
     have hmem' : (b, v) ∈ (Env.consAnonList held Ω).bindings := by
       simp [Env.bindings_consAnonList, hmem]
@@ -5698,6 +5758,7 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     {Ω : Env} (hext : Γ.HiddenExt Γ')
     (hhcv : HiddenConstraintsValid Γ' (Env.consAnonList held Ω))
     (hshc : ShcClosed Γ' (Env.consAnonList held Ω))
+    (hlsat : Env.LoansHiddenSat Γ' (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimInvariant D Δ Γ' held Ω := by
   have hle := hext.ctxLe
   have hlive : Γ'.live = Γ.live := hext.1
@@ -5716,7 +5777,7 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     show α ∈ Γ'.live
     rw [hlive]
     exact hα
-  refine ⟨h.core.addHiddenConstraints hext h.hiddenWf, h.closedCycles, h.borrowDepAcyclic, ?_,
+  refine ⟨h.core.addHiddenConstraints hext h.hiddenWf hlsat, h.closedCycles, h.borrowDepAcyclic, ?_,
     hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF, hshc⟩
   have hw := h.hiddenWf
   unfold HiddenWf at hw ⊢
