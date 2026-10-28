@@ -113,10 +113,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     exact .resBorrow hs ht ha hb hpre
       (hseq.mono_alpha (BC.LftSet.filterLe_mono hΑ)) hf hd
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hsub ih
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hsub _ih
       Α' hΑ
-    exact .cyclicResLoan hs ht hb hpre (hseq.mono_alpha hΑ) hd
-      (ih _ (BC.LftSet.filterLe_mono hΑ))
+    exact .cyclicResLoan hs ht hb hpre (hseq.mono_alpha hΑ) hd hsub
   case cyclicResBorrow =>
     intro Α Λ source target ℓ Α_c β₀ β β' f₀ f f' p ts ts' hs ht hb hpre hf hseq Α' hΑ
     exact .cyclicResBorrow hs ht hb hpre hf
@@ -269,9 +268,8 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     exact ⟨γ, hΑ hγ, hγle⟩
   case cyclicMutBorrow =>
     intro Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
-      hsource htarget hle hp hc hsub htype ih Α' hΑ
-    exact .cyclicMutBorrow hsource htarget hle hp hc
-      (ih _ (BC.LftSet.filterLe_mono hΑ)) htype
+      hsource htarget hle hp hc hsub htype _ih _Α' _hΑ
+    exact .cyclicMutBorrow hsource htarget hle hp hc hsub htype
   case cyclicMutLoan =>
     intro Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead Α' hΑ
@@ -857,9 +855,9 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     subst hΓx
     subst hs; subst ht
     have ihc : c.SharedBorrowOrigins D Δ Γ c' :=
-      ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
+      ih rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hwfS.2.2.2.1
     apply ihc.loanLeft rfl |>.loanRight
     · intros; simp
     · intro e d he
@@ -1495,9 +1493,9 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
        well-formedness index `Α_c` is enlarged to cover the step's index. -/
     have ih : Value.SharedBorrowOrigins D Δ Γ v_c v'_c :=
-      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
+      ihc rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hwfS.2.2.2.1
     constructor
     intro Q k γ₀ τ₀ δ τ hread
     cases Q with

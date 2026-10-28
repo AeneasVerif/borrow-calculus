@@ -5333,7 +5333,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-CyclicMutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$) quad #jxsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$)$, $#jsubv($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$) quad #jxsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#mregular$, $tau_(c)$, $tau'_(c)$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #phas_type($D$, $Delta$, $#lxctximplicit($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(c)$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $(#avcmb($ell$, $Α_(c)$, $beta^?$, $tau_(p,0)$, $tau'_(p)$, $tau_(c,0)$, $tau'_(c)$, $v'_(c)$))$)$,
     ) $)
   #v(1.4em)
@@ -5444,7 +5444,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-CyclicReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $beta$, $beta'$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$) quad not ("vis"') arrow.r.double #jlftdead($#lxctximplicit($Gamma$)$, $beta'$)$, $#jsubv($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $beta_(0)$, $Α$)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $beta$, $beta'$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$) quad not ("vis"') arrow.r.double #jlftdead($#lxctximplicit($Gamma$)$, $beta'$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $(#avcrl($"vis"'$, $ell$, $Α_(c)$, $beta_(0)$, $beta'$, $tau_(f)$, $tau s'$, $v'_(c)$))$)$,
     ) $)
   #v(1.4em)

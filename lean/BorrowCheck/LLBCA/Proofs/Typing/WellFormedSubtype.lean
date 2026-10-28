@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.LLBCA.Proofs.Typing.StrictIslands
 
 @[expose] public section
 
@@ -320,13 +321,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v
     subst v'
     obtain ⟨hpc, hdead, -, hwfInner, hwfP, hwfC, hsub, hshr, hwfC₀⟩ := hwf
-    have hwfInner' : v'_c.WellFormed D Δ Γ' Α_c true := by
-      /- TODO(exadt-w3): the content step of Subtype-CyclicMutableBorrow is at
-         `filter(Γ, α, Α)`, while the stored content is well formed at the cyclic set `Α_c`.
-         Obligation: `∀ β ∈ filter(Γ, α, Α), dead(Γ', β) ∨ β ∈ Α_c` (to apply `ih` at
-         `Α_c`), or a well-formedness transport along the content step at an unrelated
-         index. -/
-      sorry
+    have hwfInner' : v'_c.WellFormed D Δ Γ' Α_c true :=
+      ih rfl Α_c (fun _ hβ => Or.inr hβ) hwfInner
     have hwfP' := hpromise.wf_bwd hD hwfP
     have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
       hcurrent.wf_fwd hD hwfC
@@ -695,11 +691,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hret hwf
     clear hΓx
     subst v; subst v'
-    have hcwf : c'.WellFormed D Δ Γ' Α_c true := by
-      /- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content at
-         `filter(Γ, β₀, Α)`, while it is well formed at the cyclic set `Α_c`. Obligation:
-         `∀ β ∈ filter(Γ, β₀, Α), dead(Γ', β) ∨ β ∈ Α_c` (to apply `ih` at `Α_c`). -/
-      sorry
+    have hcwf : c'.WellFormed D Δ Γ' Α_c true :=
+      ih rfl Α_c (fun _ hβ => Or.inr hβ) hwf.2.2.2.1
     have hcf : Forgettable₀ D Δ (.ext Γ') ∅ true c' := by
       /- TODO(exadt-w3): the stored forgettability `Forgettable₀ (ext Γ') ∅ true c` of the
          retained content must be transported along the content step `c ≤ c'`
@@ -801,6 +794,82 @@ theorem Value.WellFormed.subtype {Δ : TyVarCtx} (hD : D.WellFormed)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v'.WellFormed D Δ Γ Α true :=
   Value.WellFormed.subtype_of_le hD (BC.Ctx.Le.refl _) hwf hsub
+
+/-- LLBCα subtyping preserves the recorded well-formedness of retained CRL contents: a
+    content step of Subtype-CyclicReservedLoan runs at the stored set `Α_c`. -/
+theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed)
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ (.ext Γ) Α Λ v v') :
+    v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
+  apply Subtype.rec (t := hs)
+    (motive := fun _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
+  case literalValue => intros; subst_vars; trivial
+  case symbolicElim => intros; subst_vars; trivial
+  case symbolicSubtype => intros; subst_vars; trivial
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hv ht ih h
+      subst he₀; subst he₁
+      exact ih h
+  case fnPtr => intros; subst_vars; assumption
+  case refl => intros; subst_vars; assumption
+  case transRule =>
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    exact ih₁ (ih₀ h)
+  case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow | ghost =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case cyclicMutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan
+  | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty =>
+    intros
+    subst_vars
+    trivial
+  case cyclicResLoan =>
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hseq hd hcontent _ih h
+    subst v; subst v'
+    exact h.subtype hD hcontent
+  case resLoan | virtualMutLoan | bot | botBotValue | virtualMutLoanRight =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case activatedResLoanLeft | activatedResBorrowLeft | fakeMutLoanDeadLeft
+  | shrLoanDeadLeft | fakeMutLoanRight =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact ih h
+  case activatedResLoanRight | activatedResBorrowRight =>
+    intros
+    subst_vars
+    assumption
+  case virtualMutLoanDeadLeft =>
+    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    subst source
+    have hchain : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ := by
+      intro i
+      induction i with
+      | zero => intro hi; rw [hfirst]; exact h
+      | succ i ihi => intro hi; exact ih i (by omega) (ihi (by omega))
+    have hh := hchain (f :: ts).length (by omega)
+    rwa [hlast] at hh
+  case tuple =>
+    intro Α Λ source target vs vs' hv hv' hlen hs ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case adt =>
+    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
+      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case shrLoanRight =>
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    subst v; subst v'
+    exact ih h
 
 end BorrowCheck.LLBCA
 
