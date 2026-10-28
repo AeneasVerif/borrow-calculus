@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ShcClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
@@ -1002,34 +1003,34 @@ theorem HiddenConstraintsValid.addSharedLoan {Γ Γ' : LftCtx} {Ω : Env} {π_l 
       fun P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb =>
         hle.lftLe (hP.2 P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb)⟩
 
-/-- `Γ' = shc_close(Γ, Ω, β, v)` for a value `v` read in an environment with `hidden_wf`
-    (`doc/Proofs/llbca.typ`, § Rvalues): the closure exists, keeps the live, frozen and hidden
-    lifetimes of `Γ` and its BC view, only adds hidden constraints `λ ≤ η` (`λ` not hidden), each
-    recorded by `shared_hidden_constraints` in some intermediate context below `Γ'`, and it is
-    closed: `shc_closed(Γ', Ω)`, and `Γ'` entails `shared_hidden_constraints(Γ', shared-exists(β), v)`. -/
-theorem LftCtx.exists_shcClose {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (β : Lifetime) (hβh : β ∉ Γ.hidden) (hhwf : HiddenWf D Γ Ω) (hread : EnvRead Ω π v) :
-    ∃ Γ' : LftCtx,
-      Γ'.IsShcClose Γ Ω β v ∧
-      BC.Ctx.Le Γ Γ' ∧ Γ'.toBC = Γ.toBC ∧ Γ.HiddenExt Γ' ∧
-      (∀ c ∈ Value.sharedHiddenConstraints Γ' (.sharedExists (some β)) v,
-        BC.LftLe Γ' (some c.shorter) (some c.longer)) ∧
-      ShcClosed Γ' Ω ∧
-      (∀ c ∈ Γ'.constraints, c ∉ Γ.constraints →
-        ∃ Γ₁ : LftCtx, BC.Ctx.Le Γ₁ Γ' ∧ Γ₁.hidden = Γ.hidden ∧
-          (c ∈ Value.sharedHiddenConstraints Γ₁ (.sharedExists (some β)) v ∨
-            ∃ (π_b : Path) (ℓ : LoanId) (α_k : Lifetime) (τ₀ : BC.Value)
-              (α : Option Lifetime) (τ : BC.Value) (π_l : Path) (vis : Bool)
-              (ρ : Option Lifetime) (v_k : Value),
-              EnvRead Ω π_b (.shrBorrow ℓ α_k τ₀ α τ) ∧ α_k ∉ Γ.hidden ∧
-              EnvRead Ω π_l (.shrLoan vis ℓ ρ v_k) ∧
-              c ∈ Value.sharedHiddenConstraints Γ₁ (.sharedExists (some α_k)) v_k)) := by
-  -- TODO(exadt-w3): existence of the closure `shc_close(Γ, Ω, β, v)`: iterate
-  -- `Γ_(i+1) = Γ_i ∪ C_i` (`LftCtx.exists_extendC_hidden`); every `C_i` is a set of
-  -- constraints `λ ≤ η` with `η ∈ hidden(Ω)` and `λ ∈ {β} ∪` the initial lifetimes of `Ω`, a
-  -- finite set, and each non-final step makes one more of them entailed, so the sequence
-  -- reaches a fixpoint; the fixpoint entails the recorded sets.
-  exact sorry
+/-- Pushing a new shared borrow of initial lifetime `β` keeps `shc_closed` when its loan is
+    unique in `Ω` and its content's recorded constraints are entailed. -/
+theorem ShcClosed.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env} {π_w : Path} {vis : Bool}
+    {ℓ : LoanId} {α : Option Lifetime} {β : Lifetime} {τ_c : BC.Value} {v_a : Value}
+    (h : ShcClosed Γ Ω) (hread : EnvRead Ω π_w (.shrLoan vis ℓ α v_a))
+    (huniq : ∀ {π π' : Path} {ℓ' : LoanId} {v v' : Value}, EnvRead Ω π v → EnvRead Ω π' v' →
+      v.loanId = some ℓ' → v'.loanId = some ℓ' → π' = π)
+    (hv : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a,
+      BC.LftLe Γ (some c.shorter) (some c.longer)) :
+    ShcClosed Γ (Env.consAnon (.shrBorrow ℓ β τ_c (some β) τ_c) Ω) := by
+  intro π_b ℓ' α₀ τ₀ α' τ π_l vis' ρ v_l hb hα hl c hc
+  obtain ⟨pos_l, P_l⟩ := π_l
+  cases pos_l with
+  | zero => cases Read.shrBorrow_inv (consAnon_envRead_zero.mp hl)
+  | succ j =>
+      have hl' := consAnon_envRead_succ.mp hl
+      obtain ⟨pos_b, P_b⟩ := π_b
+      cases pos_b with
+      | zero =>
+          cases Read.shrBorrow_inv (consAnon_envRead_zero.mp hb)
+          have hπ := huniq hread hl' rfl rfl
+          obtain ⟨pos_w, P_w⟩ := π_w
+          cases hπ
+          cases EnvRead.det hread hl'
+          exact hv c hc
+      | succ k =>
+          exact h ⟨k, P_b⟩ ℓ' α₀ τ₀ α' τ ⟨j, P_l⟩ vis' ρ v_l
+            (consAnon_envRead_succ.mp hb) hα hl' c hc
 
 theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
@@ -1154,12 +1155,21 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
       hwrite.read_written, hle.lftLe hαβ, hrel_a⟩
   have hhcv' : HiddenConstraintsValid Γ' Ω' := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω')` for the closure: every new
-    -- constraint is recorded by `shared_hidden_constraints(Γ₁, shared-exists(x), w)` below
-    -- `Γ'` (`hprov`), for the new loan (`x = β`, `w = v_a`, `Γ' ⊢ β ≤ α`) or a shared borrow
-    -- of `Ω'` (`x = α_k`, needs `Γ ⊢ α_k ≤ ρ_k`, the lifetime of its loan); the witness
-    -- (`Value.sharedHiddenConstraints_witness`) gives the path conditions.
-    exact sorry
+    have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
+    have hhcvΩ' : HiddenConstraintsValid Γ Ω' := by
+      obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
+        cases place_noShrDeref_envRead hclosed hpl with
+        | base hl hr => exact ⟨_, hl, hr⟩
+      cases hwrite with
+      | base hlk' hW hΩeq =>
+          obtain rfl := Option.some.inj (hlk.symm.trans hlk')
+          subst hΩeq
+          exact HiddenConstraintsValid.hwrap hlk hcur hW hhcv₀
+    exact HiddenConstraintsValid.shcClose hhcvΩ' hle hhid' hrw (hle.lftLe hαβ)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow p) target Γ' Ω' :=
     .shrBorrowFresh rfl hpl hβ hαβ hΓ'close hhcv' hrel_a hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', Ω', target, heval, htoBC,
@@ -1213,49 +1223,9 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
             (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
             (CyclicSetsCovered.hwrap hlk hcur hW hcsc₀)).mono hle hhid' hDeadBack hliveF
 
-  · -- TODO(exadt-w3): `shc_closed(Γ', (_ ↦ SB(ℓ, β, τ_c, β, τ_c), Ω'))`: the pairs of `Ω'` are
-    -- closed (`hshcΩ'`); the new borrow's loan is the fresh `ℓ` written at `⟨i_l, Pi_l⟩`, the
-    -- only shared loan `ℓ` of `Ω'` (loan uniqueness), whose content `v_a` is closed (`hshc`).
-    exact sorry
-
-/-- `Γ' = Γ ∪ shared_hidden_constraints(Γ, shared-exists(β), v)` for a value `v` read in an
-    environment with `hidden_wf`: the recorded longer lifetimes are hidden, so `Γ'` keeps the
-    live, frozen and hidden lifetimes of `Γ`, weakens `Γ`, has the same BC view, and satisfies
-    the recorded constraints. -/
-theorem LftCtx.exists_sharedHiddenExt {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (β : Lifetime) (hβh : β ∉ Γ.hidden) (hhwf : HiddenWf D Γ Ω) (hread : EnvRead Ω π v) :
-    ∃ Γ' : LftCtx,
-      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v) ∧
-      Γ'.hidden = Γ.hidden ∧ Γ'.live = Γ.live ∧ Γ'.frozen = Γ.frozen ∧
-      (∀ c, c ∈ Γ'.constraints ↔ c ∈ Γ.constraints ∨
-        (c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v ∧
-          c.shorter ∈ Γ.live)) ∧
-      BC.Ctx.Le Γ Γ' ∧ Γ'.toBC = Γ.toBC ∧
-      (∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v,
-        BC.LftLe Γ' (some c.shorter) (some c.longer)) ∧ Γ.HiddenExt Γ' := by
-  have hC : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v,
-      c.longer ∈ Γ.hidden := by
-    intro c hc
-    obtain ⟨P, T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := Value.sharedHiddenConstraints_longer hc
-    have h1 := Value.mem_hiddenAdt_of_read_adt hr hη
-    have h2 : c.longer ∈ Ω.hiddenAdt :=
-      Env.mem_hiddenAdtM.mp
-        (Multiset.mem_of_le hread.hiddenAdtM_le ((Value.mem_hiddenAdtM _).mpr h1))
-    exact hhwf.2.1.2.2 (Env.hiddenAdt_subset_hiddenOf Ω h2)
-  obtain ⟨Γ', hΓ'ext, hhid', hlive', hfrozen', hcons'⟩ := LftCtx.exists_extendC_hidden hC
-  refine ⟨Γ', hΓ'ext, hhid', hlive', hfrozen', hcons',
-    LftCtx.ctxLe_of_constraints_subset hlive' (fun c hc => (hcons' c).mpr (Or.inl hc)),
-    LftCtx.toBC_eq_of_hiddenConstraints hhid' hlive' hfrozen' (fun c =>
-      ⟨fun hc => ((hcons' c).mp hc).imp id (fun h => ⟨hC c h.1, hc⟩),
-        fun h => h.elim (fun hc => (hcons' c).mpr (Or.inl hc)) (fun h => h.2)⟩), ?_, ?_⟩
-  · intro c hc
-    by_cases hs : c.shorter ∈ Γ.live
-    · exact BC.LftLe.assum ((hcons' c).mpr (Or.inr ⟨hc, hs⟩))
-    · exact BC.LftLe.deadLe (BC.LftDead.mem (fun h => hs (by rw [← hlive']; exact h)))
-  · refine ⟨hlive', hfrozen', hhid', fun c hc => (hcons' c).mpr (Or.inl hc), fun c hc hnot => ?_⟩
-    rcases (hcons' c).mp hc with h | ⟨hc', -⟩
-    · exact absurd h hnot
-    · exact ⟨Value.sharedHiddenConstraints_shorter_not_hidden hβh hc', hC c hc'⟩
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hrw
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -1393,12 +1363,13 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
       ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω')` for the closure: every new
-    -- constraint is recorded by `shared_hidden_constraints(Γ₁, shared-exists(x), w)` below
-    -- `Γ'` (`hprov`), for the new hidden loan (`x = β`, `w = v_a`) or a shared borrow of `Ω'`
-    -- (`x = α_k`, needs `Γ ⊢ α_k ≤ ρ_k`, the lifetime of its loan); the witness
-    -- (`Value.sharedHiddenConstraints_witness`) gives the path conditions.
-    exact sorry
+    have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+      hle hhid' hwrite.read_written (BC.LftLe.refl rfl)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target Γ' (Ω₁.update π'.pos out) :=
     .shrBorrowBorrow rfl henl hpl₁ hx hβ hα₀β hpe₁ hΓ'close hhcv' hrel_c₁ hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', _, target, heval, htoBC, ?_, hto.trans hΩ₁.toBC.symm,
@@ -1421,11 +1392,9 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       (CyclicSetsCovered.consAnon (v := target)
         (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
         (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')).mono hle hhid' hDeadBack hliveF
-  · -- TODO(exadt-w3): `shc_closed(Γ', (_ ↦ SB(ℓ', β, τ_c, β, τ_c), Ω'))`: the pairs of `Ω'`
-    -- are closed (`hshcΩ'`); the new borrow's loan is the fresh hidden `ℓ'` written at `π'`,
-    -- the only shared loan `ℓ'` of `Ω'` (loan uniqueness), whose content `v_a` is closed
-    -- (`hshc`).
-    exact sorry
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hwrite.read_written
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -1574,12 +1543,13 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
       ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
-    -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω')` for the closure: every new
-    -- constraint is recorded by `shared_hidden_constraints(Γ₁, shared-exists(x), w)` below
-    -- `Γ'` (`hprov`), for the new hidden loan (`x = β`, `w = v_a`) or a shared borrow of `Ω'`
-    -- (`x = α_k`, needs `Γ ⊢ α_k ≤ ρ_k`, the lifetime of its loan); the witness
-    -- (`Value.sharedHiddenConstraints_witness`) gives the path conditions.
-    exact sorry
+    have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+      hle hhid' hwrite.read_written (BC.LftLe.refl rfl)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target Γ' (Ω₁.update π'.pos out) :=
     .shrBorrowLoan rfl henl hpl₁ hβ hαβ hpe₁ hΓ'close hhcv' hrel_c₁ hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', _, target, heval, htoBC, ?_, hto'.trans hΩ₁.toBC.symm,
@@ -1602,11 +1572,9 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (CyclicSetsCovered.consAnon (v := target)
         (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
         (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')).mono hle hhid' hDeadBack hliveF
-  · -- TODO(exadt-w3): `shc_closed(Γ', (_ ↦ SB(ℓ', β, τ_c, β, τ_c), Ω'))`: the pairs of `Ω'`
-    -- are closed (`hshcΩ'`); the new borrow's loan is the fresh hidden `ℓ'` written at `π'`,
-    -- the only shared loan `ℓ'` of `Ω'` (loan uniqueness), whose content `v_a` is closed
-    -- (`hshc`).
-    exact sorry
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hwrite.read_written
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {τ_p τ_c : BC.Value} {π : BC.Path}
