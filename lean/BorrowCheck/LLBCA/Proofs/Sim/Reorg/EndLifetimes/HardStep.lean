@@ -432,6 +432,43 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
   have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
     rw [hretEq_r]
     exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
+  have hrestoredBack : Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
+      (Ω.alphaAt (Γ.killSet Alpha) π) v_r (Ω.alphaAt (Γ.killSet Alpha) π) v := by
+    -- TODO(exadt-w3): the BC side of the restoration, in `toBC(Γ)`: the restored value `v_r`
+    -- (the backward transport of the BC sequence `toBC(v) ≤ τ_f ≤ τ⃗`) reads back to `v` with
+    -- the stored views of its pairs extended only by views free of `Γ.hidden`, the images of
+    -- their contents gaining only non-hidden lifetimes, and covered anchor indices
+    -- (`Value.HeadReadsBackFree`). Needs (1) `transportSubtypeBackwardCoreH` (through
+    -- `RestoredSequenceAt`) to conclude it when its target types are valid in `toBC(Γ)` (the
+    -- views it appends and the lifetimes it shortens to come from the targets); (2) the
+    -- stored views `τ_f :: τ⃗` valid in `toBC(Γ)` (BC types, but no invariant records it:
+    -- clause 2 of `Env.TransportHiddenFree` only makes them disjoint from `hidden(v)`);
+    -- (3) at a Subtype-SharedLoan visible → hidden flip (the anchor loses `α`), a cover of `α`
+    -- live in `toBC(Γ)`: the result's WF (hidden shared-loan clause) gives `γ ∈ Α` with
+    -- `β ≤ γ` and `γ` live, but not `γ ∉ Γ.hidden` (anchor members are lifetimes of enclosing
+    -- visible shared loans; only `hidden_wf`'s named-binding clause, not in
+    -- `Env.ReorgHiddenInv`, keeps them visible).
+    exact sorry
+  have hwrapBack : ∀ α' : Option Lifetime, Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
+      (Ω.alphaAt (Γ.killSet Alpha) π) (.fakeMutLoan α' v_r) (Ω.alphaAt (Γ.killSet Alpha) π)
+      (.virtualMutLoan α₀ α v τ_f τs) := by
+    intro α'
+    refine Value.HeadReadsBackFree.wrapNew (e := .loan) rfl rfl ?_
+      (Value.HeadReadsBackFree.wrapOld (e := .loan) rfl hrestoredBack)
+    intro e₁ c₁ h
+    cases e₁ with
+    | loan => rfl
+    | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at h
+  have hwrapBC : ∀ α' : Option Lifetime, (α' = none ∨ α' = some α) →
+      ∀ x ∈ (Value.fakeMutLoan α' v_r).toBC.lifetimes,
+        x ∈ (Value.virtualMutLoan α₀ α v τ_f τs).toBC.lifetimes ∨ x ∉ Γ.hidden := by
+    intro α' hα' x hx
+    left
+    rcases hα' with rfl | rfl
+    case inl =>
+      simp only [Value.toBC, hto_r, BC.Value.lifetimes] at hx ⊢
+      simp_all
+    case inr => simpa [Value.toBC, hto_r, BC.Value.lifetimes] using hx
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
      is too. -/
@@ -576,6 +613,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
+        (hwrapBack α') (hwrapBC α' (Or.inl rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -698,6 +736,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
             hfresh_r x (by simpa only [Value.hiddenAdt] using hx) hΩ)
         (by simpa only [Value.hiddenAdtM] using hsequence.hiddenAdtM_eq.le)
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
+        (hwrapBack α') (hwrapBC α' (Or.inr rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',

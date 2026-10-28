@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveSimple
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvSubtype
 
 @[expose] public section
 
@@ -54,7 +55,12 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnewHidden : Value.HiddenGrows old new)
     (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
     (hnewM : new.hiddenAdtM ≤ old.hiddenAdtM)
-    (hnewRet : new.retained.toFinset ⊆ old.hiddenOf.toFinset) :
+    (hnewRet : new.retained.toFinset ⊆ old.hiddenOf.toFinset)
+    /- The BC side of the replacement in `toBC(Γ)`: the subtyping that produced it comes from
+       BC, so the views and image lifetimes it introduces are not hidden. -/
+    (hnewBack : Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
+      (Ω.alphaAt (Γ.killSet Alpha) π) new (Ω.alphaAt (Γ.killSet Alpha) π) old)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -120,14 +126,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
         hwrite.hiddenOf_toFinset_subset hread hinv.hiddenInv.hiddenSub
           ((Value.hiddenOf_toFinset_subset_of hnewM hnewRet).trans
             (hread.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub))
-      have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧ Ω'.TransportHiddenFree := by
-        -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness of the
-        -- target environment after a hard single-write ending step (the only caller replaces a
-        -- virtual mutable loan by a fake one around the restored, subtyped value): the pairs read
-        -- inside the replacement have subtyped heads (their stored views and contents differ from
-        -- those of the replaced value), so `Env.HeadReadsBack` does not apply; needs that LLBCα
-        -- subtyping keeps both properties of the pairs it rewrites.
-        exact sorry
+      have hreadsBack : Env.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden Ω' Ω :=
+        hwrite.headReadsBackFree hread hnewBack
+          (fun x hx => by
+            rw [← Value.mem_hiddenAdtM] at hx ⊢
+            exact Multiset.subset_of_le hnewM hx)
+          hnewBC
+      have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧ Ω'.TransportHiddenFree :=
+        ⟨hinv.hiddenInv.cyclicCover.of_headReadsBackFree hreadsBack,
+          hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
+            ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩
       exact ⟨hsub, hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM,
         hrest.1, hrest.2⟩)⟩,
     hnosb'⟩

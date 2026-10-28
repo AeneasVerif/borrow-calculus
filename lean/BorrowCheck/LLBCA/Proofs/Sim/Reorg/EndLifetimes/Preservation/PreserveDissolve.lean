@@ -650,10 +650,12 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
         -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
         -- ReorgEnd-CyclicMutableBorrow (dissolving a cyclic pair): the retained value moves from
-        -- `π_b ++ [cycle]` to the loan's position `π_l`, subtyped to the loan's future views, so
-        -- the pairs read inside it have new paths (anchor indices: the loan's instead of the
-        -- stored `Α_c`) and subtyped heads (stored views and contents); needs a read-back along
-        -- the move and that LLBCα subtyping keeps both properties of the pairs it rewrites.
+        -- `π_b ++ [cycle]` to the loan's position `π_l`, subtyped to the loan's future views. The
+        -- subtyped interior is handled by `Env.HeadReadsBackFree` (HiddenInvSubtype) given the BC
+        -- side of the restoration; not handled: the pairs whose content encloses `π_l` gain
+        -- `hidden_adt(v_c)` in their content, which their views / content image must avoid (no
+        -- invariant gives it), and the moved anchors (`Α_c` ↦ the loan's index) need covers live
+        -- in `toBC(Γ)` (WF gives liveness only).
         exact sorry
       exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩

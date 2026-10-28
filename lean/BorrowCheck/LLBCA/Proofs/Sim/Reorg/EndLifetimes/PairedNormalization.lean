@@ -237,10 +237,12 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
               Ω₂.TransportHiddenFree := by
             -- TODO(exadt-w3): after activating a reserved pair (two writes): (1) the cyclic-set
             -- coverage and (2) the transport hidden-freeness: the current value moves from
-            -- `π_l ++ [loan]` to `π_b ++ [deref]`, subtyped to the promised views, so the pairs
-            -- read inside it have new paths and subtyped heads; the new mutable pair's transport
-            -- clause needs the loan's future views `f_l :: ts_l` free of `hidden_adt(current)`,
-            -- which clauses 4 and 7 of `Env.TransportHiddenFree` now provide.
+            -- `π_l ++ [loan]` to `π_b ++ [deref]`, subtyped to the promised views (interior:
+            -- `Env.HeadReadsBackFree`, HiddenInvSubtype, given the BC side
+            -- `Value.HeadReadsBackFree … returned … current`); the new mutable pair's transport
+            -- clause follows from clauses 4 and 7 of `Env.TransportHiddenFree`. Not handled by any
+            -- invariant: the pairs whose content encloses `π_b ++ [deref]` gain
+            -- `hidden_adt(current)`, which their views / content image must avoid.
             exact sorry
           have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
               Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by

@@ -253,9 +253,12 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
             -- TODO(exadt-w3): after resolving a cyclic reservation
             -- (ReorgEnd-CyclicReservedBorrow): (1) the cyclic-set coverage and (2) the transport
             -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
-            -- subtyped to the promised views, so the pairs read inside it have new paths and
-            -- subtyped heads; the new mutable pair's transport clause needs the loan's future views
-            -- `f_l :: ts_l` free of `hidden_adt(current)` (clause 6 of the cyclic reserved loan).
+            -- subtyped to the promised views (interior: `Env.HeadReadsBackFree` given the BC side,
+            -- `Value.HeadReadsBackFree … out … current`); the new mutable pair's transport clause
+            -- needs the loan's future views `f_l :: ts_l` free of `hidden_adt(current)` (clause 6
+            -- of the cyclic reserved loan); not handled by any invariant: the pairs whose content
+            -- encloses `π_b ++ [deref]` gain `hidden_adt(current)`, which their views / content
+            -- image must avoid.
             exact sorry
           have hrest : out.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
               Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by

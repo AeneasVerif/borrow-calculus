@@ -703,10 +703,15 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
         -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after a
         -- give-back (ReorgEnd-MutableBorrow-Kill): the borrowed value moves from `π_b ++ [deref]`
-        -- to the loan's position `π_l`, subtyped to the loan's future views, so the pairs read
-        -- inside it have new paths (anchor indices: the loan's instead of the borrow's) and
-        -- subtyped heads (stored views and contents); needs a read-back along the move and that
-        -- LLBCα subtyping keeps both properties of the pairs it rewrites.
+        -- to the loan's position `π_l`, subtyped to the loan's future views. The subtyped
+        -- interior is handled by `Env.HeadReadsBackFree` (HiddenInvSubtype) once the BC side of
+        -- the restoration is given (`Value.HeadReadsBackFree … restored … current`, as at
+        -- `end_virtualMutLoan_dead_checked`); what that does not give is the pairs whose content
+        -- *encloses* `π_l` (e.g. a reborrow `B` of the loan's place): their content gains
+        -- `hidden_adt(current)`, and the clause needs `B`'s loan views and the rest of `B`'s
+        -- content image to avoid it — not implied by `Env.TransportHiddenFree` (no invariant
+        -- scopes hidden lifetimes to their value); the moved anchors also need the restored
+        -- value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
         exact sorry
       exact ⟨hsub, hdistinct, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
