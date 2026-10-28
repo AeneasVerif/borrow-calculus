@@ -442,7 +442,8 @@ theorem HiddenConstraintsValid.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     exact ⟨π, vis, Α, β, τ_f, τs, d, hw, hd⟩
   obtain ⟨w, hw, hrel⟩ := henv.read hr
   obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨x, hx, hRx⟩ := hlog.transport id (InitialViews D Δ Γv) (fun _ h => h) hseg hcml hcmb
+  obtain ⟨x, hx, hRx⟩ := hlog.transport id (InitialViews D Δ Γv) (InitialViews D Δ Γv)
+    (fun _ h => h) hseg hcml hcmb
     hcrb hcrl hrel_l
   obtain ⟨ws, rfl, -⟩ := hRx.invert
   exact ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hx⟩

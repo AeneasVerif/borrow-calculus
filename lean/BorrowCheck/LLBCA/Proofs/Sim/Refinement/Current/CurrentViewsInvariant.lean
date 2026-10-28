@@ -384,7 +384,8 @@ theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} 
     exact ⟨π, vis, Α, β, τ_f, τs, v_c, hw, CurrentViews.refl v_c⟩
   obtain ⟨w, hw, hrel⟩ := henv.read hr
   obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨x, hx, hRx⟩ := hlog.transport id (CurrentViews D Γ_s) (fun _ h => h) hseg hcml hcmb
+  obtain ⟨x, hx, hRx⟩ := hlog.transport id (CurrentViews D Γ_s) (CurrentViews D Γ_s)
+    (fun _ h => h) hseg hcml hcmb
     hcrb hcrl hrel_l
   obtain ⟨ws, rfl, -⟩ := hRx.adt
   exact ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hx⟩

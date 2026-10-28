@@ -680,17 +680,19 @@ theorem HiddenLogicalRead.step {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {
       exact .crb (Read.cons_iff.mpr ⟨w, hc, hr⟩) (ShcPath.step hc hmb hrl hP) hl hβ hrest
 
 /-- **Transporting a logical read** along a relation `R` between the values of `Ω` and of `Ω'`
-    and a renaming `f` of lifetimes: every segment transports (`hseg`), a cyclic mutable loan or
-    a cyclic reserved borrow keeps its loan identifier (and the renamed initial lifetime), and
-    every jump target of `Ω` has a partner in `Ω'` with a related content. -/
-theorem HiddenLogicalRead.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» μ : Lifetime}
-    (f : Lifetime → Lifetime) (R : Value → Value → Prop)
+    at the start of the segments, `R'` at their ends, and a renaming `f` of lifetimes: every
+    segment transports (`hseg`), a cyclic mutable loan or a cyclic reserved borrow keeps its
+    loan identifier (and the renamed initial lifetime), and every jump target of `Ω` has a
+    partner in `Ω'` with a related content. The segments need only transport when they end at a
+    value satisfying `E` (cyclic mutable loans, cyclic reserved borrows and the final value). -/
+theorem HiddenLogicalRead.transportE {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» μ : Lifetime}
+    (f : Lifetime → Lifetime) (R R' : Value → Value → Prop) (E : Value → Prop)
     (hβ : ∀ x, BC.LftLe Γ (some «λ») (some x) → BC.LftLe Γ' (some μ) (some (f x)))
     (hseg : ∀ {v v' w : Value} {P : PathElems}, R v v' → Read v P w →
-      HiddenPathConds Γ «λ» v P →
-      ∃ P' w', Read v' P' w' ∧ HiddenPathConds Γ' μ v' P' ∧ R w w')
+      HiddenPathConds Γ «λ» v P → E w →
+      ∃ P' w', Read v' P' w' ∧ HiddenPathConds Γ' μ v' P' ∧ R' w w')
     (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-      {τs : List BC.Value} {w' : Value}, R (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      {τs : List BC.Value} {w' : Value}, R' (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
       ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs')
     (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
@@ -699,7 +701,55 @@ theorem HiddenLogicalRead.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» 
         EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧ R v_c v_c')
     (hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
-      R (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      R' (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (f β₀) β' τ_f_0' τ_f' τ_p' τs')
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (f β₀) β' τ_f' τs' v_c') ∧ R v_c v_c')
+    (hEcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value}, E (.cyclicMutLoan vis ℓ Α α τ_f τs))
+    (hEcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      E (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs))
+    {v v' w : Value} (h : HiddenLogicalRead Γ Ω «λ» v w) (hE : E w) (hR : R v v') :
+    ∃ w', HiddenLogicalRead Γ' Ω' μ v' w' ∧ R' w w' := by
+  induction h generalizing v' with
+  | read hr hP =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hE
+      exact ⟨w', .read hr' hP', hRw⟩
+  | cml hr hP hb _ ih =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hEcml
+      obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hcml hRw
+      obtain ⟨π', Α'', β', τ_p_0', τ_p', τ_c_0', τ_c', v_c', hb', hRc⟩ := hcmb hb
+      obtain ⟨x, hx, hRx⟩ := ih hE hRc
+      exact ⟨x, .cml hr' hP' hb' hx, hRx⟩
+  | crb hr hP hl hβi _ ih =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hEcrb
+      obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hcrb hRw
+      obtain ⟨π', vis', Α'', β'', τ_f'', τs'', v_c', hl', hRc⟩ := hcrl hl
+      obtain ⟨x, hx, hRx⟩ := ih hE hRc
+      exact ⟨x, .crb hr' hP' hl' (hβ _ hβi) hx, hRx⟩
+
+/-- `HiddenLogicalRead.transportE` without condition on the ends of the segments. -/
+theorem HiddenLogicalRead.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» μ : Lifetime}
+    (f : Lifetime → Lifetime) (R R' : Value → Value → Prop)
+    (hβ : ∀ x, BC.LftLe Γ (some «λ») (some x) → BC.LftLe Γ' (some μ) (some (f x)))
+    (hseg : ∀ {v v' w : Value} {P : PathElems}, R v v' → Read v P w →
+      HiddenPathConds Γ «λ» v P →
+      ∃ P' w', Read v' P' w' ∧ HiddenPathConds Γ' μ v' P' ∧ R' w w')
+    (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value} {w' : Value}, R' (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs')
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧ R v_c v_c')
+    (hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      R' (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
       ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (f β₀) β' τ_f_0' τ_f' τ_p' τs')
     (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
@@ -707,23 +757,9 @@ theorem HiddenLogicalRead.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» 
       ∃ π' vis' Α' β' τ_f' τs' v_c',
         EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (f β₀) β' τ_f' τs' v_c') ∧ R v_c v_c')
     {v v' w : Value} (h : HiddenLogicalRead Γ Ω «λ» v w) (hR : R v v') :
-    ∃ w', HiddenLogicalRead Γ' Ω' μ v' w' ∧ R w w' := by
-  induction h generalizing v' with
-  | read hr hP =>
-      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP
-      exact ⟨w', .read hr' hP', hRw⟩
-  | cml hr hP hb _ ih =>
-      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP
-      obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hcml hRw
-      obtain ⟨π', Α'', β', τ_p_0', τ_p', τ_c_0', τ_c', v_c', hb', hRc⟩ := hcmb hb
-      obtain ⟨x, hx, hRx⟩ := ih hRc
-      exact ⟨x, .cml hr' hP' hb' hx, hRx⟩
-  | crb hr hP hl hβi _ ih =>
-      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP
-      obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hcrb hRw
-      obtain ⟨π', vis', Α'', β'', τ_f'', τs'', v_c', hl', hRc⟩ := hcrl hl
-      obtain ⟨x, hx, hRx⟩ := ih hRc
-      exact ⟨x, .crb hr' hP' hl' (hβ _ hβi) hx, hRx⟩
+    ∃ w', HiddenLogicalRead Γ' Ω' μ v' w' ∧ R' w w' :=
+  h.transportE f R R' (fun _ => True) hβ (fun hR hr hP _ => hseg hR hr hP) hcml hcmb hcrb
+    hcrl trivial trivial trivial hR
 
 /-- Lean-only: every hidden constraint `λ ≤ η` justified *logically* below `v` for a lifetime
     `λ` below `ρ` (as in `hidden_constraints_valid`: an ADT value whose hidden list contains `η`

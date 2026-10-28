@@ -581,64 +581,113 @@ theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid �
     HiddenConstraintsValid Γ (Ω.update i out) := by
   intro c hc
   obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
-  cases hlog with
-  | cml _ _ _ _ =>
-      -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
-      -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through the hidden wrap, as the physical segment.
-      sorry
-  | crb _ _ _ _ _ =>
-      -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
-      -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through the hidden wrap, as the physical segment.
-      sorry
-  | @read _ _ Pc hread hP =>
-      obtain ⟨hmb, hrl⟩ := hP
-      obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
-      rcases hc' with rfl | ⟨S, hS, hW⟩
-      case inl =>
-        exact ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read (hread) ⟨hmb, hrl⟩⟩
-      case inr =>
-        obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hS hW hread
-        have hadt : ∃ vs', w' = .adt T n cons αs? τs vs' ηs := by
-          rcases hw' with rfl | ⟨S', hS', -, hW'⟩
-          case inl => exact ⟨vs, rfl⟩
-          case inr =>
-            cases hW' with
-            | fieldAdt h1 _ _ h4 _ =>
-                cases h1
-                subst h4
-                exact ⟨_, rfl⟩
-            | base h1 _ => exact (hS' h1).elim
-            | _ => simp only [reduceCtorEq] at *
-        obtain ⟨vs', rfl⟩ := hadt
-        refine ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, .read (hreadR) ⟨?_, ?_⟩⟩
-        case refine_1 =>
-          intro P₁ P₂ ℓ'' α₀ α τ_p_0 τ_p v_c hP hb
-          rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
-          case inl => cases hx
-          case inr =>
-            have hb₀' : ∃ v_c₀, Read v_l Q₁ (.mutBorrow ℓ'' α₀ α τ_p_0 τ_p v_c₀) := by
-              rcases hrel with rfl | ⟨S', hS', -, hW'⟩
-              case inl => exact ⟨v_c, hb₀⟩
-              case inr =>
-                obtain ⟨c₀, rfl⟩ := hW'.hwrap_mutBorrow_target hS'
-                exact ⟨c₀, hb₀⟩
-            obtain ⟨v_c₀, hb₀⟩ := hb₀'
-            obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
-            exact hmb Q₁ P₂' ℓ'' α₀ α τ_p_0 τ_p v_c₀ hP' hb₀
-        case refine_2 =>
-          intro P₁ P₂ res ℓ'' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-          rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
-          case inl => cases hx
-          case inr =>
-            have hb₀' : ∃ v_c₀, Read v_l Q₁ (.resLoan res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs') := by
-              rcases hrel with rfl | ⟨S', hS', -, hW'⟩
-              case inl => exact ⟨v_c, hb₀⟩
-              case inr =>
-                obtain ⟨c₀, rfl⟩ := hW'.hwrap_resLoan_target hS'
-                exact ⟨c₀, hb₀⟩
-            obtain ⟨v_c₀, hb₀⟩ := hb₀'
-            obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
-            exact hrl Q₁ P₂' res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs' hP' hb₀
+  -- At the start of a segment, the value of the result is the source value, or the source value
+  -- wrapped below `S` (possibly at its root); at the end of a segment, strictly below the root.
+  let Rs : Value → Value → Prop := fun a a' =>
+    a' = a ∨ ∃ S, Read a S cur ∧ Write a S (.shrLoan vw ℓ' βw cur) a'
+  let Re : Value → Value → Prop := fun a a' =>
+    a' = a ∨ ∃ S, S ≠ [] ∧ Read a S cur ∧ Write a S (.shrLoan vw ℓ' βw cur) a'
+  have hseg : ∀ {a a' r : Value} {Pc : PathElems}, Rs a a' → Read a Pc r →
+      HiddenPathConds Γ c.shorter a Pc →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧ Re r r' := by
+    intro a a' r Pc hR hread hP
+    obtain ⟨hmb, hrl⟩ := hP
+    rcases hR with rfl | ⟨S, hS, hW⟩
+    case inl => exact ⟨Pc, r, hread, ⟨hmb, hrl⟩, .inl rfl⟩
+    case inr =>
+      obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hS hW hread
+      refine ⟨R, w', hreadR, ⟨?_, ?_⟩, hw'⟩
+      case refine_1 =>
+        intro P₁ P₂ ℓ'' α₀ α τ_p_0 τ_p v_c hP hb
+        rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+        case inl => cases hx
+        case inr =>
+          have hb₀' : ∃ v_c₀, Read a Q₁ (.mutBorrow ℓ'' α₀ α τ_p_0 τ_p v_c₀) := by
+            rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+            case inl => exact ⟨v_c, hb₀⟩
+            case inr =>
+              obtain ⟨c₀, rfl⟩ := hW'.hwrap_mutBorrow_target hS'
+              exact ⟨c₀, hb₀⟩
+          obtain ⟨v_c₀, hb₀⟩ := hb₀'
+          obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+          exact hmb Q₁ P₂' ℓ'' α₀ α τ_p_0 τ_p v_c₀ hP' hb₀
+      case refine_2 =>
+        intro P₁ P₂ res ℓ'' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+        rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+        case inl => cases hx
+        case inr =>
+          have hb₀' : ∃ v_c₀, Read a Q₁ (.resLoan res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs') := by
+            rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+            case inl => exact ⟨v_c, hb₀⟩
+            case inr =>
+              obtain ⟨c₀, rfl⟩ := hW'.hwrap_resLoan_target hS'
+              exact ⟨c₀, hb₀⟩
+          obtain ⟨v_c₀, hb₀⟩ := hb₀'
+          obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+          exact hrl Q₁ P₂' res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs' hP' hb₀
+  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+      Re (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
+    intro vis ℓ Α α τ_f τs w' hR
+    rcases hR with rfl | ⟨S, hS, hrS, -⟩
+    case inl => exact ⟨vis, Α, α, τ_f, τs, rfl⟩
+    case inr =>
+      obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hS
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hrS
+      simp [Value.childAt] at hd
+  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead (Ω.update i out) π'
+          (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧ Rs v_c v_c' := by
+    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    obtain ⟨ρ', w', -, hr', hw'⟩ := Env.hwrap_forward hl hcur hwrite hb
+    rcases hw' with rfl | ⟨S, hS, hrS, hw⟩
+    case inl => exact ⟨ρ', Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hr', .inl rfl⟩
+    case inr =>
+      obtain ⟨c', rfl, hrel⟩ := hw.hwrap_cyclicMutBorrow_source hrS hS
+      exact ⟨ρ', Α, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hr', .inr hrel⟩
+  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      Re (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' := by
+    intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
+    rcases hR with rfl | ⟨S, hS, hrS, -⟩
+    case inl => exact ⟨Α, β, τ_f_0, τ_f, τ_p, τs, rfl⟩
+    case inr =>
+      obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hS
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hrS
+      simp [Value.childAt] at hd
+  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead (Ω.update i out) π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
+        Rs v_c v_c' := by
+    intro π vis ℓ Α β₀ β τ_f τs v_c hl'
+    obtain ⟨ρ', w', -, hr', hw'⟩ := Env.hwrap_forward hl hcur hwrite hl'
+    rcases hw' with rfl | ⟨S, hS, hrS, hw⟩
+    case inl => exact ⟨ρ', vis, Α, β, τ_f, τs, v_c, hr', .inl rfl⟩
+    case inr =>
+      obtain ⟨c', rfl, hrel⟩ := hw.hwrap_cyclicResLoan_source hrS hS
+      exact ⟨ρ', vis, Α, β, τ_f, τs, c', hr', .inr hrel⟩
+  obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
+  obtain ⟨x, hx, hRx⟩ := hlog.transport id Rs Re (fun _ h => h) hseg hcml hcmb hcrb hcrl hc'
+  have hadt : ∃ vs', x = .adt T n cons αs? τs vs' ηs := by
+    rcases hRx with rfl | ⟨S', hS', -, hW'⟩
+    case inl => exact ⟨vs, rfl⟩
+    case inr =>
+      cases hW' with
+      | fieldAdt h1 _ _ h4 _ =>
+          cases h1
+          subst h4
+          exact ⟨_, rfl⟩
+      | base h1 _ => exact (hS' h1).elim
+      | _ => simp only [reduceCtorEq] at *
+  obtain ⟨vs', rfl⟩ := hadt
+  exact ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, hx⟩
 
 end HwOuterWalk
 

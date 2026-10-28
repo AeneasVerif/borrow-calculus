@@ -1981,6 +1981,7 @@ theorem HiddenConstraintsValid.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨Α', u', rfl, hu'⟩ := Value.eq_cyclicResLoan_content_of_eraseCyclicSets hle'.symm
     exact ⟨π, vis, Α', β, τ_f, τs, u', hl', hu'.symm⟩
   obtain ⟨x, hx, hRx⟩ := hlog.transport id (fun a a' => a.eraseCyclicSets = a'.eraseCyclicSets)
+    (fun a a' => a.eraseCyclicSets = a'.eraseCyclicSets)
     (fun _ h => h) hseg hcml hcmb hcrb hcrl hu.symm
   simp only [Value.eraseCyclicSets] at hRx
   obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hRx.symm

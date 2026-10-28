@@ -156,10 +156,10 @@ theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
 
 theorem Write.hwrap_cyclicMutBorrow_source {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S (.shrLoan false ℓ' βw cur) w')
+    (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S (.shrLoan vw ℓ' βw cur) w')
     (hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S cur) (hS : S ≠ []) :
     ∃ c', w' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' ∧
-      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan vw ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
@@ -208,10 +208,10 @@ theorem Write.hwrap_resLoan_target {res vis : Bool} {ℓ : LoanId} {α₀ β₀ 
 
 theorem Write.hwrap_cyclicResLoan_source {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) S (.shrLoan false ℓ' βw cur) w')
+    (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) S (.shrLoan vw ℓ' βw cur) w')
     (hr : Read (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) S cur) (hS : S ≠ []) :
     ∃ c', w' = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c' ∧
-      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan false ℓ' βw cur) c' := by
+      ∃ S', Read c S' cur ∧ Write c S' (.shrLoan vw ℓ' βw cur) c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicResLoan hv hp hout hi =>

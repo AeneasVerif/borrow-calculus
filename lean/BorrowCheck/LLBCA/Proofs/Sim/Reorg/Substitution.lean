@@ -6284,38 +6284,74 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       obtain ⟨y, hy, hyσ⟩ := Finset.mem_image.mp hlong
       exact hinj hyσ ▸ hy
     obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := hinv.hiddenConstraintsValid c₀ (Finset.mem_filter.mpr ⟨hc₀, hlong₀⟩)
-    cases hlog with
-    | cml _ _ _ _ =>
-        -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
-        -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through `substLifetimes σ`, as the physical segment.
-        sorry
-    | crb _ _ _ _ _ =>
-        -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
-        -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through `substLifetimes σ`, as the physical segment.
-        sorry
-    | @read _ _ P hread hP =>
-        obtain ⟨hmb, hrl⟩ := hP
-        have hr' : EnvRead (Ω.substLifetimes σ) π_l (.shrLoan vis ℓ (ρ.map σ) (v_l.substLifetimes σ)) := by
-          have h := EnvRead.substLifetimes σ (Ω := Ω) hr
-          simp only [Value.substLifetimes] at h
-          exact h
-        refine ⟨π_l, vis, ℓ, ρ.map σ, v_l.substLifetimes σ, (Value.adt T n cons αs? τs vs ηs).substLifetimes σ, hr', hle' hle, ⟨T, n, cons, αs?.map (fun αs => αs.map (fun α => α.map σ)),
-            τs.map (BC.Value.substLifetimes σ), vs.map (Value.substLifetimes σ), ηs.map σ,
-            by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩,
-          .read (Read.substLifetimes σ hread) ⟨?_, ?_⟩⟩
-        case refine_1 =>
-          intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-          obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
-          obtain ⟨α₀', α', τ_p_0', τ_p', v_c', rfl, hα₀, -⟩ := Value.substLifetimes_eq_mutBorrow hw₀
-          rw [← hα₀]
-          exact hle' (hmb P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' v_c' hP hb₀)
-        case refine_2 =>
-          intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-          obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
-          obtain ⟨α₀', α', τ_p', w₀', β₀', β', τ_f', τs'', rfl, hα₀, -⟩ :=
-            Value.substLifetimes_eq_resLoan hw₀
-          rw [← hα₀]
-          exact hle' (hrl P₁ P₂ res ℓ' α₀' α' τ_p' w₀' vis' β₀' β' τ_f' τs'' hP hb₀)
+    have hr' : EnvRead (Ω.substLifetimes σ) π_l (.shrLoan vis ℓ (ρ.map σ) (v_l.substLifetimes σ)) := by
+      have h := EnvRead.substLifetimes σ (Ω := Ω) hr
+      simp only [Value.substLifetimes] at h
+      exact h
+    have hseg : ∀ {a a' r : Value} {P : PathElems}, a' = a.substLifetimes σ → Read a P r →
+        HiddenPathConds Γ c₀.shorter a P →
+        ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ' (σ c₀.shorter) a' P' ∧
+          r' = r.substLifetimes σ := by
+      intro a a' r P hR hread hP
+      subst hR
+      obtain ⟨hmb, hrl⟩ := hP
+      refine ⟨P, _, Read.substLifetimes σ hread, ⟨?_, ?_⟩, rfl⟩
+      case refine_1 =>
+        intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+        obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+        obtain ⟨α₀', α', τ_p_0', τ_p', v_c', rfl, hα₀, -⟩ := Value.substLifetimes_eq_mutBorrow hw₀
+        rw [← hα₀]
+        exact hle' (hmb P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' v_c' hP hb₀)
+      case refine_2 =>
+        intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+        obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+        obtain ⟨α₀', α', τ_p', w₀', β₀', β', τ_f', τs'', rfl, hα₀, -⟩ :=
+          Value.substLifetimes_eq_resLoan hw₀
+        rw [← hα₀]
+        exact hle' (hrl P₁ P₂ res ℓ' α₀' α' τ_p' w₀' vis' β₀' β' τ_f' τs'' hP hb₀)
+    have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+        w' = (Value.cyclicMutLoan vis ℓ Α α τ_f τs).substLifetimes σ →
+        ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
+      intro vis ℓ Α α τ_f τs w' hR
+      subst hR
+      simp only [Value.substLifetimes]
+      exact ⟨_, _, _, _, _, rfl⟩
+    have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+        ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+          EnvRead (Ω.substLifetimes σ) π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
+          v_c' = v_c.substLifetimes σ := by
+      intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+      have h := EnvRead.substLifetimes σ (Ω := Ω) hb
+      simp only [Value.substLifetimes] at h
+      exact ⟨π, _, _, _, _, _, _, _, h, rfl⟩
+    have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+        {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+        w' = (Value.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs).substLifetimes σ →
+        ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (σ β₀) β' τ_f_0' τ_f' τ_p' τs' := by
+      intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
+      subst hR
+      simp only [Value.substLifetimes]
+      exact ⟨_, _, _, _, _, _, rfl⟩
+    have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+        EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+        ∃ π' vis' Α' β' τ_f' τs' v_c',
+          EnvRead (Ω.substLifetimes σ) π' (.cyclicResLoan vis' ℓ Α' (σ β₀) β' τ_f' τs' v_c') ∧
+          v_c' = v_c.substLifetimes σ := by
+      intro π vis ℓ Α β₀ β τ_f τs v_c hl
+      have h := EnvRead.substLifetimes σ (Ω := Ω) hl
+      simp only [Value.substLifetimes] at h
+      exact ⟨π, _, _, _, _, _, _, h, rfl⟩
+    obtain ⟨x, hx, rfl⟩ := hlog.transport σ (fun a a' => a' = a.substLifetimes σ)
+      (fun a a' => a' = a.substLifetimes σ)
+      (fun _ h => hle' h) hseg hcml hcmb hcrb hcrl rfl
+    exact ⟨π_l, vis, ℓ, ρ.map σ, v_l.substLifetimes σ, _, hr', hle' hle,
+      ⟨T, n, cons, αs?.map (fun αs => αs.map (fun α => α.map σ)),
+        τs.map (BC.Value.substLifetimes σ), vs.map (Value.substLifetimes σ), ηs.map σ,
+        by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩, hx⟩
   · -- `cyclic_sets_covered`: a cyclic pair of `σ(Ω)` is the image of one of `Ω` (`σ` injective
     -- identifies the two stored sets), its anchor walk renames with it
     -- (`OuterSharedLoans.substLifetimes`), and so does the cover: dead lifetimes stay dead,
