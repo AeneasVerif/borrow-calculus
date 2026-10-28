@@ -706,30 +706,6 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
       htarget, hresult.shared⟩
 }
 
-/-- The retained value of a cyclic mutable borrow keeps its type when hard
-    shared borrows are ended: `Value.endHardShrBorrows` only ever moves a value
-    *down* the BC subtyping order. -/
-private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α → BC.LftDead (Γ.killSet Alpha) (some α))
-    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (htype : HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f) :
-    HasType D Δ (Γ.killSet Alpha) ∅
-      (v_c.endHardShrBorrows (Γ.killSet Alpha)) τ_f := by
-  obtain ⟨Α, hwf_vc⟩ :=
-    hinv.wellFormed.wellFormed_read
-      (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  have hresult :=
-    Value.endHardShrBorrows_result (Ξ := Γ.killSet Alpha)
-      hinv.wellFormed.declsWf hdead hwf_vc
-      (hinv.allValid.read (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
-  exact HasType.ofSubtypeBack_at hresult.subtypeBack
-    (Value.endHardShrBorrows_hiddenOf _ _).ge htype
-
 private theorem Value.endHardShrBorrows_symbolic_inv
     {Ξ : BC.LftCtx} {v : Value} {s : SymbolId} {transparent : Bool} {lv : Literal}
     (h : v.endHardShrBorrows Ξ = .lit (some (s, transparent)) lv) :
