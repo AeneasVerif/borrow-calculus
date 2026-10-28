@@ -86,6 +86,7 @@ public import BorrowCheck.BC.Proofs.ExtBorrowRooted
 public import BorrowCheck.BC.Proofs.ExtMonoMu
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive
+public import BorrowCheck.BC.Proofs.ExtAddConsumed
 public import BorrowCheck.BC.Proofs.ExtLiveLoan
 
 @[expose] public section
