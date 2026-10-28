@@ -18,12 +18,13 @@ which the consumed lifetimes avoid. -/
 
 namespace BorrowCheck.LLBCA
 
-/-- No BC image of a subvalue of `v` mentions a lifetime of `C`. Proof-only. -/
+/-- No BC image of a subvalue of `v` mentions a lifetime of `C` outside layout annotations
+    (`lifetimes_nl`). Proof-only. -/
 def Value.ImagesAvoid (C : Finset BC.Lifetime) (v : Value) : Prop :=
-  ∀ (P : PathElems) (w : Value), Read v P w → ∀ c ∈ C, c ∉ w.toBC.allLifetimes
+  ∀ (P : PathElems) (w : Value), Read v P w → ∀ c ∈ C, c ∉ w.toBC.lifetimes
 
 theorem Value.ImagesAvoid.self {C : Finset BC.Lifetime} {v : Value} (h : v.ImagesAvoid C) :
-    ∀ c ∈ C, c ∉ v.toBC.allLifetimes :=
+    ∀ c ∈ C, c ∉ v.toBC.lifetimes :=
   h [] v (.base rfl rfl)
 
 theorem Value.ImagesAvoid.child {C : Finset BC.Lifetime} {v c : Value} {e : PathElem}
@@ -39,6 +40,11 @@ theorem Value.ImagesAvoid.union {C C' : Finset BC.Lifetime} {v : Value} (h : v.I
   rcases Finset.mem_union.mp hc with hc | hc
   case inl => exact h P w hr c hc
   case inr => exact h' P w hr c hc
+
+private theorem not_mem_lifetimes_getElem {α : BC.Lifetime} {τs : List BC.Value}
+    (h : α ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) (i : Nat) (hi : i < τs.length) :
+    α ∉ τs[i].lifetimes := fun hm =>
+  h (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, List.getElem_mem hi, hm⟩))
 
 theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {source target old new : Value} {P : PathElems}
@@ -57,7 +63,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases b with
       | false =>
           have h := fun c hc => hav c hc
-          simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or,
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or,
             Bool.false_eq_true, if_false] at h
           simp only [Value.toBC, Bool.false_eq_true, if_false]
           exact .ifThenElse rfl rfl
@@ -65,7 +71,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
             (ih hback (hr.after_child rfl) hsw' Γe C hle hCH fun c hc => ⟨(h c hc).1.2, (h c hc).2.2⟩)
       | true =>
           have h := fun c hc => hav c hc
-          simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or, if_true] at h
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or, if_true] at h
           simp only [Value.toBC, if_true]
           exact .ifThenElse rfl rfl
             (ih hback (hr.after_child rfl) hsw' Γe C hle hCH fun c hc => ⟨(h c hc).1.1, (h c hc).2.1⟩)
@@ -83,7 +89,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.AnnotationsWf] at hsw
             exact hsw.2.2.2
           have h := fun c hc => hav c hc
-          simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or,
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or,
         BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
           simp only [Value.toBC]
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl)
@@ -131,10 +137,10 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨child, hchild, hreadInner⟩ := Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
-      have hav' : ∀ c ∈ C, c ∉ out.toBC.allLifetimes ∧ c ∉ inner.toBC.allLifetimes := by
+      have hav' : ∀ c ∈ C, c ∉ out.toBC.lifetimes ∧ c ∉ inner.toBC.lifetimes := by
         intro c hc
         have h := hav c hc
-        simp only [Value.toBC, BC.Value.allLifetimes] at h
+        simp only [Value.toBC, BC.Value.lifetimes] at h
         exact h
       simpa only [Value.toBC] using BC.ExtSubtype.box rfl rfl
         (ih hback hreadInner (by simp only [Value.AnnotationsWf] at hsw; exact hsw) Γe C hle hCH
@@ -149,7 +155,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       have h := fun c hc => hav c hc
-      simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or,
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or,
         BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
       simp only [Value.toBC]
       refine .mutBorrow rfl rfl (.refl rfl)
@@ -181,7 +187,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       have h := fun c hc => hav c hc
-      simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or,
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or,
         BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
       simp only [Value.toBC]
       refine .mutLoan rfl rfl (.refl rfl)
@@ -216,7 +222,7 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ih hback hreadInner hsw' Γe C hle hCH h
       | true =>
           have h := fun c hc => hav c hc
-          simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or,
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union, not_or,
         BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
           simp only [Value.toBC]
           refine .shrLoan rfl rfl (.refl rfl)
@@ -239,20 +245,20 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [Value.AnnotationsWf] at hsw
         exact hsw _ (List.mem_of_getElem? hlookup)
       have h := fun c hc => hav c hc
-      simp only [Value.toBC, BC.Value.allLifetimes] at h
+      simp only [Value.toBC, BC.Value.lifetimes] at h
       simp only [Value.toBC]
       refine .tuple rfl rfl (by simp) (BC.ExtLftCtx.split_replicate rfl vs.length) (by simp)
         (fun j hj => ?_)
       have hjv : j < (vs.map Value.toBC).length := by simpa using hj
-      have hav' : ∀ c ∈ C, c ∉ ((vs.set index out).map Value.toBC)[j].allLifetimes ∧
-          c ∉ (vs.map Value.toBC)[j].allLifetimes := fun c hc =>
-        ⟨BC.Values.not_mem_allLifetimes_getElem (h c hc).1 j hj,
-          BC.Values.not_mem_allLifetimes_getElem (h c hc).2 j hjv⟩
+      have hav' : ∀ c ∈ C, c ∉ ((vs.set index out).map Value.toBC)[j].lifetimes ∧
+          c ∉ (vs.map Value.toBC)[j].lifetimes := fun c hc =>
+        ⟨not_mem_lifetimes_getElem (h c hc).1 j hj,
+          not_mem_lifetimes_getElem (h c hc).2 j hjv⟩
       simp only [List.getElem_replicate]
       by_cases hji : j = index
       case pos =>
         subst j
-        have hav'' : ∀ c ∈ C, c ∉ out.toBC.allLifetimes ∧ c ∉ component.toBC.allLifetimes := by
+        have hav'' : ∀ c ∈ C, c ∉ out.toBC.lifetimes ∧ c ∉ component.toBC.lifetimes := by
           intro c hc
           have hx := hav' c hc
           simp only [List.getElem_map, List.getElem_set_self] at hx
@@ -285,20 +291,20 @@ theorem Value.write_origin_back {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.AnnotationsWf] at hsw
             exact hsw.2 _ (List.mem_of_getElem? hlookup)
           have h := fun c hc => hav c hc
-          simp only [Value.toBC, BC.Value.allLifetimes, Finset.mem_union, not_or] at h
+          simp only [Value.toBC, BC.Value.lifetimes] at h
           simp only [Value.toBC]
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
             (BC.ExtLftCtx.split_replicate rfl vs.length) (by simp) (fun k hk => ?_)
           have hkv : k < (vs.map Value.toBC).length := by simpa using hk
-          have hav' : ∀ c ∈ C, c ∉ ((vs.set index out).map Value.toBC)[k].allLifetimes ∧
-              c ∉ (vs.map Value.toBC)[k].allLifetimes := fun c hc =>
-            ⟨BC.Values.not_mem_allLifetimes_getElem (h c hc).1.2 k hk,
-              BC.Values.not_mem_allLifetimes_getElem (h c hc).2.2 k hkv⟩
+          have hav' : ∀ c ∈ C, c ∉ ((vs.set index out).map Value.toBC)[k].lifetimes ∧
+              c ∉ (vs.map Value.toBC)[k].lifetimes := fun c hc =>
+            ⟨not_mem_lifetimes_getElem (h c hc).1 k hk,
+              not_mem_lifetimes_getElem (h c hc).2 k hkv⟩
           simp only [List.getElem_replicate]
           by_cases hki : k = index
           case pos =>
             subst k
-            have hav'' : ∀ c ∈ C, c ∉ out.toBC.allLifetimes ∧ c ∉ component.toBC.allLifetimes := by
+            have hav'' : ∀ c ∈ C, c ∉ out.toBC.lifetimes ∧ c ∉ component.toBC.lifetimes := by
               intro c hc
               have hx := hav' c hc
               simp only [List.getElem_map, List.getElem_set_self] at hx
