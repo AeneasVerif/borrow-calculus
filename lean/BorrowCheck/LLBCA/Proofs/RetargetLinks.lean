@@ -4320,6 +4320,53 @@ def Value.ContentRel (D : BC.DeclCtx) (Δ : TyVarCtx) (a b : Value) : Prop :=
     (fun a b => ∃ (Γ : BC.ExtLftCtx) (Α : BC.LftSet) (Λ : Finset LoanId),
       Subtype D Δ Γ Α Λ a b) a b
 
+/-- Retained values related by content subtyping steps: the target is weakly well formed and
+    its BC view is compatible with the source's (`Subtype.weak_compat` at each step). -/
+theorem Value.ContentRel.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value}
+    (h : Value.ContentRel D Δ v v') (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) :
+    v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
+  induction h with
+  | refl => exact ⟨hw, .refl rfl⟩
+  | tail _ hs ih =>
+      obtain ⟨_, _, _, hs⟩ := hs
+      obtain ⟨hw₁, hc₁⟩ := ih
+      obtain ⟨hw₂, hc₂⟩ := hs.weak_compat hD hw₁
+      exact ⟨hw₂, hc₁.trans hc₂⟩
+
+/-- Lean-only: the current types of two cyclic mutable borrows whose retained values are
+    related by content subtyping steps are compatible. Each current type is compatible with its
+    retained value (`Value.WellFormed`'s typing at the current type), and the retained values
+    are compatible along the steps. This is what keeps the pairing clause
+    `Env.WellFormed.cmlToCmb` (a compatibility link) across Subtype-CyclicMutableBorrow. -/
+theorem Value.ContentRel.cyclicMutBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Α Α' : BC.LftSet} {allowDead allowDead' : Bool}
+    {ℓ ℓ' : LoanId} {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c v'_c : Value}
+    (hD : D.WellFormed)
+    (hwb : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).WellFormed D Δ Γ Α allowDead)
+    (hwb' : (Value.cyclicMutBorrow ℓ' Α'_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c).WellFormed
+      D Δ Γ' Α' allowDead')
+    (hrel : Value.ContentRel D Δ v_c v'_c) : BC.Compat D τ_c τ'_c := by
+  have hwk := hwb.2.2.2.1.weak hD
+  obtain ⟨hwk', hcc⟩ := hrel.weak_compat hD hwk
+  have h₁ : BC.Compat D v_c.toBC τ_c := hwb.2.2.1.wf_compat hD hwk.toBCWF
+  have h₂ : BC.Compat D v'_c.toBC τ'_c := hwb'.2.2.1.wf_compat hD hwk'.toBCWF
+  exact h₁.symm.trans (hcc.trans h₂)
+
+/-- Lean-only: a well-formed cyclic mutable borrow whose retained value is also typed at
+    another type `τ` has a current type compatible with `τ` (both are compatible with the
+    retained value). Used to keep the pairing clause `Env.WellFormed.cmlToCmb` across steps
+    that transport the typing of a retained value (`RetainedTransform.hasType`). -/
+theorem Value.cyclicMutBorrow_compat_of_hasType {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {τ τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hD : D.WellFormed)
+    (hwb : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).WellFormed D Δ Γ Α allowDead)
+    (ht : HasType D Δ Γ' Α' v_c τ) : BC.Compat D τ τ_c := by
+  have hwk := hwb.2.2.2.1.weak hD
+  exact (ht.wf_compat hD hwk.toBCWF).symm.trans (hwb.2.2.1.wf_compat hD hwk.toBCWF)
+
 /-- The instantiation used across a `Subtype` step, where
     `Subtype-CyclicMutableBorrow` subtypes the retained value. -/
 abbrev Value.CyclicLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (source target : Value) : Prop :=

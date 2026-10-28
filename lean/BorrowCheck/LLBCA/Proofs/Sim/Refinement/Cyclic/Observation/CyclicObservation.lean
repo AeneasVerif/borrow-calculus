@@ -88,9 +88,10 @@ theorem Env.WellFormed.cml_payload_view
   have heq := hb.det hb'
   cases heq
   have hplain : BC.SharedSubtype D Δ.toBC Γ v.toBC τ_f := by
-    -- TODO(exadt-w3): the typing `ht` of the retained value is extended (option (A′)),
-    -- while the payload view is stated as plain shared subtyping; restate the cyclic
-    -- observation views in extended subtyping (shared mode).
+    -- TODO(exadt-w3): the retained value below the base future view `τ_f` (plain shared
+    -- subtyping). The pairing clause only gives `Compat τ_c τ_f` (`ht`, Re-review 10), and the
+    -- retained value's typing at `τ_c` is extended (option (A′)); same question as
+    -- `cyclicContent_sharedView`.
     exact sorry
   exact BC.SubtypeM.transRule hplain
     ((storedView_plain (hlw.2.2.1.mem_subtype hm)).toSharedRec)

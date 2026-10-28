@@ -126,7 +126,9 @@ def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 end
 
 /-- Target-local pair checks for both cyclic families. These are proof-side
-    certificates discharged by checked cyclic-refinement construction. -/
+    certificates discharged by checked cyclic-refinement construction. The
+    mutable family mirrors `Env.WellFormed.cmlToCmb`: the borrow's current type is
+    compatible with the loan's base future type. -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
@@ -134,7 +136,7 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
     ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-      HasType D Δ Γ ∅ v_c τ_f) ∧
+      BC.Compat D τ_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →

@@ -2494,19 +2494,17 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     ∃ (π_b' : Path) (β' : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value)
       (v'_c : Value),
       EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
-      HasType D Δ Γ ∅ v'_c τ_f := by
+      BC.Compat D τ'_c τ_f := by
+  have hD := hwf.declsWf
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_origin h hloan'
-  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hcompat⟩ := hwf.cmlToCmb hloan
   obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hc, _, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutBorrow_target h hborrow
   refine ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', ?_⟩
-  -- TODO(exadt-w3): `HasType v'_c τ_f` for the subtyped content (`ContentRel v_c v'_c`) is
-  -- not preserved: Subtype-CyclicMutableBorrow types `v'_c` at the new current type `τ'_c`
-  -- only. Re-review 10: restate `cmlToCmb`/`cmbToCml` as a type-level link (content typed at
-  -- the CMB current type by its WF clause, plus `Compat`/pin between `τ_c` and `τ_f`,
-  -- oriented so that `τ_c ≤ τ'_c` preserves it).
-  sorry
+  have hwb := Env.wellFormed_read_at hwf.bindingsWf hborrow
+  have hwb' := Env.wellFormed_read_at (BindingRetargets.bindingsWf h) hborrow'
+  exact (hc.cyclicMutBorrow_compat hD hwb hwb').symm.trans hcompat
 
 private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -2519,16 +2517,17 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
       (τ_f : BC.Value) (τs' : List BC.Value),
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
-      HasType D Δ Γ ∅ v'_c τ_f := by
+      BC.Compat D τ'_c τ_f := by
+  have hD := hwf.declsWf
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hc, _, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutBorrow_origin h hborrow'
-  obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
+  obtain ⟨π_l, vis, α, τ_f, τs, hloan, hcompat⟩ := hwf.cmbToCml hborrow
   obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_target h hloan
   refine ⟨π_l', vis', α', τ_f, τs', hloan', ?_⟩
-  -- TODO(exadt-w3): as in `cmlToCmbData`: `HasType v'_c τ_f` from `HasType v_c τ_f` and
-  -- `ContentRel v_c v'_c` is not preserved; needs the Re-review 10 type-level link.
-  sorry
+  have hwb := Env.wellFormed_read_at hwf.bindingsWf hborrow
+  have hwb' := Env.wellFormed_read_at (BindingRetargets.bindingsWf h) hborrow'
+  exact (hc.cyclicMutBorrow_compat hD hwb hwb').symm.trans hcompat
 
 /-- WF-CYCLE survives retargeting. The containment itself is *not* transported;
     it is rebuilt from the general path fact

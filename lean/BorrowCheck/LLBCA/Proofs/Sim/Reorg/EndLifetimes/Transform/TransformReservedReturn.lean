@@ -614,11 +614,13 @@ theorem Env.returnReserved_cmb_origin
     ∃ π₀ b promise'₀ promise' currentType'₀ currentType' value₀,
       EnvRead Ω π₀ (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value₀) ∧
       π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace ∧
-      Value.HasTypeTransport D Δ Γ value₀ value := by
+      (Value.HasTypeTransport D Δ Γ value₀ value ∨
+        ∃ mid, Value.HasTypeTransport D Δ Γ value₀ mid ∧ Value.ContentRel D Δ mid value) := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
-  · exact ⟨π, a, promise₀, promise, currentType₀, currentType, value, hs, rfl, rfl, fun ht => ht⟩
+  · exact ⟨π, a, promise₀, promise, currentType₀, currentType, value, hs, rfl, rfl,
+      .inl fun ht => ht⟩
   · obtain ⟨R, hr, htrace⟩ := hs.returnPayload (by intro α w he; cases he)
-    obtain ⟨Q₀, b, promise'₀, promise', currentType'₀, currentType', value₁, hroot, -, htrace₀⟩ :=
+    obtain ⟨Q₀, b, promise'₀, promise', currentType'₀, currentType', value₁, hroot, hrel, htrace₀⟩ :=
       hlinks.cyclicLinks.borrowOrigin hr
     obtain ⟨before, hs, htypes⟩ :=
       hcut.clear_cmb_origin hbackCut hborrow hroot (hΩa hloan).cyclicResLoan_child
@@ -631,10 +633,7 @@ theorem Env.returnReserved_cmb_origin
       change (π_l.projs ++ (.loan :: Q₀)).borrowTrace = (π_l.projs ++ Q).borrowTrace
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, PathElems.borrowTrace_loan,
         htrace₀, htrace]
-    · -- TODO(exadt-w3): `HasTypeTransport before value` from `htypes` (to `value₁`) and the
-      -- content subtyping steps `ContentRel value₁ value` (Subtype-CyclicMutableBorrow): typing is
-      -- not transported along content subtyping steps in general (Re-review 10 link).
-      exact (fun _ => sorry) @htypes
+    · exact .inr ⟨value₁, htypes, hrel⟩
   · obtain ⟨R, before, rfl, rfl, hinner⟩ := hw.cyclicMutBorrow_ancestor hn
     have hrOld : Read before R (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) := by
       rw [hπ] at hloan
@@ -645,7 +644,7 @@ theorem Env.returnReserved_cmb_origin
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hbackRoot
       (hΩa hs).cyclicMutBorrow_child
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, before, hs, rfl, rfl,
-      fun ht => HasType.ofSubtypeBack_at hsub
+      .inl fun ht => HasType.ofSubtypeBack_at hsub
         (Value.HiddenGrows.le (Write.hiddenGrows hinner hrOld
           (return_root_hiddenGrows hgrowRoot))) ht⟩
 
@@ -658,7 +657,8 @@ theorem Env.returnReserved_cmb_target
     ∃ π' b promise'₀ promise' currentType'₀ currentType' value',
       EnvRead Ω' π' (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
-      Value.HasTypeTransport D Δ Γ value value' := by
+      (Value.HasTypeTransport D Δ Γ value value' ∨
+        ∃ mid, Value.HasTypeTransport D Δ Γ value mid ∧ Value.ContentRel D Δ mid value') := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := hloan.below_cyclicResLoan hr hp (by intro he; cases he)
     have hn := hborrow.leaf_not_prefix
@@ -667,7 +667,7 @@ theorem Env.returnReserved_cmb_target
     obtain ⟨cutCurrent, hcutRead, htypes⟩ := hcut.cmb_target_outside hbackCut hborrow hi hn
       ((hΩa hloan).cyclicResLoan_child.read hi).cyclicMutBorrow_child
       (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
-    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', value₁, htarget, -, htrace⟩ :=
+    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', value₁, htarget, hrel, htrace⟩ :=
       hlinks.cyclicLinks.borrowTarget hcutRead
     refine ⟨π_l ++ returnPath vis R, b, promise'₀, promise', currentType'₀, currentType', value₁,
       hwrite.read_written.append htarget.returnWrap, ?_, ?_, ?_⟩
@@ -677,46 +677,75 @@ theorem Env.returnReserved_cmb_target
       change (π_l.projs ++ returnPath vis R).borrowTrace = (π_l.projs ++ (.loan :: Q)).borrowTrace
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, returnPath_trace,
         PathElems.borrowTrace_loan, htrace]
-    · -- TODO(exadt-w3): `HasTypeTransport value value₁` from `htypes` (to `cutCurrent`) and the
-      -- content subtyping steps `ContentRel cutCurrent value₁` (Subtype-CyclicMutableBorrow):
-      -- typing is not transported along content subtyping steps in general (Re-review 10 link).
-      exact (fun _ => sorry) @htypes
+    · exact .inr ⟨cutCurrent, htypes, hrel⟩
   · obtain ⟨next, ht, htypes⟩ := hwrite.cmb_target_typed_outside hbackRoot hloan hr hp
       (hΩa hr).cyclicMutBorrow_child (return_root_hiddenGrows hgrowRoot)
-    exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, htypes⟩
+    exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, .inl htypes⟩
+
+/-- The current types of a cyclic mutable borrow before and after a reserved return are
+    compatible: its retained value is either transported by typing, or transported by typing to
+    an intermediate value (the retained value of the cut) and then subtyped (content subtyping
+    steps of the returned sequence, Subtype-CyclicMutableBorrow). -/
+private theorem returnReserved_cmb_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : BC.LftSet} {ℓ ℓ' : LoanId} {Α_c Α'_c : BC.LftSet} {β β' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {value value' : Value}
+    (hD : D.WellFormed)
+    (hwb : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c value).WellFormed D Δ Γ Α true)
+    (hwb' : (Value.cyclicMutBorrow ℓ' Α'_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c value').WellFormed
+      D Δ Γ Α' true)
+    (htypes : Value.HasTypeTransport D Δ Γ value value' ∨
+      ∃ mid, Value.HasTypeTransport D Δ Γ value mid ∧ Value.ContentRel D Δ mid value') :
+    BC.Compat D τ_c τ'_c := by
+  rcases htypes with htypes | ⟨mid, htypes, hrel⟩
+  · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb' (htypes hwb.2.2.1)
+  · -- TODO(exadt-w3): weak well-formedness of `mid`, the retained value of the cyclic mutable
+    -- borrow inside the cut (`Write current P (dead_mut_borrow …) cut`), which
+    -- `Value.ContentRel.weak_compat` needs to relate `mid` to `value'`; with it,
+    -- `HasType mid τ_c` (from `htypes`) and `HasType value' τ'_c` give `Compat τ_c τ'_c`.
+    exact (fun _ _ _ _ _ => sorry) hD hwb hwb' @htypes hrel
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
-theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hbindings' : ∀ q ∈ Ω'.bindings, q.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π : Path} {Α_c : BC.LftSet} {visible : Bool} {k : LoanId} {a : Option Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π_b b promise₀ promise currentType₀ currentType value,
         EnvRead Ω' π_b (.cyclicMutBorrow k Α_c b promise₀ promise currentType₀ currentType value) ∧
-          HasType D Δ Γ ∅ value future := by
+          BC.Compat D currentType future := by
   intro π A visible k a future suffix hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, -, -⟩ :=
     Env.returnReserved_cml_origin hloan hcut hlinks hwrite hr
   obtain ⟨π_b, b, promise₀, promise, currentType₀, currentType, value, hb, htype⟩ := hwf.cmlToCmb hs
   obtain ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', -, -, htypes⟩ :=
     Env.returnReserved_cmb_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hb
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
-  exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', htypes htype⟩
+  have hcur := returnReserved_cmb_compat hD (Env.wellFormed_read_at hwf.bindingsWf hb)
+    (Env.wellFormed_read_at hbindings' hb') htypes
+  exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb',
+    hcur.symm.trans htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
-theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hbindings' : ∀ q ∈ Ω'.bindings, q.2.WellFormed D Δ Γ ∅ true) :
     ∀ {π : Path} {Α_c : BC.LftSet} {k : LoanId} {a : Option Lifetime}
       {promise₀ promise currentType₀ currentType : BC.Value} {value : Value},
       EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType value) →
       ∃ π_l visible b future suffix,
-        EnvRead Ω' π_l (.cyclicMutLoan visible k Α_c b future suffix) ∧ HasType D Δ Γ ∅ value future := by
+        EnvRead Ω' π_l (.cyclicMutLoan visible k Α_c b future suffix) ∧
+          BC.Compat D currentType future := by
   intro π A k a promise₀ promise currentType₀ currentType value hr
+  have hD := hwf.declsWf
   obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
   obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=
     Env.returnReserved_cml_target hloan hborrow hcut hlinks hwrite hl
-  exact ⟨π_l₁, visible₁, b_l₁, future, suffix₁, hl₁, htypes htype⟩
+  have hcur := returnReserved_cmb_compat hD (Env.wellFormed_read_at hwf.bindingsWf hs)
+    (Env.wellFormed_read_at hbindings' hr) htypes
+  exact ⟨π_l₁, visible₁, b_l₁, future, suffix₁, hl₁, hcur.symm.trans htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
 theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : ReservedDescriptor}

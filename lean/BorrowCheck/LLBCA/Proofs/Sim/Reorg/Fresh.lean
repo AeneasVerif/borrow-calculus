@@ -2430,33 +2430,11 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
       hloan,
       relatedMutb.addLive h.declsWf hfresh hall.2.2.1 halb.2.2.2.1 hwb.2.2.2.2 hrel⟩
   · intro π_l vis ℓ Α_c α_l τ_f τs hloan
-    have hD := h.declsWf
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hloan
-    have hall := h.allLive_read hloan
-    have halb := h.allLive_read hborrow
-    obtain ⟨_, hwfb⟩ := h.toWellFormed.wellFormed_read hborrow
-    obtain ⟨_, hwfl⟩ := h.toWellFormed.wellFormed_read hloan
-    refine ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, ?_⟩
-    exact HasType.addLive_of_not_mem h.declsWf hfresh BC.LftSet.empty_ne
-      (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live halb.2.2.2.2.2.2 α hx)) (by simpa only [Value.retained] using hretR hborrow))
-      (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
-        (toBC_allLive (hwfb.2.2.2.1.weak h.declsWf) halb.2.2.2.2.2.2 rfl))
-      (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall.2.2.1)
-      htype
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
-    have hD := h.declsWf
     obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, htype⟩ := h.cmbToCml hborrow
-    have hall := h.allLive_read hloan
-    have halb := h.allLive_read hborrow
-    obtain ⟨_, hwfb⟩ := h.toWellFormed.wellFormed_read hborrow
-    obtain ⟨_, hwfl⟩ := h.toWellFormed.wellFormed_read hloan
-    refine ⟨π_l, vis, α_l, τ_f, τs, hloan, ?_⟩
-    exact HasType.addLive_of_not_mem h.declsWf hfresh BC.LftSet.empty_ne
-      (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live halb.2.2.2.2.2.2 α hx)) (by simpa only [Value.retained] using hretR hborrow))
-      (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
-        (toBC_allLive (hwfb.2.2.2.1.weak h.declsWf) halb.2.2.2.2.2.2 rfl))
-      (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall.2.2.1)
-      htype
+    exact ⟨π_l, vis, α_l, τ_f, τs, hloan, htype⟩
   · intro π_l res vis ℓ a₀ b₀ b γ p f ts c hl
     obtain ⟨π_b, res_b, a, β, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hl
     have hll := h.allLive_read hl

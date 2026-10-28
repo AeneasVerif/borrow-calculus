@@ -103,16 +103,16 @@ theorem Env.InitialViews.wellFormed
     subst old
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
-    obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', hd.hasType ht⟩
+    obtain ⟨d, rfl, -⟩ := hborrow.invert
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', ht⟩
   · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    obtain ⟨d, rfl, hd⟩ := hrel.cyclicBorrow_back
+    obtain ⟨d, rfl, -⟩ := hrel.cyclicBorrow_back
     obtain ⟨π_l, vis, α, τ_f, τs, hl, ht⟩ := hwf.cmbToCml hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     have heq := hloan.invert
     subst loan
-    exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasType ht⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hl', ht⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back

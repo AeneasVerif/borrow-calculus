@@ -617,11 +617,11 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     cmlToCmb := Env.giveBack_cmlToCmb
       hinv.wellFormed.declsWf hinv.wellFormed
-      hbindings₁
+      hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret
     cmbToCml := Env.giveBack_cmbToCml
       hinv.wellFormed.declsWf hinv.wellFormed
-      hbindings₁
+      hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret
     loanUnique := Env.giveBack_loanUnique
       hinv.wellFormed Finset.Subset.rfl hborrow hdisj

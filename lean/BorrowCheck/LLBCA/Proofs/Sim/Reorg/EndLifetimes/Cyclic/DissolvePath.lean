@@ -142,7 +142,7 @@ theorem Env.brokenCycle_disjoint {Γ : LftCtx} {Ω : Env}
       (τs : List BC.Value) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-      HasType D Δ Γ ∅ v_c τ_f ∧
+      BC.Compat D τ_c τ_f ∧
       Path.Disjoint π_b π_l) ∨
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
       (β₀ β : Lifetime) (β_b : Option Lifetime) (f f_b_0 f_b p : BC.Value)

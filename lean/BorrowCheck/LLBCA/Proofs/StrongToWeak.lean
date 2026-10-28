@@ -141,14 +141,10 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hl
     obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
-    exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
-      HasType.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
-        (hb.weak_value hbindings).2.2.1.toBC_closed⟩
+    exact ⟨π_b, β, p₀, p, c₀, c, vc, hb, (hb.weak_value hbindings).2.1.trans ht⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
-    exact ⟨π_l, vis, α, f, ts, hl,
-      HasType.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
-        (hb.weak_value hbindings).2.2.1.toBC_closed⟩
+    exact ⟨π_l, vis, α, f, ts, hl, (hb.weak_value hbindings).2.1.trans ht⟩
   · intros; rename_i hl hb
     obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl

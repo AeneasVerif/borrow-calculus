@@ -4471,6 +4471,27 @@ private theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
           .base (by rw [← h.lookup_ne hpos]; exact hlook) hinner,
           .refl, rfl, rfl⟩
 
+/-- Every value read in the output of a root end-transform is well formed: the changed
+    binding by the transform's `targetWf`, the others by the source environment. -/
+private theorem Env.RootEndTransform.read_wellFormed {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) {π : Path} {v : Value}
+    (hread : EnvRead Ω' π v) : ∃ Α, v.WellFormed D Δ Γ Α true := by
+  have hD := hwf.declsWf
+  cases hread with
+  | @base root hlook hinner =>
+      by_cases hpos : π.pos = changed
+      · cases hpos
+        have hroot : root = target :=
+          Option.some.inj (hlook.symm.trans h.targetLookup)
+        subst root
+        exact h.transform.targetWf.read hinner
+      · exact ⟨_, Env.wellFormed_read_at hwf.bindingsWf
+          (.base (by rw [← h.lookup_ne hpos]; exact hlook) hinner)⟩
+
 theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
@@ -4483,13 +4504,16 @@ theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
       ∃ (π_b' : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
         (v_c : Value),
         EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_f := by
+        BC.Compat D τ_c τ_f := by
   intro π_l' vis' ℓ Α_c α' τ_f τs' hloan'
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ := h.cyclicMutLoanOrigin hloan'
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
   obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hrel, _, _⟩ :=
     h.cyclicMutBorrowTarget hborrow
-  exact ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hrel.hasType htype⟩
+  have hwb := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
+  obtain ⟨_, hwb'⟩ := h.read_wellFormed hwf hborrow'
+  have hcur := Value.cyclicMutBorrow_compat_of_hasType hwf.declsWf hwb' (hrel.hasType hwb.2.2.1)
+  exact ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hcur.symm.trans htype⟩
 
 theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -4503,13 +4527,16 @@ theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
         (τ_f : BC.Value) (τs' : List BC.Value),
         EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
-        HasType D Δ Γ ∅ v_c τ_f := by
+        BC.Compat D τ_c τ_f := by
   intro π_b' ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow'
   obtain ⟨π_b, β₀, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c, hborrow, hrel, _, _⟩ :=
     h.cyclicMutBorrowOrigin hborrow'
   obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
   obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ := h.cyclicMutLoanTarget hloan
-  exact ⟨π_l', vis', α', τ_f, τs', hloan', hrel.hasType htype⟩
+  have hwb := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
+  obtain ⟨_, hwb'⟩ := h.read_wellFormed hwf hborrow'
+  have hcur := Value.cyclicMutBorrow_compat_of_hasType hwf.declsWf hwb' (hrel.hasType hwb.2.2.1)
+  exact ⟨π_l', vis', α', τ_f, τs', hloan', hcur.symm.trans htype⟩
 
 /-! ### The merged UNICITY fields under a root end-transform -/
 

@@ -113,9 +113,12 @@ theorem Env.WellFormed.snapshot_table
         exact (hcw.weak hD).toBCWF
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
-        -- TODO(exadt-w3): the snapshot base must lie below the latest future view in plain
-        -- BC subtyping, while the typing `ht` of the retained value is extended (option
-        -- (A′)); migrate the snapshot bases to extended subtyping.
+        -- TODO(exadt-w3): the snapshot base (the retained value's image) must lie below the
+        -- latest future view in plain BC subtyping. The pairing clause only links the
+        -- borrow's current type to `τ_f` by compatibility (`ht`, Re-review 10), so the
+        -- retained value below `τ_f` is not available (same question as
+        -- `cyclicContent_sharedView`); the retained value's own typing is moreover extended
+        -- (option (A′)).
         exact sorry
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
@@ -212,9 +215,10 @@ theorem Env.WellFormed.snapshot_bounds_read
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         refine ⟨(hcw.2.2.2.1.weak hΩ.declsWf).toBCWF, ?_⟩
-        -- TODO(exadt-w3): the snapshot table's `cml` certificate is stated with plain BC
-        -- subtyping, while the typing `ht` of the retained value is extended (option (A′));
-        -- migrate the table certificate to extended subtyping.
+        -- TODO(exadt-w3): the snapshot table's `cml` certificate (retained value's image
+        -- below `τ_f`, plain BC subtyping): the pairing clause only gives `Compat τ_c τ_f`
+        -- (`ht`, Re-review 10), and the retained value's typing at `τ_c` is extended (option
+        -- (A′)); same question as `cyclicContent_sharedView`.
         exact sorry
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by
@@ -310,15 +314,11 @@ theorem Value.cyclicSnapshot_pairs
     rw [Value.cyclicSnapshot] at hcstar
     have hceq := hcstar.inv_cyclicMutBorrow
     subst hceq
-    have hcw := (hv.read_at hc).2.2.2.1
-    have hpayloadBounds := (hb.subread hc).subread_at
-      (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
-    have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
+    have hcmb := hv.read_at hc
     refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
-    show HasType D Δ Γ ∅ _ (bases ℓ)
+    show BC.Compat D τ_c (bases ℓ)
     rw [htable]
-    exact HasType.of_subtype (hpayloadRepr.toBC_subtype_empty
-      (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1 (hcw.weak hD))
+    exact (hcmb.2.2.1.wf_compat hD (hcmb.2.2.2.1.weak hD).toBCWF).symm
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, ts₀, rfl, -, hcurrent⟩ := hsub.invert_back
