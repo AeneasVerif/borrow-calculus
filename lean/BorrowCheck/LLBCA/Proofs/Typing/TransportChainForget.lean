@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetHyps
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetVar
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetIte
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrowOut
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetResFuture
 
 @[expose] public section
 
@@ -26,12 +28,13 @@ lemma adding the siblings' used lifetimes as consumed.
 Forms covered here (sorry-free): literal, type variable, shared borrows, bottom, function pointer,
 dead mutable borrow, the leaf loans / borrows (visible and hidden mutable loans, cyclic mutable
 loan, reserved borrow, cyclic reserved borrow, cyclic reserved loan), ghost, shared loan (hidden
-and visible), fake mutable loan, box, if-then-else.
-Not covered yet: tuple / constructor (P3), mutable borrow and reserved loan (`res = true`: the
-content half at `inside = true` needs every budget lifetime above the borrow lifetime, and the
-content index must be aligned with the D-FILT anchor `filter(Γ, β₀, Α)`), the payloads stored with
-a typing (cyclic mutable borrow, activated reserved borrow / loan, `res = false` reserved loan,
-virtual mutable loan: N3 itself on the stored typing, with its budget split), folded ADT.
+and visible), fake mutable loan, box, if-then-else, mutable borrow and reserved loan
+(`res = true`). The last two state, at `inside = true`, the accepted hypothesis that every budget
+lifetime is above the borrow lifetime (not a consequence of `hidden_wf` /
+`hidden_constraints_valid`); they are stated for one budget rather than as `ChainTransport`.
+Not covered yet: tuple / constructor (P3), the payloads stored with a typing (cyclic mutable
+borrow, activated reserved borrow / loan, `res = false` reserved loan, virtual mutable loan: N3
+itself on the stored typing, with its budget split), folded ADT.
 
 Proof-only. -/
 
@@ -232,6 +235,108 @@ theorem ifThenElse (hD : D.WellFormed) (s : SymbolId) (b : Bool) {v : Value} (τ
     simp only [Value.toBC] at h
     exact .ifThenElse rfl (ih μ Α Y inside hb (h.ite_inv_mu hD true hlive hΑY hw hnb))
       (h.ite_inv_mu hD false hlive hΑY hwτ hnb)
+
+/-- The filtered index of a borrow content meets the side conditions when the outer index does. -/
+theorem _root_.BorrowCheck.LLBCA.HiddenBudget.filterLe {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} (hb : HiddenBudget Γ μ Α Y) {α : Option Lifetime}
+    (hα : ∀ a, α = some a → a ∉ Γ.hidden) (β₀ : Option Lifetime) :
+    HiddenBudget Γ α (BC.LftSet.filterLe (Γ : BC.LftCtx) β₀ Α) Y := by
+  refine ⟨hb.1, fun γ hγ a ha haH => ?_, hα⟩
+  cases β₀ with
+  | none => simp [BC.LftSet.filterLe] at hγ
+  | some β₀ =>
+    simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at hγ
+    obtain ⟨g, ⟨_, _, β, hβ, hgβ⟩, rfl⟩ := hγ
+    cases ha
+    obtain ⟨y, hy, hyH⟩ := LftCtx.hidden_of_le haH hgβ
+    cases hy
+    exact hb.2.1 (some β) hβ β rfl hyH
+
+/-- Filtering at a longer lifetime keeps the lifetimes of the filter. -/
+theorem _root_.BorrowCheck.BC.LftSet.filterLe_le {Γ₀ : BC.LftCtx} {α α₀ : Option Lifetime}
+    (Α : BC.LftSet) (hle : BC.LftLe Γ₀ α α₀) :
+    BC.LftSet.filterLe Γ₀ α Α ⊆ BC.LftSet.filterLe Γ₀ α₀ Α := by
+  intro γ hγ
+  cases α with
+  | none => simp [BC.LftSet.filterLe] at hγ
+  | some α =>
+    cases α₀ with
+    | none =>
+      exfalso
+      simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at hγ
+      obtain ⟨g, ⟨hg, hga, _⟩, rfl⟩ := hγ
+      have hd := BC.LftDead.leDead BC.LftDead.empty (hga.trans hle)
+      cases hd with
+      | mem hn => exact hn hg
+    | some α₀ =>
+      simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at hγ ⊢
+      obtain ⟨g, ⟨hg, hga, hex⟩, rfl⟩ := hγ
+      exact ⟨g, ⟨hg, hga.trans hle, hex⟩, rfl⟩
+
+/-- **N3 at a mutable borrow** (content by `ChainTransport`): the kill chain by
+    `chainForget.mutBorrow_kill`, the content by `chainForget.spine_content_out` at
+    `inside = false` and by `chainForget.mutBorrow_content` at `inside = true`, the latter under
+    the accepted hypothesis that every budget lifetime is above the borrow lifetime. The
+    borrow lifetime is not hidden and below the initial one (`Value.WellFormed`). -/
+theorem mutBorrow (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Value} {v_c : Value} (ih : ChainTransport D Δ Γ v_c)
+    (hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀)) (hα : ∀ a, α = some a → a ∉ Γ.hidden)
+    (hw : (BC.Value.mutBorrow α τ_p v_c.toBC).WellFormed D Δ.toBC)
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    (hb : HiddenBudget Γ μ Α Y)
+    (habove : inside = true → ∀ x ∈ Y, BC.LftLe (Γ : BC.LftCtx) α (some x))
+    (h : chainForget D Δ (.ext Γ) μ Α Y inside (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).toBC) :
+    Forgettable D Δ (.ext Γ) μ Α Y inside (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) := by
+  simp only [Value.toBC] at h
+  have hkill := chainForget.mutBorrow_kill hD h hw (budget_hidden_kill hb.1 hα)
+  have hnb : ∀ x ∈ Y, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α :=
+    fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hα
+  have hc : chainForget D Δ (.ext Γ) α (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Y true
+      v_c.toBC := by
+    cases inside with
+    | true => exact chainForget.mutBorrow_content hD _ h hw (habove rfl) hnb
+    | false =>
+      refine chainForget.change_alpha_core (S := Y.toFinset)
+        (chainForget.spine_content_out hD (.mutBorrow rfl) h hw hnb)
+        (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α hle hγ))
+        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+        (fun _ ha => Multiset.mem_toFinset.mpr ha)
+  exact .mutBorrow rfl le_rfl (by simp [BC.ExtLftCtx.ext]) hkill
+    (ih α _ Y true (hb.filterLe hα (some α₀)) hc)
+
+/-- **N3 at a reserved loan** (`res = true`; content by `ChainTransport`): the kill chain and the
+    content as at a mutable borrow (`chainForget.resLoan_kill`, `spine_content_out`,
+    `resLoan_content`), the future part by `chainForget.resLoan_future_mu`. -/
+theorem resLoan (hD : D.WellFormed) {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
+    {τ_p τ_f : BC.Value} {τs : List BC.Value} {vis : Bool} {v_c : Value}
+    (ih : ChainTransport D Δ Γ v_c)
+    (hle : BC.LftLe (Γ : BC.LftCtx) α (some α₀)) (hα : ∀ a, α = some a → a ∉ Γ.hidden)
+    (hw : (BC.Value.resLoan α τ_p v_c.toBC β (latestFuture τ_f τs)).WellFormed D Δ.toBC)
+    (hwf : (BC.Value.mutLoan β (latestFuture τ_f τs)).WellFormed D Δ.toBC)
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    (hb : HiddenBudget Γ μ Α Y)
+    (habove : inside = true → ∀ x ∈ Y, BC.LftLe (Γ : BC.LftCtx) α (some x))
+    (h : chainForget D Δ (.ext Γ) μ Α Y inside
+      (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).toBC) :
+    Forgettable D Δ (.ext Γ) μ Α Y inside (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by
+  simp only [Value.toBC] at h
+  obtain ⟨hlive, hΑY, hnbμ⟩ := hb.side
+  have hkill := chainForget.resLoan_kill hD h hw (budget_hidden_kill hb.1 hα)
+  have hnb : ∀ x ∈ Y, ¬ BC.LftLe (Γ : BC.LftCtx) (some x) α :=
+    fun x hx => LftCtx.not_le_of_hidden (hb.1 x hx) hα
+  have hc : chainForget D Δ (.ext Γ) α (BC.LftSet.filterLe (Γ : BC.LftCtx) (some α₀) Α) Y true
+      v_c.toBC := by
+    cases inside with
+    | true => exact chainForget.resLoan_content hD _ h hw (habove rfl) hnb
+    | false =>
+      refine chainForget.change_alpha_core (S := Y.toFinset)
+        (chainForget.spine_content_out hD (.resLoanCore rfl) h hw hnb)
+        (.of_kept fun γ hγ => Or.inr (BC.LftSet.filterLe_le Α hle hγ))
+        (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
+        (fun _ ha => Multiset.mem_toFinset.mpr ha)
+  exact .resLoan rfl le_rfl (by simp [BC.ExtLftCtx.ext]) hkill
+    (ih α _ Y true (hb.filterLe hα (some α₀)) hc)
+    (h.resLoan_future_mu hD hlive hΑY hwf hnbμ)
 
 end ChainTransport
 
