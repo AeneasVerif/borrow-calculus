@@ -71,6 +71,7 @@ public import BorrowCheck.BC.Proofs.ExtSubtyping
 public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.BC.Proofs.ExtEndLifetimes
+public import BorrowCheck.BC.Proofs.ExtFnPtrShared
 public import BorrowCheck.BC.Proofs.ExtExpand
 public import BorrowCheck.BC.Proofs.ExtExpandRel
 public import BorrowCheck.BC.Proofs.ExtLayout

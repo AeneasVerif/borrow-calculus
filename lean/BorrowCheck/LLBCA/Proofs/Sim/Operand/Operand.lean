@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.BC.Proofs.ScalarView
 public import BorrowCheck.BC.Proofs.ExtScalarView
+public import BorrowCheck.BC.Proofs.ExtFnPtrShared
 public import BorrowCheck.BC.Proofs.SymbolsAccess
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsMoveable
@@ -564,10 +565,10 @@ private theorem read_shrBorrow_self {v u : Value}
   | fieldAdt hu _ _ _ => simp at hu
 
 /-- **Function-pointer views are plain shared subtyping.** An extended subtyping step
-    in a shared mode in `ext(Γ)` from a pinned function-pointer type to a
-    function-pointer type is a plain BC shared subtyping (function-pointer types bind
-    no existential lifetime), provided the lifetime of a `shared-exists(ρ^?)` mode is not
-    dead.
+    in `ext(Γ)` from a pinned function-pointer type to a function-pointer type is a plain BC
+    shared subtyping (`BC.ExtSubtype.fnCore_toShared`: the loans crossed on the way are dead
+    and function-pointer types bind no existential lifetime), provided the lifetime of a
+    `shared-exists(ρ^?)` mode is not dead.
 
     The liveness hypothesis is needed: in `shared-exists(ρ^?)` with `ρ^?` dead (e.g. `∅`),
     `fn(&α u32) ≤ mut_loan α fn(&δ u32)` (Shared-MutableLoan-Right, the pointers compared
@@ -575,22 +576,14 @@ private theorem read_shrBorrow_self {v u : Value}
     `β` dead) and `≤ fn(&δ u32)` (MutableLoan-Dead-Left) relate the pointers for a live
     `α` and an unrelated live `δ`, which plain shared subtyping does not. -/
 theorem _root_.BorrowCheck.BC.ExtSubtype.fnPtr_toShared {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} (hm : m.IsShared)
+    {m : BC.ExtSubtypeMode}
     (hρ : ∀ ρ, m = .sharedExists ρ → ¬ BC.LftDead Γ ρ) {n₀ : Nat}
     {C₀ : List BC.LftVarConstraint}
     {τs₀ : List BC.Value} {τ₀ : BC.Value} {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value}
     (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ)) :
-    BC.SharedSubtype D Δ Γ (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ) := by
-  -- TODO(exadt-w3): ExtSubtype metatheory. Induction on `h`, generalized to sources and
-  -- targets that are function-pointer types under loan wrappers: in `ext(Γ)` nothing is
-  -- bindable, the components of ExtSubtype-FnPtr are compared in mode `fnptr` (no `-View`
-  -- rule applies; needs "ExtSubtype in `ext` and mode `fnptr` is plain `SubtypeM .fnptr`"),
-  -- a mutable loan added by (Shared-)MutableLoan-Right in `kill(Γ, α)` is only removed by
-  -- MutableLoan-Dead-Left at a lifetime `≥ α` (so `α` is dead and `kill(Γ, α)` agrees with
-  -- `Γ`), Shared-MutableLoan-Exists cannot occur on such a chain (`ρ^? ≤ β` with `β` dead
-  -- contradicts `hρ`), and the other rules have plain counterparts in shared-strict.
-  exact sorry
+    BC.SharedSubtype D Δ Γ (.fnPtr n₀ C₀ τs₀ τ₀) (.fnPtr n C τs τ) :=
+  (h.fnCore_toShared ⟨rfl, rfl⟩ hρ trivial).2 ∅
 
 /-- **Shared typing composes with a shared-borrow step to a shorter lifetime.** A view
     of a loan content in `shared-exists(ρ)` followed by a BC step `&ρ τ₀ ≤ &ρ' τ` of the
@@ -3935,7 +3928,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       have hsub : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ' := by
         rw [hτ']
         exact hpin ▸ BC.SharedSubtype.toExt BC.ExtSubtypeMode.isShared_sharedStrict
-          (BC.ExtSubtype.fnPtr_toShared hm.1 hm.2 (hpin ▸ hs))
+          (BC.ExtSubtype.fnPtr_toShared hm.2 (hpin ▸ hs))
       have hwτ' := hsub.wf_fwd hD hsourceWf.fnPtr_pin_wf
       refine ⟨.fnPtr f τs _ τ_fn_0, .fnPtr rfl rfl hτ' hsub hvalid,
         by simp only [Value.toBC], ?_⟩

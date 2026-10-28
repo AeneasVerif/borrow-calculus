@@ -78,7 +78,7 @@ theorem call_simulation
     call_frozen_induction_step (Γ₀ := Γ.toBC) hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf.toBC
-      (fun _ h => h) (fun _ h => (Finset.mem_filter.mp h).1) hi
+      (fun _ h => h) (fun _ h => h) hi
       (hsat (fun _ h => by cases h)) hv hbc
   exact ⟨out, he, ho⟩
 
@@ -100,7 +100,7 @@ theorem callPtr_simulation
       (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf.toBC
-      (fun _ h => h) (fun _ h => (Finset.mem_filter.mp h).1) hi
+      (fun _ h => h) (fun _ h => h) hi
       (hsat (fun _ h => by cases h)) hv hbc
   exact ⟨out, he, ho⟩
 

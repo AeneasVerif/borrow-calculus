@@ -50,7 +50,7 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ ∅ (values k) (τ.subst σ))
+      BC.Subtype D Δ.toBC Γ ∅ (values k).toBC (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ (.ext Γ) ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
