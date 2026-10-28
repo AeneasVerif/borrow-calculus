@@ -645,7 +645,7 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         exact .mutBorrow rfl rfl hge hc
           (SharedSubtypeVT.trans hm.strict_isShared hwf.declsWf hwReturned (Γs := Γ)
             (by rw [hm.strict_eq]; exact Value.sharedHiddenConstraints_sharedStrict_hyp)
-            (hbase.mono_of_wf hwf.declsWf hwReturned hΓ hm.strict_isShared) hs)
+            (hbase.mono_of_wf_shared hwf.declsWf hwReturned hΓ hm.strict_isShared) hs)
       · exact .cyclicResBorrow rfl ht hge hmem hc hs
   | cyclicResBorrowExists hv ht hmρ hge hmem hc hs =>
       intro hm hΓ π hr
@@ -661,7 +661,7 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrowExists rfl rfl rfl (.refl rfl) hge (BC.Compat.refl rfl)
           ((resolve_returned_view hwf hl hb hcurrent hsequence
-            (hm.cross_isShared _ _) hmem).mono_of_wf hwf.declsWf hwReturned hΓ
+            (hm.cross_isShared _ _) hmem).mono_of_wf_shared hwf.declsWf hwReturned hΓ
             (hm.cross_isShared _ _)) hs
       · exact .cyclicResBorrowExists rfl ht hmρ hge hmem hc hs
   | adt hv ht hd hα hlenτ hcompat hn hη hηρ hf hlen hs ih =>
