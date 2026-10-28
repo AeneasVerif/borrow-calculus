@@ -440,8 +440,8 @@
 /// Immutable (shared) borrow expression: & p
 #let ebrw(p) = $\& #p$
 
-/// Reserved (two-phase) borrow expression: &reserved p
-#let erbrw(p) = $\& #kw("reserved") #p$
+/// Reserved (two-phase) borrow expression: &res p
+#let erbrw(p) = $\& #kw("res") #p$
 
 /// Alias: two-phase borrow = reserved borrow
 #let tpbrw = erbrw

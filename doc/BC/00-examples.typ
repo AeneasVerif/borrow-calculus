@@ -755,7 +755,7 @@ mut_loan beta_borrow tau_future
 
 ```rust
 let mut x = 0;
-let p0 = &reserved x;
+let p0 = &res x;
 // x  -> reserved_loan 'a (u32|u32) 'b u32
 // p0 -> reserved_borrow 'a u32 'b u32
 
