@@ -146,59 +146,60 @@ theorem rename_frameTransport {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : E
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
   exact key Ω.bindings hv ht
 
-/-- The BC images of a hidden-relative transport target are fixed by `σ` when those of its
-    source are. -/
+/-- The BC images of the named bindings of a hidden-relative transport target are fixed by
+    `σ` when those of its source are. -/
 theorem HFrameTransport.fixed_types {H H' : Finset Lifetime} {σ : Lifetime → Lifetime}
     {Ω Ω' : Env} (h : HFrameTransport H H' Ω Ω')
     (hfixed : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
-    ∀ q ∈ Ω'.bindings, q.2.toBC.substLifetimes σ = q.2.toBC := by
+    ∀ x w, (.named x, w) ∈ Ω'.bindings → w.toBC.substLifetimes σ = w.toBC := by
   have key : ∀ {xs ys : List (Binder × Value)},
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
-          q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')) xs ys →
+      List.Forall₂ (HBindingTransport H H') xs ys →
       (∀ p ∈ xs, p.2.toBC.substLifetimes σ = p.2.toBC) →
-      ∀ q ∈ ys, q.2.toBC.substLifetimes σ = q.2.toBC := by
+      ∀ x w, (.named x, w) ∈ ys → w.toBC.substLifetimes σ = w.toBC := by
     intro xs ys hr
     induction hr with
-    | nil => intro _ q hq; simp at hq
+    | nil => intro _ x w hq; simp at hq
     | @cons p q xs ys hp _ ih =>
-        intro hfix r hr
+        intro hfix x w hr
         rcases List.mem_cons.mp hr with he | hr
-        · subst r
-          rw [hp.2.1]
+        · subst q
+          rw [hp.2.1.1 x hp.1]
           exact hfix p (List.mem_cons_self ..)
-        · exact ih (fun s hs => hfix s (List.mem_cons_of_mem _ hs)) r hr
+        · exact ih (fun s hs => hfix s (List.mem_cons_of_mem _ hs)) x w hr
   exact key h.bindings hfixed
+
+/-- A lifetime renaming does not change the symbols of a BC image. -/
+theorem Value.toBC_symbols_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
+    (v.substLifetimes σ).toBC.symbols = v.toBC.symbols := by
+  rw [Value.toBC_renameLifetimes, BC.Value.substLifetimes_eq_mapOpt,
+    BC.Value.symbols_mapOptLifetimes]
 
 /-- **A frozen-fixing renaming is a hidden-relative frame transport**: the hidden lifetimes
     are renamed along with the hidden set; the frozen ones are fixed. -/
 theorem rename_hframeTransport {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
     (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
-    (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
+    (ht : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.substLifetimes σ = w.toBC) :
     HFrameTransport Γ.hidden (Γ.hidden.image σ) Ω (Ω.substLifetimes σ) := by
   refine ⟨(rename_frames σ Ω).symm, ?_⟩
   rw [rename_bindings]
   have key : ∀ bs : List (Binder × Value),
       (∀ p ∈ bs, Value.FrozenLifetimes Γ p.2) →
-      (∀ p ∈ bs, p.2.toBC.substLifetimes σ = p.2.toBC) →
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-              (liveWith Ξ Γ.hidden) →
-            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-              (liveWith Ξ (Γ.hidden.image σ)))
+      (∀ x w, (.named x, w) ∈ bs → w.toBC.substLifetimes σ = w.toBC) →
+      List.Forall₂ (HBindingTransport Γ.hidden (Γ.hidden.image σ))
         bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
     intro bs
     induction bs with
     | nil => intro _ _; exact .nil
     | cons p ps ih =>
         intro hv ht
-        refine .cons ⟨rfl, (Value.toBC_renameLifetimes σ _).trans
-            (ht p (List.mem_cons_self ..)), fun Ξ hp => ?_⟩
+        refine .cons ⟨rfl, ⟨fun x hx => ?_, (Value.toBC_symbols_substLifetimes σ p.2).subset⟩,
+            fun Ξ hp => ?_⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
-            (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
+            (fun x w hq => ht x w (List.mem_cons_of_mem _ hq)))
+        · refine (Value.toBC_renameLifetimes σ _).trans (ht x p.2 ?_)
+          rw [← hx]
+          exact List.mem_cons_self ..
         rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
         apply Value.AllValidLifetimes.renameLive
           (Γ := liveIntersection (liveWith Ξ Γ.hidden) Γ.frozenOrHidden) ?_

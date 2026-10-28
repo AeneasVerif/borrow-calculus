@@ -16,18 +16,36 @@ def liveWith (Ξ : BC.LftCtx) (H : Finset Lifetime) : BC.LftCtx where
   liveValid := fun c hc =>
     ⟨Finset.mem_union_left _ (Ξ.liveValid c hc).1, Finset.mem_union_left _ (Ξ.liveValid c hc).2⟩
 
+/-- The BC images of a binding along a hidden-relative frame transport: equal for a named
+    binding (`Env.toBC` reads only those), and with no new symbol for an anonymous one (a
+    renaming of the hidden lifetimes may change the BC image of an anonymous caller binding,
+    which `hidden_wf` does not constrain). -/
+def HBindingImage (p q : Binder × Value) : Prop :=
+  (∀ x, p.1 = .named x → q.2.toBC = p.2.toBC) ∧ q.2.toBC.symbols ⊆ p.2.toBC.symbols
+
+/-- One binding of a hidden-relative frame transport. -/
+def HBindingTransport (H H' : Finset Lifetime) (p q : Binder × Value) : Prop :=
+  p.1 = q.1 ∧ HBindingImage p q ∧
+    ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
+      q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')
+
 /-- **Frame transport relative to hidden sets.** As `FrameTransport`, but the validity of the
     erased views is transported from contexts in which the hidden lifetimes `H` of the source
     are live to contexts in which the hidden lifetimes `H'` of the target are live: a hidden
     lifetime of the caller frames may be renamed (Reorg-RenameHidden, Reorg-SubstLifetimes)
-    along with the hidden set. -/
+    along with the hidden set. Only the BC images of the named bindings are kept
+    (`HBindingImage`). -/
 structure HFrameTransport (H H' : Finset Lifetime) (Ω Ω' : Env) : Prop where
   frames : Ω.frames = Ω'.frames
-  bindings : List.Forall₂ (fun p q : Binder × Value =>
-    p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H'))
-    Ω.bindings Ω'.bindings
+  bindings : List.Forall₂ (HBindingTransport H H') Ω.bindings Ω'.bindings
+
+theorem HBindingImage.of_eq {p q : Binder × Value} (h : q.2.toBC = p.2.toBC) :
+    HBindingImage p q :=
+  ⟨fun _ _ => h, by rw [h]⟩
+
+theorem HBindingImage.trans {p q r : Binder × Value} (hpq₁ : p.1 = q.1)
+    (h₁ : HBindingImage p q) (h₂ : HBindingImage q r) : HBindingImage p r :=
+  ⟨fun x hx => (h₂.1 x (hpq₁ ▸ hx)).trans (h₁.1 x hx), h₂.2.trans h₁.2⟩
 
 private theorem forall₂_trans_rel {A : Type} {R S T : A → A → Prop}
     (htrans : ∀ a b c, R a b → S b c → T a c)
@@ -59,7 +77,7 @@ theorem liveWith_mono {Ξ : BC.LftCtx} {H H' : Finset Lifetime} (hH : H ⊆ H') 
 theorem HFrameTransport.of_plain {H H' : Finset Lifetime} {Ω Ω' : Env}
     (h : FrameTransport Ω Ω') (hH : H ⊆ H') : HFrameTransport H H' Ω Ω' :=
   ⟨h.frames, h.bindings.imp (fun _ _ hpq =>
-    ⟨hpq.1, hpq.2.1, fun _ hv =>
+    ⟨hpq.1, HBindingImage.of_eq hpq.2.1, fun _ hv =>
       Value.AllValidLifetimes.monoLive (liveWith_mono hH) (hpq.2.2 _ hv)⟩)⟩
 
 theorem HFrameTransport.refl (H : Finset Lifetime) (Ω : Env) : HFrameTransport H H Ω Ω :=
@@ -70,7 +88,7 @@ theorem HFrameTransport.trans {H H₁ H₂ : Finset Lifetime} {Ω Ω₁ Ω₂ : 
     HFrameTransport H H₂ Ω Ω₂ :=
   ⟨h₁.frames.trans h₂.frames,
     forall₂_trans_rel (fun _ _ _ hp hq =>
-      ⟨hp.1.trans hq.1, hq.2.1.trans hp.2.1, fun Ξ hv => hq.2.2 Ξ (hp.2.2 Ξ hv)⟩)
+      ⟨hp.1.trans hq.1, hp.2.1.trans hp.1 hq.2.1, fun Ξ hv => hq.2.2 Ξ (hp.2.2 Ξ hv)⟩)
       h₁.bindings h₂.bindings⟩
 
 /-- A plain frame transport is a hidden-relative one when the target bindings are valid in a
@@ -84,7 +102,7 @@ theorem HFrameTransport.of_plain_valid {H H' : Finset Lifetime} {Ω Ω' : Env} (
   refine ⟨h.frames, forall₂_imp_mem (P := fun q : Binder × Value =>
     q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes K) ?_ h.bindings hK⟩
   intro p q hq hpq
-  refine ⟨hpq.1, hpq.2.1, fun Ξ hv => ?_⟩
+  refine ⟨hpq.1, HBindingImage.of_eq hpq.2.1, fun Ξ hv => ?_⟩
   have hi := runtime_valid_intersection _ (hpq.2.2 _ hv) hq
   refine Value.AllValidLifetimes.monoLive (fun x hx => ?_) hi
   obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
@@ -111,27 +129,68 @@ theorem HFrameTransport.outFrames {H H' : Finset Lifetime} {Ω Ω' : Env}
   let ⟨hf, hb⟩ := related_outFrames h.frames h.bindings
   ⟨hf, hb⟩
 
-private theorem hbinding_images {H H' : Finset Lifetime} {xs ys : List (Binder × Value)}
-    (h : List.Forall₂ (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
-        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')) xs ys) :
-    ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
-      p.1 = q.1 ∧ q.2.toBC = p.2.toBC) xs[i]? ys[i]? := by
-  induction h with
+/-- `bindingImages_frame_images` when only the named bindings keep their BC images. -/
+theorem namedImages_frame_images :
+    ∀ (es es' : List EnvElem),
+      (Env.mk es).frames = (Env.mk es').frames →
+      List.Forall₂ (fun p q : Binder × Value =>
+        p.1 = q.1 ∧ ∀ x, p.1 = .named x → q.2.toBC = p.2.toBC)
+        (Env.mk es).bindings (Env.mk es').bindings →
+      (Env.mk es').toBC = (Env.mk es).toBC ∧
+        (Env.mk es').outFrames.toBC = (Env.mk es).outFrames.toBC := by
+  intro es
+  induction es with
   | nil =>
-      intro i
-      simp only [List.getElem?_nil]
-      exact .none
-  | cons hp ht ih =>
-      intro i
-      cases i with
-      | zero => exact .some ⟨hp.1, hp.2.1⟩
-      | succ i => exact ih i
+      intro es' hf hi
+      cases es' with
+      | nil => exact ⟨rfl, rfl⟩
+      | cons e es' =>
+          cases e with
+          | frame => simp at hf
+          | binding b v => simp at hf
+  | cons e es ih =>
+      intro es' hf hi
+      cases es' with
+      | nil =>
+          cases e with
+          | frame => simp at hf
+          | binding b v => simp at hf
+      | cons e' es' =>
+          cases e with
+          | frame =>
+              cases e' with
+              | binding b v => simp at hf
+              | frame =>
+                  simp only [Env.frames_cons_frame, List.cons.injEq, true_and] at hf
+                  exact ⟨rfl, (ih es' hf hi).1⟩
+          | binding b v =>
+              cases e' with
+              | frame => simp at hf
+              | binding b' v' =>
+                  simp only [Env.frames_cons_binding, List.cons.injEq, true_and] at hf
+                  change List.Forall₂ _ ((b, v) :: (Env.mk es).bindings)
+                    ((b', v') :: (Env.mk es').bindings) at hi
+                  cases hi with
+                  | cons hh htail =>
+                      obtain ⟨hb, hv⟩ := hh
+                      change b = b' at hb
+                      subst b'
+                      obtain ⟨he, ho⟩ := ih es' hf htail
+                      refine ⟨?_, ho⟩
+                      cases b with
+                      | anon => exact he
+                      | named x =>
+                          have hv' : v'.toBC = v.toBC := hv x rfl
+                          change BC.Env.mk ((x, v'.toBC) :: _) =
+                            BC.Env.mk ((x, v.toBC) :: _)
+                          rw [hv']
+                          exact congrArg
+                            (fun Ω : BC.Env => BC.Env.mk ((x, v.toBC) :: Ω.bindings)) he
 
 theorem HFrameTransport.toBC_eq {H H' : Finset Lifetime} {Ω Ω' : Env}
     (h : HFrameTransport H H' Ω Ω') : Ω'.toBC = Ω.toBC :=
-  (bindingImages_frame_images Ω.elems Ω'.elems h.frames (hbinding_images h.bindings)).1
+  (namedImages_frame_images Ω.elems Ω'.elems h.frames
+    (h.bindings.imp (fun _ _ hpq => ⟨hpq.1, hpq.2.1.1⟩))).1
 
 /-- The outer frames stay frozen up to hidden lifetimes along a hidden-relative transport. -/
 theorem HFrameTransport.outerFramesFrozen {Γ Γ' : LftCtx} {Ω Ω' : Env}
@@ -139,12 +198,7 @@ theorem HFrameTransport.outerFramesFrozen {Γ Γ' : LftCtx} {Ω Ω' : Env}
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ' Ω' := by
   have houter := (related_outFrames h.frames h.bindings).2
   have key : ∀ {ps qs : List (Binder × Value)},
-      List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-              (liveWith Ξ Γ.hidden) →
-            q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-              (liveWith Ξ Γ'.hidden)) ps qs →
+      List.Forall₂ (HBindingTransport Γ.hidden Γ'.hidden) ps qs →
       (∀ p ∈ ps, Value.FrozenLifetimes Γ p.2) → ∀ q ∈ qs, Value.FrozenLifetimes Γ' q.2 := by
     intro ps qs hr
     induction hr with
