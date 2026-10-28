@@ -3769,7 +3769,8 @@ theorem Pin.mono_sharedStrict {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.L
     ⟨hw, Relation.ReflTransGen.refl⟩ (fun X a' b' hab hP => by
       have hwa := hab.wf_bwd hD hP.1
       have hstep := BC.ExtSubtype.mono_gen.1 hab hD hwa hP.1
-        ⟨Γ', X, ∅⟩ Α .sharedStrict ⟨hle, subset_rfl, subset_rfl, subset_rfl⟩
+        ⟨Γ', X, ∅⟩ Α .sharedStrict
+        ⟨hle, subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
         (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
         (fun _ hm => by cases hm)
       exact ⟨hwa, Relation.ReflTransGen.head ⟨X, by rw [Chain.ext_ctx]; exact hstep⟩ hP.2⟩)

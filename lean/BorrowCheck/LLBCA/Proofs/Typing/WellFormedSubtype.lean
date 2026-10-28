@@ -151,7 +151,8 @@ theorem Chain.toPin_mono {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx
       have hwb := hab.wf_fwd hD hP.1
       have hstep := BC.ExtSubtype.mono_gen.1
         (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hab) hD hP.1 hwb
-        ⟨Γ', X, ∅⟩ Α .sharedStrict ⟨hle, subset_rfl, subset_rfl, subset_rfl⟩
+        ⟨Γ', X, ∅⟩ Α .sharedStrict
+        ⟨hle, subset_rfl, subset_rfl, subset_rfl, fun _ _ h => absurd h (Finset.notMem_empty _)⟩
         (Or.inl BC.ExtSubtypeMode.isShared_sharedStrict) (fun _ hβ => Or.inl hβ) (.refl _)
         (fun _ hm => by cases hm)
       exact ⟨hwb, Relation.ReflTransGen.tail hP.2 ⟨X, by rw [Chain.ext_ctx]; exact hstep⟩⟩)
