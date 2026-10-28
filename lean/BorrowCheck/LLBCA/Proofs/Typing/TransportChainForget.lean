@@ -302,6 +302,7 @@ theorem mutBorrow (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Op
         (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
         (fun _ ha => Multiset.mem_toFinset.mpr ha)
   exact .mutBorrow rfl le_rfl (by simp [BC.ExtLftCtx.ext]) hkill
+    (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
     (ih α _ Y true (hb.filterLe hα (some α₀)) hc)
 
 /-- **N3 at a reserved loan** (`res = true`; content by `ChainTransport`): the kill chain and the
@@ -335,6 +336,7 @@ theorem resLoan (hD : D.WellFormed) {ℓ : LoanId} {α₀ β₀ : Lifetime} {α 
         (by simp [BC.ExtLftCtx.forbidden, BC.ExtLftCtx.ext])
         (fun _ ha => Multiset.mem_toFinset.mpr ha)
   exact .resLoan rfl le_rfl (by simp [BC.ExtLftCtx.ext]) hkill
+    (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
     (ih α _ Y true (hb.filterLe hα (some α₀)) hc)
     (h.resLoan_future_mu hD hlive hΑY hwf hnbμ)
 

@@ -357,10 +357,10 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     sorry
   case mutBorrow =>
     intros
-    rename_i Γ _ _ _ _ _ _ _ _ β _ _ _ hv hY hcs hch _ ih hΓ hst
+    rename_i Γ _ _ _ _ _ _ _ _ β _ _ _ hv hY hcs hch _ _ ih hΓ hst
     subst hv
     obtain ⟨Γ₁, rfl, hle⟩ := hΓ
-    refine .mutBorrow rfl hY hcs ?_ (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.derefMutBorrow rfl rfl hr)))
+    refine .mutBorrow rfl hY hcs ?_ (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _) (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.derefMutBorrow rfl rfl hr)))
     refine Chain.cons ?_ hch
     rw [BC.ExtLftCtx.kill_ext]
     exact hst (.derefMutBorrow rfl rfl (.base rfl rfl)) _ (hle.trans (BC.Ctx.Le.kill_self Γ₁ β))
@@ -414,10 +414,10 @@ theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ�
     exact .deadShrBorrow rfl
   case resLoan =>
     intros
-    rename_i Γ _ _ _ _ _ _ _ _ _ _ _ α _ _ _ _ _ hv hY hcs hch _ hbc ih hΓ hst
+    rename_i Γ _ _ _ _ _ _ _ _ _ _ _ α _ _ _ _ _ hv hY hcs hch _ _ hbc ih hΓ hst
     subst hv
     obtain ⟨Γ₁, rfl, hle⟩ := hΓ
-    refine .resLoan rfl hY hcs ?_ (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.resLoan rfl rfl hr))) hbc
+    refine .resLoan rfl hY hcs ?_ (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _) (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.resLoan rfl rfl hr))) hbc
     refine Chain.cons ?_ hch
     rw [BC.ExtLftCtx.kill_ext]
     exact hst (.resLoan rfl rfl (.base rfl rfl)) _ (hle.trans (BC.Ctx.Le.kill_self Γ₁ α))

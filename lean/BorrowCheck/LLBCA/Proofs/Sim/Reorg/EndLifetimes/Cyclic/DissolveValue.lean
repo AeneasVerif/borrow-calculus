@@ -1219,7 +1219,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (fun hr => hunique (.ifThenElse rfl rfl hr))
           (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hshc
           (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) hc hval.1) (ht.mono_budget hYY)
-  | @resLoan _ _ Α _ _ inside source current res vis ℓ a₀ b₀ α β p f ss Y₁ hv hY₁ hcs hty hc
+  | @resLoan _ _ Α _ _ inside source current res vis ℓ a₀ b₀ α β p f ss Y₁ hv hY₁ hcs hty _ hc
       hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
@@ -1232,6 +1232,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
             hocc.toUnique ∅)
           hty)
+        (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
         (ihf (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc
           (hside.filterLe (some a₀) (fun _ _ hr => ⟨_, .resLoan rfl rfl hr⟩)) rfl hshc
           (hdist.read (.resLoan rfl rfl (.base rfl rfl))) hc hval.2.2.2.2.1)
@@ -1297,7 +1298,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       -- `ihf` must be stated over contexts `⟨Γ, ∅, C⟩` and the split chosen so that the
       -- consumed sets of the components only shrink.
       sorry
-  | @mutBorrow _ _ _ _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner =>
+  | @mutBorrow _ _ _ _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub _ hinner =>
       subst hv
       have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
           (BC.LftSet.filterLe Γ (some β₀) Α_w) inner :=
@@ -1307,7 +1308,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       have hdistc : (Value.dissolveAt ℓ₀ v_f inner).HiddenDistinct :=
         hdist.read (.derefMutBorrow rfl rfl (.base rfl rfl))
       simp only [Value.dissolveAt]
-      refine .mutBorrow rfl (le_trans hY₁ hYY) hcs ?_ ?_
+      refine .mutBorrow rfl (le_trans hY₁ hYY) hcs ?_ (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _) ?_
       · exact Chain.cons_kill_subtype
           (Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
             hunique_inner.toUnique ∅)

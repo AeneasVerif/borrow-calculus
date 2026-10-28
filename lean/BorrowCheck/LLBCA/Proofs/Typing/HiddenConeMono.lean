@@ -91,6 +91,15 @@ theorem withConsumed (h : ExtConeLe E Γ Γ') (s : Finset Lifetime) :
   show Γ'.consumed ∪ s = Γ.consumed ∪ s
   rw [h.2.2.1]
 
+/-- The field contexts of Forgettable-Adt (consumed `cs(Γ) ∪ s` for a constructor application,
+    `∅` for a folded value). -/
+theorem withConsumedAdt (h : ExtConeLe E Γ Γ') (cons : Bool) (s : Finset Lifetime) :
+    ExtConeLe E (Γ.withConsumed (if cons then Γ.consumed ∪ s else ∅))
+      (Γ'.withConsumed (if cons then Γ'.consumed ∪ s else ∅)) := by
+  cases cons with
+  | true => exact h.withConsumed s
+  | false => exact ⟨h.1, h.2.1, rfl, h.2.2.2.1, h.2.2.2.2⟩
+
 theorem kill (h : ExtConeLe E Γ Γ') (α : Option Lifetime) :
     ExtConeLe E (Γ.kill α) (Γ'.kill α) := by
   refine ⟨?_, ?_, h.2.2.1, h.2.2.2.1.kill α, h.2.2.2.2.kill α⟩
@@ -365,7 +374,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       exact .cyclicResBorrow rfl (hR.chainForget hD (mem_of_le_mem hUY hY) hA
         (BC.Value.WellFormed.mutBorrow_iff.mpr
           ⟨hcomp, hwf', BC.Value.WellFormed.latestFuture hwp hws, by simp⟩) hbc)
-  | resLoan hv hY₁ hcs hch _ hbc ih =>
+  | resLoan hv hY₁ hcs hch hnf _ hbc ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
@@ -374,7 +383,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       have hwcBC := (Value.WellFormed.toBC hwc hD).toWF (Value.WellFormed.toBC_closed hwc hD)
       refine .resLoan rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         ((hR.kill _).chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs)
-          (LftSet.Retarget.refl' ∅) hwcBC hch) ?_
+          (LftSet.Retarget.refl' ∅) hwcBC hch) ((hR.kill _).noForbidden hnf) ?_
         (hR.chainForget hD (mem_of_le_mem hUY hY) hA
           (BC.Value.WellFormed.mutLoan' (BC.Value.WellFormed.latestFuture hwfut hws)) hbc)
       exact ih hR (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
@@ -417,7 +426,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
         (Value.hiddenOf_child_sub (u := .tuple _) (e := .field i)
           (List.getElem?_eq_getElem hi) hvE)
         ⟨_, _, _, Values.WellFormed.get hw i hi⟩
-  | mutBorrow hv hY₁ hcs hch _ ih =>
+  | mutBorrow hv hY₁ hcs hch hnf _ ih =>
       intro Γ' Α' hR hA hUY hY hvE hwf
       subst hv
       obtain ⟨_, _, _, hw⟩ := hwf
@@ -426,7 +435,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
       have hwcBC := (Value.WellFormed.toBC hwc hD).toWF (Value.WellFormed.toBC_closed hwc hD)
       refine .mutBorrow rfl hY₁ (by rw [hR.2.2.1]; exact hcs)
         ((hR.kill _).chain hD hY₁E (Multiset.not_mem_of_inter_empty hcs)
-          (LftSet.Retarget.refl' ∅) hwcBC hch) ?_
+          (LftSet.Retarget.refl' ∅) hwcBC hch) ((hR.kill _).noForbidden hnf) ?_
       exact ih hR (LftSet.Retarget.filterLe' hR.2.2.2.1 hA _) hUY hY
         (Value.hiddenOf_child_sub (e := .deref) rfl hvE) ⟨_, _, _, hwc⟩
   | @adt _ _ _ _ _ _ _ _ _ _ cons _ _ _ _ _ Ys Us hv hd hshape hlenτ hm hlenvs hclause hΓ₁ hlenY
@@ -458,7 +467,7 @@ theorem ForgettableU.mono_cone {Δ : TyVarCtx} (hD : D.WellFormed) {E : Finset L
           case true =>
             exact fun x hx =>
               hY x (Multiset.mem_of_le (le_trans (lftBudgetSum_ge hk') (hconsY hcons).1) hx)
-        exact ih k hk hk' hk'' ((hR.extendC hηs).withConsumed _)
+        exact ih k hk hk' hk'' ((hR.extendC hηs).withConsumedAdt cons _)
           (LftSet.Retarget.mono' (BC.ExtLftCtx.ctxLe_extendC Γ' _) hA) (hUs k hk'' hk') hYk hvk
           ⟨_, _, _, Values.WellFormed.get hw.2.1 k hk⟩
   | ifThenElse hv _ hbc ih =>

@@ -652,7 +652,7 @@ theorem Forgettable.resLoan_loanPremises {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   have hext : chainForget D Δ (.ext Γ) μ Α Y inside
       (.mutLoan β_l (latestFuture f_l ts_l)) := by
     cases hf with
-    | resLoan hv _ _ _ _ hbc =>
+    | resLoan hv _ _ _ _ _ hbc =>
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.resLoan.inj hv
         exact hbc
     | var hv | lit hv | mutLoan hv | deadMutBorrow hv | cyclicMutLoan hv | cyclicMutBorrow hv

@@ -33,7 +33,7 @@ theorem Forgettable.overwritable_of_wellFormed
         intro v π Y U hsize hwf hal hc hr hf
         cases hf with
         | fnPtr hv => exact .fnPtr hv
-        | resLoan hv _ _ hf ht hfuture =>
+        | resLoan hv _ _ hf _ ht hfuture =>
             subst hv
             exact (((chainForget.mutLoan_dead hfuture).leDead hwf.2.1).not_live hal.2.2.1).elim
         | resBorrow hv hf =>

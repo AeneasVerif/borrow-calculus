@@ -219,11 +219,13 @@ theorem ForgettableU.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
         ih i (by simpa only [List.length_map] using hi) hi' hi'')
   case mutBorrow =>
     intros
-    rename_i hv hY hcs hch _ ih
+    rename_i hv hY hcs hch hnf _ ih
     subst hv
-    refine .mutBorrow rfl hY hcs ?_ ih
-    rw [Value.strictView_toBC]
-    exact hch
+    refine .mutBorrow rfl hY hcs ?_ ?_ ih
+    · rw [Value.strictView_toBC]
+      exact hch
+    · rw [Value.strictView_toBC]
+      exact hnf
   case deadMutBorrow =>
     intros
     rename_i hv hnf
@@ -276,11 +278,13 @@ theorem ForgettableU.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     exact .deadShrBorrow rfl
   case resLoan =>
     intros
-    rename_i hv hY hcs hch _ hbc ih
+    rename_i hv hY hcs hch hnf _ hbc ih
     subst hv
-    refine .resLoan rfl hY hcs ?_ ih hbc
-    rw [Value.strictView_toBC]
-    exact hch
+    refine .resLoan rfl hY hcs ?_ ?_ ih hbc
+    · rw [Value.strictView_toBC]
+      exact hch
+    · rw [Value.strictView_toBC]
+      exact hnf
   case resBorrow =>
     intros
     rename_i hv hbcT hbcF

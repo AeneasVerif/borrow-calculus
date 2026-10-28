@@ -613,10 +613,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : InitialViews D Δ Γ_s v w) (hf : ForgettableU D Δ Γ μ Α Y U inside v) :
     ForgettableU D Δ Γ μ Α Y U inside w := by
   cases hf with
-  | resLoan hv hY hcs ht hc hf =>
+  | resLoan hv hY hcs ht hnf hc hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .resLoan rfl hY hcs (by rw [hr.toBC_eq]; exact ht)
+      exact .resLoan rfl hY hcs (by rw [hr.toBC_eq]; exact ht) (by rw [hr.toBC_eq]; exact hnf)
         (hr.forgettable hc) hf
   | resBorrow hv hfT hfF =>
       subst v
@@ -667,10 +667,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi hi' hi''
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi' hi'')
-  | mutBorrow hv hY hcs hs hf =>
+  | mutBorrow hv hY hcs hs hnf hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .mutBorrow rfl hY hcs (by rw [hr.toBC_eq]; exact hs)
+      exact .mutBorrow rfl hY hcs (by rw [hr.toBC_eq]; exact hs) (by rw [hr.toBC_eq]; exact hnf)
         (hr.forgettable hf)
   | deadMutBorrow hv hnf =>
       subst v

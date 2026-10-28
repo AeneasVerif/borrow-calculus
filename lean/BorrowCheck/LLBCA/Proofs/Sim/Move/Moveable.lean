@@ -207,7 +207,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv
             simp only [Value.StructMoveable]
             exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
-        | resLoan hv _ _ hf ht hc =>
+        | resLoan hv _ _ hf _ ht hc =>
             subst hv
             exact absurd hal.2.2.1 ((chainForget.mutLoan_dead hc).leDead hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>

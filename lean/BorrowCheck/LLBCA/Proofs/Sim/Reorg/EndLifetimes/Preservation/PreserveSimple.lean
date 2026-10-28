@@ -624,10 +624,10 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       · intro μ Α Y inside hf
         cases hf with
         | ifThenElse hv => cases hv
-        | resLoan hv hY hcs ht hc hl =>
+        | resLoan hv hY hcs ht _ hc hl =>
             cases hv
             rw [extKill_dead hd] at ht
-            exact .resLoan rfl hY hcs ht (hc.mu_dead_none hd) hl
+            exact .resLoan rfl hY hcs ht (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _) (hc.mu_dead_none hd) hl
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
@@ -1057,7 +1057,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         obtain ⟨Y₁, hY₁, hsub_cf, hinner_cf⟩ :=
           Forgettable.mutBorrow_inv hf
         rw [extKill_dead (Γ := BC.ExtLftCtx.ext (Γ.killSet Alpha).toLftCtx) hdead] at hsub_cf
-        exact .mutBorrow rfl hY₁ (Finset.inter_empty _) hsub_cf
+        exact .mutBorrow rfl hY₁ (Finset.inter_empty _) hsub_cf (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
           (hinner_cf.mu_dead_none hdead)
       have hnewEnd :
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Endable

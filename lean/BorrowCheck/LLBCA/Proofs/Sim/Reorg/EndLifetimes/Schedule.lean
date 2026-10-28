@@ -2055,7 +2055,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget _ _ hsub hforgetInner =>
+            | mutBorrow htarget _ _ hsub _ hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
