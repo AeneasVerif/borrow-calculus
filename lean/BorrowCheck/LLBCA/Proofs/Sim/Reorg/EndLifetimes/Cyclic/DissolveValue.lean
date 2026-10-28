@@ -2229,7 +2229,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
             (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
-              have hexact := hwfw.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+              have hexact := hwfw.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
+                Value.sharedHiddenConstraints_sharedStrict_hyp
               rw [htoView] at hexact
               exact SharedSubtypeVT.trans hm hD hwfw
                 (.mutLoanRight rfl
@@ -2303,10 +2304,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .botEnter rfl
         (ih hm hΓΓ' ⟨_, hwf.2.2.1,
             fun hread => hunique (.bot rfl rfl hread)⟩)
-  | adt hv hτ hd hα hlenτ hcompat hn hηs hfields hlen hcomponents ih =>
+  | adt hv hτ hd hα hlenτ hcompat hn hηs hηρ hfields hlen hcomponents ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
-      refine .adt rfl hτ hd hα hlenτ hcompat hn hηs hfields
+      refine .adt rfl hτ hd hα hlenτ hcompat hn hηs
+        hηρ hfields
         (by simpa [Values.dissolveAt_eq_map] using hlen)
         (fun k hk hk' => ?_)
       have hkSource := hk
@@ -2357,6 +2359,9 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      rintro hm hΓΓ' ⟨Α_v, hwf, hunique⟩
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' ⟨_, hwf, hunique⟩) hsub
   | symbolicElim hv ht hs ih =>
       intro _ _ _
       subst hv

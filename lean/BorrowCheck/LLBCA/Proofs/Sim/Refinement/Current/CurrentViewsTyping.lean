@@ -95,6 +95,8 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Values.WellFormed.get hw.2.1 i hi)
   | mutLoanRightExists hσ hmE hs hb ih =>
       exact .mutLoanRightExists hσ hmE (ih hrel hsrc hw) hb
+  | resBorrowRightExists hσ hmE hs hb ih =>
+      exact .resBorrowRightExists hσ hmE (ih hrel hsrc hw) hb
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -204,11 +206,11 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hlenα hlenτ hc hn hη hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hn hη hηρ hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hn hη hηρ hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri

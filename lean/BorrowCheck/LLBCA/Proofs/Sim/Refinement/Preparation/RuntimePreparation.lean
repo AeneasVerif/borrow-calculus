@@ -430,7 +430,8 @@ theorem SharedSubtypeVT.tuple_fields
   | shrLoanRight | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | adtView => simp_all only [reduceCtorEq]
+  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
+      simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω Ω' : Env}
@@ -516,7 +517,8 @@ theorem SharedSubtypeVT.cons_fields
   | shrLoanRight | fnPtr
   | mutBorrowExists | cyclicMutBorrowExists | deadMutBorrowExists | mutLoanExists
   | virtualMutLoanExists | fakeMutLoanExists | resBorrowExists | cyclicResBorrowExists
-  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | adtView => simp_all only [reduceCtorEq]
+  | resLoanExists | cyclicResLoanExists | mutLoanRightExists | resBorrowRightExists | adtView =>
+      simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ηs : List Lifetime} {m : BC.ExtSubtypeMode} {Ω Ω' : Env} {pre : Path}

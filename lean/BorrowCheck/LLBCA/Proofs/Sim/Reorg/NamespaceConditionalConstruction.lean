@@ -130,7 +130,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | adt hs | adtView hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs | ghost hs =>
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
-  | shrLoanRight ht | mutLoanRightExists ht =>
+  | shrLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht =>
       cases ht
   | symbolicElim hs | symbolicSubtype hs =>
       cases hs
@@ -149,7 +149,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hview generalizing s lit ρ with
   | lit hs ht hi | var hs ht hc | mutBorrow hs ht hl hc hi ih
   | mutBorrowExists hs ht | cyclicMutBorrowExists hs ht | deadMutBorrowExists hs ht
-  | fakeMutLoanExists hs ht | cyclicResBorrowExists hs ht | adtView hs ht | mutLoanRightExists ht
+  | fakeMutLoanExists hs ht | cyclicResBorrowExists hs ht | adtView hs ht | mutLoanRightExists ht | resBorrowRightExists ht
   | cyclicMutBorrow hs ht hl hc hi | deadMutBorrow hs ht hl hc hi
   | shrBorrow hs ht hl hi | deadShrBorrow hs ht hl hi
   | fakeMutLoan hs ht hl hi ih | shrLoan hs ht hi ih

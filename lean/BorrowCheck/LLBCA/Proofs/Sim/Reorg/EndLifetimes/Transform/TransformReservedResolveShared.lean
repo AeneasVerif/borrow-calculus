@@ -418,7 +418,11 @@ private theorem resolve_returned_view {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     BC.ExtSubtype.shared_change_alpha hm
       (BC.ExtSubtype.regular_to_shared hm (hwBorrow.2.2.2.2.1.mem_subtype hτ)) ∅
   have hv₁ := SharedSubtypeVT.trans_hasType hm hwf.declsWf hwCurrent
-    (hwCurrent.shared_toBC hm hwf.declsWf) hcurrent
+    (hwCurrent.shared_toBC Γ hm hwf.declsWf
+      /- TODO(exadt-w3): S-ADT. The returned value's shared view in the mode `m` needs
+         `Γ ⊢ η ≥ ρ` for its folded ADT values seen in `shared-exists(ρ)`
+         (`shared_hidden_constraints(Γ, m, ·)`), which the resolution does not carry. -/
+      sorry) hcurrent
   have hv := SharedSubtypeVT.trans hm hwf.declsWf hwCurrent hv₁ hs₂
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf hm ⟨_, hwCurrent⟩ hv
 
@@ -656,11 +660,11 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
             (hm.cross_isShared _ _) hmem).mono_of_wf hwf.declsWf hwReturned hΓ
             (hm.cross_isShared _ _)) hs
       · exact .cyclicResBorrowExists rfl ht hmρ hge hmem hc hs
-  | adt hv ht hd hα hlenτ hcompat hn hη hf hlen hs ih =>
+  | adt hv ht hd hα hlenτ hcompat hn hη hηρ hf hlen hs ih =>
       intro hm hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .adt rfl ht hd hα hlenτ hcompat hn hη hf (by simpa using hlen) ?_
+      refine .adt rfl ht hd hα hlenτ hcompat hn hη hηρ hf (by simpa using hlen) ?_
       intro i hi hi'
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
@@ -707,6 +711,9 @@ private theorem resolve_shared_view {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : 
   | mutLoanRightExists ht hmρ hs hsub ih =>
       intro hm hΓ π hr
       exact .mutLoanRightExists ht hmρ (ih hm hΓ hr) hsub
+  | resBorrowRightExists ht hmρ hs hsub ih =>
+      intro hm hΓ π hr
+      exact .resBorrowRightExists ht hmρ (ih hm hΓ hr) hsub
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_sharedLoan_target

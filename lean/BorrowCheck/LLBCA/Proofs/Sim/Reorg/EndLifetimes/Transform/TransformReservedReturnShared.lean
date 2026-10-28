@@ -56,6 +56,9 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutLoanRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .mutLoanRightExists ht hρ (ih hm he hΓ) hsub
+  | resBorrowRightExists ht hρ hinner hsub ih =>
+      intro hm he hΓ
+      exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)
@@ -183,6 +186,9 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutLoanRightExists ht hρ hinner hsub ih =>
       intro hm he hΓ
       exact .mutLoanRightExists ht hρ (ih hm he hΓ) hsub
+  | resBorrowRightExists ht hρ hinner hsub ih =>
+      intro hm he hΓ
+      exact .resBorrowRightExists ht hρ (ih hm he hΓ) hsub
   | shrLoanRight ht hs ih =>
       intro hm he hΓ
       exact .shrLoanRight ht (ih hm he hΓ)
@@ -466,7 +472,8 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ .sharedStrict target σ := by
   intro σ hσ
   have hm := BC.ExtSubtypeMode.isShared_sharedStrict
-  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw (hw.shared_toBC hm hD) ht
+  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw
+    (hw.shared_toBC Γ hm hD Value.sharedHiddenConstraints_sharedStrict_hyp) ht
   have hv := SharedSubtypeVT.trans hm hD hw hv₁
     (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))
   exact h.subtypeSteps.sharedSubtype hD hm ⟨Α, hw⟩ hv

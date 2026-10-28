@@ -125,7 +125,12 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         obtain ⟨Α, hwc⟩ := hwf.wellFormed_of_envRead hrc
         have hcs : SharedSubtypeVT D Δ _ .sharedStrict _ _ := hmd.1.strict_eq ▸ hc
         have hc' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwc
-          (SharedSubtypeVT.liftStrict hmd.1 hcs) hsi
+          (SharedSubtypeVT.liftStrict Γ hmd.1
+            /- TODO(exadt-w3): S-ADT. Lifting the reserved-loan content's `shared-strict`
+               view to the access mode needs `Γ ⊢ η ≥ ρ` for the folded ADT values of the
+               content seen in `shared-exists(ρ)` (`shared_hidden_constraints`), which the
+               access invariant does not carry. -/
+            sorry hcs) hsi
         obtain ⟨va, π', he, ht, hl⟩ := decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty
           hac hcap _ ⟨_, hmd, hc'⟩ P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
           Env.ZeroReach.empty
@@ -215,7 +220,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf hwc
+            HasType.sharedView BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf Γ
+              Value.sharedHiddenConstraints_sharedStrict_hyp hwc
               hwb.2.2.2.2.1 hm hty
           have hview' := SharedSubtypeVT.trans BC.ExtSubtypeMode.isShared_sharedStrict
             hwf.declsWf hwc hview (hmd.1.strict_eq ▸ hc)
@@ -1111,6 +1117,17 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | resBorrowRightExists hσ hmρ hinner hb ih =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          exact ⟨_, pre, .base rfl rfl, ⟨_, hmd, hwhole⟩, hal⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
   | adtView hv hσ hmρ hview =>
       -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
       subst hv
@@ -1176,7 +1193,8 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   subst k
   obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
-    (.of_strict (hwf.sharedSubtype_refl BC.ExtSubtypeMode.isShared_sharedStrict hread hto))
+    (.of_strict (hwf.sharedSubtype_refl Γ BC.ExtSubtypeMode.isShared_sharedStrict
+      Value.sharedHiddenConstraints_sharedStrict_hyp hread hto))
     _ rfl _ rfl pre ρ hal
     (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 

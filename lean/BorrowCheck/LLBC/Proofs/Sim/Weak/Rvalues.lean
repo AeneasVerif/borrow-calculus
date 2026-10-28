@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hs : Ω.WeakWellFormed D Δ Γ) (hc : Ω.ClosedCycles) :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') (hs : Ω.WeakWellFormed D Δ Γ) (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
   cases h with
   | op hrv hop => exact hop.closed_preserves hc
@@ -24,16 +24,16 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.resLoan hv) hn).consAnon Value.ClosedCycles.resBorrow
-  | shrBorrowFresh hrv hp hβ hα hs hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hs hvalid hfresh hw hv =>
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.shrLoan hv) hn).consAnon Value.ClosedCycles.shrBorrow
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hv' hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hv' hvalid hfresh hw hv =>
       subst hv
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets he ⟨hs, hc⟩).2
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       exact (hc₁.wrap hread hw).consAnon Value.ClosedCycles.shrBorrow
-  | shrBorrowLoan hrv he hp hβ hα hproj hv' hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hv' hvalid hfresh hw hv =>
       subst hv
       have hc₁ := (Env.ClosedCycles.enlargeCyclicSets he ⟨hs, hc⟩).2
       have hread := hproj.read_at_output
@@ -81,7 +81,7 @@ theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
   have hD := hs.declsWf
   have hΔ := hs.tyVarsWf
@@ -113,7 +113,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
       exact ⟨hpf, htp, htf, .refl rfl, htf, by simp⟩
-  | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hview hvalid hfresh hw hv =>
       rename_i p va τ π ℓ α β
       subst hv
       have hva := hp.read_at_output.weak_value hb
@@ -123,7 +123,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         exact (BC.Compat.shrLoan rfl (.refl rfl)).symm
       exact WeakOperands.bindings_cons
         (hw.weak_bindings hD hΔ hb hva hp.read_at_output hcomp) ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
       subst hv
       have hb := (Env.WeakWellFormed.enlargeCyclicSets he hs).bindingsWf
       rename_i p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P vis_l α₀ β α α_l
@@ -135,7 +135,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         exact .refl rfl
       exact WeakOperands.bindings_cons
         (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
       subst hv
       have hb := (Env.WeakWellFormed.enlargeCyclicSets he hs).bindingsWf
       rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
@@ -191,7 +191,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (h : EvalRv D Δ Γ Ω (.mutBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.mutBorrow p) v Γ' Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   have hD := hs.1.declsWf
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩
@@ -206,7 +206,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 
 theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (h : EvalRv D Δ Γ Ω (.resBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.resBorrow p) v Γ' Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   have hD := hs.1.declsWf
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩

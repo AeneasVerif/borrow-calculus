@@ -255,6 +255,9 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | mutLoanRightExists ht hm hi hs ih =>
       intro α β p c f v ηs Γwf Α ad he hw
       exact .mutLoanRightExists ht hm (ih he hw) hs
+  | resBorrowRightExists ht hm hi hs ih =>
+      intro α β p c f v ηs Γwf Α ad he hw
+      exact .resBorrowRightExists ht hm (ih he hw) hs
   | bot ht hc =>
       intro α β p c f v ηs Γwf Α ad he hw
       rw [he] at hc hw
@@ -307,6 +310,9 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | mutLoanRightExists ht hm hi hs ih =>
       intro α β p f v Γwf Α ad he hw
       exact .mutLoanRightExists ht hm (ih he hw) hs
+  | resBorrowRightExists ht hm hi hs ih =>
+      intro α β p f v Γwf Α ad he hw
+      exact .resBorrowRightExists ht hm (ih he hw) hs
   | bot ht hc =>
       intro α β p f v Γwf Α ad he hw
       rw [he] at hc hw
@@ -653,6 +659,7 @@ private inductive VTC :
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hn : n < T_d.constructors.length) →
       ηs.length = (T_d.ctorExists n).length →
+      (∀ ρ, m = .sharedExists ρ → ∀ l (hl : l < ηs.length), LftGe Γ (some ηs[l]) ρ) →
       T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
@@ -764,7 +771,7 @@ private theorem VTC.toVT {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | botBot h0 h1 => exact .botBot rfl h0 h1
   | botEnter h0 => exact .botEnter rfl h0
   | shrLoanLeft h0 => exact .shrLoanLeft rfl h0
-  | adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 => exact .adt rfl h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
+  | adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => exact .adt rfl h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
   | adtView h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 => exact .adtView rfl h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
   | cons h0 h1 h2 h3 h4 => exact .cons rfl h0 h1 h2 h3 h4
   | symbolicElim h0 h1 => exact .symbolicElim rfl h0 h1
@@ -789,6 +796,7 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | mutLoanRight ht hi ih => exact .mutLoanRight ht (ih hbot hcore (hP _ _ hΓ') BC.ExtSubtypeMode.isShared_sharedStrict)
   | shrLoanRight ht hi ih => exact .shrLoanRight ht (ih hbot hcore hΓ' hm)
   | mutLoanRightExists ht hmρ hi hs ih => exact .mutLoanRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
+  | resBorrowRightExists ht hmρ hi hs ih => exact .resBorrowRightExists ht hmρ (ih hbot hcore hΓ' hm) hs
   | lit hv h0 h1 =>
       subst hv
       exact hcore hΓ' hm (.lit h0 h1)
@@ -906,9 +914,9 @@ private theorem SharedSubtypeVT.wrapLift {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' 
   | shrLoanLeft hv h0 _ =>
       subst hv
       exact hcore hΓ' hm (.shrLoanLeft h0)
-  | adt hv h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 _ =>
+  | adt hv h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 _ =>
       subst hv
-      exact hcore hΓ' hm (.adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9)
+      exact hcore hΓ' hm (.adt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10)
   | adtView hv h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 _ =>
       subst hv
       exact hcore hΓ' hm (.adtView h0 h1 h2 h3 h4 h5 h6 h7 h8 h9)
@@ -1208,7 +1216,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
           ∀ {w : Value} {ad : Bool}, w.WellFormed D Δ Γwf Αw ad →
           w.toBC = τ_view → SharedSubtypeVT D Δ Γ' m w τ := by
         intro β τ_view hview w ad hwfa htoa
-        have hexact := hwfa.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+        have hexact := hwfa.shared_toBC Γ' BC.ExtSubtypeMode.isShared_sharedStrict hD
+          Value.sharedHiddenConstraints_sharedStrict_hyp
         rw [htoa] at hexact
         exact SharedSubtypeVT.trans hm hD hwfa
           (.mutLoanRight rfl (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2)) hview
@@ -1397,13 +1406,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         have hwfk := Values.WellFormed.get hwf.2.1 k hk
         exact lift (hfieldsub k hk) Αw hret hwfk (ih k hk rfl Αw hret hwfk) hP hm h
       cases hc with
-      | adt hτ hd hlenα hlenτV hcompat hn hη hftEq hlenf hfields =>
+      | adt hτ hd hlenα hlenτV hcompat hn hη hηρ hftEq hlenf hfields =>
           /- Metadata compatibility composes across the two layouts without
              imposing a semantic comparison on folded lifetime headers; the field
              premise is transported by the `Subtype-Adt` field sub-derivations. -/
           exact .adt rfl hτ hd hlenα (hlenτ.symm.trans hlenτV)
             (fun j hj => (hcompatτ j (by omega)).symm.trans (hcompat j (by omega)))
-            hn hη hftEq (by omega)
+            hn hη hηρ hftEq (by omega)
             (fun k hk hk' => hfield k (by omega) (hfields k (by omega) hk'))
       | adtView hτ hmρ hd hlenα hlenτV hcompat hn hftEq hlenf hfields =>
           exact .adtView rfl hτ hmρ hd hlenα (hlenτ.symm.trans hlenτV)

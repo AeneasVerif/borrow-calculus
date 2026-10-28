@@ -53,6 +53,9 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | mutLoanRightExists hσ hmρ h hs ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .mutLoanRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
+  | resBorrowRightExists hσ hmρ h hs ih =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
+      exact .resBorrowRightExists hσ hmρ (ih hm heq hsub hcurrent) hs
   | resLoanDeadRight hσ hd hpc hcf h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α hm heq hsub hcurrent
       exact .resLoanDeadRight hσ hd hpc hcf (ih hm heq hsub hcurrent)

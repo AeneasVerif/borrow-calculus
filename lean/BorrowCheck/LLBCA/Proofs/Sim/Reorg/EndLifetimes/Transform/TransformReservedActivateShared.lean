@@ -67,6 +67,9 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | mutLoanRightExists ht hρ hinner hsub ih =>
       intro hmI he hΓ
       exact .mutLoanRightExists ht hρ (ih hmI he hΓ) hsub
+  | resBorrowRightExists ht hρ hinner hsub ih =>
+      intro hmI he hΓ
+      exact .resBorrowRightExists ht hρ (ih hmI he hΓ) hsub
   | shrLoanRight ht hs ih =>
       intro hmI he hΓ
       exact .shrLoanRight ht (ih hmI he hΓ)
@@ -195,6 +198,9 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | mutLoanRightExists ht hρ hinner hsub ih =>
       intro hmI he hΓ
       exact .mutLoanRightExists ht hρ (ih hmI he hΓ) hsub
+  | resBorrowRightExists ht hρ hinner hsub ih =>
+      intro hmI he hΓ
+      exact .resBorrowRightExists ht hρ (ih hmI he hΓ) hsub
   | shrLoanRight ht hs ih =>
       intro hmI he hΓ
       exact .shrLoanRight ht (ih hmI he hΓ)
@@ -482,7 +488,7 @@ theorem Env.activateReserved_wellFormed
     intro t hm
     have hsm := BC.ExtSubtypeMode.isShared_sharedStrict
     have hv₁ := SharedSubtypeVT.trans_hasType hsm hD hwCurrent
-      (hwCurrent.shared_toBC hsm hD) hcurrent
+      (hwCurrent.shared_toBC Γ hsm hD Value.sharedHiddenConstraints_sharedStrict_hyp) hcurrent
     have hv := SharedSubtypeVT.trans hsm hD hwCurrent hv₁
       (BC.ExtSubtype.regular_to_shared hsm (hwB.2.2.2.2.1.mem_subtype hm))
     exact hseq.subtypeSteps.sharedSubtype hD hsm ⟨_, hwCurrent⟩ hv

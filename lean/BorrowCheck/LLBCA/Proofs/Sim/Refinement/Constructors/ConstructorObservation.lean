@@ -360,6 +360,14 @@ theorem SharedSubtypeVT.constructor_child
       -- valid constructor-sensitive head) does not apply; needs "an extended subtype
       -- of a constructor-sensitive head in a live shared mode is one, or a dead loan".
       sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro Α allow e child hm hdesc hw hvl htl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the intermediate type
+      -- `τ₁` of the view is only related to the constructor-sensitive target by
+      -- extended subtyping, so the induction hypothesis (which needs `τ₁` to be a
+      -- valid constructor-sensitive head) does not apply; needs "an extended subtype
+      -- of a constructor-sensitive head in a live shared mode is one, or a dead loan".
+      sorry
   | botBot hv ht hc | bot ht hc =>
       intro Α allow e child hm hdesc hw hvl htl hh
       cases ht
@@ -434,6 +442,13 @@ theorem SharedSubtypeVT.cml_constructor_base
   | mutLoanRightExists ht hρ hs hb ih =>
       intro vis ℓ Α_c α future suffix Α allow hm he hw hD hl hh
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists: the induction
+      -- hypothesis at the intermediate type `τ₁` needs `τ₁` to be a valid
+      -- constructor-sensitive head, which extended subtyping into the target does not
+      -- give (see `constructor_child`).
+      sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro vis ℓ Α_c α future suffix Α allow hm he hw hD hl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the induction
       -- hypothesis at the intermediate type `τ₁` needs `τ₁` to be a valid
       -- constructor-sensitive head, which extended subtyping into the target does not
       -- give (see `constructor_child`).
@@ -570,6 +585,12 @@ theorem SharedSubtypeVT.reserved_constructor_base
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro base Α allow hm he hw hD hl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists) (as in
+      -- `constructor_child`): the intermediate type `τ₁` is not known to be a
+      -- constructor-sensitive head.
+      sorry
   | bot ht hc =>
       intro base Α allow hm he hw hD hl hh
       cases ht
@@ -664,6 +685,12 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro child hm he hvl htl hh htw
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists) (as in
+      -- `constructor_child`): the intermediate type `τ₁` is not known to be a
+      -- constructor-sensitive head.
+      sorry
   | bot ht hc =>
       intro child hm he hvl htl hh htw
       cases ht
@@ -727,6 +754,12 @@ theorem SharedSubtypeVT.conditional_constructor_child
   | mutLoanRightExists ht hρ hs hb ih =>
       intro child he hl hh
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists (as in
+      -- `constructor_child`): the intermediate type `τ₁` is not known to be a
+      -- constructor-sensitive head.
+      sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro child he hl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists) (as in
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry
@@ -823,7 +856,12 @@ theorem PlaceEval.constructor_observation_forward
       have himage := hwf.toWellFormed.cml_payload_view hr hb List.mem_cons_self
       have hbound := BC.ExtSubtype.trans_ext (BC.SharedSubtype.toExt hm.1 himage) hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hm.1 hwf.declsWf hcw
-        (hwf.sharedSubtype_refl hm.1 hrchild rfl) hbound)
+        (hwf.sharedSubtype_refl Γ hm.1
+          /- TODO(exadt-w3): S-ADT. The cyclic content's shared view in the mode of the
+             observation needs `Γ ⊢ η ≥ ρ` for the folded ADT values of the content seen in
+             `shared-exists(ρ)` (`shared_hidden_constraints(Γ, m, ·)`); not carried by the
+             observation's hypotheses. -/
+          sorry hrchild rfl) hbound)
 
 end BorrowCheck.LLBCA
 
@@ -1363,6 +1401,12 @@ private theorem SharedSubtypeVT.activated_child
   | mutLoanRightExists ht hρ hs hb ih =>
       intro child he hl hh htw
       -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists (as in
+      -- `constructor_child`): the intermediate type `τ₁` is not known to be a
+      -- constructor-sensitive head.
+      sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro child he hl hh htw
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists) (as in
       -- `constructor_child`): the intermediate type `τ₁` is not known to be a
       -- constructor-sensitive head.
       sorry

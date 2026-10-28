@@ -867,9 +867,18 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       | some β =>
           exact ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
             (by simp [BC.Value.ConstructorHead, BC.Value.ObservationHead])
-  | mutLoanRightExists ht hρ hs hb ih =>
+  | mutLoanRightExists ht hρ hs hb ih
+  | resBorrowRightExists ht hρ hs hb ih =>
       intro s b child pin other he hl hh
-      -- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists: the intermediate type `τ₁`
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the intermediate type `τ₁`
+      -- is only related to the constructor-sensitive target by extended subtyping, so the
+      -- induction hypothesis (which needs `τ₁` to be a valid constructor-sensitive head)
+      -- does not apply; needs "an extended subtype of a constructor-sensitive head in a
+      -- live shared mode is one, or a dead loan" (as in `constructor_child`).
+      sorry
+  | resBorrowRightExists ht hρ hs hb ih =>
+      intro s b child pin other he hl hh
+      -- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (as for MutableLoan-Right-Exists): the intermediate type `τ₁`
       -- is only related to the constructor-sensitive target by extended subtyping, so the
       -- induction hypothesis (which needs `τ₁` to be a valid constructor-sensitive head)
       -- does not apply; needs "an extended subtype of a constructor-sensitive head in a

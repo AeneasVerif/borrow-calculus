@@ -80,6 +80,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | tuple hsource hτ hlen hcomponents =>
       subst hsource
       injection hsrc with hvalues
@@ -658,11 +660,14 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
-  | adt hsource hτv hd hα hlenτ hcompat hn hηs hfield hlen hcomponents =>
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | adt hsource hτv hd hα hlenτ hcompat hn hηs hηρ hfield hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7
-      exact .adt rfl hτv hd hα hlenτ hcompat hn hηs hfield (by simpa using hlen)
+      exact .adt rfl hτv hd hα hlenτ hcompat hn hηs
+        hηρ hfield (by simpa using hlen)
         (hfields hlen hm hΓΓ' hcomponents)
   | adtView hsource hτv hmρ hd hα hlenτ hcompat hn hfield hlen hcomponents =>
       subst hsource

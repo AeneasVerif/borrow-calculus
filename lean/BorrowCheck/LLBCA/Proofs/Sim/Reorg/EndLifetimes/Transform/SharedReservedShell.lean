@@ -182,6 +182,8 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       exact .shrLoanRight hτ (ih hm hΓ hsrc)
   | mutLoanRightExists hτ hmρ hi hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓ hsrc) hsub
+  | resBorrowRightExists hτ hmρ hi hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓ hsrc) hsub
   | resLoanDeadRight hτ hd hp hf hi ih =>
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (ih hm hΓ hsrc)

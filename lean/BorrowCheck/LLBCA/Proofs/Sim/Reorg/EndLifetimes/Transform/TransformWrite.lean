@@ -77,6 +77,8 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | box he hτ hi ih =>
       subst he
       cases hsrc
@@ -351,6 +353,8 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | fakeMutLoan he hτ hle hi ih =>
       subst he
       cases hsrc
@@ -854,6 +858,8 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | virtualMutLoan he hle hmem hs =>
       subst he
       cases hsrc
@@ -1124,6 +1130,8 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | botBot he hτ hc =>
       subst he
       cases hsrc
@@ -1565,6 +1573,8 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hsrc) hsub
   | cyclicMutBorrow he hτ hle hp hc =>
       subst he
       cases hsrc

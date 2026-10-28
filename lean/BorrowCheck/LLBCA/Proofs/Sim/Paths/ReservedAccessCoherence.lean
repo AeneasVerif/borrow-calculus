@@ -506,6 +506,7 @@ private theorem no_live_reserved_empty_future
   | botBot he ht | adt he ht | adtView he ht | cons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
   | mutLoanRightExists ht => cases ht
+  | resBorrowRightExists ht => cases ht
   | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by

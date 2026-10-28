@@ -140,6 +140,11 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | fnPtr he ht => cases ht
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
   | mutLoanRightExists ht => cases ht
+  | resBorrowRightExists ht =>
+      /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (new rule): the view
+         `v ⊑ τ₁` with `τ₁ ≤_m &res α τ_p β τ_f`; needs the observation for `τ₁` (any type)
+         composed with the BC step, i.e. the induction on the shared-typing derivation. -/
+      sorry
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -165,7 +170,11 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   | none => cases hβ
   | some β =>
       have hold : SharedSubtypeVT D Δ Γ m child (.mutBorrow (some β) f p) :=
-        SharedSubtypeVT.trans_hasType hm.1 hD hw.2.1 (hw.2.1.shared_toBC hm.1 hD) hw.2.2
+        SharedSubtypeVT.trans_hasType hm.1 hD hw.2.1 (hw.2.1.shared_toBC Γ hm.1 hD
+          /- TODO(exadt-w3): S-ADT. The child's shared view in the observation mode needs
+             `Γ ⊢ η ≥ ρ` for its folded ADT values seen in `shared-exists(ρ)`
+             (`shared_hidden_constraints(Γ, m, ·)`), not carried by the observation. -/
+          sorry) hw.2.2
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep
           ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
@@ -200,6 +209,9 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | fakeMutLoanSkip he | botEnter he | shrLoanLeft he | ghost he => cases he
       | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he
       | mutLoanRightExists he => cases he
+      | resBorrowRightExists he =>
+        /- TODO(exadt-w3): SharedSubtype-ReservedBorrow-Right-Exists (new rule), as above. -/
+        sorry
 
 end BorrowCheck.LLBCA
 

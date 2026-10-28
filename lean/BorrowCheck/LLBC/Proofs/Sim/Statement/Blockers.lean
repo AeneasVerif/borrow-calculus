@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hs : ExecutionState D Δ Γ Ω) :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.1 hs.2⟩
   cases h with
@@ -24,13 +24,13 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw
           hv).resBorrow_weak_preserves hs).1
-  | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
@@ -38,7 +38,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hr := hp.read_at_output

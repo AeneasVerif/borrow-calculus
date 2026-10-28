@@ -136,6 +136,7 @@ theorem normalize_literal_place
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | fakeMutLoan
   | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot | mutLoanRight
   | mutLoanRightExists | shrLoanRight | activatedResLoan | activatedResBorrow | cyclicResBorrow
+  | resBorrowRightExists | shrLoanRight | activatedResLoan | activatedResBorrow | cyclicResBorrow
   | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr =>
       simp_all only [reduceCtorEq]

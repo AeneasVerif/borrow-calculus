@@ -98,7 +98,7 @@ private theorem SharedSubtypeVT.adt_transparent
   | lit | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | mutLoan | mutLoanExists
   | cyclicMutLoan | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView
-  | cons | bot | mutLoanRight | mutLoanRightExists | shrLoanRight | fnPtr =>
+  | cons | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
@@ -126,7 +126,7 @@ private theorem SharedSubtypeVT.cml_adt_future
   | mutLoan | mutLoanExists | virtualMutLoan | virtualMutLoanExists | fakeMutLoan
   | fakeMutLoanExists | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | adtView | cons | bot
-  | shrLoanLeft | mutLoanRight | mutLoanRightExists | shrLoanRight | fnPtr =>
+  | shrLoanLeft | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | fnPtr =>
       simp_all only [reduceCtorEq]
   | resLoan | resLoanExists | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
   | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan
@@ -158,7 +158,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resBorrow | resBorrowExists
   | cyclicResLoan | cyclicResLoanExists | cyclicResBorrow | cyclicResBorrowExists
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | bot | mutLoanRight | mutLoanRightExists | shrLoanRight
+  | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight
   | resLoanDeadRight | resBorrowRight | fnPtr | ghost => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
@@ -191,7 +191,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       | botBot | botEnter | shrLoanLeft | adt | adtView | cons | resLoan | resLoanExists
       | resBorrow | resBorrowExists | cyclicResLoan | cyclicResLoanExists
       | cyclicResBorrow | cyclicResBorrowExists | activatedResLoan | activatedResBorrow
-      | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists
+      | activatedResLoanSkip | activatedResBorrowSkip | bot | mutLoanRight | mutLoanRightExists | resBorrowRightExists
       | shrLoanRight | resLoanDeadRight | resBorrowRight | symbolicElim
       | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr | ghost =>
           simp_all only [reduceCtorEq]

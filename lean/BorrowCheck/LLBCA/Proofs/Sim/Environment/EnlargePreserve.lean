@@ -648,6 +648,9 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | mutLoanRightExists hτ hm _ hs ih =>
       intro v' he
       exact .mutLoanRightExists hτ hm (ih _ he) hs
+  | resBorrowRightExists hτ hm _ hs ih =>
+      intro v' he
+      exact .resBorrowRightExists hτ hm (ih _ he) hs
   | adtView hv hτ hm hd hlenα hlenτ hcompat hn hfield hlen _ ih =>
       intro v' he
       subst hv
@@ -790,12 +793,12 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | resBorrowRight hτ hinner ih =>
       intro v' he
       exact .resBorrowRight hτ (ih _ he)
-  | adt hv hτ hd hlenα hlenτ hcompat hm hηs hfield hlen _ ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
       intro v' he
       subst hv
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
-      exact .adt rfl hτ hd hlenα hlenτ hcompat hm hηs hfield (by omega)
+      exact .adt rfl hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield (by omega)
         (fun k hk hk' => ih k (by omega) hk' _ (hget k hk (by omega)))
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       intro v' he

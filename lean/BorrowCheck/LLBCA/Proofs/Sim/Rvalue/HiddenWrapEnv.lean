@@ -674,7 +674,10 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
   | mutLoanRightExists hτ hm _ hs ih =>
       intro S v' hS hr hw
       exact .mutLoanRightExists hτ hm (ih hS hr hw) hs
-  | adt hv hτ hD hlenα hlenτ hcompτ hn hηs hf hlen hall ih =>
+  | resBorrowRightExists hτ hm _ hs ih =>
+      intro S v' hS hr hw
+      exact .resBorrowRightExists hτ hm (ih hS hr hw) hs
+  | adt hv hτ hD hlenα hlenτ hcompτ hn hηs hηρ hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -683,7 +686,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LftCtx} {m : BC.ExtSubtypeMode} 
           cases hv'
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
-          refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hηs hf (by simpa using hlen)
+          refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hηs hηρ hf (by simpa using hlen)
             (fun j hj hj' => ?_)
           by_cases hji : j = i
           · subst hji

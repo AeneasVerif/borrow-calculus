@@ -356,7 +356,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | fakeMutLoan hv ht | fakeMutLoanExists hv ht | shrLoan hv ht | box hv ht | tuple hv ht
   | botBot hv ht | adt hv ht | adtView hv ht | cons hv ht | lit hv ht | var hv ht =>
       cases htarget.trans ht
-  | mutLoanRight ht | mutLoanRightExists ht | shrLoanRight ht | resBorrowRight ht
+  | mutLoanRight ht | mutLoanRightExists ht | resBorrowRightExists ht | shrLoanRight ht
+  | resBorrowRight ht
   | resLoanDeadRight ht | bot ht =>
       cases htarget.trans ht
 

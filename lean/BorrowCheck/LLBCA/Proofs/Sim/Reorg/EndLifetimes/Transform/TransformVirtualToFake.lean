@@ -98,7 +98,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
             hΓΓ'' hwf (hsubs i hi))
         (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
         (fun hwf hto => by
-          have hexact := hwf.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+          have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
+            Value.sharedHiddenConstraints_sharedStrict_hyp
           rw [hto] at hexact
           exact SharedSubtypeVT.trans hm'' hD hwf
             (.mutLoanRight rfl
@@ -124,6 +125,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | virtualMutLoan hv hle hmem hbc =>
       subst hv
       injection hsrc

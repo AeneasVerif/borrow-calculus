@@ -230,6 +230,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | mutBorrow hv hτ hle hpromise hinner =>
       /- The ended borrow pins the shared core of the borrowed value as its
          initial current view, and every shared view of the value is bounded
@@ -443,7 +445,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
             hΓΓ'' hwf (hsubs i hi))
         (BC.Ctx.Le.refl Γ) hcurrentWf hmem
         (fun hwf hto => by
-          have hexact := hwf.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD
+          have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
+            Value.sharedHiddenConstraints_sharedStrict_hyp
           rw [hto] at hexact
           exact SharedSubtypeVT.trans hm'' hD hwf
             (.mutLoanRight rfl
@@ -471,6 +474,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | mutLoan hv hle hmem hbc =>
       subst hv
       injection hsrc
@@ -628,6 +633,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
       exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+  | resBorrowRightExists hτ hmρ hinner hsub ih =>
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
   | shrBorrow hv hτ hle hshared =>
       /- The ended borrow keeps the stored initial view `τ₀` as its pin, seen
          through the dead lifetime `∅ ≥ α₀`. -/
