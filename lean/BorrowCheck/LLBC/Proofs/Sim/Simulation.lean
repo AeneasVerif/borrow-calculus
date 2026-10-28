@@ -160,7 +160,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      hsubout.mutable_write_transfer hp hwout hbody_state.1 hEnv_b
+    have hhid_p := hwout.hiddenAdt_subset hbody_state.2
+      (by rw [hsubout.hiddenAdt_eq]; exact hp.read_at_output.hiddenAdt_subset_of hbody_state.2)
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
@@ -175,9 +177,12 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate.1.tyVarsWf hwh
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate.1.1.tyVarsWf hwh
     have hsDest : ExecutionState D Δ Γ_r _ :=
-      ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
+      ⟨⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩,
+        (Env.hiddenAdt_popFrame_subset _).trans (by
+          rw [hwh.2.2.2]
+          exact hmove.hiddenAdt_subset hhid_p)⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
     have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
@@ -225,9 +230,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
     obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
     obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
-      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀
+      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀.1 hEnv₀
     have hstate₁ : ExecutionState D Δ _ _ :=
-      WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀).1
+      ⟨WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀.1).1, hop.hiddenAdt_tail hstate₀.2⟩
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
@@ -236,7 +241,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      hsubout.mutable_write_transfer hp hwout hbody_state.1 hEnv_b
+    have hhid_p := hwout.hiddenAdt_subset hbody_state.2
+      (by rw [hsubout.hiddenAdt_eq]; exact hp.read_at_output.hiddenAdt_subset_of hbody_state.2)
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
@@ -251,9 +258,12 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate₁.1.tyVarsWf hwh
+    have htyR : TyVarCtx.WellFormed D Δ Γ_r := tyVarsWf_withHidden hstate₁.1.1.tyVarsWf hwh
     have hsDest : ExecutionState D Δ Γ_r _ :=
-      ⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩
+      ⟨⟨hheld.1.popFrame.recontextualize htyR, Env.ClosedCycles.popFrame hheld.2⟩,
+        (Env.hiddenAdt_popFrame_subset _).trans (by
+          rw [hwh.2.2.2]
+          exact hmove.hiddenAdt_subset hhid_p)⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
     have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
@@ -281,9 +291,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
     obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
     obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
-      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀
+      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀.1 hEnv₀
     have hstate₁ : ExecutionState D Δ _ _ :=
-      WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀).1
+      ⟨WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀.1).1, hop.hiddenAdt_tail hstate₀.2⟩
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
@@ -357,21 +367,21 @@ theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Fixed public statement contract, specialized from code-parametric simulation. -/
 theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
-    (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalStmt D Δ Γ Ω_r n s o_r) :
+    (hinv : LLBC.SimInv D Δ Γ Ω_r) (hhid : Ω_r.hiddenAdt ⊆ Γ.hidden)
+    (hEnv : EnvToLLBC D Δ Ω_r Ω_l) (he : EvalStmt D Δ Γ Ω_r n s o_r) :
     ∃ o_l, LLBC.EvalStmt D Ω_l n (BC.Statement.subst Δ.layoutSubst s) o_l ∧
       OutcomeToLLBC D Δ o_r o_l := by
-  obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv) Ω_l hEnv
+  obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv hhid) Ω_l hEnv
   exact ⟨o_l, ht, ho⟩
 
 /-- Fixed public block contract, specialized from code-parametric simulation. -/
 theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
-    (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalBlock D Δ Γ Ω_r n b o_r) :
+    (hinv : LLBC.SimInv D Δ Γ Ω_r) (hhid : Ω_r.hiddenAdt ⊆ Γ.hidden)
+    (hEnv : EnvToLLBC D Δ Ω_r Ω_l) (he : EvalBlock D Δ Γ Ω_r n b o_r) :
     ∃ o_l, LLBC.EvalBlock D Ω_l n (BC.Block.subst Δ.layoutSubst b) o_l ∧
       OutcomeToLLBC D Δ o_r o_l := by
-  obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv) Ω_l hEnv
+  obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv hhid) Ω_l hEnv
   exact ⟨o_l, ht, ho⟩
 
 end BorrowCheck.LLBCA

@@ -167,7 +167,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
   intro hs Ω_l hEnv
-  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.context_toLLBC hs hEnv
+  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.context_toLLBC hs.1 hEnv
   have hs₁ := hrv.held_executionState_out hs
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   have hp_l' : LLBC.Place Ω₁_l p .mut w_dest π_l := by
