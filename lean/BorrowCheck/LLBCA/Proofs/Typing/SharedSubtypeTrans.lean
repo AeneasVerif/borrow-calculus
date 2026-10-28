@@ -1012,7 +1012,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             exact keyLoan hok.1 hle' (hok.toStrict.view hD hw0.1 hΓ hs)
               (fun hk => ih (BC.ExtLftCtx.seal_ext Γ₀).symm
                 (hΓ.trans (killSelf Γ _)) hok.toStrict
-                ShcOk.strict (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killLe hle') (hτwf hwf hk))) hshc hv
+                ShcOk.strict (hk.mono_strict hD (killLe hle') (hτwf hwf hk))) hshc hv
         | resBorrow h₀ h₁ ha hb hnf hp hf _ _ =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
@@ -1088,7 +1088,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             have hkill : SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ →
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
-                ShcOk.strict (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killLe hb') (hτwf hwf hk))
+                ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk _ hshc) hstep hi)
@@ -1121,7 +1121,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             have hkill : SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ →
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
-                ShcOk.strict (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killLe hb') (hτwf hwf hk))
+                ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk _ hshc) hstep hi)
@@ -1215,7 +1215,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
                 rw [BC.LftVar.monadLift_inj] at hα
                 subst hα
                 have hk := ih rfl (hΓ.trans (killSelf Γ _)) hok.toStrict ShcOk.strict hi
-                exact (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict
+                exact (hk.mono_strict hD
                   (killDead hdead') (hτwf hwf hk)).liftStrict Γs hok.1 hshc
             | mutLoanRightExists hα hm hi hs₁ =>
                 /- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists (`v ⊑ τ₁`,
@@ -1252,7 +1252,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             · subst hstr
               exact .mutLoanRight rfl (ih (ext_seal_kill Γ₀ _).symm
                 (by rw [LftCtx.kill_toLftCtx]; exact BC.Ctx.Le.kill hΓ _) hok.toStrict
-                ShcOk.strict (hv.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killSelf Γ _) (hτwf hwf hv)))
+                ShcOk.strict (hv.mono_strict hD (killSelf Γ _) (hτwf hwf hv)))
             · exact .mutLoanRightExists rfl hρ hv (hρ ▸ hstep)
         | mutLoanSame h₀ h₁ hnf hs ih =>
             intro Γ mv hΓ hok hshc hv
@@ -1263,7 +1263,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             · subst hstr
               exact .mutLoanRight rfl (ih (BC.ExtLftCtx.seal_ext Γ₀).symm
                 (hΓ.trans (killSelf Γ _)) hok.toStrict
-                ShcOk.strict (hv.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killSelf Γ _) (hτwf hwf hv)))
+                ShcOk.strict (hv.mono_strict hD (killSelf Γ _) (hτwf hwf hv)))
             · exact .mutLoanRightExists rfl hρ hv (hρ ▸ hstep)
         | sharedMutLoanRight h₀ h₁ hm hnf hs ih =>
             intro Γ mv hΓ hok hshc hv
@@ -1275,7 +1275,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
               exact .mutLoanRight rfl (ih (ext_seal_kill Γ₀ _).symm
                 (by rw [LftCtx.kill_toLftCtx]; exact BC.Ctx.Le.kill hΓ _)
                 ⟨Or.inl rfl, Or.inl rfl⟩
-                ShcOk.strict (hv.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killSelf Γ _) (hτwf hwf hv)))
+                ShcOk.strict (hv.mono_strict hD (killSelf Γ _) (hτwf hwf hv)))
             · exact .mutLoanRightExists rfl hρ hv (hρ ▸ hstep)
         | shrLoanRight h₀ h₁ _ _ ih =>
             intro Γ mv hΓ hok hshc hv
@@ -1567,7 +1567,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
             have hkill : SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ →
                 SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
               ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hss
-                ShcOk.strict (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killLe hb') (hτwf hwf hk))
+                ShcOk.strict (hk.mono_strict hD (killLe hb') (hτwf hwf hk))
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk _ hshc) hstep hi)

@@ -1164,13 +1164,20 @@ theorem SharedSubtypeVT.closed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m : BC.ExtSub
     τ.Closed :=
   (h.wellFormed_closed hD hwf).2
 
-/-- `SharedSubtypeVT.mono` for a well-formed value (in any context): its target is
-    then well formed. The mode is shared (`shared-strict` by default). -/
-theorem SharedSubtypeVT.mono_of_wf {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx} {m : BC.ExtSubtypeMode}
+/-- `SharedSubtypeVT.mono_strict` for a well-formed value (in any context): its target is
+    then well formed. -/
+theorem SharedSubtypeVT.mono_of_wf {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     {Αwf : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (h : SharedSubtypeVT D Δ Γ m v τ)
-    (hm : m.IsShared := by exact BC.ExtSubtypeMode.isShared_sharedStrict) :
+    (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
+    SharedSubtypeVT D Δ Γ' .sharedStrict v τ :=
+  h.mono_strict hD hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
+
+/-- `SharedSubtypeVT.mono` for a well-formed value (in any context), in any shared mode. -/
+theorem SharedSubtypeVT.mono_of_wf_shared {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
+    {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (h : SharedSubtypeVT D Δ Γ m v τ) (hm : m.IsShared) :
     SharedSubtypeVT D Δ Γ' m v τ :=
   h.mono hD hm hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
 
