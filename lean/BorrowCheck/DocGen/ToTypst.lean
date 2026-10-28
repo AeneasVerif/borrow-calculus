@@ -520,10 +520,12 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- Reorg-Subtype-Exists, written inline in the reference.
     if fn == ``Inter.inter then
       let expl ← explicitArgs fn args
-      -- A union operand is parenthesized: `Y ∩ (A ∪ B) = ∅`.
+      -- A union or multiset-sum operand is parenthesized: `Y ∩ (A ∪ B) = ∅`,
+      -- `(Y₁ ⊎ X) ∩ Γ.consumed = ∅` (also under the `toFinset` coercion).
       let operand (e : Expr) : TypstM String := do
         let r ← ppArg e
-        return if e.isAppOf ``Union.union then s!"({r})" else r
+        let e' := if e.isAppOf `Multiset.toFinset then e.appArg! else e
+        return if e'.isAppOf ``Union.union || e'.isAppOf ``HAdd.hAdd then s!"({r})" else r
       return s!"{← operand expl[0]!} inter {← operand expl[1]!}"
     if fn == ``SDiff.sdiff then
       let expl ← explicitArgs fn args

@@ -4931,7 +4931,7 @@
     ) $,
     $ #nrule(
       name: [HasType-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq Y$, $Y_(1) union.plus X inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $emptyset$, $Α$, $Y$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq Y$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $emptyset$, $Α$, $Y$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
       $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $#tbot($tau_(b)$)$)$,
     ) $,
     $ #nrule(
