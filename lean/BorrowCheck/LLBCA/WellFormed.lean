@@ -111,11 +111,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
       v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
   | .shrBorrow _ α₀ τ₀ α τ =>
-      BC.LftLe Γ α (some α₀) ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists α) τ₀ τ ∧
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow (some α₀) τ₀) (.shrBorrow α τ) ∧
+      BC.LftLe Γ α (some α₀) ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow α τ₀ τ =>
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow α τ₀) (.shrBorrow α τ) ∧
       BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ ∧
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists α) τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀
   | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -298,7 +299,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
                   ∅ false τ'_j)) ∧
           -- the visible type is a function-pointer type above the (well-formed)
           -- pinned initial visible type
-          BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Value.WellFormed D Δ.toBC τ_fn_0 ∧
+          BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ_fn ∧
+            BC.Value.WellFormed D Δ.toBC τ_fn_0 ∧
             ∃ n C τs' τ', τ_fn = .fnPtr n C τs' τ'
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
