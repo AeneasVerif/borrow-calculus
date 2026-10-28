@@ -1225,7 +1225,15 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf) hΓ ht)
           (fun _ hnf => cmlCreate_step hα'opt hnf)
           (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf)
-          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner)
+          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner
+          (fun _ _ _ => by
+            -- TODO(exadt-w3): the images of the nodes strictly inside `v` on the path to the
+            -- loan avoid the hidden lifetimes of `v` (`HasType.write_back_of_step`'s path
+            -- hypothesis, needed to write back the LLBCα forgettability of the nodes typed by
+            -- HasType-Bot). Not derivable from `hidden_wf`, which only covers the images of
+            -- named bindings: below a constructor application or a folded ADT on the path, the
+            -- fields are typed at the ADT's own hidden lifetimes.
+            sorry))
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
