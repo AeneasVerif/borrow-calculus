@@ -307,8 +307,14 @@ theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ vis transparent π' ρ',
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, lit⟩) π' ∧
       EnvRead Ω ρ' (.lit (some (s, vis)) ⟨transparent, lit⟩) := by
-  obtain ⟨v, π', ρ', hp, ⟨m, hm, hv⟩, hr, -⟩ :=
-    access_shared hinv.core.wellFormedAndLive hinv.borrowDepAcyclic ha
+  have hsatL : Env.LoansHiddenSat Γ Ω := by
+    -- TODO(exadt-w3): the shared access to the flag of Reorg-ConditionalConstruction needs the
+    -- shared loans of `Ω` saturated (`Env.LoansHiddenSat Γ Ω`, from `HiddenSaturated Γ Ω` and
+    -- `hidden(Ω) ⊆ hidden(Γ)`): the reorganization contract does not carry the saturation (the
+    -- simulation may saturate before the step, `Env.SimInvariant.saturate`).
+    sorry
+  obtain ⟨v, π', ρ', hp, ⟨m, hm, hv, -⟩, hr, -⟩ :=
+    access_shared hinv.core.wellFormedAndLive hsatL hinv.borrowDepAcyclic ha
   exact shared_symbolic_singleton_place hinv hp hm hv hr
 
 private inductive ConditionalPath (cut source target : PathElems) : Prop where

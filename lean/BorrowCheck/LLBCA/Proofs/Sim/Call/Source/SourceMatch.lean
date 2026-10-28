@@ -46,7 +46,7 @@ theorem source_match_folded
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
@@ -70,7 +70,7 @@ theorem source_match_folded
   have ha₀ := ha.substSymbols η.symm
   simp only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] at ha₀
   rw [← coeLft_eq_map αs] at ha₀
-  obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
+  obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp⟩ := matchPlace_adt hi hsat ha₀ hd
   refine ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hp, ?_⟩
   intro γs Ω_r hw
   rw [← hinput] at hw

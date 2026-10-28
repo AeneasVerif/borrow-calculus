@@ -461,7 +461,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hρ
       rw [← htarget] at hshared
       exact (hmd.2 _ rfl (BC.LftDead.leDead (hshared.mutLoan_adt_dead hmd) hle)).elim
-  | @cyclicMutLoan _ _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan Γc mc _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- A *cyclic* mutable loan has no live anchor, so
          `SharedSubtype-MutableLoan-Dead-Left` survives and forces the
          `PlaceProj-CyclicMutableLoan` jump, which consumes nothing on the BC
@@ -481,21 +481,19 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+      have hprovC : Value.ShcProv Γc mc v_c := by
+        -- TODO(exadt-w3): S-ADT. The cyclic content `v_c` (the content of the matching cyclic
+        -- mutable borrow, reached by the jump of `PlaceProj-CyclicMutableLoan`) is seen in the
+        -- mode `shared-exists(ρ)` of the cyclic mutable loan: it must be saturated below
+        -- `ρ` (`Value.HiddenSatBelow Γ ρ v_c`); the lemma carries no provenance of the mode.
+        sorry
       have hviewC :=
-        HasType.sharedView hmd.1 hwf.declsWf Γ
-          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-               the view context, which `SharedSubtypeVTAny` does not carry. -/
-            sorry))
+        HasType.sharedView hmd.1 hwf.declsWf _
+          hprovC.shc
           hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
-          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-               the view context, which `SharedSubtypeVTAny` does not carry. -/
-            sorry))
+      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
+          hprovC.shc
           hviewC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -684,21 +682,19 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
             (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c) rfl rfl (.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have hprovC : Value.ShcProv Γ m v_c := by
+          -- TODO(exadt-w3): S-ADT. The cyclic content `v_c` (the content of the matching cyclic
+          -- mutable borrow, reached by the jump of `PlaceProj-CyclicMutableLoan`) is seen in the
+          -- mode `shared-exists(ρ)` of the cyclic mutable loan: it must be saturated below
+          -- `ρ` (`Value.HiddenSatBelow Γ ρ v_c`); the lemma carries no provenance of the mode.
+          sorry
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf Γ
-            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-                 the view context, which `SharedSubtypeVTAny` does not carry. -/
-              sorry))
+          HasType.sharedView hmd.1 hwf.declsWf _
+            hprovC.shc
             hwfC hcmlWf.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
-          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-               the view context, which `SharedSubtypeVTAny` does not carry. -/
-            sorry))
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
+          hprovC.shc
           hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -726,14 +722,16 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
 theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String} {c : Nat}
     {τs fields : List BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.cons T c τs fields) π) :
     ∃ (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
       (τs₀ : List BC.Value) (vs : List Value) (ηs : List Lifetime) (π_v : Path),
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hinv.hiddenWf.2.1.2.2)
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ', hpl, ⟨md, hmd, hrel⟩, hread, hal⟩ := access_shared hwf hacyc hacc
+  obtain ⟨v, π_v, ρ', hpl, ⟨md, hmd, hrel, hprovA⟩, hread, hal⟩ := access_shared hwf hsatL hacyc hacc
   cases hpl with
   | @base i root hfind hlook hp =>
       have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
@@ -745,16 +743,18 @@ theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
 theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String}
     {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
       (τs₀ : List BC.Value) (vs : List Value) (ηs : List Lifetime) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hinv.hiddenWf.2.1.2.2)
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π_v, ρ', hpl, ⟨md, hmd, hrel⟩, hread, hal⟩ := access_shared hwf hacyc hacc
+  obtain ⟨v, π_v, ρ', hpl, ⟨md, hmd, hrel, hprovA⟩, hread, hal⟩ := access_shared hwf hsatL hacyc hacc
   obtain ⟨c, cons, αs₀, τs₀, vs, ηs, π_v, γs, hc, hpl, -⟩ :=
     Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc
     (Finset.empty_subset _) (by simp) hT hmd hpl
@@ -771,16 +771,18 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {αs₀ : Option (List (Option Lifetime))}
     {τs τs₀ : List BC.Value} {vs : List Value} {ηs : List Lifetime} {π_v : Path}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v) :
     ∃ (md : BC.ExtSubtypeMode) (γs : List (Option Lifetime)), ExtModeLive Γ md ∧
       SharedSubtypeVT D Δ Γ md (.adt T c cons αs₀ τs₀ vs ηs)
         (.cons T c τs (T_d.fieldTypes c αs τs γs)) := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hinv.hiddenWf.2.1.2.2)
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π₀, ρ', hpl₀, ⟨md, hmd, hrel⟩, hread, hal⟩ := access_shared hwf hacyc hacc
+  obtain ⟨v, π₀, ρ', hpl₀, ⟨md, hmd, hrel, hprovA⟩, hread, hal⟩ := access_shared hwf hsatL hacyc hacc
   obtain ⟨c', cons', αs₀', τs₀', vs', ηs', π_v', γs, hc', hpl', hshared⟩ :=
     Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc
       (Finset.empty_subset _) (by simp) hT hmd hpl₀ hrel hal Env.ZeroReach.empty

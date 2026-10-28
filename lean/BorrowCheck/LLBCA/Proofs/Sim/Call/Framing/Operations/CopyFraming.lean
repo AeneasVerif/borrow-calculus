@@ -237,7 +237,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
-  obtain ⟨v₀, π'₀, ρ₀, hp₀, ⟨m, hm, hrel₀⟩, hr₀, hal₀⟩ := access_shared hw ha haccHeld
+  obtain ⟨v₀, π'₀, ρ₀, hp₀, ⟨m, hm, hrel₀, -⟩, hr₀, hal₀⟩ := access_shared hw (hsat.loansHiddenSat hhwf.2.1.2.2) ha haccHeld
   obtain ⟨v, π', ρ, hp, hrel, hr, hal, hng⟩ := shared_place_peelGhost hp₀ hrel₀ hr₀ hal₀
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=

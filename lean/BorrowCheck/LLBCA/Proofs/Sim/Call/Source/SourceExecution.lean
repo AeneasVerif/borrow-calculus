@@ -327,7 +327,7 @@ private theorem source_statement_step
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
           rw [← hΓc] at hacc_a
           obtain ⟨q, ⟨transparent, lv⟩, π_v, hplace, htype⟩ :=
-            source_literalPlace_layout hinj hinv hacc_a hlayout
+            source_literalPlace_layout hinj hinv (hsat (fun _ h => by cases h)) hacc_a hlayout
           by_cases hbranch : lv ∈ branches
           · obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hbranch
             have hbsy : blockSymbols b = ∅ := by
@@ -397,7 +397,7 @@ private theorem source_statement_step
             | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
           subst hτ
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
-            source_symbolicPlace_tagged hinj hinv hacc_a
+            source_symbolicPlace_tagged hinj hinv (hsat (fun _ h => by cases h)) hacc_a
           have hnotImported₀ : s ∉ imported.image ν₀ :=
             source_guard_not_imported hprepared hacc
           have hnotImported : s_r ∉ imported :=
@@ -521,7 +521,7 @@ private theorem source_statement_step
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
           rw [← hΓc] at hacc_a
           obtain ⟨cons, αs, τs', vs, ηs, π_v, hplace⟩ :=
-            source_matchPlace_cons hinj hinv hacc_a hlayout
+            source_matchPlace_cons hinj hinv (hsat (fun _ h => by cases h)) hacc_a hlayout
           rw [← hbfixed] at hbody
           have hsmall : BC.Statement.blockRank b <
               BC.Statement.rank (BC.Statement.match p branches) :=

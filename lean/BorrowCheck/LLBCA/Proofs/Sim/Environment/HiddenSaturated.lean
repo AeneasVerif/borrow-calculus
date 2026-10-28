@@ -190,6 +190,37 @@ theorem ShcClosed.of_saturated {Γ : LftCtx} {Ω : Env}
   case neg =>
     exact BC.LftLe.deadLe (BC.LftDead.mem hlive)
 
+/-- **The contents of the shared loans of a saturated environment are saturated** below every
+    lifetime `ρ` which is not hidden and is below the loan's lifetime: a constraint `λ ≤ η`
+    with `λ ≤ ρ` justified inside the content is justified by the loan; `λ` is not hidden
+    (below `ρ`), `η` is a hidden lifetime of an ADT value of `Ω`, and a dead `λ` is below
+    every lifetime. -/
+theorem HiddenSaturated.loansHiddenSat {Γ : LftCtx} {Ω : Env}
+    (hsat : HiddenSaturated Γ Ω) (hH : Ω.hiddenOf.toFinset ⊆ Γ.hidden) :
+    Env.LoansHiddenSat Γ Ω := by
+  intro π_l vis ℓ ρ_ℓ v_l ρ hl hρ hρh lam η P hlam hadt hP
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
+  have hnh : lam ∉ Γ.hidden := LftCtx.not_hidden_of_le hlam hρh
+  have hadtR : EnvRead Ω (π_l ++ [PathElem.loan] ++ P) (.adt T n cons αs? τs vs ηs) :=
+    (hl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))).append hr
+  have hlong : η ∈ Γ.hidden := by
+    apply hH
+    apply hadtR.hiddenOf_subset
+    apply Multiset.mem_toFinset.mpr
+    apply Multiset.mem_add.mpr
+    left
+    show η ∈ (Value.adt T n cons αs? τs vs ηs).hiddenAdt
+    simp only [Value.hiddenAdt, Finset.mem_union, List.mem_toFinset]
+    right
+    exact hη
+  by_cases hlive : lam ∈ Γ.live
+  case pos =>
+    exact hsat ⟨lam, η⟩ (Finset.mem_sdiff.mpr ⟨hlive, hnh⟩) hlong
+      ⟨π_l, vis, ℓ, ρ_ℓ, v_l, P, _, hl, hlam.trans hρ, hr,
+        ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hP⟩
+  case neg =>
+    exact BC.LftLe.deadLe (BC.LftDead.mem hlive)
+
 end BorrowCheck.LLBCA
 
 end

@@ -1236,7 +1236,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π_b : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut
       (.shrBorrow (some α) τ_l) π_b)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -1247,11 +1247,13 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     RvSim D Δ Γ Ω (.shrBorrow (p ++ .deref :: P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   have hinv₀ := hinv
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc, -, -⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc, hhwfH, -⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
-  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀⟩, hread₀, hal₀⟩ :=
-    access_shared hwf hacyc hacc
+  have hsatL : Env.LoansHiddenSat Γ Ω :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hhwfH.2.1.2.2)
+  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, -⟩, hread₀, hal₀⟩ :=
+    access_shared hwf hsatL hacyc hacc
   have halAccess := access_toBC_allLive hwf hacc
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
@@ -1270,9 +1272,17 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       injection h with h
       subst h
       exact BC.LftDead.some_iff.mp hd hαlive⟩
+  have hprovα : Value.ShcProv Γ (.sharedExists (some α)) v_l := by
+    intro ρ' hρ'
+    cases hρ'
+    refine hsatL hloan hγα ?_
+    -- TODO(exadt-w3): the lifetime `α` of the BC type `&α τ_l` of the borrowed place is not
+    -- hidden (`α ∉ hidden(Γ)`): it is a lifetime of `toBC(Ω)` at a non-ADT position, valid in
+    -- `toBC(Γ)`; the access only gives its liveness in `Γ` (`hαlive`).
+    sorry
   obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
-    placeEval_shared_subtype hwf hacyc hproj
-      (.deref β rfl rfl) v_l ⟨_, hmdα, hrel_l⟩
+    placeEval_shared_subtype hwf hsatL hacyc hproj
+      (.deref β rfl rfl) v_l ⟨_, hmdα, hrel_l, hprovα⟩
       P rfl τ_l rfl (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
       (hwf.allLive_read hread_l)
       halAccess.unfoldStep.2 hread_l
@@ -1336,7 +1346,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   obtain ⟨Α_a, hwf_a⟩ := hwf₁.wellFormed_of_envRead hread_a
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
   have hrel_c₁ : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
-    obtain ⟨m_out, hmd_out, hrel_out⟩ := hrel_out
+    obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
     · subst hm₀
       have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
@@ -1405,7 +1415,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref
       (.shrLoan (some α) τ_l) π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -1416,9 +1426,11 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     RvSim D Δ Γ Ω (.shrBorrow (p ++ P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   have hinv₀ := hinv
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc, -, -⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc, hhwfH, -⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
+  have hsatL : Env.LoansHiddenSat Γ Ω :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hhwfH.2.1.2.2)
   obtain ⟨i, Pi_p⟩ := π
   obtain ⟨v, i_l, Pi_l, hpl, hto, hal, -, hreal, hnh⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hclosed hacc
@@ -1446,12 +1458,12 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨Α_l, hwf_vl⟩ := hwf.wellFormed_of_envRead hread_l
-  have hrel_l : SharedSubtypeVTAny D Δ Γ v_l τ_l := by
+  have hrel_l : SharedSubtypeVTSat D Δ Γ v_l τ_l := by
     rw [← hto_l]
     exact .of_strict (hwf_vl.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
       Value.sharedHiddenConstraints_sharedStrict_hyp)
   obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
-    placeEval_shared_subtype hwf hacyc hproj
+    placeEval_shared_subtype hwf hsatL hacyc hproj
       (.deref β rfl rfl) v_l hrel_l
       P rfl τ_l rfl
       ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan])
@@ -1516,7 +1528,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   obtain ⟨Α_a, hwf_a⟩ := hwf₁.wellFormed_of_envRead hread_a
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
   have hrel_c₁ : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
-    obtain ⟨m_out, hmd_out, hrel_out⟩ := hrel_out
+    obtain ⟨m_out, hmd_out, hrel_out, -⟩ := hrel_out
     rcases hmd_out.1 with hm₀ | ⟨ρ, hm₀⟩
     · subst hm₀
       have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
@@ -1691,7 +1703,7 @@ theorem rvShrBorrowBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value} {π_b : BC.Path} {Pi : BC.PathElems}
     (η : Equiv.Perm SymbolId)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .immut
       (.shrBorrow (some α) τ_l) π_b)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -1717,7 +1729,7 @@ theorem rvShrBorrowBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := hca) (hcw := (hss.closed_iff hw.declsWf).mp hca))
     hw.declsWf (fun hw hl => compat_substSymbols_wellFormedL η.symm hw hl)
-  obtain ⟨Γ', Ω', v, he, hΓ', hi, hb, ht⟩ := rvShrBorrowBorrow_sim hinv ha₀ hβ hαβ hβh
+  obtain ⟨Γ', Ω', v, he, hΓ', hi, hb, ht⟩ := rvShrBorrowBorrow_sim hinv hsat ha₀ hβ hαβ hβh
     (hproj.substSymbols η.symm) hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
   refine ⟨Γ', Ω', v, he, hΓ', hi, congrArg (BC.Env.substSymbols η) hb, ?_⟩
@@ -1728,7 +1740,7 @@ theorem rvShrBorrowLoan_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value} {π : BC.Path} {Pi : BC.PathElems}
     (η : Equiv.Perm SymbolId)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .noShrDeref
       (.shrLoan (some α) τ_l) π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -1754,7 +1766,7 @@ theorem rvShrBorrowLoan_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := hca) (hcw := (hss.closed_iff hw.declsWf).mp hca))
     hw.declsWf (fun hw hl => compat_substSymbols_wellFormedL η.symm hw hl)
-  obtain ⟨Γ', Ω', v, he, hΓ', hi, hb, ht⟩ := rvShrBorrowLoan_sim hinv ha₀ hβ hαβ hβh
+  obtain ⟨Γ', Ω', v, he, hΓ', hi, hb, ht⟩ := rvShrBorrowLoan_sim hinv hsat ha₀ hβ hαβ hβh
     (hproj.substSymbols η.symm) hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
   refine ⟨Γ', Ω', v, he, hΓ', hi, congrArg (BC.Env.substSymbols η) hb, ?_⟩
@@ -2258,7 +2270,7 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
       rename_i τ_a _ _ Pi _ _ _
-      refine rvShrBorrowBorrow_sim_of_permutation (τ_a := τ_a) (Pi := Pi) η hinv
+      refine rvShrBorrowBorrow_sim_of_permutation (τ_a := τ_a) (Pi := Pi) η hinv hsat
         (hinv.envAccess_of_toBC_any (fun _ h => by cases h) hacc)
         (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ)
         (LftCtx.not_hidden_of_toBC_live hβ) ?_ ?_ (allValid_of_toBC hal_c)
@@ -2272,7 +2284,7 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       refine Or.inl ?_
       subst hrv; subst hτ; subst hΩ
       rename_i τ_a _ _ Pi _
-      refine rvShrBorrowLoan_sim_of_permutation (τ_a := τ_a) (Pi := Pi) η hinv
+      refine rvShrBorrowLoan_sim_of_permutation (τ_a := τ_a) (Pi := Pi) η hinv hsat
         (hinv.envAccess_of_toBC_any (fun _ h => by cases h) hacc)
         (LftCtx.live_of_toBC_live hβ) (lftGe_of_toBC hαβ hβ)
         (LftCtx.not_hidden_of_toBC_live hβ) ?_ ?_ (allValid_of_toBC hal_c)
