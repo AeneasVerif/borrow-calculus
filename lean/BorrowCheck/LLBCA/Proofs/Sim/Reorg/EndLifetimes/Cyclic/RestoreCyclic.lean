@@ -246,7 +246,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         · exact hloanFrozen.2.2.1
         · exact hloanFrozen.2.2.2 t ht)
       hseq
-      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan)
+      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     v_f, hsequence, by simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
@@ -338,7 +338,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       · exact hfb.2.2.2.2.2.1
       · exact hfb.2.2.2.2.2.2 t ht)
     hseq
-      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow)
+      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
 
@@ -406,7 +406,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfLoan.2.2.1
       · exact hfLoan.2.2.2 τ hτ)
     hseq
-      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan)
+      (hinv.hiddenInv.transportFree.2.2.1 hborrow hloan) (hinv.hiddenInv.hiddenDistinct.read hroot)
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
@@ -474,7 +474,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfBorrow.2.2.2.2.2.1
       · exact hfBorrow.2.2.2.2.2.2 τ hτ)
     hseq
-      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow)
+      (hinv.hiddenInv.transportFree.2.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hroot)
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
     subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf, hr⟩
 
