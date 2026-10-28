@@ -4165,7 +4165,15 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     hiddenGrows := hsub.hiddenGrows
     sharedView := fun hm hΓΔ hview =>
       hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΔ
-        hsourceWf hsub
+        hsourceWf
+        (by
+          /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
+             `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
+             `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
+             seen through its stored view in the loan's mode). The mode is arbitrary here and no
+             invariant records the hypothesis. -/
+          exact sorry)
+        hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _

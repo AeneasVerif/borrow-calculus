@@ -2225,7 +2225,15 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
-                (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi (hsubs i hi))
+                (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi
+                (by
+                  /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
+                     `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
+                     `SharedSubtypeVT.subtype_of_le_retarget`, S-ADT: the retained value of a dead virtual loan is
+                     seen through its stored view in the loan's mode). The mode is arbitrary here and no
+                     invariant records the hypothesis. -/
+                  exact sorry)
+                (hsubs i hi))
             (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
