@@ -8,24 +8,23 @@ public import BorrowCheck.BC.Proofs.ExtEquivCtx
 # Extended subtyping out of a sealed context
 
 A derivation in the sealed context `Γ° = ⟨Γ.ctx, ∅, Γ.forbidden⟩` binds nothing; it is a
-derivation in `Γ` itself when the bindable lifetimes of `Γ` are not consumed
-(`ExtSubtype.of_seal`). The induction carries `ExtLftCtx.Unseal Γ₁ Γ₂`: mutually weakening
-lifetime contexts, the bindable lifetimes of `Γ₁` among those of `Γ₂`, the bindable lifetimes
-of `Γ₂` not consumed by `Γ₂`, and nothing forbidden in `Γ₂` that is not forbidden in `Γ₁`.
-Every premise context of a rule is built by an operation preserving the relation: a split of
-`Γ₁` is matched by the split of `Γ₂` giving each component the same bindable lifetimes, and a
-binding rule binds the same lifetimes in both. Proof-only.
+derivation in `Γ` itself (`ExtSubtype.of_seal`): every lifetime bindable in `Γ` is forbidden
+in `Γ°`, so a derivation that binds nothing does not use the extra freedom. The induction
+carries `ExtLftCtx.Unseal Γ₁ Γ₂`: mutually weakening lifetime contexts, `Γ₁` binding nothing,
+and nothing forbidden in `Γ₂` that is not forbidden in `Γ₁`. Every premise context of a rule is
+built by an operation preserving the relation: a split of `Γ₁` (whose components bind nothing)
+is matched by the split of `Γ₂` whose components bind nothing either, and a binding rule binds
+no lifetime in `Γ₁`. Proof-only.
 -/
 
 namespace BorrowCheck.BC
 
-/-- `Γ'` binds at least what `Γ` binds, forbids at most what `Γ` forbids, does not consume
-    its own bindable lifetimes, and has a mutually weakening lifetime context. Proof-only. -/
+/-- `Γ` binds nothing, `Γ'` forbids at most what `Γ` forbids, and their lifetime contexts are
+    weakenings of one another. Proof-only. -/
 structure ExtLftCtx.Unseal (Γ Γ' : ExtLftCtx) : Prop where
   le : Ctx.Le Γ.ctx Γ'.ctx
   ge : Ctx.Le Γ'.ctx Γ.ctx
-  exists_sub : Γ.exists ⊆ Γ'.exists
-  disj : Γ'.exists ∩ Γ'.consumed = ∅
+  src_empty : Γ.exists = ∅
   forbidden_sub : Γ'.forbidden ⊆ Γ.forbidden
 
 namespace ExtLftCtx.Unseal
@@ -33,10 +32,14 @@ namespace ExtLftCtx.Unseal
 variable {Γ Γ' : ExtLftCtx}
 
 /-- The sealed context and the context itself. -/
-theorem of_seal (hdisj : Γ.exists ∩ Γ.consumed = ∅) : Γ.seal.Unseal Γ :=
-  ⟨Ctx.Le.refl _, Ctx.Le.refl _, Finset.empty_subset _, hdisj, by
+theorem of_seal (Γ : ExtLftCtx) : Γ.seal.Unseal Γ :=
+  ⟨Ctx.Le.refl _, Ctx.Le.refl _, rfl, by
     simp only [ExtLftCtx.seal, ExtLftCtx.forbidden, Finset.empty_union]
     exact subset_rfl⟩
+
+theorem exists_sub (h : Γ.Unseal Γ') : Γ.exists ⊆ Γ'.exists := by
+  rw [h.src_empty]
+  exact Finset.empty_subset _
 
 /-- The equivalence of the bare lifetime contexts, which transports the facts on orderings. -/
 theorem toEquiv (h : Γ.Unseal Γ') :
@@ -60,24 +63,15 @@ theorem live_eq (h : Γ.Unseal Γ') : Γ'.ctx.live = Γ.ctx.live :=
 theorem lftLive (h : Γ.Unseal Γ') {x : Lifetime} (hx : LftLive Γ.ctx x) : LftLive Γ'.ctx x :=
   h.toEquiv.lftLive hx
 
-/-- A lifetime both bindable and consumed in `Γ'` does not exist. -/
-theorem not_mem_both (h : Γ.Unseal Γ') {x : Lifetime} (he : x ∈ Γ'.exists)
-    (hc : x ∈ Γ'.consumed) : False := by
-  have hm : x ∈ Γ'.exists ∩ Γ'.consumed := Finset.mem_inter.mpr ⟨he, hc⟩
-  rw [h.disj] at hm
-  exact Finset.notMem_empty x hm
+/-- A forbidden lifetime of `Γ'` is consumed in `Γ`. -/
+theorem consumed_of_forbidden (h : Γ.Unseal Γ') {x : Lifetime} (hx : x ∈ Γ'.forbidden) :
+    x ∈ Γ.consumed := by
+  have hf := h.forbidden_sub hx
+  simp only [ExtLftCtx.forbidden, h.src_empty, Finset.empty_union] at hf
+  exact hf
 
-theorem consumed_sub (h : Γ.Unseal Γ') : Γ'.consumed ⊆ Γ.consumed := by
-  intro x hx
-  have hf : x ∈ Γ.forbidden := h.forbidden_sub (Finset.mem_union_right _ hx)
-  rcases Finset.mem_union.mp hf with he | hc
-  · exact (h.not_mem_both (h.exists_sub he) hx).elim
-  · exact hc
-
-/-- A bindable lifetime of `Γ'` is bindable or consumed in `Γ`. -/
-theorem exists_forbidden (h : Γ.Unseal Γ') {x : Lifetime} (he : x ∈ Γ'.exists) :
-    x ∈ Γ.exists ∨ x ∈ Γ.consumed :=
-  Finset.mem_union.mp (h.forbidden_sub (Finset.mem_union_left _ he))
+theorem consumed_sub (h : Γ.Unseal Γ') : Γ'.consumed ⊆ Γ.consumed :=
+  fun _ hx => h.consumed_of_forbidden (Finset.mem_union_right _ hx)
 
 theorem notForbidden (h : Γ.Unseal Γ') {α : Option Lifetime} (hα : Γ.NotForbidden α) :
     Γ'.NotForbidden α :=
@@ -104,60 +98,39 @@ theorem replaceDead_eq (h : Γ.Unseal Γ') (γ : Lifetime) (τ : Value) :
     Value.replaceDead Γ'.ctx γ τ = Value.replaceDead Γ.ctx γ τ :=
   h.toEquiv.replaceDead_eq γ τ
 
+/-- A context binding nothing with the same lifetime context and fewer forbidden lifetimes. -/
+private theorem mk' {Γ₁ Γ₂ : ExtLftCtx} (hle : Ctx.Le Γ₁.ctx Γ₂.ctx)
+    (hge : Ctx.Le Γ₂.ctx Γ₁.ctx) (h₁ : Γ₁.exists = ∅)
+    (hf : ∀ x ∈ Γ₂.forbidden, x ∈ Γ₁.consumed) : Γ₁.Unseal Γ₂ :=
+  ⟨hle, hge, h₁, fun x hx => by
+    simp only [ExtLftCtx.forbidden, h₁, Finset.empty_union]
+    exact hf x hx⟩
+
 theorem sealed (h : Γ.Unseal Γ') : Γ.seal.Unseal Γ'.seal :=
-  ⟨h.le, h.ge, subset_rfl, Finset.empty_inter _, by
-    simp only [ExtLftCtx.seal, ExtLftCtx.forbidden, Finset.empty_union]
-    exact h.forbidden_sub⟩
+  mk' h.le h.ge rfl fun x hx => by
+    simp only [ExtLftCtx.seal, ExtLftCtx.forbidden, Finset.empty_union] at hx ⊢
+    exact h.forbidden_sub hx
 
 open Classical in
 theorem restrict (h : Γ.Unseal Γ') (α : Option Lifetime) :
     (Γ.restrict α).Unseal (Γ'.restrict α) := by
-  refine ⟨h.le, h.ge, ?_, ?_, ?_⟩
-  · simp only [ExtLftCtx.restrict]
-    rw [h.lftLe_eq]
-    exact Finset.filter_subset_filter _ h.exists_sub
-  · refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
-    simp only [ExtLftCtx.restrict, Finset.mem_inter, Finset.mem_union, Finset.mem_filter] at hx
-    obtain ⟨⟨he, hle⟩, hc | ⟨_, hn⟩⟩ := hx
-    · exact h.not_mem_both he hc
-    · exact hn hle
-  · intro x hx
-    simp only [ExtLftCtx.restrict, ExtLftCtx.forbidden, Finset.mem_union,
-      Finset.mem_filter] at hx ⊢
-    rw [h.lftLe_eq] at hx
-    rcases hx with ⟨he, _⟩ | hc | ⟨he, _⟩
-    · rcases h.exists_forbidden he with he' | hc'
-      · by_cases hle : LftLe Γ.ctx α (some x)
-        · exact Or.inl ⟨he', hle⟩
-        · exact Or.inr (Or.inr ⟨he', hle⟩)
-      · exact Or.inr (Or.inl hc')
-    · exact Or.inr (Or.inl (h.consumed_sub hc))
-    · rcases h.exists_forbidden he with he' | hc'
-      · by_cases hle : LftLe Γ.ctx α (some x)
-        · exact Or.inl ⟨he', hle⟩
-        · exact Or.inr (Or.inr ⟨he', hle⟩)
-      · exact Or.inr (Or.inl hc')
+  refine mk' h.le h.ge (by simp [ExtLftCtx.restrict, h.src_empty]) fun x hx => ?_
+  simp only [ExtLftCtx.restrict, h.src_empty, Finset.filter_empty, Finset.union_empty]
+  apply h.consumed_of_forbidden
+  simp only [ExtLftCtx.restrict, ExtLftCtx.forbidden, Finset.mem_union,
+    Finset.mem_filter] at hx ⊢
+  tauto
 
 /-- Restricting the bindable lifetimes to a set `L` (as `kill` and `extend` do). -/
 private theorem inter_parts (h : Γ.Unseal Γ') {Γ₁ Γ₂ : ExtLftCtx} (L : Finset Lifetime)
     (hle : Ctx.Le Γ₁.ctx Γ₂.ctx) (hge : Ctx.Le Γ₂.ctx Γ₁.ctx)
     (h₁e : Γ₁.exists = Γ.exists ∩ L) (h₂e : Γ₂.exists = Γ'.exists ∩ L)
     (h₁c : Γ₁.consumed = Γ.consumed) (h₂c : Γ₂.consumed = Γ'.consumed) : Γ₁.Unseal Γ₂ := by
-  refine ⟨hle, hge, ?_, ?_, ?_⟩
-  · rw [h₁e, h₂e]
-    exact Finset.inter_subset_inter_right h.exists_sub
-  · refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
-    rw [h₂e, h₂c] at hx
-    obtain ⟨hxe, hxc⟩ := Finset.mem_inter.mp hx
-    exact h.not_mem_both (Finset.mem_inter.mp hxe).1 hxc
-  · intro x hx
-    simp only [ExtLftCtx.forbidden, h₁e, h₂e, h₁c, h₂c, Finset.mem_union,
-      Finset.mem_inter] at hx ⊢
-    rcases hx with ⟨he, hl⟩ | hc
-    · rcases h.exists_forbidden he with he' | hc'
-      · exact Or.inl ⟨he', hl⟩
-      · exact Or.inr hc'
-    · exact Or.inr (h.consumed_sub hc)
+  refine mk' hle hge (by rw [h₁e, h.src_empty, Finset.empty_inter]) fun x hx => ?_
+  rw [h₁c]
+  apply h.consumed_of_forbidden
+  simp only [ExtLftCtx.forbidden, h₂e, h₂c, Finset.mem_union, Finset.mem_inter] at hx ⊢
+  tauto
 
 theorem kill (h : Γ.Unseal Γ') (α : Option Lifetime) : (Γ.kill α).Unseal (Γ'.kill α) :=
   h.inter_parts (Γ.ctx.kill α).live (h.le.kill α) (h.ge.kill α) rfl
@@ -180,37 +153,34 @@ theorem extendC (h : Γ.Unseal Γ') (C : List LftOptConstraint) :
 theorem freshBelow (h : Γ.Unseal Γ') (γ : Lifetime) :
     (Γ.freshBelow γ).Unseal (Γ'.freshBelow γ) :=
   ⟨h.le.freshBelow_of_live_eq h.live_eq γ, h.ge.freshBelow_of_live_eq h.live_eq.symm γ,
-    h.exists_sub, h.disj, h.forbidden_sub⟩
+    h.src_empty, h.forbidden_sub⟩
 
 /-- Binding the same lifetimes on both sides. -/
 theorem withExistsDiff (h : Γ.Unseal Γ') (s : Finset Lifetime) :
     (Γ.withExists (Γ.exists \ s)).Unseal (Γ'.withExists (Γ'.exists \ s)) := by
-  refine ⟨h.le, h.ge, Finset.sdiff_subset_sdiff h.exists_sub subset_rfl, ?_, ?_⟩
-  · refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
-    simp only [ExtLftCtx.withExists, Finset.mem_inter, Finset.mem_sdiff] at hx
-    exact h.not_mem_both hx.1.1 hx.2
-  · intro x hx
-    simp only [ExtLftCtx.withExists, ExtLftCtx.forbidden, Finset.mem_union,
-      Finset.mem_sdiff] at hx ⊢
-    rcases hx with ⟨he, hs⟩ | hc
-    · rcases h.exists_forbidden he with he' | hc'
-      · exact Or.inl ⟨he', hs⟩
-      · exact Or.inr hc'
-    · exact Or.inr (h.consumed_sub hc)
+  refine mk' h.le h.ge (by simp [ExtLftCtx.withExists, h.src_empty]) fun x hx => ?_
+  apply h.consumed_of_forbidden
+  simp only [ExtLftCtx.withExists, ExtLftCtx.forbidden, Finset.mem_union,
+    Finset.mem_sdiff] at hx ⊢
+  tauto
 
-/-- A split of `Γ` matched by the split of `Γ'` giving each component the same bindable
-    lifetimes. -/
+/-- A split of `Γ` (whose components bind nothing) matched by the split of `Γ'` whose
+    components bind nothing either. -/
 theorem split (h : Γ.Unseal Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
     Γ'.Split (Γs.map (fun Γk => (⟨Γ'.ctx, Γk.exists, Γ'.consumed ∪ (Γ'.exists \ Γk.exists)⟩ :
       ExtLftCtx))) ∧
     ∀ k (hk : k < Γs.length),
       Γs[k].Unseal (⟨Γ'.ctx, Γs[k].exists, Γ'.consumed ∪ (Γ'.exists \ Γs[k].exists)⟩ :
         ExtLftCtx) := by
+  have hEk : ∀ k (hk : k < Γs.length), Γs[k].exists = ∅ := fun k hk =>
+    Finset.subset_empty.mp fun x hx => h.src_empty ▸
+      hs.2.1 (Finset.mem_biUnion.mpr ⟨⟨k, hk⟩, Finset.mem_univ _, by simpa using hx⟩)
   refine ⟨⟨fun k => by simp, ?_, fun k j hkj => ?_, fun k => by simp⟩, fun k hk => ?_⟩
   · intro x hx
     obtain ⟨k, -, hk⟩ := Finset.mem_biUnion.mp hx
-    exact h.exists_sub (hs.2.1 (Finset.mem_biUnion.mpr ⟨⟨k.1, by simpa using k.2⟩,
-      Finset.mem_univ _, by simpa only [Fin.getElem_fin, List.getElem_map] using hk⟩))
+    have hk' : k.1 < Γs.length := by simpa using k.2
+    simp only [Fin.getElem_fin, List.getElem_map, hEk k.1 hk'] at hk
+    exact absurd hk (Finset.notMem_empty x)
   · have hk : k.1 < Γs.length := by simpa using k.2
     have hj : j.1 < Γs.length := by simpa using j.2
     have hne : (⟨k.1, hk⟩ : Fin Γs.length) ≠ ⟨j.1, hj⟩ := fun he =>
@@ -219,27 +189,12 @@ theorem split (h : Γ.Unseal Γ') {Γs : List ExtLftCtx} (hs : Γ.Split Γs) :
   · have hc : Γs[k].ctx = Γ.ctx := hs.1 ⟨k, hk⟩
     have hcons := hs.2.2.2 ⟨k, hk⟩
     simp only [Fin.getElem_fin] at hcons
-    have hEk : Γs[k].exists ⊆ Γ.exists := fun x hx =>
-      hs.2.1 (Finset.mem_biUnion.mpr ⟨⟨k, hk⟩, Finset.mem_univ _, by simpa using hx⟩)
-    refine ⟨?_, ?_, subset_rfl, ?_, ?_⟩
-    · rw [hc]
-      exact h.le
-    · rw [hc]
-      exact h.ge
-    · refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
-      simp only [Finset.mem_inter, Finset.mem_union, Finset.mem_sdiff] at hx
-      obtain ⟨hxk, hc' | ⟨_, hn⟩⟩ := hx
-      · exact h.not_mem_both (h.exists_sub (hEk hxk)) hc'
-      · exact hn hxk
-    · intro x hx
-      simp only [ExtLftCtx.forbidden, Finset.mem_union, Finset.mem_sdiff] at hx
-      simp only [ExtLftCtx.forbidden, hcons, Finset.mem_union, Finset.mem_sdiff]
-      rcases hx with hxk | hc' | ⟨he', hn⟩
-      · exact Or.inl hxk
-      · exact Or.inr (Or.inl (h.consumed_sub hc'))
-      · rcases h.exists_forbidden he' with he | hc''
-        · exact Or.inr (Or.inr ⟨he, hn⟩)
-        · exact Or.inr (Or.inl hc'')
+    refine mk' (by rw [hc]; exact h.le) (by rw [hc]; exact h.ge) (hEk k hk) fun x hx => ?_
+    rw [hcons]
+    refine Finset.mem_union_left _ (h.consumed_of_forbidden ?_)
+    simp only [ExtLftCtx.forbidden, hEk k hk, Finset.mem_union, Finset.sdiff_empty,
+      Finset.notMem_empty, false_or] at hx ⊢
+    tauto
 
 end ExtLftCtx.Unseal
 
@@ -596,19 +551,18 @@ theorem ExtSubtype.unseal_all {D : DeclCtx} {Δ : TyVarCtx} :
     intro _ _ _ _ _ _ _ _ hv _ _ ih₀ ih₁ Γ' hE
     exact .ifThenElse hv (ih₀ _ hE) (ih₁ _ hE)
 
-/-- **A derivation in the sealed context holds in the context itself**, when the bindable
-    lifetimes are not consumed. -/
+/-- **A derivation in the sealed context holds in the context itself**: a sealed derivation
+    binds nothing, and every lifetime bindable in `Γ` is forbidden in `Γ°`. -/
 theorem ExtSubtype.of_seal {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
-    {m : ExtSubtypeMode} {τ τ' : Value} (hdisj : Γ.exists ∩ Γ.consumed = ∅)
+    {m : ExtSubtypeMode} {τ τ' : Value}
     (h : ExtSubtype D Δ Γ.seal Α m τ τ') : ExtSubtype D Δ Γ Α m τ τ' :=
-  ExtSubtype.unseal_all.1 h Γ (ExtLftCtx.Unseal.of_seal hdisj)
+  ExtSubtype.unseal_all.1 h Γ (ExtLftCtx.Unseal.of_seal Γ)
 
 /-- `ExtSubtype.of_seal` for extended forgettability. -/
 theorem ExtForgettable.of_seal {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     {μ : Option Lifetime} {Α : LftSet} {inside : Bool} {τ : Value}
-    (hdisj : Γ.exists ∩ Γ.consumed = ∅)
     (h : ExtForgettable D Δ Γ.seal μ Α inside τ) : ExtForgettable D Δ Γ μ Α inside τ :=
-  ExtSubtype.unseal_all.2 h Γ (ExtLftCtx.Unseal.of_seal hdisj)
+  ExtSubtype.unseal_all.2 h Γ (ExtLftCtx.Unseal.of_seal Γ)
 
 end BorrowCheck.BC
 
