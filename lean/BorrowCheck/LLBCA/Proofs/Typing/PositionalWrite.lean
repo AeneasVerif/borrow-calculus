@@ -181,9 +181,8 @@ theorem HasTypeY.mono_budget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx
   | shrLoanHidden hsrc _ ih => exact .shrLoanHidden hsrc (ih hY)
   | ghost hsrc _ ih => exact .ghost hsrc (ih hY)
   | box hsrc htgt _ ih => exact .box hsrc htgt (ih hY)
-  | bot htgt hX hXc hxf hf hct hnf =>
-    exact .bot htgt (hX.trans hY) hXc hxf (hf.mono_budget hY) hct
-      hnf
+  | bot htgt hY₁ hc hch hxf hcompat hf hct hnf =>
+    exact .bot htgt (hY₁.trans hY) hc hch hxf hcompat (hf.mono_budget hY) hct hnf
   | ifThenElseTrue hsrc htgt hYv hdisj hnf hcont _ =>
     exact .ifThenElseTrue hsrc htgt (hYv.trans hY) hdisj hnf hcont
   | ifThenElseFalse hsrc htgt hYv hdisj hnf hcont _ =>
@@ -470,10 +469,10 @@ private theorem HasTypeY.write_congr_aux
     have hch : (Value.box v_c).childAt .deref = some v_c := rfl
     exact .box rfl htgt
       (HasTypeY.write_congr_leafOr hleaf hcont ih (hstep hok hch) (hr.after_child hch) hwc)
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro P out hok hr hw _
     have hbc' := hw.toBC_congr hr hbc
-    refine .bot htgt hX hXc (hbc' ▸ hxf) (hforget hok hr hw hf) ?_ (hbc' ▸ hnf)
+    refine .bot htgt hY hc (hbc' ▸ hch) hxf hcompat (hforget hok hr hw hf) ?_ (hbc' ▸ hnf)
     unfold CompatType at hct ⊢
     rw [hbc']
     exact hct
@@ -574,10 +573,12 @@ private theorem HasTypeY.write_back_aux
       Γ.NoForbidden u.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
     (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      {Y Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value} {X : Finset Lifetime},
       Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
-      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
-      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Y₁ + X.val ≤ Y → (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
+      Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
+      BC.Compat D τ' τ_b →
       Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
@@ -685,10 +686,10 @@ private theorem HasTypeY.write_back_aux
     have hch : (Value.box v_c).childAt .deref = some v_c := rfl
     exact .box rfl htgt
       (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro P out hΓ hok hr hw hP
     subst htgt
-    exact hbot hok hr hw hP hΓ hX hXc hxf hf hct hnf
+    exact hbot hok hr hw hP hΓ hY hc hch hxf hcompat hf hct hnf
   | @ifThenElseTrue _ _ _ _ _ v_c _ τ_i_0 τ _ s hsrc htgt hYv hdisj hnf hcont ih =>
     intro P out hΓ hok hr hw hP
     subst hsrc
@@ -729,10 +730,12 @@ theorem HasTypeY.write_back
       Γ.NoForbidden u.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
     (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      {Y Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value} {X : Finset Lifetime},
       Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
-      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
-      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Y₁ + X.val ≤ Y → (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
+      Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
+      BC.Compat D τ' τ_b →
       Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y u' (.bot τ_b))
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
@@ -756,10 +759,12 @@ theorem HasType.write_back
       Γ.NoForbidden u.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
     (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      {Y Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value} {X : Finset Lifetime},
       Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
-      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
-      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Y₁ + X.val ≤ Y → (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
+      Chain D Δ Γ Y₁ Α .regular u.toBC τ' →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
+      BC.Compat D τ' τ_b →
       Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
       HasTypeY D Δ Γ Α Y u' (.bot τ_b))
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
@@ -1052,33 +1057,33 @@ theorem Write.extSubtype_back {D : BC.DeclCtx} {Δ : TyVarCtx} {v new out : Valu
 /-! ### Re-typing the nodes typed by HasType-Bot, the leaf, and the assembled write-back -/
 
 /-- **A node typed by HasType-Bot above (or at) a write whose image goes down** is re-typed by
-    HasType-Bot: the image steps down by `Write.extSubtype_back`, which also gives
-    `no_forbidden` of the new image. -/
-theorem HasTypeY.bot_write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    HasType-Bot: the image steps down by `Write.extSubtype_back` (which also gives
+    `no_forbidden` of the new image), and this step, binding nothing, is prepended to the
+    chain of HasType-Bot; the chain end `τ'` and its forgettability are kept. The
+    compatibility `toBC(u') ~ τ_b` follows from the step, `u` being well-formed. -/
+theorem HasTypeY.bot_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {old new : Value}
     (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
       Γ.NoForbidden old.toBC →
       BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
     (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
       {Y : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
       Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new)
-    {u u' : Value} {Q : PathElems} (hr : Read u Q old) (hw : Write u Q new u')
-    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ_b : BC.Value}
-    {X : Finset Lifetime} (hΓ : Γ.exists = ∅) (hX : X.val ≤ Y) (hXc : X ∩ Γ.consumed = ∅)
-    (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC)
+    {u u' : Value} {Q : PathElems} (hwf : u.WeakWellFormed D Δ) (hr : Read u Q old)
+    (hw : Write u Q new u')
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y Y₁ : Multiset Lifetime} {τ_b τ' : BC.Value}
+    {X : Finset Lifetime} (hΓ : Γ.exists = ∅) (hY : Y₁ + X.val ≤ Y)
+    (hc : (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅)
+    (hch : Chain D Δ Γ Y₁ Α .regular u.toBC τ')
+    (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ')
+    (hcompat : BC.Compat D τ' τ_b)
     (hf : Forgettable D Δ Γ none Α Y false u) (hct : CompatType D u τ_b)
     (hnf : Γ.NoForbidden u.toBC) :
     HasTypeY D Δ Γ Α Y u' (.bot τ_b) := by
   obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back hw hleafStep hr (Α := Α) hΓ hnf
-  have hxf' : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u'.toBC := by
-    -- TODO(exadt-w3): BC extended forgettability is closed under a step binding nothing on the
-    -- left: from `hstep : Γ ⊢^∃ toBC(u') ≤ toBC(u)` (in `Γ`, which binds nothing) and `hxf`
-    -- (in `Γ[exists := X]`), `toBC(u')` is forgettable in `Γ[exists := X]` at `Α`. This is the
-    -- split-context form of `BC.ExtForgettable.of_extSubtype` (open); through a mutable borrow
-    -- of the image it needs a cut `toBC(v'_c) ≤ toBC(v_c) ≤ τ_p` with a binding right premise
-    -- (ExtForgettable-MutableBorrow). Not needed if HasType-Bot's BC premise becomes
-    -- `chain_forget` (proposal, reports/exadt-par-w3.md Session 4): `hstep` is then prepended
-    -- to the chain (`chainForget.cons`).
-    sorry
+  have hch' : Chain D Δ Γ Y₁ Α .regular u'.toBC τ' :=
+    (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
+      (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
   have hf' : Forgettable D Δ Γ none Α Y false u' := by
     -- TODO(exadt-w3): LLBCα forgettability along the write path with the image going down
     -- (counterpart of `Forgettable.write_congr`): the leaf by `hleafForget` (whose
@@ -1088,12 +1093,9 @@ theorem HasTypeY.bot_write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
     -- `chainForget.cons`, the step from `Write.extSubtype_back` in `kill(Γ, β)`, which binds
     -- nothing); the hidden lifetimes, hence the budgets, are unchanged.
     sorry
-  have hct' : CompatType D u' τ_b := by
-    -- TODO(exadt-w3): `toBC(u') ~ τ_b` from `toBC(u) ~ τ_b` and the step `hstep`
-    -- (`BC.ExtSubtype.toCompatRec`, which needs `D.WellFormed` and the well-formedness of
-    -- `toBC(u')`, not available at this level of generality).
-    sorry
-  exact .bot rfl hX hXc hxf' hf' hct' hnf'
+  have hct' : CompatType D u' τ_b :=
+    (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
+  exact .bot rfl hY hc hch' hxf hcompat hf' hct' hnf'
 
 /-- The values typed only by HasType-Exact, -Tail and -Bot: no structural rule of the positional
     typing has them as source. Proof-side. -/
@@ -1111,7 +1113,8 @@ def Value.NoStructuralTyping : Value → Prop
 /-- **The leaf of a write-back** whose old value has no structural typing rule: HasType-Exact
     becomes HasType-Tail over HasType-Exact of `new` with the leaf step, HasType-Bot is
     re-typed by `HasTypeY.bot_write_back`. -/
-theorem HasTypeY.leaf_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+theorem HasTypeY.leaf_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {old new : Value} (hwf : old.WeakWellFormed D Δ)
     (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
     (hown : new.own = old.own) (hns : old.NoStructuralTyping)
     (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
@@ -1153,10 +1156,10 @@ theorem HasTypeY.leaf_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
   | box hsrc =>
     subst hv hsrc
     exact hns.elim
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv htgt
-    exact HasTypeY.bot_write_back hleafStep hleafForget (.base rfl rfl) (.base rfl rfl) hΓ hX
-      hXc hxf hf hct hnf
+    exact HasTypeY.bot_write_back hD hleafStep hleafForget hwf (.base rfl rfl) (.base rfl rfl)
+      hΓ hY hc hch hxf hcompat hf hct hnf
   | ifThenElseTrue hsrc =>
     subst hv hsrc
     exact hns.elim
@@ -1167,8 +1170,9 @@ theorem HasTypeY.leaf_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
 /-- **Positional write-back from the leaf step** (J1 / L1): `HasType.write_back` with the
     extended steps of the nodes built along the path from the step at the leaf
     (`Write.extSubtype_back`) and the nodes typed by HasType-Bot re-typed by
-    `HasTypeY.bot_write_back`. -/
-theorem HasType.write_back_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    `HasTypeY.bot_write_back` (the nodes on the path are weakly well-formed, as `v` is). -/
+theorem HasType.write_back_of_step {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {old new : Value}
     (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
     (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
       Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
@@ -1179,13 +1183,15 @@ theorem HasType.write_back_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : V
       {Y : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
       Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
-    (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value}
+    (hwf : v.WeakWellFormed D Δ) (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value}
     (hr : Read v P old) (hw : Write v P new out) : HasType D Δ Γ Α out τ :=
-  HasType.write_back (Ok := fun _ _ => True) hadt hret hleaf (fun _ _ => trivial)
+  HasType.write_back (Ok := fun u _ => u.WeakWellFormed D Δ) hadt hret hleaf
+    (fun hok hch => hok.read (Read.cons_iff.mpr ⟨_, hch, .base rfl rfl⟩))
     (fun _ hr' hw' _ hΓ hnf => Write.extSubtype_back hw' hleafStep hr' hΓ hnf)
-    (fun _ hr' hw' _ hΓ hX hXc hxf hf hct hnf =>
-      HasTypeY.bot_write_back hleafStep hleafForget hr' hw' hΓ hX hXc hxf hf hct hnf)
-    h trivial hr hw
+    (fun hok hr' hw' _ hΓ hY hc hch hxf hcompat hf hct hnf =>
+      HasTypeY.bot_write_back hD hleafStep hleafForget hok hr' hw' hΓ hY hc hch hxf hcompat hf
+        hct hnf)
+    h hwf hr hw
 
 /-! ### Forgettability along a write keeping the image and the hidden lifetimes -/
 

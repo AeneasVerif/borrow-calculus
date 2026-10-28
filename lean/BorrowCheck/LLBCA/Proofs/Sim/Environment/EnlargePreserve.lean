@@ -517,11 +517,11 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
     obtain ⟨u, rfl, hu⟩ :=
       Value.eq_box_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he)
     exact .box rfl htgt (ih u hu (hg.child (e := .deref) rfl rfl))
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro v' he hg
     have hbc := Value.toBC_eq_of_eraseCyclicSets he
-    exact .bot htgt hX hXc (hbc ▸ hxf) (hf.of_eraseCyclicSets he hg) (hct.of_eraseCyclicSets he)
-      (hbc ▸ hnf)
+    exact .bot htgt hY hc (hbc ▸ hch) hxf hcompat (hf.of_eraseCyclicSets he hg)
+      (hct.of_eraseCyclicSets he) (hbc ▸ hnf)
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
     intro v' he hg
     subst hsrc
