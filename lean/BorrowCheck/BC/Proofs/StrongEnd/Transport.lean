@@ -668,6 +668,14 @@ private theorem Value.EndLifetimes.relatedRecM {D : DeclCtx} (hD : D.WellFormed)
   exact hle.subtypeRecCS hD m Δ Γ Α (h₀.closed hD hl) (h₁.closed hD hl)
     ((h₀.wellFormedL_compat hD).1.mp hw) ((h₁.wellFormedL_compat hD).1.mp hw)
 
+/-- **Two endings of a well-formed, locally closed value are layout equivalent**
+    (`Value.EndLifetimes.layoutEquivalentAux`). -/
+theorem Value.EndLifetimes.layoutEquivalentRec {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Ξ : LftCtx} {τ τ₀ τ₁ : Value} (h₀ : τ.EndLifetimes D Ξ τ₀)
+    (hw : τ.WellFormedL D Δ) (hl : τ.ClosedIn []) (h₁ : τ.EndLifetimes D Ξ τ₁) :
+    Value.LayoutEquivalent D τ₀ τ₁ :=
+  Value.EndLifetimes.layoutEquivalentAux hD (Δ := Δ) τ.nodes h₀ (Nat.le_refl _) hw hl h₁
+
 /-- `Subtype.fnPtr_endTransport`, in every mode. -/
 private theorem SubtypeM.fnPtr_endTransportM {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' Ξ : LftCtx} {Α : LftSet} {m : SubtypeMode} {n n' : Nat}
@@ -2327,6 +2335,16 @@ theorem SharedSubtype.endLifetimesSan {D : DeclCtx} (hD : D.WellFormed)
     SharedSubtype D Δ Γ' τ'₀ τ'₁ :=
   (subtypeBlock_endTransportSanitized hD).1 h hw ((h.wellFormedL_iff hD hl₀).mp hw) hl₀
     hl₁ hctx h₀ h₁
+
+/-- The `fnptr`-mode part of the transport along lifetime ending
+    (`subtypeBlock_endTransport`). -/
+theorem SubtypeM.endLifetimesFnptrRec {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} {Α : LftSet} (hctx : EndCtx Γ Γ' Ξ)
+    {τ₀ τ₁ σ₀ σ₁ : Value} (h : SubtypeM D Δ Γ Α .fnptr τ₀ τ₁) (hw : τ₀.WellFormedL D Δ)
+    (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁)
+    (hl₀ : τ₀.ClosedIn [] := by lcv_close) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
+    SubtypeM D Δ Γ' (Α.image (LftCtx.endLft Ξ)) .fnptr σ₀ σ₁ :=
+  (subtypeBlock_endTransport hD).2.2.1 h hw hl₀ hl₁ hctx h₀ h₁
 
 /-- Transporting subtyping along lifetime ending (`subtypeBlock_endTransport`). -/
 private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
