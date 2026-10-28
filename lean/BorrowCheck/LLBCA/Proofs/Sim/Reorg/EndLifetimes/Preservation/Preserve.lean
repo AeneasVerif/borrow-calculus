@@ -4171,11 +4171,10 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΔ
         hsourceWf
         (by
-          /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-             `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-             `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
-             seen through its stored view in the loan's mode). The mode is arbitrary here and no
-             invariant records the hypothesis. -/
+          /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m source` at the view context (hypothesis of
+             `SharedSubtypeVT.subtype_of_le`, path-sensitive: in `shared-exists(ρ)`, the hidden
+             constraints recorded for `source` in `shared-exists(λ)` hold for every `λ ≤ ρ`). The
+             mode is arbitrary here: to be carried by the view-transport field. -/
           exact sorry)
         hsub
     placeEval := fun hpe hcap => by

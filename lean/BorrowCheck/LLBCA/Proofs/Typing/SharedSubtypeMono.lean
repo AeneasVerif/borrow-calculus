@@ -131,6 +131,138 @@ theorem cross {ρ γ : Option Lifetime} {α₀ : Lifetime} {v w : Value}
 
 end Value.SatBelowMode
 
+/-! ### Recorded hidden constraints along subtyping -/
+
+/-- Outside `shared-strict` (where nothing is recorded), `w` records the constraints of `v`:
+    then it does in every mode. -/
+private theorem shc_eq_of_ne_strict {Γ : LftCtx} {v w : Value}
+    (h : ∀ m : BC.ExtSubtypeMode, m ≠ .sharedStrict →
+      Value.sharedHiddenConstraints Γ m w = Value.sharedHiddenConstraints Γ m v)
+    (m : BC.ExtSubtypeMode) :
+    Value.sharedHiddenConstraints Γ m w = Value.sharedHiddenConstraints Γ m v := by
+  by_cases hm : m = .sharedStrict
+  case pos =>
+    subst hm
+    simp [Value.sharedHiddenConstraints]
+  case neg => exact h m hm
+
+private theorem foldl_shc_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode} {vs vs' : List Value}
+    (hlen : vs'.length = vs.length)
+    (h : ∀ i (hi : i < vs'.length), Value.sharedHiddenConstraints Γ m vs'[i] ⊆
+      Value.sharedHiddenConstraints Γ m (vs[i]'(hlen ▸ hi))) :
+    vs'.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m w) ∅ ⊆
+      vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m w) ∅ := by
+  intro c hc
+  obtain hc | ⟨w, hw, hcw⟩ := (mem_foldl_union _ vs' ∅ c).mp hc
+  case inl => exact absurd hc (Finset.notMem_empty c)
+  case inr =>
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact (mem_foldl_union _ vs ∅ c).mpr (Or.inr ⟨_, List.getElem_mem _, h i hi hcw⟩)
+
+/-- **LLBCα value subtyping records no new hidden constraint**: in every mode, the constraints
+    recorded by `shared_hidden_constraints` for `v'` are recorded for `v` (the ADT hidden lists
+    and the initial lifetimes of the mutable borrows and reserved loans are kept). -/
+theorem Subtype.sharedHiddenConstraints_subset {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γx : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (h : Subtype D Δ Γx Α Λ v v') (Γ : LftCtx) :
+    ∀ m, Value.sharedHiddenConstraints Γ m v' ⊆ Value.sharedHiddenConstraints Γ m v := by
+  apply Subtype.rec (t := h)
+    (motive := fun _ _ v v' _ =>
+      ∀ m, Value.sharedHiddenConstraints Γ m v' ⊆ Value.sharedHiddenConstraints Γ m v)
+  case transRule =>
+    intro _ _ _ _ _ _ _ ih₀ ih₁ m
+    exact (ih₁ m).trans (ih₀ m)
+  case refl =>
+    intros
+    subst_vars
+    exact subset_refl _
+  case literalValue | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan |
+    cyclicMutLoan | resBorrow | cyclicResBorrow | fnPtr | botBotEmpty | symbolicElim |
+    symbolicSubtype | activatedResBorrowRight | activatedResLoanRight | cyclicMutBorrow |
+    cyclicResLoan =>
+    intros
+    rename_i m
+    subst_vars
+    by_cases hm : m = .sharedStrict
+    case pos =>
+      subst hm
+      simp [Value.sharedHiddenConstraints]
+    case neg =>
+      simp [Value.sharedHiddenConstraints]
+  case virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | box | botBotValue |
+    ifThenElse | ghost | activatedResLoan | fakeMutLoanDeadLeft | activatedResBorrowLeft |
+    shrLoanDeadLeft | bot | activatedResLoanLeft | virtualMutLoanRight | fakeMutLoanRight |
+    shrLoanRight =>
+    intros
+    rename_i ih m
+    subst_vars
+    by_cases hm : m = .sharedStrict
+    case pos =>
+      subst hm
+      simp [Value.sharedHiddenConstraints]
+    case neg =>
+      simp only [Value.sharedHiddenConstraints]
+      exact ih m
+  case mutBorrow | resLoan =>
+    intros
+    rename_i ih m
+    subst_vars
+    by_cases hm : m = .sharedStrict
+    case pos =>
+      subst hm
+      simp [Value.sharedHiddenConstraints]
+    case neg =>
+      simp only [Value.sharedHiddenConstraints]
+      exact ih _
+  case tuple =>
+    intros
+    rename_i hlen _ ih m
+    subst_vars
+    by_cases hm : m = .sharedStrict
+    case pos =>
+      subst hm
+      simp [Value.sharedHiddenConstraints]
+    case neg =>
+      simp only [Value.sharedHiddenConstraints]
+      exact foldl_shc_subset hlen.symm (fun i hi => ih i (by omega) m)
+  case adt =>
+    intros
+    rename_i hlen _ _ ih m
+    subst_vars
+    cases m with
+    | sharedExists ρ =>
+        cases ρ with
+        | none => simp [Value.sharedHiddenConstraints]
+        | some ρ =>
+            simp only [Value.sharedHiddenConstraints]
+            exact Finset.union_subset_union (subset_refl _)
+              (foldl_shc_subset hlen.symm (fun i hi => ih i (by omega) _))
+    | regular => simp [Value.sharedHiddenConstraints]
+    | fnptr => simp [Value.sharedHiddenConstraints]
+    | sharedStrict => simp [Value.sharedHiddenConstraints]
+  case virtualMutLoanDeadLeft =>
+    intros
+    rename_i _ _ hlen _ _ _ _ ih m
+    subst_vars
+    rename_i vl _ _ _
+    have hchain : ∀ k (hk : k < vl.length),
+        Value.sharedHiddenConstraints Γ m vl[k] ⊆
+          Value.sharedHiddenConstraints Γ m (vl[0]'(by omega)) := by
+      intro k
+      induction k with
+      | zero => intro _; exact subset_refl _
+      | succ k ihk => intro hk; exact (ih k (by simp at hlen; simp; omega) m).trans (ihk (by omega))
+    refine (hchain _ (by simp at hlen ⊢; omega)).trans (subset_of_eq ?_)
+    exact (shc_eq_of_ne_strict (fun m' hm' => by simp only [Value.sharedHiddenConstraints]) m).symm
+
+/-- The hypothesis of `SharedSubtypeVT.mono` is kept by a subtyping step. -/
+theorem Value.SatBelowMode.subtype {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γx Α Λ v v') (h : Value.SatBelowMode Γ' H m v) :
+    Value.SatBelowMode Γ' H m v' :=
+  h.sub (fun «λ» => hsub.sharedHiddenConstraints_subset Γ' (.sharedExists (some «λ»)))
+
 /-- The recorded constraints of a mutable borrow in `shared-exists(λ)`, for `λ` below its
     initial lifetime, are those of its content. -/
 private theorem shc_mutBorrow_eq {Γ' : LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
@@ -150,6 +282,39 @@ private theorem shc_resLoan_eq {Γ' : LftCtx} {res vis : Bool} {ℓ : LoanId} {�
         (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) =
       Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v_c := by
   simp only [Value.sharedHiddenConstraints, BC.ExtSubtypeMode.cross, if_pos hα]
+
+/-- The content of a mutable borrow of initial lifetime `α₀`, seen in the mode reached by
+    crossing it with a witness `γ ≤ α₀` (`SharedSubtype-MutableBorrow-Exists`). -/
+theorem Value.SatBelowMode.crossMutBorrow {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {ρ γ : Option Lifetime} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hm : m = .sharedExists ρ) (hγ : BC.LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowMode Γ' H m (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
+    Value.SatBelowMode Γ' H (BC.ExtSubtypeMode.cross Γ' m γ) v_c := by
+  subst hm
+  exact h.cross hγ (fun «λ» hα => shc_mutBorrow_eq «λ» hα)
+
+/-- The content of a reserved loan of initial lifetime `α₀`, seen in the mode reached by
+    crossing it with a witness `γ ≤ α₀` (`SharedSubtype-ReservedLoan-Exists`). -/
+theorem Value.SatBelowMode.crossResLoan {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {ρ γ : Option Lifetime} {res vis : Bool} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
+    {v_c : Value}
+    (hm : m = .sharedExists ρ) (hγ : BC.LftLe Γ' γ (some α₀))
+    (h : Value.SatBelowMode Γ' H m (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
+    Value.SatBelowMode Γ' H (BC.ExtSubtypeMode.cross Γ' m γ) v_c := by
+  subst hm
+  exact h.cross hγ (fun «λ» hα => shc_resLoan_eq «λ» hα)
+
+/-- With no excluded lifetime, the hypothesis gives the recorded constraints of `v` in its own
+    mode (the hypothesis of `SharedSubtypeVT.trans`). -/
+theorem Value.SatBelowMode.shc {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    (h : Value.SatBelowMode Γ' ∅ m v) :
+    ∀ c ∈ Value.sharedHiddenConstraints Γ' m v, BC.LftLe Γ' (some c.shorter) (some c.longer) := by
+  intro c hc
+  obtain ⟨ρ, hm, -⟩ := Value.sharedHiddenConstraints_witness v m c hc
+  subst hm
+  exact h ρ rfl ρ (Finset.notMem_empty ρ) (BC.LftLe.refl rfl) c hc
 
 /-- **The mode reached by crossing a mutable borrow or a reserved loan under a weakening with
     new hidden facts**: either the mode reached in `Γ`, or `shared-exists(λ)` in `Γ'` where

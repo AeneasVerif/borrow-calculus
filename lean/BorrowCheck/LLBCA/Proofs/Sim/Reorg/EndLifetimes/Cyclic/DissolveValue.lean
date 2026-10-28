@@ -2227,11 +2227,12 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
                 (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi
                 (by
-                  /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-                     `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-                     `SharedSubtypeVT.subtype_of_le_retarget`, S-ADT: the retained value of a dead virtual loan is
-                     seen through its stored view in the loan's mode). The mode is arbitrary here and no
-                     invariant records the hypothesis. -/
+                  /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m v` of the subtyped value at the view
+                     context (hypothesis of `SharedSubtypeVT.subtype_of_le_retarget`, path-sensitive: in `shared-exists(ρ)`, the
+                     hidden constraints recorded for `v` in `shared-exists(λ)` hold for every `λ ≤ ρ`; S-ADT:
+                     the retained value of a dead virtual loan is seen through its stored view in the loan's
+                     mode). The mode is arbitrary here: the hypothesis must come from the view-transport
+                     field that this proof provides (not threaded yet). -/
                   exact sorry)
                 (hsubs i hi))
             (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret

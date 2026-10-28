@@ -326,28 +326,34 @@ theorem SubtypeSteps.wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
     ∃ Α : BC.LftSet, v'.WellFormed D Δ Γ Α true :=
   h.wellFormed_true hD (hwf.imp fun _ hw => hw.to_allowDead)
 
-private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
+/-- The hypothesis of `SharedSubtypeVT.subtype` is kept along a chain of subtyping steps. -/
+theorem SubtypeSteps.satBelowMode {Δ : TyVarCtx} {Γ Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {v v' : Value}
+    (h : SubtypeSteps D Δ Γ v v') (hsat : Value.SatBelowMode Γ' H m v) :
+    Value.SatBelowMode Γ' H m v' := by
+  induction h with
+  | refl => exact hsat
+  | step hsub => exact hsat.subtype hsub
+  | trans _ _ ih₀₁ ih₁₂ => exact ih₁₂ (ih₀₁ hsat)
+
+/-- Shared-view preservation along a chain of subtyping steps, given the hidden constraints
+    recorded for the source below the mode (`Value.SatBelowMode`). -/
+theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {m : BC.ExtSubtypeMode}
     (hD : D.WellFormed) (hm : m.IsShared)
     (h : SubtypeSteps D Δ Γ v v')
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
+    (hsat : Value.SatBelowMode Γ ∅ m v)
     (hshared : SharedSubtypeVT D Δ Γ m v τ) :
     SharedSubtypeVT D Δ Γ m v' τ := by
   induction h with
   | refl => exact hshared
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
-      exact hshared.subtype hD hm (hwf.mono_alpha Finset.subset_union_left)
-        (by
-          /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-             `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-             `SharedSubtypeVT.subtype`, S-ADT: the retained value of a dead virtual loan is
-             seen through its stored view in the loan's mode). The mode is arbitrary here and no
-             invariant records the hypothesis. -/
-          exact sorry)
+      exact hshared.subtype hD hm (hwf.mono_alpha Finset.subset_union_left) hsat
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-      exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (ih₀₁ hwf hshared)
+      exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (h₀₁.satBelowMode hsat) (ih₀₁ hwf hsat hshared)
 
 /-- Shared-view preservation along a chain of subtyping steps. -/
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
@@ -357,7 +363,19 @@ theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α allowDead)
     (hshared : SharedSubtypeVT D Δ Γ m v τ) :
     SharedSubtypeVT D Δ Γ m v' τ :=
-  h.sharedSubtype_true hD hm (hwf.imp fun _ hw => hw.to_allowDead) hshared
+  h.sharedSubtype_true hD hm (hwf.imp fun _ hw => hw.to_allowDead)
+    (by
+      /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m v` for the subtyped value at the view
+       context, in an arbitrary mode `m` (hypothesis of `SharedSubtypeVT.subtype`, path-sensitive: in
+       `shared-exists(ρ)`, the hidden constraints recorded for `v` in `shared-exists(λ)` hold for
+       every `λ ≤ ρ`; false without it, S-ADT: the retained value of a dead virtual loan is seen
+       through its stored view in the loan's mode). The view-transport fields of the
+       end-transforms carry no such hypothesis, and it is not kept by their composition (a
+       give-back writes into a loan content a value whose recorded constraints w.r.t. the
+       enclosing shared loans are not entailed): needs a saturation argument per transform step
+       (Session 16 report, w1). -/
+      exact sorry)
+    hshared
 
 theorem PlaceEval.rebase
     {Γ : LftCtx} {Ω : Env}

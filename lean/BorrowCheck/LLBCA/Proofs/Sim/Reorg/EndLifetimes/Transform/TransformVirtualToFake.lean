@@ -97,11 +97,12 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
             hΓΓ'' hwf
             (by
-              /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-                 `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-                 `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
-                 seen through its stored view in the loan's mode). The mode is arbitrary here and no
-                 invariant records the hypothesis. -/
+              /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m v` of the subtyped value at the view
+                 context (hypothesis of `SharedSubtypeVT.subtype_of_le`, path-sensitive: in `shared-exists(ρ)`, the
+                 hidden constraints recorded for `v` in `shared-exists(λ)` hold for every `λ ≤ ρ`; S-ADT:
+                 the retained value of a dead virtual loan is seen through its stored view in the loan's
+                 mode). The mode is arbitrary here: the hypothesis must come from the view-transport
+                 field that this proof provides (not threaded yet). -/
               exact sorry)
             (hsubs i hi))
         (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
@@ -158,7 +159,13 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       subst_vars
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hD hm hΓΓ'
-          (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
+          (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩
+          (by
+            /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m source` at the view context, in an
+               arbitrary mode `m` (hypothesis of `SubtypeSteps.sharedSubtype_of_le`): to be
+               carried by the view-transport field `Value.EndTransform.sharedView`. -/
+            exact sorry)
+          hinner)
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv
   | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv | mutLoan hv | mutLoanExists hv

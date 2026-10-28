@@ -81,6 +81,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
+    (hsat : Value.SatBelowMode Γ' ∅ m source)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' m source τ) :
     SharedSubtypeVT D Δ Γ' m target τ := by
@@ -91,18 +92,12 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       obtain ⟨Α₀, hwf⟩ := hwf
       exact hview.subtype_of_le hD hm hΓΓ' hΓwf hwfΓ hWfΓ'
         (hwf.mono_alpha Finset.subset_union_left)
-        (by
-          /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-             `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-             `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
-             seen through its stored view in the loan's mode). The mode is arbitrary here and no
-             invariant records the hypothesis. -/
-          exact sorry)
+        hsat
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-      have hview₁ := ih₀₁ hwf hview
+      have hview₁ := ih₀₁ hwf hsat hview
       have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwfΓ hwf
-      exact ih₁₂ hwf₁ hview₁
+      exact ih₁₂ hwf₁ (h₀₁.satBelowMode hsat) hview₁
 
 /-- Shared-view preservation along a chain of subtyping steps, under a context
     weakening. `hwf` is existential in `Α` for the reason recorded on
@@ -115,11 +110,12 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
+    (hsat : Value.SatBelowMode Γ' ∅ m source)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' m source τ) :
     SharedSubtypeVT D Δ Γ' m target τ :=
   hsteps.sharedSubtype_of_le_true hD hm hΓΓ' hΓwf hwfΓ hWfΓ'
-    (hwf.imp fun _ hw => hw.to_allowDead) hview
+    (hwf.imp fun _ hw => hw.to_allowDead) hsat hview
 end BorrowCheck.LLBCA
 
 end
