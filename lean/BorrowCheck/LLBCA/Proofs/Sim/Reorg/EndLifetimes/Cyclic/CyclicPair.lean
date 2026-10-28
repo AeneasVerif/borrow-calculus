@@ -1589,6 +1589,15 @@ private theorem Env.cyclicPair_sharedTransform
 
 /-! ### The cyclic cross-links -/
 
+private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
+    {Γ' : LftCtx} {Α : BC.LftSet}
+    {w w' : Value} {τ : BC.Value}
+    (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
+    (hhid : w'.hiddenOf ≤ w.hiddenOf)
+    (htype : HasType D Δ Γ' Α w' τ) :
+    HasType D Δ Γ' Α w τ :=
+  HasType.ofSubtypeBack_at hsub hhid htype
+
 /-- `Env.WellFormed.cmlToCmb` for `Ω₁`. The freshly created cyclic mutable loan
     is matched by the freshly created cyclic mutable borrow at `π_b`, whose
     current type is compatible with the loan's base future type (`hcompat`); every
