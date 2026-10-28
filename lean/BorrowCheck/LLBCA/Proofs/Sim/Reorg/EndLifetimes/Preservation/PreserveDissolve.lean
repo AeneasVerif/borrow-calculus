@@ -235,7 +235,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     exact hwrite_b.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hborrow
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
   have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
+      ForgetSide Γ Alpha Y'.toFinset (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α'
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
       LftMultiset.ShiftLe Y Y' (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α_l restored else restored).hiddenOf →
@@ -264,14 +264,9 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     have hrestoredForget :
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside restored := by
       rcases hside with hins | hfrozen | hretarget
-      · subst hins
-        /- TODO(exadt-w3): retargeting of the write position's well-formedness index into `Α'`
-           (`AlphaRetargetHidden`, witnesses outside the budget). The `inside = true` disjunct of
-           `ForgetSide` assumed the index inert inside a borrow, which is FALSE for LLBCα
-           forgettability (D-α); `ForgetSide` should carry the retargeting instead (Lean-only
-           proof-side definition, decision needed; reports/exadt-par-w1.md). -/
-        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf sorry hY
-          hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
+      · rw [halpha] at hins
+        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hins hY
+          hrestoredHid.1 htoRestored hbcInner
       · exact hfrozen.elim
       · rw [halpha] at hretarget
         exact transportForgettableBackward_budget hinv.wellFormed.declsWf
