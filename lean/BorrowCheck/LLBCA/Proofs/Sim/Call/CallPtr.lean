@@ -32,7 +32,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
@@ -870,7 +870,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_r : LftCtx} {Γ�
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hsatH hv hbc
   cases hbc with
   | callPtr he hstart hop hαlen hαlive hlen' hτs' hτout hclosed hsat hlivek
       hliveout hmops hmτs hops hargs hacc hforget hcompat hwrite hOut =>
@@ -909,13 +909,21 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 subst hget
                 rw [hfb]
                 simpa only [operandWithSymbols_eq_self] using hopγ)
-              hiγ hv
-          obtain ⟨himg₁, hinv₁, hframes₁, hvars₁⟩ := hstages 1 (by simp)
+              hiγ hv (by
+                -- TODO(exadt-w3): saturation after the fresh lifetime of Eval-CallPtr:
+                -- `HiddenSaturated (Γ.freshBelow γ hγh) Ω` from `hsatH : HiddenSaturated Γ Ω`.
+                -- `γ` is below every live lifetime (`LftCtx.freshBelow_le_live`), so `γ ≤ η` holds
+                -- for every hidden `η`; no constraint of `Γ.freshBelow γ` ends at `γ`, so between
+                -- the other lifetimes it entails exactly what `Γ` entails (the converse of
+                -- `BC.LftLe.freshBelow_of_ne`), and the justifications and entailments of the other
+                -- candidates are those of `Γ`.
+                exact sorry)
+          obtain ⟨himg₁, hinv₁, hframes₁, hvars₁, hsat₁⟩ := hstages 1 (by simp)
           have heop := hchain 0 (by simp) op rfl
           simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
             hl0, zero_add] at heop
           simp only [List.range_one, List.map_cons, List.map_nil, List.reverse_cons,
-            List.reverse_nil, List.nil_append] at hinv₁ hvars₁
+            List.reverse_nil, List.nil_append] at hinv₁ hvars₁ hsat₁
           have hwfv : (vl 0).WellFormed D Δ (Γ.freshBelow γ hγh) ∅ :=
             held_value_wellFormed hinv₁ (List.mem_singleton_self _)
           have hvalidv : (vl 0).AllValidLifetimes (Γ.freshBelow γ hγh) :=
@@ -931,6 +939,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           replace hvalidv := hvalidv.unghost
           rw [hvl] at hwfv hvalidv hinv₁ heop
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
+          have hs₁ : HiddenSaturated (Γ.freshBelow γ hγh) (Ωl 1) :=
+            hsat₁.of_sharedLoansIn (Env.SharedLoansIn.of_consAnon _ _)
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
               w.Frozen Γ₀ := by
             intro q hq P name w hr
@@ -967,7 +977,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           rw [← hfb] at hbcCall
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
             hcall hLower (Γ := Γ.freshBelow γ hγh) (protectedSymbols := protectedSymbols) hinj
-              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall
+              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hs₁ hv₁ hbcCall
           have hγlive : BC.LftLive (Γ.freshBelow γ hγh) γ := Finset.mem_insert_self _ _
           have hlγΓ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ hγh) α := by
             intro α hα

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenSaturated
 
 /-! # Regrouping anonymous bindings into an aggregate
 
@@ -280,6 +281,15 @@ theorem ShcClosed.regroup {Γ : LftCtx}
     rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
     case inl => exact absurd he.symm (hWl vis ℓ ρ v_l)
     case inr => exact ⟨π₀, h₀⟩
+
+include hW₂ in
+/-- Regrouping reads no new shared loan when the aggregate is not a shared loan. -/
+theorem Env.SharedLoansIn.regroup (hWl : ∀ vis ℓ ρ v_l, W ≠ .shrLoan vis ℓ ρ v_l) :
+    Env.SharedLoansIn (Env.consAnon W E) (Env.consAnonList vals.reverse E) := by
+  intro π vis ℓ ρ v_l hr
+  rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+  case inl => exact absurd he.symm (hWl vis ℓ ρ v_l)
+  case inr => exact ⟨π₀, h₀⟩
 
 end Regroup
 

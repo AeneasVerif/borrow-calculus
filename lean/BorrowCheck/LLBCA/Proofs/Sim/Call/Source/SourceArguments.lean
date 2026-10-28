@@ -145,7 +145,8 @@ theorem arguments_sim_framed_namespace
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ.toBC (Ωr k) (operandWithSymbols ν op) (υr k) (Ωr (k + 1)))
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hsat : HiddenSaturated Γ Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
@@ -155,8 +156,9 @@ theorem arguments_sim_framed_namespace
         (Ωs k).toBCWithSymbols ν = Ωr k ∧
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
-        ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
+        (∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        HiddenSaturated Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))) ∧
       (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
@@ -167,8 +169,9 @@ theorem arguments_sim_framed_namespace
         (Ωs k).toBCWithSymbols ν = Ωr k ∧
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
-        ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
+        (∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        HiddenSaturated Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))) ∧
       (∀ k < i, (υs k).toBCWithSymbols ν = υr k) := by
     intro i hi
     induction i with
@@ -179,17 +182,17 @@ theorem arguments_sim_framed_namespace
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          exact ⟨hstart.symm, hinv, rfl, hvars⟩
+          exact ⟨hstart.symm, hinv, rfl, hvars, hsat⟩
         · intro k hk
           omega
     | succ i ih =>
         obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
-        obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
+        obtain ⟨himage, hinv_i, hframe_i, hvars_i, hsat_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
-        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv, hsat_next⟩ :=
+          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i hsat_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -219,7 +222,7 @@ theorem arguments_sim_framed_namespace
           · have hk' : k = i + 1 := by omega
             subst k
             simp only [Ωs', if_pos rfl, hlast]
-            exact ⟨himage_next, hinv_next, hout.trans hframe_i, hv⟩
+            exact ⟨himage_next, hinv_next, hout.trans hframe_i, hv, hsat_next⟩
         · intro k hk
           by_cases hki : k < i
           · have hne : k ≠ i := by omega

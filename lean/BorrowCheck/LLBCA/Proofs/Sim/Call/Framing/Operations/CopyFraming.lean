@@ -225,6 +225,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hsat : HiddenSaturated Γ (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcopy : BC.Copy Δ.toBC τ τ') :
     ∃ out,
@@ -241,23 +242,21 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hvars hr hm hrel halτ hcopy
-  have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) := by
-    -- TODO(exadt-w3): the premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy. A copied shared
-    -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
-    -- constraints need not be entailed by `Γ`; the simulation must first record them with
-    -- Reorg-AddHiddenConstraint steps, which this lemma (at a fixed `Γ`) cannot take; as
-    -- LLBCα has no reorganization inside a statement, before the statement (see
-    -- `opCopy_sim_held`: block-level saturation threaded here as a hypothesis).
-    exact sorry
+  have hhwfOut : HiddenWf D Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
+    HiddenWf.consAnon hcopied.noAdt
+      (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2)) hhwf
+  -- The premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy: the copy holds no shared loan, so the
+  -- saturation of `Γ` carries over to the extended environment, where it implies the closure.
+  have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
+    ShcClosed.of_saturated hout.toWellFormed.sharedBorrowsBelowLoans hhwfOut.2.1.2.2
+      (hsat.of_sharedLoansIn (Env.SharedLoansIn.consAnon _
+        (fun _ _ _ _ _ hr => hcopied.noShrLoan hr)))
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := by
     refine ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow, ?_, hhcv.consAnon out,
       hcsc.consAnon hcopied.noCyclic, hshcCopy⟩
-    simpa [Env.consAnonList] using
-      HiddenWf.consAnon hcopied.noAdt
-        (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2))
-        (by simpa [Env.consAnonList] using hhwf)
+    simpa [Env.consAnonList] using hhwfOut
   exact ⟨out, .copy rfl hp (by rw [Value.unghost_of_not_ghost hng]; exact hcopied) hshcCopy rfl,
     houtInv, hto, houtVars⟩
 

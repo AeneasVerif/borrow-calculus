@@ -136,7 +136,8 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := LLBCA.LftCtx.ofBC BC.LftCtx.empty)
       (n := n)
       hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id
-      (wrapper_llbca_inv hD) Out hbc'
+      (wrapper_llbca_inv hD) (fun _ c _ hη _ => absurd hη (Finset.notMem_empty c.longer)) Out
+      hbc'
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   have hhidL : wrapperLLBCAEnv.hiddenAdt ⊆ (LLBCA.LftCtx.ofBC BC.LftCtx.empty).hidden := by
     intro x hx
