@@ -277,13 +277,15 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [ExtSubtype-ReservedLoan-Activate],
-      $m != #mfnptr quad Gamma tack.r #ldead($alpha^?$) quad beta^? in.not #forb$,
+      $m != #mfnptr quad Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r beta^? <= beta'^?
+        quad beta^?, beta'^? in.not #forb$,
       $#jcompat($cal(D)$, $tau_c$, $tau_f$)
         quad #xf($Gamma$, $emptyset$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#xs($#lxseal($Gamma$)$, $Alpha$, $#pstrict($m$)$, $tau_f$, $tau'_f$)$,
       $#xs($Gamma$, $Alpha$, $m$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
-        $#tmutl($beta^?$, $tau_f$)$)$,
+        $#tmutl($beta'^?$, $tau'_f$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -483,6 +485,11 @@ $
   ),
   caption: [Extended subtyping rules (definition)],
 ) <fig-ext-subtyping>
+
+#info[
+*ExtSubtype-ReservedLoan-Activate* is an activation followed by ExtSubtype-MutableLoan, in which
+only the second step is sealed: ExtSubtype-Trans could not compose them, since it seals both steps.
+]
 
 #v(2em)
 
