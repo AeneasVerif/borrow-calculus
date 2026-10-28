@@ -1228,7 +1228,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       LftGe Γ.ctx α β →
       BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p →
       BC.ExtSubtype D Δ.toBC Γ ∅ .regular τ_c τ'_c →
-      Subtype D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) (insert ℓ Λ) v_c v'_c →
+      Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
       HasType D Δ Γ.ctx ∅ v'_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
@@ -1398,7 +1398,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       LftLe Γ.ctx (some β) (some β') →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (vis' = false → LftDead Γ.ctx (some β')) →
-      Subtype D Δ Γ (BC.LftSet.filterLe Γ.ctx (some β₀) Α) (insert ℓ Λ) v_c v'_c →
+      Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Α Λ v v'
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l v'_l : Value}
