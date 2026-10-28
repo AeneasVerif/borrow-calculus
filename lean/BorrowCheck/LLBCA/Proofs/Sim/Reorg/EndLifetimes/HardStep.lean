@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
+public import BorrowCheck.BC.Proofs.ExtMutLoanLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AlphaAtWalk
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
@@ -228,15 +229,32 @@ private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ
         .mutLoan (β := none) rfl (fun _ ha => by cases ha) hcont (Or.inr .empty)⟩
     | _ => simp only [reduceCtorEq] at *
   | succ n =>
-    /- TODO(exadt-w3): a non-empty chain from `mutl(α, τ)`: its first step is an ExtSubtype
-       step from `mutl(α, τ)` in `Γ[exists := Γ.exists ∪ X₀]`; replace its source by
-       `mutl(∅, τ)` (Lean-only lowering lemma, by recursion on the step: ExtSubtype-Refl and
-       -MutableLoan become ExtSubtype-MutableLoan with `∅ ≤ β`, -MutableLoan-Dead-Left keeps its
-       premise as `∅` is dead, -Trans / -MutableLoan-Right / -MutableLoan-Same /
-       -SharedLoan-Right / -Bot recurse on their source premise, the forgettability premises
-       through ExtForgettable-MutableLoan). Prepending `mutl(∅, τ) ≤ mutl(α, τ)` instead needs
-       `no_forbidden(Γ, mutl(α, τ))`, which ExtSubtype-MutableLoan-Dead-Left does not check. -/
-    sorry
+    /- The first step, from `mutl(α, τ)`, is lowered to a step from `mutl(∅, τ)`
+       (`BC.ExtSubtype.mutLoan_lower_none`); the rest of the chain is unchanged. -/
+    have hσ : (Γ.withExists (Γ.exists ∪ Xs 0)).NoForbidden τ := by
+      /- TODO(exadt-w3): the loan's content type `τ` avoids the forbidden lifetimes of the
+         first step's context (the consumed lifetimes and the lifetimes `X₀` the step binds).
+         The lowering needs it only for ExtSubtype-ReservedLoan-Dead-Right
+         (`mutl(β, τ_f) ≤ resl(∅, τ_p, τ_c, β, τ_f)`), which does not check `no_forbidden(τ_f)`;
+         without it the lowering is false (`BC.ExtSubtype.mutLoan_lower_none`). Every other
+         first step checks `τ` itself. -/
+      sorry
+    have h0' : τs (Fin.castSucc 0) = .mutLoan (some α) τ := h0
+    have hlow := BC.ExtSubtype.mutLoan_lower_none (β := some α) (h0' ▸ hsteps 0) hσ
+    refine ⟨Y₁, X, τ', hY, hc,
+      ⟨n + 1, Function.update τs 0 (.mutLoan none τ), Xs, by simp, ?_, hcount, fun i => ?_⟩, hf⟩
+    · rw [Function.update_of_ne (Fin.last_pos.ne' : Fin.last (n + 1) ≠ 0)]
+      exact hlast
+    · by_cases hi : i = 0
+      · subst hi
+        have hs : (Fin.succ (0 : Fin (n + 1)) : Fin (n + 2)) ≠ 0 := Fin.succ_ne_zero _
+        rw [Function.update_of_ne hs]
+        simpa using hlow
+      · have hc' : (Fin.castSucc i : Fin (n + 2)) ≠ 0 := by
+          intro h
+          exact hi (Fin.castSucc_eq_zero_iff.mp h)
+        rw [Function.update_of_ne hc', Function.update_of_ne (Fin.succ_ne_zero i)]
+        exact hsteps i
 
 /-- `cmlCreate_forget` without an avoidance hypothesis (the leaf transport of
     `HasType.write_back_of_step_nf`). -/
