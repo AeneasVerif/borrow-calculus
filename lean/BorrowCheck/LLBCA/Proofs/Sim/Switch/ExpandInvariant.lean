@@ -942,6 +942,149 @@ theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       simp only [Value.expandFn]
       exact .fieldAdt rfl (by simp only [List.getElem?_map, hget, Option.map_some]) rfl hih
 
+/-- **Outer shared-loan walks are transported along the simplification**, with the same sets:
+    the selected conditionals are skipped. -/
+theorem OuterSharedLoans.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
+    {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (h : OuterSharedLoans Γ Ω Α π v P Α' π') (hr : EnvRead Ω π v) :
+    OuterSharedLoans Γ (Ω.expandFn s c) Α (Env.trPath s Ω π) (v.expandFn s c) P Α'
+      (Env.trPath s Ω π') := by
+  induction h with
+  | base hP =>
+      exact .base hP
+  | @ifThenElse Α₀ Α₁ π₀ π₁ source u s' b τ_i_0 τ P₀ hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .ifThenElse) rfl)
+      by_cases hs : s = s'
+      · subst s'
+        rw [Env.trPath_append hr, Value.trProjs_cons_guard] at hih
+        simp only [Value.expandFn, ↓reduceIte]
+        simp only [Value.trProjs] at hih
+        rwa [Path.append_nil'] at hih
+      · have hne : ∀ b' u' τ'_i_0 τ', Value.ifThenElse s' b u τ_i_0 τ ≠ .ifThenElse s b' u' τ'_i_0 τ' :=
+          fun b' u' τ'_i_0 τ' he => hs (Value.ifThenElse.inj he).1.symm
+        rw [Env.trPath_step hr hne rfl] at hih
+        simp only [Value.expandFn, hs, ↓reduceIte]
+        exact .ifThenElse rfl hih
+  | derefBox hv hP _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .deref) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .derefBox rfl hP hih
+  | derefMutBorrow hv hP _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .deref) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .derefMutBorrow rfl hP hih
+  | enterSharedLoan hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterSharedLoan rfl hih
+  | enterVirtualMutLoan hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterVirtualMutLoan rfl hih
+  | enterFakeMutLoan hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterFakeMutLoan rfl hih
+  | cyclicMutLoan hv hb _ ih =>
+      subst hv
+      have hih := ih (hb.step (e := .cycle) rfl)
+      rw [Env.trPath_step hb (fun _ _ _ _ he => by cases he) rfl] at hih
+      have hbx := hb.expandFn (s := s) (c := c)
+      simp only [Value.expandFn] at hbx ⊢
+      exact .cyclicMutLoan rfl hbx hih
+  | cyclicResBorrow hv hP hl _ ih =>
+      subst hv
+      have hih := ih (hl.step (e := .loan) rfl)
+      rw [Env.trPath_step hl (fun _ _ _ _ he => by cases he) rfl] at hih
+      have hlx := hl.expandFn (s := s) (c := c)
+      simp only [Value.expandFn] at hlx ⊢
+      exact .cyclicResBorrow rfl hP hlx hih
+  | enterVirtualBottom hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .bot) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterVirtualBottom rfl hih
+  | enterActivatedResBorrow hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterActivatedResBorrow rfl hih
+  | enterResLoan hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterResLoan rfl hih
+  | enterActivatedResLoan hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterActivatedResLoan rfl hih
+  | enterGhost hv _ ih =>
+      subst hv
+      have hih := ih (hr.step (e := .loan) rfl)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) rfl] at hih
+      simp only [Value.expandFn]
+      exact .enterGhost rfl hih
+  | @fieldTuple Α₀ Α₁ π₀ π₁ v₀ v_i vs i P₀ Q hv hget hP _ ih =>
+      subst hv
+      have hc : (Value.tuple vs).childAt (.field i) = some v_i := by
+        simp only [Value.childAt, hget]
+      have hih := ih (hr.step hc)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
+      simp only [Value.expandFn]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hget, Option.map_some]) hP hih
+  | @fieldAdt Α₀ Α₁ π₀ π₁ v₀ υ_f T n cons αs τs υs ηs f P₀ Q hv hget hP _ ih =>
+      subst hv
+      have hc : (Value.adt T n cons αs τs υs ηs).childAt (.field f) = some υ_f := by
+        simp only [Value.childAt, hget]
+      have hih := ih (hr.step hc)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
+      simp only [Value.expandFn]
+      exact .fieldAdt rfl (by simp only [List.getElem?_map, hget, Option.map_some]) hP hih
+
+/-- `cyclic_sets_covered` is kept by the simplification: the cyclic pairs of `Ω.expandFn s c`
+    are those of `Ω` with the same sets, and their anchor walks are transported. -/
+theorem CyclicSetsCovered.expandFn {Γ : LftCtx} {Ω : Env} {s : SymbolId} {c : Bool}
+    (h : CyclicSetsCovered Γ Ω) : CyclicSetsCovered Γ (Ω.expandFn s c) := by
+  constructor
+  case left =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c π_l vis α τ_f τs hb hl
+    obtain ⟨π_b₀, y_b, hb₀, hxb, hyb, rfl⟩ := EnvRead.of_expand hb
+    obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, -, -, -, -, -⟩ :=
+      Value.expand_eq_cyclicMutBorrow hxb.symm hyb
+    obtain ⟨π_l₀, y_l, hl₀, hxl, hyl, rfl⟩ := EnvRead.of_expand hl
+    obtain ⟨τ_f₀, τs₀, rfl, -, -⟩ := Value.expand_eq_cyclicMutLoan hxl.symm hyl
+    obtain ⟨π_src, v_src, P_src, Α_l, hsrc, hwalk, hcov⟩ :=
+      h.1 π_b₀ ℓ Α_c β τ_p₀_0 τ_p₀ τ_c₀_0 τ_c₀ v₀ π_l₀ vis α τ_f₀ τs₀ hb₀ hl₀
+    exact ⟨Env.trPath s Ω π_src, v_src.expandFn s c, P_src, Α_l, hsrc.expandFn,
+      hwalk.expandFn hsrc, hcov⟩
+  case right =>
+    intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
+    obtain ⟨π_l₀, y_l, hl₀, hxl, hyl, rfl⟩ := EnvRead.of_expand hl
+    obtain ⟨τ_f₀, τs₀, v₀, rfl, -, -, -⟩ := Value.expand_eq_cyclicResLoan hxl.symm hyl
+    obtain ⟨π_b₀, y_b, hb₀, hxb, hyb, rfl⟩ := EnvRead.of_expand hb
+    obtain ⟨τ_b₀_0, τ_b₀, τ_p₀, τs₀', rfl, -, -, -, -⟩ :=
+      Value.expand_eq_cyclicResBorrow hxb.symm hyb
+    obtain ⟨π_src, v_src, P_src, Α_b, hsrc, hwalk, hcov⟩ :=
+      h.2 π_l₀ vis ℓ Α_c β₀ β τ_f₀ τs₀ v₀ π_b₀ β_b τ_b₀_0 τ_b₀ τ_p₀ τs₀' hl₀ hb₀
+    exact ⟨Env.trPath s Ω π_src, v_src.expandFn s c, P_src, Α_b, hsrc.expandFn,
+      hwalk.expandFn hsrc, hcov⟩
+
 /-! ### Identifiers -/
 
 theorem Value.loanId_expand {s : SymbolId} {c : Bool} {y : Value}
@@ -2037,12 +2180,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     refine ⟨Env.trPath s Ω π_l, vis, ℓ, ρ, v_l.expandFn s c, _, ?_, hle,
       ⟨T, n, cons, αs?, _, _, ηs, by simp only [Value.expandFn]; rfl, hη⟩, hx⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-  · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω.expandFn s c)`: the cyclic pairs of the
-    -- simplified environment are those of `Ω` (`EnvRead.of_expand`), with the same `Α_c`;
-    -- an anchor walk of `Ω` (`OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l`) maps to one
-    -- of `Ω.expandFn s c` along `Env.trPath s Ω` (the selected conditionals are skipped, the
-    -- accumulated set is unchanged), ending at the translated partner's place.
-    sorry
+  · have hcsc : CyclicSetsCovered Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+    rw [Env.consAnonList_nil]
+    exact hcsc.expandFn
   · have hshc : ShcClosed Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.shcClosed
     rw [Env.consAnonList_nil]
