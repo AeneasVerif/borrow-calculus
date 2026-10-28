@@ -50,13 +50,15 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
+  have hhidden : (∀ σ ∈ τ :: [τ'], Disjoint σ.lifetimes v.hiddenAdt) ∧ v.HiddenDistinct := by
+    -- TODO(exadt-w3): the BC types of the transport (source type and targets) are free of
+    -- the hidden lifetimes of the transported value, whose hidden lists are pairwise
+    -- distinct (`hidden_wf`: hidden lifetimes are invisible to BC; not recorded by the
+    -- invariants available here).
+    exact sorry
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
-        (by
-          -- TODO(exadt-w3): the BC types of the transport (source type and targets) are
-          -- free of the hidden lifetimes of the transported value (`hidden_wf`: hidden
-          -- lifetimes are invisible to BC; not recorded by the invariants available here).
-          exact sorry)
+      hhidden.1 hhidden.2
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u

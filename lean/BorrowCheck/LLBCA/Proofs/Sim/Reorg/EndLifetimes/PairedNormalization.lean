@@ -357,7 +357,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact hlBorrow.2.2.2.2.1
       · exact hlBorrow.2.2.2.2.2.2.2 τ hτ) hseq
-      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow)
+      (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow) (hinv.hiddenInv.hiddenDistinct.read hrCurrent)
   have hto : returned.toBC = latestFuture p_b ts_b := by simpa [latestFuture] using ht
   obtain ⟨Ω₁, hwL⟩ := hloan.write_exists
     (new := if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
