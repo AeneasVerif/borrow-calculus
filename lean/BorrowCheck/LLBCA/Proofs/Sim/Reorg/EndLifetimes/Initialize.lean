@@ -267,7 +267,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         -- virtual mutable, cyclic mutable, reserved and cyclic reserved pair, the retained or
         -- current value's own BC view and its partner's stored future (resp. promised) views are
         -- disjoint from the value's hidden lifetimes, and so are a cyclic reserved loan's own
-        -- future views with its current value's hidden lifetimes. `hidden_wf` gives it only for the BC views
+        -- future views (resp. a reserved loan's) with its current value's hidden lifetimes.
+        -- `hidden_wf` gives it only for the BC views
         -- of named bindings; the stored views recorded before a lifetime became hidden are the
         -- open "check item" of `reports/exadt-retarget-hidden.md`.
         exact sorry⟩⟩

@@ -292,7 +292,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlLoan.2.2.2.2.1
     · exact hlLoan.2.2.2.2.2 t ht
-  have hfreeFut := hinv.hiddenInv.transportFree.2.2.2.2.2 hloan
+  have hfreeFut := hinv.hiddenInv.transportFree.2.2.2.2.2.1 hloan
   have hhidP : v_p.hiddenAdt ⊆ current.hiddenAdt := hhidCut ▸ hhp
   obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
