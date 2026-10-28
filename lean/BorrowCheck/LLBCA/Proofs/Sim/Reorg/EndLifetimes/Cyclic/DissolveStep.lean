@@ -211,9 +211,9 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       mbToMl := Env.resolveReserved_mbToMl hinv.wellFormed
         hloan hborrow hdisj hfuture hwLoan hwBorrow hlinks
       cmlToCmb := Env.resolveReserved_cmlToCmb hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hgrowLoan hlocal.bindingsWf
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hlocal.bindingsWf
       cmbToCml := Env.resolveReserved_cmbToCml hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hgrowLoan hlocal.bindingsWf
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hlocal.bindingsWf
       rlToRb := hreserved.rlToRb
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb

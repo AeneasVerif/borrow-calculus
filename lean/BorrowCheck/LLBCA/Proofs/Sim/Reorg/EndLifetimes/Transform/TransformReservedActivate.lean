@@ -474,7 +474,7 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
   obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
     Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
   obtain ⟨π₀b, b, promise₀, promise, stored₀, stored, value, hb, htype⟩ := hwf.cmlToCmb hs
-  obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow, hgrow⟩ :=
+  obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow, -⟩ :=
     Env.activateReserved_cmb_target hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hb
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   refine ⟨π', b', p'₀, p', s'₀, s', value', ht, ?_⟩
@@ -482,8 +482,7 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
   have hwb₂ := Env.wellFormed_read_at hbindings₂ ht
   have hcur : BC.Compat D stored s' := by
     rcases hbelow with hbelow | hrel
-    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
-        (HasType.ofSubtypeBack_at hbelow hgrow.le hwb₀.2.2.1)
+    · exact Value.cyclicMutBorrow_compat_of_subtypeBack hD hwb₀ hwb₂ hbelow
     · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
   exact hcur.symm.trans htype
 
@@ -496,7 +495,7 @@ theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
         BC.Compat D stored future := by
   intro π k b promise₀ promise stored₀ stored value A hr
   have hD := hwf.declsWf
-  obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow, hgrow⟩ :=
+  obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow, -⟩ :=
     Env.activateReserved_cmb_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hr
       (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf) hwf.declsWf
   obtain ⟨π₀l, visible, a, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
@@ -507,8 +506,7 @@ theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
   have hwb₂ := Env.wellFormed_read_at hbindings₂ hr
   have hcur : BC.Compat D s₀ stored := by
     rcases hbelow with hbelow | hrel
-    · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb₂
-        (HasType.ofSubtypeBack_at hbelow hgrow.le hwb₀.2.2.1)
+    · exact Value.cyclicMutBorrow_compat_of_subtypeBack hD hwb₀ hwb₂ hbelow
     · exact hrel.cyclicMutBorrow_compat hD hwb₀ hwb₂
   exact hcur.symm.trans htype
 
