@@ -15,40 +15,38 @@ The counterparts, for extended subtyping and extended forgettability, of
 namespace BorrowCheck.BC
 
 /-- **Simplification preserves extended subtyping** between structurally
-    well-formed types closed outside their layout annotations. -/
+    well-formed types closed outside their layout annotations, in a context whose bindable
+    lifetimes are not consumed (`exists(Γ) ∩ consumed(Γ) = ∅`). -/
 theorem ExtSubtype.expandRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet} {m : ExtSubtypeMode} {v w : Value}
     (s : SymbolId) (b : Bool)
-    (h : ExtSubtype D Δ Γ Α m v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed) :
+    (h : ExtSubtype D Δ Γ Α m v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed)
+    (hX : Γ.exists ∩ Γ.consumed = ∅) :
     ExtSubtype D Δ Γ Α m (v.expandFn s b) (w.expandFn s b) := by
-  -- TODO(exadt-w3): FALSE as stated (decision D-EXP). `expandFn` does not enter the layout
-  -- annotations (`⊥` contents, constructor type arguments), so the field types of an ADT at the
-  -- simplified arguments are only layout-equivalent to the simplified field types; the rules
-  -- coupling a component of both sides (ReservedBorrow-Activate, ReservedLoan-Activate, ...)
-  -- cannot absorb the difference when a lifetime of that component is forbidden.
-  -- Counterexample: `γ ∈ Γ.exists ∩ Γ.consumed`; `S<A>` with one existential `γ` and one field
-  -- `&δ mut P P`, `P = &γ ⊥(A)`; `v = S::0 [resBorrow(α, P[τ], δ, P[τ])]` (α dead),
-  -- `w = S<δ, τ>`, `τ = if s then int else int`: Cons-Adt binds `γ` but `γ` stays consumed in the
-  -- field context; after simplification the field type is `&δ mut P[int] P[int]` while the source
-  -- keeps `P[τ]`, and relating them needs SharedBorrow on the forbidden `γ`. Even for a
-  -- well-formed `Γ`, ReservedLoan-Activate couples the future type and has a forgettability
-  -- premise in the unsealed context, which may bind. Obligation once `expandFn` simplifies the
-  -- layout annotations too: induction on extended subtyping, as `subtypeBlock_expand` (no layout
-  -- step left).
+  -- TODO(exadt-w3): induction on extended subtyping with layout-closed endpoints: for every
+  -- `v' ≈ v.e` and `w' ≈ w.e` (layout equivalence, `fieldTypes(τ⃗.e)[k] ≈ (fieldTypes(τ⃗)[k]).e`)
+  -- free of forbidden lifetimes outside layouts, `Γ, Α ⊢^∃_m v' ≤ w'`. The fold rules
+  -- (Cons-Adt, Adt-Struct, the `-View` rules, ExtForgettable-Struct) feed the layout-equivalent
+  -- field types to the field premises; ReservedLoan-Activate closes through its sealed future
+  -- step (IH in `seal(Γ)`, then Bot or `ExtSubtype.of_layout`); the other copying rules
+  -- (ReservedBorrow-Activate/-Right, ReservedLoan-Dead-Right, Shared-ReservedLoan-Activate)
+  -- close by Trans in `seal(Γ)` with `ExtSubtype.of_layout`, the copied types being free of
+  -- forbidden lifetimes outside layouts because `exists(Γ) ∩ consumed(Γ) = ∅` (a lifetime bound
+  -- by Cons-Adt is not forbidden in its fields).
   sorry
 
 /-- **Simplification preserves extended forgettability** of structurally
-    well-formed types closed outside their layout annotations. -/
+    well-formed types closed outside their layout annotations, in a context whose bindable
+    lifetimes are not consumed. -/
 theorem ExtForgettable.expandRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : ExtLftCtx} {μ : Option Lifetime} {Α : LftSet} {inside : Bool}
     {v : Value} (s : SymbolId) (b : Bool)
-    (h : ExtForgettable D Δ Γ μ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed) :
+    (h : ExtForgettable D Δ Γ μ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed)
+    (hX : Γ.exists ∩ Γ.consumed = ∅) :
     ExtForgettable D Δ Γ μ Α inside (v.expandFn s b) := by
-  -- TODO(exadt-w3): FALSE as stated (decision D-EXP), with `ExtSubtype.expandRec`:
-  -- ExtForgettable-MutableBorrow embeds its counterexample (the content-to-promise premise in
-  -- `kill(Γ, β)`), and ExtForgettable-Struct meets the same field-type mismatch. Obligation once
-  -- `expandFn` simplifies the layout annotations too: induction on extended forgettability,
-  -- together with `ExtSubtype.expandRec`.
+  -- TODO(exadt-w3): together with `ExtSubtype.expandRec` (same layout-closed induction):
+  -- ExtForgettable-MutableBorrow through its ExtSubtype premise in `kill(Γ, β)`,
+  -- ExtForgettable-Struct through the layout-equivalent field types.
   sorry
 
 end BorrowCheck.BC

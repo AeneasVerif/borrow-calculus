@@ -1057,12 +1057,14 @@ theorem ExtSubtype.addLive_all {D : DeclCtx} {Δ : TyVarCtx} :
     rw [hE.filterLe_eq hτ.1.1.1.1 hΑ]
     exact ihc φ _ hE hE.filterLe_avoids (ExtSubtypeMode.avoid_strict m) hτ.1.1.2 hτ'.1.1.2
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF φ Γ' hE _ _ hτ _
-    subst he₀
+    intro _ _ m _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf _ _ ihF ihf φ Γ' hE hΑ _ hτ hτ'
+    subst he₀ he₁
     simp only [Value.allLifetimes, Finset.mem_union, not_or,
-      LftVar.monadLift_eq_ofOpt, LftVar.not_mem_freeLifetimes_ofOpt] at hτ
-    refine .resLoanActivate rfl he₁ hne (hE.lftDead hdead hτ.1.1.1.1) (hE.notForbidden hnf) hcf
+      LftVar.monadLift_eq_ofOpt, LftVar.not_mem_freeLifetimes_ofOpt] at hτ hτ'
+    refine .resLoanActivate rfl rfl hne (hE.lftDead hdead hτ.1.1.1.1) (hE.lftLe hle hτ.1.2)
+      ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2⟩ hcf
       (ihF φ _ hE (by simp) LftSet.avoid_empty ?_)
+      (ihf φ _ hE.sealed hΑ (ExtSubtypeMode.avoid_strict m) hτ.2 hτ'.2)
     simp only [Value.allLifetimes, Finset.mem_union, not_or,
       LftVar.monadLift_eq_ofOpt, LftVar.not_mem_freeLifetimes_ofOpt]
     exact ⟨⟨hτ.1.1.1.1, hτ.1.1.1.2⟩, hτ.1.1.2⟩

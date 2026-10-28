@@ -1347,18 +1347,30 @@ theorem ExtSubtype.mono_gen_rp {D : DeclCtx} {Δ : TyVarCtx} :
       (ExtSubtype.repoint_left_seal hD hp hrpp) (ihc'.2 hsh.strict_isShared c'' hrpc)
       (ihf'.2 hsh.strict_isShared f'' hrpf.sealed)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF hD hw _ Γ' Α' m' hle hc _ hrel _
-    rw [he₀, Value.WellFormed.resLoan_iff] at hw
+    intro _ _ _ _ _ _ β _ _ _ τ_f _ he₀ he₁ hne hdead hle' hnf hcf _ _ ihF ihf hD hw hw' Γ' Α' m'
+      hle hc hA hrel _
+    subst he₀ he₁
+    rw [Value.WellFormed.resLoan_iff] at hw
+    rw [Value.WellFormed.mutLoan_iff] at hw'
+    rw [← hrel.strict_eq] at ihf
+    have ihf' := ihf hD hw.2.2.2.2.1 hw'.1 _ _ _ hle.sealed (Or.inr .sealed) hA.sealed (.refl _)
+      (.strict _ _)
+    -- In the shared modes: Shared-ReservedLoan-Activate, then MutableLoan, both sealed.
+    have hstep : ExtSubtype D Δ Γ'.seal Α' m' (.mutLoan β τ_f) _ :=
+      .mutLoan rfl rfl (hle.1.lftLe hle') ⟨ExtLftCtx.notForbidden_seal (hle.notForbidden hnf.1),
+        ExtLftCtx.notForbidden_seal (hle.notForbidden hnf.2)⟩
+        (by rw [ExtLftCtx.seal_seal]; exact ihf'.1)
+    have hact : m'.IsShared → ExtSubtype D Δ Γ'.seal Α' m' _ (.mutLoan β τ_f) := fun hsh =>
+      .sharedResLoanActivate rfl rfl hsh (hle.1.lftDead hdead)
+        (ExtLftCtx.notForbidden_seal (hle.notForbidden hnf.1)) hw.1 hcf
     refine ⟨?_, fun hsh τ'' hrp => ExtSubtype.repoint_right_seal hD
-      (.sharedResLoanActivate he₀ he₁ hsh (hle.1.lftDead hdead)
-        (ExtLftCtx.notForbidden_seal (hle.notForbidden hnf)) hw.1 hcf) hrp⟩
+      (ExtSubtype.trans_seal (hact hsh) hstep) hrp⟩
     rcases hc with hsh | hcone
-    · exact .sharedResLoanActivate he₀ he₁ hsh (hle.1.lftDead hdead) (hle.notForbidden hnf)
-        hw.1 hcf
-    · exact .resLoanActivate he₀ he₁ (hrel.ne_fnptr hne) (hle.1.lftDead hdead)
-        (hle.notForbidden hnf) hcf
+    · exact .transRule (hact hsh) hstep
+    · exact .resLoanActivate rfl rfl (hrel.ne_fnptr hne) (hle.1.lftDead hdead)
+        (hle.1.lftLe hle') ⟨hle.notForbidden hnf.1, hle.notForbidden hnf.2⟩ hcf
         (ihF hD (Value.WellFormed.mutBorrow_iff.mpr
-          ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩) _ _ hle hcone .empty)
+          ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩) _ _ hle hcone .empty) ihf'.1
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf hD _ _ Γ' Α' m' hle _ _
       hrel _

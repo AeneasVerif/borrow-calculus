@@ -308,7 +308,7 @@ theorem ExtSubtype.collapse_fnptr {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
         hok.notForbidden hX hnf.2.2.2⟩
       (ihp rfl rfl (hok.sealed hX) ∅) (ihc hX rfl hok _) (ihf rfl rfl (hok.sealed hX) Α')
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ hm
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ _ _ _ hm
     exact absurd hm hne
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ _ hm

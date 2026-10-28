@@ -224,8 +224,9 @@ theorem ExtSubtype.relax_mode {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     exact .resLoan he₀ he₁ hge hle hnf (by rw [hrel.strict_eq]; exact hp)
       (by rw [hrel.strict_eq]; exact hc) (by rw [hrel.strict_eq]; exact hf)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf hforget _ _ hrel _
-    exact .resLoanActivate he₀ he₁ (hrel.ne_fnptr hne) hdead hnf hcf hforget
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf hforget hf _ _ _ hrel _
+    exact .resLoanActivate he₀ he₁ (hrel.ne_fnptr hne) hdead hle hnf hcf hforget
+      (by rw [hrel.strict_eq]; exact hf)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf _ _ hrel _
     exact .resLoanDeadRight he₀ he₁ (hrel.ne_fnptr hne) hdead hnf hnfp hnfc hpc hcf
@@ -484,7 +485,7 @@ theorem ExtSubtype.fnptr_toPlain {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} 
     subst hm
     exact .resLoan he₀ he₁ hge hle (ihp hP.sealed rfl) (ihc hP rfl) (ihf hP.sealed rfl)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ hm
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ _ _ _ hm
     exact absurd hm hne
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ hne _ _ _ _ _ _ _ hm
@@ -808,12 +809,16 @@ theorem ExtSubtype.mono_all {D : DeclCtx} {Δ : TyVarCtx} :
       (ihc hD hw.2.2.2.1 hw'.2.2.2.1 _ _ _ hle (hA.filterLe hle.1 α) (.refl _) (.strict _ _))
       (ihf hD hw.2.2.2.2.1 hw'.2.2.2.2.1 _ _ _ hle.sealed hA (.refl _) (.strict _ _))
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF hD hw _ Γ' Α' m' hle _ hrel _
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle' hnf hcf _ _ ihF ihf hD hw hw' Γ' Α' m'
+      hle hA hrel _
     rw [he₀, Value.WellFormed.resLoan_iff] at hw
+    rw [he₁, Value.WellFormed.mutLoan_iff] at hw'
+    rw [← hrel.strict_eq] at ihf
     exact .resLoanActivate he₀ he₁ (hrel.ne_fnptr hne) (hle.1.lftDead hdead)
-      (hle.notForbidden hnf) hcf
+      (hle.1.lftLe hle') ⟨hle.notForbidden hnf.1, hle.notForbidden hnf.2⟩ hcf
       (ihF hD (Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩)
         _ _ hle .empty)
+      (ihf hD hw.2.2.2.2.1 hw'.1 _ _ _ hle.sealed hA (.refl _) (.strict _ _))
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf _ _ _ Γ' Α' m' hle _ hrel _
     exact .resLoanDeadRight he₀ he₁ (hrel.ne_fnptr hne) (hle.1.lftDead hdead)

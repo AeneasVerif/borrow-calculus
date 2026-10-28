@@ -635,10 +635,11 @@ theorem TupSpine.step {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
       (fun ρs' hR' => .resLoan rfl hR') (fun _ _ _ _ hs => hs)
       (fun _ _ _ hst => hst.mapB (fun hB => .resLoanInner rfl hB))
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ _ ρs hR
-    subst he₀ he₁
-    exact ⟨fun _ => ∅, XsOk.empty _,
-      Or.inl ⟨ρs, .mutLoan rfl hR.resLoan_inv, rfl, fun _ _ _ => Or.inl rfl⟩⟩
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ _ _ _ _ _ _ _ ihf hm _ hnfΑ ρs hR
+    subst he₀ he₁ hm
+    exact (ihf rfl live_seal (nfA_seal hnfΑ) ρs hR.resLoan_inv).mapId (by simp)
+      (fun ρs' hR' => .mutLoan rfl hR') (fun _ _ _ _ hs => hs)
+      (fun _ _ _ hst => hst.mapB (fun hB => .mutLoanInner rfl hB))
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ _ _ ρs hR
     subst he₀ he₁
