@@ -369,11 +369,12 @@ theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
        context, in an arbitrary mode `m` (hypothesis of `SharedSubtypeVT.subtype`, path-sensitive: in
        `shared-exists(ρ)`, the hidden constraints recorded for `v` in `shared-exists(λ)` hold for
        every `λ ≤ ρ`; false without it, S-ADT: the retained value of a dead virtual loan is seen
-       through its stored view in the loan's mode). The view-transport fields of the
-       end-transforms carry no such hypothesis, and it is not kept by their composition (a
-       give-back writes into a loan content a value whose recorded constraints w.r.t. the
-       enclosing shared loans are not entailed): needs a saturation argument per transform step
-       (Session 16 report, w1). -/
+       through its stored view in the loan's mode). The callers that carry the hypothesis use
+       `SubtypeSteps.sharedSubtype_true`; the remaining ones (the environment-level
+       `Value.SharedTransform`s, the dissolve and reserved-loan transports) carry no such
+       hypothesis: it is not kept by their composition (a give-back writes into a loan content a
+       value whose recorded constraints w.r.t. the enclosing shared loans are not entailed until
+       Reorg-AddHiddenConstraint), so it needs a saturation argument per transform step. -/
       exact sorry)
     hshared
 
