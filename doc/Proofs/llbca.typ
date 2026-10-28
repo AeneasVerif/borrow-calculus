@@ -387,6 +387,22 @@ are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $P$ and $v$ such that:
   every reserved loan $#avrl($#kw("res")$, $ell'$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
     $#kw("vis")'$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$ entered by $P$.
 
+The hidden constraints are *closed* in $Gamma$ and $Omega$, written $#pshcclosed($Gamma$, $Omega$)$,
+if for every shared borrow $#jread($Omega$, $pi_b$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$
+with $alpha_0 in.not #lhidden($Gamma$)$ and the shared loan $#jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $rho$, $v_l$)$)$ with the
+same identifier (also when the loan is reached through the content of a cyclic mutable borrow):
+$
+  forall (lambda <= eta) in #pshc($Gamma$, $#msharedexists($alpha_0$)$, $v_l$). thin
+    Gamma tack.r lambda <= eta
+$
+Since $#pshc($Gamma$, $m$, $v$)$ depends on $Gamma$ through $#pcross($Gamma$, $m$, $alpha_0$)$
+(@sec-llbca-rvalues), adding constraints may create new obligations. The rules that extend $Gamma$
+outside a reorganization therefore close it; inside a reorganization, Reorg-AddHiddenConstraint and the
+$C_H$ of Reorg-Subtype-Exists close it. Obligations may also arise without extending $Gamma$: when
+ReorgEnd-MutableBorrow-Kill moves a value below a live shared loan, they are discharged by
+Reorg-AddHiddenConstraint, and when Copy-SharedBorrow creates a shared borrow with a shorter initial
+lifetime, Op-Copy requires them up front.
+
 The sets $Alpha_c$ of the cyclic pairs are *covered* in $Gamma$ and $Omega$, written
 $#pcyccovered($Gamma$, $Omega$)$, if every cyclic pair has an anchor set $Alpha_l$ such that
 $
@@ -403,8 +419,8 @@ where (@sec-llbca-outer-shared-loans):
   an anchor set is a set $Alpha_l = #plftfilter($Gamma$, $beta_0$, $Alpha_b$)$ with $#jread($Omega$, $pi_"src"$, $v_"src"$)$ and
   $#jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$, $Alpha_b$, $pi_b$)$.
 
-The predicates $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, $#phcvalid($Gamma$, $Omega$)$ and
-$#pcyccovered($Gamma$, $Omega$)$ are conjuncts of the simulation invariant (@sec-llbca-bc-sim).
+The predicates $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, $#phcvalid($Gamma$, $Omega$)$,
+$#pshcclosed($Gamma$, $Omega$)$ and $#pcyccovered($Gamma$, $Omega$)$ are conjuncts of the simulation invariant (@sec-llbca-bc-sim).
 
 = Path Access <sec-llbca-path-access>
 
@@ -3231,6 +3247,7 @@ $
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $pi$)
         quad #jacopy($cal(D)$, $Delta$, $Gamma$, $#punghost($v$)$, $v'$)$,
+      $#pshcclosed($Gamma$, $(\_ |-> v', Omega)$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $v'$, $Omega$)$,
     ) $),
     $ #nrule(
@@ -3286,7 +3303,7 @@ $
 
 #info[For the tuple and constructor evaluation, we need to temporarily push the intermediate values into anonymous variables as evaluating the operand afterwards may need to access some of their shared loans. Note however that this should leave the values unchanged: evaluating operands does not create loans.]
 
-= Rvalues
+= Rvalues <sec-llbca-rvalues>
 
 Below, by $ell$ fresh we mean that $ell$ does not occur in $Omega$. Borrow
 creation always uses concrete, non-empty lifetimes; optional empty lifetimes
@@ -3299,9 +3316,10 @@ Rvalue evaluation may also give back #oabort.
 
 Rvalue evaluation also returns a lifetime context:
 $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma'$, $Omega'$)$. Only the
-Rv-SharedBorrow rules extend $Gamma$: for each hidden lifetime $eta$ of a folded ADT value
-seen in mode $#msharedexists($rho$)$ from the new shared borrow, they record $rho <= eta$
-(needed by SharedSubtype-Adt). The mode propagates as in BC extended subtyping, crossing mutable
+Rv-SharedBorrow rules extend $Gamma$. They record hidden constraints making the recorded set closed:
+for each hidden lifetime $eta$ of a folded ADT value seen in mode $#msharedexists($rho$)$ in the
+resulting context, from the new shared borrow or from a shared borrow of the environment, they
+record $rho <= eta$ (needed by SharedSubtype-Adt). The mode propagates as in BC extended subtyping, crossing mutable
 borrows and reserved loans with their initial lifetime $alpha_0$:
 $
   & #pshc($Gamma$, $#msharedstrict$, $v$) ::= emptyset \
@@ -3321,6 +3339,19 @@ $
     #avgh($v$, $#ov($eta$)$), #avbot($v$, $tau$), #avite($s$, $b$, $v$, $tau_(i,0)$, $tau$) \
   & #pshc($Gamma$, $m$, $v$) ::= emptyset quad "otherwise"
 $
+The closure $#lshcclose($Gamma$, $Omega$, $beta$, $v$)$ of $Gamma$ for a new shared borrow of
+initial lifetime $beta$ whose loan holds $v$ is the first $Gamma_n$ such that $Gamma_(n+1) = Gamma_n$, where
+$Gamma_0 = Gamma$ and
+$
+  Gamma_(i+1) = #lextendc($Gamma_i$, ${(lambda <= eta) in #pshc($Gamma_i$, $#msharedexists($beta$)$, $v$)
+    union union.big_k #pshc($Gamma_i$, $#msharedexists($alpha_k$)$, $v_k$) | Gamma_i tack.r.not lambda <= eta}$)
+$
+with $(alpha_k, v_k)_k$ the initial lifetimes $alpha_k in.not #lhidden($Gamma$)$ of the shared borrows of
+$Omega$ and the contents of their loans, as in $#pshcclosed($Gamma$, $Omega$)$. It exists: each step
+before the last makes a new constraint $lambda <= eta$ entailed, with $lambda$ either $beta$ or an initial
+lifetime of a borrow or loan of $Omega$ or $v$, and $eta in #phiddenadt($Omega$) union #phiddenadt($v$)$, a finite set. Its result
+satisfies $#pshcclosed($Gamma_n$, $Omega$)$ and entails every constraint of
+$#pshc($Gamma_n$, $#msharedexists($beta$)$, $v$)$.
 We write $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Omega'$)$ for
 $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
 
@@ -3350,7 +3381,7 @@ $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $Gamma' = #lshcclose($Gamma$, $Omega'$, $beta$, $v$) quad #phcvalid($Gamma'$, $Omega'$)$,
       $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell in.not Omega$,
@@ -3370,7 +3401,7 @@ $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
       $Gamma tack.r beta quad Gamma tack.r alpha_0 >= beta$,
       $#jplaceval($Gamma$, $Omega_1$, $pi_l pconcat [ploan]$, $v_l$,
         $P$, $#kderef($beta$)$, $v$, $pi'$)$,
-      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $Gamma' = #lshcclose($Gamma$, $Omega'$, $beta$, $v$) quad #phcvalid($Gamma'$, $Omega'$)$,
       $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell' in.not Omega_1
@@ -3388,7 +3419,7 @@ $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplaceval($Gamma$, $Omega_1$, $pi pconcat [ploan]$, $v_l$, $P$,
         $#kderef($beta$)$, $v$, $pi'$)$,
-      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $Gamma' = #lshcclose($Gamma$, $Omega'$, $beta$, $v$) quad #phcvalid($Gamma'$, $Omega'$)$,
       $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell' in.not Omega_1
@@ -5220,7 +5251,8 @@ The judgement $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega'$)$ simula
 instantiation of the existential lifetimes of the constructor of the ADT value at $pi$ by
 BC's _Eval-Match-Adt_: either the hidden lifetimes of the value are revealed (they keep
 their names, and their hidden constraints are replaced by constraints $C$ that entail them),
-or the value is seen through a shared borrow and we record hidden constraints $C_H$.
+or the value is seen through a shared borrow and we record hidden constraints $C_H$. Both may record
+further hidden constraints so that the result satisfies $#pshcclosed($Gamma'$, $Omega'$)$.
 $#pstripret($Omega$, $X$)$ removes the lifetimes of $X$ from every retained list of $Omega$.
 
 #figure(
@@ -5231,19 +5263,24 @@ $#pstripret($Omega$, $X$)$ removes the lifetimes of $X$ from every retained list
       name: [InstExists-Reveal],
       $#jread($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta_l$)$)$)
         quad C subset.eq {lambda <= eta_l | lambda in #tobc($Gamma$).#kw("live"), l < #ov($eta_l$).#kw("length")}$,
+      $C_H subset.eq {lambda <= eta | lambda in #tobc($Gamma$).#kw("live"), eta in #lhidden($Gamma$) without {#ov($eta_l$)}}$,
       $Gamma' = {#kw("live") = Gamma.#kw("live"), thin #kw("frozen") = Gamma.#kw("frozen"),$,
-      $#kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | beta in.not {#ov($eta_l$)}} union C,
+      $#kw("constraints") = {(alpha <= beta) in Gamma.#kw("constraints") | beta in.not {#ov($eta_l$)}} union C union C_H,
         thin #kw("hidden") = #lhidden($Gamma$) without {#ov($eta_l$)}}$,
       $forall (lambda <= eta_l) in Gamma.#kw("constraints"). thin Gamma' tack.r lambda <= eta_l$,
       $#jwrite($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $[]$)$, $Omega_1$)
         quad Omega' = #pstripret($Omega_1$, ${#ov($eta_l$)}$)$,
+      $#pshcclosed($Gamma'$, $Omega'$) quad #phcvalid($Gamma'$, $Omega'$)$,
       $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [InstExists-View],
       $#jread($Omega$, $pi$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta_l$)$)$)$,
       $C_H subset.eq {lambda <= eta_l | lambda in #tobc($Gamma$).#kw("live"), l < #ov($eta_l$).#kw("length")}$,
-      $#jinstexistsv($Gamma$, $Omega$, $pi$, $#lextendc($Gamma$, $C_H$)$, $Omega$)$,
+      $C'_H subset.eq {lambda <= eta | lambda in #tobc($Gamma$).#kw("live"), eta in #lhidden($Gamma$)}$,
+      $Gamma' = #lextendc($Gamma$, $C_H union C'_H$)
+        quad #pshcclosed($Gamma'$, $Omega$) quad #phcvalid($Gamma'$, $Omega$)$,
+      $#jinstexistsv($Gamma$, $Omega$, $pi$, $Gamma'$, $Omega$)$,
     ) $,
   ),
   caption: [#llbca instantiation of the existential lifetimes],
@@ -5671,7 +5708,8 @@ context $Gamma$ (in practice: we end $gamma$).
 
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
 invariant, not stated in this document apart from its conjuncts $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$,
-$#phcvalid($Gamma$, $Omega$)$ and $#pcyccovered($Gamma$, $Omega$)$ (@sec-llbca-lifetime-contexts),
+$#phcvalid($Gamma$, $Omega$)$, $#pshcclosed($Gamma$, $Omega$)$ and $#pcyccovered($Gamma$, $Omega$)$
+(@sec-llbca-lifetime-contexts),
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
 for the set of symbolic identifiers occurring in it. BC runs in the BC view $#tobc($Gamma$)$ of the
