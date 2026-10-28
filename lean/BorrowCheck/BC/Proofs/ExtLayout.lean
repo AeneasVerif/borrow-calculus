@@ -212,8 +212,6 @@ def ExtLayoutRel (D : DeclCtx) (Δ : TyVarCtx) (v w : Value) : Prop :=
   ∀ (Γ : ExtLftCtx) (Α : LftSet) (m : ExtSubtypeMode), Γ.exists = ∅ → Γ.NoForbidden v →
     Γ.NoForbidden w → ExtSubtype D Δ Γ Α m v w ∧ ExtSubtype D Δ Γ Α m w v
 
-theorem ExtLftCtx.seal_exists_empty (Γ : ExtLftCtx) : Γ.seal.exists = ∅ := rfl
-
 theorem ExtLftCtx.restrict_exists_empty {Γ : ExtLftCtx} (hX : Γ.exists = ∅)
     (α : Option Lifetime) : (Γ.restrict α).exists = ∅ := by
   simp [ExtLftCtx.restrict, hX]
@@ -620,6 +618,184 @@ theorem ExtSubtype.of_layout {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {
         intro v w hv h
         exact ExtLayoutRel.aux hD N ihN h (by omega)
   exact key _ v w (Nat.lt_succ_self _) h hlc hlc' hw hw' Γ Α m hX hnf hnf'
+
+/-! ### Inverting layout equivalence at a known head -/
+
+namespace Value.LayoutEquivalent
+
+variable {D : DeclCtx} {a : Value}
+
+theorem inv_mutBorrow {α : Option LftVar} {p c : Value}
+    (h : LayoutEquivalent D a (.mutBorrow α p c)) :
+    ∃ p' c', a = .mutBorrow α p' c' ∧ LayoutEquivalent D p' p ∧ LayoutEquivalent D c' c := by
+  cases h with
+  | refl he => exact ⟨p, c, he, .refl rfl, .refl rfl⟩
+  | mutBorrow hv hw hp hc =>
+      cases hw
+      exact ⟨_, _, hv, hp, hc⟩
+  | tuple _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw | resLoan _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_shrBorrow {α : Option LftVar} {τ : Value}
+    (h : LayoutEquivalent D a (.shrBorrow α τ)) :
+    ∃ τ', a = .shrBorrow α τ' ∧ LayoutEquivalent D τ' τ := by
+  cases h with
+  | refl he => exact ⟨τ, he, .refl rfl⟩
+  | shrBorrow hv hw h =>
+      cases hw
+      exact ⟨_, hv, h⟩
+  | tuple _ hw | mutBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw | resLoan _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_mutLoan {α : Option LftVar} {τ : Value}
+    (h : LayoutEquivalent D a (.mutLoan α τ)) :
+    ∃ τ', a = .mutLoan α τ' ∧ LayoutEquivalent D τ' τ := by
+  cases h with
+  | refl he => exact ⟨τ, he, .refl rfl⟩
+  | mutLoan hv hw h =>
+      cases hw
+      exact ⟨_, hv, h⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | shrLoan _ hw | resBorrow _ hw | resLoan _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_shrLoan {α : Option LftVar} {τ : Value}
+    (h : LayoutEquivalent D a (.shrLoan α τ)) :
+    ∃ τ', a = .shrLoan α τ' ∧ LayoutEquivalent D τ' τ := by
+  cases h with
+  | refl he => exact ⟨τ, he, .refl rfl⟩
+  | shrLoan hv hw h =>
+      cases hw
+      exact ⟨_, hv, h⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | resBorrow _ hw | resLoan _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_resBorrow {α β : Option LftVar} {p f : Value}
+    (h : LayoutEquivalent D a (.resBorrow α p β f)) :
+    ∃ p' f', a = .resBorrow α p' β f' ∧ LayoutEquivalent D p' p ∧ LayoutEquivalent D f' f := by
+  cases h with
+  | refl he => exact ⟨p, f, he, .refl rfl, .refl rfl⟩
+  | resBorrow hv hw hp hf =>
+      cases hw
+      exact ⟨_, _, hv, hp, hf⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resLoan _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_resLoan {α β : Option LftVar} {p c f : Value}
+    (h : LayoutEquivalent D a (.resLoan α p c β f)) :
+    ∃ p' c' f', a = .resLoan α p' c' β f' ∧ LayoutEquivalent D p' p ∧
+      LayoutEquivalent D c' c ∧ LayoutEquivalent D f' f := by
+  cases h with
+  | refl he => exact ⟨p, c, f, he, .refl rfl, .refl rfl, .refl rfl⟩
+  | resLoan hv hw hp hc hf =>
+      cases hw
+      exact ⟨_, _, _, hv, hp, hc, hf⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_box {τ : Value} (h : LayoutEquivalent D a (.box τ)) :
+    ∃ τ', a = .box τ' ∧ LayoutEquivalent D τ' τ := by
+  cases h with
+  | refl he => exact ⟨τ, he, .refl rfl⟩
+  | box hv hw h =>
+      cases hw
+      exact ⟨_, hv, h⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_bot {τ : Value} (h : LayoutEquivalent D a (.bot τ)) :
+    ∃ τ', a = .bot τ' ∧ Compat D τ' τ := by
+  cases h with
+  | refl he => exact ⟨τ, he, .refl rfl⟩
+  | bot hv hw h =>
+      cases hw
+      exact ⟨_, hv, h⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_ifThenElse {s : SymbolId} {τ₀ τ₁ : Value}
+    (h : LayoutEquivalent D a (.ifThenElse s τ₀ τ₁)) :
+    ∃ τ₀' τ₁', a = .ifThenElse s τ₀' τ₁' ∧ LayoutEquivalent D τ₀' τ₀ ∧
+      LayoutEquivalent D τ₁' τ₁ := by
+  cases h with
+  | refl he => exact ⟨τ₀, τ₁, he, .refl rfl, .refl rfl⟩
+  | ifThenElse hv hw h₀ h₁ =>
+      cases hw
+      exact ⟨_, _, hv, h₀, h₁⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw => cases hw
+
+theorem inv_tuple {τs : List Value} (h : LayoutEquivalent D a (.tuple τs)) :
+    ∃ τs', a = .tuple τs' ∧ ∃ hlen : τs'.length = τs.length,
+      ∀ i (hi : i < τs'.length), LayoutEquivalent D τs'[i] (τs[i]'(hlen ▸ hi)) := by
+  cases h with
+  | refl he => exact ⟨τs, he, rfl, fun _ _ => .refl rfl⟩
+  | tuple hv hw hlen hs =>
+      cases hw
+      exact ⟨_, hv, hlen, hs⟩
+  | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw
+  | ifThenElse _ hw => cases hw
+
+theorem inv_adt {T : String} {αs : List (Option LftVar)} {τs : List Value}
+    (h : LayoutEquivalent D a (.adt T αs τs)) :
+    ∃ τs', a = .adt T αs τs' ∧ ∃ hlen : τs'.length = τs.length,
+      ∀ i (hi : i < τs'.length), LayoutEquivalent D τs'[i] (τs[i]'(hlen ▸ hi)) := by
+  cases h with
+  | refl he => exact ⟨τs, he, rfl, fun _ _ => .refl rfl⟩
+  | adt hv hw _ hlen hs =>
+      cases hw
+      exact ⟨_, hv, hlen, hs⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | cons _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_cons {T : String} {n : Nat} {ts υs : List Value}
+    (h : LayoutEquivalent D a (.cons T n ts υs)) :
+    ∃ ts' υs', a = .cons T n ts' υs' ∧ (∃ hlen : ts'.length = ts.length,
+      ∀ i (hi : i < ts'.length), Compat D ts'[i] (ts[i]'(hlen ▸ hi))) ∧
+      ∃ hlen : υs'.length = υs.length,
+        ∀ i (hi : i < υs'.length), LayoutEquivalent D υs'[i] (υs[i]'(hlen ▸ hi)) := by
+  cases h with
+  | refl he => exact ⟨ts, υs, he, ⟨rfl, fun _ _ => .refl rfl⟩, rfl, fun _ _ => .refl rfl⟩
+  | cons hv hw hlent ht hlen hs =>
+      cases hw
+      exact ⟨_, _, hv, ⟨hlent, ht⟩, hlen, hs⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | bot _ hw | fnPtr _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_fnPtr {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value}
+    (h : LayoutEquivalent D a (.fnPtr n C τs τ)) :
+    ∃ τs' τ', a = .fnPtr n C τs' τ' := by
+  cases h with
+  | refl he => exact ⟨τs, τ, he⟩
+  | fnPtr hv hw =>
+      cases hw
+      exact ⟨_, _, hv⟩
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | ifThenElse _ hw => cases hw
+
+theorem inv_lit {l : Literal.Ty} (h : LayoutEquivalent D a (.lit l)) : a = .lit l := by
+  cases h with
+  | refl he => exact he
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw
+  | ifThenElse _ hw => cases hw
+
+theorem inv_var {x : String} (h : LayoutEquivalent D a (.var x)) : a = .var x := by
+  cases h with
+  | refl he => exact he
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw
+  | ifThenElse _ hw => cases hw
+
+theorem inv_symbolic {s : SymbolId} {l : Literal.Ty}
+    (h : LayoutEquivalent D a (.symbolic s l)) : a = .symbolic s l := by
+  cases h with
+  | refl he => exact he
+  | tuple _ hw | mutBorrow _ hw | shrBorrow _ hw | mutLoan _ hw | shrLoan _ hw | resBorrow _ hw
+  | resLoan _ hw | box _ hw | adt _ hw | cons _ hw | bot _ hw | fnPtr _ hw
+  | ifThenElse _ hw => cases hw
+
+end Value.LayoutEquivalent
 
 end BorrowCheck.BC
 
