@@ -322,6 +322,8 @@
 #let pretained(x) = $#box[#raw("retained")$(#x)$]$
 /// hidden_adt(x): the hidden lifetimes of the ADT values of x
 #let phiddenadt(x) = $#box[#raw("hidden_adt")$(#x)$]$
+/// shared_hidden_constraints(Γ, m, v): the hidden constraints recorded when shared-borrowing v in mode m
+#let pshc(g, m, v) = $#box[#raw("shared_hidden_constraints")$(#g, #m, #v)$]$
 /// cyclic_sets_covered(Γ, Ω): the sets Α_c of cyclic pairs are covered by BC-visible lifetimes
 #let pcyccovered(g, o) = $#box[#raw("cyclic_sets_covered")$(#g, #o)$]$
 /// σ_nl(Ω): σ(Ω) leaving the layout annotations unchanged
@@ -661,6 +663,9 @@
 
 /// Evaluate operand/rvalue: Δ, Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(dctx, delta, gamma, omega, e, ty, omega2) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
+
+/// LLBCα rvalue evaluation returning a lifetime context: Δ, Γ, Ω ⊢ rv ⇓ v, Γ', Ω'
+#let jevalg(dctx, delta, gamma, omega, e, ty, gamma2, omega2) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
 
 /// Aborting rvalue evaluation: Δ, Γ, Ω ⊢ rv ⇓ abort
 #let jevalabort(dctx, delta, gamma, omega, e) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #oabort$

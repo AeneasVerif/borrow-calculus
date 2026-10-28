@@ -327,8 +327,8 @@ For extended subtyping (BC, "Subtyping Extended with Self-Referential Types"), w
 $#lxtriple($Gamma$, $X$, $emptyset$)$ for the extended lifetime context built from the lifetime
 context of $Gamma$, and $#lxext($Gamma$) = #lxtriple($Gamma$, $emptyset$, $emptyset$)$.
 The *hidden constraints* are the constraints whose longer lifetime is hidden; they are
-recorded when a constructor is unfolded through a shared borrow, or when their shorter lifetime
-is hidden:
+recorded when a value holding folded constructors is shared-borrowed, when a constructor is
+unfolded through a shared borrow, or when their shorter lifetime is hidden:
 $
   #lhconstraints($Gamma$) ::= {(alpha <= beta) in Gamma.#kw("constraints") | beta in #lhidden($Gamma$)}
 $
@@ -1930,6 +1930,15 @@ $#msharedexists($rho^?$)$.
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
+      name: [SharedSubtype-ReservedBorrow-Right-Exists],
+      $m = #msharedexists($rho^?$)$,
+      $#st($Gamma$, $m$, $v$, $tau_1$)
+        quad #xs($#lxext($Gamma$)$, $emptyset$, $m$, $tau_1$,
+          $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+      $#st($Gamma$, $m$, $v$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
       name: [SharedSubtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
@@ -1937,6 +1946,7 @@ $#msharedexists($rho^?$)$.
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $n < #dfield($T_d$, "constructors").#kw("length")
         quad #ov($eta_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")$,
+      $m = #msharedexists($rho^?$) arrow.r.double forall l. thin Gamma tack.r eta_l >= rho^?$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j,
         #dconsexistsat($T_d$, $n$, $l$) |-> eta_l}$,
@@ -3262,6 +3272,33 @@ Operands are also rvalues. Because the reference uses one and the same
 judgement for both, there is no rule to state here.
 Rvalue evaluation may also give back #oabort.
 
+Rvalue evaluation also returns a lifetime context:
+$#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma'$, $Omega'$)$. Only the
+Rv-SharedBorrow rules extend $Gamma$: for each hidden lifetime $eta$ of a folded ADT value
+seen in mode $#msharedexists($rho$)$ from the new shared borrow, they record $rho <= eta$
+(needed by SharedSubtype-Adt). The mode propagates as in BC extended subtyping, crossing mutable
+borrows and reserved loans with their initial lifetime $alpha_0$:
+$
+  & #pshc($Gamma$, $#msharedstrict$, $v$) ::= emptyset \
+  & #pshc($Gamma$, $#msharedexists($rho$)$,
+    $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$)$) ::= \
+  & quad {rho <= eta_l | l} union union.big_k #pshc($Gamma$, $#msharedexists($rho$)$, $upsilon_k$) \
+  & #pshc($Gamma$, $m$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) ::= \
+  & quad #pshc($Gamma$, $#pcross($Gamma$, $m$, $alpha_0$)$, $v_c$) \
+  & #pshc($Gamma$, $m$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+      $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
+  & quad #pshc($Gamma$, $#pcross($Gamma$, $m$, $alpha_0$)$, $v_c$) \
+  & #pshc($Gamma$, $m$, $(#ov($v_i$))$) ::= union.big_i #pshc($Gamma$, $m$, $v_i$) \
+  & #pshc($Gamma$, $m$, $w$) ::= #pshc($Gamma$, $m$, $v$) quad "if" w "is one of:" \
+  & quad #avbox($v$), #avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$), #avfml($alpha^?$, $v$),
+    #avsl($#kw("vis")$, $ell$, $alpha^?$, $v$), #avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$), \
+  & quad #avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$, $#ov($eta$)$),
+    #avgh($v$, $#ov($eta$)$), #avbot($v$, $tau$), #avite($s$, $b$, $v$, $tau_(i,0)$, $tau$) \
+  & #pshc($Gamma$, $m$, $v$) ::= emptyset quad "otherwise"
+$
+We write $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Omega'$)$ for
+$#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v$, $Gamma$, $Omega'$)$.
+
 #[
   #show figure: set block(breakable: true)
   #figure(
@@ -3288,13 +3325,14 @@ Rvalue evaluation may also give back #oabort.
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $#st($Gamma$, $#msharedexists($beta$)$, $v$, $tau_c$)
+      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell in.not Omega$,
       $#jwrite($Omega$, $pi$, $#avsl($#lltrue$, $ell$, $alpha$, $v$)$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$,
+      $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$,
         $#avsb($ell$, $beta$, $tau_c$, $beta$, $tau_c$)$,
-        $Omega'$)$,
+        $Gamma'$, $Omega'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3307,13 +3345,14 @@ Rvalue evaluation may also give back #oabort.
       $Gamma tack.r beta quad Gamma tack.r alpha_0 >= beta$,
       $#jplaceval($Gamma$, $Omega_1$, $pi_l pconcat [ploan]$, $v_l$,
         $P$, $#kderef($beta$)$, $v$, $pi'$)$,
-      $#st($Gamma$, $#msharedexists($beta$)$, $v$, $tau_c$)
+      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell' in.not Omega_1
         quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat (* :: P))$)$,
+      $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat (* :: P))$)$,
         $#avsb($ell'$, $beta$, $tau_c$, $beta$, $tau_c$)$,
-        $Omega'$)$,
+        $Gamma'$, $Omega'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3324,13 +3363,14 @@ Rvalue evaluation may also give back #oabort.
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplaceval($Gamma$, $Omega_1$, $pi pconcat [ploan]$, $v_l$, $P$,
         $#kderef($beta$)$, $v$, $pi'$)$,
-      $#st($Gamma$, $#msharedexists($beta$)$, $v$, $tau_c$)
+      $Gamma' = #lextendc($Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v$)$)$,
+      $#st($Gamma'$, $#msharedexists($beta$)$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
       $ell' in.not Omega_1
         quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$,
+      $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$,
         $#avsb($ell'$, $beta$, $tau_c$, $beta$, $tau_c$)$,
-        $Omega'$)$,
+        $Gamma'$, $Omega'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -4139,6 +4179,12 @@ $
       name: [Reorg-AddConstraint],
       $#tobc($Gamma$) tack.r alpha quad #tobc($Gamma$) tack.r beta$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-AddHiddenConstraint],
+      $#tobc($Gamma$) tack.r lambda quad eta in #lhidden($Gamma$)$,
+      $#phcvalid($Gamma union {lambda <= eta}$, $Omega$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {lambda <= eta}$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
@@ -5264,16 +5310,16 @@ context $Gamma$ (in practice: we end $gamma$).
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Eval-Assign],
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$)
-        quad #jplaceg($Gamma$, $Omega_1$, $p$, $#kmut$,
+      $#jevalg($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v_"rv"$, $Gamma_1$, $Omega_1$)
+        quad #jplaceg($Gamma_1$, $Omega_1$, $p$, $#kmut$,
           $v_"dest"$, $pi_"dest"$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
+      $#jforgetv($cal(D)$, $Delta$, $Gamma_1$, $emptyset$, $#kw("false")$, $v_"dest"$)
         quad #jcompat($cal(D)$, $v_"rv"$, $v_"dest"$)$,
       $#poverwritable($(\_ |-> v_"rv", Omega_1)$, $v_"dest"$)$,
       $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
-        $#eassign($p$, $r v$)$, $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
+        $#eassign($p$, $r v$)$, $#ostate($#runit$, $Gamma_1$, $Omega'$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
