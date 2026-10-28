@@ -3925,6 +3925,17 @@ structure Value.MutBorrowEndTargets
         PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p
 
+/-- Lean-only: the content of every shared loan of `Ω` satisfies, in the mode
+    `shared-exists(α₀)` of each of its shared borrows with a live initial lifetime `α₀`, the
+    hypothesis of the view transports (`Value.SatBelowMode`: the hidden constraints recorded
+    below the mode hold). Proof-only. -/
+def Env.LoanViewsSat (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {π_b π_l : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
+    {τ : BC.Value} {vis : Bool} {β : Option Lifetime} {v_l : Value},
+    EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLive Γ α₀ →
+    EnvRead Ω π_l (.shrLoan vis ℓ β v_l) →
+    Value.SatBelowMode Γ ∅ (.sharedExists (some α₀)) v_l
+
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId}
@@ -3937,6 +3948,7 @@ structure Value.SharedLoanEndTargets
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ α β ∧
       (∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+        Value.SatBelowMode Γ ∅ m v_inner →
         SharedSubtypeVT D Δ Γ m v_inner τ →
         SharedSubtypeVT D Δ Γ m v'_inner τ) ∧
       (∀ {Ω : Env} {π π_out : Path}
@@ -3948,6 +3960,7 @@ structure Value.SharedLoanEndTargets
           (∀ {Α : BC.LftSet}, out.WellFormed D Δ Γ Α true →
             (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
             ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+              Value.SatBelowMode Γ ∅ m out →
               SharedSubtypeVT D Δ Γ m out τ →
               SharedSubtypeVT D Δ Γ m out' τ))
 
@@ -4007,10 +4020,7 @@ structure Value.RetainedTransform
     ∃ out' π',
       PlaceEval Γ Ω π target P capa out' π' ∧
       (∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
-        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-          SharedSubtypeVT D Δ Γ m out τ →
-          SharedSubtypeVT D Δ Γ m out' τ)
+        ∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true)
   /-- The retained value of a cyclic mutable borrow sits behind a borrow
       indirection, so its index is `∅` (`Value.WellFormed`'s
       `.cyclicMutBorrow` clause, and `Env.WellFormed.cmbToCml`). -/
@@ -4020,7 +4030,7 @@ structure Value.RetainedTransform
 theorem Value.RetainedTransform.refl {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} : Value.RetainedTransform D Δ Γ v v where
   placeEval := fun hpe _ =>
-    ⟨_, _, hpe, fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
+    ⟨_, _, hpe, fun hwf => ⟨_, hwf⟩⟩
   hasType := fun htype => htype
 
 theorem Value.RetainedTransform.trans {Δ : TyVarCtx} {Γ : LftCtx} {u v w : Value}
@@ -4033,9 +4043,8 @@ theorem Value.RetainedTransform.trans {Δ : TyVarCtx} {Γ : LftCtx} {u v w : Val
     obtain ⟨out₂, π₂, he₂, ht₂⟩ := h'.placeEval he₁ hc
     refine ⟨out₂, π₂, he₂, ?_⟩
     intro Α hw
-    obtain ⟨⟨Α₁, hw₁⟩, hs₁⟩ := ht₁ hw
-    obtain ⟨hw₂, hs₂⟩ := ht₂ hw₁
-    exact ⟨hw₂, fun hm hs => hs₂ hm (hs₁ hm hs)⟩
+    obtain ⟨Α₁, hw₁⟩ := ht₁ hw
+    exact ht₂ hw₁
 
 theorem SubtypeSteps.reservedRecords {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SubtypeSteps D Δ Γ v w) :
@@ -4076,8 +4085,11 @@ structure Value.EndTransform
       that the typing `has_type` of the source, which may bind them, transports to the
       target. -/
   hiddenGrows : Value.HiddenGrows source target
+  /-- The view transport needs the hidden constraints recorded for the source below the mode
+      (`Value.SatBelowMode`, the hypothesis of `SharedSubtypeVT.subtype`). -/
   sharedView : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
     BC.Ctx.Le Γ Γ' →
+    Value.SatBelowMode Γ' ∅ m source →
     SharedSubtypeVT D Δ Γ' m source τ →
     SharedSubtypeVT D Δ Γ' m target τ
   placeEval : ∀ {Ω : Env} {π π_out : Path}
@@ -4089,6 +4101,7 @@ structure Value.EndTransform
       (∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true →
         (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
         ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+          Value.SatBelowMode Γ ∅ m out →
           SharedSubtypeVT D Δ Γ m out τ →
           SharedSubtypeVT D Δ Γ m out' τ)
   mutLoanTargets : source.MutLoanTargets D Δ Γ target
@@ -4150,7 +4163,9 @@ theorem Value.EndTransform.toRetainedTransform {Δ : TyVarCtx}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target) :
     Value.RetainedTransform D Δ Γ source target where
-  placeEval := h.placeEval
+  placeEval := fun hpe hcap => by
+    obtain ⟨out', π', hpe', hpres⟩ := h.placeEval hpe hcap
+    exact ⟨out', π', hpe', fun hwf => (hpres hwf).1⟩
   hasType := fun htype => HasType.ofSubtypeBack_alpha h.subtypeBack.of_empty_alpha
     h.hiddenGrows.le htype
 
@@ -4167,22 +4182,16 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     targetWf := hsourceWf.subtype hD hsub
     subtypeBack := hback
     hiddenGrows := hsub.hiddenGrows
-    sharedView := fun hm hΓΔ hview =>
+    sharedView := fun hm hΓΔ hsat hview =>
       hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΔ
-        hsourceWf
-        (by
-          /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m source` at the view context (hypothesis of
-             `SharedSubtypeVT.subtype_of_le`, path-sensitive: in `shared-exists(ρ)`, the hidden
-             constraints recorded for `source` in `shared-exists(λ)` hold for every `λ ≤ ρ`). The
-             mode is arbitrary here: to be carried by the view-transport field. -/
-          exact sorry)
-        hsub
+        hsourceWf hsat hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _
       exact ⟨out', π', hpe', fun hwf =>
         ⟨hsteps.wellFormed hD ⟨_, hwf⟩,
-          fun hm hview => hsteps.sharedSubtype hD hm ⟨_, hwf⟩ hview⟩⟩
+          fun hm hsat hview => hsteps.sharedSubtype_true hD hm
+            ⟨_, hwf.to_allowDead⟩ hsat hview⟩⟩
     mutLoanTargets := hsub.mutLoanTargets hD hsourceWf
     mutLoanOrigins := hsub.mutLoanOrigins hD hsourceWf
     mutBorrowTargets := ?_
@@ -4215,18 +4224,18 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hsub.sharedLoanTargets.read hread husable
     exact ⟨Q', vis', β, v'_inner, htarget,
       hbranches, hle,
-      fun hm hview => hsteps.sharedSubtype hD hm
+      fun hm hsat hview => hsteps.sharedSubtype_true hD hm
         (hsourceWf.read
           (hread.append
             (.shrLoan rfl rfl (.base rfl rfl))))
-        hview,
+        hsat hview,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hsteps'⟩ :=
           hsteps.placeEval_sameEnv hpe hcap _
         exact ⟨out', π', hpe',
           fun hwf => ⟨hsteps'.wellFormed hD ⟨_, hwf⟩,
-            fun hm hview =>
-              hsteps'.sharedSubtype hD hm ⟨_, hwf⟩ hview⟩⟩⟩
+            fun hm hsat hview =>
+              hsteps'.sharedSubtype_true hD hm ⟨_, hwf.to_allowDead⟩ hsat hview⟩⟩⟩
   · intro huniq ℓ ℓ' hedge
     cases hedge with
     | @mutLoan Q R vis α₀ α τ_p_0 τ_p current
@@ -4580,6 +4589,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
         PathElems.branches π.projs ∧
       BC.LftLe Γ α β ∧
       (∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+        Value.SatBelowMode Γ ∅ m v_inner →
         SharedSubtypeVT D Δ Γ m v_inner τ →
         SharedSubtypeVT D Δ Γ m v'_inner τ) ∧
       (∀ {Ω'' : Env} {ρ ρ_out : Path}
@@ -4591,6 +4601,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
           (∀ {Α₀ : BC.LftSet}, out.WellFormed D Δ Γ Α₀ true →
             (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
             ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+              Value.SatBelowMode Γ ∅ m out →
               SharedSubtypeVT D Δ Γ m out τ →
               SharedSubtypeVT D Δ Γ m out' τ)) := by
   cases hread with
@@ -4612,9 +4623,9 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
             rw [h.lookup_ne hpos]
             exact hlook)
             hinner,
-          rfl, rfl, .refl rfl, fun _ hview => hview,
+          rfl, rfl, .refl rfl, fun _ _ hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
-            fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩⟩
+            fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
 
 theorem Env.RootEndTransform.sharedBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}

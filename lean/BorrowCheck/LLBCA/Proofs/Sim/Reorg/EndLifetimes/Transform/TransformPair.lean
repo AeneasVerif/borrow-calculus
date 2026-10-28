@@ -37,9 +37,10 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
+      Value.SatBelowMode Γ' ∅ m (.tuple vs) →
       SharedSubtypeVT D Δ Γ' m (.tuple vs) τ →
       SharedSubtypeVT D Δ Γ' m (.tuple (vs.set i target)) τ := by
-  intro Γ' m τ hm hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hsat hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -66,22 +67,23 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsat hsrc)
   | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsat hsrc)
   | bot hτ hcompat =>
       subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
+        Value.SatBelowMode.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
-      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | tuple hsource hτ hlen hcomponents =>
       subst hsource
       injection hsrc with hvalues
@@ -93,7 +95,9 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
           have hcomponent := hcomponents i hi
           rw [hget] at hcomponent
           simpa [List.getElem_set, hi] using
-            h.sharedView hm hΓΓ' hcomponent
+            h.sharedView hm hΓΓ'
+              (hsat.sub (fun _ => hget ▸ Value.sharedHiddenConstraints_tuple_subset i hi))
+              hcomponent
         · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
             hcomponents j hjSource)
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
@@ -237,7 +241,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hcomponent
           exact ⟨out, π_out,
             .fieldTuple rfl htargetComponent rfl hinner,
-            fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
+            fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩
     | fieldAdt hroot hcomponentLookup hP hinner =>
         simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
@@ -367,9 +371,9 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun _ hview => hview,
+          rfl, .refl rfl, fun _ _ hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
-            fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩⟩
+            fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
   · constructor
     intro Q visR ℓ α inner hread
     rcases hread.tuple_root_or_field with
@@ -609,9 +613,10 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
         (vs.set i target) ηs).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
+      Value.SatBelowMode Γ' ∅ m (.adt T n? cons αs τs vs ηs) →
       SharedSubtypeVT D Δ Γ' m (.adt T n? cons αs τs vs ηs) τ →
       SharedSubtypeVT D Δ Γ' m (.adt T n? cons αs τs (vs.set i target) ηs) τ := by
-  intro Γ' m τ hm hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hsat hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -628,59 +633,63 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   have hfields : ∀ {Γ'' : LftCtx} {m'' : BC.ExtSubtypeMode} {τf : List BC.Value}
       (hlen : vs.length = τf.length), m''.IsShared → BC.Ctx.Le Γ Γ'' →
+      Value.SatBelowMode Γ'' ∅ m'' (.adt T n? cons αs τs vs ηs) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
         SharedSubtypeVT D Δ Γ'' m'' vs[k] τf[k]) →
       ∀ k (hk : k < (vs.set i target).length) (hk' : k < τf.length),
         SharedSubtypeVT D Δ Γ'' m'' (vs.set i target)[k] τf[k] := by
-    intro Γ'' m'' τf hlen hm'' hΓΓ'' hcomponents j hj hj'
+    intro Γ'' m'' τf hlen hm'' hΓΓ'' hsat'' hcomponents j hj hj'
     have hjSource : j < vs.length := by simpa using hj
     by_cases hji : j = i
     · subst j
       have hcomponent := hcomponents i hi hj'
       rw [hget] at hcomponent
       simpa [List.getElem_set, hi] using
-        h.sharedView hm'' hΓΓ'' hcomponent
+        h.sharedView hm'' hΓΓ''
+          (hsat''.sub (fun _ => hget ▸ Value.sharedHiddenConstraints_adt_subset i hi))
+          hcomponent
     · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
         hcomponents j hjSource hj'
   generalize hsrc : Value.adt T n? cons αs τs vs ηs = w at hview
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsat hsrc)
   | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsat hsrc)
   | bot hτ hcompat =>
       subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
+        Value.SatBelowMode.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
-      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | adt hsource hτv hd hα hlenτ hcompat hn hηs hηρ hfield hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7
       exact .adt rfl hτv hd hα hlenτ hcompat hn hηs
         hηρ hfield (by simpa using hlen)
-        (hfields hlen hm hΓΓ' hcomponents)
+        (hfields hlen hm hΓΓ' hsat hcomponents)
   | adtView hsource hτv hmρ hd hα hlenτ hcompat hn hfield hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7
       exact .adtView rfl hτv hmρ hd hα hlenτ hcompat hn hfield (by simpa using hlen)
-        (hfields hlen hm hΓΓ' hcomponents)
+        (hfields hlen hm hΓΓ' hsat hcomponents)
   | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       subst hsource
       injection hsrc with e1 e2 e3 e4 e5 e6 e7
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7
       exact .cons rfl hτv hlenτ hcompat (by simpa using hlen)
-        (fun k hk => hfields hlen hm hΓΓ' (fun k hk _ => hcomponents k hk) k hk
+        (fun k hk => hfields hlen hm hΓΓ' hsat (fun k hk _ => hcomponents k hk) k hk
           (by simpa [← hlen] using hk))
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv
@@ -804,7 +813,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hcomponent
           exact ⟨out, π_out,
             .fieldAdt rfl htargetComponent rfl hinner,
-            fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
+            fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩
     | fieldTuple hroot hcomponentLookup hP hinner =>
         simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
@@ -934,9 +943,9 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun _ hview => hview,
+          rfl, .refl rfl, fun _ _ hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
-            fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩⟩
+            fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
   · constructor
     intro Q visR ℓ α inner hread
     rcases hread.adt_root_or_field with

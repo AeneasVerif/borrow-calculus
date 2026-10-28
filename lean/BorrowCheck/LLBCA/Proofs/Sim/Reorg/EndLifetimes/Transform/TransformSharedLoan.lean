@@ -36,9 +36,10 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
       BC.Ctx.Le Γ Γ' →
+      Value.SatBelowMode Γ' ∅ m (.shrLoan vis ℓ α source) →
       SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α source) τ →
       SharedSubtypeVT D Δ Γ' m (.shrLoan vis ℓ α target) τ := by
-  intro Γ' m τ hm hΓΓ' hview
+  intro Γ' m τ hm hΓΓ' hsat hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
@@ -73,32 +74,35 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsrc)
+      exact .resLoanDeadRight rfl hd hp hf (ih hm hΓΓ' hsat hsrc)
   | resBorrowRight ht hi ih =>
       subst ht
-      exact .resBorrowRight rfl (ih hm hΓΓ' hsrc)
+      exact .resBorrowRight rfl (ih hm hΓΓ' hsat hsrc)
   | bot hτ hcompat =>
       subst hsrc
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner ih =>
       exact .mutLoanRight hτ (ih BC.ExtSubtypeMode.isShared_sharedStrict
-        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) hsrc)
+        (by rw [LftCtx.kill_toLftCtx]; exact hΓΓ'.trans (BC.Ctx.Le.kill_self _ _))
+        Value.SatBelowMode.sharedStrict hsrc)
   | shrLoanRight hτ hinner ih =>
-      exact .shrLoanRight hτ (ih hm hΓΓ' hsrc)
+      exact .shrLoanRight hτ (ih hm hΓΓ' hsat hsrc)
   | mutLoanRightExists hτ hmρ hinner hsub ih =>
-      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .mutLoanRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | resBorrowRightExists hτ hmρ hinner hsub ih =>
-      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsrc) hsub
+      exact .resBorrowRightExists hτ hmρ (ih hm hΓΓ' hsat hsrc) hsub
   | shrLoan hv hτ hinner =>
       subst hv
       injection hsrc
       subst_vars
-      exact .shrLoan rfl rfl (h.sharedView hm hΓΓ' hinner)
+      exact .shrLoan rfl rfl (h.sharedView hm hΓΓ'
+        (hsat.child (fun _ => by simp [Value.sharedHiddenConstraints])) hinner)
   | shrLoanLeft hv hinner =>
       subst hv
       injection hsrc
       subst_vars
-      exact .shrLoanLeft rfl (h.sharedView hm hΓΓ' hinner)
+      exact .shrLoanLeft rfl (h.sharedView hm hΓΓ'
+        (hsat.child (fun _ => by simp [Value.sharedHiddenConstraints])) hinner)
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv | deadMutBorrowExists hv | shrBorrow hv
   | deadShrBorrow hv | mutLoan hv | mutLoanExists hv | virtualMutLoan hv

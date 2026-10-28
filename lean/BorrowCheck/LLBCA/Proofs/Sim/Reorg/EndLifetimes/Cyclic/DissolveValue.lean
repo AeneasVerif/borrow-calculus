@@ -2227,12 +2227,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
                 (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi
                 (by
-                  /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m v` of the subtyped value at the view
-                     context (hypothesis of `SharedSubtypeVT.subtype_of_le_retarget`, path-sensitive: in `shared-exists(ρ)`, the
-                     hidden constraints recorded for `v` in `shared-exists(λ)` hold for every `λ ≤ ρ`; S-ADT:
-                     the retained value of a dead virtual loan is seen through its stored view in the loan's
-                     mode). The mode is arbitrary here: the hypothesis must come from the view-transport
-                     field that this proof provides (not threaded yet). -/
+                  /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m w` for the values `w` of the
+                     chain from the retained value of the partner cyclic mutable borrow (hypothesis
+                     of `SharedSubtypeVT.subtype_of_le_retarget`; it follows along the chain from
+                     the first value, `Value.SatBelowMode.chain`). The dissolved value holds the
+                     cyclic mutable loan, not the retained value: the retained value is moved below
+                     the loan's position, and its recorded constraints in the loan's mode `m` are
+                     not entailed until they are added (Reorg-AddHiddenConstraint). -/
                   exact sorry)
                 (hsubs i hi))
             (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret

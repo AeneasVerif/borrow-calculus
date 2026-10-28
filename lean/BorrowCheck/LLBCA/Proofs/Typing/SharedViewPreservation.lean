@@ -76,6 +76,25 @@ private theorem sizeOf_lt_rightWrapper {v out : Value}
     omega
 
 
+/-- The hypothesis of the view transports (`Value.SatBelowMode`) holds along a chain of
+    subtyping steps from its first value (subtyping records no new hidden constraint). -/
+theorem Value.SatBelowMode.chain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' : LftCtx}
+    {H : Finset Lifetime} {m : BC.ExtSubtypeMode} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {views : List BC.Value} {vl : List Value} {v₀ : Value}
+    (hlen : vl.length = views.length + 1)
+    (hfirst : vl[0] = v₀)
+    (hsubs : ∀ i, (hi : i < views.length) →
+      Subtype D Δ (.ext Γ) Α (accumulatedLoanSet Λ vl i)
+        (vl.get ⟨i, by rw [hlen]; omega⟩)
+        (vl.get ⟨i + 1, by rw [hlen]; omega⟩))
+    (hsat : Value.SatBelowMode Γ' H m v₀) :
+    ∀ i, (hi : i ≤ views.length) →
+      Value.SatBelowMode Γ' H m (vl.get ⟨i, by rw [hlen]; omega⟩) := by
+  intro i hi
+  induction i with
+  | zero => simpa [hfirst] using hsat
+  | succ i ih => exact (ih (Nat.le_of_succ_le hi)).subtype (hsubs i (Nat.lt_of_succ_le hi))
+
 /-- `SharedSubtypeVT.chain_from_stored_view_retarget`, the anchor also knowing that the
     anchored chain value records (`shared_hidden_constraints`, in every mode and at the view
     context) no constraint that the first one does not (subtyping records no new one). -/
