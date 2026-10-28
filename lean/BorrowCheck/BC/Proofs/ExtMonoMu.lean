@@ -13,6 +13,7 @@ module
 
 public import BorrowCheck.BC.Proofs.ExtMonoGen
 public import BorrowCheck.BC.Proofs.ExtLftCtx
+public import BorrowCheck.BC.Proofs.FnPtrOpen
 
 @[expose] public section
 
@@ -221,28 +222,102 @@ theorem MonoLeX.extendC_none_mu (h : Γ.MonoLeX Γ') (hc : Γ.Cone Γ') {γs : L
       rw [hcons]
       exact Or.inr hy
 
+/-- **The contexts of ExtForgettable-Cons-Exists at `μ₀` and at a longer `μ^?`**: when no
+    bindable lifetime of `Γ'` is below `μ^?` and `μ₀ ≤ μ^?` in `Γ'`, the field context of `Γ'` at
+    `μ^?` weakens that of `Γ` at `μ₀` (with the cone), and binds no lifetime below `μ^?`. -/
+theorem MonoLeX.extendC_le_mu (h : Γ.MonoLeX Γ') (hc : Γ.Cone Γ') {γs : List Lifetime}
+    (hγs : γs.toFinset ⊆ Γ.exists) {μ₀ μ : Option Lifetime} (hμ : LftLe Γ'.ctx μ₀ μ)
+    (hnb : Γ'.NotBelow μ) :
+    ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ₀ γs)).MonoLeX
+      ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) ∧
+    ((Γ.withExists (Γ.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ₀ γs)).Cone
+      ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) ∧
+    ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)).NotBelow
+      μ := by
+  obtain ⟨hle₁, hc₁⟩ := h.extendC_diff (α := μ₀) hc hγs
+  have hmem : ∀ (ν : Option Lifetime) y, y ∈ ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
+      (LftOptConstraint.leEach ν γs)).exists ↔
+      y ∈ Γ'.exists \ γs.toFinset ∧
+        y ∈ (Γ'.ctx.extend [] (LftOptConstraint.leEach ν γs)).live := by
+    intro ν y
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists, Finset.mem_inter]
+  have hctx : ∀ ν : Option Lifetime, ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
+      (LftOptConstraint.leEach ν γs)).ctx = Γ'.ctx.extend [] (LftOptConstraint.leEach ν γs) := by
+    intro ν
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists]
+  have hcons : ∀ (C : List LftOptConstraint),
+      ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC C).consumed = Γ'.consumed := by
+    intro C
+    simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists]
+  have hnb' : ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
+      (LftOptConstraint.leEach μ γs)).NotBelow μ := by
+    intro y hy hle
+    obtain ⟨hy₁, hy₂⟩ := (hmem μ y).mp hy
+    rw [hctx] at hle
+    exact hnb y (Finset.mem_sdiff.mp hy₁).1
+      (LftLe.extend_leEach_inv (hnb y (Finset.mem_sdiff.mp hy₁).1)
+        (LftCtx.live_of_extend_leEach hy₂) hle)
+  have hc₂ : ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
+      (LftOptConstraint.leEach μ₀ γs)).Cone
+      ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) := by
+    intro y hy δ hle
+    obtain ⟨hy₁, hy₂⟩ := (hmem μ₀ y).mp hy
+    rw [hctx] at hle
+    rw [hctx]
+    exact (Ctx.Le.self_extend_nil _ _).lftLe (LftLe.extend_leEach_inv
+      (hnb y (Finset.mem_sdiff.mp hy₁).1) (LftCtx.live_of_extend_leEach hy₂) hle)
+  have hsat : (Γ'.ctx.extend [] (LftOptConstraint.leEach μ γs)).SatisfiesList
+      (LftOptConstraint.leEach μ₀ γs) := by
+    intro c hcC
+    simp only [LftOptConstraint.leEach, List.mem_map] at hcC
+    obtain ⟨γ, hγ, rfl⟩ := hcC
+    have hμγ : LftLe (Γ'.ctx.extend [] (LftOptConstraint.leEach μ γs)) μ (some γ) :=
+      LftCtx.extend_satisfies_of_mem Γ'.ctx [] (c := ⟨μ, some γ⟩)
+        (by simp only [LftOptConstraint.leEach, List.mem_map]; exact ⟨γ, hγ, rfl⟩)
+    exact ((Ctx.Le.self_extend_nil _ _).lftLe hμ).trans hμγ
+  refine ⟨hle₁.trans_weak ?_ ?_ ?_ ?_, hc₁.trans hc₂ hle₁.2.1, hnb'⟩
+  · rw [hctx, hctx]
+    exact LftCtx.extend_ctxLe_of_satisfies Γ'.ctx [] hsat
+  · intro y hy
+    obtain ⟨hy₁, hy₂⟩ := (hmem μ₀ y).mp hy
+    exact (hmem μ y).mpr ⟨hy₁, LftCtx.live_extend_leEach_of_not_le
+      (hnb y (Finset.mem_sdiff.mp hy₁).1) (LftCtx.live_of_extend_leEach hy₂)⟩
+  · rw [hcons, hcons]
+  · intro y hy
+    simp only [ExtLftCtx.forbidden, Finset.mem_union] at hy ⊢
+    rcases hy with hy | hy
+    case inl =>
+      obtain ⟨hy₁, hy₂⟩ := (hmem μ y).mp hy
+      exact Or.inl ((hmem μ₀ y).mpr ⟨hy₁, LftCtx.live_extend_leEach_of_not_le
+        (fun h' => hnb y (Finset.mem_sdiff.mp hy₁).1 (h'.trans hμ))
+        (LftCtx.live_of_extend_leEach hy₂)⟩)
+    case inr =>
+      rw [hcons] at hy
+      rw [hcons]
+      exact Or.inr hy
+
 end ExtLftCtx
 
 /-! ### Changing `μ^? = ∅` into `μ^?` -/
 
-/-- **Weakening of extended forgettability with the change of `μ^? = ∅` into a lifetime**: the
+/-- **Weakening of extended forgettability with the change of `μ₀` into a longer lifetime**: the
     context `Γ'` weakens `Γ` with the cone condition (as in `ExtSubtype.mono_gen`); the
-    innermost forgotten borrow is kept, or changed from `∅` into a `μ^?` above no bindable
-    lifetime of `Γ'`. -/
+    innermost forgotten borrow is kept, or changed from `μ₀` into a `μ^? ≥ μ₀` above no
+    bindable lifetime of `Γ'` (e.g. from `∅`). -/
 theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     {μ₀ : Option Lifetime} {Α : LftSet} {inside : Bool} {τ : Value}
     (h : ExtForgettable D Δ Γ μ₀ Α inside τ) :
     D.WellFormed → τ.WellFormed D Δ →
       ∀ (Γ' : ExtLftCtx) (Α' : LftSet) (μ : Option Lifetime),
       Γ.MonoLeX Γ' → Γ.Cone Γ' → LftSet.Retarget Γ'.ctx Α Α' →
-      (μ = μ₀ ∨ (μ₀ = none ∧ Γ'.NotBelow μ)) → ExtForgettable D Δ Γ' μ Α' inside τ := by
+      (μ = μ₀ ∨ (LftLe Γ'.ctx μ₀ μ ∧ Γ'.NotBelow μ)) → ExtForgettable D Δ Γ' μ Α' inside τ := by
   apply ExtForgettable.recAll
     (motive_1 := fun _ _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ _ => True)
     (motive_3 := fun Γ μ₀ Α inside τ _ => D.WellFormed → τ.WellFormed D Δ →
       ∀ (Γ' : ExtLftCtx) (Α' : LftSet) (μ : Option Lifetime),
       Γ.MonoLeX Γ' → Γ.Cone Γ' → LftSet.Retarget Γ'.ctx Α Α' →
-      (μ = μ₀ ∨ (μ₀ = none ∧ Γ'.NotBelow μ)) → ExtForgettable D Δ Γ' μ Α' inside τ) (t := h)
+      (μ = μ₀ ∨ (LftLe Γ'.ctx μ₀ μ ∧ Γ'.NotBelow μ)) → ExtForgettable D Δ Γ' μ Α' inside τ) (t := h)
   case refl | literalValue | transRule | mutBorrow | shrBorrow | mutLoan | resBorrow
     | resBorrowActivate | resBorrowRight | resLoan | resLoanActivate | resLoanDeadRight
     | shrLoan | shrLoanSubsumed | box | bot | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight
@@ -280,7 +355,8 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
       (fun i hi => ?_)
     exact ih i hi hD (hw _ (List.getElem_mem hi)) _ _ _ (hmono i (by omega)).1
       ((hmono i (by omega)).2 hc) (by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact hA)
-      (hμ.imp_right fun ⟨h0, hnb⟩ => ⟨h0, hnb.splitTarget hle hsplit i _⟩)
+      (hμ.imp_right fun ⟨h0, hnb⟩ =>
+        ⟨by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact h0, hnb.splitTarget hle hsplit i _⟩)
   case fMutLoan =>
     intro _ _ _ _ _ _ _ hv hnf _ hor ih hD hw Γ' Α' μ hle _ hA hμ
     rw [hv, Value.WellFormed.mutLoan_iff] at hw
@@ -340,13 +416,14 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
       (fun k hk => ?_)
     exact ih k hk hD (hw.2.2 _ (List.getElem_mem hk)) _ _ _ (hmono k (by omega)).1
       ((hmono k (by omega)).2 hc) (by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact hA)
-      (hμ.imp_right fun ⟨h0, hnb⟩ => ⟨h0, hnb.splitTarget hle hsplit k _⟩)
+      (hμ.imp_right fun ⟨h0, hnb⟩ =>
+        ⟨by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact h0, hnb.splitTarget hle hsplit k _⟩)
   case fConsExists =>
     intro _ _ α _ _ _ _ _ _ _ _ γs Γs hv hd hlenτ hn hlenυ hlenγ hsub hnodup hΓ hsplit hlenΓ _ ih
       hD hw Γ' Α' μ hle hc hA hμ
     rw [hv, Value.WellFormed.cons_iff] at hw
     subst hΓ
-    rcases hμ with rfl | ⟨rfl, hnb⟩
+    rcases hμ with rfl | ⟨hμ₀, hnb⟩
     case inl =>
       obtain ⟨hle₁, hc₁⟩ := hle.extendC_diff (α := μ) hc hsub
       obtain ⟨hsplit', hmono⟩ := hle₁.split hsplit
@@ -358,7 +435,7 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
           exact fun β hβ => (hA β hβ).imp_right
             (fun hd => (Ctx.Le.self_extend_nil _ _).lftDead hd)) (Or.inl rfl)
     case inr =>
-      obtain ⟨hle₁, hc₁, hnb₁⟩ := hle.extendC_none_mu hc hsub hnb
+      obtain ⟨hle₁, hc₁, hnb₁⟩ := hle.extendC_le_mu hc hsub hμ₀ hnb
       obtain ⟨hsplit', hmono⟩ := hle₁.split hsplit
       refine .consExists hv hd hlenτ hn hlenυ hlenγ (hsub.trans hle.2.1) hnodup rfl hsplit'
         (by simp only [ExtLftCtx.splitTarget_length]; omega) (fun k hk => ?_)
@@ -367,7 +444,10 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
           rw [ExtLftCtx.splitTarget_getElem_ctx]
           exact fun β hβ => (hA β hβ).imp_right
             (fun hd => (Ctx.Le.self_extend_nil _ _).lftDead hd))
-        (Or.inr ⟨rfl, hnb₁.splitTarget hle₁ hsplit k _⟩)
+        (Or.inr ⟨by
+          rw [ExtLftCtx.splitTarget_getElem_ctx]
+          simp only [ExtLftCtx.extendC, ExtLftCtx.extend, ExtLftCtx.withExists]
+          exact (Ctx.Le.self_extend_nil _ _).lftLe hμ₀, hnb₁.splitTarget hle₁ hsplit k _⟩)
   case fStruct =>
     intro _ _ _ _ _ _ _ _ _ τf Γs hv hd hlenα hlenτ hone hnoex hnfα hnfτ hf hsplit hlenΓ _ ih hD hw
       Γ' Α' μ hle hc hA hμ
@@ -382,7 +462,8 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     have hk₀ : k < Γs.length := by simpa using hk
     exact ih k hk₀ hk' hD (hτf k hk') _ _ _ (hmono k hk₀).1 ((hmono k hk₀).2 hc)
       (by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact hA)
-      (hμ.imp_right fun ⟨h0, hnb⟩ => ⟨h0, hnb.splitTarget hle hsplit k _⟩)
+      (hμ.imp_right fun ⟨h0, hnb⟩ =>
+        ⟨by rw [ExtLftCtx.splitTarget_getElem_ctx]; exact h0, hnb.splitTarget hle hsplit k _⟩)
   case fSymbolic =>
     intro _ _ _ _ _ _ _ hv _ _ Γ' Α' μ _ _ _ _
     exact .symbolic hv
@@ -397,7 +478,16 @@ theorem ExtForgettable.none_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     {Α : LftSet} {inside : Bool} {τ : Value} {μ : Option Lifetime} (hD : D.WellFormed)
     (hw : τ.WellFormed D Δ) (hdisj : ∀ x ∈ Γ.exists, x ∉ Γ.consumed) (hnb : Γ.NotBelow μ)
     (h : ExtForgettable D Δ Γ none Α inside τ) : ExtForgettable D Δ Γ μ Α inside τ :=
-  h.mono_mu hD hw Γ Α μ (.refl Γ hdisj) (.refl Γ) (fun _ hβ => Or.inl hβ) (Or.inr ⟨rfl, hnb⟩)
+  h.mono_mu hD hw Γ Α μ (.refl Γ hdisj) (.refl Γ) (fun _ hβ => Or.inl hβ) (Or.inr ⟨.deadLe .empty, hnb⟩)
+
+/-- **Changing `μ₀` into a longer `μ^?`** in extended forgettability, when no bindable lifetime is
+    below `μ^?` (e.g. the lifetime of a mutable borrow shrunk by a chain, moved back). -/
+theorem ExtForgettable.le_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
+    {Α : LftSet} {inside : Bool} {τ : Value} {μ₀ μ : Option Lifetime} (hD : D.WellFormed)
+    (hw : τ.WellFormed D Δ) (hdisj : ∀ x ∈ Γ.exists, x ∉ Γ.consumed) (hnb : Γ.NotBelow μ)
+    (hle : LftLe Γ.ctx μ₀ μ) (h : ExtForgettable D Δ Γ μ₀ Α inside τ) :
+    ExtForgettable D Δ Γ μ Α inside τ :=
+  h.mono_mu hD hw Γ Α μ (.refl Γ hdisj) (.refl Γ) (fun _ hβ => Or.inl hβ) (Or.inr ⟨hle, hnb⟩)
 
 end BorrowCheck.BC
 
