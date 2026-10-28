@@ -1704,7 +1704,7 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : LftCtx}
   have hαlft : ∀ {τ : BC.Value}, τ.AllValidLifetimes Γ → α ∉ τ.lifetimes :=
     fun hv hm => hαΓ (BC.Value.lifetimes_allLive hv α hm)
   have hliveA : ∀ x, x ∈ (Γ.addLive α).live ↔ x = α ∨ x ∈ Γ.live := fun x => Finset.mem_insert
-  obtain ⟨f_d, hf, hlτ, -, -, -, -, -, -, hwfn, hwfs, -, -, -, -, -, hpin, hw₀, -⟩ :=
+  obtain ⟨f_d, hf, hlτ, -, -, -, -, -, -, -, hwfs, -, -, -, -, -, hpin, hw₀, -⟩ :=
     id h
   have hτc : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hwfs τ hτ).closed
   -- the constraints of the pinned type avoid `α`
@@ -1771,7 +1771,8 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : LftCtx}
   rw [FnPtrStar.ofValid hτv] at hstar
   refine Value.WellFormed.fnPtr_of_star hf h hsig'
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => ?_) ?_
-    (BC.SharedSubtype.addLive hD hw₀.toL (hαlft hv₀) (hαlft hvfn) hw₀.closed hwfn.closed hpin)
+    (extSubtype_addLive_ext hD hfresh (fun _ he => by cases he) BC.LftSet.empty_ne hw₀ hv₀ hvfn
+      hpin)
   · -- the forget clauses, re-opened away from `α`
     have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
     obtain ⟨βs, hfr, hF⟩ := hF
@@ -2163,19 +2164,18 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
                 · exact Or.inr ⟨γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hle,
                     fun hd => hnd ((BC.Ctx.Le.addLive_rev α).lftDead hd)⟩
         | shrBorrow ℓ α₀ τ₀ β τ =>
-            exact ⟨BC.LftLe.addLive_of_ne hfresh
-              (BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1) h.1,
-              extSubtype_addLive_ext hD hfresh
-                (fun _ he => by cases he; exact BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1)
-                BC.LftSet.empty_ne h.2.2.1 hal.2.1 hal.2.2.2 h.2.1,
+            exact ⟨extSubtype_addLive_ext hD hfresh (fun _ he => by cases he)
+                BC.LftSet.empty_ne (.shrBorrow (α := some α₀) rfl h.2.2.1)
+                (.shrBorrow (α := some α₀) rfl hal.1 hal.2.1) (.shrBorrow rfl hal.2.2.1 hal.2.2.2)
+                h.1,
+              BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1) h.2.1,
               h.2.2.1, h.2.2.2⟩
         | deadShrBorrow β τ₀ τ =>
-            exact ⟨BC.LftDead.addLive_of_ne hfresh
-              (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1, h.2.1,
-              extSubtype_addLive_ext hD hfresh
-                (fun _ he => by cases he; exact BC.LftLiveOpt.ne_fresh hfresh hal.1)
-                BC.LftSet.empty_ne h.2.2.2 hal.2.1 hal.2.2 h.2.2.1,
-              h.2.2.2⟩
+            exact ⟨extSubtype_addLive_ext hD hfresh (fun _ he => by cases he)
+                BC.LftSet.empty_ne (.shrBorrow rfl h.2.2.2) (.shrBorrow rfl hal.1 hal.2.1)
+                (.shrBorrow rfl hal.1 hal.2.2) h.1,
+              BC.LftDead.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.2.1,
+              h.2.2.1, h.2.2.2⟩
         | box v =>
             exact ih v Α _ (by simp_all; omega) hΑ hal h (by simpa only [Value.retained] using hret)
         | bot inner τ =>

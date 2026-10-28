@@ -223,16 +223,6 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
-/-- The pinned view of a shared borrow whose lifetime is dead survives replacing that
-    lifetime by `∅` in the mode of the view: a dead `α` and `∅` are equivalent in `Γ`
-    (`ExtSubtype.sharedExists_equiv`, for a well-formed source). -/
-theorem ExtSubtype.sharedExists_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {τ₀ τ : BC.Value} (hD : D.WellFormed) (hdead : BC.LftDead Γ α)
-    (h : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists α) τ₀ τ)
-    (hw : τ₀.WellFormed D Δ.toBC) :
-    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists none) τ₀ τ :=
-  BC.ExtSubtype.sharedExists_equiv hD ⟨.deadLe hdead, .deadLe .empty⟩ h hw
-
 /-- `chain_forget` at a dead `μ^?` is `chain_forget` at `μ^? = ∅` (only its BC forgettability
     premise consults `μ^?`). -/
 theorem chainForget.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}

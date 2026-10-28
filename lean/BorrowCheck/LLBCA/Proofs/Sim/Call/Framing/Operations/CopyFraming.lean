@@ -156,8 +156,11 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       subst hs hs'
       exact .ghost rfl rfl (ih ⟨_, _, _, hw⟩)
   | fnPtr hs ht hshape hsub hvalid =>
-      intro _
-      exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .fnPtr rfl ht hshape (hsub.mono_ext hD hΓ hw.fnPtr_pin_wf)
+        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
 
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its
@@ -195,7 +198,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha hr
       (hwΞ.allLive_of_envRead hr)
-      (hrel.mono_of_wf_shared hw.declsWf (hw.wellFormed_of_envRead hr).choose_spec hforward hm.1)
+      (hrel.equiv hforward hback)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by

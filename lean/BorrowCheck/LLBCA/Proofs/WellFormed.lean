@@ -111,7 +111,7 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
     α = none := by
   cases α with
   | none => rfl
-  | some α => exact (hwf.1.not_live hal.1).elim
+  | some α => exact (hwf.2.1.not_live hal.1).elim
 
 /-- The enclosing-shared-loan index the well-formedness descent reaches at the
     end of the path `P`, started from the ambient index `Α` at `v`.
@@ -243,12 +243,13 @@ theorem Value.WellFormed.fnPtr_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   exact hwfn.toL
 
 /-- The pinned initial visible type of a well-formed function pointer is a
-    well-formed shared subtype of its visible type. -/
+    well-formed `shared-strict` extended subtype of its visible type. -/
 theorem Value.WellFormed.fnPtr_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
-    BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Value.WellFormedL D Δ.toBC τ_fn_0 ∧
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ_fn ∧
+      BC.Value.WellFormedL D Δ.toBC τ_fn_0 ∧
       ∃ n C τs_0 τ'_0, τ_fn_0 = .fnPtr n C τs_0 τ'_0 := by
   obtain ⟨f_d, hf, hlen, n, C₀, τs_fn, τ', heq, hsig, hwfn, hwτ, hsym, hval, hmove, hforget,
     hγ, hss, hw₀, hshape⟩ := h
@@ -766,7 +767,7 @@ theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
       FnPtrForget D Δ Γ' n C₀ (τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) τ_j)
     (hstar : FnPtrStar D Δ Γ' f_d τ_fn_0
       (if allowDead' then τs.map (BC.Value.endDeadLifetimes Γ') else τs))
-    (hpin : BC.SharedSubtype D Δ.toBC Γ' τ_fn_0 τ_fn) :
+    (hpin : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ .sharedStrict τ_fn_0 τ_fn) :
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ' Α' allowDead' := by
   have hforget₀ := @Value.WellFormed.fnPtr_forget _ _ _ _ _ _ _ _ _ _ hf h
   obtain ⟨f_d', hf', hlτ, n, C₀, τs_fn, τ', heq, -, hwτ, hwfs, hsym, -, hmove, -, -, -, hw₀,
@@ -857,7 +858,7 @@ theorem Value.WellFormed.fnPtr_retype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (_hf : D.HasFunDecl f f_d)
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
     (hwτ : BC.Value.WellFormed D Δ.toBC τ'_fn)
-    (hpin : BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn)
+    (hpin : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ'_fn)
     (hshape : ∃ n C τs' τ', τ'_fn = .fnPtr n C τs' τ') :
     (Value.fnPtr f τs τ'_fn τ_fn_0).WellFormed D Δ Γ Α allowDead := by
   obtain ⟨f_d', hf', hlτ, n, C₀, τs_fn, τ', heq, hsig, -, hwfs, hsym, hvalid, hmove, hforget,
@@ -875,7 +876,7 @@ theorem Value.WellFormed.fnPtr_selfView {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hpin := h.fnPtr_pin.1
   obtain ⟨n, C, τs', τ', hτ⟩ := h.fnPtr_shape
   exact .fnPtr (n := n) (C' := C) (τs' := τs') (τ'_out := τ') rfl hτ
-    (BC.SharedSubtype.toExt hm hpin)
+    (BC.ExtSubtype.strict_to_shared hm hpin)
 
 
 /-- A function pointer that is well formed in either mode is well formed in the
@@ -3042,7 +3043,7 @@ theorem Value.WellFormed.fnPtr_mono_equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α 
   refine Value.WellFormed.fnPtr_of_star hf hwf
     ((hwf.fnPtr_sig0 hf).mono_equiv hΓΓ' hΓ'Γ)
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
-    (hwf.fnPtr_pin.1.mono hΓΓ')
+    (hwf.fnPtr_pin.1.equiv_ext hΓΓ' hΓ'Γ)
   · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
   · subst heq
@@ -3449,7 +3450,7 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
   refine Value.WellFormed.fnPtr_of_star hf hwf
     ((hwf.fnPtr_sig0 hf).mono hD hf (fun τ hτ => (hwfs τ hτ).closed) hΓΓ' hDeadBack)
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
-    (hwf.fnPtr_pin.1.mono hΓΓ')
+    (hwf.fnPtr_pin.1.mono_ext hD hΓΓ' hwf.fnPtr_pin_wf)
   · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
   · subst heq
@@ -3805,10 +3806,11 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono_ext hD hΓΓ' hwf.2.2.1,
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow (α := some _) rfl hwf.2.2.1), hΓΓ'.lftLe hwf.2.1,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono_ext hD hΓΓ' hwf.2.2.2, hwf.2.2.2⟩
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow rfl hwf.2.2.2), hΓΓ'.lftDead hwf.2.1, hwf.2.2.1,
+              hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             apply ih hDeadBack hwf
@@ -4138,209 +4140,142 @@ theorem SharedSubtypeVT.mono_strict {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact .cons hv hτ hlenτ hcompat hlen
         (fun k hk => ih k hk hΓΓ' (hw.2.2 _ (List.getElem_mem _)) rfl)
 
-/-- LLBC^α shared subtyping (in a shared mode) is preserved by context weakening. -/
-theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode}
-    {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hsh : m.IsShared)
-    (hΓΓ' : BC.Ctx.Le Γ Γ') (hw : BC.Value.WellFormed D Δ.toBC τ)
+/-- `cross(Γ, m, β^?)` only depends on the entailment of `Γ`: equivalent contexts agree. -/
+private theorem cross_eq_of_equiv {Γ Γ' : BC.LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hΓ'Γ : BC.Ctx.Le Γ' Γ) (m : BC.ExtSubtypeMode) (β : Option Lifetime) :
+    BC.ExtSubtypeMode.cross Γ m β = BC.ExtSubtypeMode.cross Γ' m β := by
+  cases m with
+  | sharedExists ρ =>
+      simp only [BC.ExtSubtypeMode.cross]
+      by_cases h₁ : BC.LftLe Γ ρ β
+      · rw [if_pos h₁, if_pos (hΓΓ'.lftLe h₁)]
+      · rw [if_neg h₁, if_neg (fun h' => h₁ (hΓ'Γ.lftLe h'))]
+        by_cases h₂ : BC.LftLe Γ β ρ
+        · rw [if_pos h₂, if_pos (hΓΓ'.lftLe h₂)]
+        · rw [if_neg h₂, if_neg (fun h' => h₂ (hΓ'Γ.lftLe h'))]
+  | regular => rfl
+  | fnptr => rfl
+  | sharedStrict => rfl
+
+/-- **LLBC^α shared subtyping is preserved by an equivalent context** (`Γ ≤ Γ'` and
+    `Γ' ≤ Γ`), in every mode: the two contexts entail the same orderings, so the modes reached
+    by crossing a mutable borrow or a reserved loan (`cross`) agree, and the BC premises and
+    pinned views transport by `BC.ExtSubtype.equiv_ext` / `Pin.ext_equiv`. -/
+theorem SharedSubtypeVT.equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtypeMode}
+    {v : Value} {τ : BC.Value}
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (h : SharedSubtypeVT D Δ Γ m v τ) :
     SharedSubtypeVT D Δ Γ' m v τ := by
   induction h generalizing Γ' with
-  | lit hv hτ hs => exact .lit hv hτ (hs.mono_ext hD hΓΓ' (.lit rfl))
-  | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hsh hΓΓ' (.lit rfl))
-  | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hsh hΓΓ' (.lit rfl))
+  | lit hv hτ hs => exact .lit hv hτ (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
+  | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hΓΓ' hΓ'Γ)
+  | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ' hΓ'Γ)
   | ifThenElseTrue hv hτ hs hc ih =>
-      rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      rcases hsh with rfl | ⟨ρ, rfl⟩
-      · exact .ifThenElseTrue hv hτ (ih (Or.inl rfl) hΓΓ' hw.2.1)
-          (Pin.mono_sharedStrict hD hΓΓ' hw.2.2 hc)
-      · -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way
-        -- weakening: `BC.ExtSubtype.mono_gen` carries a step binding `X` to `⟨Γ', X, ∅⟩` only
-        -- when `ρ ∉ X` (`ModeOk`), which pins do not record. A step may bind `ρ`
-        -- (ExtSubtype-Cons-Adt) while a nested `cross(Γ, m, β)` = `shared-exists(β)` becomes
-        -- `shared-exists(ρ)` in `Γ'` (`Γ' ⊢ ρ ≡ β`), whose `-Exists` steps need `ρ ∉ X`.
-        -- Here the reverse weakening `Ctx.Le Γ' Γ` is used. `shared-strict`: `mono_strict`.
-        exact .ifThenElseTrue hv hτ (ih (Or.inr ⟨ρ, rfl⟩) hΓΓ' hw.2.1)
-          (Pin.ext_equiv hΓΓ' sorry hc)
+      exact .ifThenElseTrue hv hτ (ih hΓΓ' hΓ'Γ) (Pin.ext_equiv hΓΓ' hΓ'Γ hc)
   | ifThenElseFalse hv hτ hc hs ih =>
-      rw [hτ, BC.Value.WellFormed.ifThenElse_iff] at hw
-      rcases hsh with rfl | ⟨ρ, rfl⟩
-      · exact .ifThenElseFalse hv hτ (Pin.mono_sharedStrict hD hΓΓ' hw.2.1 hc)
-          (ih (Or.inl rfl) hΓΓ' hw.2.2)
-      · -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way
-        -- weakening: `BC.ExtSubtype.mono_gen` carries a step binding `X` to `⟨Γ', X, ∅⟩` only
-        -- when `ρ ∉ X` (`ModeOk`), which pins do not record (see SharedSubtype-IfThenElse-True).
-        -- Here the reverse weakening `Ctx.Le Γ' Γ` is used. `shared-strict`: `mono_strict`.
-        exact .ifThenElseFalse hv hτ (Pin.ext_equiv hΓΓ' sorry hc)
-          (ih (Or.inr ⟨ρ, rfl⟩) hΓΓ' hw.2.2)
+      exact .ifThenElseFalse hv hτ (Pin.ext_equiv hΓΓ' hΓ'Γ hc) (ih hΓΓ' hΓ'Γ)
   | var hv hτ hcontains => exact .var hv hτ hcontains
-  | fnPtr hv hτ hs => exact .fnPtr hv hτ (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+  | fnPtr hv hτ hs => exact .fnPtr hv hτ (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | tuple hv hτ hlen _ ih =>
-      rw [hτ, BC.Value.WellFormed.tuple_iff] at hw
-      exact .tuple hv hτ hlen (fun i hi => ih i hi hsh hΓΓ' (hw _ (List.getElem_mem _)))
+      exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ' hΓ'Γ)
   | mutBorrow hv hτ hα hp _ ih =>
-      rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
-      exact .mutBorrow hv hτ (hΓΓ'.lftLe hα) (hp.mono_ext hD hΓΓ' hw.2.1)
-        (ih hsh.strict_isShared hΓΓ' hw.2.2.1)
-  | mutBorrowExists hv hτ hm hα hc _ _ =>
-      -- TODO(exadt-w3): FALSE as stated (S-ADT). The content is typed in `cross(Γ, m, γ^?)`,
-      -- which `Γ'` may relax: `shared-strict` to `shared-exists(ρ)` / `shared-exists(γ)`, or
-      -- `shared-exists(γ)` to `shared-exists(ρ)` (`Γ' ⊢ γ ≡ ρ`). Counterexample:
-      -- `struct S<∃e> { f: &e i32 }`, `m = shared-exists(ρ)`, `Γ ⊢ β ≤ α₀`, `ρ`, `η`, `a`, `b`
-      -- unrelated otherwise, `Γ' = Γ ∪ {ρ ≤ β}`; `v = MB(ℓ, α₀, α, &a i32, &a i32, w)`,
-      -- `w = S { f: SB(ℓ', η, i32, η, i32) } [η]`, `τ = &mut β (&b i32) S`. In `Γ`: -Exists
-      -- with `γ = β`, `cross = shared-strict`, `w ⊑ S` (SharedSubtype-Adt, no premise). In
-      -- `Γ'`: SharedSubtype-MutableBorrow needs `&b i32 ≤ &a i32`; every -Exists witness has
-      -- `γ' ≥ β ≥ ρ`, so `cross = shared-exists(ρ)`, and `w ⊑ S` / `w ⊑ cons S 0 [] [&ρ i32]`
-      -- need `Γ' ⊢ ρ ≤ η`. Missing: the hidden constraints of `v_c` in `Γ'` (shc_closed /
-      -- HiddenSaturated at `Γ'`), stated for every mode the relaxation reaches.
-      exact sorry
+      exact .mutBorrow hv hτ (hΓΓ'.lftLe hα) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hp)
+        (ih hΓΓ' hΓ'Γ)
+  | mutBorrowExists hv hτ hm hγ hβ hc _ hs ih =>
+      exact .mutBorrowExists hv hτ hm (hΓΓ'.lftLe hγ) (hΓΓ'.lftLe hβ) hc
+        (cross_eq_of_equiv hΓΓ' hΓ'Γ _ _ ▸ ih hΓΓ' hΓ'Γ)
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
-      rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
-      have hcur := Pin.mono_sharedStrict hD hΓΓ' hw.2.2.1 (hsh.strict_eq ▸ hcurrent)
       exact .cyclicMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hpromise) (Pin.ext_equiv hΓΓ' hΓ'Γ hcurrent)
   | cyclicMutBorrowExists hv hτ hm hα hc hcurrent =>
       exact .cyclicMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening:
-        -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when
-        -- `ρ ∉ X` (`ModeOk`), which pins do not record (a stronger context may turn a `cross`
-        -- result into `shared-exists(ρ)`); here the reverse weakening `Ctx.Le Γ' Γ` is used.
-        (Pin.ext_equiv hΓΓ' sorry hcurrent)
+        (Pin.ext_equiv hΓΓ' hΓ'Γ hcurrent)
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
-      rw [hτ, BC.Value.WellFormed.mutBorrow_iff] at hw
-      have hcur := Pin.mono_sharedStrict hD hΓΓ' hw.2.2.1 (hsh.strict_eq ▸ hcurrent)
       exact .deadMutBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hpromise.mono_ext hD hΓΓ' hw.2.1) (hsh.strict_eq ▸ hcur)
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hpromise) (Pin.ext_equiv hΓΓ' hΓ'Γ hcurrent)
   | deadMutBorrowExists hv hτ hm hα hc hcurrent =>
       exact .deadMutBorrowExists hv hτ hm (hΓΓ'.lftLe hα) hc
-        -- TODO(exadt-w3): a pinned view in `m = shared-exists(ρ)` under the one-way weakening:
-        -- `BC.ExtSubtype.mono_gen` carries each step binding `X` to `⟨Γ', X, ∅⟩` only when
-        -- `ρ ∉ X` (`ModeOk`), which pins do not record (a stronger context may turn a `cross`
-        -- result into `shared-exists(ρ)`); here the reverse weakening `Ctx.Le Γ' Γ` is used.
-        (Pin.ext_equiv hΓΓ' sorry hcurrent)
+        (Pin.ext_equiv hΓΓ' hΓ'Γ hcurrent)
   | shrBorrow hv hτ hα hshared =>
-      rw [hτ] at hw
-      exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+      exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | deadShrBorrow hv hτ hα hshared =>
-      rw [hτ] at hw
-      exact .deadShrBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+      exact .deadShrBorrow hv hτ (hΓΓ'.lftLe hα) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | mutLoan hv hα hmem hshared =>
-      exact .mutLoan hv (hΓΓ'.lftLe hα) hmem (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+      exact .mutLoan hv (hΓΓ'.lftLe hα) hmem (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | mutLoanExists hv hm hα hmem hshared =>
       exact .mutLoanExists hv hm (hΓΓ'.lftLe hα) hmem
-        (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | virtualMutLoan hv hα hmem hshared =>
       exact .virtualMutLoan hv (hΓΓ'.lftLe hα) hmem
-        (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | virtualMutLoanExists hv hm hα hmem hshared =>
       exact .virtualMutLoanExists hv hm (hΓΓ'.lftLe hα) hmem
-        (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | cyclicMutLoan hv hmem hshared =>
-      exact .cyclicMutLoan hv hmem (hshared.mono_ext hD hΓΓ' (hshared.wf_bwd hD hw))
+      exact .cyclicMutLoan hv hmem (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hshared)
   | fakeMutLoan hv hτ hα _ ih =>
-      rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hsh.strict_isShared hΓΓ' hw.1)
+      exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hΓΓ' hΓ'Γ)
   | fakeMutLoanExists hv hτ hm hα _ ih =>
-      rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .fakeMutLoanExists hv hτ hm (hΓΓ'.lftLe hα)
-        (ih BC.ExtSubtypeMode.isShared_sharedStrict hΓΓ' hw.1)
-  | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hsh hΓΓ' hw)
-  | fakeMutLoanSkip hv _ ih =>
-      exact .fakeMutLoanSkip hv (ih hsh hΓΓ' hw)
-  | shrLoan hv hτ _ ih =>
-      rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoan hv hτ (ih hsh hΓΓ' hw.1)
+      exact .fakeMutLoanExists hv hτ hm (hΓΓ'.lftLe hα) (ih hΓΓ' hΓ'Γ)
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΓΓ' hΓ'Γ)
+  | fakeMutLoanSkip hv _ ih => exact .fakeMutLoanSkip hv (ih hΓΓ' hΓ'Γ)
+  | shrLoan hv hτ _ ih => exact .shrLoan hv hτ (ih hΓΓ' hΓ'Γ)
   | resBorrow hv ha hb hmem hf hs =>
-      have hrb := BC.Value.WellFormed.resBorrow_iff.mp (hs.wf_bwd hD hw)
-      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hf.mono_ext hD hΓΓ' hrb.2.2.1)
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | resBorrowExists hv hm ha hb hmem hf hs =>
       exact .resBorrowExists hv hm (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem hf
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | cyclicResBorrow hv ht hb hmem hf hc =>
-      rw [ht, BC.Value.WellFormed.mutBorrow_iff] at hw
-      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono_ext hD hΓΓ' hw.2.1)
-        (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.1))
+      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hc)
   | cyclicResBorrowExists hv ht hm hb hmem hf hc =>
-      rw [ht] at hw
       exact .cyclicResBorrowExists hv ht hm (hΓΓ'.lftLe hb) hmem hf
-        (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw))
-  | activatedResBorrow hv ht hi ih =>
-      rw [ht, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .activatedResBorrow hv ht (ih hsh hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
-        ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩))
-  | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hsh hΓΓ' hw)
-  | resBorrowRight hτ hinner ih =>
-      rw [hτ, BC.Value.WellFormed.resBorrow_iff] at hw
-      exact .resBorrowRight hτ (ih hsh hΓΓ' (BC.Value.WellFormed.mutBorrow_iff.mpr
-        ⟨BC.Compat.symm hw.1, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hc)
+  | activatedResBorrow hv ht hi ih => exact .activatedResBorrow hv ht (ih hΓΓ' hΓ'Γ)
+  | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hΓΓ' hΓ'Γ)
+  | resBorrowRight hτ hinner ih => exact .resBorrowRight hτ (ih hΓΓ' hΓ'Γ)
   | resLoan hv ha hb hp hi hmem hs ih =>
-      have hrl := BC.Value.WellFormed.resLoan_iff.mp (hs.wf_bwd hD hw)
-      exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
-        (ih hsh.strict_isShared hΓΓ' hrl.2.2.2.1) hmem (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+      exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp (ih hΓΓ' hΓ'Γ) hmem
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | resLoanExists hv hm ha hb hp hi hmem hs ih =>
-      -- TODO(exadt-w3): FALSE as stated (S-ADT), as SharedSubtype-MutableBorrow-Exists: the
-      -- content is compared in `cross(Γ, m, α'^?)`, which `Γ'` may relax to a
-      -- `shared-exists` mode whose SharedSubtype-Adt premise `Γ' ⊢ η⃗ ≥ ρ'` does not follow
-      -- from the derivation in `Γ`. Missing: the hidden constraints of `v_c` in `Γ'`.
-      exact sorry
+      exact .resLoanExists hv hm (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
+        (cross_eq_of_equiv hΓΓ' hΓ'Γ _ _ ▸ ih hΓΓ' hΓ'Γ) hmem
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | cyclicResLoan hv hb hmem hs =>
-      exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+      exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | cyclicResLoanExists hv hm hb hmem hs =>
       exact .cyclicResLoanExists hv hm (hΓΓ'.lftLe hb) hmem
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | activatedResLoan hv ht hd hp hc hi ih =>
-      rw [ht, BC.Value.WellFormed.resLoan_iff] at hw
       exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp
-        (hc.mono_ext hD hΓΓ' (hc.wf_bwd hD hw.2.2.2.1))
-        (ih hsh hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
-  | ghost hv hi ih => exact .ghost hv (ih hsh hΓΓ' hw)
-  | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hsh hΓΓ' hw)
+        (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hc) (ih hΓΓ' hΓ'Γ)
+  | ghost hv hi ih => exact .ghost hv (ih hΓΓ' hΓ'Γ)
+  | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hΓΓ' hΓ'Γ)
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
-      rw [hτ, BC.Value.WellFormed.resLoan_iff] at hw
-      exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf
-        (ih hsh hΓΓ' (BC.Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩))
-  | box hv hτ _ ih =>
-      rw [hτ, BC.Value.WellFormed.box_iff] at hw
-      exact .box hv hτ (ih hsh hΓΓ' hw)
+      exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf (ih hΓΓ' hΓ'Γ)
+  | box hv hτ _ ih => exact .box hv hτ (ih hΓΓ' hΓ'Γ)
   | botBot hv hτ hcompat => exact .botBot hv hτ hcompat
-  | botEnter hv _ ih => exact .botEnter hv (ih hsh hΓΓ' hw)
+  | botEnter hv _ ih => exact .botEnter hv (ih hΓΓ' hΓ'Γ)
   | bot hτ hcompat => exact .bot hτ hcompat
-  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hsh hΓΓ' hw)
+  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΓΓ' hΓ'Γ)
   | mutLoanRight hτ _ ih =>
-      rw [hτ, BC.Value.WellFormed.mutLoan_iff] at hw
-      exact .mutLoanRight hτ
-        (ih BC.ExtSubtypeMode.isShared_sharedStrict (LftCtx.ctxLe_kill hΓΓ' _) hw.1)
-  | shrLoanRight hτ _ ih =>
-      rw [hτ, BC.Value.WellFormed.shrLoan_iff] at hw
-      exact .shrLoanRight hτ (ih hsh hΓΓ' hw.1)
+      exact .mutLoanRight hτ (ih (LftCtx.ctxLe_kill hΓΓ' _) (LftCtx.ctxLe_kill hΓ'Γ _))
+  | shrLoanRight hτ _ ih => exact .shrLoanRight hτ (ih hΓΓ' hΓ'Γ)
   | mutLoanRightExists hτ hm _ hs ih =>
-      rw [hτ] at hw
-      exact .mutLoanRightExists hτ hm (ih hsh hΓΓ' (hs.wf_bwd hD hw))
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+      exact .mutLoanRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | resBorrowRightExists hτ hm _ hs ih =>
-      rw [hτ] at hw
-      exact .resBorrowRightExists hτ hm (ih hsh hΓΓ' (hs.wf_bwd hD hw))
-        (hs.mono_ext hD hΓΓ' (hs.wf_bwd hD hw))
+      exact .resBorrowRightExists hτ hm (ih hΓΓ' hΓ'Γ) (BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hs)
   | adt hv hτ hd hlenα hlenτ hcompat hm hηs hηρ hfield hlen _ ih =>
-      rw [hτ] at hw
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hηs
         (fun ρ hmρ l hl => hΓΓ'.lftLe (hηρ ρ hmρ l hl)) hfield hlen
-        (fun k hk hk' => ih k hk hk' hsh hΓΓ' (by
-          subst hfield
-          exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk'))
+        (fun k hk hk' => ih k hk hk' hΓΓ' hΓ'Γ)
   | adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
-      rw [hτ] at hw
       exact .adtView hv hτ hmρ hd hlenα hlenτ hcompat hm hfield hlen
-        (fun k hk hk' => ih k hk hk' hsh hΓΓ' (by
-          subst hfield
-          exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hk'))
+        (fun k hk hk' => ih k hk hk' hΓΓ' hΓ'Γ)
   | cons hv hτ hlenτ hcompat hlen _ ih =>
-      rw [hτ, BC.Value.WellFormed.cons_iff] at hw
-      exact .cons hv hτ hlenτ hcompat hlen
-        (fun k hk => ih k hk hsh hΓΓ' (hw.2.2 _ (List.getElem_mem _)))
+      exact .cons hv hτ hlenτ hcompat hlen (fun k hk => ih k hk hΓΓ' hΓ'Γ)
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Values.MutLoansLive.pointwise {Γ : BC.LftCtx} :
@@ -4755,7 +4690,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · exact (hwf.2.2.2.2.2.2.2 _ hmem).toL
         | deadShrBorrow α τ₀ τ =>
             simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
-            exact (hwf.2.1).toL
+            exact (hwf.2.2.1).toL
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.toBC, BC.Value.WellFormedL.box_iff]
@@ -4830,7 +4765,7 @@ theorem deadShrBorrow_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {α : Option Lifetime} {τ_b_0 τ_b : BC.Value}
     (h : (Value.deadShrBorrow α τ_b_0 τ_b).WellFormed D Δ Γ Α allowDead) :
     BC.Value.WellFormedL D Δ.toBC τ_b :=
-  h.2.1.toL
+  h.2.2.1.toL
 
 theorem bot_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {τ₀ : BC.Value} {v? : Option Value}
@@ -5258,7 +5193,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   (fun τ hτ => (hwf.2.2.2.2.2.2.2 τ hτ).closed)⟩
             exact ⟨BC.Value.WellFormedL.toLayout hwf.toBC hcl, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1,
               fun τ hτ => (hwf.2.2.2.2.2.2.2 τ hτ)⟩
-        | deadShrBorrow α τ₀ τ => simp only [Value.BCWellFormed]; exact ⟨hwf.2.1, hwf.2.2.2⟩
+        | deadShrBorrow α τ₀ τ => simp only [Value.BCWellFormed]; exact ⟨hwf.2.2.1, hwf.2.2.2⟩
         | box w =>
             change w.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.BCWellFormed]

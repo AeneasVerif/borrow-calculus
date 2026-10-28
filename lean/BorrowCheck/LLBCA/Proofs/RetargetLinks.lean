@@ -345,7 +345,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent _ ih hΓx Αw
       hret hw
     subst hΓx; subst v; subst v'
     apply Value.MutLoanTargets.loanWrap
@@ -1204,7 +1204,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent _ ih hΓx Αw
       hret hw
     subst hΓx; subst v; subst v'
     apply Value.MutLoanOrigins.loanWrap
@@ -2062,7 +2062,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih rfl _ (by assumption) hw.2.1
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent _ ih hΓx Αw
       hret hw
     subst hΓx; subst v; subst v'
     apply Value.MutBorrowTargets.loanWrap

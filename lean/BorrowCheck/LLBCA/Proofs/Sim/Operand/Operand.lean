@@ -592,20 +592,6 @@ theorem _root_.BorrowCheck.BC.ExtSubtype.fnPtr_toShared {Δ : BC.TyVarCtx} {Γ :
   -- contradicts `hρ`), and the other rules have plain counterparts in shared-strict.
   exact sorry
 
-/-- The view `τ₀ ≤ τ` in `shared-exists(α)` stored in a live shared borrow `&α₀ τ₀`
-    (`Γ ⊢ α ≤ α₀`) relates the whole borrows `&α₀ τ₀ ≤ &α τ` in `shared-strict`
-    (ExtSubtype-SharedBorrow): the premise of Copy-SharedBorrow for an exact copy. -/
-theorem shrBorrow_whole_of_view {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α₀ α : Lifetime} {τ₀ τ : BC.Value}
-    (hle : BC.LftLe Γ (some α) (some α₀))
-    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists (some α)) τ₀ τ) :
-    BC.ExtSubtype D Δ (.ext Γ) ∅ .sharedStrict
-      (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α) τ) := by
-  refine .shrBorrow rfl rfl hle
-    ⟨BC.ExtLftCtx.notForbidden_ext Γ _, BC.ExtLftCtx.notForbidden_ext Γ _⟩ ?_
-  rw [BC.ExtLftCtx.seal_ext]
-  exact h
-
 /-- **Shared typing composes with a shared-borrow step to a shorter lifetime.** A view
     of a loan content in `shared-exists(ρ)` followed by a BC step `&ρ τ₀ ≤ &ρ' τ` of the
     whole borrow (in some shared mode, `ρ' ≤ ρ`) is a view in `shared-exists(ρ')`
@@ -3382,9 +3368,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         have hcopy : Copy D Δ Γ
             v copied :=
           .shrBorrow hvalue rfl BC.ExtSubtypeMode.isShared_sharedStrict
-            (shrBorrow_whole_of_view hwt.1 hwt.2.1) hwt.1
+            (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hwt.1) hwt.2.1
         have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
-          ⟨.refl rfl, BC.ExtSubtype.refl_ext _, hwt.2.2.2, hwt.2.2.2⟩
+          ⟨BC.ExtSubtype.refl_ext _, .refl rfl, hwt.2.2.2, hwt.2.2.2⟩
         have halCopied : copied.AllValidLifetimes Γ :=
           ⟨hal.2.2.1, hal.2.2.2,
             by simpa using hal.2.2.1, hal.2.2.2⟩
@@ -3394,7 +3380,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           hwf.wellFormed_of_envRead hrootLoan
         have hsharedCopied : SharedSubtypeVT D Δ Γ (.sharedExists (some α)) v_l τ :=
           SharedSubtypeVT.trans_lower hwf.declsWf hwfOut BC.ExtSubtypeMode.isShared_sharedStrict
-            hwt.1 hshared (shrBorrow_whole_of_view hwt.1 hwt.2.1)
+            hwt.2.1 hshared
+            (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hwt.1)
         exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             fun _ hfrozen => by
               rw [hvalue] at hfrozen
@@ -3404,7 +3391,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
               ⟨π_l, visL, β, v_l, hloan,
-                .trans hwt.1 hle,
+                .trans hwt.2.1 hle,
                 hsharedCopied⟩⟩
       · rw [hvalue] at hread
         obtain ⟨Α_d, hwt⟩ := hwf.wellFormed_of_envRead hread
@@ -3928,17 +3915,27 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
       | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs =>
           cases hs
-  | @fnPtr _ _ _ _ f τs τ_fn τ_fn_0 _ _ _ _ hv hτv hs =>
+  | @fnPtr _ _ _ _ f τs τ_fn τ_fn_0 n C' τs' τ'_out hv hτv hs =>
       /- BC copies the shared view `τ` of the pointer, a function-pointer type
          above its pinned initial visible type; the copy `τ'` is that type, and
          `Copy-FnPtr` re-annotates with it. -/
       subst hv
       subst hτv
       obtain ⟨f_d, hf, -, n₀, C₀, τs₀, τ₀, hpin, -⟩ := id hsourceWf
-      obtain ⟨⟨_, _, _, _, hτ'⟩, hsub⟩ :=
-        hcp.fnSubView (φ := τ_fn_0)
-          (hpin ▸ BC.ExtSubtype.fnPtr_toShared hm.1 hm.2 (hpin ▸ hs))
       have hvalid := (bcCopy_live_frozen hcp).1 Γ halτ
+      -- BC copies a function-pointer type exactly
+      have hτ' : τ' = .fnPtr n C' τs' τ'_out := by
+        cases hcp with
+        | fnPtr hc hc' =>
+            cases hc
+            exact hc'
+        | lit hc | var hc | tuple hc | shrBorrow hc | shrLoan hc | symbolic hc
+        | ifThenElse hc =>
+            cases hc
+      have hsub : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ' := by
+        rw [hτ']
+        exact hpin ▸ BC.SharedSubtype.toExt BC.ExtSubtypeMode.isShared_sharedStrict
+          (BC.ExtSubtype.fnPtr_toShared hm.1 hm.2 (hpin ▸ hs))
       have hwτ' := hsub.wf_fwd hD hsourceWf.fnPtr_pin_wf
       refine ⟨.fnPtr f τs _ τ_fn_0, .fnPtr rfl rfl hτ' hsub hvalid,
         by simp only [Value.toBC], ?_⟩
@@ -4090,7 +4087,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               (BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hwfv.2.2.1, by simp⟩)
             exact (BC.Value.WellFormed.shrBorrow_iff.mp hwfB).1
           have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
-            ⟨.refl rfl, BC.ExtSubtype.refl_ext _, hwfτb, hwfτb⟩
+            ⟨BC.ExtSubtype.refl_ext _, .refl rfl, hwfτb, hwfτb⟩
           have halCopied : copied.AllValidLifetimes Γ :=
             ⟨by
                 exact BC.LftLiveOptV_free.mp halτ.unfoldStep.1,

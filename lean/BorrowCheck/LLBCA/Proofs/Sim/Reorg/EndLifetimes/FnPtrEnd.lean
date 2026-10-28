@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
+public import BorrowCheck.BC.Proofs.ExtEndLifetimes
 
 @[expose] public section
 
@@ -713,8 +714,9 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
       rw [BC.LftCtx.substLifetimes_freshBelow _ hρ₀ hfixE, Finset.image_empty] at hρ
       exact hρ
   · -- the pinned initial visible type
-    exact hpin.endLifetimesRec hD (BC.EndCtx.refl K) hw₀.toL hτ₀ hτ hw₀.closed
-      hwτ.closed
+    exact hpin.endLifetimesSan hD (BC.EndCtx.refl K) hw₀.toL
+      (by rwa [BC.Value.sanitize_of_LC _ [] hw₀.closed])
+      (by rwa [BC.Value.sanitize_of_LC _ [] hwτ.closed]) hw₀.closed hwτ.closed
   · -- the shape of the visible type
     obtain ⟨n₂, C₂, τs₂, τ₂, rfl⟩ := hshape
     obtain ⟨C₃, τe₃, τ₃, rfl, -⟩ := hτ.fnPtr_inv

@@ -311,7 +311,7 @@ private theorem Env.ReorgInvariant.end_shrBorrow_dead {Δ : TyVarCtx}
     hinv.bcEnd
   rw [← hto] at hend
   have hαPending : BC.LftDead (Γ.killSet Alpha) α :=
-    .leDead hα₀ (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread hinv.wellFormed.declsWf).1
+    .leDead hα₀ (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread hinv.wellFormed.declsWf).2.1
   have htarget :
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca

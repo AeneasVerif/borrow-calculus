@@ -231,7 +231,7 @@ private theorem source_constructor_reflection_exact
           simp only [BC.Value.CurrentRefinementOpaque, Value.toBC,
             Option.pure_def, Option.bind_eq_bind, Option.bind_none])
   | deadShrBorrow α τ₀ τ =>
-      have hd : BC.LftDead bases.ctx α := hw.1
+      have hd : BC.LftDead bases.ctx α := hw.2.1
       have hα : BC.LftLiveOpt bases.ctx α := hv.1
       cases α with
       | some α => exact (hd.not_live hα).elim

@@ -245,7 +245,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.resBorrow_toBC_shape]
     exact congrArg₂ BC.Shape.mutBorrow hfc.toShape hc.toShape
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hsub ih hw
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hsub _ ih hw
     subst v; subst v'
     have hn : (Value.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' c').WeakWellFormed D Δ :=
       ⟨(ih hw.1).1, hw.2.1, sequence_weak hD hs hw.2.1⟩

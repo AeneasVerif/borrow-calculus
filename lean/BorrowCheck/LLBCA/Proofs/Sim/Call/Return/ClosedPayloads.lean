@@ -156,7 +156,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1) (by simp [Call.varPayloads])
   | deadShrBorrow hr hw =>
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      exact step hr hw (fun hf => frozen_not_dead hlocal.1 hf.1) (by simp [Call.varPayloads])
+      exact step hr hw (fun hf => frozen_not_dead hlocal.2.1 hf.1) (by simp [Call.varPayloads])
   | shrBorrowKeep hr hd hl hw =>
       exact step hr hw (fun hf => frozen_not_dead hd hf.2.2.1) (by simp [Call.varPayloads])
   | shrBorrowKill hr hd hw =>

@@ -201,13 +201,17 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       subst_vars
       have hs := hshared.toShape
       simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at hs
-      simpa [Value.toBC, BC.Value.shape] using hwf.2.1.toShape.symm.trans hs
+      have h₀ := hwf.1.toShape
+      simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at h₀
+      simpa [Value.toBC, BC.Value.shape] using h₀.symm.trans hs
   | deadShrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
       have hs := hshared.toShape
       simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at hs
-      simpa [Value.toBC, BC.Value.shape] using hwf.2.2.1.toShape.symm.trans hs
+      have h₀ := hwf.1.toShape
+      simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at h₀
+      simpa [Value.toBC, BC.Value.shape] using h₀.symm.trans hs
   | mutLoan hv hα hmem hshared =>
       rename_i Γ₀ m₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
       intro hwf
@@ -1172,14 +1176,6 @@ theorem SharedSubtypeVT.mono_of_wf {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
     SharedSubtypeVT D Δ Γ' .sharedStrict v τ :=
   h.mono_strict hD hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
-
-/-- `SharedSubtypeVT.mono` for a well-formed value (in any context), in any shared mode. -/
-theorem SharedSubtypeVT.mono_of_wf_shared {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
-    {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (h : SharedSubtypeVT D Δ Γ m v τ) (hm : m.IsShared) :
-    SharedSubtypeVT D Δ Γ' m v τ :=
-  h.mono hD hm hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
 
 /-- Every shared BC view of a well-formed LLBCα value is well formed. -/
 theorem SharedSubtypeVT.wellFormedWF {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet}

@@ -805,12 +805,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case cyclicResLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hβ hprefix hseq hvis hsub ih
-      hm w hr hweak
+    intro Α Λ v v' vc vc' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hβ hprefix hseq hvis hsub
+      hforget ih hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.cyclicResLoan vis ℓ Α_c β₀ β f ts vc)
         (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' vc') :=
-      .cyclicResLoan rfl rfl hβ hprefix hseq hvis hsub
+      .cyclicResLoan rfl rfl hβ hprefix hseq hvis hsub hforget
     have hi := hm.read (.cyclicResLoan rfl rfl (.base rfl rfl))
     obtain ⟨τ, wc, rfl, hrc, hAnn⟩ := ToLLBC.cases_iff.mp hr
     obtain ⟨wc', hrc', hc, hm'⟩ := ih hi hrc hweak.1

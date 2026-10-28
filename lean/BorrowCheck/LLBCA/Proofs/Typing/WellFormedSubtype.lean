@@ -208,17 +208,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hforget, hfresh, hpin, hw0, -⟩ := hwf
     exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hsig,
       hs.wf_fwd hD hwfτ, hwfs, hsym, hvalid, hmove, hforget, hfresh,
-      (by
-        -- TODO(exadt-w3): the well-formedness pin `Γ' ⊢ τ_fn_0 ≤^& τ'_fn` is PLAIN BC shared
-        -- subtyping, the premise of `Subtype-FnPtr` is EXTENDED regular subtyping
-        -- `ext(Γ) ⊢ τ_fn ≤ τ'_fn`. Needs either the metatheory "extended regular subtyping in
-        -- `ext(Γ)` between function-pointer-shaped types is plain shared subtyping" (a derivation
-        -- may cross loans: `-MutableLoan-Right` / `-Dead-Left`, `-ReservedLoan-Dead-Right` /
-        -- `-Activate`, so it is mutual with `ExtForgettable` → `BC.Forgettable` on such types),
-        -- or the pin stated with extended subtyping (`ext(Γ) ⊢ τ_fn_0 ≤_shared-strict τ_fn`, as
-        -- `SharedSubtype-FnPtr` reads it; then `regular_to_shared`, `mono_ext`, `trans_ext`):
-        -- a well-formedness change, decision D-FNPIN (exadt-par-w2.md, session 12).
-        sorry),
+      BC.ExtSubtype.trans_ext hpin
+        ((hs.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict).equiv_ext hΓΓ' hΓ'Γ),
       hw0, _, _, _, _, hshape⟩
   case ifThenElse =>
     intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hinner ht ih hΓx Αw hret hwf
@@ -267,36 +258,32 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ'
       hv hv' hα hshared hΓx Αw hret hwf
     clear hΓx
-    rw [BC.ExtLftCtx.seal_ext] at hshared
     subst v
     subst v'
-    exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.1,
-      (by
-        -- TODO(exadt-w3): FALSE as stated (decision D-SBVIEW, exadt-par-w2.md, session 12):
-        -- the view `τ₀ ≤ τ` is in `shared-exists(α)`, the premise `τ ≤ τ'` in
-        -- `shared-exists(β)` with `β < α`. For a struct `S` with one existential `η` and field
-        -- `&η u32`: `S ≤_{shared-exists(α)} cons(S, &α u32)` (`-Adt-Struct-View`) and
-        -- `cons(S, &α u32) ≤_{shared-exists(β)} cons(S, &α u32)` (refl), but
-        -- `S ≤_{shared-exists(β)} cons(S, &α u32)` is underivable (the view instantiates `η`
-        -- at `β`, and `&β u32 ≤ &α u32` needs `β ≥ α`). Needs the well-formedness clause
-        -- of shared borrows restated (e.g. at the borrow level, `&α₀ τ₀ ≤ &α τ`, which
-        -- composes with the rule's step by ExtSubtype-SharedBorrow and ExtSubtype-Trans).
-        sorry),
-      hwf.2.2.1,
-      hshared.wf_fwd hD hwf.2.2.2⟩
+    have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow α τ) (.shrBorrow β τ') :=
+      .shrBorrow rfl rfl hα ⟨BC.ExtLftCtx.notForbidden_ext Γ α, BC.ExtLftCtx.notForbidden_ext Γ β⟩
+        hshared
+    exact ⟨BC.ExtSubtype.trans_ext hwf.1 (hstep.equiv_ext hΓΓ' hΓ'Γ),
+      BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.2.1, hwf.2.2.1,
+      (hshared.equiv_ext hΓΓ' hΓ'Γ).wf_fwd hD hwf.2.2.2⟩
   case deadShrBorrow =>
     intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hshared hΓx Αw hret hwf
     clear hΓx
-    rw [BC.ExtLftCtx.seal_ext] at hshared
     subst v
     subst v'
-    exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
-      hshared.wf_fwd hD hwf.2.1,
-      (by
-        -- TODO(exadt-w3): FALSE as stated, as for `shrBorrow` (decision D-SBVIEW,
-        -- exadt-par-w2.md, session 12): the `shared-exists(α)` view does not compose with the
-        -- `shared-exists(β)` premise when `β < α`.
-        sorry), hwf.2.2.2⟩
+    have hstep : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow α τ) (.shrBorrow β τ') :=
+      .shrBorrow rfl rfl hα ⟨BC.ExtLftCtx.notForbidden_ext Γ α, BC.ExtLftCtx.notForbidden_ext Γ β⟩
+        hshared
+    -- `α` is dead, hence below `β`: the pinned view may be re-anchored at `β`
+    have hback : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ .regular (.shrBorrow β τ₀)
+        (.shrBorrow α τ₀) :=
+      .shrBorrow rfl rfl (.deadLe hwf.2.1)
+        ⟨BC.ExtLftCtx.notForbidden_ext Γ' β, BC.ExtLftCtx.notForbidden_ext Γ' α⟩
+        (by rw [BC.ExtLftCtx.seal_ext]; exact BC.ExtSubtype.refl_ext τ₀)
+    exact ⟨BC.ExtSubtype.trans_ext hback
+        (BC.ExtSubtype.trans_ext hwf.1 (hstep.equiv_ext hΓΓ' hΓ'Γ)),
+      BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα),
+      (hshared.equiv_ext hΓΓ' hΓ'Γ).wf_fwd hD hwf.2.2.1, hwf.2.2.2⟩
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead hΓx Αw hret hwf
@@ -696,22 +683,13 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       BC.ExtSubtype.trans_ext (hf.mono_ext hD hΓΓ' hstatic.2.2.1) hwf.2.2.2.2.2.2.1,
       hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih hΓx Αw
-      hret hwf
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent hforget ih
+      hΓx Αw hret hwf
     clear hΓx
     subst v; subst v'
     have hcwf : c'.WellFormed D Δ Γ' Α_c true :=
       ih rfl Α_c (fun _ hβ => Or.inr hβ) hwf.2.2.2.1
-    have hcf : Forgettable₀ D Δ (.ext Γ') ∅ true c' := by
-      /- TODO(exadt-w3): FALSE as stated (decision D-CRLFORGET, exadt-par-w2.md, session 12):
-         the stored `Forgettable₀ (ext Γ') ∅ true c` of the retained content is not carried
-         along the content step `c ≤ c'` of Subtype-CyclicReservedLoan. Counterexample:
-         `c = MB(ℓ', α₀, α, u32, u32, 42)` (forgettable: `u32 ≤ u32`) and, by
-         Subtype-MutableBorrow over Subtype-Bot, `c' = MB(ℓ', α₀, α, u32, u32, ⊥(42) u32)`,
-         whose Forgettable-MutableBorrow premise `⊥ u32 ≤ u32` is underivable. Needs a premise
-         `Forgettable₀ … v'_c` in Subtype-CyclicReservedLoan (as Subtype-VirtualMutableLoan
-         has) or the Lean-only well-formedness conjunct dropped or weakened. -/
-      sorry
+    have hcf : Forgettable₀ D Δ (.ext Γ') ∅ true c' := hforget.mono hΓΓ' hΓ'Γ
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
       fun hv => hΓΓ'.lftDead (hd hv),
       (hs.mono_ext hD hΓΓ' hwf.2.2.2.2.2.1).retarget_alpha (kept_weak hret), hcwf,
@@ -838,7 +816,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD
     subst_vars
     trivial
   case cyclicResLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hseq hd hcontent _ih h
+    intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hseq hd hcontent _ _ih h
     subst v; subst v'
     exact h.subtype hD hcontent
   case resLoan | virtualMutLoan | bot | botBotValue | virtualMutLoanRight =>

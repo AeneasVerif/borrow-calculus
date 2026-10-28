@@ -232,7 +232,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicResLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub ih Q
+    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub _ ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case activatedResLoan =>

@@ -26,6 +26,18 @@ theorem EnvWrite.initialViews_at
             .base hlook (.base rfl rfl) rfl
           exact hroot.initialViews hlook (InitialViews.of_write hr hs hw)
 
+/-- A shared-subtyping step `τ'₀ ≤ τ₀` of the pinned initial view of a shared borrow
+    `&α₀ τ₀` lifts to the whole borrows (ExtSubtype-SharedBorrow). -/
+private theorem shrBorrow_initial_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α₀ : Lifetime} {τ₀ τ'₀ : BC.Value} (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀) :
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow (some α₀) τ'₀)
+      (.shrBorrow (some α₀) τ₀) :=
+  .shrBorrow rfl rfl (.refl rfl)
+    ⟨BC.ExtLftCtx.notForbidden_ext Γ _, BC.ExtLftCtx.notForbidden_ext Γ _⟩
+    (by
+      rw [BC.ExtLftCtx.seal_ext]
+      exact BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists (some α₀)) hsub)
+
 /-- Rebuild local consistency along any physical initial-view write. Exact BC
     conversion preserves opaque and retained typing contracts; the explicit
     frozen-type guard protects named values. -/
@@ -52,8 +64,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      exact ⟨hsrc.1, BC.ExtSubtype.trans_ext
-          (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hsub) hsrc.2.1,
+      exact ⟨BC.ExtSubtype.trans_ext (shrBorrow_initial_step hsub) hsrc.1, hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -184,8 +195,7 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := BC.ExtSubtype.trans_ext
-    (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hsub) hold.2.1
+  have hcurrent := BC.ExtSubtype.trans_ext (shrBorrow_initial_step hsub) hold.1
   have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
     obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
     exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf

@@ -2432,19 +2432,14 @@ private theorem extSubtypeEndWF {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     BC.ExtSubtype D Δ (.ext Γ') ∅ (m.endLft Ξ) τ'₀ τ'₁ :=
   ExtSubtype.endLifetimesRec hD hctx (fun _ hx => absurd hx (by simp)) h hw h₀ h₁
 
-/-- `extSubtypeEndWF` in a mode `shared-exists(α^?)` whose lifetime the ending fixes. -/
-private theorem extSubtypeEndWF_sharedExists {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {Γ Γ' Ξ : BC.LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ) {α : Option Lifetime}
-    (hα : BC.LftCtx.endLft Ξ α = α)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value}
-    (h : BC.ExtSubtype D Δ (.ext Γ) ∅ (.sharedExists α) τ₀ τ₁)
-    (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
-    BC.ExtSubtype D Δ (.ext Γ') ∅ (.sharedExists α) τ'₀ τ'₁ := by
-  have h' := extSubtypeEndWF hD hctx h hw h₀ h₁
-  have hm : (BC.ExtSubtypeMode.sharedExists α).endLft Ξ = .sharedExists α := by
-    simp only [BC.ExtSubtypeMode.endLft, hα]
-  rwa [hm] at h'
+/-- Ending the lifetimes of a shared borrow whose lifetime is valid (empty or live)
+    keeps that lifetime. -/
+private theorem endLifetimes_shrBorrow_valid {Ξ : BC.LftCtx} {α : Option Lifetime}
+    {τ τ' : BC.Value} (hα : BC.LftLiveOpt Ξ α) (h : BC.Value.EndLifetimes D Ξ τ τ') :
+    BC.Value.EndLifetimes D Ξ (.shrBorrow α τ) (.shrBorrow α τ') := by
+  cases α with
+  | none => exact .shrBorrowDead rfl rfl .empty h
+  | some a => exact .shrBorrowLive rfl rfl hα h
 
 /-- Ending lifetimes transports a pinned view (a chain with the budget `Lifetime`)
     of a dead or cyclic mutable borrow. -/
@@ -3092,7 +3087,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.AllValidLifetimes] at hvalid
         have hle :=
-          hctx.lftLe hwf.1
+          hctx.lftLe hwf.2.1
         have hle' :
             BC.LftLe (Γ.killSet Alpha)
               α (some α₀) := by
@@ -3100,9 +3095,10 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           rw [BC.endLifetime_eq_self' hnone.2,
             BorrowCheck.BC.LftCtx.endLft_eq_self hα₀] at hle
           exact hle
-        exact ⟨hle',
-          extSubtypeEndWF_sharedExists hD hctx (BC.endLifetime_eq_self' hnone.2) hwf.2.1
-            hwf.2.2.1 h₀ hτ,
+        exact ⟨extSubtypeEndWF hD hctx hwf.1 (.shrBorrow (α := some α₀) rfl hwf.2.2.1)
+            (endLifetimes_shrBorrow_valid (α := some α₀) hnone.1 h₀)
+            (endLifetimes_shrBorrow_valid hnone.2 hτ),
+          hle',
           h₀.wf_fwd hD hwf.2.2.1,
           hτ.wf_fwd hD hwf.2.2.2⟩
     | deadShrBorrow hsource htarget hτ₀ hτ =>
@@ -3111,11 +3107,10 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             simp only [Value.noLifetimeFor] at hnone
             simp only [Value.AllValidLifetimes] at hvalid
             have hdead :=
-              hctx.lftDead hwf.1
-            refine ⟨?_, hτ.wf_fwd hD hwf.2.1,
-              extSubtypeEndWF_sharedExists hD hctx (BC.endLifetime_ofOpt_eq_self hnone)
-                hwf.2.2.1 hwf.2.2.2 hτ₀ hτ,
-              hτ₀.wf_fwd hD hwf.2.2.2⟩
+              hctx.lftDead hwf.2.1
+            refine ⟨extSubtypeEndWF hD hctx hwf.1 (.shrBorrow rfl hwf.2.2.2)
+                (endLifetimes_shrBorrow_valid hnone hτ₀) (endLifetimes_shrBorrow_valid hnone hτ),
+              ?_, hτ.wf_fwd hD hwf.2.2.1, hτ₀.wf_fwd hD hwf.2.2.2⟩
             rwa [BC.endLifetime_ofOpt_eq_self hnone] at hdead
     | box hsource htarget hcurrent ih =>
         subst_vars

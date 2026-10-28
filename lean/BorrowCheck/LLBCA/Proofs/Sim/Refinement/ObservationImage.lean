@@ -435,7 +435,7 @@ theorem Value.no_opaque_observation
       exact (hs.observation_source ho hl) (by simpa using hw.2.1)
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) (by simpa using hw.1)
+      exact (hs.observation_source ho hl) (by simpa using hw.2.1)
   | bot inner τ =>
       simp only [Value.toBC] at hs
       exact hs.observation_source ho hl
