@@ -433,6 +433,27 @@ theorem chainForget.shrLoan_side {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α 
   case inl => exact absurd (.shrLoanBad rfl hl hnb) h.not_falseBlock
   case inr => exact hgood
 
+/-- **A chain at the empty enclosing set cannot remove a live shared loan**: its end keeps a
+    blocking loan. This is the obstruction to the D-N3 transport at a mutable borrow
+    (session 2026-10-28, w1 session 4): Forgettable-MutableBorrow needs a chain from the content
+    at `∅` in `kill(Γ, β)`, while the typing of the content (HasType-MutableBorrow, at
+    `filter(Γ, α, Α)`) may remove a shared loan `δ ≤ γ ∈ Α` with ExtSubtype-SharedLoan-Subsumed;
+    when `δ` is not below `β`, no chain at `∅` replays that step. -/
+theorem Chain.falseBlock_of_shrLoan {Γ : BC.ExtLftCtx} {Y : LftMultiset} {δ : Option Lifetime}
+    {τ τ' : BC.Value} (h : Chain D Δ Γ Y ∅ .regular (.shrLoan δ τ) τ')
+    (hlive : ¬ BC.LftDead Γ.ctx δ) : FalseBlock Γ.ctx ∅ τ' :=
+  h.induction (FalseBlock Γ.ctx ∅)
+    (.shrLoanBad rfl hlive (fun _ hγ => absurd hγ (Finset.notMem_empty _)))
+    (fun _ _ _ _ hab ha => hab.falseBlock (by simp [BC.ExtSubtypeMode.IsShared]) ha)
+
+/-- A chain at the empty enclosing set from a shared loan to a type whose head is not a loan has
+    a dead loan lifetime. -/
+theorem Chain.shrLoan_dead_of_empty {Γ : BC.ExtLftCtx} {Y : LftMultiset} {δ : Option Lifetime}
+    {τ τ' : BC.Value} (h : Chain D Δ Γ Y ∅ .regular (.shrLoan δ τ) τ')
+    (hτ' : ¬ τ'.IsLoanHead) : BC.LftDead Γ.ctx δ := by
+  by_contra hlive
+  exact hτ' (h.falseBlock_of_shrLoan hlive).isLoanHead
+
 /-! ### Changing `μ^? = ∅` into `μ^?` (the stop branches of the head decompositions) -/
 
 /-- **`chain_forget` at `μ^? = ∅` is `chain_forget` at `μ^?`** when no lifetime of the budget is
