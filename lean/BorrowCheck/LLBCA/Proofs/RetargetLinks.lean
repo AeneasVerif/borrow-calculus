@@ -354,9 +354,9 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
+    · exact ih rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hw.2.2.2.1
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -956,9 +956,9 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
        well-formedness index `Α_c` is enlarged to cover the step's index. -/
     have ih : Value.MutLoanTargets D Δ Γ v_c v'_c :=
-      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
+      ihc rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hwfS.2.2.2.1
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -1211,9 +1211,9 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
+    · exact ih rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hw.2.2.2.1
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -1814,9 +1814,9 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
        well-formedness index `Α_c` is enlarged to cover the step's index. -/
     have ih : Value.MutLoanOrigins D Δ Γ v_c v'_c :=
-      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
+      ihc rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hwfS.2.2.2.1
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -2067,9 +2067,9 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
-    · exact ih rfl (Α_c ∪ BC.LftSet.filterLe Γ (some β₀) Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hw.2.2.2.1.mono_alpha Finset.subset_union_left)
+    · exact ih rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hw.2.2.2.1
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -2649,9 +2649,9 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     /- The retained value is subtyped by `Subtype-CyclicMutableBorrow`; its
        well-formedness index `Α_c` is enlarged to cover the step's index. -/
     have ih : Value.MutBorrowTargets D Δ Γ v_c v'_c :=
-      ihc rfl (Α_c ∪ BC.LftSet.filterLe Γ α Α)
-        (fun _ hβ => Or.inr (Finset.mem_union_right _ hβ))
-        (hwfS.2.2.2.1.mono_alpha Finset.subset_union_left)
+      ihc rfl Α_c
+        (fun _ hβ => Or.inr hβ)
+        hwfS.2.2.2.1
     constructor
     intro Q k γ₀ γ pin σ_p w hread
     cases Q with
