@@ -1242,7 +1242,7 @@ A typing binds hidden lifetimes positionally: a part of the value binds only lif
 its own subtree or left unused by its ancestors, never those of a sibling. The judgement
 $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$ types $v$ with the budget $Y$ (a finite multiset), where
 $Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
-of the budget by a chain, and HasType-Bot by forgettability. Tuples and constructor
+of the budget by a chain, and HasType-Bot by a chain followed by forgettability. Tuples and constructor
 applications split and fund the budget as in Forgettable-Tuple and Forgettable-Adt, and, as in
 the split of extended subtyping, each component sees the budgets allotted to its siblings as
 consumed; a multiset used as a set stands for its support, so a lifetime lying in the budgets of
@@ -1357,8 +1357,10 @@ $
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Bot],
-      $X subset.eq Y quad X inter #cs($Gamma$) = emptyset
-        quad #xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $#tobc($v$)$)$,
+      $Y_1 union.plus X subset.eq Y quad (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
+        quad #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $#tobc($v$)$, $tau'$)$,
+      $#xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $tau'$)
+        quad #jcompat($cal(D)$, $tau'$, $tau_b$)$,
       $#fv($Gamma$, $emptyset$, $Alpha$, $Y$, $#kw("false")$, $v$)
         quad cal(D) tack.r v ~ tau_b quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
       $#ht($Gamma$, $Alpha$, $Y$, $v$, $#tbot($tau_b$)$)$,
