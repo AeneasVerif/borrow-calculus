@@ -36,7 +36,8 @@ theorem callee_directReorg_realization
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ Γc [] E) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',
@@ -78,7 +79,8 @@ theorem callee_reorg_realization
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ Γc [] E) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     (∃ Ω_a',
@@ -98,7 +100,8 @@ theorem callee_reorg_realization
       Function.Injective ν → NamespaceAgrees S ν₀ ν →
       Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ a.1 σ.applyLft →
       BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ a.2) →
-      (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ₀) →
+      (∀ p ∈ E.bindings, ∀ {P name w}, Read p.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γc.hidden)) →
       FrameTransport saved E.outFrames →
       (∃ Ω_a',
         BC.Reorg D Δ.toBC (liftContext Γ a.1 σ.applyLft) (E.toBCWithSymbols ν)
@@ -159,7 +162,8 @@ theorem callee_runtime_reorg
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ Γc [] E) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',

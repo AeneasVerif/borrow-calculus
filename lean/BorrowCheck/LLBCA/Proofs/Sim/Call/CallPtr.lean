@@ -34,7 +34,8 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.toBC.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
-    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden)) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
@@ -851,13 +852,15 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_r : LftCtx} {Γ�
     (hi : Env.SimInvariant D Δ Γ_r [] Ω'')
     (hwiden : BC.EnvSubtype D Δ.toBC Γ_r.toBC (Ω''.toBCWithSymbols ν') Ω')
     (hvalid : BC.Env.AllValidLifetimes Γ.toBC Ω')
-    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ_r.hidden))
     (hL1 : Env.EndableOrNoHard D Δ (Γ_r.killSet {γ}) Ω'') :
     ∃ Γ'' Ω_fin, Reorg D Δ Γ_r Ω'' Γ'' Ω_fin ∧ Γ''.toBC = Γ.toBC ∧
       Env.SimInvariant D Δ Γ'' [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
-      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
+      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ''.hidden) := by
   -- TODO(exadt-w3): the proof of the former `callPtr_return` (git `HEAD`, kept in
   -- `.exadt/CallPtr_HEAD.lean`) at LLBCα contexts: end `γ` in `Γ_r` with
   -- `reorganization_endLifetimes_frameTransport_of` (`Alpha = {γ}`, not hidden since it is
@@ -931,7 +934,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 subst hget
                 rw [hfb']
                 simpa only [operandWithSymbols_eq_self] using hopγ)
-              his hv hsatS
+              his (payloads_frozen_hidden_mono hext.2.2.1.symm.subset hv) hsatS
           obtain ⟨himg₁, hinv₁, hframes₁, hvars₁, hsat₁⟩ := hstages 1 (by simp)
           have heop := hchain 0 (by simp) op rfl
           simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
@@ -956,23 +959,34 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           have hs₁ : HiddenSaturated Γs (Ωl 1) :=
             hsat₁.of_sharedLoansIn (Env.SharedLoansIn.of_consAnon _ _)
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
-              w.Frozen Γ₀ := by
+              w.Frozen (payloadBase Γ₀ Γs.hidden) := by
             intro q hq P name w hr
             apply hvars₁ q _ hr
             rw [Env.bindings_consAnonList]
             exact List.mem_append_right _ hq
           have hwfvB : (Value.fnPtr f τs_v τ_fn τ_fn_0).WellFormed D Δ
               (LftCtx.ofBC (Γ.toBC.freshBelow γ)) ∅ := by
-            -- TODO(exadt-w3): `hwfv` read in the hidden-free view `ofBC(toBC(Γ).freshBelow γ)`:
-            -- a function pointer has no existential lifetime (`TypeDecl.WfExists`) and, read
-            -- from a named binding or built by Rv-FnPtr, mentions no hidden lifetime
-            -- (`hidden_wf`); its freshness and pinning premises only shrink with the lifetime
-            -- set.
+            -- TODO(exadt-w3): `hwfv` read in the hidden-free view `ofBC(toBC(Γ).freshBelow γ)`.
+            -- Missing: the type arguments `τs_v` and the pinned type `τ_fn_0` mention no hidden
+            -- lifetime of `Γs` (the hidden lifetimes are dead in `toBC(Γs)`). Orderings between
+            -- non-hidden lifetimes are the same in `Γs` and `toBC(Γs)` (a hidden constraint's
+            -- longer lifetime is hidden, and hidden lifetimes only precede hidden ones), the
+            -- signature witnesses `κ⃗` can be re-chosen by ending the hidden ones (as
+            -- `FnPtrSig.validArgs`), and the visible type `τ_fn` is hidden-free by provenance
+            -- (the operand reads a place of a named binding at a BC-visible position, or
+            -- Copy-FnPtr sets it to BC's shared view; `hidden_wf` covers `lifetimes_nl(toBC(w))`
+            -- = those of `τ_fn`). But `τs_v` and `τ_fn_0` never occur in `toBC`, so no invariant
+            -- excludes hidden lifetimes there: Reorg-Subtype-Exists may hide a lifetime `λ`
+            -- occurring only in the type arguments or the pinned type of a function pointer
+            -- outside the folded values (BC does not see them; its `hidden_wf` premise only
+            -- reads `toBC`), after which BC instantiates `λ` as dead (`γ`) and LLBCα as live
+            -- (`λ`). Proposal (owner decision): `exadt-par-w2.md`, session 3.
             sorry
           have hvalidvB : (Value.fnPtr f τs_v τ_fn τ_fn_0).AllValidLifetimes
               (LftCtx.ofBC (Γ.toBC.freshBelow γ)) := by
-            -- TODO(exadt-w3): `hvalidv` in the hidden-free view (as `hwfvB`: the lifetimes of
-            -- the function pointer are live and not hidden).
+            -- TODO(exadt-w3): `hvalidv` in the hidden-free view: needs `τs_v`, `τ_fn`,
+            -- `τ_fn_0` free of hidden lifetimes; `τ_fn` follows from the operand's provenance,
+            -- `τs_v` and `τ_fn_0` are not covered by any invariant (as for `hwfvB`).
             sorry
           obtain ⟨lγ, τs_i, Ω''_bc, hinst, hlγ, hbcCall, hcons, hwidenFn, hvalΩ', hsig, hcwf⟩ :=
             callPtr_bc_reduction (Γw := LftCtx.ofBC (Γ.toBC.freshBelow γ))
@@ -1003,9 +1017,10 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             exact LftCtx.live_of_toBC_live h
           have hinstΓ : τs_i = τs_v.map (BC.Value.replaceDead Γs γ) := by
             -- TODO(exadt-w3): `replace_dead` of the stored type arguments agrees in
-            -- `toBC(Γ).freshBelow γ` and in `Γ.freshBelow γ`: the type arguments of a
-            -- function pointer mention no hidden lifetime (`hidden_wf`, as `hwfvB`), and on
-            -- non-hidden lifetimes the two contexts have the same dead lifetimes.
+            -- `toBC(Γ).freshBelow γ` and in `Γs`: on non-hidden lifetimes the two contexts have
+            -- the same dead lifetimes, but a hidden lifetime is dead in the former (replaced by
+            -- `γ`) and live in the latter (kept). Missing: `τs_v` mentions no hidden lifetime,
+            -- which no invariant gives (see `hwfvB`; proposal in `exadt-par-w2.md`, session 3).
             sorry
           have hconsΓ : ∀ f_d, D.HasFunDecl f f_d → ∀ σ : BC.Subst,
               (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α)) →

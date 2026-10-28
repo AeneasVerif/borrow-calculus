@@ -31,7 +31,8 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
     Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
-    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden)) →
     FrameTransport saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
     ∃ out, EvalStmt D Δ Γc E n (s.subst σ) out ∧
@@ -60,7 +61,8 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
-    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden)) →
     FrameTransport saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
     ∃ out, EvalBlock D Δ Γc E n (BC.Block.subst σ b) out ∧
@@ -89,7 +91,8 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
     Γc.toBC = liftContext Γ Ξ σ.applyLft →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
-    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden)) →
     FrameTransport saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
     ∃ out, EvalStmt D Δ Γc E n (s.subst σ) out ∧
@@ -117,7 +120,8 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
-    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden)) →
     FrameTransport saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
     ∃ out, EvalBlock D Δ Γc E n (BC.Block.subst σ b) out ∧
@@ -158,7 +162,8 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     Γ₀.frozen ⊆ Γ.toBC.live →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
-    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden)) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
@@ -181,7 +186,8 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.toBC.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
-    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden)) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧

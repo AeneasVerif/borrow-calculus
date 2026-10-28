@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenan
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveSimple
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEndpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ClosedPayloads
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 
 @[expose] public section
 
@@ -123,15 +124,15 @@ theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
 absence of hard shared borrows, also retains original opaque payloads. -/
 theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
     ReorgEnd D Δ (Γ.killSet Alpha) Ω (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) ∧
       (∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   have hdead : ∀ a, ¬ BC.LftLive (Γ.killSet Alpha) a →
       BC.LftDead (Γ.killSet Alpha) (some a) := fun _ hn => .mem hn
   obtain ⟨Ω₀, hto, hend⟩ := hinv.bcEnd
@@ -140,7 +141,10 @@ theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hdead hinv.allValid hinv.wellFormed hend
   exact ⟨Env.endHardShrBorrows_reorg hdead Ω, hinv.endHardShrTarget hend',
     Env.endHardShrBorrows_noHardShr,
-    endHardShrBorrows_var_frozen (fun _ ha => hinv.group.frozen_live (hf ha)) hvars⟩
+    endHardShrBorrows_var_frozen (fun a ha => by
+      rcases Finset.mem_union.mp ha with ha | ha
+      · exact hinv.group.frozen_live (hf ha)
+      · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hvars⟩
 
 end BorrowCheck.LLBCA.Call
 

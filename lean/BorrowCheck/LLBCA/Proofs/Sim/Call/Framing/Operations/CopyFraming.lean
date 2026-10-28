@@ -175,7 +175,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (ha : Ω.BorrowDepAcyclic)
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Γ₀)
+      Read p.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hr : EnvRead Ω ρ v) (hm : ExtModeLive Γ m)
     (hrel : SharedSubtypeVT D Δ Γ m v τ)
     (hal : BC.Value.AllValidLifetimes Γ τ)
@@ -184,14 +184,14 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Copy D Δ Γ v out ∧ out.toBC = τ' ∧
       Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) ∧
       (∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
-        Read p.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read p.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   let Ξ := copyContext Γ₀ Γ hf
   have hforward : BC.Ctx.Le Γ Ξ := ambient_to_copyContext hf
   have hback : BC.Ctx.Le Ξ Γ := copyContext_to_ambient hf
   have hvarsΞ : ∀ p ∈ Ω.bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.FrozenValue Ξ := by
     intro p hp P name w hr
-    exact Value.Frozen.mono (Γ := Γ₀) (fun _ h => Finset.mem_union_left _ h) (hvars p hp hr)
+    exact Value.Frozen.mono (Γ := payloadBase Γ₀ Γ.hidden) (fun _ h => h) (hvars p hp hr)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
     wellFormedAndLive_restore hforward hback
       (tyVars_copyContext hf hcs hty) hvarsΞ hw
@@ -201,16 +201,15 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hrel.equiv hforward hback)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Γ₀ := by
-    -- TODO(exadt-w3): well-formedness in `copyContext` only gives the copied payloads
-    -- frozen or HIDDEN there (`var_payload_frozen_of_wf`: `FrozenValue`); the framing
-    -- provenance needs them frozen in `Γ₀`: payload provenance through Copy (a payload
-    -- of `out` is a copy of a payload of `v`, frozen in `Γ₀` by `hvars`).
-    exact sorry
+      Read p.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden) := by
+    -- `copyContext` has the frozen lifetimes of `Γ₀` and the hidden lifetimes of `Γ`
+    intro p hp P name w hr
+    exact Value.Frozen.mono (Γ := Ξ.hiddenAsFrozen) (fun _ h => h)
+      (var_payload_frozen_of_wf (hout.bindingsWf p hp) hr hout.declsWf)
   have houtVarsΓ : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.FrozenValue Γ := by
     intro p hp P name w hr
-    exact Value.Frozen.mono (fun _ h => Finset.mem_union_left _ (hf h)) (houtVars p hp hr)
+    exact (houtVars p hp hr).payloadBase_frozenValue hf
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
     wellFormedAndLive_restore hback hforward
       hw.tyVarsWf houtVarsΓ hout
@@ -227,7 +226,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcopy : BC.Copy Δ.toBC τ τ') :
@@ -236,7 +235,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ (out :: held) Ω ∧
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc

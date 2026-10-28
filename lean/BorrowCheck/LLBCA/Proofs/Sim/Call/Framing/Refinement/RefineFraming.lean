@@ -71,13 +71,15 @@ theorem physical_view_framed
     {αs : List (Option Lifetime)} {τs : List BC.Value} {γs : List (Option Lifetime)}
     (hT : D.HasTypeDecl T T_d)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
-      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     physical_view_frameTransport hT hinv hvars h
@@ -91,7 +93,8 @@ theorem finish_constructor_frameTransport
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
@@ -108,7 +111,8 @@ theorem finish_constructor_frameTransport
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
-      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
@@ -122,7 +126,8 @@ theorem finish_constructor_frameTransport
   obtain ⟨href, hi⟩ := hwfinal.visible_current_constructor_refines hinv₁
     hfind₁ hr₁ hs₁ hready hacc hD hT hc hex hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
-  have hv := write_var_frozen_no_var (h.support.payloads Γ₀ hvars) hwfinal hnoVar
+  have hv := write_var_frozen_no_var (h.support.payloads (payloadBase Γ₀ Γ.hidden) hvars)
+    hwfinal hnoVar
     (by intro Q name w hread; obtain ⟨he, hv⟩ := hread.shrBorrow_eq; cases hv)
   have hframe : FrameTransport Ω.outFrames Ω_l.outFrames := by
     rw [hout]
@@ -137,7 +142,8 @@ theorem finish_constructor_supported
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -155,7 +161,8 @@ theorem finish_constructor_supported
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
-      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
@@ -172,7 +179,8 @@ theorem refinePlace_frameTransport
     {τs τs₀ : List BC.Value}
     {vs : List Value} {ηs : List Lifetime} {π_v : Path} {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs) π_v)
@@ -180,7 +188,8 @@ theorem refinePlace_frameTransport
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
-      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hinv hvars hphysical
@@ -201,7 +210,8 @@ theorem refinePlace_framed
     {τs τs₀ : List BC.Value}
     {vs : List Value} {ηs : List Lifetime} {π_v : Path} {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (houter : Env.OuterFramesFrozen (.ofBC Γ₀) Ω.outFrames)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
@@ -210,7 +220,8 @@ theorem refinePlace_framed
       (.cons T c τs (T_d.fieldTypes c αs τs γs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
-      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       Env.OuterFramesFrozen (.ofBC Γ₀) Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     refinePlace_frameTransport hD hinv hvars hacc hT hpl hwr

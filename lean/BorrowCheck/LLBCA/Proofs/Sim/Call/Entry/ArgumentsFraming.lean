@@ -29,7 +29,8 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ.toBC (Ωr k) op (υr k) (Ωr (k + 1)))
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
@@ -41,7 +42,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
-          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       (∀ k < ops.length, (υs k).toBC = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
@@ -53,7 +54,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         (∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
-          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
         HiddenSaturated Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))) ∧
       (∀ k < i, (υs k).toBC = υr k) := by
     intro i hi

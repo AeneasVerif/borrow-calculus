@@ -269,8 +269,10 @@ private theorem source_statement_step
         intro s hs
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame Γ₀ E
-          (.state .unit Γ' E') := by
-        exact ⟨hout, hv'⟩
+          (.state .unit Γ' E') :=
+        ⟨hout, payloads_frozen_transfer
+          (by have h := congrArg BC.LftCtx.frozen hΓ'; exact h) hv'
+          (var_payload_frozenValue hi.1)⟩
       exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
@@ -468,7 +470,7 @@ private theorem source_statement_step
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks _ hsmall hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
-              hsig hw' hi' hΓc hb' (hvars Γ₀ hv) hsaved' hbody
+              hsig hw' hi' hΓc hb' (hvars (payloadBase Γ₀ Γc.hidden) hv) hsaved' hbody
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot (hresult.mono hsub)
@@ -593,7 +595,8 @@ private theorem source_statement_step
               obtain ⟨hstmtLower, hblockLower⟩ := hLower n' (by omega)
               obtain ⟨out, hebody, hresult⟩ := hblockLower b hinj₀ hn₁ hagree₁ himported
                 (by simp only [hbsy, Finset.empty_subset]) rfl hp ht hty hf₀ hcs₀
-                hsigf hwρe hi₁ hΓcf (hb₁ ▸ BC.Env.LayoutEquivalent.refl _) hv₁
+                hsigf hwρe hi₁ hΓcf (hb₁ ▸ BC.Env.LayoutEquivalent.refl _)
+                (payloads_frozen_hidden_mono hleC.2.subset hv₁)
                 (hsaved.trans hf₁) hbodyρ
               have hresult₀ := SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρe.1 hC hresult
               have hroot := prepareCheckingMap_prepared hprepared
@@ -805,7 +808,7 @@ private theorem source_block_step
               himported hprepared rfl hsig hw hinv hΓc hb hv hsaved hreorg
           rw [← hb₁] at hlayout
           -- Saturation of the hidden constraints before the statement (Lean-only).
-          obtain ⟨Γs, hrs, -, hΓs, his, hsat⟩ := hi₁.saturate
+          obtain ⟨Γs, hrs, hextS, hΓs, his, hsat⟩ := hi₁.saturate
           have hr := Reorg.trans hr hrs
           have hwρ := env_wellFormed_substSymbols ρ hw₁
           obtain ⟨C, hheadρ, hC⟩ := (renamedCheckingBodyMap ρ hD hρ.1).statement
@@ -815,7 +818,8 @@ private theorem source_block_step
           obtain ⟨out, hehead, hresult⟩ :=
             hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) hinj₀ hn₁ ha₁ himported
               (by simp only [hs, Finset.empty_subset]) rfl hp₁ ht hty hf₀ hcs₀
-              hs₁ hwρ his (fun _ => hsat) (hΓs.trans hΓc₁) hlayout hv₁ (hsaved.trans hf₁)
+              hs₁ hwρ his (fun _ => hsat) (hΓs.trans hΓc₁) hlayout
+              (payloads_frozen_hidden_mono hextS.2.2.1.symm.subset hv₁) (hsaved.trans hf₁)
               hheadρ
           have hresult₀ := hresult.of_checkingFamily saved hD ht.closed hinj₀ hρ.1 hC
           have hroot := prepareCheckingMap_prepared hprepared

@@ -49,18 +49,13 @@ theorem _root_.BorrowCheck.LLBCA.TyVarCtx.WellFormed.toBC {D : BC.DeclCtx} {Δ :
   rw [heq]
   exact hfg
 
-/-- The `var` payloads of a simulated environment are frozen in `toBC(Γ)`, the base of
-    the call framing. -/
-theorem var_payload_frozen_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hi : Env.SimInvariant D Δ Γ [] Ω) :
-    ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ.toBC := by
-  intro q hq P name w hr
-  -- TODO(exadt-w3): `var_payload_frozen_of_wf` gives `FrozenValue Γ` (frozen or hidden
-  -- lifetimes, `Γ.hiddenAsFrozen`); the call framing needs the payload frozen in
-  -- `toBC(Γ)`. By `hidden_wf`, named bindings mention no hidden lifetime, so the
-  -- hidden alternative is excluded for the `var` payloads of named bindings; anonymous
-  -- bindings need the same fact from the values they hold.
-  exact sorry
+/-- **The `var` payloads at the base of the call framing**: frozen in the BC view `toBC(Γ)`
+    up to the hidden lifetimes of `Γ` (`payloadBase`), which is `frozen_value(Γ, w)`. -/
+theorem var_payload_frozen_callBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω) :
+    ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ.toBC Γ.hidden) :=
+  fun q hq _ _ _ hr => Value.FrozenValue.payloadBase_toBC (var_payload_frozenValue hi q hq hr)
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {n : Nat}
@@ -73,7 +68,7 @@ theorem call_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi hsat Out hbc
   subst s
-  have hv := var_payload_frozen_toBC hi
+  have hv := var_payload_frozen_callBase hi
   obtain ⟨out, he, ho, -⟩ :=
     call_frozen_induction_step (Γ₀ := Γ.toBC) hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
@@ -92,7 +87,7 @@ theorem callPtr_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi hsat Out hbc
   subst s
-  have hv := var_payload_frozen_toBC hi
+  have hv := var_payload_frozen_callBase hi
   have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
   simp only [statementWithSymbols, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=

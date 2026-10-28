@@ -82,7 +82,8 @@ theorem runtimeSource_lifetime_step
     (hi : Env.SimInvariant D Δ Γc [] E) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γc.frozen)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hfixed : ∀ α ∈ Γc.frozen, ρ' α = α)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
@@ -148,7 +149,8 @@ theorem callee_runtime_direct
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ Γc [] E) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hsaved : FrameTransport saved E.outFrames)
     (he : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     ∃ Ω_a',

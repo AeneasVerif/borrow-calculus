@@ -185,11 +185,11 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden := by
   have hi := hinv.toReorgInvariantOf hgroup hhid hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
@@ -206,7 +206,10 @@ theorem reorganization_endLifetimes_caller_framed_of
     simpa only [Env.toBC, hcur] using htom
   obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hhid hnone hclosedf hmetadata
   have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
+    (fun a ha => by
+      rcases Finset.mem_union.mp ha with ha | ha
+      · exact hgroup.frozen_live (hf ha)
+      · exact (Γ.killSet Alpha).hiddenLive (LftCtx.hidden_subset_killSet hhid ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hhid hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'

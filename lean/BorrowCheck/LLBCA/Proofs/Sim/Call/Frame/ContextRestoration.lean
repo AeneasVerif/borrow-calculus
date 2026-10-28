@@ -263,11 +263,16 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     unfold HiddenWf at hw ⊢
     rw [hhid]
     exact hw
-  · -- TODO(exadt-w3): `hidden_constraints_valid` across the restoration of the caller
-    -- context: `Γ` and `Γ'` derive the same orderings and have the same hidden lifetimes,
-    -- but `hconstraints` is a syntactic filter of the constraint set; needed: the hidden
-    -- constraints of `Γ'` are those of `Γ` (body contexts only add constraints between
-    -- non-hidden lifetimes), or a semantic formulation of `hidden_constraints_valid`.
+  · -- TODO(exadt-w3): `hidden_constraints_valid(Γ', Ω)` at the restored context. Missing:
+    -- (a) re-justification after the body: the hidden constraints of the restored context
+    -- (syntactic filter `Γ'.hconstraints`, not determined by the orderings `Γ` and `Γ'`
+    -- share) must be justified by the shared loans and ADT values of the post-body `Ω`,
+    -- while `h.hiddenConstraintsValid` justifies only those of the body context `Γ`;
+    -- (b) dead shorter endpoints: a constraint `λ ≤ η` of `Γ'` with `λ` dead in `Γ` is
+    -- derivable in `Γ` (`Lft-Dead-Le`) without any justifying loan or ADT value, so
+    -- `Ctx.Le` both ways does not transport the justification. Planned fix (not done here):
+    -- restore `Γ_r = with_hidden(Γ, Γ_b)` instead of `Γ` (ReturnFraming TODO), whose
+    -- hidden constraints are the body's.
     exact sorry
   · refine h.cyclicSetsCovered.mono hΓ hhid (fun _ hd => hΓ'.lftDead hd) ?_
     intro α hα
@@ -285,6 +290,22 @@ theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨Α', hv⟩ := hw.read hr
   obtain ⟨τ, ht, hv, htype, hf, hwt, hforget⟩ := hv
   exact hf
+
+/-- The `var` payloads of a simulated environment are frozen up to the hidden lifetimes
+    (`frozen_value(Γ, w)`, `doc/Proofs/llbca.typ`, § Environments): frozen in the context
+    `Γ.hiddenAsFrozen`.
+
+    They are *not* frozen in `toBC(Γ)` in general: a payload may contain a folded ADT whose
+    fields mention its hidden lifetimes (counterexample: `reports/exadt-par-w2.md`,
+    session 3). -/
+theorem var_payload_frozenValue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hi : Env.SimInvariant D Δ Γ [] Ω) :
+    ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen Γ.hiddenAsFrozen := by
+  intro q hq P name w hr
+  have hw := hi.core.wellFormedAndLive
+  simp only [Env.consAnonList_nil] at hw
+  exact var_payload_frozen_of_wf (hw.bindingsWf q hq) hr hw.declsWf
 
 /-- Return-context inclusion gives the semantic order needed by restoration,
 but deliberately makes no false assertion about frozen-set inclusion. The body
