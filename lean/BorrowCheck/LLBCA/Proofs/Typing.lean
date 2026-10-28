@@ -19,6 +19,8 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetIte
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetTuple
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetVar
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetResFuture
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetHyps
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportChainForget
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrow
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrowOut
 
