@@ -178,12 +178,12 @@ decreasing_by
 /-- Strictifying a value keeps its forgettability: a removed hidden empty shared wrapper
     is forgotten by forgetting its content at the same index, and every other node keeps
     its BC image and hidden lifetimes. -/
-theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v) :
-    Forgettable D Δ Γ μ Α Y inside v.strictView := by
-  apply Forgettable.rec (t := h)
-    (motive := fun Γ μ Α Y inside v _ => Forgettable D Δ Γ μ Α Y inside v.strictView)
+theorem ForgettableU.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : ForgettableU D Δ Γ μ Α Y U inside v) :
+    ForgettableU D Δ Γ μ Α Y U inside v.strictView := by
+  apply ForgettableU.rec (t := h)
+    (motive := fun Γ μ Α Y U inside v _ => ForgettableU D Δ Γ μ Α Y U inside v.strictView)
   case fnPtr =>
     intros
     rename_i hv
@@ -206,15 +206,17 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     exact .var rfl htv
   case tuple =>
     intros
-    rename_i hv hlenY hsumY hfund _ ih
+    rename_i hv hlenY hsumY hfund hlenU hsumU hUs _ ih
     subst hv
     simp only [Value.strictView, strictView_list_map]
     exact .tuple rfl (by simpa only [List.length_map] using hlenY) hsumY
       (fun i hi hi' => by
         simpa only [List.getElem_map, Value.strictView_hiddenOf] using
           hfund i (by simpa only [List.length_map] using hi) hi')
-      (fun i hi hi' => by
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi) hi')
+      (by simpa only [List.length_map] using hlenU) hsumU hUs
+      (fun i hi hi' hi'' => by
+      simpa only [List.getElem_map] using
+        ih i (by simpa only [List.length_map] using hi) hi' hi'')
   case mutBorrow =>
     intros
     rename_i hv hY hcs hch _ ih
@@ -316,19 +318,20 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     exact .box rfl ih
   case adt =>
     intros
-    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY _ ih
+    rename_i hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs _ ih
     subst hv
     simp only [Value.strictView, strictView_list_map]
     exact .adt rfl hd hshape hlenτ hm (by simpa only [List.length_map] using hlenvs) hclause hΓ'
-      (by simpa only [List.length_map] using hlenY)
-      (fun hc => ⟨(hconsY hc).1, fun k hk hk' => by
+      (by simpa only [List.length_map] using hlenY) (by simpa only [List.length_map] using hlenU)
+      (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun k hk hk' => by
         simpa only [List.getElem_map, Value.strictView_hiddenOf] using
-          (hconsY hc).2 k (by simpa only [List.length_map] using hk) hk'⟩)
+          (hconsY hc).2.2 k (by simpa only [List.length_map] using hk) hk'⟩)
       (fun hc k hk hk' => by
         simpa only [List.getElem_map, Value.strictView_hiddenOf] using
-          hnconsY hc k (by simpa only [List.length_map] using hk) hk')
-      (fun k hk hk' => by
-        simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk) hk')
+          hnconsY hc k (by simpa only [List.length_map] using hk) hk') hUs
+      (fun k hk hk' hk'' => by
+        simpa only [List.getElem_map] using
+          ih k (by simpa only [List.length_map] using hk) hk' hk'')
   case bot =>
     intros
     rename_i v_inner _ hv
@@ -389,38 +392,39 @@ theorem Value.strictView_exactBudget (v : Value) :
     wrapper is HasType-SharedLoan-Hidden, whose premise types its content; every other node
     keeps its structure, BC image, hidden lifetimes and list `own(·)`. -/
 theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
-    (h : HasTypeY D Δ Γ Α Y v τ) : HasTypeY D Δ Γ Α Y v.strictView τ := by
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y U v τ) : HasTypeY D Δ Γ Α Y U v.strictView τ := by
   induction h with
-  | @exact Γ _ Y v _ htgt hY hnf =>
+  | @exact Γ _ Y _ v _ htgt hY hnf =>
     refine .exact (by rw [htgt, Value.strictView_toBC]) ((Value.strictView_exactBudget v).trans hY)
       (by rw [Value.strictView_toBC]; exact hnf)
-  | tail _ hch hY hcons hnfτ ih => exact .tail ih hch hY hcons hnfτ
-  | @tuple Γ _ Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+  | tail _ hch hY hU hU₁ hcons hnfτ ih => exact .tail ih hch hY hU hU₁ hcons hnfτ
+  | @tuple Γ _ Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     subst hsrc
     refine .tuple (vs := vs.map Value.strictView)
       (by simp only [Value.strictView, strictView_list_map]) htgt
       (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
-      (fun i hi hi' hi'' => ?_)
+      (by simpa using hlenU) hsumU hUs (fun i hi hi' hi'' hi''' => ?_)
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
-    · simpa using ih i (by simpa using hi) hi' hi''
-  | @cons Γ _ Y _ _ T n αs τs υs ηs τs' Ys hsrc htgt hlen hlenY hsum hfund _ ih =>
+    · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | @cons Γ _ Y U _ _ T n αs τs υs ηs τs' Ys Us hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs
+      _ ih =>
     subst hsrc
     have hsv : (Value.adt T n true αs τs υs ηs).strictView =
         .adt T n true αs τs (υs.map Value.strictView) ηs := by
       simp only [Value.strictView, strictView_list_map]
     refine .cons hsv htgt
       (by simpa using hlen) (by simpa using hlenY) hsum (fun i hi hi' => ?_)
-      (fun i hi hi' hi'' => ?_)
+      (by simpa using hlenU) hsumU hUs (fun i hi hi' hi'' hi''' => ?_)
     · simpa [Value.strictView_hiddenOf] using hfund i (by simpa using hi) hi'
-    · simpa using ih i (by simpa using hi) hi' hi''
-  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+    · simpa using ih i (by simpa using hi) hi' hi'' hi'''
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
-    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hdisj ih
-  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj ih
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj _ ih =>
     subst hsrc
-    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj ih
-  | @shrLoanHidden Γ _ Y _ v _ ℓ α hsrc _ ih =>
+    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj ih
+  | @shrLoanHidden Γ _ Y _ _ v _ ℓ α hsrc _ ih =>
     subst hsrc
     cases α with
     | none => simpa only [Value.strictView] using ih
@@ -435,12 +439,12 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     refine .bot htgt hY hc (by rw [Value.strictView_toBC]; exact hch) hxf hcompat hf.strictView ?_
       (by rw [Value.strictView_toBC]; exact hnfv)
     simpa only [CompatType, Value.strictView_toBC] using hct
-  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+  | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     subst hsrc
-    exact .ifThenElseTrue rfl htgt hYv hdisj hnf ih
-  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    exact .ifThenElseTrue rfl htgt hYv hUv hUvY hdisj hnf ih
+  | ifThenElseFalse hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     subst hsrc
-    exact .ifThenElseFalse rfl htgt hYv hdisj hnf ih
+    exact .ifThenElseFalse rfl htgt hYv hUv hUvY hdisj hnf ih
 
 /-- Strictifying a value keeps its typings. -/
 theorem HasType.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
@@ -449,6 +453,13 @@ theorem HasType.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α
   unfold HasType
   rw [Value.strictView_hiddenOf]
   exact HasTypeY.strictView h
+
+/-- `ForgettableU.strictView` at `U = Y`. -/
+theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v) :
+    Forgettable D Δ Γ μ Α Y inside v.strictView :=
+  ForgettableU.strictView h
 
 private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ v ∈ vs, v.AllValidLifetimes Γ) : Values.AllValidLifetimes Γ vs := by

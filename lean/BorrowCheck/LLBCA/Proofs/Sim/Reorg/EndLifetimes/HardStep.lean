@@ -145,10 +145,10 @@ private theorem pinned_trans_plain {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₀ : 
 /-! ### Local inversion of `Forgettable` at the loan shapes -/
 
 private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ μ Α Y inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    chainForget D Δ Γ μ Α Y inside
+    (h : ForgettableU D Δ Γ μ Α Y U inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
+    chainForget D Δ Γ μ Α U inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | mutLoan htarget hbc =>
@@ -212,10 +212,10 @@ private theorem cmlCreate_step {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α�
 private theorem cmlCreate_forget {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hα' : α'_l = some α_l ∨ α'_l = none) {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
     (hnf : Γ.NoForbidden (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC)
-    (h : Forgettable D Δ Γ μ Α Y inside (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
-    Forgettable D Δ Γ μ Α Y inside (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
+    (h : ForgettableU D Δ Γ μ Α Y U inside (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
+    ForgettableU D Δ Γ μ Α Y U inside (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
   have hcf := Forgettable.mutLoan_inv h
   rcases hα' with rfl | rfl
   · exact .cyclicMutLoan rfl hcf

@@ -315,19 +315,19 @@ private theorem Read.sizeOf_le {v c : Value} {P : PathElems} (h : Read v P c) :
     its rule; at a (reserved) mutable borrow the chain gains a first step from the new image of
     the content to the old one (`hstep`, given for every subvalue), and the hidden lifetimes are
     unchanged. -/
-theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀ : BC.LftCtx}
-    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ μ Α Y inside v) (hΓ : ∃ Γ₁, Γ = .ext Γ₁ ∧ BC.Ctx.Le Γ₀ Γ₁)
+theorem ForgettableU.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀ : BC.LftCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
+    (h : ForgettableU D Δ Γ μ Α Y U inside v) (hΓ : ∃ Γ₁, Γ = .ext Γ₁ ∧ BC.Ctx.Le Γ₀ Γ₁)
     (hstep : ∀ {P : PathElems} {c : Value}, Read v P c → ∀ Γ₂ : BC.LftCtx, BC.Ctx.Le Γ₀ Γ₂ →
       BC.ExtSubtype D Δ.toBC (.ext Γ₂) ∅ .regular (c.endHardShrBorrows Ξ).toBC c.toBC) :
-    Forgettable D Δ Γ μ Α Y inside (v.endHardShrBorrows Ξ) := by
+    ForgettableU D Δ Γ μ Α Y U inside (v.endHardShrBorrows Ξ) := by
   revert hΓ hstep
-  apply Forgettable.rec (t := h)
-    (motive := fun Γ μ Α Y inside v _ =>
+  apply ForgettableU.rec (t := h)
+    (motive := fun Γ μ Α Y U inside v _ =>
       (∃ Γ₁, Γ = .ext Γ₁ ∧ BC.Ctx.Le Γ₀ Γ₁) →
       (∀ {P : PathElems} {c : Value}, Read v P c → ∀ Γ₂ : BC.LftCtx, BC.Ctx.Le Γ₀ Γ₂ →
         BC.ExtSubtype D Δ.toBC (.ext Γ₂) ∅ .regular (c.endHardShrBorrows Ξ).toBC c.toBC) →
-      Forgettable D Δ Γ μ Α Y inside (v.endHardShrBorrows Ξ))
+      ForgettableU D Δ Γ μ Α Y U inside (v.endHardShrBorrows Ξ))
   case fnPtr =>
     intros
     rename_i hv _ _
@@ -357,7 +357,7 @@ theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀
     sorry
   case mutBorrow =>
     intros
-    rename_i Γ _ _ _ _ _ _ _ β _ _ _ hv hY hcs hch _ ih hΓ hst
+    rename_i Γ _ _ _ _ _ _ _ _ β _ _ _ hv hY hcs hch _ ih hΓ hst
     subst hv
     obtain ⟨Γ₁, rfl, hle⟩ := hΓ
     refine .mutBorrow rfl hY hcs ?_ (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.derefMutBorrow rfl rfl hr)))
@@ -414,7 +414,7 @@ theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀
     exact .deadShrBorrow rfl
   case resLoan =>
     intros
-    rename_i Γ _ _ _ _ _ _ _ _ _ _ α _ _ _ _ _ hv hY hcs hch _ hbc ih hΓ hst
+    rename_i Γ _ _ _ _ _ _ _ _ _ _ _ α _ _ _ _ _ hv hY hcs hch _ hbc ih hΓ hst
     subst hv
     obtain ⟨Γ₁, rfl, hle⟩ := hΓ
     refine .resLoan rfl hY hcs ?_ (ih ⟨Γ₁, rfl, hle⟩ (fun hr => hst (.resLoan rfl rfl hr))) hbc
@@ -469,6 +469,16 @@ theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀
     cases v_inner with
     | none => exact .bot rfl
     | some c => exact .bot rfl
+
+/-- `ForgettableU.endHardShrBorrows` at `U = Y`. -/
+theorem Forgettable.endHardShrBorrows {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ₀ : BC.LftCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ μ Α Y inside v) (hΓ : ∃ Γ₁, Γ = .ext Γ₁ ∧ BC.Ctx.Le Γ₀ Γ₁)
+    (hstep : ∀ {P : PathElems} {c : Value}, Read v P c → ∀ Γ₂ : BC.LftCtx, BC.Ctx.Le Γ₀ Γ₂ →
+      BC.ExtSubtype D Δ.toBC (.ext Γ₂) ∅ .regular (c.endHardShrBorrows Ξ).toBC c.toBC) :
+    Forgettable D Δ Γ μ Α Y inside (v.endHardShrBorrows Ξ) :=
+  ForgettableU.endHardShrBorrows h hΓ hstep
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     {Γ : LftCtx} {Ξ : BC.LftCtx}

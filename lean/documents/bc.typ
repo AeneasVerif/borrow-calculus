@@ -4873,41 +4873,43 @@
     $ #nrule(
       name: [HasType-Exact],
       $#phiddenof($v$) without #pown($v$) subset.eq Y quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $#tobc($v$)$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $#tobc($v$)$)$,
     ) $,
     $ #nrule(
       name: [HasType-Tail],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(1)$, $v$, $tau$)$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $Α$, $#mregular$, $tau$, $tau'$)$, $(Y_(1) union.plus Y_(2)) subset.eq Y quad Y_(2) inter Gamma."consumed" = emptyset$, $#pnoforbidden($Gamma$, $tau'$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $tau'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(1)$, $U_(1)$, $v$, $tau$)$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(2)$, $Α$, $#mregular$, $tau$, $tau'$)$, $(Y_(1) union.plus Y_(2)) subset.eq Y$, $(U_(1) union.plus Y_(2)) subset.eq U quad U_(1) subset.eq Y_(1)$, $Y_(2) inter Gamma."consumed" = emptyset quad #pnoforbidden($Gamma$, $tau'$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau'$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [HasType-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\("vs"\) quad #kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #pmsum($"Ys"$) subset.eq Y$, $forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(i)$) subset.eq "Ys"_(i)$, $& forall i < #kw("len")\("vs"\), i < #kw("len")\(tau s\) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\("vs"\) quad #kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #pmsum($"Ys"$) subset.eq Y$, $forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(i)$) subset.eq "Ys"_(i) quad #kw("len")\("Us"\) = #kw("len")\("vs"\) quad #pmsum($"Us"$) subset.eq U$, $forall i < #kw("len")\("Us"\), i < #kw("len")\("Ys"\) arrow.r.double "Us"_(i) subset.eq "Ys"_(i)$, $& forall i < #kw("len")\("vs"\), i < #kw("len")\(tau s\) \
   & quad arrow.r.double i < #kw("len")\("Ys"\) \
-  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Ys"$, $i$)$)$)$, $Α$, $"Ys"_(i)$, $"vs"_(i)$, $tau s_(i)$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
+  & quad arrow.r.double i < #kw("len")\("Us"\) \
+  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Us"$, $i$)$)$)$, $Α$, $"Ys"_(i)$, $"Us"_(i)$, $"vs"_(i)$, $tau s_(i)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
     ) $))
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [HasType-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s'\) = #kw("len")\(upsilon s\) quad #kw("len")\("Ys"\) = #kw("len")\(upsilon s\) quad #pmsum($"Ys"$) subset.eq Y$, $forall k < #kw("len")\(upsilon s\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($upsilon s_(k)$) subset.eq "Ys"_(k)$, $& forall k < #kw("len")\(upsilon s\), k < #kw("len")\(tau s'\) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s'\) = #kw("len")\(upsilon s\) quad #kw("len")\("Ys"\) = #kw("len")\(upsilon s\) quad #pmsum($"Ys"$) subset.eq Y$, $forall k < #kw("len")\(upsilon s\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($upsilon s_(k)$) subset.eq "Ys"_(k) quad #kw("len")\("Us"\) = #kw("len")\(upsilon s\)$, $#pmsum($"Us"$) subset.eq U quad forall k < #kw("len")\("Us"\), k < #kw("len")\("Ys"\) arrow.r.double "Us"_(k) subset.eq "Ys"_(k)$, $& forall k < #kw("len")\(upsilon s\), k < #kw("len")\(tau s'\) \
   & quad arrow.r.double k < #kw("len")\("Ys"\) \
-  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Ys"$, $k$)$)$)$, $Α$, $"Ys"_(k)$, $upsilon s_(k)$, $tau s'_(k)$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$, $#tcons($T$, $n$, $tau s$, $tau s'$)$)$,
+  & quad arrow.r.double k < #kw("len")\("Us"\) \
+  & quad arrow.r.double #jhastypey($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Us"$, $k$)$)$)$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $upsilon s_(k)$, $tau s'_(k)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avadt($T$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$, $#tcons($T$, $n$, $tau s$, $tau s'$)$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [HasType-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(c) subset.eq Y quad Y_(c) inter (#fsetunion($#fsetunion(${alpha^?, beta^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)) = emptyset$, $#jhastypey($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $Y_(c)$, $v_(c)$, $tau'_(c)$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $beta^?$) quad #pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $beta^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad Y_(c) subset.eq Y quad U_(c) subset.eq U quad U_(c) subset.eq Y_(c)$, $U_(c) inter (#fsetunion($#fsetunion(${alpha^?, beta^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)) = emptyset quad #jhastypey($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $Y_(c)$, $U_(c)$, $v_(c)$, $tau'_(c)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [HasType-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $alpha'^?$) quad #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $beta'^?$)$, $#pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $alpha'^?$) and #pnotforbidden($Gamma$, $beta^?$) and #pnotforbidden($Gamma$, $beta'^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $Α$, $#mregular$, $#platest($tau_(f)$, $tau_(s)$)$, $tau'_(f)$) quad #pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad #pnoforbidden($Gamma$, $#platest($tau_(f)$, $tau_(s)$)$)$, $#pnoforbidden($Gamma$, $tau'_(f)$) quad Y_(c) subset.eq Y$, $Y_(c) inter (#fsetunion($#fsetunion($#fsetunion($#fsetunion(${alpha^?, alpha'^?, beta^?, beta'^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)$, $#plftsnl($#platest($tau_(f)$, $tau_(s)$)$)$)$, $#plftsnl($tau'_(f)$)$)) = emptyset$, $#jhastypey($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $Y_(c)$, $v_(c)$, $tau'_(c)$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avrl($#lltrue$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau_(s)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($#lxctximplicit($Gamma$)$, $alpha^?$, $alpha'^?$) quad #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $beta'^?$)$, $#pnotforbidden($Gamma$, $alpha^?$) and #pnotforbidden($Gamma$, $alpha'^?$) and #pnotforbidden($Gamma$, $beta^?$) and #pnotforbidden($Gamma$, $beta'^?$) quad #jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_(p)$, $tau_(p)$)$, $#jxsubtype($D$, $#tobc($Delta$)$, $#lxseal($Gamma$)$, $Α$, $#mregular$, $#platest($tau_(f)$, $tau_(s)$)$, $tau'_(f)$) quad #pnoforbidden($Gamma$, $tau_(p)$) quad #pnoforbidden($Gamma$, $tau'_(p)$) quad #pnoforbidden($Gamma$, $#platest($tau_(f)$, $tau_(s)$)$)$, $#pnoforbidden($Gamma$, $tau'_(f)$) quad Y_(c) subset.eq Y quad U_(c) subset.eq U quad U_(c) subset.eq Y_(c)$, $U_(c) inter (#fsetunion($#fsetunion($#fsetunion($#fsetunion(${alpha^?, alpha'^?, beta^?, beta'^?}$, $#plftsnl($tau_(p)$)$)$, $#plftsnl($tau'_(p)$)$)$, $#plftsnl($#platest($tau_(f)$, $tau_(s)$)$)$)$, $#plftsnl($tau'_(f)$)$)) = emptyset$, $#jhastypey($D$, $Delta$, $Gamma$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha^?$, $Α$)$, $Y_(c)$, $U_(c)$, $v_(c)$, $tau'_(c)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avrl($#lltrue$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau_(s)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4916,35 +4918,37 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [HasType-SharedLoan-Hidden],
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $tau$)$,
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [HasType-Ghost],
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $tau$)$,
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avgh($v$, $eta s$)$, $tau$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avgh($v$, $eta s$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [HasType-Box],
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $tau$)$,
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#tbox($v$)$, $#tbox($tau$)$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $tau$)$,
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#tbox($v$)$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
       name: [HasType-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq Y$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $emptyset$, $Α$, $Y$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $v$, $#tbot($tau_(b)$)$)$,
-    ) $,
-    $ #nrule(
-      name: [HasType-IfThenElse-True],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(v) subset.eq Y quad Y_(v) inter #plftsnl($tau$) = emptyset quad #pnoforbidden($Gamma$, $tau$)$, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(v)$, $v$, $tau'$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [HasType-IfThenElse-False],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(v) subset.eq Y quad Y_(v) inter #plftsnl($tau$) = emptyset quad #pnoforbidden($Gamma$, $tau$)$, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(v)$, $v$, $tau'$)$),
-      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau$, $tau'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $(Y_(1) union.plus X) subset.eq U$, $(Y_(1) union.plus X) inter Gamma."consumed" = emptyset$, $#pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $Α$, $#mregular$, $#tobc($v$)$, $tau'$)$, $#jxforget($D$, $#tobc($Delta$)$, $#lxwithexists($Gamma$, $#fsetunion($Gamma."exists"$, $X$)$)$, $emptyset$, $Α$, $#llfalse$, $tau'$)$, $#jcompat($D$, $tau'$, $tau_(b)$) quad #jforgetvyu($D$, $Delta$, $Gamma$, $emptyset$, $Α$, $Y$, $U$, $#llfalse$, $v$)$, $#jcompat($D$, $v$, $tau_(b)$) quad #pnoforbidden($Gamma$, $#tobc($v$)$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $v$, $#tbot($tau_(b)$)$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [HasType-IfThenElse-True],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(v) subset.eq Y quad U_(v) subset.eq U quad U_(v) subset.eq Y_(v) quad U_(v) inter #plftsnl($tau$) = emptyset quad #pnoforbidden($Gamma$, $tau$)$, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(v)$, $U_(v)$, $v$, $tau'$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'$, $tau$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [HasType-IfThenElse-False],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(v) subset.eq Y quad U_(v) subset.eq U quad U_(v) subset.eq Y_(v) quad U_(v) inter #plftsnl($tau$) = emptyset quad #pnoforbidden($Gamma$, $tau$)$, $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y_(v)$, $U_(v)$, $v$, $tau'$)$),
+      $#jhastypey($D$, $Delta$, $Gamma$, $Α$, $Y$, $U$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau$, $tau'$)$)$,
+    ) $)
 ],
   caption: [Positional typing of LLBCα values],
 )
@@ -5588,43 +5592,43 @@
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $"name"$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avvar($"name"$, $v_("inner")$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avvar($"name"$, $v_("inner")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avlit($q$, $"lv"$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avlit($q$, $"lv"$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
       $#pnotforbidden($Gamma$, $beta^?$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avdmb($beta^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $eta s$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avdmb($beta^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $eta s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avml($"vis"$, $ell$, $beta_(0)$, $beta$, $tau_(f)$, $tau_("seq")$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avml($"vis"$, $ell$, $beta_(0)$, $beta$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avcml($"vis"$, $ell$, $Α_(c)$, $beta^?$, $tau_(f)$, $tau_("seq")$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avcml($"vis"$, $ell$, $Α_(c)$, $beta^?$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq Y quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetvy($D$, $Delta$, $Gamma$, $alpha^?$, $Α_(c)$, $Y$, $#lltrue$, $v_(c)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq U quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $Gamma$, $Y_(1)$, $emptyset$, $#mregular$, $tau_(c)$, $tau_(p)$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $alpha^?$, $Α_(c)$, $Y$, $U$, $#lltrue$, $v_(c)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v_("inner")$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avvml($beta_(0)$, $beta$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$) quad #jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v_("inner")$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avvml($beta_(0)$, $beta$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5633,21 +5637,21 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-FakeMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"inside" or #jlftdead($#lxctximplicit($Gamma$)$, $beta^?$)$, $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v_("inner")$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avfml($beta^?$, $v_("inner")$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"inside" or #jlftdead($#lxctximplicit($Gamma$)$, $beta^?$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v_("inner")$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avfml($beta^?$, $v_("inner")$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-SharedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"vis" arrow.r.double "inside" or (#jlftdead($#lxctximplicit($Gamma$)$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $gamma^?$)))$, $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $#kw("if") thin "vis" thin #kw("then") thin #fsetinsert($beta^?$, $Α$) thin #kw("else") thin Α$, $Y$, $"inside"$, $v_("inner")$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avsl($"vis"$, $ell$, $beta^?$, $v_("inner")$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"vis" arrow.r.double "inside" or (#jlftdead($#lxctximplicit($Gamma$)$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $gamma^?$)))$, $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $#kw("if") thin "vis" thin #kw("then") thin #fsetinsert($beta^?$, $Α$) thin #kw("else") thin Α$, $Y$, $U$, $"inside"$, $v_("inner")$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avsl($"vis"$, $ell$, $beta^?$, $v_("inner")$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avsb($ell$, $beta_(0)$, $tau_(0)$, $beta^?$, $tau$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avsb($ell$, $beta_(0)$, $tau_(0)$, $beta^?$, $tau$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5657,38 +5661,38 @@
     $ #nrule(
       name: [Forgettable-DeadSharedBorrow],
       $$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avdsb($beta^?$, $tau_(0)$, $tau$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avdsb($beta^?$, $tau_(0)$, $tau$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $"res" arrow.r.double #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tresb($alpha$, $#platest($tau_(p)$, $tau s$)$, $beta^?$, $tau_(f)$)$)$, $not ("res") arrow.r.double #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"res" arrow.r.double #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tresb($alpha$, $#platest($tau_(p)$, $tau s$)$, $beta^?$, $tau_(f)$)$)$, $not ("res") arrow.r.double #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v_(b)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$) quad #jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v_(b)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq Y quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $Y_(1)$, $emptyset$, $#mregular$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetvy($D$, $Delta$, $Gamma$, $alpha^?$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha_(0)$, $Α$)$, $Y$, $#lltrue$, $v_(c)$) quad #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq U quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $Y_(1)$, $emptyset$, $#mregular$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $alpha^?$, $#plftfilter($#lxctximplicit($Gamma$)$, $alpha_(0)$, $Α$)$, $Y$, $U$, $#lltrue$, $v_(c)$) quad #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
-      $#pnotforbidden($Gamma$, $alpha^?$) quad #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta^?$, $tau_(f)$)$) quad #jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v_(l)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$, $eta s$)$)$,
+      $#pnotforbidden($Gamma$, $alpha^?$) quad #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta^?$, $tau_(f)$)$) quad #jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v_(l)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$, $eta s$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5697,15 +5701,15 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Ghost],
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v_(0)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avgh($v_(0)$, $eta s$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v_(0)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avgh($v_(0)$, $eta s$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
-      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau s$)$)$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$)$,
+      $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau s$)$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5714,31 +5718,34 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $#lltrue$, $v_("inner")$)$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tbox($v_("inner")$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $#lltrue$, $v_("inner")$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#tbox($v_("inner")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bottom],
       $$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avbot($v_("inner")^?$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Forgettable-FnPtr],
-      $$,
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$)$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avbot($v_("inner")^?$, $tau$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Forgettable-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #pmsum($"Ys"$) subset.eq Y quad forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(i)$) subset.eq "Ys"_(i)$, $forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) arrow.r.double #jforgetvy($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Ys"$, $i$)$)$)$, $mu^?$, $Α$, $"Ys"_(i)$, $"inside"$, $"vs"_(i)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#ttuple($"vs"$)$)$,
+      name: [Forgettable-FnPtr],
+      $$,
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$)$,
     ) $)
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [Forgettable-Tuple],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #pmsum($"Ys"$) subset.eq Y quad forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(i)$) subset.eq "Ys"_(i)$, $#kw("len")\("Us"\) = #kw("len")\("vs"\) quad #pmsum($"Us"$) subset.eq U quad forall i < #kw("len")\("Us"\), i < #kw("len")\("Ys"\) arrow.r.double "Us"_(i) subset.eq "Ys"_(i)$, $& forall i < #kw("len")\("vs"\), i < #kw("len")\("Ys"\) \
+  & quad arrow.r.double i < #kw("len")\("Us"\) \
+  & quad arrow.r.double #jforgetvyu($D$, $Delta$, $#lxwithconsumed($Gamma$, $#fsetunion($Gamma."consumed"$, $#pmsumexcept($"Us"$, $i$)$)$)$, $mu^?$, $Α$, $"Ys"_(i)$, $"Us"_(i)$, $"inside"$, $"vs"_(i)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#ttuple($"vs"$)$)$,
+    ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq Y quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $Y_(1)$, $emptyset$, $#mregular$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetvy($D$, $Delta$, $Gamma$, $beta^?$, $#plftfilter($#lxctximplicit($Gamma$)$, $beta_(0)$, $Α$)$, $Y$, $#lltrue$, $v_(c)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Y_(1) subset.eq U quad Y_(1) inter Gamma."consumed" = emptyset quad #pxchain($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $Y_(1)$, $emptyset$, $#mregular$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetvyu($D$, $Delta$, $Gamma$, $beta^?$, $#plftfilter($#lxctximplicit($Gamma$)$, $beta_(0)$, $Α$)$, $Y$, $U$, $#lltrue$, $v_(c)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
@@ -5746,9 +5753,13 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #iffprop($"cons"$, $#ov($alpha^?$)^? = #pnone$) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $& not ("cons") \
   & quad arrow.r.double exists #ov($alpha^?$), #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) \
   & quad and #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) \
-  & quad and #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $#kw("len")\("Ys"\) = #kw("len")\("vs"\)$, $"cons" arrow.r.double #pmsum($"Ys"$) subset.eq Y and (forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(k)$) subset.eq "Ys"_(k))$, $not ("cons") arrow.r.double forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double "Ys"_(k) = #phiddenof($"vs"_(k)$)$, $& forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) \
-  & quad arrow.r.double #jforgetvy($D$, $Delta$, $#lxwithconsumed($#lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)$, $#fsetunion($#lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)."consumed"$, $#pmsumexcept($"Ys"$, $k$)$)$)$, $mu^?$, $Α$, $"Ys"_(k)$, $"inside"$, $"vs"_(k)$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$, $eta s$)$)$,
+  & quad and #pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $#kw("len")\("Ys"\) = #kw("len")\("vs"\) quad #kw("len")\("Us"\) = #kw("len")\("vs"\)$, $& "cons" \
+  & quad arrow.r.double #pmsum($"Ys"$) subset.eq Y \
+  & quad and #pmsum($"Us"$) subset.eq U \
+  & quad and (forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double #phiddenof($"vs"_(k)$) subset.eq "Ys"_(k))$, $not ("cons") arrow.r.double forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) arrow.r.double "Ys"_(k) = #phiddenof($"vs"_(k)$)$, $forall k < #kw("len")\("Us"\), k < #kw("len")\("Ys"\) arrow.r.double "Us"_(k) subset.eq "Ys"_(k)$, $& forall k < #kw("len")\("vs"\), k < #kw("len")\("Ys"\) \
+  & quad arrow.r.double k < #kw("len")\("Us"\) \
+  & quad arrow.r.double #jforgetvyu($D$, $Delta$, $#lxwithconsumed($#lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)$, $#fsetunion($#lextendc($Gamma$, $#lconstrsle($mu^?$, $eta s$)$)."consumed"$, $#pmsumexcept($"Us"$, $k$)$)$)$, $mu^?$, $Α$, $"Ys"_(k)$, $"Us"_(k)$, $"inside"$, $"vs"_(k)$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$, $eta s$)$)$,
     ) $))
   #v(1.4em)
   #grid(
@@ -5757,8 +5768,8 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-IfThenElse],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $v$)$, $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $tau$)$),
-      $#jforgetvy($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $"inside"$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $v$)$, $#pchainforget($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $U$, $"inside"$, $tau$)$),
+      $#jforgetvyu($D$, $Delta$, $Gamma$, $mu^?$, $Α$, $Y$, $U$, $"inside"$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $,
   )
 ],

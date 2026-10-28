@@ -1265,21 +1265,21 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
      example `Value.WellFormed` grows its index at hidden shared loans too). The components
      of a tuple are checked with their siblings' budgets consumed, so the context is
      `⟨Γ, ∅, C⟩` for a consumed set `C` avoiding `α`. -/
-  apply Forgettable.rec (t := h)
-    (motive := fun Γx μ Α Y inside v _ =>
+  apply ForgettableU.rec (t := h)
+    (motive := fun Γx μ Α Y U inside v _ =>
       ∀ C : Finset Lifetime, Γx = ⟨Γ, ∅, C⟩ → α ∉ C →
       μ ≠ some α →
       (∀ β ∈ Α, β ≠ some α) →
       Value.AllValidLifetimes Γ v →
       (∃ Α_w : BC.LftSet, Value.WellFormed D Δ Γ Α_w v true) →
       α ∉ v.retained →
-      Y.count α = 0 →
-      Forgettable D Δ ⟨Γ.addLive α, ∅, C⟩ μ Α Y inside v)
+      U.count α = 0 →
+      ForgettableU D Δ ⟨Γ.addLive α, ∅, C⟩ μ Α Y U inside v)
   case fnPtr =>
-    intro _ _ _ Y inside v f τs τ_fn τ_fn_0 hv _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v f τs τ_fn τ_fn_0 hv _ _ _ _ _ _ _ _ _
     exact .fnPtr hv
   case resLoan =>
-    intro Γx μ Α Y inside source c res vis ℓ a₀ b₀ γ b p f ts Y₁ hv hY₁ hcs ht hc hf ih C hΓx hC
+    intro Γx μ Α Y U inside source c res vis ℓ a₀ b₀ γ b p f ts Y₁ hv hY₁ hcs ht hc hf ih C hΓx hC
       hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
@@ -1304,11 +1304,9 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1) ht
     exact .resLoan rfl hY₁ hcs ht'
       ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2.1
-        ⟨_, hw.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_core
-          (filterLe_addLive_kept hfresh) Forgettable.witnessCover_forbidden
-          Forgettable.witnessCover_budget Forgettable.witnessCover_hidden) hf'
+        ⟨_, hw.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_wc (filterLe_addLive_kept hfresh)) hf'
   case resBorrow =>
-    intro Γx μ Α Y inside res_b source ℓ a₀ a b₀ β p f₀ f ts hv hfT hfF C hΓx hC hμ hΑ hal hw
+    intro Γx μ Α Y U inside res_b source ℓ a₀ a b₀ β p f₀ f ts hv hfT hfF C hΓx hC hμ hΑ hal hw
       hret hYα
     subst hΓx
     subst hv
@@ -1326,7 +1324,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         avl_mutBorrow hal.2.2.2.1 hal.2.2.2.2.2.2.1 hcurrentLive
       exact chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive (hfF hr)
   case cyclicResLoan =>
-    intro Γx μ Α Y inside source c vis ℓ Α_c b₀ b f ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source c vis ℓ Α_c b₀ b f ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
@@ -1334,7 +1332,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2)
     exact .cyclicResLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmlLive hf)
   case cyclicResBorrow =>
-    intro Γx μ Α Y inside source ℓ Α_c b₀ β f₀ f p ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source ℓ Α_c b₀ β f₀ f p ts hv hf C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
@@ -1342,7 +1340,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         (BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2)
     exact .cyclicResBorrow rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hmbLive hf)
   case activatedResLoan =>
-    intro Γx μ Α Y inside source child γ β p c f ηs hv hnf hloan hi ih C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source child γ β p c f ηs hv hnf hloan hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
@@ -1356,14 +1354,14 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
           exact Multiset.mem_add.mpr (Or.inl h)))
         hYα)
   case ghost =>
-    intro Γx μ Α Y inside source child ηs hv hi ih C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source child ηs hv hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     exact .ghost rfl (ih C rfl hC hμ hΑ hal hw (fun h => hret (by
       simp only [Value.retained]
       exact Multiset.mem_add.mpr (Or.inl h))) hYα)
   case activatedResBorrow =>
-    intro Γx μ Α Y inside source child γ β p f hv hf hi ih C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source child γ β p f hv hf hi ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
@@ -1374,7 +1372,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hw.2.1⟩ (by simpa only [Value.retained] using hret)
         hYα)
   case ifThenElse =>
-    intro Γx μ Α Y inside source child s b τ_i_0 τ hv hc ht ih C hΓx hC hμ hΑ hal hw hret hYα
+    intro Γx μ Α Y U inside source child s b τ_i_0 τ hv hc ht ih C hΓx hC hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
@@ -1382,35 +1380,36 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (ih C rfl hC hμ hΑ hal.1 ⟨Α_w, hw.1⟩ (by simpa only [Value.retained] using hret) hYα)
       (chainForget.addLive hYα hD hfresh hC hμ hΑ hal.2.2 ht)
   case lit =>
-    intro _ _ _ Y inside v q lv hv _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v q lv hv _ _ _ _ _ _ _ _ _
     exact .lit hv
   case var =>
-    intro _ _ _ Y inside v v_inner name hv hconstraint _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v v_inner name hv hconstraint _ _ _ _ _ _ _ _ _
     exact .var hv hconstraint
   case tuple =>
-    intro Γx μ _ Y inside v vs Ys hv hlenY hsumY hfund hcomponents ih C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v vs Ys Us hv hlenY hsumY hfund hlenU hsumU hUs hcomponents ih C hΓx hC hμ
+      hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    have hexcept : ∀ i, α ∉ (lftBudgetSumExcept Ys i).toFinset := fun i hm =>
+    have hexcept : ∀ i, α ∉ (lftBudgetSumExcept Us i).toFinset := fun i hm =>
       (Multiset.count_pos.mpr (Multiset.mem_toFinset.mp hm)).ne' (Nat.eq_zero_of_le_zero
-        (((Multiset.count_le_of_le α (lftBudgetSumExcept_le_sum Ys i)).trans
-          (Multiset.count_le_of_le α hsumY)).trans_eq hYα))
-    exact .tuple rfl hlenY hsumY hfund (fun i hi hi' =>
-      ih i hi hi' _ rfl (fun hm => (Finset.mem_union.mp hm).elim hC (hexcept i)) hμ hΑ
+        (((Multiset.count_le_of_le α (lftBudgetSumExcept_le_sum Us i)).trans
+          (Multiset.count_le_of_le α hsumU)).trans_eq hYα))
+    exact .tuple rfl hlenY hsumY hfund hlenU hsumU hUs (fun i hi hi' hi'' =>
+      ih i hi hi' hi'' _ rfl (fun hm => (Finset.mem_union.mp hm).elim hC (hexcept i)) hμ hΑ
         (Values.AllValidLifetimes.get hal i hi)
         ⟨Α_w, Values.WellFormed.get hwf i hi⟩
         (not_mem_retained_get hi (by simpa only [Value.retained] using hret))
-        (Nat.eq_zero_of_le_zero (((Multiset.count_le_of_le α (lftBudgetSum_ge hi')).trans
-          (Multiset.count_le_of_le α hsumY)).trans_eq hYα)))
+        (Nat.eq_zero_of_le_zero (((Multiset.count_le_of_le α (lftBudgetSum_ge hi'')).trans
+          (Multiset.count_le_of_le α hsumU)).trans_eq hYα)))
   case adt =>
-    intro Γx μ _ Y inside v T T_d n cns αs τs vs ηs Γ' Ys
-      hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hfields ih C hΓx hC hμ hΑ hal hwf
-      hret hYα
+    intro Γx μ _ Y U inside v T T_d n cns αs τs vs ηs Γ' Ys Us
+      hv hd hshape hlenτ hm hlenvs hclause hΓ' hlenY hlenU hconsY hnconsY hUs hfields ih C hΓx hC hμ
+      hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
-    refine .adt rfl hd hshape hlenτ hm hlenvs ?_ rfl hlenY hconsY hnconsY ?_
+    refine .adt rfl hd hshape hlenτ hm hlenvs ?_ rfl hlenY hlenU hconsY hnconsY hUs ?_
     · intro hc
       obtain ⟨lfts, he, hα, hhead⟩ := hclause hc
       have hall : BC.Value.AllValidLifetimes Γ (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
@@ -1419,14 +1418,14 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hβ
         exact BC.LftLiveOptV_ofOpt.mpr (hal.1 _ ha)
       exact ⟨lfts, he, hα, chainForget.addLive hYα hD hfresh hC hμ hΑ hall hhead⟩
-    · intro k hk hk'
+    · intro k hk hk' hk''
       -- TODO(exadt-w3): Forgettable-Adt types the fields in `Γ ∪ {μ^? ≤ η⃗}`
       -- (`extendC`), which is not of the form `ext(Γ)` this induction tracks; reviving a
       -- fresh lifetime commutes with `extendC` when the constraints do not mention it
       -- (ExtForgettable metatheory for `Γ ∪ {μ^? ≤ η⃗}`).
       sorry
   case mutBorrow =>
-    intro Γx μ _ Y inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner ih C hΓx hC hμ _ hal hwf
+    intro Γx μ _ Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner ih C hΓx hC hμ _ hal hwf
       hret hYα
     subst hΓx
     subst hv
@@ -1448,16 +1447,14 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1) hsub
     exact .mutBorrow rfl hY₁ hcs hsub'
       ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2
-        ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_core
-          (filterLe_addLive_kept hfresh) Forgettable.witnessCover_forbidden
-          Forgettable.witnessCover_budget Forgettable.witnessCover_hidden)
+        ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_wc (filterLe_addLive_kept hfresh))
   case deadMutBorrow =>
-    intro Γx μ _ Y inside v β τ_p_0 τ_p τ_c_0 τ_c ηs hv hnf C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v β τ_p_0 τ_p τ_c_0 τ_c ηs hv hnf C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     exact .deadMutBorrow rfl hnf
   case mutLoan =>
-    intro Γx μ _ Y inside v vis ℓ β₀ β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v vis ℓ β₀ β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     have hlatest : BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) :=
@@ -1470,7 +1467,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
   case cyclicMutLoan =>
     /- Mirrors `Forgettable-MutableLoan`; a cyclic loan's lifetime Y is optional,
        so the BC image is `mut_loan β (latest τ_f τs)` with `β : Option`. -/
-    intro Γx μ _ Y inside v vis ℓ Α_c β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v vis ℓ Α_c β τ_f τs hv hforget C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     have hlatest : BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) :=
@@ -1480,7 +1477,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       avl_mutLoan hal.1 hlatest
     exact .cyclicMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
   case cyclicMutBorrow =>
-    intro Γx μ _ Y inside v v_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin ih C hΓx hC hμ
+    intro Γx μ _ Y U inside v v_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin ih C hΓx hC hμ
       hΑ hal hwf hret hYα
     subst hΓx
     subst hv
@@ -1497,7 +1494,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
         (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.1 γ hγ))
         hal.2.2.2.2.2.2 ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα)
   case virtualMutLoan =>
-    intro Γx μ _ Y inside v v_inner β₀ β τ_f τs hv hforget hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v v_inner β₀ β τ_f τs hv hforget hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1510,7 +1507,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     exact .virtualMutLoan rfl (chainForget.addLive hYα hD hfresh hC hμ hΑ hall hforget)
       (ih C rfl hC hμ hΑ hal.2.2.1 ⟨Α_w, hwf.1⟩ (by simpa only [Value.retained] using hret) hYα)
   case fakeMutLoan =>
-    intro Γx μ _ Y inside v v_inner β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v v_inner β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1522,7 +1519,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     /- `Forgettable-SharedLoan`'s side condition now also allows the loan's
        lifetime to sit below an element of `Α`; that `LftLe` transports by
        `BC.LftLe.addLive_of_ne`, exactly as the deadness disjunct does. -/
-    intro Γx μ Α₀ Y inside v v_inner vis ℓ β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ Α₀ Y U inside v v_inner vis ℓ β hv hallow hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
@@ -1546,19 +1543,19 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     · exact Or.inr (Or.inr
         ⟨γ, hγ, BC.LftLe.addLive_of_ne hfresh hne hle⟩)
   case shrBorrow =>
-    intro _ _ _ Y inside v ℓ β₀ τ₀ β τ hv _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v ℓ β₀ τ₀ β τ hv _ _ _ _ _ _ _ _ _
     exact .shrBorrow hv
   case deadShrBorrow =>
-    intro _ _ _ Y inside v β τ₀ τ hv _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v β τ₀ τ hv _ _ _ _ _ _ _ _ _
     exact .deadShrBorrow hv
   case box =>
-    intro Γx μ _ Y inside v v_inner hv hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
+    intro Γx μ _ Y U inside v v_inner hv hinner ih C hΓx hC hμ hΑ hal hwf hret hYα
     subst hΓx
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
     exact .box rfl (ih C rfl hC hμ hΑ hal ⟨Α_w, hwf⟩ (by simpa only [Value.retained] using hret) hYα)
   case bot =>
-    intro _ _ _ Y inside v v_inner τ hv _ _ _ _ _ _ _ _ _
+    intro _ _ _ Y U inside v v_inner τ hv _ _ _ _ _ _ _ _ _
     exact .bot hv
   case a => rfl
   case a => exact Finset.notMem_empty α

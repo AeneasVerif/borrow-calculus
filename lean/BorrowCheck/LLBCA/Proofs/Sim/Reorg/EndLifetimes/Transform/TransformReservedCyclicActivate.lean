@@ -178,10 +178,10 @@ private theorem activationCutNew_own :
     reserved borrow reads the same image `resBorrow α_b latest β τ_f`, the cyclic reserved
     borrow below it the mutable-borrow view `&β mut τ_f latest(τ_p, τ⃗)`. -/
 private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    (h : Forgettable D Δ Γ μ Α Y inside
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+    (h : ForgettableU D Δ Γ μ Α Y U inside
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)) :
-    Forgettable D Δ Γ μ Α Y inside
+    ForgettableU D Δ Γ μ Α Y U inside
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
@@ -194,7 +194,7 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
     | true =>
       -- TODO(exadt-w3): `α_b` and `β_b` not forbidden in `Γ`, for the ExtSubtype-ReservedBorrow-
       -- Right prefix of `chainForget.mutBorrow_of_resBorrow` (`Γ` is the context of an arbitrary
-      -- position under `Forgettable.write_congr` / `HasType.write_congr`, whose consumed sets
+      -- position under `ForgettableU.write_congr` / `HasType.write_congr`, whose consumed sets
       -- hold sibling budgets). Hypothesis-free alternative: the `chain_forget` decomposition at
       -- a reserved-borrow head (D-N3): a chain from `resBorrow α τ_p β τ_f` ends the borrow by
       -- ExtSubtype-ReservedBorrow (both not forbidden), -Activate (then the rest of the chain
@@ -207,10 +207,10 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
     it: a reserved borrow is only typed by HasType-Exact, -Tail and -Bot, which read its
     image, hidden lifetimes, list and forgettability, all kept by the activation. -/
 private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
     (hv : v = .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
-    (h : HasTypeY D Δ Γ Α Y v τ) :
-    HasTypeY D Δ Γ Α Y
+    (h : HasTypeY D Δ Γ Α Y U v τ) :
+    HasTypeY D Δ Γ Α Y U
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
@@ -221,7 +221,7 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
     refine .exact (htgt.trans activationCut_image.symm) ?_ (activationCut_image ▸ hnf)
     rw [activationCutNew_hiddenOf, activationCutNew_own]
     exact hY
-  | tail _ hch hY hcons hnf ih => exact .tail (ih hv) hch hY hcons hnf
+  | tail _ hch hY hU hU₁ hcons hnf ih => exact .tail (ih hv) hch hY hU hU₁ hcons hnf
   | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv
     refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
@@ -587,7 +587,7 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
         Read u Q (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
       activationCut_image activationCutNew_hiddenAdt activationCutNew_retained
       (fun ht => HasTypeY.of_resBorrow_activate rfl ht) (fun hok hc => hok.after_child hc)
-      (fun _ hr hw hf => Forgettable.write_congr activationCut_image
+      (fun _ hr hw hf => ForgettableU.write_congr activationCut_image
         activationCutNew_hiddenAdt activationCutNew_retained
         (fun hf' => Forgettable.of_resBorrow_activate hf') hw hr hf)
       hcurrent hborrow hborrow hcut

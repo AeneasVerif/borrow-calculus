@@ -755,18 +755,18 @@ mutual
     the constraint's index differs from the region's local typing index. -/
 theorem Value.cyclicSnapshot_frozen_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α_f : BC.LftSet} {Y : Multiset Lifetime} {allow inside : Bool} {v : Value}
+    {Α Α_f : BC.LftSet} {Y U : Multiset Lifetime} {allow inside : Bool} {v : Value}
     {bases : SnapTable} (hidden : Bool)
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
     (hw : (v.cyclicSnapshot bases hidden Α).WellFormed D Δ Γ Α allow)
     (hb : v.SnapshotBounds D Δ Γ Α bases) (hs : v.SnapSmaller D Δ Γ bases)
     {Γf : BC.LftCtx} (hfr : v.Frozen Γf) {μ : Option Lifetime}
-    (hf : Forgettable D Δ (.ext Γ) μ Α_f Y inside v) :
-    Forgettable D Δ (.ext Γ) μ Α_f Y inside (v.cyclicSnapshot bases hidden Α) := by
+    (hf : ForgettableU D Δ (.ext Γ) μ Α_f Y U inside v) :
+    ForgettableU D Δ (.ext Γ) μ Α_f Y U inside (v.cyclicSnapshot bases hidden Α) := by
   have hctx := hb.ctx
   subst hctx
   cases hf with
-  | @ifThenElse _ _ Α_f _ inside source child s b τ_i_0 τ he hc ht =>
+  | @ifThenElse _ _ Α_f _ _ inside source child s b τ_i_0 τ he hc ht =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .ifThenElse rfl
@@ -786,7 +786,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
             hbc (hs.mono hlt) hfr.2.2.2.2.1 hf) hfuture
       exact Chain.cons_kill_subtype (hrel.toBC_subtype_empty hob (hv.2.2.2.1.weak hD)) hsub
-  | @resBorrow _ _ Α_f _ inside res_b v ℓ a₀ α b₀ β p f₀ f ts he hfT hfF =>
+  | @resBorrow _ _ Α_f _ _ inside res_b v ℓ a₀ α b₀ β p f₀ f ts he hfT hfF =>
       subst v
       cases hidden with
       | false =>
@@ -824,7 +824,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | cyclicResLoan he hf =>
       subst v
       exact .cyclicResLoan (by rw [Value.cyclicSnapshot]) hf
-  | @cyclicResBorrow _ _ Α_f _ inside v ℓ Α_c β₀ β f₀ f p ts he hf =>
+  | @cyclicResBorrow _ _ Α_f _ _ inside v ℓ Α_c β₀ β f₀ f p ts he hf =>
       subst v
       cases hidden with
       | false =>
@@ -844,13 +844,13 @@ theorem Value.cyclicSnapshot_frozen_forgettable
                 D Δ.toBC := by
             simpa only [Value.toBC] using (hw.weak hD).toBCWF
           exact chainForget_of_subtype_wf hD hwbc hsub hf
-  | @ghost _ _ Α_f _ inside v l ηs he hf =>
+  | @ghost _ _ Α_f _ _ inside v l ηs he hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .ghost rfl (Value.cyclicSnapshot_frozen_forgettable (v := l) hidden hD hv hw
         (hb.subread (Read.ghost rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .loan) rfl)) hfr hf)
-  | @activatedResLoan _ _ Α_f _ inside v l α β p c f ηs he hnf hloan hf =>
+  | @activatedResLoan _ _ Α_f _ _ inside v l α β p c f ηs he hnf hloan hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hfl := Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.1 hw.2.2.1
@@ -898,10 +898,11 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | fnPtr heq =>
       subst v
       exact .fnPtr (by rw [Value.cyclicSnapshot])
-  | @tuple _ _ Α_f _ inside v vs Ys heq hlenY hsum hfund hf =>
+  | @tuple _ _ Α_f _ _ inside v vs Ys Us heq hlenY hsum hfund hlenU hsumU hUs hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      refine .tuple rfl (by simpa only [Values.cyclicSnapshot_length] using hlenY) hsum ?_ ?_
+      refine .tuple rfl (by simpa only [Values.cyclicSnapshot_length] using hlenY) hsum ?_
+        (by simpa only [Values.cyclicSnapshot_length] using hlenU) hsumU hUs ?_
       · intro i hi hi'
         have hi₀ : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
         rw [Values.cyclicSnapshot_get _ _ _ _ i hi₀]
@@ -916,13 +917,13 @@ theorem Value.cyclicSnapshot_frozen_forgettable
             (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])))
         rw [hrel.hiddenOf_eq]
         exact hfund i hi₀ hi'
-      intro i hi hi'
+      intro i hi hi' hi''
       -- TODO(exadt-w3): Forgettable-Tuple checks the component in
-      -- `ext(Γ).withConsumed (⊎_(j≠i) Y_j)`, not of the form `ext(Γ)` this transport
+      -- `ext(Γ).withConsumed (⊎_(j≠i) U_j)`, not of the form `ext(Γ)` this transport
       -- (`Value.cyclicSnapshot_frozen_forgettable`) is stated in; the snapshot prepends chain
       -- steps, which must be lifted to a context consuming lifetimes.
       sorry
-  | @mutBorrow _ _ Α_f _ inside v c ℓ β₀ β τ_p_0 τ_p Y₁ heq hY hcs hsub hf =>
+  | @mutBorrow _ _ Α_f _ _ inside v c ℓ β₀ β τ_p_0 τ_p Y₁ heq hY hcs hsub hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hbc := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
@@ -955,7 +956,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       exact .virtualMutLoan rfl hloan (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.1
         hw.1 (hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .loan) rfl)) hfr.2.2.1 hf)
-  | @fakeMutLoan _ _ Α_f _ inside v v_in β heq hi hf =>
+  | @fakeMutLoan _ _ Α_f _ _ inside v v_in β heq hi hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .fakeMutLoan rfl hi (Value.cyclicSnapshot_frozen_forgettable (v := v_in) hidden hD hv hw
@@ -973,13 +974,14 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | deadShrBorrow heq =>
       subst v
       exact .deadShrBorrow (by rw [Value.cyclicSnapshot])
-  | @box _ _ Α_f _ inside v v_in heq hf =>
+  | @box _ _ Α_f _ _ inside v v_in heq hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .box rfl (Value.cyclicSnapshot_frozen_forgettable (v := v_in) hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
         (hs.mono (Value.sizeOf_childAt (e := .deref) rfl)) hfr hf)
-  | @adt _ _ Α_f _ inside v T T_d n cons αs τs vs ηs Γ' Ys heq hT hα hτ hc hlen hfold hΓ' hlenY hsum hroot hf =>
+  | @adt _ _ Α_f _ _ inside v T T_d n cons αs τs vs ηs Γ' Ys Us heq hT hα hτ hc hlen hfold hΓ' hlenY
+      hlenU hsum hroot hUs hf =>
       subst v
       subst hΓ'
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -988,7 +990,9 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
           using hlen) ?_ rfl
         (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
-          using hlenY) ?_ ?_ ?_
+          using hlenY)
+        (by simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length]
+          using hlenU) ?_ ?_ hUs ?_
       · intro hfalse
         obtain ⟨hcons, hhidden⟩ := Bool.or_eq_false_iff.mp hfalse
         simpa only [hhidden, Bool.and_false, Bool.false_eq_true, ↓reduceIte] using hfold hcons
@@ -1018,16 +1022,19 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hk
         cases cons with
         | true =>
-            refine ⟨(hsum rfl).1, fun k hk hk' => ?_⟩
+            refine ⟨(hsum rfl).1, (hsum rfl).2.1, fun k hk hk' => ?_⟩
             rw [hfieldHidden k hk (hlenR k hk)]
-            exact (hsum rfl).2 k (hlenR k hk) hk'
+            exact (hsum rfl).2.2 k (hlenR k hk) hk'
         | false =>
-            refine ⟨?_, fun k hk hk' => ?_⟩
+            refine ⟨?_, ?_, fun k hk hk' => ?_⟩
             · -- TODO(exadt-w3): the hidden-mode snapshot exposes a folded ADT (`cons || hidden`),
               -- whose field budgets `Ys[k] = hidden(vs[k])` must then fit the budget:
               -- `LftMultiset.sum Ys ⊆ Y`; `Y` is unconstrained for a folded ADT (its fields are
               -- roots), so this needs a budget premise (`hidden(v) ⊆ Y` plus pairwise-distinct
               -- hidden lists) on the exposed folded ADTs.
+              exact sorry
+            · -- TODO(exadt-w3): as above for the binding budgets: `⊎_k U_k ⊆ U` for the exposed
+              -- folded ADT, whose field binding budgets are only bounded by `U_k ⊆ Y_k`.
               exact sorry
             · rw [hfieldHidden k hk (hlenR k hk), hroot rfl k (hlenR k hk) hk']
       · intro hcons' k hk hk'
@@ -1052,7 +1059,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           (vs[k].cyclicSnapshot bases hidden Α)
         rw [hrel.hiddenOf_eq, (vs[k].cyclicSnapshot_repr_of hidden hD hvi.to_allowDead hwi' hbc
           (hs.mono hlt)).hiddenOf_eq]
-      · intro i hi hi'
+      · intro i hi hi' hi''
         cases μ with
         | some μ₀ =>
             -- TODO(exadt-w3): Forgettable-Adt fields in `Γ ∪ {μ ≤ η⃗}` across the snapshot of
@@ -1061,7 +1068,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
             sorry
         | none =>
             -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks the field in
-            -- `ext(Γ).withConsumed (⊎_(j≠i) Y_j)`, not of the form `ext(Γ)` the snapshot
+            -- `ext(Γ).withConsumed (⊎_(j≠i) U_j)`, not of the form `ext(Γ)` the snapshot
             -- transport (`Value.cyclicSnapshot_frozen_forgettable`)
             -- is stated in.
             sorry

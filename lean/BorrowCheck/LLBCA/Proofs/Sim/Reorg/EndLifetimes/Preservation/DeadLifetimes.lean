@@ -251,16 +251,17 @@ theorem chainForget.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
   exact ⟨Y₁, X, τ', hY, hc, hch, BC.ExtForgettable.none_mu_dead hμ hf⟩
 
 /-- An LLBCα forgettability derivation at a dead `μ^?` is one at `μ^? = ∅`. -/
-theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
-    (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ μ Α Y inside v) :
-    Forgettable D Δ Γ none Α Y inside v := by
+theorem ForgettableU.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
+    (hμ : BC.LftDead Γ.ctx μ) (h : ForgettableU D Δ Γ μ Α Y U inside v) :
+    ForgettableU D Δ Γ none Α Y U inside v := by
   -- `μ^?` is only consulted by Forgettable-Adt, whose context `Γ ∪ {μ^? ≤ η⃗}` is
   -- `Γ ∪ {∅ ≤ η⃗}` (`BC.LftCtx.extend_leEach_dead`), and by the BC premises
   -- (`BC.ExtForgettable.mu_dead_none`); the mutable-borrow rules reset it.
-  suffices H : BC.LftDead Γ.ctx μ → Forgettable D Δ Γ none Α Y inside v from H hμ
-  apply Forgettable.rec (t := h)
-    (motive := fun Γ μ Α Y inside v _ => BC.LftDead Γ.ctx μ → Forgettable D Δ Γ none Α Y inside v)
+  suffices H : BC.LftDead Γ.ctx μ → ForgettableU D Δ Γ none Α Y U inside v from H hμ
+  apply ForgettableU.rec (t := h)
+    (motive := fun Γ μ Α Y U inside v _ =>
+      BC.LftDead Γ.ctx μ → ForgettableU D Δ Γ none Α Y U inside v)
   case fnPtr =>
     intros
     rename_i hv _
@@ -279,8 +280,8 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .var hv htv
   case tuple =>
     intros
-    rename_i hv hlenY hsumY hfund _ ih hμ
-    exact .tuple hv hlenY hsumY hfund (fun i hi hi' => ih i hi hi' hμ)
+    rename_i hv hlenY hsumY hfund hlenU hsumU hUY _ ih hμ
+    exact .tuple hv hlenY hsumY hfund hlenU hsumU hUY (fun i hi hi' hi'' => ih i hi hi' hi'' hμ)
   case mutBorrow =>
     intros
     rename_i hv hY hcs hch hfv _ _
@@ -327,18 +328,18 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .box hv (ih hμ)
   case adt =>
     intros
-    rename_i Γ μ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
-      hconsY hnconsY _ ih hμ
+    rename_i Γ μ _ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+      hlenU hconsY hnconsY hUY _ ih hμ
     subst hΓ'
     have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs) =
         Γ.extendC (BC.LftOptConstraint.leEach none ηs) := by
       simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.LftCtx.extend_leEach_dead hμ]
-    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hconsY hnconsY
-      (fun k hk hk' => ?_)
+    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUY
+      (fun k hk hk' hk'' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
       exact ⟨αs, h₁, h₂, chainForget.mu_dead_none hμ hf⟩
     · rw [← heq]
-      exact ih k hk hk' ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
+      exact ih k hk hk' hk'' ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
   case bot =>
     intros
     rename_i hv _
@@ -374,16 +375,16 @@ theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .cyclicResBorrow hv (chainForget.mu_dead_none hμ hf)
 
 /-- An LLBCα forgettability derivation at `μ^? = ∅` is one at any dead `μ^?` (the converse of
-    `Forgettable.mu_dead_none`). -/
-theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
-    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
-    (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ none Α Y inside v) :
-    Forgettable D Δ Γ μ Α Y inside v := by
+    `ForgettableU.mu_dead_none`). -/
+theorem ForgettableU.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
+    (hμ : BC.LftDead Γ.ctx μ) (h : ForgettableU D Δ Γ none Α Y U inside v) :
+    ForgettableU D Δ Γ μ Α Y U inside v := by
   suffices H : (none : Option Lifetime) = none → BC.LftDead Γ.ctx μ →
-      Forgettable D Δ Γ μ Α Y inside v from H rfl hμ
-  apply Forgettable.rec (t := h)
-    (motive := fun Γ μ₀ Α Y inside v _ =>
-      μ₀ = none → BC.LftDead Γ.ctx μ → Forgettable D Δ Γ μ Α Y inside v)
+      ForgettableU D Δ Γ μ Α Y U inside v from H rfl hμ
+  apply ForgettableU.rec (t := h)
+    (motive := fun Γ μ₀ Α Y U inside v _ =>
+      μ₀ = none → BC.LftDead Γ.ctx μ → ForgettableU D Δ Γ μ Α Y U inside v)
   case fnPtr =>
     intros
     rename_i hv _ _
@@ -403,8 +404,9 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .var hv htv
   case tuple =>
     intros
-    rename_i hv hlenY hsumY hfund _ ih h0 hμ
-    exact .tuple hv hlenY hsumY hfund (fun i hi hi' => ih i hi hi' h0 hμ)
+    rename_i hv hlenY hsumY hfund hlenU hsumU hUY _ ih h0 hμ
+    exact .tuple hv hlenY hsumY hfund hlenU hsumU hUY
+      (fun i hi hi' hi'' => ih i hi hi' hi'' h0 hμ)
   case mutBorrow =>
     intros
     rename_i hv hY hcs hch hfv _ _ _
@@ -454,18 +456,18 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .box hv (ih h0 hμ)
   case adt =>
     intros
-    rename_i Γ μ₀ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
-      hconsY hnconsY _ ih h0 hμ
+    rename_i Γ μ₀ _ _ _ _ _ _ _ _ _ _ _ _ ηs _ _ _ hv hd hcons hlenτ hn hlenvs hfold hΓ' hlenY
+      hlenU hconsY hnconsY hUY _ ih h0 hμ
     subst hΓ' h0
     have heq : Γ.extendC (BC.LftOptConstraint.leEach μ ηs) =
         Γ.extendC (BC.LftOptConstraint.leEach none ηs) := by
       simp only [BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend, BC.LftCtx.extend_leEach_dead hμ]
-    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hconsY hnconsY
-      (fun k hk hk' => ?_)
+    refine .adt hv hd hcons hlenτ hn hlenvs (fun hc => ?_) rfl hlenY hlenU hconsY hnconsY hUY
+      (fun k hk hk' hk'' => ?_)
     · obtain ⟨αs, h₁, h₂, hf⟩ := hfold hc
       exact ⟨αs, h₁, h₂, chainForget.none_mu_dead hμ hf⟩
     · rw [heq]
-      exact ih k hk hk' rfl ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
+      exact ih k hk hk' hk'' rfl ((BC.Ctx.Le.self_extend_nil _ _).lftDead hμ)
   case bot =>
     intros
     rename_i hv _ _
@@ -505,6 +507,20 @@ theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     rename_i hv hf h0 hμ
     subst h0
     exact .cyclicResBorrow hv (chainForget.none_mu_dead hμ hf)
+
+/-- `ForgettableU.mu_dead_none` at `U = Y`. -/
+theorem Forgettable.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ μ Α Y inside v) :
+    Forgettable D Δ Γ none Α Y inside v :=
+  ForgettableU.mu_dead_none hμ h
+
+/-- `ForgettableU.none_mu_dead` at `U = Y`. -/
+theorem Forgettable.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+    (hμ : BC.LftDead Γ.ctx μ) (h : Forgettable D Δ Γ none Α Y inside v) :
+    Forgettable D Δ Γ μ Α Y inside v :=
+  ForgettableU.none_mu_dead hμ h
 
 end BorrowCheck.LLBCA
 

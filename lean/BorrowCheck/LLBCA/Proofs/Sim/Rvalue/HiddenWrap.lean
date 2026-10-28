@@ -411,13 +411,13 @@ theorem HiddenWrapPath.hiddenOf_write {root v_a out : Value} {Pi : PathElems}
     forgetting its content, and the BC image under every borrow is unchanged. -/
 theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime}
-    {root v_a out : Value} {Pi : PathElems} {Α : BC.LftSet} {Y : Multiset Lifetime} {ins : Bool}
-    {ℓ : LoanId} {β : Option Lifetime}
+    {root v_a out : Value} {Pi : PathElems} {Α : BC.LftSet} {Y U : Multiset Lifetime}
+    {ins : Bool} {ℓ : LoanId} {β : Option Lifetime}
     (hpath : HiddenWrapPath root Pi v_a)
     (hwrite : Write root Pi (.shrLoan false ℓ β v_a) out)
-    (hf : Forgettable D Δ Γ μ Α Y ins root) :
-    Forgettable D Δ Γ μ Α Y ins out := by
-  induction hpath generalizing Γ μ Α Y ins out with
+    (hf : ForgettableU D Δ Γ μ Α Y U ins root) :
+    ForgettableU D Δ Γ μ Α Y U ins out := by
+  induction hpath generalizing Γ μ Α Y U ins out with
   | base =>
       cases hwrite with
       | base _ hout =>
@@ -607,9 +607,10 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases hf with
-      | tuple he hlenY hsumY hfund hall =>
+      | tuple he hlenY hsumY hfund hlenU hsumU hUs hall =>
           cases he
-          refine .tuple rfl (by simpa using hlenY) hsumY (fun j hj hj' => ?_) (fun j hj hj' => ?_)
+          refine .tuple rfl (by simpa using hlenY) hsumY (fun j hj hj' => ?_) (by simpa using hlenU)
+            hsumU hUs (fun j hj hj' hj'' => ?_)
           · by_cases hji : j = i
             · subst j
               simp only [List.getElem_set_self]
@@ -620,9 +621,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
           by_cases hji : j = i
           · subst j
             simp only [List.getElem_set_self]
-            exact ih hw (by simpa [hget] using hall i hi hj')
+            exact ih hw (by simpa [hget] using hall i hi hj' hj'')
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
-            exact hall j (by simpa using hj) hj'
+            exact hall j (by simpa using hj) hj' hj''
       | _ => simp only [reduceCtorEq] at *
   | @adt T n cons αs τs vs ηs i c r P hlookup hinner ih =>
       obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldAdt hwrite
@@ -630,18 +631,19 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
       obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases hf with
-      | adt he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY hconsY hnconsY hall =>
+      | adt he hd hcons hlenτ hn hlenvs hfold hΓ' hlenY hlenU hconsY hnconsY hUs hall =>
           cases he
           refine .adt rfl hd hcons hlenτ hn (by simpa using hlenvs) hfold hΓ'
-            (by simpa using hlenY) (fun hc => ⟨(hconsY hc).1, fun j hj hj' => ?_⟩)
-            (fun hc j hj hj' => ?_) (fun j hj hj' => ?_)
+            (by simpa using hlenY) (by simpa using hlenU)
+            (fun hc => ⟨(hconsY hc).1, (hconsY hc).2.1, fun j hj hj' => ?_⟩)
+            (fun hc j hj hj' => ?_) hUs (fun j hj hj' hj'' => ?_)
           · by_cases hji : j = i
             · subst j
               simp only [List.getElem_set_self]
               rw [hinner.hiddenOf_write hw]
-              simpa [hget] using (hconsY hc).2 i hi hj'
+              simpa [hget] using (hconsY hc).2.2 i hi hj'
             · simp only [List.getElem_set_ne (fun h => hji h.symm)]
-              exact (hconsY hc).2 j (by simpa using hj) hj'
+              exact (hconsY hc).2.2 j (by simpa using hj) hj'
           · rw [hnconsY hc j (by simpa using hj) hj']
             by_cases hji : j = i
             · subst j
@@ -651,9 +653,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
           by_cases hji : j = i
           · subst j
             simp only [List.getElem_set_self]
-            exact ih hw (by simpa [hget] using hall i hi hj')
+            exact ih hw (by simpa [hget] using hall i hi hj' hj'')
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
-            exact hall j (by simpa using hj) hj'
+            exact hall j (by simpa using hj) hj' hj''
       | _ => simp only [reduceCtorEq] at *
 
 private theorem hiddenWrap_toBC {c out' v_a : Value} {P : PathElems} {ℓ : LoanId}

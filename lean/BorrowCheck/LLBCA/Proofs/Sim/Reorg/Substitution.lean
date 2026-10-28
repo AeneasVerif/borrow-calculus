@@ -5522,7 +5522,7 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
       {ad : Bool}, w.WellFormed D Δ Γ₀ Α₀ ad → (∀ x ∈ w.hiddenOf, x ∈ Γ.hidden) →
       HasType D Δ Γ Α' w τ → HasType D Δ Γ' Α' w τ :=
     fun hw hw' ht => HasTypeY.mono_cone hD ht (Γ' := .ext Γ') ⟨rfl, rfl, rfl, hΓΓ', hE⟩
-      (LftSet.Retarget.refl' _) hw' hw' ⟨_, _, _, hw⟩
+      (LftSet.Retarget.refl' _) le_rfl hw' hw' ⟨_, _, _, hw⟩
   refine
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes htyVarsFrozen htyVarsForget

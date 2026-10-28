@@ -241,17 +241,17 @@ private theorem subtype_toExt_of_extLike {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-    {source target : Value} {P : PathElems} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {source target : Value} {P : PathElems} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ.ctx ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
-    (hf : Forgettable D Δ Γ μ Α Y inside source) (hsw : source.WeakWellFormed D Δ)
+    (hf : ForgettableU D Δ Γ μ Α Y U inside source) (hsw : source.WeakWellFormed D Δ)
     (hΓ : Γ.exists = ∅ ∧ Γ.consumed = ∅) :
-    Forgettable D Δ Γ μ Α Y inside target := by
+    ForgettableU D Δ Γ μ Α Y U inside target := by
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite
-  induction hwrite generalizing Γ μ Α Y inside with
+  induction hwrite generalizing Γ μ Α Y U inside with
   | base hp hout =>
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
@@ -410,9 +410,9 @@ theorem Write.rebase_cyclicBase_forgettable
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       cases hf with
-      | tuple hv hlenY hsum hfund hf =>
+      | tuple hv hlenY hsum hfund hlenU hsumU hUs hf =>
           cases hv
-          refine .tuple rfl (by simpa using hlenY) hsum ?_ ?_
+          refine .tuple rfl (by simpa using hlenY) hsum ?_ (by simpa using hlenU) hsumU hUs ?_
           · intro j hj hjY
             have hj' : j < vs.length := by simpa using hj
             by_cases heq : j = i
@@ -424,16 +424,16 @@ theorem Write.rebase_cyclicBase_forgettable
               rw [he] at hh
               exact hh
             · simpa [List.getElem_set, Ne.symm heq] using hfund j hj' hjY
-          intro j hj hjY
+          intro j hj hjY hjU
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
             -- TODO(exadt-w3): Forgettable-Tuple checks the component in
-            -- `Γ.withConsumed (Γ.consumed ∪ ⊎_(j≠i) Y_j)`, whose consumed set is not empty, while
+            -- `Γ.withConsumed (Γ.consumed ∪ ⊎_(j≠i) U_j)`, whose consumed set is not empty, while
             -- this transport (the rebasing step prepended to the chains, through
             -- `subtype_toExt_of_extLike`) requires `Γ.consumed = ∅`.
             sorry
-          · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY
+          · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY hjU
       | ifThenElse hv | lit hv | var hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
@@ -445,13 +445,13 @@ theorem Write.rebase_cyclicBase_forgettable
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       cases hf with
-      | adt hv hd hshape hargs hn hlen hfold hΓ' hlenY hsum hroot hf =>
+      | adt hv hd hshape hargs hn hlen hfold hΓ' hlenY hlenU hsum hroot hUs hf =>
           cases hv
           refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold hΓ' (by simpa using hlenY)
-            ?_ ?_ ?_
+            (by simpa using hlenU) ?_ ?_ hUs ?_
           · intro hc
-            refine ⟨(hsum hc).1, ?_⟩
-            have hfund := (hsum hc).2
+            refine ⟨(hsum hc).1, (hsum hc).2.1, ?_⟩
+            have hfund := (hsum hc).2.2
             intro j hj hjY
             have hj' : j < vs.length := by simpa using hj
             by_cases heq : j = i
@@ -471,14 +471,15 @@ theorem Write.rebase_cyclicBase_forgettable
               simp only [List.getElem_set_self, he, hw.hiddenOf_congr hr (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])]
             · simpa [List.getElem_set, Ne.symm heq] using hroot hc k hk' hkY
           subst hΓ'
-          intro j hj hjY
+          intro j hj hjY hjU
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
             -- TODO(exadt-w3): as for tuples: Forgettable-Adt checks the field in a context
-            -- consuming the siblings' budgets, while this transport requires `Γ.consumed = ∅`.
+            -- consuming the siblings' binding budgets, while this transport requires
+            -- `Γ.consumed = ∅`.
             sorry
-          · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY
+          · simpa [List.getElem_set, Ne.symm heq] using hf j hj' hjY hjU
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv | resBorrow hv

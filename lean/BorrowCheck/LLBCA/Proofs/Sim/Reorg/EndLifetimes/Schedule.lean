@@ -445,10 +445,11 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | ghost hv => cases hv
   | var htarget hconstraint => cases htarget
-  | tuple htarget hlenY _ _ hcomponents =>
+  | tuple htarget hlenY _ _ hlenU _ hUs hcomponents =>
       injection htarget
       subst_vars
-      exact ⟨_, (hcomponents i hi (hlenY ▸ hi)).equiv
+      exact ⟨_, (ForgettableU.mono_budget (hcomponents i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
+        (hUs i (hlenU ▸ hi) (hlenY ▸ hi))).equiv
         ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.subset_union_left⟩⟩
   | lit htarget => cases htarget
   | mutBorrow htarget hsub hinner => cases htarget
@@ -479,13 +480,14 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | ghost hv => cases hv
-  | adt htarget _ _ _ _ _ _ hΓ' hlenY _ _ hfields =>
+  | adt htarget _ _ _ _ _ _ hΓ' hlenY hlenU _ _ hUs hfields =>
       injection htarget
       subst_vars
-      rename_i ηs₀ _ _ _ _ _ _ _ _ _
+      rename_i ηs₀ _ _ _ _ _ _ _ _ _ _
       by_cases hext : (BC.ExtLftCtx.ext Γ).extendC (BC.LftOptConstraint.leEach μ ηs₀) = .ext Γ
       · rw [hext] at hfields
-        exact ⟨_, (hfields i hi (hlenY ▸ hi)).equiv
+        exact ⟨_, (ForgettableU.mono_budget (hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)) le_rfl
+          (hUs i (hlenU ▸ hi) (hlenY ▸ hi))).equiv
           ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩⟩
       · -- TODO(exadt-w3): a field of an ADT value with hidden lifetimes `η⃗`, forgotten
         -- under a mutable borrow (`μ^? ≠ ∅`), is forgettable in `ext(Γ) ∪ {μ^? ≤ η⃗}`
