@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedSharedHidden
+public import BorrowCheck.BC.Proofs.ExtFieldTypes
 public import BorrowCheck.Tactics.RestrictRec
 
 @[expose] public section
@@ -595,6 +596,29 @@ private theorem mlStep {Δ : BC.TyVarCtx} {Γ : LftCtx} {mv : BC.ExtSubtypeMode}
   rw [BC.ExtLftCtx.seal_ext, hmv.strict_eq]
   exact hf
 
+/-- An ExtSubtype-Adt argument premise in `ext(Γ₀)`, read in a weaker view context. -/
+private theorem extV_view {Δ : BC.TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx} {mx : BC.ExtSubtypeMode}
+    (hmx : mx.IsShared) {T_d : BC.TypeDecl} {j : Nat} {p : BC.Variance} {τ τ' : BC.Value}
+    (hD : D.WellFormed) (hw : τ.WellFormed D Δ) (hw' : τ'.WellFormed D Δ)
+    (hΓ : BC.Ctx.Le Γ₀ Γ₁)
+    (h : BC.ExtSubtypeV D Δ (BC.ExtLftCtx.ext Γ₀).seal (T_d.extAdtMode j mx.strict) p τ τ') :
+    BC.ExtSubtypeV D Δ (.ext Γ₁) (T_d.extAdtMode j .sharedStrict) p τ τ' := by
+  rw [BC.ExtLftCtx.seal_ext, hmx.strict_eq] at h
+  generalize T_d.extAdtMode j .sharedStrict = mm at h ⊢
+  cases h with
+  | covariant h => exact .covariant (h.mono_ext hD hΓ hw)
+  | contravariant h => exact .contravariant (h.mono_ext hD hΓ hw')
+  | invariant h₀ h₁ => exact .invariant (h₀.mono_ext hD hΓ hw) (h₁.mono_ext hD hΓ hw')
+
+/-- A variance-indexed extended comparison relates compatible well-formed types. -/
+private theorem extV_compat {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx} {mm : BC.ExtSubtypeMode}
+    {p : BC.Variance} {τ τ' : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
+    (hw' : τ'.WellFormed D Δ) (h : BC.ExtSubtypeV D Δ Γ mm p τ τ') : BC.Compat D τ τ' := by
+  cases h with
+  | covariant h => exact h.wf_compat hD hw
+  | contravariant h => exact (h.wf_compat hD hw').symm
+  | invariant h _ => exact h.wf_compat hD hw
+
 /-- A well-formed ADT value whose constructor has no existential lifetime hides none. -/
 private theorem Value.WellFormed.adt_hidden_nil {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {T : String} {n : Nat} {cons : Bool}
@@ -1008,12 +1032,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
                 exact (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict
                   (killDead hdead') (hτwf hwf hk)).liftStrict hok.1
             | mutLoanRightExists hα hm hi hs₁ =>
-                /- TODO: SharedSubtype-MutableLoan-Right-Exists followed by
-                   ExtSubtype-MutableLoan-Dead-Left: the view `v ⊑ τ₁` and the BC steps
-                   `τ₁ ≤ &mut_loan α τ ≤ τ'` compose only by `trans` on the premise `v ⊑ τ₁`
-                   with a new (non-structural) BC derivation; this needs a nested induction
-                   (shared-typing derivation outer, BC derivation inner), see
-                   `reports/exadt-proof-progress.md`, wave 5. -/
+                /- TODO(exadt-w3): SharedSubtype-MutableLoan-Right-Exists (`v ⊑ τ₁`,
+                   `τ₁ ≤_m &mut_loan α τ`) followed by ExtSubtype-MutableLoan-Dead-Left
+                   (`α` dead, `τ ≤ τ'`): needs `trans` on the premise `v ⊑ τ₁` (same `v`)
+                   with the composite BC derivation `τ₁ ≤ &mut_loan α τ ≤ τ'`, which is not a
+                   sub-derivation of the current step. No lexicographic order works: this
+                   case needs the shared derivation above the BC derivation, while
+                   ExtSubtype-Trans needs the BC derivation above it (its first half yields a
+                   new view, possibly wrapped by MutableLoan-Right-Exists itself). See
+                   `reports/exadt-par-w3.md`, session 3. -/
                 sorry
         | shrLoanDeadLeft h₀ h₁ hne hdead hs ih =>
             intro Γ mv hΓ hok hv
@@ -1090,18 +1117,56 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf Α : BC.L
             have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
               (BC.ExtSubtype.adt h₀ h₁ hd hlenα hlenτ hlft hnfα hnfτ hargs)
             subst h₀ h₁
+            have hwA := hτwf hwf hv
+            have hwB := hstep.wf_fwd hD hwA
+            rw [BC.Value.WellFormed.adt_iff] at hwA hwB
+            obtain ⟨⟨T_d', hd'', -, hlenTA⟩, hwAargs, -⟩ := hwA
+            obtain rfl := hd.unique hd''
+            have hwBargs := hwB.2.1
+            have hcomp : ∀ j (hj : j < _), BC.Compat D _ _ := fun j hj =>
+              extV_compat hD (hwAargs _ (List.getElem_mem hj))
+                (hwBargs _ (List.getElem_mem (by omega))) (hargs j hj)
+            have hargsV := fun j hj => extV_view hok.mx_shared hD
+              (hwAargs _ (List.getElem_mem hj)) (hwBargs _ (List.getElem_mem (by omega))) hΓ
+              (hargs j hj)
+            have hfs := fun {n : Nat} (γs : List (Option Lifetime)) =>
+              BC.TypeDecl.fieldTypes_extSubtype (n := n) hD hd γs hlenα
+                (fun i hi => (hlft i hi).mono hΓ) hlenTA hlenτ hargsV hwAargs hwBargs hok.1
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hwrap => exact hwrap (ihs hok.1 hlt hw hstep hi)
-            | adt hαv _ _ _ _ _ _ _ _ _ =>
-                -- TODO(exadt-w3): ExtSubtype-Adt after SharedSubtype-Adt: the field types
-                -- instantiated at the new arguments, needs the extended-subtyping counterpart
-                -- of `TypeDecl.fieldTypes_sharedSubtype` (variance-indexed arguments).
-                sorry
-            | adtView hαv _ _ _ _ _ _ _ _ _ =>
-                -- TODO(exadt-w3): ExtSubtype-Adt after SharedSubtype-Adt-View: as above, at
-                -- `existsArgs n ρ^?`.
-                sorry
+            | adt hαv hd' hlenα' hlenτ₀ hcompat₀ hn hη hf₀ hlen hi =>
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv hf₀
+                obtain rfl := hd.unique hd'
+                refine .adt rfl rfl hd (hlenα.symm.trans hlenα') (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcomp j (by omega))) hn hη rfl
+                  (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen)
+                  (fun k hk hk' => ?_)
+                exact ihs' hok.1 (hi k hk (by simpa only [BC.TypeDecl.fieldTypes,
+                    List.length_map] using hk'))
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  (Values.WellFormed.get hwf.2.1 k hk)
+                  (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
+            | adtView hαv hm₀ hd' hlenα' hlenτ₀ hcompat₀ hn hf₀ hlen hi =>
+                rw [BC.LftVar.map_ofOpt_inj] at hαv
+                subst hαv hf₀
+                obtain rfl := hd.unique hd'
+                refine .adtView rfl rfl hm₀ hd (hlenα.symm.trans hlenα') (hlenτ₀.trans hlenτ)
+                  (fun j hj => (hcompat₀ j hj).trans (hcomp j (by omega))) hn rfl
+                  (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen)
+                  (fun k hk hk' => ?_)
+                exact ihs' hok.1 (hi k hk (by simpa only [BC.TypeDecl.fieldTypes,
+                    List.length_map] using hk'))
+                  (by
+                    have := Values.getElem_sizeOf_lt _ k hk
+                    simp only [Value.adt.sizeOf_spec]
+                    omega)
+                  (Values.WellFormed.get hwf.2.1 k hk)
+                  (hfs _ k (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk'))
         | cons h₀ h₁ hlenτ hcompat hlenυ hsplit hlenΓ hs _ =>
             intro Γ mv hΓ hok hv
             subst hΔx hΓx
@@ -1559,12 +1624,14 @@ theorem SharedSubtypeVT.trans_hasType_step {Δ : TyVarCtx} {Γ Γwf : LftCtx} {�
   by_cases hX0 : X = ∅
   · subst hX0
     exact SharedSubtypeVT.trans hm hD hwf h (BC.ExtSubtype.regular_to_shared hm h')
-  · -- TODO(exadt-w3): the BC step binds hidden lifetimes `∅ ≠ X ⊆ hidden(v)`; they are
-    -- the hidden lifetimes `η⃗` of (unfolded) ADT values of `v`, which the view
-    -- instantiates directly (SharedSubtype-Adt at `η⃗`), so the composition holds by the
-    -- induction of `SharedSubtypeVT.trans` with ExtSubtype-Cons-Adt / -Adt-Struct
-    -- binding `η⃗` handled by SharedSubtype-Adt; or retained lifetimes of a DMB / ARL of `v`,
-    -- whose views are pinned chains with the unrestricted budget `Lifetime`.
+  · -- TODO(exadt-w3): the BC step binds hidden lifetimes `∅ ≠ X ⊆ hidden(v)` in
+    -- `⟨Γ, X, ∅⟩`, regular mode; they are the hidden lifetimes `η⃗` of (unfolded) ADT values
+    -- of `v`, which the view instantiates directly (SharedSubtype-Adt at `η⃗`), or retained
+    -- lifetimes of a DMB / ARL of `v`, whose views are pinned chains with the unrestricted
+    -- budget `Lifetime`. Needs the induction of `SharedSubtypeVT.trans` over BC derivations
+    -- in `⟨Γ, X, ∅⟩` (sealed premises consume `X`), with ExtSubtype-Cons-Adt /
+    -- -Adt-Struct binding `γ⃗ ⊆ X` handled by SharedSubtype-Adt; the field-type monotonicity
+    -- it needs is `BC.TypeDecl.fieldTypes_extSubtype`.
     sorry
 
 /-- `SharedSubtypeVT.trans` along a typing of the BC image: the view `v ≤ toBC(v)`
