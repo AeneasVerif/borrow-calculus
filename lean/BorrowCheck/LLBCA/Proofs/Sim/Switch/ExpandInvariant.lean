@@ -1776,6 +1776,109 @@ theorem Env.ClosedCycles.expandFn {Ω : Env} (h : Ω.ClosedCycles) (s : SymbolId
       v_c.expandFn s c, ?_, trPath_prefix hrl (fun _ _ _ _ he => by cases he) rfl hp⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
 
+/-- `shared_hidden_constraints` commutes with the expansion of a symbolic value (a selected
+    conditional records the constraints of its value). -/
+theorem Value.sharedHiddenConstraints_expandFn {Γ : LftCtx} {s : SymbolId} {c : Bool} :
+    ∀ (m : BC.ExtSubtypeMode) (v : Value),
+      Value.sharedHiddenConstraints Γ m (v.expandFn s c) = Value.sharedHiddenConstraints Γ m v := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → ∀ (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ m (v.expandFn s c) =
+        Value.sharedHiddenConstraints Γ m v := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv m
+        by_cases hm : m = .sharedStrict
+        · subst hm
+          simp [Value.sharedHiddenConstraints]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), sizeOf vs < sizeOf v →
+            (vs.map (Value.expandFn s c)).foldl
+                (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ =
+              vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ := by
+          intro m' vs hvs
+          rw [List.foldl_map]
+          apply List.foldl_ext
+          intro acc w hw
+          have := List.sizeOf_lt_of_mem hw
+          rw [ih w (by omega) m']
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.expandFn, Value.sharedHiddenConstraints]
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.expandFn, Value.sharedHiddenConstraints]
+            | some w =>
+                simp only [Value.expandFn, Value.sharedHiddenConstraints]
+                exact ih w (by simp at hv; omega) m
+        | box w =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | fakeMutLoan α w =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | shrLoan vis ℓ α w =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ghost w ηs =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ifThenElse s' b w τ_i_0 τ =>
+            by_cases hs : s = s'
+            · simp only [Value.expandFn, if_pos hs]
+              rw [ih w (by simp at hv; omega) m]
+              cases m with
+              | regular => simp only [Value.sharedHiddenConstraints]
+              | fnptr => simp only [Value.sharedHiddenConstraints]
+              | sharedStrict => simp only [Value.sharedHiddenConstraints]
+              | sharedExists ρ =>
+                  cases ρ with
+                  | none => simp only [Value.sharedHiddenConstraints]
+                  | some ρ => simp only [Value.sharedHiddenConstraints]
+            · simp only [Value.expandFn, if_neg hs, Value.sharedHiddenConstraints]
+              exact ih w (by simp at hv; omega) m
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) _
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) _
+        | tuple vs =>
+            simp only [Value.expandFn, Value.sharedHiddenConstraints]
+            exact hfold m vs (by simp)
+        | adt T n cons αs? τs vs ηs =>
+            match m, hm with
+            | .sharedExists (some ρ), _ =>
+                simp only [Value.expandFn, Value.sharedHiddenConstraints]
+                rw [hfold _ vs (by simp; omega)]
+            | .sharedExists none, _ => simp [Value.expandFn, Value.sharedHiddenConstraints]
+            | .regular, _ => simp [Value.expandFn, Value.sharedHiddenConstraints]
+            | .fnptr, _ => simp [Value.expandFn, Value.sharedHiddenConstraints]
+  intro m v
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m
+
+/-- `shc_closed` is kept by the expansion of a symbolic value: the shared borrows and loans of
+    the expanded environment are the expanded ones of `Ω`. -/
+theorem ShcClosed.expandFn {Γ : LftCtx} {Ω : Env} {s : SymbolId} {c : Bool}
+    (h : ShcClosed Γ Ω) : ShcClosed Γ (Ω.expandFn s c) := by
+  intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hh hl co hco
+  obtain ⟨π_b', y_b, hb', hxb, hyb, -⟩ := EnvRead.of_expand hb
+  obtain ⟨τ₀', τ', rfl, -, -⟩ := Value.expand_eq_shrBorrow hxb.symm hyb
+  obtain ⟨π_l', y_l, hl', hxl, hyl, -⟩ := EnvRead.of_expand hl
+  obtain ⟨u, rfl, rfl⟩ := Value.expand_eq_shrLoan hxl.symm hyl
+  rw [Value.sharedHiddenConstraints_expandFn] at hco
+  exact h π_b' ℓ α₀ τ₀' α τ' π_l' vis ρ u hb' hh hl' co hco
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -1940,10 +2043,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     -- of `Ω.expandFn s c` along `Env.trPath s Ω` (the selected conditionals are skipped, the
     -- accumulated set is unchanged), ending at the translated partner's place.
     sorry
-  · -- TODO(exadt-w3): `shc_closed(Γ, Ω.expandFn s c)` from `shc_closed(Γ, Ω)`: the shared borrows and loans
-    -- of the simplified environment are the simplified ones of `Ω`, and simplification does not
-    -- add hidden constraints to the recorded sets.
-    exact sorry
+  · have hshc : ShcClosed Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.shcClosed
+    rw [Env.consAnonList_nil]
+    exact hshc.expandFn
 
 end BorrowCheck.LLBCA
 
