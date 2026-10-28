@@ -580,6 +580,203 @@ theorem MutSpine.step {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMod
     exact ((ih rfl β₀ p c hR).wrap (fun _ _ _ h => .shrLoan rfl h)).mono_exists
       (restrict_exists_subset Γ α)
 
+/-! ### Along a chain: the kill chain of Forgettable-MutableBorrow -/
+
+/-- The empty budget. Proof-only. -/
+def zeroBudget : LftMultiset := ⟨fun _ => 0⟩
+
+private theorem ite_mem_le_of_subset {X X' : Finset Lifetime} (hX : X ⊆ X') (γ : Lifetime) :
+    (if γ ∈ X then 1 else 0) ≤ (if γ ∈ X' then 1 else 0) := by
+  by_cases hγ : γ ∈ X
+  case pos => simp [hγ, hX hγ]
+  case neg => simp [hγ]
+
+/-- The state of a chain from `&β₀ mut p₀ σ`: a wrapped mutable borrow `(β, p, c)` with
+    `β ≤ β₀`, the content reached from `σ` and the promise reaching `p₀` by chains at `∅` in
+    `kill(Γ₀, β₀)` (the latter binding nothing), or a complete kill chain from `σ` to `p₀`.
+    Proof-only. -/
+def MutKillState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (β₀ : Option Lifetime)
+    (Y : LftMultiset) (σ p₀ b : BC.Value) : Prop :=
+  (∃ (β : Option Lifetime) (p c : BC.Value), MutSpine b β p c ∧ BC.LftLe Γ₀ β β₀ ∧
+    Chain D Δ (.ext (Γ₀.kill β₀)) Y ∅ .regular σ c ∧
+    Chain D Δ (.ext (Γ₀.kill β₀)) zeroBudget ∅ .regular p p₀) ∨
+    Chain D Δ (.ext (Γ₀.kill β₀)) Y ∅ .regular σ p₀
+
+/-- Closing a state with a kill step `kill(Γ₀, β') ⊢ c' ≤ p'` (`β' ≤ β₀`) binding `X`. -/
+private theorem MutKillState.close (hD : D.WellFormed) {Γ₀ : BC.LftCtx}
+    {β₀ β' : Option Lifetime} {Y Y' : LftMultiset} {σ p₀ c' p' : BC.Value}
+    {X C : Finset Lifetime} (hβ : BC.LftLe Γ₀ β' β₀)
+    (hX : ∀ x ∈ X, BC.LftLe Γ₀ (some x) β₀ → BC.LftDead Γ₀ (some x))
+    (hc : Chain D Δ (.ext (Γ₀.kill β₀)) Y ∅ .regular σ c')
+    (hk : BC.ExtSubtype D Δ.toBC ⟨Γ₀.kill β', X, C⟩ ∅ .regular c' p')
+    (hp : Chain D Δ (.ext (Γ₀.kill β₀)) zeroBudget ∅ .regular p' p₀)
+    (hwc : c'.WellFormed D Δ.toBC)
+    (hY : ∀ γ, Y.count γ + (if γ ∈ X then 1 else 0) ≤ Y'.count γ) :
+    Chain D Δ (.ext (Γ₀.kill β₀)) Y' ∅ .regular σ p₀ := by
+  have hk' := ExtSubtype.lift_kill hD hβ hX (fun _ hy => absurd hy (Finset.notMem_empty _)) hwc
+    (hk.wf_fwd hD hwc) hk
+  have h₁ : Chain D Δ (.ext (Γ₀.kill β₀)) Y' ∅ .regular σ p' := by
+    refine hc.snoc_bind (X := X) ?_ hY
+    rw [Chain.ext_ctx]
+    exact hk'
+  exact h₁.append hp (fun γ => by simp [zeroBudget])
+
+private theorem MutSpine.chain_aux (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Α : BC.LftSet}
+    {β₀ : Option Lifetime} {σ p₀ : BC.Value} :
+    ∀ (n : Nat) (τs : Fin (n + 1) → BC.Value) (Xs : Fin n → Finset Lifetime) (Y : LftMultiset),
+      (τs 0).WellFormed D Δ.toBC →
+      MutKillState D Δ Γ₀ β₀ zeroBudget σ p₀ (τs 0) →
+      (∀ γ, (Finset.univ.filter (fun i => γ ∈ Xs i)).card ≤ Y.count γ) →
+      (∀ i, ∀ γ ∈ Xs i, BC.LftLe Γ₀ (some γ) β₀ → BC.LftDead Γ₀ (some γ)) →
+      (∀ i, BC.ExtSubtype D Δ.toBC
+        ((BC.ExtLftCtx.ext Γ₀).withExists ((BC.ExtLftCtx.ext Γ₀).exists ∪ Xs i)) Α .regular
+        (τs i.castSucc) (τs i.succ)) →
+      MutKillState D Δ Γ₀ β₀ Y σ p₀ (τs (Fin.last n)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro τs Xs Y _ h0 _ _ _
+    have e : τs (Fin.last 0) = τs 0 := rfl
+    rw [e]
+    rcases h0 with ⟨β, p, c, hR, hβ, hc, hp⟩ | hc
+    case inl => exact Or.inl ⟨β, p, c, hR, hβ, hc.mono_budget (fun _ => Nat.zero_le _), hp⟩
+    case inr => exact Or.inr (hc.mono_budget (fun _ => Nat.zero_le _))
+  | succ n ih =>
+    intro τs Xs Y hw0 h0 hY hnb hsteps
+    let Ypre : LftMultiset :=
+      ⟨fun γ => (Finset.univ.filter (fun i : Fin n => γ ∈ Xs i.castSucc)).card⟩
+    have hYpre : ∀ γ, Ypre.count γ + (if γ ∈ Xs (Fin.last n) then 1 else 0) ≤ Y.count γ := by
+      intro γ
+      have h := hY γ
+      rw [LftMultiset.card_filter_castSucc] at h
+      exact h
+    have hpre := ih (fun i => τs i.castSucc) (fun i => Xs i.castSucc) Ypre hw0 h0
+      (fun _ => le_rfl) (fun i => hnb i.castSucc) (fun i => hsteps i.castSucc)
+    have hlast := hsteps (Fin.last n)
+    rw [Chain.ext_ctx] at hlast
+    have elast : τs (Fin.last (n + 1)) = τs (Fin.last n).succ := by rw [Fin.succ_last]
+    rw [elast]
+    have hwall : ∀ i : Fin (n + 2), (τs i).WellFormed D Δ.toBC := by
+      intro i
+      induction i using Fin.induction with
+      | zero => exact hw0
+      | succ i ihw =>
+        have hs := hsteps i
+        exact hs.wf_fwd hD ihw
+    have hwb : (τs (Fin.last n).castSucc).WellFormed D Δ.toBC := hwall _
+    have hwb' : (τs (Fin.last n).succ).WellFormed D Δ.toBC := hwall _
+    rcases hpre with ⟨β, p, c, hR, hβ, hc, hp⟩ | hdone
+    case inr =>
+      exact Or.inr (hdone.mono_budget (fun γ => (Nat.le_add_right _ _).trans (hYpre γ)))
+    case inl =>
+      obtain ⟨hwp, hwc⟩ := hR.wf hwb
+      have hnbX : ∀ X ⊆ Xs (Fin.last n), ∀ x ∈ X, BC.LftLe Γ₀ (some x) β₀ →
+          BC.LftDead Γ₀ (some x) := fun X hX x hx => hnb (Fin.last n) x (hX hx)
+      rcases MutSpine.step hlast rfl hR with
+        ⟨β', p', c', hR', hβ', ⟨X, hX, hcs⟩, hps⟩ |
+        ⟨β', p', c', hβ', hcs, ⟨X, hX, C, hk⟩, hps⟩
+      case inl =>
+        obtain ⟨hwp', hwc'⟩ := hR'.wf hwb'
+        refine Or.inl ⟨β', p', c', hR', hβ'.trans hβ, ?_, ?_⟩
+        · rcases hcs with rfl | ⟨C, Αk, hΑk, hcs⟩
+          case inl =>
+            exact hc.mono_budget (fun γ => (Nat.le_add_right _ _).trans (hYpre γ))
+          case inr =>
+            have hl := ExtSubtype.lift_kill (β := none) (β₀ := β₀) hD (BC.LftLe.deadLe .empty) (hnbX X hX)
+              (fun y hy => (hΑk y hy).trans hβ) hwc hwc' hcs
+            refine hc.snoc_bind (X := X) ?_ (fun γ =>
+              (Nat.add_le_add_left (ite_mem_le_of_subset hX γ) _).trans (hYpre γ))
+            rw [Chain.ext_ctx]
+            exact hl
+        · rcases hps with rfl | hps
+          case inl => exact hp
+          case inr =>
+            have hl := ExtSubtype.lift_kill (β := none) (β₀ := β₀) (X := ∅) (C := ∅) hD
+              (BC.LftLe.deadLe .empty) (fun _ hx => absurd hx (Finset.notMem_empty _))
+              (fun _ hy => absurd hy (Finset.notMem_empty _)) hwp' hwp hps
+            exact Chain.cons hl hp
+      case inr =>
+        rcases hcs with rfl | ⟨C₁, Αk, hΑk, hcs⟩
+        case inl =>
+          have hwp' : p'.WellFormed D Δ.toBC := hk.wf_fwd hD hwc
+          refine Or.inr (MutKillState.close hD (hβ'.trans hβ) (hnbX X hX) hc hk ?_ hwc
+            (fun γ => (Nat.add_le_add_left (ite_mem_le_of_subset hX γ) _).trans (hYpre γ)))
+          rcases hps with rfl | hps
+          case inl => exact hp
+          case inr =>
+            exact Chain.cons (ExtSubtype.lift_kill (β := none) (β₀ := β₀) (X := ∅) (C := ∅) hD
+              (BC.LftLe.deadLe .empty) (fun _ hx => absurd hx (Finset.notMem_empty _))
+              (fun _ hy => absurd hy (Finset.notMem_empty _)) hwp' hwp hps) hp
+        case inr =>
+          have hwc' : c'.WellFormed D Δ.toBC := hcs.wf_fwd hD hwc
+          have hwp' : p'.WellFormed D Δ.toBC := hk.wf_fwd hD hwc'
+          have hl := ExtSubtype.lift_kill (β := none) (β₀ := β₀) (X := ∅) hD (BC.LftLe.deadLe .empty)
+            (fun _ hx => absurd hx (Finset.notMem_empty _))
+            (fun y hy => (hΑk y hy).trans hβ) hwc hwc' hcs
+          have hc' : Chain D Δ (.ext (Γ₀.kill β₀)) Ypre ∅ .regular σ c' := by
+            refine hc.snoc ?_
+            exact hl
+          refine Or.inr (MutKillState.close hD (hβ'.trans hβ) (hnbX X hX) hc' hk ?_ hwc'
+            (fun γ => (Nat.add_le_add_left (ite_mem_le_of_subset hX γ) _).trans (hYpre γ)))
+          rcases hps with rfl | hps
+          case inl => exact hp
+          case inr =>
+            exact Chain.cons (ExtSubtype.lift_kill (β := none) (β₀ := β₀) (X := ∅) (C := ∅) hD
+              (BC.LftLe.deadLe .empty) (fun _ hx => absurd hx (Finset.notMem_empty _))
+              (fun _ hy => absurd hy (Finset.notMem_empty _)) hwp' hwp hps) hp
+
+/-- **The kill chain of a `chain_forget` of a mutable borrow**: a `chain_forget` of `&β mut p σ`
+    in `ext(Γ₀)` gives the chain `kill(Γ₀, β) ⊢ σ ≤* p` at `∅` that Forgettable-MutableBorrow
+    checks, within the budget, when the budget binds no live lifetime below `β`. The content steps
+    of the chain run at enclosing sets below the borrow lifetime, which are dead after the kill
+    (`ExtSubtype.lift_kill`); the promise steps run backward at `∅`; the chain ends in a kill step
+    (the forgettability of the final wrapped mutable borrow, or a stop). -/
+theorem chainForget.mutBorrow_kill (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β : Option Lifetime}
+    {p σ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.mutBorrow β p σ))
+    (hw : (BC.Value.mutBorrow β p σ).WellFormed D Δ.toBC)
+    (hY : ∀ x ∈ Y, BC.LftLe Γ₀ (some x) β → BC.LftDead Γ₀ (some x)) :
+    Chain D Δ ((BC.ExtLftCtx.ext Γ₀).kill β) Y ∅ .regular σ p := by
+  obtain ⟨Y₁, X, τ', hle, _, hch, hxf⟩ := h
+  rw [BC.ExtLftCtx.kill_ext]
+  have hY₁ : Y₁ ≤ Y := le_trans (Multiset.le_add_right _ _) hle
+  rw [BC.Value.WellFormed.mutBorrow_iff] at hw
+  obtain ⟨n, τs, Xs, h0, hn, hcov, hsteps⟩ := hch
+  have hw0 : (τs 0).WellFormed D Δ.toBC := by
+    rw [h0, BC.Value.WellFormed.mutBorrow_iff]
+    exact hw
+  have hst := MutSpine.chain_aux (σ := σ) (p₀ := p) (β₀ := β) hD n τs Xs Y₁ hw0
+    (Or.inl ⟨β, p, σ, .mutBorrow h0, BC.LftLe.refl rfl, Chain.refl σ, Chain.refl p⟩) hcov
+    (fun i γ hγ => hY γ (Multiset.mem_of_le hY₁
+      (LftMultiset.Bounds.mem_ofMultiset (LftMultiset.Covers.bounds hcov i) hγ)))
+    hsteps
+  rw [hn] at hst
+  have hwτ' : τ'.WellFormed D Δ.toBC := by
+    rw [← hn]
+    exact (Chain.wf_fwd ⟨n, τs, Xs, rfl, rfl, hcov, hsteps⟩ hD hw0)
+  rcases hst with ⟨β', p', c', hR, hβ', hc, hp⟩ | hdone
+  case inr =>
+    exact hdone.mono_budget (fun γ => Multiset.le_iff_count.mp hY₁ γ)
+  case inl =>
+    rw [Chain.ext_ctx] at hxf
+    obtain ⟨X', hX', C, hk⟩ := hR.xf rfl hxf
+    obtain ⟨-, hwc⟩ := hR.wf hwτ'
+    refine MutKillState.close hD hβ' (fun x hx => hY x (Multiset.mem_of_le hle
+      (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr (hX' hx)))))) hc hk hp hwc (fun γ => ?_)
+    have h₂ := Multiset.le_iff_count.mp hle γ
+    rw [Multiset.count_add] at h₂
+    have h₃ : (if γ ∈ X' then 1 else 0) ≤ X.val.count γ := by
+      by_cases hγ : γ ∈ X'
+      case pos =>
+        rw [if_pos hγ]
+        exact Multiset.one_le_count_iff_mem.mpr (Finset.mem_val.mpr (hX' hγ))
+      case neg =>
+        rw [if_neg hγ]
+        exact Nat.zero_le _
+    change Y₁.count γ + _ ≤ Y.count γ
+    omega
+
 end BorrowCheck.LLBCA
 
 end
