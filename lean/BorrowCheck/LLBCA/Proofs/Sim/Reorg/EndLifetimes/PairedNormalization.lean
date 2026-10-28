@@ -121,6 +121,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hl : returned.AllValidLifetimes Γ)
     (hto : returned.toBC = latestFuture p_b ts_b)
     (hmass : returned.hardCountIn (Γ.killSet Alpha) ≤ current.hardCountIn (Γ.killSet Alpha))
+    (hretained : returned.retained = current.retained)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
@@ -232,20 +233,22 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
               using Call.sequence_varPayloads hs)
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
       hiddenInv := (by
-          have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
-              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
-            -- TODO(exadt-w3): after activating a reserved pair (two writes): (1) the returned
-            -- value has no retained lifetime outside `hidden(current)` (LLBCα subtyping adds
-            -- retained lifetimes only by Subtype-ActivatedReservedLoan-Right, which the backward
-            -- transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` from
-            -- `transportSubtypeBackwardCoreH`); (2) the cyclic-set coverage and (3) the transport
-            -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
-            -- subtyped to the promised views (interior: `Env.HeadReadsBackFree`, HiddenInvSubtype,
-            -- given the BC side `Value.HeadReadsBackFree … returned … current`); the new mutable
-            -- pair's transport clause follows from clauses 4 and 7 of `Env.TransportHiddenFree`.
-            -- Not handled by any invariant: the pairs whose content encloses `π_b ++ [deref]` gain
+          have hrestCov : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧
+              Ω₂.TransportHiddenFree := by
+            -- TODO(exadt-w3): after activating a reserved pair (two writes): (1) the cyclic-set
+            -- coverage and (2) the transport hidden-freeness: the current value moves from
+            -- `π_l ++ [loan]` to `π_b ++ [deref]`, subtyped to the promised views (interior:
+            -- `Env.HeadReadsBackFree`, HiddenInvSubtype, given the BC side
+            -- `Value.HeadReadsBackFree … returned … current`); the new mutable pair's transport
+            -- clause follows from clauses 4 and 7 of `Env.TransportHiddenFree`. Not handled by any
+            -- invariant: the pairs whose content encloses `π_b ++ [deref]` gain
             -- `hidden_adt(current)`, which their views / content image must avoid.
             exact sorry
+          have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+            refine ⟨?_, hrestCov⟩
+            rw [hretained]
+            exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
           obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan hborrow
             hdisj hs.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
           exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }, hnosb₂, ?_⟩
@@ -346,7 +349,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       -- Subtype-VirtualMutableLoan).
       sorry),
       hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hc, hret⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by
@@ -367,7 +370,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hhid hnosb
     hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto
-    (Value.hardCountIn_le_of_forall hc) hwL hwB
+    (Value.hardCountIn_le_of_forall hc) hret hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
     subtypedValSequence.links hD hcurWfA hs, hwL, hwB, hsteps, hi, hn, hm⟩
 

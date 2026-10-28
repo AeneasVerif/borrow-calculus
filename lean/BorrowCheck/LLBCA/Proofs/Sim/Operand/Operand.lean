@@ -4324,7 +4324,13 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
     -- constraints `shared_hidden_constraints(Γ, shared-exists(α'), v_l)` need not be entailed
     -- by `Γ`; the simulation must first record them with Reorg-AddHiddenConstraint steps,
-    -- which this lemma (at a fixed `Γ`) cannot take.
+    -- which this lemma (at a fixed `Γ`) cannot take. LLBCα has no reorganization inside a
+    -- statement (only `Eval-Block-Seq-*` and the call rules take `Reorg`), so the steps must be
+    -- taken before the statement: e.g. a block-level saturation (every hidden constraint
+    -- justified as in `hidden_constraints_valid` by a shared loan of the environment is
+    -- entailed), threaded here as a hypothesis; each constraint of
+    -- `shared_hidden_constraints(Γ, shared-exists(β), v_l)` of a copied borrow is then justified
+    -- by its loan (`β ≤ α₀ ≤ ρ` by Copy-SharedBorrow and `sbToSl`).
     exact sorry
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl (by rw [Value.unghost_of_not_ghost hng]; exact hcopy) hshcCopy rfl,

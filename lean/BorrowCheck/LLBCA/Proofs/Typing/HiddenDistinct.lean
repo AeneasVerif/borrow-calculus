@@ -778,6 +778,112 @@ theorem Write.hiddenAdtM_add {source target old new : Value} {P : PathElems}
       simp only [Multiset.count_add] at h1 h2 ⊢
       omega
 
+/-- **A write moves the retained lists**: the target gains those of the written value and
+    loses those of the replaced one. -/
+theorem Write.retained_add {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old) :
+    target.retained + old.retained = source.retained + new.retained := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact add_comm _ _
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | resLoan hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.retained] using ih (hread.after_child rfl)
+  | activatedResLoan hv hP hout hinner ih
+  | ghost hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl)
+      simp only [Value.retained]
+      refine Multiset.ext.mpr fun x => ?_
+      have h1 := congrArg (Multiset.count x) hb
+      simp only [Multiset.count_add] at h1 ⊢
+      omega
+  | @fieldTuple v v_n out v_i v_i' vs i projs Pi hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget))
+      have hs := sum_map_set_add Value.retained vs i v_i v_i' hget
+      simp only [Value.retained]
+      rw [foldl_retained_eq_sum, foldl_retained_eq_sum, zero_add, zero_add]
+      refine Multiset.ext.mpr fun x => ?_
+      have h1 := congrArg (Multiset.count x) hb
+      have h2 := congrArg (Multiset.count x) hs
+      simp only [Multiset.count_add] at h1 h2 ⊢
+      omega
+  | @fieldAdt v v_n out υ_f υ' T n cons αs? τs υs ηs f projs Pi hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget))
+      have hs := sum_map_set_add Value.retained υs f υ_f υ' hget
+      simp only [Value.retained]
+      rw [foldl_retained_eq_sum, foldl_retained_eq_sum, zero_add, zero_add]
+      refine Multiset.ext.mpr fun x => ?_
+      have h1 := congrArg (Multiset.count x) hb
+      have h2 := congrArg (Multiset.count x) hs
+      simp only [Multiset.count_add] at h1 h2 ⊢
+      omega
+
+/-- **Exact growth of the hidden lifetimes along a write** (P3, the `hgrow` hypothesis of the
+    growth write-backs `HasTypeY.write_back_grow` / `ForgettableU.write_back_grow`): when the
+    source and the target have pairwise-distinct hidden lists (so `hidden(·)` is the additive
+    `hidden_adt_M(·) ⊎ retained(·)`) and the written value has at least the hidden lifetimes of
+    the replaced one, the target gains exactly what the write adds. -/
+theorem Write.hiddenOf_grow_exact {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hs : source.HiddenDistinct) (ht : target.HiddenDistinct)
+    (hle : old.hiddenOf ≤ new.hiddenOf) :
+    target.hiddenOf = source.hiddenOf + (new.hiddenOf - old.hiddenOf) := by
+  have ho : old.HiddenDistinct := hs.read hread
+  have hn : new.HiddenDistinct := ht.read hwrite.readback
+  have hadd : target.hiddenOf + old.hiddenOf = source.hiddenOf + new.hiddenOf := by
+    simp only [Value.hiddenOf, ht.hiddenAdt_val, ho.hiddenAdt_val, hs.hiddenAdt_val,
+      hn.hiddenAdt_val]
+    have h1 := hwrite.hiddenAdtM_add hread
+    have h2 := hwrite.retained_add hread
+    refine Multiset.ext.mpr fun x => ?_
+    have c1 := congrArg (Multiset.count x) h1
+    have c2 := congrArg (Multiset.count x) h2
+    simp only [Multiset.count_add] at c1 c2 ⊢
+    omega
+  refine Multiset.ext.mpr fun x => ?_
+  have c := congrArg (Multiset.count x) hadd
+  have cle := Multiset.count_le_of_le x hle
+  simp only [Multiset.count_add, Multiset.count_sub] at c ⊢
+  omega
+
+/-- `Write.hiddenOf_grow_exact` at every node of the write path: the `hgrow` hypothesis of
+    `HasTypeY.write_back_grow` / `ForgettableU.write_back_grow`, with
+    `S = hidden(new) ∖ hidden(old)`. -/
+theorem Write.hiddenOf_grow_path {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hs : source.HiddenDistinct) (ht : target.HiddenDistinct)
+    (hle : old.hiddenOf ≤ new.hiddenOf) :
+    ∀ {Q : PathElems} {c : Value} {R : PathElems} {c' : Value}, Read source Q c →
+      Q ++ R = P → Write c R new c' → c'.hiddenOf = c.hiddenOf + (new.hiddenOf - old.hiddenOf) := by
+  intro Q c R c' hrc hQR hwc
+  subst hQR
+  obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := Write.split hwrite
+  have hc : v₁ = c := hr₁.det hrc
+  subst hc
+  have hc' : v₁' = c' := hw₁.det hwc
+  subst hc'
+  obtain ⟨w, hrw, hrold⟩ := Read.split hread
+  have hw : w = v₁ := hrw.det hr₁
+  subst hw
+  exact hwc.hiddenOf_grow_exact hrold (hs.read hr₁) (ht.read hw₀.readback) hle
+
 /-- The multiset sum of the ADT hidden lists of the values of `Ω`. -/
 def Env.hiddenAdtM (Ω : Env) : Multiset Lifetime :=
   (Ω.bindings.map fun bv => bv.2.hiddenAdtM).sum
