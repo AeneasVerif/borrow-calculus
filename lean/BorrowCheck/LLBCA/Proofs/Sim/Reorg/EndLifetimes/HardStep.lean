@@ -228,12 +228,14 @@ private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ
         .mutLoan (β := none) rfl (fun _ ha => by cases ha) hcont (Or.inr .empty)⟩
     | _ => simp only [reduceCtorEq] at *
   | succ n =>
-    /- TODO(exadt-w3): a non-empty chain from `mutl(α, τ)`: prepend the step
-       `mutl(∅, τ) ≤ mutl(α, τ)` (ExtSubtype-MutableLoan, `cmlCreate_step`), which needs
-       `no_forbidden(Γ, mutl(α, τ))`. The first step of the chain is an ExtSubtype step from
-       `mutl(α, τ)` in `Γ[exists := Γ.exists ∪ X₀]`; that every ExtSubtype rule checks
-       `no_forbidden` of its source (ExtSubtype-Refl, -MutableLoan, … do; Session 13) is a
-       Lean-only induction over ExtSubtype not proved yet (`BC.ExtSubtype.noForbidden_left`). -/
+    /- TODO(exadt-w3): a non-empty chain from `mutl(α, τ)`: its first step is an ExtSubtype
+       step from `mutl(α, τ)` in `Γ[exists := Γ.exists ∪ X₀]`; replace its source by
+       `mutl(∅, τ)` (Lean-only lowering lemma, by recursion on the step: ExtSubtype-Refl and
+       -MutableLoan become ExtSubtype-MutableLoan with `∅ ≤ β`, -MutableLoan-Dead-Left keeps its
+       premise as `∅` is dead, -Trans / -MutableLoan-Right / -MutableLoan-Same /
+       -SharedLoan-Right / -Bot recurse on their source premise, the forgettability premises
+       through ExtForgettable-MutableLoan). Prepending `mutl(∅, τ) ≤ mutl(α, τ)` instead needs
+       `no_forbidden(Γ, mutl(α, τ))`, which ExtSubtype-MutableLoan-Dead-Left does not check. -/
     sorry
 
 /-- `cmlCreate_forget` without an avoidance hypothesis (the leaf transport of
