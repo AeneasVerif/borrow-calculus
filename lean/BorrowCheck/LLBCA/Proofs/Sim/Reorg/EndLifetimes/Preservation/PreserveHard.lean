@@ -139,13 +139,13 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       have hviews : Env.ViewsScoped Γ.hidden Ω' := by
         -- TODO(exadt-w3): `Env.ViewsScoped` after the subtyped write at `π`: every head of `Ω'`
         -- comes from a head of `Ω` whose views it extends by views free of `Γ.hidden`
-        -- (`hreadsBack`), but read at another path, so the ADT binders above the source head
-        -- must be shown to lie above the result head. Needs `Value.HeadReadsBackFree` to record
-        -- the binder correspondence (every ADT value above the source head inside `old` has one
-        -- with the same hidden list above the result head inside `new`, from `hnewBack`'s
-        -- producer: subtyping keeps the ADT values and their hidden lists) and
-        -- `Value.FreshVirtualFree` to make the fresh loan's views and content image free of
-        -- `Γ.hidden` outside the binders above it.
+        -- (`hreadsBack`), but read at another path, so the ADT binders above the source head must
+        -- be shown to lie above the result head. Needs `Value.HeadReadsBackFree` to record the
+        -- binder correspondence (every ADT value above the source head inside `old` has one with
+        -- the same hidden list above the result head inside `new`, from `hnewBack`'s producer:
+        -- subtyping keeps the ADT values and their hidden lists) and `Value.FreshVirtualFree` to
+        -- make the fresh loan's views and content image free of `Γ.hidden` outside the binders
+        -- above it.
         exact sorry
       exact ⟨hsub, hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM,
         hrest.1, hrest.2, hviews⟩)⟩,

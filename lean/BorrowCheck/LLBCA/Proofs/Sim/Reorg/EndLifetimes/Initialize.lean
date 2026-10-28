@@ -274,11 +274,11 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         exact sorry,
       by
         -- TODO(exadt-w3): `Env.ViewsScoped Γ.hidden Ω` at phase entry: every stored view of a head
-        -- of `Ω` and the BC image of every child of a head mention a hidden lifetime only if an
-        -- ADT value above the head binds it. The latest views are BC types of `toBC(Γ)` (valid
-        -- there, extended by the binders above), but no invariant of the simulation records it,
-        -- and older future snapshots may mention a lifetime hidden after they were recorded
-        -- (the "check item" above).
+        -- of `Ω` and the BC image of every child of a head mention a hidden lifetime only if an ADT
+        -- value above the head binds it. The latest views are BC types of `toBC(Γ)` (valid there,
+        -- extended by the binders above), but no invariant of the simulation records it, and older
+        -- future snapshots may mention a lifetime hidden after they were recorded (the "check item"
+        -- above).
         exact sorry⟩⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}

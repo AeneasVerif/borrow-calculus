@@ -703,24 +703,28 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
         -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after a
         -- give-back (ReorgEnd-MutableBorrow-Kill): the borrowed value moves from `π_b ++ [deref]`
-        -- to the loan's position `π_l`, subtyped to the loan's future views. The subtyped
-        -- interior is handled by `Env.HeadReadsBackFree` (HiddenInvSubtype) once the BC side of
-        -- the restoration is given (`Value.HeadReadsBackFree … restored … current`, as at
+        -- to the loan's position `π_l`, subtyped to the loan's future views. The subtyped interior
+        -- is handled by `Env.HeadReadsBackFree` (HiddenInvSubtype) once the BC side of the
+        -- restoration is given (`Value.HeadReadsBackFree … restored … current`, as at
         -- `end_virtualMutLoan_dead_checked`); what that does not give is the pairs whose content
         -- *encloses* `π_l` (e.g. a reborrow `B` of the loan's place): their content gains
-        -- `hidden_adt(current)`, and the clause needs `B`'s loan views and the rest of `B`'s
-        -- content image to avoid it — not implied by `Env.TransportHiddenFree` (no invariant
-        -- scopes hidden lifetimes to their value); the moved anchors also need the restored
-        -- value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
+        -- `hidden_adt(current)`: by `Env.ViewsScoped.disjoint_of_not_below` (with `viewsScoped`,
+        -- distinctness and the image of their new content lying in the old one) their views and
+        -- content image avoid it unless their head lies inside `current`: the borrow cannot (the
+        -- source and destination are disjoint), but that their *loan* is not inside `current` (no
+        -- loan cycle through the moved value crossing an indirection) is given by no invariant
+        -- (`Env.BorrowDepAcyclic` excludes only indirection-free cycles). The moved anchors also
+        -- need the restored value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
         exact sorry
       have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
-        -- TODO(exadt-w3): `Env.ViewsScoped` after a give-back: the borrowed value moves from
-        -- `π_b ++ [deref]` to `π_l`; the moved value's heads change place, so the ADT binders above them change: their old views /
-        -- content images must not mention binders above the source place that are not above the
-        -- destination, and the subtyped interior needs the binder correspondence that
-        -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
-        -- the pairs whose content encloses the destination keep their views, and their content image
-        -- gains only lifetimes of the moved value's new image.
+        -- TODO(exadt-w3): `Env.ViewsScoped` after a give-back: the borrowed value moves from `π_b
+        -- ++ [deref]` to `π_l`; the moved value's heads change place, so the ADT binders above them
+        -- change: their old views / content images must not mention binders above the source place
+        -- that are not above the destination, and the subtyped interior needs the binder
+        -- correspondence that `Value.HeadReadsBackFree` does not record (see
+        -- `Env.ReorgInvariant.preserve_end_write`); the pairs whose content encloses the
+        -- destination keep their views, and their content image gains only lifetimes of the moved
+        -- value's new image.
         exact sorry
       exact ⟨hsub, hdistinct, hrest.1, hrest.2, hviews⟩)⟩,
     hnosb₂⟩
