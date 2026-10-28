@@ -380,14 +380,21 @@ $#phiddenwf($cal(D)$, $Gamma$, $Omega$)$, if:
 
 The hidden constraints are *valid* in $Gamma$ and $Omega$, written
 $#phcvalid($Gamma$, $Omega$)$, if for every $(lambda <= eta) in #lhconstraints($Gamma$)$, there
-are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $P$ and $v$ such that:
+are $pi_l$, $#kw("vis")$, $ell$, $rho$, $v_l$, $n$, $P_0, ..., P_n$ and $v$ such that:
 - $#jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $rho$, $v_l$)$)$ with $Gamma tack.r lambda <= rho$,
-  and $#jreadty($v_l$, $P$, $v$)$ where $eta$ belongs to the hidden list of the ADT value $v$
-  (the value lies below the shared loan $rho$; $P$ may enter other shared loans);
+  $eta$ belongs to the hidden list of the ADT value $v$, and $v$ lies logically below the shared loan:
+  $#jreadty($v_0$, $P_0$, $w_1$)$, ..., $#jreadty($v_(n-1)$, $P_(n-1)$, $w_n$)$ and
+  $#jreadty($v_n$, $P_n$, $v$)$ with $v_0 = v_l$, where each $w_i$ is a jump as in
+  PlaceProj-CyclicMutableLoan and PlaceProj-CyclicReservedBorrow: either
+  $w_i = #avcml($\_$, $ell_i$, $\_$, $\_$, $\_$, $\_$)$ and
+  $#jread($Omega$, $\_$, $#avcmb($ell_i$, $\_$, $\_$, $\_$, $\_$, $\_$, $\_$, $v_i$)$)$, or
+  $w_i = #avcrb($ell_i$, $\_$, $beta_i$, $\_$, $\_$, $\_$, $\_$, $\_$)$,
+  $#jread($Omega$, $\_$, $#avcrl($\_$, $ell_i$, $\_$, $beta_i$, $\_$, $\_$, $\_$, $v_i$)$)$ and
+  $Gamma tack.r lambda <= beta_i$ ($n >= 0$; the $P_i$ may enter other shared loans);
 - $Gamma tack.r lambda <= alpha_0$ for every mutable borrow
-  $#avmb($ell'$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$ dereferenced by $P$, and for
+  $#avmb($ell'$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$ dereferenced by one of the $P_i$, and for
   every reserved loan $#avrl($#kw("res")$, $ell'$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-    $#kw("vis")'$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$ entered by $P$.
+    $#kw("vis")'$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$ entered by one of the $P_i$.
 
 The hidden constraints are *closed* in $Gamma$ and $Omega$, written $#pshcclosed($Gamma$, $Omega$)$,
 if for every shared borrow $#jread($Omega$, $pi_b$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$
