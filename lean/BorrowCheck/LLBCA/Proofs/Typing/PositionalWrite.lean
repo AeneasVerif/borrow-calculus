@@ -1086,12 +1086,14 @@ theorem HasTypeY.bot_write_back {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
       (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
   have hf' : Forgettable D Δ Γ none Α Y false u' := by
     -- TODO(exadt-w3): LLBCα forgettability along the write path with the image going down
-    -- (counterpart of `Forgettable.write_congr`): the leaf by `hleafForget` (whose
-    -- `no_forbidden` premise for the leaf image must be propagated along the path); the chains of
-    -- Forgettable-MutableBorrow / -ReservedLoan (in `kill(Γ, β)`) and the `chain_forget` of the
-    -- leaf rules get the step `toBC(c') ≤ toBC(c)` of the child prepended (`Chain.cons`,
-    -- `chainForget.cons`, the step from `Write.extSubtype_back` in `kill(Γ, β)`, which binds
-    -- nothing); the hidden lifetimes, hence the budgets, are unchanged.
+    -- (counterpart of `Forgettable.write_congr`): the leaf by `hleafForget`; the chains of
+    -- Forgettable-MutableBorrow / -ReservedLoan (in `kill(Γ, β)`) get the step
+    -- `toBC(c') ≤ toBC(c)` of the child prepended (`Write.extSubtype_back` in `kill(Γ, β)`,
+    -- which binds nothing); the hidden lifetimes, hence the budgets, are unchanged. Missing:
+    -- `Γ.NoForbidden toBC(c)` for the nodes `c` of the path below a node whose image ignores
+    -- the child (cyclic / virtual / activated / reserved-with-`res = false` / folded ADT
+    -- nodes): `hnf` only covers the lifetimes of `toBC(u)`, while `Write.extSubtype_back` and
+    -- `hleafForget` need `no_forbidden` of the child images.
     sorry
   have hct' : CompatType D u' τ_b :=
     (hstep.toCompatRec_target hD hwf.toBC hwf.toBC_closed).trans hct
