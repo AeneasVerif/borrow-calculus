@@ -52,6 +52,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
         (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true ∧
       returned.AllValidLifetimes Γ ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current returned ∧
+      returned.retained = current.retained ∧
       EnvWrite Ω π_l
         (if res then
           .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
@@ -92,7 +93,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2.2 t ht
-  obtain ⟨returned, hs, ht, hw, hl, hclean⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hclean, hret⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA rfl hlLoan.2.2.2.2.1 hvalid hseq
       (hinv.hiddenInv.transportFree.2.2.2.1 hloan hborrow)
@@ -174,7 +175,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow'
       (by intro target hold; simpa only [hBorrowImage] using hold)
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl,
-    subtypedValSequence.links hD hcurWfA hs, hwLoan', hwBorrow', hstep, hstrict, he₂⟩
+    subtypedValSequence.links hD hcurWfA hs, hret, hwLoan', hwBorrow', hstep, hstrict, he₂⟩
 
 theorem Value.resLoan_activated_lifetimes {Γ : BC.LftCtx} {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime} {p_l f_l : BC.Value}

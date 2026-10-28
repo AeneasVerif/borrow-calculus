@@ -381,7 +381,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     CheckedVmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hretEq_r⟩ :=
     hinv.restore_virtualMutLoan_at_dead_noHard hread hα₀ hhard
   /- `ReorgEnd-VirtualMutableLoan` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
@@ -429,12 +429,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     rw [← Value.mem_hiddenAdtM, ← hsequence.hiddenAdtM_eq, Value.mem_hiddenAdtM]
     exact hx
   have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
-    -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden lifetimes
-    -- of the virtual mutable loan's value. LLBCα subtyping may add retained lifetimes only by
-    -- Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the backward transport uses
-    -- with `η⃗ = []`; needs `retained(v') = retained(v)` as a conclusion of
-    -- `transportSubtypeBackwardCoreH` (threaded to `RestoredSequenceAt`).
-    exact sorry
+    rw [hretEq_r]
+    exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
      is too. -/
@@ -866,15 +862,11 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
     (¬ Path.Disjoint π_l π_b → CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b) := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
-      hvalid_r, hclean_r, hlinks_r⟩ :=
+      hvalid_r, hclean_r, hlinks_r, hretEq_r⟩ :=
     hrestored
   have hret_r : v_r.retained.toFinset ⊆ v.hiddenOf.toFinset := by
-    -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden lifetimes
-    -- of the borrowed value. LLBCα subtyping may add retained lifetimes only by
-    -- Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the backward transport uses
-    -- with `η⃗ = []`; needs `retained(v') = retained(v)` as a conclusion of
-    -- `transportSubtypeBackwardCoreH` (threaded to `RestoredSequenceAt`).
-    exact sorry
+    rw [hretEq_r]
+    exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
   /- `ReorgEnd-MutableBorrow-Kill` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
      index the restore lemma reports — is exactly what such a walk accumulates.
