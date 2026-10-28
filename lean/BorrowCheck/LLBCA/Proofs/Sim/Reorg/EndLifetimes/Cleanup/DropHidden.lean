@@ -731,8 +731,8 @@ theorem HasTypeY.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
   | box hsrc htgt _ ih =>
     subst hsrc
     exact .box rfl htgt ih
-  | @bot _ _ _ v _ _ _ htgt hX hXc hxf hf hct hnfv =>
-    refine .bot htgt hX hXc (by rw [Value.toBC_dropDeadHidden]; exact hxf)
+  | @bot _ _ _ _ v _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnfv =>
+    refine .bot htgt hY hc (by rw [Value.toBC_dropDeadHidden]; exact hch) hxf hcompat
       (Forgettable.dropDeadHidden v hf) (CompatType.dropDeadHidden hct)
       (by rw [Value.toBC_dropDeadHidden]; exact hnfv)
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>

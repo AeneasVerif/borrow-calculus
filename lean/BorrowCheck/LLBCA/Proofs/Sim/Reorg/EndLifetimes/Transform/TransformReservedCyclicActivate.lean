@@ -222,10 +222,10 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
     rw [activationCutNew_hiddenOf, activationCutNew_own]
     exact hY
   | tail _ hch hY hcons hnf ih => exact .tail (ih hv) hch hY hcons hnf
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv
-    refine .bot htgt hX hXc (activationCut_image ▸ hxf) (Forgettable.of_resBorrow_activate hf)
-      ?_ (activationCut_image ▸ hnf)
+    refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
+      (Forgettable.of_resBorrow_activate hf) ?_ (activationCut_image ▸ hnf)
     unfold CompatType at hct ⊢
     rw [activationCut_image]
     exact hct

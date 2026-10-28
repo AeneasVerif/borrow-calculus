@@ -840,10 +840,10 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
     exact .box rfl htgt (ih d hd)
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro w h
-    exact .bot htgt hX hXc (h.toBC_eq ▸ hxf) (h.forgettable hf) (h.compatType_exact hct)
-      (h.toBC_eq ▸ hnf)
+    exact .bot htgt hY hc (h.toBC_eq ▸ hch) hxf hcompat (h.forgettable hf)
+      (h.compatType_exact hct) (h.toBC_eq ▸ hnf)
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
     intro w h
     subst hsrc

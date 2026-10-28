@@ -1502,17 +1502,56 @@ theorem _root_.BorrowCheck.BC.ExtLftCtx.Equiv.withConsumed_union {Γ Γ' : BC.Ex
     (Γ.withConsumed (Γ.consumed ∪ S)).Equiv (Γ'.withConsumed (Γ'.consumed ∪ S)) :=
   ⟨h.1, h.2.1, h.2.2.1, Finset.union_subset_union h.2.2.2 subset_rfl⟩
 
-/-- `chain_forget` under an equivalent context: the chain transports by `Chain.equiv`, the
+/-- `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)` with the end `τ'` of its chain exposed
+    (proof-side): HasType-Bot unfolds `chain_forget` and reads `τ'` (`𝒟 ⊢ τ' ~ τ_b`). -/
+def chainForgetAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Option Lifetime)
+    (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool) (τ τ' : BC.Value) : Prop :=
+  ∃ (Y₁ : Multiset Lifetime) (X : Finset Lifetime),
+    Y₁ + X.val ≤ Y ∧ (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ ∧
+    Chain D Δ Γ Y₁ Α .regular τ τ' ∧
+    BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) μ Α inside τ'
+
+theorem chainForget.of_at {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ τ' : BC.Value}
+    (h : chainForgetAt D Δ Γ μ Α Y inside τ τ') : chainForget D Δ Γ μ Α Y inside τ := by
+  obtain ⟨Y₁, X, hY, hc, hch, hf⟩ := h
+  exact ⟨Y₁, X, τ', hY, hc, hch, hf⟩
+
+theorem chainForget.to_at {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α Y inside τ) : ∃ τ', chainForgetAt D Δ Γ μ Α Y inside τ τ' := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  exact ⟨τ', Y₁, X, hY, hc, hch, hf⟩
+
+/-- HasType-Bot from its BC premises packed as `chainForgetAt`. -/
+theorem HasTypeY.bot_of_at {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value}
+    (htgt : target = .bot τ_b) (h : chainForgetAt D Δ Γ none Α Y false v.toBC τ')
+    (hcompat : BC.Compat D τ' τ_b) (hf : Forgettable D Δ Γ none Α Y false v)
+    (hct : CompatType D v τ_b) (hnf : Γ.NoForbidden v.toBC) :
+    HasTypeY D Δ Γ Α Y v target := by
+  obtain ⟨Y₁, X, hY, hc, hch, hxf⟩ := h
+  exact .bot htgt hY hc hch hxf hcompat hf hct hnf
+
+/-- `chainForgetAt` under an equivalent context: the chain transports by `Chain.equiv`, the
     final BC forgettability by `BC.ExtSubtype.equiv_all`. -/
+theorem chainForgetAt.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ τ' : BC.Value}
+    (h : chainForgetAt D Δ Γ μ Α Y inside τ τ') (hE : Γ.Equiv Γ') :
+    chainForgetAt D Δ Γ' μ Α Y inside τ τ' := by
+  obtain ⟨Y₁, X, hY, hc, hch, hf⟩ := h
+  refine ⟨Y₁, X, hY, BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hc hE.2.2.2,
+    hch.equiv hE, BC.ExtSubtype.equiv_all.2 hf _ ?_⟩
+  rw [hE.2.2.1]
+  exact hE.withExists _
+
+/-- `chain_forget` under an equivalent context (`chainForgetAt.equiv`). -/
 theorem chainForget.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
     (h : chainForget D Δ Γ μ Α Y inside τ) (hE : Γ.Equiv Γ') :
     chainForget D Δ Γ' μ Α Y inside τ := by
-  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
-  refine ⟨Y₁, X, τ', hY, BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hc hE.2.2.2,
-    hch.equiv hE, BC.ExtSubtype.equiv_all.2 hf _ ?_⟩
-  rw [hE.2.2.1]
-  exact hE.withExists _
+  obtain ⟨τ', h'⟩ := h.to_at
+  exact chainForget.of_at (h'.equiv hE)
 
 /-- Enlarging the budget of `chain_forget`. -/
 theorem chainForget.mono_budget {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
@@ -1660,12 +1699,9 @@ theorem HasTypeY.equiv {Δ : TyVarCtx} {Γ Γ' : BC.ExtLftCtx} {Α : BC.LftSet}
   | shrLoanHidden hsrc _ ih => exact .shrLoanHidden hsrc (ih hE)
   | ghost hsrc _ ih => exact .ghost hsrc (ih hE)
   | box hsrc htgt _ ih => exact .box hsrc htgt (ih hE)
-  | bot htgt hX hXc hxf hf hct hnf =>
-    refine .bot htgt hX (BC.ExtLftCtx.Equiv.inter_eq_empty_of_subset hXc hE.2.2.2) ?_
-      (hf.equiv hE) hct (hE.noForbidden hnf)
-    refine BC.ExtSubtype.equiv_all.2 hxf _ ?_
-    rw [hE.2.2.1]
-    exact hE.withExists _
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
+    have hat : chainForgetAt D Δ _ none _ _ false _ _ := ⟨_, _, hY, hc, hch, hxf⟩
+    exact HasTypeY.bot_of_at htgt (hat.equiv hE) hcompat (hf.equiv hE) hct (hE.noForbidden hnf)
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
     exact .ifThenElseTrue hsrc htgt hYv hdisj (hE.noForbidden hnf) (ih hE)
   | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
@@ -1839,12 +1875,12 @@ private theorem mem_hiddenOf_foldl {vs : List Value} {w : Value} (hw : w ∈ vs)
     are never forbidden in its step contexts (ExtSubtype-SharedLoan-Subsumed and
     ExtForgettable-SharedLoan only accept non-forbidden witnesses). There is no `inside = true`
     exception: the chain reads the index at any `inside` (session 2026-10-27u, D-α). -/
-theorem chainForget.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+theorem chainForgetAt.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-    {τ : BC.Value} {S : Finset Lifetime} (h : chainForget D Δ Γ μ Α Y inside τ)
+    {τ τ' : BC.Value} {S : Finset Lifetime} (h : chainForgetAt D Δ Γ μ Α Y inside τ τ')
     (hΑ : AlphaRetargetHidden Γ.ctx S Α Α') (hS : Γ.forbidden ⊆ S) (hY : ∀ a ∈ Y, a ∈ S) :
-    chainForget D Δ Γ μ Α' Y inside τ := by
-  obtain ⟨Y₁, X, τ', hYX, hc, hch, hf⟩ := h
+    chainForgetAt D Δ Γ μ Α' Y inside τ τ' := by
+  obtain ⟨Y₁, X, hYX, hc, hch, hf⟩ := h
   have hY₁ : ∀ a ∈ Y₁, a ∈ S := fun a ha =>
     hY a (Multiset.mem_of_le (le_trans (Multiset.le_add_right _ _) hYX) ha)
   have hXS : ∀ a ∈ X, a ∈ S := fun a ha =>
@@ -1857,7 +1893,7 @@ theorem chainForget.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · exact hγ a ha (hS (Finset.mem_union_left _ hfa))
     · exact hγ a ha (hX' a hfa)
     · exact hγ a ha (hS (Finset.mem_union_right _ hfa))
-  refine ⟨Y₁, X, τ', hYX, hc, hch.map (fun _ => le_rfl) (fun X' hX' a b hab => ?_), ?_⟩
+  refine ⟨Y₁, X, hYX, hc, hch.map (fun _ => le_rfl) (fun X' hX' a b hab => ?_), ?_⟩
   · refine hab.retarget_alpha (fun β hβ => ?_)
     rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
     · exact Or.inl hd
@@ -1868,6 +1904,16 @@ theorem chainForget.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · exact Or.inr (Or.inl hd)
     · exact Or.inr (Or.inr (Or.inl hm))
     · exact Or.inr (Or.inr (Or.inr ⟨γ, hγ, hnf hXS γ hγS, hle⟩))
+
+/-- Retargeting the enclosing shared-loan set of `chain_forget`
+    (`chainForgetAt.change_alpha_core`). -/
+theorem chainForget.change_alpha_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {μ : Option Lifetime} {Α Α' : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+    {τ : BC.Value} {S : Finset Lifetime} (h : chainForget D Δ Γ μ Α Y inside τ)
+    (hΑ : AlphaRetargetHidden Γ.ctx S Α Α') (hS : Γ.forbidden ⊆ S) (hY : ∀ a ∈ Y, a ∈ S) :
+    chainForget D Δ Γ μ Α' Y inside τ := by
+  obtain ⟨τ', h'⟩ := h.to_at
+  exact chainForget.of_at (h'.change_alpha_core hΑ hS hY)
 
 /-- A set covering a multiset covers a smaller one. -/
 private theorem mem_of_le_cover {S : Finset Lifetime} {m m' : Multiset Lifetime} (h : m ≤ m')
@@ -2178,18 +2224,15 @@ theorem HasTypeY.retarget_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.Lft
     intro Α' S hΓ hYS hC hV hΑ
     exact .box hsrc htgt (ih hΓ hYS hC (fun γ hγ => hV γ (by
       rw [hsrc]; simpa [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hγ)) hΑ)
-  | @bot Γ _ Y _ _ _ X htgt hX hXc hxf hf hct hnfv =>
+  | @bot Γ _ Y _ _ _ _ _ _ htgt hY hc hch hxf hcompat hf hct hnfv =>
     intro Α' S hΓ hYS hC hV hΑ
-    have hXS : X ⊆ S := fun γ hγ => hYS γ (Multiset.mem_of_le hX (Finset.mem_val.mpr hγ))
-    refine .bot htgt hX hXc (hxf.change_alpha (fun β hβ => ?_))
-      (hf.change_alpha_core hΑ ?_ hYS hV) hct hnfv
-    · rcases hΑ β hβ with hd | hm | ⟨γ, hγ, hγS, hle⟩
-      · exact Or.inr (Or.inl hd)
-      · exact Or.inr (Or.inr (Or.inl hm))
-      · exact Or.inr (Or.inr (Or.inr ⟨γ, hγ, hnfX hΓ hC hXS hγS, hle⟩))
-    · intro a hfa
+    have hS : Γ.forbidden ⊆ S := by
+      intro a hfa
       simp only [BC.ExtLftCtx.forbidden, hΓ, Finset.empty_union] at hfa
       exact hC hfa
+    have hat : chainForgetAt D Δ Γ none _ Y false _ _ := ⟨_, _, hY, hc, hch, hxf⟩
+    exact HasTypeY.bot_of_at htgt (hat.change_alpha_core hΑ hS hYS) hcompat
+      (hf.change_alpha_core hΑ hS hYS hV) hct hnfv
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
     intro Α' S hΓ hYS hC hV hΑ
     exact .ifThenElseTrue hsrc htgt hYv hdisj hnf

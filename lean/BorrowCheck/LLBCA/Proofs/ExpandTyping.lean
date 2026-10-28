@@ -44,17 +44,30 @@ theorem Pin.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       ⟨⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩,
         hab.expandRec hD s c hwa hca⟩)
 
-/-- `chain_forget` is preserved by conditional simplification of its type (closed world): the
-    chain by `Chain.expandRec`, the final BC forgettability by `BC.ExtForgettable.expandRec`. -/
+/-- `chainForgetAt` is preserved by conditional simplification of its type (closed world): the
+    chain by `Chain.expandRec`, the final BC forgettability by `BC.ExtForgettable.expandRec`;
+    the chain end `τ'` is simplified too, and stays compatible with the original end. -/
+theorem chainForgetAt.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+    {inside : Bool} {τ τ' : BC.Value} (s : SymbolId) (c : Bool)
+    (h : chainForgetAt D Δ Γ μ Α Y inside τ τ') (hw : τ.WellFormedL D Δ.toBC)
+    (hc : τ.Closed) :
+    chainForgetAt D Δ Γ μ Α Y inside (τ.expandFn s c) (τ'.expandFn s c) ∧
+      BC.Compat D (τ'.expandFn s c) τ' := by
+  obtain ⟨Y₁, X, hY, hcs, hch, hf⟩ := h
+  have hP := hch.induction (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) ⟨hw, hc⟩
+    (fun _ _ _ _ hab ⟨hwa, hca⟩ => ⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩)
+  exact ⟨⟨Y₁, X, hY, hcs, hch.expandRec hD s c hw hc, hf.expandRec hD s c hP.1 hP.2⟩,
+    BC.Value.compat_expandRec s c τ' hP.1 hP.2.toLCv⟩
+
+/-- `chain_forget` is preserved by conditional simplification (`chainForgetAt.expandRec`). -/
 theorem chainForget.expandRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
     {inside : Bool} {τ : BC.Value} (s : SymbolId) (c : Bool)
     (h : chainForget D Δ Γ μ Α Y inside τ) (hw : τ.WellFormedL D Δ.toBC) (hc : τ.Closed) :
     chainForget D Δ Γ μ Α Y inside (τ.expandFn s c) := by
-  obtain ⟨Y₁, X, τ', hY, hcs, hch, hf⟩ := h
-  have hP := hch.induction (fun a => a.WellFormedL D Δ.toBC ∧ a.Closed) ⟨hw, hc⟩
-    (fun _ _ _ _ hab ⟨hwa, hca⟩ => ⟨(hab.wellFormedL_iff hD hca).mp hwa, (hab.closed_iff hD).mp hca⟩)
-  exact ⟨Y₁, X, _, hY, hcs, hch.expandRec hD s c hw hc, hf.expandRec hD s c hP.1 hP.2⟩
+  obtain ⟨τ', h'⟩ := h.to_at
+  exact chainForget.of_at (h'.expandRec hD s c hw hc).1
 
 theorem Value.GuardsAgree.child {s : SymbolId} {c : Bool} {v w : Value} {e : PathElem}
     (h : v.GuardsAgree s c) (hc : v.childAt e = some w) : w.GuardsAgree s c :=
@@ -767,12 +780,14 @@ theorem HasTypeY.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨hwc, hvc, hgc⟩ := Value.expand_child (e := .deref) rfl hw hv hg
     exact .box (by simp only [Value.expandFn]) (by simp only [BC.Value.expandFn])
       (ih hΓ hwc hvc hgc)
-  | @bot Γ Α Y v _ τ_b X htgt hX hXc hxf hf hct hnf =>
+  | @bot Γ Α Y Y₁ v _ τ_b τ' X htgt hY hc hch hxf hcompat hf hct hnf =>
     intro _ hw hv hg
     subst htgt
     have hbc := Value.toBC_expand s c v hg
-    exact .bot (by simp only [BC.Value.expandFn]) hX hXc
-      (hbc ▸ hxf.expandRec hD s c hw.toBC hw.toBC_closed) (hf.expandFn hD s c hw hv hg)
+    have hat : chainForgetAt D Δ Γ none Α Y false v.toBC τ' := ⟨Y₁, X, hY, hc, hch, hxf⟩
+    obtain ⟨hat', hcomp'⟩ := hat.expandRec hD s c hw.toBC hw.toBC_closed
+    exact HasTypeY.bot_of_at (by simp only [BC.Value.expandFn]) (hbc ▸ hat')
+      (hcomp'.trans hcompat) (hf.expandFn hD s c hw hv hg)
       (CompatType.expand_left s c hw hg hct) (hbc ▸ noForbidden_expandFn s c hnf)
   | @ifThenElseTrue Γ Α Y Y_v _ v_c _ τ_i_0 τ τ' s' hsrc htgt hYv hdisj hnf _ ih =>
     intro hΓ hw hv hg

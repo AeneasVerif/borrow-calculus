@@ -1330,12 +1330,14 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
         hc.mapGen BC.Value.box (fun _ => le_rfl) (fun _ _ _ _ hab => .box rfl rfl hab)
     · simpa only [BC.ExtLftCtx.NoForbidden, Value.toBC, BC.Value.lifetimes] using hv
     · simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hτ
-  | @bot Γ Α Y v _ _ X htgt hX _ hxf _ hct hO3 =>
+  | @bot Γ Α Y Y₁ v _ τ_b τ' X htgt hY _ hch hxf hcompat _ _ hnf =>
     intro _
     subst htgt
-    refine ⟨Chain.of_step (X := X) (fun γ hγ => ?_)
-      (.bot rfl rfl hxf (BC.Compat.symm hct) (fun h => by cases h)), hO3, ?_⟩
-    · exact Multiset.count_pos.mpr (Multiset.mem_of_le hX (Finset.mem_val.mpr hγ))
+    refine ⟨hch.snoc_bind (X := X)
+      (.bot rfl rfl hxf (BC.Compat.symm hcompat) (fun h => by cases h)) (fun γ => ?_), hnf, ?_⟩
+    · have hle := Multiset.count_le_of_le γ hY
+      rw [Multiset.count_add, Multiset.count_eq_of_nodup X.nodup] at hle
+      simpa only [LftMultiset.count_ofMultiset, Finset.mem_val] using hle
     · simp [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes]
   | @ifThenElseTrue Γ Α Y Y_v _ v _ _ τ τ' s hsrc htgt hYv hdisj hnf _ ih =>
     intro hΓ

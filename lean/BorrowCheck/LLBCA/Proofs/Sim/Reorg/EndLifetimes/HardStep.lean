@@ -1216,15 +1216,16 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
         hα₀ rfl
-        (HasType.write_back_of_step (by simp only [Value.hiddenAdt])
+        (HasType.write_back_of_step hD (by simp only [Value.hiddenAdt])
           (by simp only [Value.retained])
-          (fun hΓ ht => HasTypeY.leaf_of_step (by simp only [Value.hiddenAdt])
+          (fun hΓ ht => HasTypeY.leaf_of_step hD (hvWeak.read hreadInner)
+            (by simp only [Value.hiddenAdt])
             (by simp only [Value.retained]) (by simp only [Value.own]) (by trivial)
             (fun _ hnf => cmlCreate_step hα'opt hnf)
             (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf) hΓ ht)
           (fun _ hnf => cmlCreate_step hα'opt hnf)
           (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf)
-          (hcyclicFuture hdisj) hreadInner hwriteInner)
+          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner)
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
