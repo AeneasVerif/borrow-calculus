@@ -131,6 +131,7 @@
 #let lwithhiddeneq(gr, g, g2) = $#gr = #helpers.lwithhidden(g, g2)$
 #let lsubsteq(s, g, g2) = $#helpers.lsubst(s, g) = #g2$
 #let lisextendc(g2, g, c) = $#g2 = #helpers.lextendc(g, c)$
+#let lisshcclose(g2, g, o, b, v) = $#g2 = #helpers.lshcclose(g, o, b, v)$
 // Reorg-RenameHidden: the swap `σ = {η ↦ η', η' ↦ η}`.
 #let lswap(a, b) = ${#a |-> #b, #b |-> #a}$
 

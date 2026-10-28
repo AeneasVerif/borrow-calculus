@@ -6448,7 +6448,7 @@
     ) $,
     $ #nrule(
       name: [Op-Copy],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $π$) quad #jacopy($D$, $Delta$, $Gamma$, $#punghost($v$)$, $v'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $π$) quad #jacopy($D$, $Delta$, $Gamma$, $#punghost($v$)$, $v'$)$, $#pshcclosed($Gamma$, $#econsanon($v'$, $Omega$)$)$),
       $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocopy($p$)$, $v'$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -6505,20 +6505,20 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $v_(a)$, $π$) quad #jlftlive($#lxctximplicit($Gamma$)$, $beta$)$, $#jlftge($#lxctximplicit($Gamma$)$, $alpha$, $beta$) quad #lisextendc($Gamma'$, $Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v_(a)$)$)$, $#jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$)$, $#efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $#avsl($#lltrue$, $ell$, $alpha$, $v_(a)$)$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $v_(a)$, $π$) quad #jlftlive($#lxctximplicit($Gamma$)$, $beta$)$, $#jlftge($#lxctximplicit($Gamma$)$, $alpha$, $beta$) quad #lisshcclose($Gamma'$, $Gamma$, $Omega'$, $beta$, $v_(a)$)$, $#phcvalid($Gamma'$, $Omega'$) quad #jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$)$, $#jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$) quad #efresh($Omega$, $ell$)$, $#jenvwrite($Omega$, $π$, $#avsl($#lltrue$, $ell$, $alpha$, $v_(a)$)$, $Omega'$)$),
       $#jevalg($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($p$)$, $#avsb($ell$, $beta$, $tau_(c)$, $beta$, $tau_(c)$)$, $Gamma'$, $Omega'$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenlargecyc($Gamma$, $Omega$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kimmut$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $π_(b)$) quad #jenvread($Omega_(1)$, $π_(l)$, $#avsl($"vis"_(l)$, $ell$, $alpha_(l)^?$, $v_(l)$)$)$, $#jlftlive($#lxctximplicit($Gamma$)$, $beta$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $beta$) quad #jplaceval($Gamma$, $Omega_(1)$, $π_(l) plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$)$, $#lisextendc($Gamma'$, $Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v_(a)$)$) quad #jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$) quad #efresh($Omega_(1)$, $ell'$)$, $#jenvwrite($Omega_(1)$, $π'$, $#avsl($#llfalse$, $ell'$, $beta$, $v_(a)$)$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenlargecyc($Gamma$, $Omega$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kimmut$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $π_(b)$) quad #jenvread($Omega_(1)$, $π_(l)$, $#avsl($"vis"_(l)$, $ell$, $alpha_(l)^?$, $v_(l)$)$)$, $#jlftlive($#lxctximplicit($Gamma$)$, $beta$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha_(0)$, $beta$) quad #jplaceval($Gamma$, $Omega_(1)$, $π_(l) plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$)$, $#lisshcclose($Gamma'$, $Gamma$, $Omega'$, $beta$, $v_(a)$) quad #phcvalid($Gamma'$, $Omega'$) quad #jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$) quad #efresh($Omega_(1)$, $ell'$)$, $#jenvwrite($Omega_(1)$, $π'$, $#avsl($#llfalse$, $ell'$, $beta$, $v_(a)$)$, $Omega'$)$),
       $#jevalg($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double (#pderef :: P))$)$, $#avsb($ell'$, $beta$, $tau_(c)$, $beta$, $tau_(c)$)$, $Gamma'$, $Omega'$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenlargecyc($Gamma$, $Omega$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#knoshrderef$, $#avsl($#lltrue$, $ell$, $alpha$, $v_(l)$)$, $π$) quad #jlftlive($#lxctximplicit($Gamma$)$, $beta$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha$, $beta$)$, $#jplaceval($Gamma$, $Omega_(1)$, $π plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$) quad #lisextendc($Gamma'$, $Gamma$, $#pshc($Gamma$, $#msharedexists($beta$)$, $v_(a)$)$)$, $#jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$) quad #efresh($Omega_(1)$, $ell'$) quad #jenvwrite($Omega_(1)$, $π'$, $#avsl($#llfalse$, $ell'$, $beta$, $v_(a)$)$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenlargecyc($Gamma$, $Omega$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#knoshrderef$, $#avsl($#lltrue$, $ell$, $alpha$, $v_(l)$)$, $π$) quad #jlftlive($#lxctximplicit($Gamma$)$, $beta$) quad #jlftge($#lxctximplicit($Gamma$)$, $alpha$, $beta$)$, $#jplaceval($Gamma$, $Omega_(1)$, $π plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$) quad #lisshcclose($Gamma'$, $Gamma$, $Omega'$, $beta$, $v_(a)$) quad #phcvalid($Gamma'$, $Omega'$)$, $#jsharedtypem($D$, $Delta$, $Gamma'$, $#msharedexists($beta$)$, $v_(a)$, $tau_(c)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $tau_(c)$) quad #efresh($Omega_(1)$, $ell'$) quad #jenvwrite($Omega_(1)$, $π'$, $#avsl($#llfalse$, $ell'$, $beta$, $v_(a)$)$, $Omega'$)$),
       $#jevalg($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double P)$)$, $#avsb($ell'$, $beta$, $tau_(c)$, $beta$, $tau_(c)$)$, $Gamma'$, $Omega'$)$,
     ) $)
   #v(1.4em)
@@ -6586,13 +6586,13 @@
 [
   #align(center, $ #nrule(
       name: [InstExists-Reveal],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$)$, $C subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists l < #kw("len")\(eta s\), c = #lconstr($lambda$, $eta s_(l)$))}$, $#llctxrecord($Gamma'$, $#lxctximplicit($Gamma$)."live"$, $#lxctximplicit($Gamma$)."frozen"$, $#fsetunion(${c in #lxctximplicit($Gamma$)."constraints" | c."longer" in.not {eta s}}$, $C$)$, $#lhidden($Gamma$) without {eta s}$)$, $forall c in #lxctximplicit($Gamma$)."constraints", c."longer" in eta s arrow.r.double #jlftle($#lxctximplicit($Gamma'$)$, $c."shorter"$, $c."longer"$)$, $#jenvwrite($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $#nil$)$, $Omega_(1)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$)$, $C subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists l < #kw("len")\(eta s\), c = #lconstr($lambda$, $eta s_(l)$))}$, $C_(H) subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists eta, eta in #lhidden($Gamma$) without {eta s} and c = #lconstr($lambda$, $eta$))}$, $#llctxrecord($Gamma'$, $#lxctximplicit($Gamma$)."live"$, $#lxctximplicit($Gamma$)."frozen"$, $#fsetunion($#fsetunion(${c in #lxctximplicit($Gamma$)."constraints" | c."longer" in.not {eta s}}$, $C$)$, $C_(H)$)$, $#lhidden($Gamma$) without {eta s}$)$, $forall c in #lxctximplicit($Gamma$)."constraints", c."longer" in eta s arrow.r.double #jlftle($#lxctximplicit($Gamma'$)$, $c."shorter"$, $c."longer"$)$, $#jenvwrite($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $#nil$)$, $Omega_(1)$) quad #pshcclosed($Gamma'$, $#pstripret($Omega_(1)$, ${eta s}$)$) quad #phcvalid($Gamma'$, $#pstripret($Omega_(1)$, ${eta s}$)$)$),
       $#jinstexistsv($Gamma$, $Omega$, $π$, $Gamma'$, $#pstripret($Omega_(1)$, ${eta s}$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [InstExists-View],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$)$, $C_(H) subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists l < #kw("len")\(eta s\), c = #lconstr($lambda$, $eta s_(l)$))} quad #lisextendc($Gamma'$, $Gamma$, $C_(H)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$, $eta s$)$)$, $C_(H) subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists l < #kw("len")\(eta s\), c = #lconstr($lambda$, $eta s_(l)$))}$, $C'_(H) subset.eq {c | exists lambda, lambda in #tobc($Gamma$)."live" and (exists eta, eta in #lhidden($Gamma$) and c = #lconstr($lambda$, $eta$))} quad #lisextendc($Gamma'$, $Gamma$, $#fsetunion($C_(H)$, $C'_(H)$)$)$, $#pshcclosed($Gamma'$, $Omega$) quad #phcvalid($Gamma'$, $Omega$)$),
       $#jinstexistsv($Gamma$, $Omega$, $π$, $Gamma'$, $Omega$)$,
     ) $)
 ],
