@@ -968,25 +968,25 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               (LftCtx.ofBC (Γ.toBC.freshBelow γ)) ∅ := by
             -- TODO(exadt-w3): `hwfv` read in the hidden-free view `ofBC(toBC(Γ).freshBelow γ)`.
             -- Missing: the type arguments `τs_v` and the pinned type `τ_fn_0` mention no hidden
-            -- lifetime of `Γs` (the hidden lifetimes are dead in `toBC(Γs)`). Orderings between
-            -- non-hidden lifetimes are the same in `Γs` and `toBC(Γs)` (a hidden constraint's
-            -- longer lifetime is hidden, and hidden lifetimes only precede hidden ones), the
-            -- signature witnesses `κ⃗` can be re-chosen by ending the hidden ones (as
-            -- `FnPtrSig.validArgs`), and the visible type `τ_fn` is hidden-free by provenance
-            -- (the operand reads a place of a named binding at a BC-visible position, or
-            -- Copy-FnPtr sets it to BC's shared view; `hidden_wf` covers `lifetimes_nl(toBC(w))`
-            -- = those of `τ_fn`). But `τs_v` and `τ_fn_0` never occur in `toBC`, so no invariant
-            -- excludes hidden lifetimes there: Reorg-Subtype-Exists may hide a lifetime `λ`
-            -- occurring only in the type arguments or the pinned type of a function pointer
-            -- outside the folded values (BC does not see them; its `hidden_wf` premise only
-            -- reads `toBC`), after which BC instantiates `λ` as dead (`γ`) and LLBCα as live
-            -- (`λ`). Proposal (owner decision): `exadt-par-w2.md`, session 3.
+            -- lifetime of `Γs` (orderings between non-hidden lifetimes agree in `Γs` and
+            -- `toBC(Γs)`; the visible type `τ_fn` is hidden-free by the operand's provenance).
+            -- `τs_v` easily holds hidden lifetimes (`f<T>() -> u32` at `T = &ν u32`, ν hidden by
+            -- an unrelated fold), and nothing excludes them from `τ_fn_0`. Design history
+            -- (owner decision: keep this TODO under the current rules; reports/exadt-par-w2.md,
+            -- sessions 3-9): B (hidden as dead at the call) and A/A2 (hidden-free fn-pointer
+            -- annotations, Copy-FnPtr re-instantiation) failed review (A2: re-instantiation not
+            -- always buildable, conjunct broken by exposure); F/F2 (fn-pointer facts in `Γ̂`,
+            -- `replace_dead(toBC(Γ₀), γ, ·)` at the call) close the three CallPtr obligations but
+            -- open Op-Copy completeness through a shared borrow (the shared-view chain is in
+            -- `ext(Γ)`); F3/(α) (Γ̂ pins of shared borrows) fails preservation by
+            -- Subtype-SharedBorrow at a typed hidden position using a hidden constraint.
             sorry
           have hvalidvB : (Value.fnPtr f τs_v τ_fn τ_fn_0).AllValidLifetimes
               (LftCtx.ofBC (Γ.toBC.freshBelow γ)) := by
             -- TODO(exadt-w3): `hvalidv` in the hidden-free view: needs `τs_v`, `τ_fn`,
             -- `τ_fn_0` free of hidden lifetimes; `τ_fn` follows from the operand's provenance,
-            -- `τs_v` and `τ_fn_0` are not covered by any invariant (as for `hwfvB`).
+            -- `τs_v` and `τ_fn_0` are not covered by any invariant. Kept under the current rules
+            -- (owner decision); design history at `hwfvB` and in reports/exadt-par-w2.md.
             sorry
           obtain ⟨lγ, τs_i, Ω''_bc, hinst, hlγ, hbcCall, hcons, hwidenFn, hvalΩ', hsig, hcwf⟩ :=
             callPtr_bc_reduction (Γw := LftCtx.ofBC (Γ.toBC.freshBelow γ))
@@ -1019,8 +1019,10 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             -- TODO(exadt-w3): `replace_dead` of the stored type arguments agrees in
             -- `toBC(Γ).freshBelow γ` and in `Γs`: on non-hidden lifetimes the two contexts have
             -- the same dead lifetimes, but a hidden lifetime is dead in the former (replaced by
-            -- `γ`) and live in the latter (kept). Missing: `τs_v` mentions no hidden lifetime,
-            -- which no invariant gives (see `hwfvB`; proposal in `exadt-par-w2.md`, session 3).
+            -- `γ`) and live in the latter (kept). Missing: `τs_v` mentions no hidden lifetime.
+            -- Kept under the current rules (owner decision); design history at `hwfvB` and in
+            -- reports/exadt-par-w2.md (F/F2 would change Eval-CallPtr to
+            -- `replace_dead(toBC(Γ₀), γ, τ_j)`, closing this case, but break Op-Copy).
             sorry
           have hconsΓ : ∀ f_d, D.HasFunDecl f f_d → ∀ σ : BC.Subst,
               (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → lγ[i]? = some (σ.applyLft α)) →
