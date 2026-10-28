@@ -136,7 +136,10 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id
       (wrapper_llbca_inv hD) Out hbc'
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
-  obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
+  have hhidL : wrapperLLBCAEnv.hiddenAdt ⊆ (LLBCA.LftCtx.ofBC BC.LftCtx.empty).hidden := by
+    intro x hx
+    simp [wrapperLLBCAEnv, LLBCA.Env.hiddenAdt, LLBCA.Env.bindings, LLBCA.Value.hiddenAdt] at hx
+  obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL hhidL henvL hevalA
   rw [wrapperStmt_subst] at hevalL
   obtain ⟨o_l, hevalP, hrel⟩ := PL.Sim.EvalStmt.simulation (wrapper_pl_inv hD) hevalL
   refine ⟨o_l, hevalP, ?_⟩

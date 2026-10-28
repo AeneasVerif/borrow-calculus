@@ -7,6 +7,58 @@ public import BorrowCheck.BC.Proofs.ReplaceDeadLifetimes
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- The evaluated arguments, held as anonymous bindings, keep the ADT hidden lifetimes of the
+    caller environment within `H`. -/
+private theorem arguments_hiddenAdt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : Nat}
+    {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value} {H : Finset Lifetime}
+    (hm : m = ops.length)
+    (hops : ∀ k < m, ∀ op, ops[k]? = some op →
+      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
+    (h0 : (Ωs 0).hiddenAdt ⊆ H) :
+    ∀ k ≤ m, (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).hiddenAdt ⊆ H := by
+  intro k
+  induction k with
+  | zero =>
+      intro _
+      simpa [Env.consAnonList] using h0
+  | succ k ih =>
+      intro hk
+      have hop := hops k (by omega) ops[k] (List.getElem?_eq_getElem (by omega))
+      have hstep := hop.hiddenAdt_subset (ih (by omega))
+      have hlist : ((List.range (k + 1)).map υs).reverse =
+          υs k :: ((List.range k).map υs).reverse := by
+        simp [List.range_succ]
+      rw [hlist]
+      exact hstep
+
+/-- The callee frame holds the arguments and bottoms: its ADT hidden lifetimes are those of the
+    held arguments. -/
+private theorem callee_entry_hiddenAdt {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
+    {Ω : Env} {H : Finset Lifetime}
+    (hs : (Env.consAnonList ((List.range f_d.inputs.length).map υs).reverse Ω).hiddenAdt ⊆ H) :
+    ((FunDecl.envCall f_d σ υs).pushCallFrame Ω).hiddenAdt ⊆ H := by
+  have htarget := callee_entry_values f_d σ υs Ω
+  rw [Env.hiddenAdt_consAnonList_subset] at hs
+  refine Env.hiddenAdt_subset_iff.mpr fun bv hbv => ?_
+  have hmem : bv.2 ∈ ((FunDecl.envCall f_d σ υs).pushCallFrame Ω).bindings.map Prod.snd :=
+    List.mem_map_of_mem hbv
+  rw [htarget] at hmem
+  simp only [List.mem_append, List.mem_cons] at hmem
+  rcases hmem with hl | ha | ho | hΩ
+  case inl =>
+    obtain ⟨p, -, he⟩ := List.mem_map.mp (List.mem_reverse.mp hl)
+    rw [← he]
+    simp [Value.hiddenAdt]
+  case inr.inl => exact hs.1 _ ha
+  case inr.inr.inl =>
+    rw [ho]
+    simp [Value.hiddenAdt]
+  case inr.inr.inr =>
+    obtain ⟨bv', hbv', he⟩ := List.mem_map.mp hΩ
+    rw [← he]
+    exact Env.hiddenAdt_subset_iff.mp hs.2 bv' hbv'
+
 /-- Initialize the actual callee frame, transport its entry subtype, and use
     the source body's code-parametric IH for the canonical target body. -/
 theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
@@ -44,7 +96,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
   have hwf := hs.declsWf.2 f f_d hd
   subst Γ₁
   obtain ⟨ws, Ω_m_l, hop_l, hvals, hEnv_m, hheld⟩ :=
-    argument_code_transfer hm hz hops hopsCode hs hEnv
+    argument_code_transfer hm hz hops hopsCode hs.1 hEnv
   have hlength : ws.length = f_d.inputs.length := by
     have he := hvals.length_eq
     simpa only [List.length_map, List.length_range, hi] using he.symm
@@ -54,12 +106,15 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
   have htypes := declared_types_subst_wellFormed hs.declsWf hwf hτ hst hwargs
   have hframeState : ExecutionState D Δ Γ.freeze
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) :=
-    weak_callee_entry (by simpa only [← hi] using hheld) htypes
+    ⟨weak_callee_entry (by simpa only [← hi] using hheld) htypes,
+      callee_entry_hiddenAdt (by
+        rw [← hi]
+        exact arguments_hiddenAdt hm hops (hz ▸ hs.2) m le_rfl)⟩
   let ρ := LLBC.FunDecl.callSubst f_d αs_l τs_l
   let Ω_init_l := (LLBC.FunDecl.envCall f_d ρ ws).pushCallFrame Ω_m_l
   let b_l := BC.Block.subst ρ f_d.body
   have htypeCompat := Program.call_declared_types_compatible (αs_l := αs_l)
-    hs.declsWf hs.1.tyVarsWf hwf hτ hst hwargs htypesCode
+    hs.declsWf hs.1.1.tyVarsWf hwf hτ hst hwargs htypesCode
   have hframeRel : EnvToLLBC D Δ
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) Ω_init_l :=
     (envCall_toLLBC hlength (by simpa only [← hi] using hvals) htypeCompat).pushCallFrame hEnv_m
@@ -75,16 +130,17 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LftCtx}
     have hv : ToLLBC D Δ (υs k) ws[k] := by
       have hkr : k < ((List.range m).map υs).length := by simpa using hkm
       simpa only [List.get_eq_getElem, List.getElem_map, List.getElem_range] using hvals.get hkr hk
-    obtain ⟨μ, hμ, hc⟩ := CompatType.toLLBC_weak hs.declsWf hs.1.tyVarsWf hvalue hcompat hv
+    obtain ⟨μ, hμ, hc⟩ := CompatType.toLLBC_weak hs.declsWf hs.1.1.tyVarsWf hvalue hcompat hv
     refine ⟨μ, hμ, hc.trans (htypeCompat _ ?_)⟩
     exact List.mem_append_left _ (List.mem_map.mpr
       ⟨f_d.inputs[k], List.mem_append_left _ (List.getElem_mem hki), rfl⟩)
   have hinit : LLBC.CallInit D Ω_l f αs_l τs_l ops_l b_l Ω_init_l :=
     .init hd hα hτ_l hop_l (.refl rfl) hlength rfl hinputCompat rfl rfl
   obtain ⟨Ω_body_l, hreorg, hEnv_body, hmemory⟩ :=
-    SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.bindingsWf
+    SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.1.bindingsWf
   have hbodyState : ExecutionState D Δ Γ.freeze Ω_e :=
-    ⟨hsub.weak_preservation hframeState.1, hsub.closedCycles hframeState.2⟩
+    ⟨⟨hsub.weak_preservation hframeState.1.1, hsub.closedCycles hframeState.1.2⟩,
+      hsub.hiddenAdt_subset.trans hframeState.2⟩
   have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode
   obtain ⟨o_l, hbody_l, hrel, hstate⟩ := ih hbody b_l hbodyCode hbodyState Ω_body_l hEnv_body
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩

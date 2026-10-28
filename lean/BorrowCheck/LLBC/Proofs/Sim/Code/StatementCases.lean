@@ -122,7 +122,7 @@ theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
   intro sl hcode hs Ω_l hEnv
   rw [BC.Statement.subst] at hcode
   obtain ⟨rv_l, rfl, hrvCode⟩ := Program.statement_erasure_inv hcode
-  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.code_toLLBC hrvCode hs hEnv
+  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.code_toLLBC hrvCode hs.1 hEnv
   have hs₁ := hrv.held_executionState_out hs
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   simp only [Capa.toLLBC] at hp_l
@@ -147,7 +147,7 @@ theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
   intro sl hcode hs Ω_l hEnv
   rw [BC.Statement.subst] at hcode
   obtain ⟨rv_l, rfl, hrvCode⟩ := Program.statement_erasure_inv hcode
-  exact ⟨.abort, .assignAbort rfl (hrv.code_toLLBC hrvCode hs hEnv) rfl, .abort rfl rfl,
+  exact ⟨.abort, .assignAbort rfl (hrv.code_toLLBC hrvCode hs.1 hEnv) rfl, .abort rfl rfl,
     trivial⟩
 
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
@@ -249,11 +249,12 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
       branches_l.map (Program.eraseBlock) := by
     simpa only [Call.substLitBranches_eq_map, Program.eraseLitBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
-  have hExpanded := SymbolicExpansion.envToLLBC hs.declsWf hs.1.bindingsWf
+  have hExpanded := SymbolicExpansion.envToLLBC hs.declsWf hs.1.1.bindingsWf
     hEnv symbol c
   have hstate : ExecutionState D Δ Γ (Ω.expandFn symbol c) :=
-    ⟨SymbolicExpansion.env_weakWellFormed hs.1 _ _,
-      SymbolicExpansion.env_closedCycles hs.2 _ _⟩
+    ⟨⟨SymbolicExpansion.env_weakWellFormed hs.1.1 _ _,
+      SymbolicExpansion.env_closedCycles hs.1.2 _ _⟩,
+      (Env.hiddenAdt_expandFn_subset symbol c Ω).trans hs.2⟩
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hstate Ω_l hExpanded
   have hp_lit : LLBC.Place Ω_l p .immut (.lit (.bool c)) π_l := by
     simpa only [Capa.toLLBC] using hp_l
