@@ -173,7 +173,8 @@ exact BC type, together with a pinned initial view $tau_0$. Well-formed values
 satisfy $#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $tau_p$, $tau_(p,0)$)$ and
 $#pn($Gamma$, $emptyset$, $#msharedstrict$, $tau_(c,0)$, $tau_c$)$
 (DMB, CMB: the current type may have been folded or unfolded by Reorg-Subtype-Exists), and
-$#xs($#lxext($Gamma$)$, $emptyset$, $#msharedexists($alpha^?$)$, $tau_0$, $tau$)$ (SB, DSB). A retained nonempty
+$#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $#tshrb($alpha_0$, $tau_0$)$, $#tshrb($alpha^?$, $tau$)$)$ and $Gamma tack.r alpha^? <= alpha_0$ (SB), and
+$#xs($#lxext($Gamma$)$, $emptyset$, $#mregular$, $#tshrb($alpha^?$, $tau_0$)$, $#tshrb($alpha^?$, $tau$)$)$ and $Gamma tack.r #ldead($alpha^?$)$ (DSB). A retained nonempty
 lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
 
@@ -185,7 +186,7 @@ subtyping does not change and on which the shared views of the pointer are ancho
 (as the initial view $tau_0$ of a shared borrow). The lifetime parameters of $f$ are
 chosen when calling the pointer, so the value does not store lifetime arguments. We
 maintain that $tau_"fn"$ is a function-pointer type, that
-$cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau_"fn"$, and that
+$#xs($#lxext($Gamma$)$, $emptyset$, $#msharedstrict$, $tau_("fn",0)$, $tau_"fn"$)$, and that
 $tau_("fn",0)$ is a shared supertype of the signature of $f$ instantiated with some lifetimes
 $#ov($kappa^?$)$ (free or $emptyset$ once ended), the fresh lifetimes $#ov($beta$)$ being
 bound by $tau_("fn",0)$:
@@ -266,7 +267,8 @@ We need ARL and ARB because it may happen that the BC view considers there
 is still a reserved borrow/loan while it has actually already been activated.
 We need CRL and CRB because ADTs may introduce cycle (a simple case consists
 in putting a reserved borrow in a mutable borrow whose corresponding loan is
-in the reserved loan).
+in the reserved loan). Well-formed CRL values retain a forgettable value:
+$#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$.
 
 = Environments <sec-llbca-environments>
 
@@ -2340,6 +2342,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
         $Lambda union {ell}$, $v_c$, $v'_c$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
         $#avcrl($#kw("vis")'$, $ell$, $Alpha_c$, $beta_0$, $beta'$, $tau_f$, $tau'_s$, $v'_c$)$)$,
@@ -2912,7 +2915,8 @@ judgement below has a result. In particular, `Copy-SharedBorrow` requires a
 shared borrow with any optional current lifetime; as in `SharedSubtype-SharedBorrow`,
 its subtyping premise relates the whole borrow, in some shared mode $m$. `Copy-FnPtr` may change the
 visible type of the copied function pointer to any function pointer type above
-its pinned initial visible type by shared subtyping (the copy keeps the pinned type):
+its pinned initial visible type by extended subtyping in `shared-strict` mode, as in its
+well-formedness (the copy keeps the pinned type):
 BC may copy a function pointer through a shared borrow, in which case the copy has
 the type given by the shared view, which is anchored on the pinned type.
 
@@ -3008,7 +3012,7 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     $ #nrule(
       name: [Copy-FnPtr],
       $tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'$)$, $tau'$)
-        quad cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau'_"fn"
+        quad #xs($#lxext($Gamma$)$, $emptyset$, $#msharedstrict$, $tau_("fn",0)$, $tau'_"fn"$)
         quad #jallvalid($Gamma$, $tau'_"fn"$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, $#avfnptr($f$, $#ov($tau$)$, $tau'_"fn"$, $tau_("fn",0)$)$)$,
     ) $),
