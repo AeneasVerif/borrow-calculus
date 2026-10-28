@@ -134,8 +134,8 @@ end Value.SatBelowMode
 /-- The saturation of a value below `ρ` (`Value.HiddenSatBelow`, given by the saturation of the
     hidden constraints for the content of a shared loan, `HiddenSaturated.loansHiddenSat`) is the
     hypothesis of the view transports in `shared-exists(ρ)`. -/
-theorem Value.SatBelowMode.of_hiddenSatBelow {Γ : LftCtx} {H : Finset Lifetime} {ρ : Lifetime}
-    {v : Value} (h : Value.HiddenSatBelow Γ ρ v) :
+theorem Value.SatBelowMode.of_hiddenSatBelow {Γ : LftCtx} {Ω : Env} {H : Finset Lifetime}
+    {ρ : Lifetime} {v : Value} (h : Value.HiddenSatBelow Γ Ω ρ v) :
     Value.SatBelowMode Γ H (.sharedExists (some ρ)) v := by
   intro ρ' hm «λ» _ hle c hc
   have hρ : ρ' = ρ := by
@@ -150,7 +150,7 @@ theorem Value.SatBelowMode.of_hiddenSatBelow {Γ : LftCtx} {H : Finset Lifetime}
     injection h₁ with h₂
     exact h₂.symm
   subst hlam
-  exact h c.shorter c.longer P (hle'.trans hle) ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP
+  exact h c.shorter c.longer _ (hle'.trans hle) (.read hr hP) ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
 
 /-- The contents of the shared loans of a saturated environment satisfy the hypothesis of the
     view transports in `shared-exists(ρ)`, for every lifetime `ρ` not hidden below the loan's
