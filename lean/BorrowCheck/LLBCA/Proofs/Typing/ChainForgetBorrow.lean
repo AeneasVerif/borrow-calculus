@@ -652,12 +652,12 @@ theorem MutSpine.step {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {m : BC.ExtSubtypeMod
           ‹BC.ExtSubtype _ _ Γ (BC.LftSet.filterLe _ _ _) _ _ τ'_c›⟩⟩,
         Or.inr ‹BC.ExtSubtype _ _ Γ.seal ∅ _ τ'_p _›.unseal⟩
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ hxf _ _ β₀ p₀ c₀ hR
-    subst he₀ he₁
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ _ _ _ _ hxf _ _ ihf hm β₀ p₀ c₀ hR
+    subst he₀ he₁ hm
     rcases hR.resLoan_inv with hR' | ⟨rfl, rfl, rfl⟩
     case inl =>
-      exact Or.inl ⟨_, _, _, .mutLoan rfl hR', BC.LftLe.refl rfl,
-        ⟨∅, Finset.empty_subset _, Or.inl rfl⟩, Or.inl rfl⟩
+      exact ((ihf rfl β₀ p₀ c₀ hR').wrap (fun _ _ _ h => .mutLoan rfl h)).mono_exists
+        (by simp [BC.ExtLftCtx.seal])
     case inr => exact MutStepResult.of_xf (.mutBorrow rfl) hxf
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁

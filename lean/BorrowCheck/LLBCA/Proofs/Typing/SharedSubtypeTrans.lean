@@ -1108,23 +1108,34 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γs Γwf : LftCtx} {Αwf Α : 
                 subst hαv hβv
                 exact .resLoanDeadRight rfl (hd.leDead ha') hwt.1 (hwt.1.symm.trans hwt.2.1)
                   (keyLoan hok.1 hb' hf' hkill hshc hi)
-        | resLoanActivate h₀ h₁ hne hdead hnf hcf hforget =>
+        | resLoanActivate h₀ h₁ hne hdead hb hnf hcf hforget hf ihf =>
             intro Γ mv hΓ hok hshc hv
             subst hΔx hΓx
-            have hstep := hok.view (Α := ∅) hD (hτwf hwf hv) hΓ
-              (BC.ExtSubtype.resLoanActivate (Δ := Δ.toBC) h₀ h₁ hne hdead hnf hcf hforget)
+            have hstep := hok.view hD (hτwf hwf hv) hΓ
+              (BC.ExtSubtype.resLoanActivate (Δ := Δ.toBC) h₀ h₁ hne hdead hb hnf hcf hforget hf)
             subst h₀ h₁
+            rw [BC.ExtLftCtx.seal_ext] at hf
+            have hb' := hΓ.lftLe hb
+            have hw0 := BC.Value.WellFormed.resLoan_iff.mp (hτwf hwf hv)
+            have hf' := hok.toStrict.view hD hw0.2.2.2.2.1 hΓ hf
+            have hkill : SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ →
+                SharedSubtypeVT D Δ (Γ.kill _) .sharedStrict v _ := fun hk =>
+              ihf (BC.ExtLftCtx.seal_ext Γ₀).symm (hΓ.trans (killSelf Γ _)) hok.toStrict
+                ShcOk.strict (hk.mono hD BC.ExtSubtypeMode.isShared_sharedStrict (killLe hb') (hτwf hwf hk))
             cases hv.toVTI hwf with
             | absorb habs => exact habs hstep
             | skip hi hlt hw hsk hwrap => exact hwrap (ihs hok.1 hlt hw (hsk _ hshc) hstep hi)
             | activatedResLoan hαv hβv _ _ _ hi =>
                 rw [BC.LftVar.monadLift_inj] at hαv hβv
                 subst hαv hβv
-                exact .activatedResLoanSkip rfl hi
+                exact .activatedResLoanSkip rfl
+                  (ihs hok.1 (by simp only [Value.activatedResLoan.sizeOf_spec]; omega) hwf.2.2.1
+                    (ShcOk.child (fun _ => by simp [Value.sharedHiddenConstraints]) hshc)
+                    (mlStep hok.1 hb' hf') hi)
             | resLoanDeadRight hαv hβv _ _ _ hi =>
                 rw [BC.LftVar.monadLift_inj] at hαv hβv
                 subst hαv hβv
-                exact hi
+                exact keyLoan hok.1 hb' hf' hkill hshc hi
         | resLoanDeadRight h₀ h₁ _ hdead _ _ _ hpc hcf =>
             intro Γ mv hΓ _ hshc hv
             subst hΓx h₀ h₁

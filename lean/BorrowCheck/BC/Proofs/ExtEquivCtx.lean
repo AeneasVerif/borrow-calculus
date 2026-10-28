@@ -356,8 +356,9 @@ theorem ExtSubtype.equiv_all {D : DeclCtx} {Δ : TyVarCtx} :
     rw [hE.filterLe_eq]
     exact ihc _ hE
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF Γ' hE
-    exact .resLoanActivate he₀ he₁ hne (hE.lftDead hdead) (hE.notForbidden hnf) hcf (ihF _ hE)
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf _ _ ihF ihf Γ' hE
+    exact .resLoanActivate he₀ he₁ hne (hE.lftDead hdead) (hE.lftLe hle)
+      ⟨hE.notForbidden hnf.1, hE.notForbidden hnf.2⟩ hcf (ihF _ hE) (ihf _ hE.sealed)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf Γ' hE
     exact .resLoanDeadRight he₀ he₁ hne (hE.lftDead hdead) (hE.notForbidden hnf)

@@ -97,9 +97,13 @@ theorem ExtSubtype.copyableD_live {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : ExtLft
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hβ⟩,
       ihf (hst m₀ _) hkill hcf⟩
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ hc
+    intro _ _ m₀ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hβ _ _ _ _ ihf _ hkill hc
     subst he₀ he₁
-    exact hc
+    obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
+    rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
+    subst hb
+    exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hβ⟩,
+      ihf (hst m₀ _) hkill hcf⟩
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _ hc
     subst he₀ he₁

@@ -435,6 +435,104 @@ theorem ForgetSide.mono_budget {Γ : LftCtx} {Alpha S S' : Finset Lifetime}
   case inr.inl => exact Or.inr (Or.inl h)
   case inr.inr => exact Or.inr (Or.inr h)
 
+/-- Composition of index retargetings. -/
+private theorem AlphaRetargetHidden.trans {Γ : BC.LftCtx} {S : Finset Lifetime}
+    {Α₁ Α₂ Α₃ : BC.LftSet} (h₁ : AlphaRetargetHidden Γ S Α₁ Α₂)
+    (h₂ : AlphaRetargetHidden Γ S Α₂ Α₃) : AlphaRetargetHidden Γ S Α₁ Α₃ := by
+  intro β hβ
+  rcases h₁ β hβ with hdead | hmem | ⟨γ, hγ, hnf, hle⟩
+  case inl => exact Or.inl hdead
+  case inr.inl => exact h₂ β hmem
+  case inr.inr =>
+    rcases h₂ γ hγ with hdead | hmem | ⟨δ, hδ, hnf', hle'⟩
+    case inl => exact Or.inl (hdead.leDead hle)
+    case inr.inl => exact Or.inr (Or.inr ⟨γ, hmem, hnf, hle⟩)
+    case inr.inr => exact Or.inr (Or.inr ⟨δ, hδ, hnf', .trans hle hle'⟩)
+
+/-- `ForgetSide` for a forgettability obligation in a context `Γ_e` weakening
+    `Γ.killSet Alpha` (Lean-only): the well-formedness index `Α` is read in `Γ.killSet Alpha`,
+    the forgettability index `Α'` in `Γ_e` (Forgettable-Adt checks the fields in
+    `Γ ∪ {μ^? ≤ η⃗}`). At `Γ_e = Γ.killSet Alpha` it is `ForgetSide` (`ForgetSide.toE`). -/
+def ForgetSideE (Γ : LftCtx) (Alpha : Finset Lifetime) (Γe : BC.LftCtx) (S : Finset Lifetime)
+    (Α Α' : BC.LftSet) (source : Value) : Prop :=
+  AlphaRetargetHidden Γe S Α Α' ∨ source.FrozenValue (Γ.killSet Alpha) ∨
+    ∀ β ∈ Α, BC.LftDead Γe β ∨ β ∈ Α'
+
+theorem ForgetSide.toE {Γ : LftCtx} {Alpha S : Finset Lifetime} {Α Α' : BC.LftSet}
+    {source : Value} (h : ForgetSide Γ Alpha S Α Α' source) :
+    ForgetSideE Γ Alpha (Γ.killSet Alpha) S Α Α' source :=
+  h
+
+namespace ForgetSideE
+
+variable {Γ : LftCtx} {Alpha S : Finset Lifetime} {Γe : BC.LftCtx}
+
+theorem tied {Α : BC.LftSet} {source : Value} : ForgetSideE Γ Alpha Γe S Α Α source :=
+  Or.inl (.of_kept fun _ hβ => Or.inr hβ)
+
+theorem descend {Α Α' : BC.LftSet} {source child : Value}
+    (h : ForgetSideE Γ Alpha Γe S Α Α' source)
+    (hfrozen :
+      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
+    ForgetSideE Γ Alpha Γe S Α Α' child := by
+  rcases h with h | h | h
+  case inl => exact Or.inl h
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr => exact Or.inr (Or.inr h)
+
+theorem descend_insert {Α Α' : BC.LftSet} {source child : Value} {α : Option Lifetime}
+    (h : ForgetSideE Γ Alpha Γe S Α Α' source)
+    (hfrozen :
+      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
+    ForgetSideE Γ Alpha Γe S (insert α Α) (insert α Α') child := by
+  rcases h with h | h | h
+  case inl => exact Or.inl (h.insert α)
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr =>
+    refine Or.inr (Or.inr (fun β hβ => ?_))
+    rcases Finset.mem_insert.mp hβ with rfl | hβ
+    case inl => exact Or.inr (Finset.mem_insert_self _ _)
+    case inr => exact (h β hβ).imp_right Finset.mem_insert_of_mem
+
+/-- Descent behind a borrow indirection: the well-formedness index is filtered in
+    `Γ.killSet Alpha`, the forgettability index in `Γ_e`. -/
+theorem descend_filterLe {Α Α' : BC.LftSet} {source child : Value} {μ : Option Lifetime}
+    (hΓe : BC.Ctx.Le (Γ.killSet Alpha) Γe) (h : ForgetSideE Γ Alpha Γe S Α Α' source)
+    (hfrozen :
+      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
+    ForgetSideE Γ Alpha Γe S (BC.LftSet.filterLe (Γ.killSet Alpha) μ Α)
+      (BC.LftSet.filterLe Γe μ Α') child := by
+  have hmove : AlphaRetargetHidden Γe S (BC.LftSet.filterLe (Γ.killSet Alpha) μ Α)
+      (BC.LftSet.filterLe Γe μ Α) := AlphaRetargetHidden.filterLe_ctxLe hΓe
+  rcases h with h | h | h
+  case inl => exact Or.inl (hmove.trans (h.filterLe μ))
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr => exact Or.inl (hmove.trans ((AlphaRetargetHidden.of_kept h).filterLe μ))
+
+theorem mono_budget {S' : Finset Lifetime} {Α Α' : BC.LftSet} {source : Value}
+    (h : ForgetSideE Γ Alpha Γe S Α Α' source) (hS : S' ⊆ S) :
+    ForgetSideE Γ Alpha Γe S' Α Α' source := by
+  rcases h with h | h | h
+  case inl =>
+    refine Or.inl fun β hβ => ?_
+    rcases h β hβ with hd | hm | ⟨γ, hγ, hnot, hle⟩
+    · exact Or.inl hd
+    · exact Or.inr (Or.inl hm)
+    · exact Or.inr (Or.inr ⟨γ, hγ, fun a ha hmem => hnot a ha (hS hmem), hle⟩)
+  case inr.inl => exact Or.inr (Or.inl h)
+  case inr.inr => exact Or.inr (Or.inr h)
+
+/-- Moving the forgettability side to a weaker context. -/
+theorem mono_ctx {Γe' : BC.LftCtx} {Α Α' : BC.LftSet} {source : Value}
+    (h : ForgetSideE Γ Alpha Γe S Α Α' source) (hΓe : BC.Ctx.Le Γe Γe') :
+    ForgetSideE Γ Alpha Γe' S Α Α' source := by
+  rcases h with h | h | h
+  case inl => exact Or.inl (h.ctxLe hΓe)
+  case inr.inl => exact Or.inr (Or.inl h)
+  case inr.inr => exact Or.inr (Or.inr fun β hβ => (h β hβ).imp_left hΓe.lftDead)
+
+end ForgetSideE
+
 /-- Lean-only budget shift of an end-of-write forgettability transport (`source` replaced by
     `target`): `Y ⊎ hidden(target) ⊆ Y' ⊎ hidden(source)`, i.e. the target budget `Y'` covers
     the source budget `Y` plus what the write adds to the hidden lifetimes. A write may add
@@ -526,17 +624,21 @@ structure Value.EndWritePreserves
       source.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside source →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside target
-  /-- `forgettable` in every context `⟨Γ, ∅, C⟩`, with the funding budget moving `Y ↦ Y'` and
-      the binding budget `U` unchanged (P3): Forgettable-Tuple / -Adt check a component in a
+  /-- `forgettable` in every context `⟨Γ_e, ∅, C⟩`, with the funding budget moving `Y ↦ Y'`
+      and the binding budget `U` unchanged (P3): Forgettable-Tuple / -Adt check a component in a
       context consuming its siblings' binding budgets, which must stay unchanged so that the
-      siblings keep their derivations. This is what the tuple case of `forgettable` uses. -/
-  forgettableU : ∀ {C : Finset Lifetime} {μ : Option Lifetime} {Α' : BC.LftSet}
-      {Y Y' U : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha Y'.toFinset Α Α' source →
+      siblings keep their derivations. This is what the tuple and ADT cases of `forgettable`
+      use. `Γ_e` weakens `Γ.killSet Alpha` (`BC.Ctx.Le`): Forgettable-Adt checks the fields
+      in the context extended with `μ^? ≤ η⃗` (the side condition is read in `Γ_e`,
+      `ForgetSideE`). -/
+  forgettableU : ∀ {Γe : BC.LftCtx} {C : Finset Lifetime} {μ : Option Lifetime}
+      {Α' : BC.LftSet} {Y Y' U : Multiset Lifetime} {inside : Bool},
+      BC.Ctx.Le (Γ.killSet Alpha) Γe →
+      ForgetSideE Γ Alpha Γe Y'.toFinset Α Α' source →
       LftMultiset.ShiftLe Y Y' source.hiddenOf target.hiddenOf →
       source.hiddenOf ≤ Y →
-      ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y U inside source →
-      ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y' U inside target
+      ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y U inside source →
+      ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y' U inside target
 
 /-- Lean-only: replacing `old` by `new` keeps the hidden lifetimes in every context: every
     lifetime has at least its multiplicity in `hidden(old)` in `hidden(new)`, and a lifetime
@@ -2033,13 +2135,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         exact .ifThenElse rfl
           (hpres.forgettable (hside.descend (fun h => h.1)) hshC (by cover_unwrap) hc)
           (ht.mono_budget (hshC.mono (hw.hiddenGrows hread hgr).le))
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | ifThenElse hv hc ht =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             exact .ifThenElse rfl
-              (hpres.forgettableU (hside.descend (fun h => h.1)) hshC (by cover_unwrap) hc) ht
+              (hpres.forgettableU hΓe (hside.descend (fun h => h.1)) hshC (by cover_unwrap) hc) ht
         | _ => simp only [reduceCtorEq] at *
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
       intro hwf hend hr hnw hnf hne hnfr hns hsv hnv hgr hfr
@@ -2104,24 +2206,29 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 (by cover_unwrap) hcurrent)
               (hfuture.mono_budget (hshC.mono hhid))
         | _ => simp only [reduceCtorEq] at *
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | resLoan hv hY₁ hcs hty hcurrent hfuture =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             refine .resLoan rfl hY₁ hcs ?_
-              (hpres.forgettableU (hside.descend_filterLe (fun h => h.2.2.2.2.1)) hshC
+              (hpres.forgettableU hΓe (hside.descend_filterLe hΓe (fun h => h.2.2.2.2.1)) hshC
                 (by cover_unwrap) hcurrent) hfuture
             by_cases hC : C = ∅
             case pos =>
               subst hC
-              exact Chain.cons_kill_subtype hsub hty
+              exact Chain.cons_kill_subtype (BC.Subtype.mono hΓe hsub) hty
             case neg =>
-              /- TODO(exadt-w3): K1 (a) and `hpath` at a reserved loan below a tuple / ADT
-                 component: the plain step `toBC(out) ≤ toBC(current)` (in `Γ`, at `∅`) must be
-                 prepended to the chain in `kill(⟨Γ, ∅, C⟩, α)`, i.e. lifted to an extended step
-                 in a context consuming `C ≠ ∅`; this needs `toBC(out)`, `toBC(current)` (and the
-                 step's intermediate types) free of `C`. -/
+              /- TODO(exadt-w3): K1 (a) at a reserved loan below a tuple / ADT component:
+                 the step `toBC(out) ≤ toBC(current)` must be prepended to the chain in
+                 `kill(⟨Γ_e, ∅, C⟩, α)`, `C ≠ ∅` the siblings' binding budgets. The plain step in
+                 `Γ.killSet Alpha` (`hpres.subtype`) does not suffice: K1 (a) is false
+                 (reports/exadt-par-w3.md, Session 10: an ADT whose `adt_lft_forgettable`
+                 witness can only be a lifetime of `C`). Needed: the step valid in a context
+                 `Γ₀` without the lifetimes of `C`, from which `kill(Γ_e, α)` is
+                 reached by `LftCtx.AddLiveChain` (then `ExtSubtype.of_subtype_addLiveChain`),
+                 i.e. a BC-origin `subtype` field of `Value.EndWritePreserves`, built from a
+                 BC-origin leaf step supplied by the callers. -/
               exact sorry
         | _ => simp only [reduceCtorEq] at *
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hw ih =>
@@ -2150,7 +2257,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             exact .cyclicResLoan rfl (hfuture.mono_budget (hshC.mono (hw.hiddenGrows hread hgr).le))
         | _ => simp only [reduceCtorEq] at *
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | cyclicResLoan hv hfuture =>
             cases hv
@@ -2180,7 +2287,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                   simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
                   exact Multiset.le_add_right _ _) hcov) hcurrent)
         | _ => simp only [reduceCtorEq] at *
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | activatedResLoan hv hnf hloan hcurrent =>
             cases hv
@@ -2188,7 +2295,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               hsh.unwrapR (R := ↑ηs) (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
                 (by simp only [Value.retained]) (by simp only [Value.retained])
             exact .activatedResLoan rfl hnf hloan
-              (hpres.forgettableU (hside.descend fun h => h.2.2.1) hshC
+              (hpres.forgettableU hΓe (hside.descend fun h => h.2.2.1) hshC
                 (LftMultiset.cover_of_le (by
                   simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
                   exact Multiset.le_add_right _ _) hcov) hcurrent)
@@ -2213,11 +2320,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, ← add_assoc]
                 exact Multiset.le_add_right _ _) hcov) hcurrent)
         | _ => simp only [reduceCtorEq] at *
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | ghost hv hcurrent =>
             cases hv
-            exact .ghost rfl (hpres.forgettableU (hside.descend fun h => h)
+            exact .ghost rfl (hpres.forgettableU hΓe (hside.descend fun h => h)
               (hsh.unwrapR (R := ↑ηs) (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
                 (by simp only [Value.retained]) (by simp only [Value.retained]))
               (LftMultiset.cover_of_le (by
@@ -2243,13 +2350,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (htype.mono_budget (hshC.mono (hw.hiddenGrows hread hgr).le))
               (hpres.forgettable (hside.descend fun h => h.2.2.1) hshC (by cover_unwrap) hcurrent)
         | _ => simp only [reduceCtorEq] at *
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | activatedResBorrow hv htype hcurrent =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             exact .activatedResBorrow rfl htype
-              (hpres.forgettableU (hside.descend fun h => h.2.2.1) hshC (by cover_unwrap)
+              (hpres.forgettableU hΓe (hside.descend fun h => h.2.2.1) hshC (by cover_unwrap)
                 hcurrent)
         | _ => simp only [reduceCtorEq] at *
   | @base value replacement out projs hP htarget =>
@@ -2266,14 +2373,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hnewSubtype.of_empty_alpha, ?_, ?_⟩
       · intro μ Α' Y Y' inside hside hsh hcov hf
         exact hnewForget hside hsh hcov hf
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
-        /- TODO(exadt-w3): K1 (a) at the leaf: the replacement's forgettability at the
-           unchanged binding budget `U`, in a context `⟨Γ, ∅, C⟩`. The callers supply the leaf
-           transport in `ext(Γ)` and at `U = Y` only (`Y ↦ Y'`, with `U` raised to `Y'`); the
-           form `(Y, U) ↦ (Y', U)` says that the replacement binds nothing the replaced value
-           did not, and in `⟨Γ, ∅, C⟩` it needs the leaf step `toBC(new) ≤ toBC(old)` lifted
-           to an extended step consuming `C` (and the backward forgettability transport in
-           `⟨Γ, ∅, C⟩` at a binding budget `U`). -/
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
+        /- TODO(exadt-w3): the leaf of `forgettableU`: the replacement's forgettability at
+           the unchanged binding budget `U`, in a context `⟨Γ_e, ∅, C⟩`. The callers supply the
+           leaf transport in `ext(Γ)` and at `U = Y` only (`Y ↦ Y'`, with `U` raised to `Y'`);
+           the form `(Y, U) ↦ (Y', U)` says that the replacement binds nothing the replaced
+           value did not. Needed from the callers: the backward forgettability transport in
+           `⟨Γ_e, ∅, C⟩` (`Γ_e` weakening `Γ.killSet Alpha`) at a binding budget `U`, whose
+           MB / RL heads prepend the leaf step `toBC(new) ≤ toBC(old)` in `⟨Γ_e, ∅, C⟩`: by K1 (a)′ (`ExtSubtype.of_subtype_addLiveChain`)
+           from the leaf step valid in a context without the lifetimes of `C` (the plain step
+           in `Γ.killSet Alpha` does not suffice: reports/exadt-par-w3.md, Session 10). -/
         exact sorry
   | @var source new target inner out name P Q
       hsource hP htarget hinner ih =>
@@ -2314,7 +2423,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         .refl (by simp only [Value.toBC]), ?_, ?_⟩
       · intro μ Α' Y Y' inside hside hsh hcov hf
         exact .var rfl (Forgettable.var_inv hf)
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | var hv htv =>
             cases hv
@@ -2342,12 +2451,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       · intro μ Α' Y Y' inside hside hsh hcov hf
         exact .box rfl (hpres.forgettable (hside.descend id) (by shift_unwrap) (by cover_unwrap)
           (Forgettable.box_inv hf))
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | box hv hin =>
             cases hv
             exact .box rfl
-              (hpres.forgettableU (hside.descend id) (by shift_unwrap) (by cover_unwrap) hin)
+              (hpres.forgettableU hΓe (hside.descend id) (by shift_unwrap) (by cover_unwrap) hin)
         | _ => simp only [reduceCtorEq] at *
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p
       current out P Q hsource hP htarget hinner ih =>
@@ -2412,24 +2521,29 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           (Chain.cons_kill_subtype hsub0 hsub_cf)
           (hpres.forgettable (hside.descend_filterLe (fun h => h.2.2.2.2)) hshC (by cover_unwrap)
             hinner_cf)
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | mutBorrow hv hY₁ hcs hsub_cf hinner_cf =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             refine .mutBorrow rfl hY₁ hcs ?_
-              (hpres.forgettableU (hside.descend_filterLe (fun h => h.2.2.2.2)) hshC
+              (hpres.forgettableU hΓe (hside.descend_filterLe hΓe (fun h => h.2.2.2.2)) hshC
                 (by cover_unwrap) hinner_cf)
             by_cases hC : C = ∅
             case pos =>
               subst hC
-              exact Chain.cons_kill_subtype hsub0 hsub_cf
+              exact Chain.cons_kill_subtype (BC.Subtype.mono hΓe hsub0) hsub_cf
             case neg =>
-              /- TODO(exadt-w3): K1 (a) and `hpath` at a mutable borrow below a tuple / ADT
-                 component: the plain step `toBC(out) ≤ toBC(current)` (in `Γ`, at `∅`) must be
-                 prepended to the chain in `kill(⟨Γ, ∅, C⟩, α)`, i.e. lifted to an extended step
-                 in a context consuming `C ≠ ∅`; this needs `toBC(out)`, `toBC(current)` (and the
-                 step's intermediate types) free of `C`. -/
+              /- TODO(exadt-w3): K1 (a) at a mutable borrow below a tuple / ADT component:
+                 the step `toBC(out) ≤ toBC(current)` must be prepended to the chain in
+                 `kill(⟨Γ_e, ∅, C⟩, α)`, `C ≠ ∅` the siblings' binding budgets. The plain step in
+                 `Γ.killSet Alpha` (`hpres.subtype`) does not suffice: K1 (a) is false
+                 (reports/exadt-par-w3.md, Session 10: an ADT whose `adt_lft_forgettable`
+                 witness can only be a lifetime of `C`). Needed: the step valid in a context
+                 `Γ₀` without the lifetimes of `C`, from which `kill(Γ_e, α)` is
+                 reached by `LftCtx.AddLiveChain` (then `ExtSubtype.of_subtype_addLiveChain`),
+                 i.e. a BC-origin `subtype` field of `Value.EndWritePreserves`, built from a
+                 BC-origin leaf step supplied by the callers. -/
               exact sorry
         | _ => simp only [reduceCtorEq] at *
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
@@ -2470,13 +2584,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
         exact .cyclicMutBorrow rfl (le_trans hY₁ (hshC.mono hhid)) (Finset.inter_empty _) hsub_cf
           (hpres.forgettable ForgetSide.tied hshC (by cover_unwrap) hin_cf)
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | cyclicMutBorrow hv hY₁ hcs hsub_cf hin_cf =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
             exact .cyclicMutBorrow rfl hY₁ hcs hsub_cf
-              (hpres.forgettableU ForgetSide.tied hshC (by cover_unwrap) hin_cf)
+              (hpres.forgettableU hΓe ForgetSideE.tied hshC (by cover_unwrap) hin_cf)
         | _ => simp only [reduceCtorEq] at *
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
@@ -2529,13 +2643,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           (hbc_cf.mono_budget (hshC.mono (hinner.hiddenGrows hreadInner hgr).le))
           (hpres.forgettable (hside.descend (fun h => h.2.2.1)) hshC (by cover_unwrap)
             hinner_cf)
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | virtualMutLoan hv hbc_cf hinner_cf =>
             cases hv
             have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
             exact .virtualMutLoan rfl hbc_cf
-              (hpres.forgettableU (hside.descend (fun h => h.2.2.1)) hshC (by cover_unwrap)
+              (hpres.forgettableU hΓe (hside.descend (fun h => h.2.2.1)) hshC (by cover_unwrap)
                 hinner_cf)
         | _ => simp only [reduceCtorEq] at *
   | @fakeMutLoan source new target inner out α
@@ -2562,12 +2676,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         exact .fakeMutLoan rfl hallow_cf
           (hpres.forgettable (hside.descend (fun h => h.2)) (by shift_unwrap) (by cover_unwrap)
             hinner_cf)
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | fakeMutLoan hv hallow_cf hinner_cf =>
             cases hv
             exact .fakeMutLoan rfl hallow_cf
-              (hpres.forgettableU (hside.descend (fun h => h.2)) (by shift_unwrap)
+              (hpres.forgettableU hΓe (hside.descend (fun h => h.2)) (by shift_unwrap)
                 (by cover_unwrap) hinner_cf)
         | _ => simp only [reduceCtorEq] at *
   | @bot source new target inner out τ
@@ -2603,7 +2717,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           .refl (by simp [Value.toBC]), ?_, ?_⟩
       · intro μ Α' Y Y' inside hside hsh hcov hf
         exact .bot rfl
-      · intro C μ Α' Y Y' U inside hside hsh hcov hf
+      · intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         exact .bot rfl
   | @shrLoan source new target inner out vis ℓ α
       P Q hsource hP htarget hinner ih =>
@@ -2644,27 +2758,28 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             simp only [if_true] at hpres ⊢
             exact hpres.forgettable (hside.descend_insert (fun h => h.2)) (by shift_unwrap)
               (by cover_unwrap) hinner_cf
-      have hforgetOutU : ∀ {C : Finset Lifetime} {μ : Option Lifetime} {Α' : BC.LftSet}
-          {Y Y' U : Multiset Lifetime} {inside : Bool},
-          ForgetSide Γ Alpha Y'.toFinset Α Α' (.shrLoan vis ℓ α inner) →
+      have hforgetOutU : ∀ {Γe : BC.LftCtx} {C : Finset Lifetime} {μ : Option Lifetime}
+          {Α' : BC.LftSet} {Y Y' U : Multiset Lifetime} {inside : Bool},
+          BC.Ctx.Le (Γ.killSet Alpha) Γe →
+          ForgetSideE Γ Alpha Γe Y'.toFinset Α Α' (.shrLoan vis ℓ α inner) →
           LftMultiset.ShiftLe Y Y' (Value.shrLoan vis ℓ α inner).hiddenOf
             (Value.shrLoan vis ℓ α out).hiddenOf →
           (Value.shrLoan vis ℓ α inner).hiddenOf ≤ Y →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y U inside (.shrLoan vis ℓ α inner) →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y' U inside (.shrLoan vis ℓ α out) := by
-        intro C μ Α' Y Y' U inside hside hsh hcov hf
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y U inside (.shrLoan vis ℓ α inner) →
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y' U inside (.shrLoan vis ℓ α out) := by
+        intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | shrLoan hv hallow_cf hinner_cf =>
             cases hv
             refine .shrLoan rfl hallow_cf ?_
             cases vis with
             | false =>
-                exact hpres.forgettableU
+                exact hpres.forgettableU hΓe
                   (by simpa only [Bool.false_eq_true, if_false] using
                     hside.descend (fun h => h.2)) (by shift_unwrap) (by cover_unwrap) hinner_cf
             | true =>
                 simp only [if_true] at hpres ⊢
-                exact hpres.forgettableU (hside.descend_insert (fun h => h.2)) (by shift_unwrap)
+                exact hpres.forgettableU hΓe (hside.descend_insert (fun h => h.2)) (by shift_unwrap)
                   (by cover_unwrap) hinner_cf
         | _ => simp only [reduceCtorEq] at *
       cases vis with
@@ -2718,15 +2833,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
          consumes its siblings' binding budgets, unchanged), its funding budget shifted by
          what the write adds (`LftMultiset.ShiftLe.split`); the siblings keep their
          derivations. -/
-      have hforgetU : ∀ {C : Finset Lifetime} {μ : Option Lifetime} {Α' : BC.LftSet}
-          {Y Y' U : Multiset Lifetime} {inside : Bool},
-          ForgetSide Γ Alpha Y'.toFinset Α Α' (.tuple vs) →
+      have hforgetU : ∀ {Γe : BC.LftCtx} {C : Finset Lifetime} {μ : Option Lifetime}
+          {Α' : BC.LftSet} {Y Y' U : Multiset Lifetime} {inside : Bool},
+          BC.Ctx.Le (Γ.killSet Alpha) Γe →
+          ForgetSideE Γ Alpha Γe Y'.toFinset Α Α' (.tuple vs) →
           LftMultiset.ShiftLe Y Y' (Value.tuple vs).hiddenOf
             (Value.tuple (vs.set index out)).hiddenOf →
           (Value.tuple vs).hiddenOf ≤ Y →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y U inside (.tuple vs) →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y' U inside (.tuple (vs.set index out)) := by
-        intro C μ Α' Y Y' U inside hside hsh hcov hf
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y U inside (.tuple vs) →
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y' U inside (.tuple (vs.set index out)) := by
+        intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
         cases hf with
         | @tuple _ _ _ _ _ _ _ _ Ys Us hv hlenY hsumY hfund hlenU hsumU hUs hall =>
             cases hv
@@ -2768,7 +2884,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 (i := index) (by simpa only [List.length_set] using hiY)
               simp only [List.getElem_set_self] at h
               exact h.trans hsum'
-            have hsideC : ForgetSide Γ Alpha
+            have hsideC : ForgetSideE Γ Alpha Γe
                 (Ys[index] + (out.hiddenOf - component.hiddenOf)).toFinset Α Α' component := by
               refine (hside.descend (fun h => ?_)).mono_budget
                 (Multiset.toFinset_subset.mpr (Multiset.subset_of_le hYiY'))
@@ -2808,7 +2924,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 simp only [List.getElem_set_self]
                 have hc := hall index hi hiY hiU
                 rw [hget] at hc
-                exact hpres.forgettableU (C := C ∪ (lftBudgetSumExcept Us index).toFinset)
+                exact hpres.forgettableU hΓe (C := C ∪ (lftBudgetSumExcept Us index).toFinset)
                   hsideC hshC hcovC hc
               case neg =>
                 simp only [List.getElem_set_ne hji]
@@ -2836,7 +2952,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       intro μ Α' Y Y' inside hside hsh hcov hf
       have hgrowT : (Value.tuple vs).hiddenOf ≤ (Value.tuple (vs.set index out)).hiddenOf :=
         (Value.HiddenGrows.tuple_set hlookup (hinner.hiddenGrows hreadInner hgr)).le
-      exact (hforgetU (C := ∅) hside hsh hcov hf).mono_budget le_rfl (hsh.mono hgrowT)
+      exact (hforgetU (C := ∅) (BC.Ctx.Le.refl _) hside.toE hsh hcov hf).mono_budget le_rfl (hsh.mono hgrowT)
   | @fieldAdt source new target component out T nn cons αs τs vs ηs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -2950,27 +3066,183 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
                 htyped hconsFalse k (by simpa using hk) hk'
-      have hforgetU : ∀ {C : Finset Lifetime} {μ : Option Lifetime} {Α' : BC.LftSet}
-          {Y Y' U : Multiset Lifetime} {inside : Bool},
-          ForgetSide Γ Alpha Y'.toFinset Α Α' (.adt T nn cons αs τs vs ηs) →
+      have hforgetU : ∀ {Γe : BC.LftCtx} {C : Finset Lifetime} {μ : Option Lifetime}
+          {Α' : BC.LftSet} {Y Y' U : Multiset Lifetime} {inside : Bool},
+          BC.Ctx.Le (Γ.killSet Alpha) Γe →
+          ForgetSideE Γ Alpha Γe Y'.toFinset Α Α' (.adt T nn cons αs τs vs ηs) →
           LftMultiset.ShiftLe Y Y' (Value.adt T nn cons αs τs vs ηs).hiddenOf
             (Value.adt T nn cons αs τs (vs.set index out) ηs).hiddenOf →
           (Value.adt T nn cons αs τs vs ηs).hiddenOf ≤ Y →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y U inside
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y U inside
             (.adt T nn cons αs τs vs ηs) →
-          ForgettableU D Δ ((BC.ExtLftCtx.ext (Γ.killSet Alpha)).withConsumed C) μ Α' Y' U inside
+          ForgettableU D Δ ((BC.ExtLftCtx.ext Γe).withConsumed C) μ Α' Y' U inside
             (.adt T nn cons αs τs (vs.set index out) ηs) := by
-        intro C μ Α' Y Y' U inside hside hsh hcov hf
-        /- TODO(exadt-w3): Forgettable-Adt checks field `k` in
-           `(Γ ∪ {μ^? ≤ η⃗}).withConsumed (Γ.consumed ∪ ⊎_(j≠k) U_j)`, whose lifetime context
-           is `Γ.ctx.extend [] (leEach μ η⃗)` (constraints `μ ≤ η` added, `μ` killed when some
-           `η` is dead), not `Γ`; so `EndWritePreserves.forgettableU`, stated over
-           `⟨Γ, ∅, C⟩`, does not apply to the written field. Needs the transport (and its
-           leaf, `ForgetSide` and the BC steps) over contexts `⟨Γ ∪ C', ∅, C⟩`; the budget
-           split is then as for tuples (`LftMultiset.ShiftLe.split`; for a folded ADT the
-           split keeps `Ys[k] = hidden(vs[k])`, since `hidden(c) ⊎ (hidden(c') ∖ hidden(c)) =
-           hidden(c')`). -/
-        sorry
+        intro Γe C μ Α' Y Y' U inside hΓe hside hsh hcov hf
+        cases hf with
+        | @adt _ _ _ _ _ _ _ _ T_d' _ _ _ _ _ _ Γf Ys Us hv hd' hconsIff hlenτ' hn' hlenvs'
+            hfold hΓf hlenY hlenU hconsT hconsF hUs hall =>
+            cases hv
+            have hiY : index < Ys.length := hlenY ▸ hi
+            have hiU : index < Us.length := hlenU ▸ hi
+            have hg : component.hiddenOf ≤ out.hiddenOf :=
+              (hinner.hiddenGrows hreadInner hgr).le
+            have hΓe' : BC.Ctx.Le Γe (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs)) :=
+              BC.Ctx.Le.self_extend_nil Γe _
+            have hctxE : ∀ X : Finset Lifetime, Γf.withConsumed X =
+                (BC.ExtLftCtx.ext (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs))).withConsumed
+                  X := by
+              intro X
+              subst hΓf
+              simp only [BC.ExtLftCtx.withConsumed, BC.ExtLftCtx.extendC, BC.ExtLftCtx.extend,
+                BC.ExtLftCtx.ext, Finset.empty_inter]
+            /- The written field's forgettability, in the field context, at a budget `Yk`
+               whose target set contains `Y'`'s. -/
+            have hfield : ∀ (Yk : Multiset Lifetime),
+                LftMultiset.ShiftLe Ys[index] Yk component.hiddenOf out.hiddenOf →
+                component.hiddenOf ≤ Ys[index] → Yk.toFinset ⊆ Y'.toFinset →
+                ForgettableU D Δ (Γf.withConsumed (Γf.consumed ∪
+                    (lftBudgetSumExcept Us index).toFinset)) μ Α' Yk Us[index] inside out := by
+              intro Yk hshk hcovk hYk
+              have hc := hall index hi hiY hiU
+              rw [hget] at hc
+              rw [hctxE] at hc ⊢
+              have hsideC : ForgetSideE Γ Alpha (Γe.extend [] (BC.LftOptConstraint.leEach μ ηs))
+                  Yk.toFinset Α Α' component := by
+                refine ((hside.descend (fun h => ?_)).mono_ctx hΓe').mono_budget hYk
+                simp only [Value.FrozenValue, Value.Frozen] at h ⊢
+                have hc := Values.Frozen.get h.1 index hi
+                rw [hget] at hc
+                exact hc
+              exact hpres.forgettableU (hΓe.trans hΓe') hsideC hshk hcovk hc
+            cases cons with
+            | false =>
+                have hYout : out.hiddenOf.toFinset ⊆ Y'.toFinset := by
+                  intro x hx
+                  have hcovT := hsh.cover hcov
+                  refine Multiset.mem_toFinset.mpr (Multiset.mem_of_le hcovT ?_)
+                  exact Value.mem_hiddenOf_of_childAt (e := .field index)
+                    (by simp only [Value.childAt, List.getElem?_set_self hi])
+                    (Multiset.mem_toFinset.mp hx)
+                have hYi : Ys[index] = component.hiddenOf := by
+                  have h := hconsF rfl index hi hiY
+                  rw [hget] at h
+                  exact h
+                refine .adt (Ys := Ys.set index out.hiddenOf) (Us := Us) rfl hd' hconsIff hlenτ'
+                  hn' (by simpa only [List.length_set] using hlenvs') hfold hΓf
+                  (by simpa only [List.length_set] using hlenY)
+                  (by simpa only [List.length_set] using hlenU) (fun hc => by cases hc) ?_ ?_ ?_
+                case refine_1 =>
+                  intro _ j hj hj'
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hconsF rfl j (by simpa only [List.length_set] using hj)
+                      (by simpa only [List.length_set] using hj')
+                case refine_2 =>
+                  intro j hj hj'
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                    exact (hUs index hj hiY).trans (hYi ▸ hg)
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hUs j hj (by simpa only [List.length_set] using hj')
+                case refine_3 =>
+                  intro j hj hj' hj''
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                    exact hfield out.hiddenOf (hYi ▸ LftMultiset.ShiftLe.root _ _)
+                      (le_of_eq hYi.symm) hYout
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hall j (by simpa only [List.length_set] using hj)
+                      (by simpa only [List.length_set] using hj') hj''
+            | true =>
+                obtain ⟨hsumY, hsumU, hfund⟩ := hconsT rfl
+                obtain ⟨h1, h2, h3, h4⟩ := listContext (new := out) hlookup
+                have hl : ∀ γ, (Value.adt T nn true αs τs vs ηs).hiddenOf.count γ +
+                    out.hiddenOf.count γ ≤
+                    (Value.adt T nn true αs τs (vs.set index out) ηs).hiddenOf.count γ +
+                      component.hiddenOf.count γ := by
+                  refine Value.hiddenOf_level_le
+                    (C := fun x => (∃ v ∈ vs.take index ++ vs.drop (index + 1), x ∈ Value.hiddenAdt v)
+                      ∨ x ∈ ηs.toFinset)
+                    (R := ((vs.take index ++ vs.drop (index + 1)).map Value.retained).sum)
+                    (fun x => by simp only [Value.hiddenAdt, Finset.mem_union,
+                      Values.mem_foldl_hiddenAdt_iff, Finset.notMem_empty, false_or, h1 x, or_assoc])
+                    (fun x => by simp only [Value.hiddenAdt, Finset.mem_union,
+                      Values.mem_foldl_hiddenAdt_iff, Finset.notMem_empty, false_or, h2 x, or_assoc])
+                    (by simp only [Value.retained, Values.foldl_retained_eq, zero_add, h3])
+                    (by simp only [Value.retained, Values.foldl_retained_eq, zero_add, h4]) ?_
+                  intro x hx hC
+                  rcases Finset.mem_union.mp (Write.hiddenAdt_subset_union hinner hreadInner hx) with
+                    hc | hn
+                  case inl => exact hc
+                  case inr =>
+                    have hxs : x ∈ (Value.adt T nn true αs τs vs ηs).hiddenAdt := by
+                      simp only [Value.hiddenAdt, Finset.mem_union, Values.mem_foldl_hiddenAdt_iff,
+                        Finset.notMem_empty, false_or]
+                      rcases hC with hC | hC
+                      case inl => exact Or.inl ((h1 x).mpr (Or.inr hC))
+                      case inr => exact Or.inr hC
+                    exact Read.hiddenAdt_subset hreadInner (hfr x hn hxs)
+                obtain ⟨hshC, hsum'⟩ := LftMultiset.ShiftLe.split hiY hsh hsumY hl hg
+                have hcovC : component.hiddenOf ≤ Ys[index] := by
+                  have h := hfund index hi hiY
+                  rw [hget] at h
+                  exact h
+                have hYiY' : Ys[index] + (out.hiddenOf - component.hiddenOf) ≤ Y' := by
+                  have h := lftBudgetSum_ge
+                    (Ys := Ys.set index (Ys[index] + (out.hiddenOf - component.hiddenOf)))
+                    (i := index) (by simpa only [List.length_set] using hiY)
+                  simp only [List.getElem_set_self] at h
+                  exact h.trans hsum'
+                refine .adt (Ys := Ys.set index (Ys[index] + (out.hiddenOf - component.hiddenOf)))
+                  (Us := Us) rfl hd' hconsIff hlenτ' hn'
+                  (by simpa only [List.length_set] using hlenvs') hfold hΓf
+                  (by simpa only [List.length_set] using hlenY)
+                  (by simpa only [List.length_set] using hlenU) (fun _ => ⟨hsum', hsumU, ?_⟩)
+                  (fun hc => by cases hc) ?_ ?_
+                case refine_1 =>
+                  intro j hj hj'
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                    exact hshC.cover hcovC
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hfund j (by simpa only [List.length_set] using hj)
+                      (by simpa only [List.length_set] using hj')
+                case refine_2 =>
+                  intro j hj hj'
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                    exact (hUs index hj hiY).trans (Multiset.le_add_right _ _)
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hUs j hj (by simpa only [List.length_set] using hj')
+                case refine_3 =>
+                  intro j hj hj' hj''
+                  by_cases hji : index = j
+                  case pos =>
+                    subst hji
+                    simp only [List.getElem_set_self]
+                    exact hfield _ hshC hcovC
+                      (Multiset.toFinset_subset.mpr (Multiset.subset_of_le hYiY'))
+                  case neg =>
+                    simp only [List.getElem_set_ne hji]
+                    exact hall j (by simpa only [List.length_set] using hj)
+                      (by simpa only [List.length_set] using hj') hj''
+        | _ => simp only [reduceCtorEq] at *
       refine ⟨hwfTarget,
         fun hvisible => by
           cases cons with
@@ -2989,7 +3261,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (Value.adt T nn cons αs τs (vs.set index out) ηs).hiddenOf :=
             (Value.HiddenGrows.adt (Value.HiddenGrows.tuple_set hlookup
               (hinner.hiddenGrows hreadInner hgr))).le
-          exact (hforgetU (C := ∅) hside hsh hcov hf).mono_budget le_rfl (hsh.mono hgrowA)
+          exact (hforgetU (C := ∅) (BC.Ctx.Le.refl _) hside.toE hsh hcov hf).mono_budget le_rfl (hsh.mono hgrowA)
       cases cons with
       | false =>
           cases αs with

@@ -129,12 +129,14 @@ theorem extAccessBlocked_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           exact ⟨trivial, fun hd => ihf (hseal rfl) hm.strict (hb.2 (hd.leDead hle))⟩
       | true =>
           exact ⟨hb.1.leDead hge, fun hd => ihf (hseal rfl) hm.strict (hb.2 (hd.leDead hle))⟩
-  | resLoanActivate hv hw _ _ _ _ _ =>
-      intro _ hb
+  | resLoanActivate hv hw _ _ hle _ _ _ _ ihf =>
+      intro hm hb
       subst hv
       subst hw
       simp only [extAccessBlocked, BC.LftVar.toFree?_monadLift] at hb ⊢
-      exact hb.2
+      intro hd
+      subst hΓx
+      exact ihf (hseal rfl) hm.strict (hb.2 (hd.leDead hle))
   | resLoanDeadRight hv hw _ hd _ _ _ _ _ =>
       intro _ hb
       subst hv
@@ -629,10 +631,10 @@ theorem ExtReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     · exact Or.inl (BC.LftDead.leDead hd hge)
     · exact Or.inr ⟨ho, hr.tail_step hlive.strict hc, BC.LftLe.trans hge hobs⟩
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ ha
-    subst he₀; subst he₁
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hle _ _ _ _ ihf hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
     simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
-    exact ha.2
+    exact fun hd => ihf (BC.ExtLftCtx.seal_ext _) hlive.strict (ha.2 (BC.LftDead.leDead hd hle))
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead _ _ _ _ _ hΓ _ ha
     subst he₀; subst he₁; subst hΓ

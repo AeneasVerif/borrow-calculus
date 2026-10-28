@@ -221,11 +221,11 @@ theorem ExtSubtype.liveLoanSpine {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} 
     · exact .resLoanLive rfl (not_dead_of_le hle hl)
     · exact .resLoanInner rfl (ihf (not_isShared_strict hm) hi)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ hL
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hle _ _ _ _ _ ih hm hL
     subst he₀ he₁
     rcases hL.resLoan_inv with hl | hi
-    · exact .mutLoanLive rfl hl
-    · exact .mutLoanInner rfl hi
+    · exact .mutLoanLive rfl (not_dead_of_le hle hl)
+    · exact .mutLoanInner rfl (ih (not_isShared_strict hm) hi)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ hL
     subst he₀ he₁

@@ -210,9 +210,11 @@ theorem VarWrapped.step {a : String} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     case inl => exact Or.inl (.resLoan rfl hR')
     case inr => exact Or.inr hv
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ hR
-    subst he₀ he₁
-    exact Or.inl (.mutLoan rfl hR.resLoan_inv)
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ _ _ _ _ _ _ _ ihf hm hR
+    subst he₀ he₁ hm
+    rcases ihf rfl hR.resLoan_inv with hR' | hv
+    case inl => exact Or.inl (.mutLoan rfl hR')
+    case inr => exact Or.inr hv
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ hR
     subst he₀ he₁

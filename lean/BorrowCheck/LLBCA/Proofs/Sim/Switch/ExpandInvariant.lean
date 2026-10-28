@@ -1430,7 +1430,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, α_b₀, α_b, τ_p_0.expandFn s c, τ_p.expandFn s c,
       v_cur.expandFn s c, ?_, hrel.1,
-      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
+      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed
+        (ext_exists_inter_consumed _)⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1443,7 +1444,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, vis, α_l₀, α_l, τ_f.expandFn s c,
       τs.map (BC.Value.expandFn s c), ?_, hrel.1,
-      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
+      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed
+        (ext_exists_inter_consumed _)⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
   · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1482,8 +1484,10 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, res_b, α_b, β_b, τ_p_b.expandFn s c,
       τ_f_b_0.expandFn s c, τ_f_b.expandFn s c, τ_s_b.map (BC.Value.expandFn s c), ?_,
-      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
-      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
+      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _),
+      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _)⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
   · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1498,8 +1502,10 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, res, vis, α_l, β_l, τ_p_l.expandFn s c,
       τ_f_l.expandFn s c, τ_s_l.map (BC.Value.expandFn s c), v_c.expandFn s c, ?_,
-      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
-      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
+      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _),
+      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _)⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
   · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1513,7 +1519,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, β_b, τ_f_b_0.expandFn s c, τ_f_b.expandFn s c, τ_p.expandFn s c,
       τ_s_b.map (BC.Value.expandFn s c), ?_, ?_,
-      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
+      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _)⟩
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
     · exact CompatType.reservedPayload (BC.Compat.trans
         (CompatType.expand_left s c (hwl.2.2.2.1.weak hD)
@@ -1533,7 +1540,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, vis, β_l, τ_f_l.expandFn s c,
       τ_s_l.map (BC.Value.expandFn s c), v_c.expandFn s c, ?_, ?_,
-      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
+      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed
+        (ext_exists_inter_consumed _)⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
     · exact CompatType.reservedPayload (BC.Compat.trans
         (CompatType.expand_left s c (hwl.2.2.2.1.weak hD)
@@ -1789,7 +1797,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨q, hq, he⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
     exact ((hinv.core.anonDroppable hq hb).expandFn hD s c
-      ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)).of_hiddenOf_eq
+      ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq) rfl).of_hiddenOf_eq
       (Value.hiddenOf_expandFn s c _)
   · intro p hp
     rw [Env.expand_outFrames, Env.expand_bindings] at hp

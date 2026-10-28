@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenSaturated
 
 @[expose] public section
 
@@ -101,11 +102,16 @@ def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
       ∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
         BC.Outcome.state r Γ'.toBC (Ω'.toBCWithSymbols σ') ∈ Out
 
-/-- Statement simulation at one injective input namespace and fuel `n`. -/
+/-- Statement simulation at one injective input namespace and fuel `n`. Before a statement,
+    the simulation has saturated the hidden constraints (`HiddenSaturated`, Lean-only: the
+    enclosing block takes the Reorg-AddHiddenConstraint steps in its reorganization prefix).
+    A loop statement does not need it (its body is a block, which saturates again), and the
+    simulation re-enters a loop from the state its body reached. -/
 def StmtSimWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     (ν : SymbolId → SymbolId) (Ω : Env) (s : Statement) : Prop :=
   Function.Injective ν →
   Env.SimInvariant D Δ Γ [] Ω →
+  ((∀ b, s ≠ .loop b) → HiddenSaturated Γ Ω) →
   ∀ Out : Set BC.Outcome,
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (statementWithSymbols ν s) Out →
     ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out

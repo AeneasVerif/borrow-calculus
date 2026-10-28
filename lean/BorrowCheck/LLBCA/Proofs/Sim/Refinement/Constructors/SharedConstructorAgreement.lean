@@ -252,7 +252,13 @@ private theorem constructorTag_ext {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     intro n hn
     rw [constructorTag] at hn
     exact ih n hn
-  case resLoanActivate | sharedResLoanActivate | resLoanDeadRight =>
+  case resLoanActivate ih =>
+    subst_vars
+    intro n hn
+    rw [constructorTag] at hn
+    rw [constructorTag]
+    exact ih n hn
+  case sharedResLoanActivate | resLoanDeadRight =>
     subst_vars
     intro n hn
     rw [constructorTag.eq_def] at hn ⊢

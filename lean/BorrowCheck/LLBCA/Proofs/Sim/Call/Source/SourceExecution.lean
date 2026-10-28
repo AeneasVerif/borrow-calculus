@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 
 @[expose] public section
 
@@ -173,7 +174,7 @@ private theorem source_statement_step
       SourceBlockLayoutFor D Δ Γ₀ n b) : SourceStatementLayoutFor D Δ Γ₀ n s := by
   intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
-    hinv hΓc hb hv hsaved hbc
+    hinv hsat hΓc hb hv hsaved hbc
   have hρ := prepareCheckingMap_prepared hprepared
   have hfixed := preparedCheckingMap_env hρ
     (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
@@ -257,7 +258,7 @@ private theorem source_statement_step
         rvalueFnArgsSymbolFree_subst ht.argsSymbolFree
           (RvalueFnArgsSymbolFree.of_symbols (Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)))
       rcases assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
-          hf hcs hty hrvsym hinv hv
+          hf hcs hty hrvsym hinv hv (hsat (fun _ h => by cases h))
           (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self, ← hΓc] using htarget) with
         ⟨η, Γ', E', hη, he, hΓ', hi, hm, hout, hv'⟩ | habort
       swap
@@ -643,7 +644,8 @@ private theorem source_statement_step
                                     hstmtLower (.loop b) hinj₀ hμ hag himported
                                       (by simpa only [statementSymbols, hbsy] using
                                         (Finset.empty_subset ∅ : (∅ : Finset SymbolId) ⊆ ∅))
-                                      rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.1 hΞ hΩ hframe.2
+                                      rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.1
+                                      (fun h => absurd rfl (h b)) hΞ hΩ hframe.2
                                       ((hsaved.trans hf₁).trans hframe.1) hcheck
                                   have hfinal := SourceResult.recheck himported hroot
                                     (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
@@ -693,7 +695,7 @@ private theorem source_statement_step
       obtain ⟨out, he, hi, hn, hframe, -⟩ :=
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hτsym hty hf hcs hinv hv htarget
+          hinj hτsym hty hf hcs hinv (hsat (fun _ h => by cases h)) hv htarget
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -735,7 +737,7 @@ private theorem source_statement_step
         callPtr_frozen_induction_step hcall
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hty hf hcs hinv hv htarget
+          hinj hty hf hcs hinv (hsat (fun _ h => by cases h)) hv htarget
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -804,6 +806,9 @@ private theorem source_block_step
             ht.reorg ν₀ ν imported ∅ _ _ _ _ E Γc hinj₀ hinj hagree
               himported hprepared rfl hsig hw hinv hΓc hb hv hsaved hreorg
           rw [← hb₁] at hlayout
+          -- Saturation of the hidden constraints before the statement (Lean-only).
+          obtain ⟨Γs, hrs, -, hΓs, his, hsat⟩ := hi₁.saturate
+          have hr := Reorg.trans hr hrs
           have hwρ := env_wellFormed_substSymbols ρ hw₁
           obtain ⟨C, hheadρ, hC⟩ := (renamedCheckingBodyMap ρ hD hρ.1).statement
             hD hhead hs hs₁ hw₁ (Ω₁.substSymbols ρ) hwρ (.refl _)
@@ -812,7 +817,8 @@ private theorem source_block_step
           obtain ⟨out, hehead, hresult⟩ :=
             hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) hinj₀ hn₁ ha₁ himported
               (by simp only [hs, Finset.empty_subset]) rfl hp₁ ht hty hf₀ hcs₀
-              hs₁ hwρ hi₁ hΓc₁ hlayout hv₁ (hsaved.trans hf₁) hheadρ
+              hs₁ hwρ his (fun _ => hsat) (hΓs.trans hΓc₁) hlayout hv₁ (hsaved.trans hf₁)
+              hheadρ
           have hresult₀ := hresult.of_checkingFamily saved hD ht.closed hinj₀ hρ.1 hC
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot

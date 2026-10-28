@@ -824,8 +824,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ExtSubtype-ReservedLoan-Activate],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $m != #mfnptr quad #jlftdead($#lxctximplicit($Gamma$)$, $alpha^?$) quad #pnotforbidden($Gamma$, $beta^?$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$, $#jxforget($D$, $Delta$, $Gamma$, $emptyset$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$),
-      $#jxsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta^?$, $tau_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $m != #mfnptr quad #jlftdead($#lxctximplicit($Gamma$)$, $alpha^?$) quad #jlftle($#lxctximplicit($Gamma$)$, $beta^?$, $beta'^?$) quad #pnotforbidden($Gamma$, $beta^?$) and #pnotforbidden($Gamma$, $beta'^?$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$, $#jxforget($D$, $Delta$, $Gamma$, $emptyset$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) quad #jxsubtype($D$, $Delta$, $#lxseal($Gamma$)$, $Α$, $#pstrict($m$)$, $tau_(f)$, $tau'_(f)$)$),
+      $#jxsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(

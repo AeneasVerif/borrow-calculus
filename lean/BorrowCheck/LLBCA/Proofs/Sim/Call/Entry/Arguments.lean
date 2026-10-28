@@ -25,7 +25,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ.toBC (Ωr k) op (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
@@ -44,7 +44,8 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ i,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        HiddenSaturated Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))) ∧
       (∀ k < i, (υs k).toBC = υr k) := by
     intro i hi
     induction i with
@@ -55,17 +56,17 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ [] Ω
-          exact ⟨hstart.symm, hinv⟩
+          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ [] Ω ∧ HiddenSaturated Γ Ω
+          exact ⟨hstart.symm, hinv, hsat⟩
         · intro k hk
           omega
     | succ i ih =>
         obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
-        obtain ⟨himage, hinv_i⟩ := hstage i (by omega)
+        obtain ⟨himage, hinv_i, hsat_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
-        obtain ⟨next, value, heval, hinv_next, himage_next, hto⟩ :=
-          operand_sim_held hbc hinv_i himage
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hsat_next⟩ :=
+          operand_sim_held hbc hinv_i himage hsat_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -95,7 +96,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · have hk' : k = i + 1 := by omega
             subst k
             simp only [Ωs', if_pos rfl, hlast]
-            exact ⟨himage_next, hinv_next⟩
+            exact ⟨himage_next, hinv_next, hsat_next⟩
         · intro k hk
           by_cases hki : k < i
           · have hne : k ≠ i := by omega
@@ -103,7 +104,8 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · have hk' : k = i := by omega
             subst k
             simpa [υs'] using hto
-  exact build ops.length (by omega)
+  obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := build ops.length (by omega)
+  exact ⟨Ωs, υs, hzero, hchain, fun k hk => ⟨(hstage k hk).1, (hstage k hk).2.1⟩, htypes⟩
 
 end BorrowCheck.LLBCA.Call
 

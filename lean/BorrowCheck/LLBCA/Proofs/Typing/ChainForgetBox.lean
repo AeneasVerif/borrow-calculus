@@ -462,9 +462,14 @@ theorem BoxSpine.step {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     case inl => exact Or.inl ⟨ρ', .resLoan rfl hR', (BoxSeg.ofSeal hs).toSeg⟩
     case inr => exact Or.inr hst.ofSeal
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ ρ hR
-    subst he₀ he₁
-    exact Or.inl ⟨ρ, .mutLoan rfl hR.resLoan_inv, Or.inl rfl⟩
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ _ _ _ _ _ _ _ ihf hm hlive ρ hR
+    subst he₀ he₁ hm
+    have hlS : ∀ γ ∈ Γ.seal.exists, ¬ BC.LftDead Γ.seal.ctx (some γ) := by
+      intro γ hγ
+      exact absurd hγ (by simp)
+    rcases ihf rfl hlS ρ hR.resLoan_inv with ⟨ρ', hR', hs⟩ | hst
+    case inl => exact Or.inl ⟨ρ', .mutLoan rfl hR', (BoxSeg.ofSeal hs).toSeg⟩
+    case inr => exact Or.inr hst.ofSeal
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ _ ρ hR
     subst he₀ he₁

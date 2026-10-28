@@ -401,7 +401,8 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.move p) v
         (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ := by
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Env.SharedLoansIn (Env.consAnonList (v :: held) Ω') (Env.consAnonList held Ω) := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
@@ -465,7 +466,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       hclosed (hmut.consAnonList (held := held)) (hup.consAnonList (held := held))
       (fun root hroot => hreal root ((lookup_consAnonList held Ω i_l).symm.trans hroot))
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v hcompat hwl hug.symm, ?_, ?_, htoν⟩
+    EvalOp.move rfl hpl hmv_v hcompat hwl hug.symm, ?_, ?_, htoν, ?_⟩
   · refine ⟨⟨wf_move_relocate hwf rfl hcompat.symm hwτ hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (hmut.consAnonList (held := held)) hnb,
@@ -499,6 +500,9 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
     have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
       simpa using hto_env
     rw [hto_env₀, henvBack]
+  · cases place_envRead hpl with
+    | base hlr _ =>
+        exact Env.SharedLoansIn.moveOut hlr (hmut.consAnonList (held := held) _ hlr) hwl
 
 theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
@@ -512,9 +516,11 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc
   have hwrν : BC.EnvWrite (Ω.toBCWithSymbols id) π (.bot τ) Ω_r' := by
     simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hwr
-  simpa only [OpSimHeld, Env.toBCWithSymbols, Value.toBCWithSymbols,
-    BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
+  obtain ⟨Ω', v, he, hi, hb, ht, -⟩ :=
     opMove_sim_held_of_namespace Function.injective_id hinv haccν hmv hwrν
+  simp only [Env.toBCWithSymbols, Value.toBCWithSymbols,
+    BC.Env.substSymbols_id, BC.Value.substSymbols_id] at hb ht
+  exact ⟨Ω', v, he, hi, hb, ht⟩
 
 private theorem consAnon_shrBorrow_read
     {Ω : Env} {head r : Value} {π : Path}
@@ -863,6 +869,71 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | ghost _ hv' _ ih =>
       subst hv'
       intro Q vis ℓ A α τ_f τs hread
+      cases hread with
+      | base _ hv => simp at hv
+      | ghost hv hQ hinner =>
+          cases hv
+          exact ih hinner
+      | _ => simp only [reduceCtorEq] at *
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | botSkip _ _ ih =>
+      exact ih
+
+/-- A copied value never contains a shared loan (Copy-SharedLoan copies the content of the
+    loan, not the loan). -/
+theorem Copy.noShrLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime} {w : Value},
+      ¬ Read v' Q (.shrLoan vis ℓ ρ w) := by
+  induction h with
+  | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
+  | ifThenElseSkip hv hi ih => exact ih
+  | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' | fnPtr _ hv' =>
+      subst hv'
+      intro Q vis ℓ ρ w hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv ho hc hcompat hvalid ih =>
+      subst ho
+      intro Q vis ℓ ρ w hr
+      cases hr with
+      | base hp he => cases he
+      | ifThenElse hv hp hi => cases hv; exact ih hi
+      | var hv | derefBox hv | derefMutBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv | ghost hv => cases hv
+  | var _ hv' _ _ ih =>
+      subst hv'
+      intro Q vis ℓ ρ w hread
+      cases hread with
+      | base _ hv => simp at hv
+      | var hv hQ hinner =>
+          injection hv with _ hv'
+          subst hv'
+          exact ih hinner
+      | _ => simp only [reduceCtorEq] at *
+  | shrBorrow _ hv' _ _ _ =>
+      subst hv'
+      intro Q vis ℓ ρ w hread
+      cases hread with
+      | base _ hv => simp at hv
+      | _ => simp only [reduceCtorEq] at *
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      intro Q vis ℓ ρ w hread
+      cases hread with
+      | base _ hv => simp at hv
+      | @fieldTuple _ _ v_i vs' i _ _ hv hlookup hQ hinner =>
+          injection hv with hvs
+          subst hvs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          exact ih i (by omega) (by rw [← hget] at hinner; exact hinner)
+      | _ => simp only [reduceCtorEq] at *
+  | ghost _ hv' _ ih =>
+      subst hv'
+      intro Q vis ℓ ρ w hread
       cases hread with
       | base _ hv => simp at hv
       | ghost hv hQ hinner =>
@@ -4302,6 +4373,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hsat : HiddenSaturated Γ (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
@@ -4319,19 +4391,15 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     access_toBC_allLive hwf haccFull
   obtain ⟨target, hcopy, htoTarget, hwfTarget⟩ :=
     Value.sharedCopy hwf.declsWf hm hwf hclosed hacyc hread hal hrel halτ hcp
-  have hshcCopy : ShcClosed Γ (Env.consAnon target (Env.consAnonList held Ω)) := by
-    -- TODO(exadt-w3): the premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy. A copied shared
-    -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
-    -- constraints `shared_hidden_constraints(Γ, shared-exists(α'), v_l)` need not be entailed
-    -- by `Γ`; the simulation must first record them with Reorg-AddHiddenConstraint steps,
-    -- which this lemma (at a fixed `Γ`) cannot take. LLBCα has no reorganization inside a
-    -- statement (only `Eval-Block-Seq-*` and the call rules take `Reorg`), so the steps must be
-    -- taken before the statement: e.g. a block-level saturation (every hidden constraint
-    -- justified as in `hidden_constraints_valid` by a shared loan of the environment is
-    -- entailed), threaded here as a hypothesis; each constraint of
-    -- `shared_hidden_constraints(Γ, shared-exists(β), v_l)` of a copied borrow is then justified
-    -- by its loan (`β ≤ α₀ ≤ ρ` by Copy-SharedBorrow and `sbToSl`).
-    exact sorry
+  have hhwfTarget : HiddenWf D Γ (Env.consAnon target (Env.consAnonList held Ω)) :=
+    HiddenWf.consAnon hcopy.noAdt
+      (hcopy.hiddenOf_subset.trans ((hread.hiddenOf_subset).trans hhwf.2.1.2.2)) hhwf
+  -- The premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy: the copy holds no shared loan, so the
+  -- saturation of `Γ` carries over to the extended environment, where it implies the closure.
+  have hshcCopy : ShcClosed Γ (Env.consAnon target (Env.consAnonList held Ω)) :=
+    ShcClosed.of_saturated hwfTarget.toWellFormed.sharedBorrowsBelowLoans hhwfTarget.2.1.2.2
+      (hsat.of_sharedLoansIn (Env.SharedLoansIn.consAnon _
+        (fun _ _ _ _ _ hr => hcopy.noShrLoan hr)))
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl (by rw [Value.unghost_of_not_ghost hng]; exact hcopy) hshcCopy rfl,
     ?_, rfl, htoTarget⟩
@@ -4340,11 +4408,39 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     hcsc.consAnon hcopy.noCyclic, hshcCopy⟩
   · exact Env.ClosedCycles.consAnon (w := target) hclosed
       hcopy.closedCycles
-  · simpa [Env.consAnonList] using
-      HiddenWf.consAnon hcopy.noAdt
-        (hcopy.hiddenOf_subset.trans ((hread.hiddenOf_subset).trans hhwf.2.1.2.2))
-        (by simpa [Env.consAnonList] using hhwf)
+  · simpa [Env.consAnonList] using hhwfTarget
   · exact hhcv.consAnon target
+
+/-- An evaluated copy or literal operand holds no shared loan and leaves the environment
+    unchanged: it reads no new shared loan. -/
+theorem EvalOp.sharedLoansIn_of_copy_or_lit {Δ : TyVarCtx} {Γ : LftCtx} {E E' : Env}
+    {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ E op v E')
+    (hop : (∃ p, op = .copy p) ∨ ∃ lv, op = .lit lv) :
+    Env.SharedLoansIn (Env.consAnon v E') E := by
+  cases he with
+  | copy _ _ hcopy _ hE =>
+      subst hE
+      exact Env.SharedLoansIn.consAnon _ (fun _ _ _ _ _ hr => hcopy.noShrLoan hr)
+  | lit _ hv hE =>
+      subst hE
+      subst hv
+      exact Env.SharedLoansIn.consAnon _ (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
+  | literalValue _ hv hE =>
+      subst hE
+      subst hv
+      exact Env.SharedLoansIn.consAnon _ (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
+  | move hop' =>
+      rcases hop with ⟨p, rfl⟩ | ⟨lv, rfl⟩
+      · cases hop'
+      · cases hop'
+  | tuple hop' =>
+      rcases hop with ⟨p, rfl⟩ | ⟨lv, rfl⟩
+      · cases hop'
+      · cases hop'
+  | cons hop' =>
+      rcases hop with ⟨p, rfl⟩ | ⟨lv, rfl⟩
+      · cases hop'
+      · cases hop'
 
 /-- Namespace bookkeeping for the exact shared-view COPY realization. -/
 theorem opCopy_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
@@ -4352,6 +4448,7 @@ theorem opCopy_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     {π : BC.Path} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hsat : HiddenSaturated Γ (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     ∃ Ω' v,
@@ -4372,7 +4469,7 @@ theorem opCopy_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     rw [BC.Value.substSymbols_comp] at hback ⊢
     exact copy_substSymbols_eq_of_source_eq hcp (ν ∘ ρ) hback
   obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-    opCopy_sim_held hinv hacc₀ (hcp.substSymbols ρ)
+    opCopy_sim_held hinv hsat hacc₀ (hcp.substSymbols ρ)
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact congrArg (BC.Env.substSymbols ν) hb
   · exact (congrArg (BC.Value.substSymbols ν) ht).trans htarget
@@ -4904,29 +5001,36 @@ theorem operand_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.E
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
       Ω.toBCWithSymbols ν = Ω_r →
-      OpSimHeldWithNamespace D Δ Γ ν (fun _ => True) held Ω op τ Ω_r' := by
-  have hchoices : OperandRealizationWithNamespace D Δ Γ ν (fun _ => True) := by
+      HiddenSaturated Γ (Env.consAnonList held Ω) →
+      OpSimHeldWithNamespace D Δ Γ ν (HiddenSaturated Γ) held Ω op τ Ω_r' := by
+  have hchoices : OperandRealizationWithNamespace D Δ Γ ν (HiddenSaturated Γ) := by
     constructor
     · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+      obtain ⟨Ω', v, he, hi, hb, ht, hin⟩ :=
         opMove_sim_held_of_namespace hinj hinv (hinv.envAccess_of_toBC (Or.inl rfl) hacc) hm hw
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+      exact ⟨Ω', v, he, hi, hb, ht, hP.of_sharedLoansIn hin⟩
     · intro held Ω p τ τ' π hinv hP hacc hc
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        opCopy_sim_held_of_namespace hinj hinv (hinv.envAccess_of_toBC (Or.inr rfl) hacc) hc
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+        opCopy_sim_held_of_namespace hinj hinv hP (hinv.envAccess_of_toBC (Or.inr rfl) hacc) hc
+      exact ⟨Ω', v, he, hi, hb, ht,
+        hP.of_sharedLoansIn (he.sharedLoansIn_of_copy_or_lit (Or.inl ⟨p, rfl⟩))⟩
     · intro held Ω lv hinv hP
       obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held_of_namespace ν hinv
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+      exact ⟨Ω', v, he, hi, hb, ht,
+        hP.of_sharedLoansIn (he.sharedLoansIn_of_copy_or_lit (Or.inr ⟨lv, rfl⟩))⟩
     · intro held Ω lv hinv hP
       obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held_of_namespace ν hinv
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+      exact ⟨Ω', v, he, hi, hb, ht,
+        hP.of_sharedLoansIn (he.sharedLoansIn_of_copy_or_lit (Or.inr ⟨lv, rfl⟩))⟩
     · intro Ω vals hP
-      trivial
+      exact hP.of_sharedLoansIn (Env.SharedLoansIn.regroup (W := .tuple vals)
+        (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ h => Value.noConfusion h))
     · intro Ω vals T n αs τargs hP
-      trivial
-  intro held Ω hinv he
-  exact operand_sim_held_realization_of_namespace hchoices hbc hinv he trivial
+      exact hP.of_sharedLoansIn (Env.SharedLoansIn.regroup
+        (W := .adt T n true αs τargs vals [])
+        (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ h => Value.noConfusion h))
+  intro held Ω hinv he hsat
+  exact operand_sim_held_realization_of_namespace hchoices hbc hinv he hsat
 
 theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
@@ -4934,32 +5038,34 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
       Ω.toBC = Ω_r →
-      OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
-  intro held Ω hi hb
+      HiddenSaturated Γ (Env.consAnonList held Ω) →
+      OpSimHeldWith D Δ Γ (HiddenSaturated Γ) held Ω op τ Ω_r' := by
+  intro held Ω hi hb hsat
   have hb₀ : Ω.toBCWithSymbols id = Ω_r := by
     simpa only [Env.toBCWithSymbols_id] using hb
   obtain ⟨Ω', v, he, hi', hb', ht, hp⟩ :=
-    operand_sim_held_of_namespace Function.injective_id hbc hi hb₀
+    operand_sim_held_of_namespace Function.injective_id hbc hi hb₀ hsat
   exact ⟨Ω', v, he, hi', by simpa only [Env.toBCWithSymbols_id] using hb',
-    by simpa only [Value.toBCWithSymbols_id] using ht⟩
+    by simpa only [Value.toBCWithSymbols_id] using ht, hp⟩
 
 theorem operand_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ν : SymbolId → SymbolId} {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hbc : BC.EvalOp D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) op τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω) :
     ∃ Ω' v, EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ := by
-  obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := operand_sim_held_of_namespace hinj hbc hinv rfl
-  exact ⟨Ω', v, he, hi, hb, ht⟩
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      HiddenSaturated Γ (Env.consAnon v Ω') := by
+  obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := operand_sim_held_of_namespace hinj hbc hinv rfl hsat
+  exact ⟨Ω', v, he, hi, hb, ht, hp⟩
 
 theorem operand_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ.toBC Ω.toBC op τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω) :
     OpSim D Δ Γ Ω op τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (operand_sim_held hbc hinv rfl)
+    (operand_sim_held hbc hinv rfl hsat).sim
 
 theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
@@ -4979,12 +5085,12 @@ theorem opMove_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem opCopy_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSim D Δ Γ Ω (.copy p) τ' Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opCopy_sim_held (held := []) hinv hacc hcp)
+    (opCopy_sim_held (held := []) hinv hsat hacc hcp)
 
 end BorrowCheck.LLBCA
 

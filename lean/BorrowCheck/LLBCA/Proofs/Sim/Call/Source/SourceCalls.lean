@@ -28,7 +28,8 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
+    Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
+    Γc.toBC = liftContext Γ Ξ σ.applyLft →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -85,7 +86,8 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ Γc [] E → Γc.toBC = liftContext Γ Ξ σ.applyLft →
+    Env.SimInvariant D Δ Γc [] E → ((∀ b, s ≠ .loop b) → HiddenSaturated Γc E) →
+    Γc.toBC = liftContext Γ Ξ σ.applyLft →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -125,8 +127,9 @@ theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceStatementLayoutAt D Δ Γ₀ n) :
     SourceStatementAt D Δ Γ₀ n := by
   intro Γ Ξ Γc f_d σ saved E ν₀ ν imported protectedSymbols Ω_s s Out
-    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hΓc hb hv hframe he
-  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hΓc ?_ hv hframe he
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hsat hΓc hb hv hframe he
+  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hsat hΓc ?_ hv hframe
+    he
   rw [hb]
   exact .refl _
 
@@ -154,7 +157,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.toBC.live →
     Γ₀.constraints ⊆ Γ.constraints →
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
@@ -177,7 +180,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
@@ -188,12 +191,12 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc
+  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hsat hv hbc
   exact h ih hinj hτsym ht (fun α hα => Finset.mem_sdiff.mpr ⟨Γ.frozenLive (hf hα),
     fun hh => by
       have hm := Finset.mem_inter.mpr ⟨hh, hf hα⟩
       rw [Γ.hiddenFrozen] at hm
-      exact Finset.notMem_empty _ hm⟩) hc hi hv hbc
+      exact Finset.notMem_empty _ hm⟩) hc hi hsat hv hbc
 
 /-- The BC image of an environment satisfying the invariant has lifetimes valid in the
     view `toBC(Γ)`. -/

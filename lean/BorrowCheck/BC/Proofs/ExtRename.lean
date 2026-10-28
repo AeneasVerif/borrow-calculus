@@ -404,13 +404,15 @@ theorem ExtSubtype.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} :
       ⟨hnf.1.substLifetimes ρ, hnf.2.1.substLifetimes ρ, hnf.2.2.1.substLifetimes ρ,
         hnf.2.2.2.substLifetimes ρ⟩ ihp ihc ihf
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf _ _ ihF ihf
     subst he₀ he₁
     rw [Finset.image_empty] at ihF
+    rw [ExtLftCtx.substLifetimes_seal, ExtSubtypeMode.substLifetimes_strict] at ihf
     simp only [Value.substLifetimes, LftVar.map_rename_bind] at ihF ⊢
     exact .resLoanActivate rfl rfl
       (fun h => hne ((ExtSubtypeMode.substLifetimes_eq_fnptr ρ).mp h))
-      (LftDead.substLifetimesR ρ hdead) (hnf.substLifetimes ρ) (Compat.substLifetimes ρ hcf) ihF
+      (LftDead.substLifetimesR ρ hdead) (LftLe.substLifetimesR ρ hle)
+      ⟨hnf.1.substLifetimes ρ, hnf.2.substLifetimes ρ⟩ (Compat.substLifetimes ρ hcf) ihF ihf
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf
     subst he₀ he₁
