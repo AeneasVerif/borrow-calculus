@@ -911,12 +911,14 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 simpa only [operandWithSymbols_eq_self] using hopγ)
               hiγ hv (by
                 -- TODO(exadt-w3): saturation after the fresh lifetime of Eval-CallPtr:
-                -- `HiddenSaturated (Γ.freshBelow γ hγh) Ω` from `hsatH : HiddenSaturated Γ Ω`.
-                -- `γ` is below every live lifetime (`LftCtx.freshBelow_le_live`), so `γ ≤ η` holds
-                -- for every hidden `η`; no constraint of `Γ.freshBelow γ` ends at `γ`, so between
-                -- the other lifetimes it entails exactly what `Γ` entails (the converse of
-                -- `BC.LftLe.freshBelow_of_ne`), and the justifications and entailments of the other
-                -- candidates are those of `Γ`.
+                -- `HiddenSaturated (Γ.freshBelow γ hγh) Ω`. It does not follow from `hsatH`: `γ` is
+                -- below the live lifetimes that are not hidden only, so a candidate `γ ≤ η`
+                -- justified by a loan `ρ` (`γ ≤ ρ`, and `γ` below every `α₀` of the path) need not be
+                -- entailed (`Γ` need not have a lifetime below `ρ` and the `α₀` that it records below
+                -- `η`). The simulation must saturate again after the fresh lifetime (further
+                -- Reorg-AddHiddenConstraint steps in the Reorg prefix of Eval-CallPtr, by
+                -- `Env.SimInvariant.saturate` on `hiγ`), which needs the rest of this proof stated
+                -- at a hidden extension of `Γ.freshBelow γ hγh` (same `toBC`).
                 exact sorry)
           obtain ⟨himg₁, hinv₁, hframes₁, hvars₁, hsat₁⟩ := hstages 1 (by simp)
           have heop := hchain 0 (by simp) op rfl
