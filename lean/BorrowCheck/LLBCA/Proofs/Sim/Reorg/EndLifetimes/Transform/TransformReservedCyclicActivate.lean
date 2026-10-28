@@ -195,10 +195,14 @@ private theorem Forgettable.of_resBorrow_activate {Γ : BC.ExtLftCtx} {μ : Opti
       -- TODO(exadt-w3): `α_b` and `β_b` not forbidden in `Γ`, for the ExtSubtype-ReservedBorrow-
       -- Right prefix of `chainForget.mutBorrow_of_resBorrow` (`Γ` is the context of an arbitrary
       -- position under `ForgettableU.write_congr` / `HasType.write_congr`, whose consumed sets
-      -- hold sibling budgets). Hypothesis-free alternative: the `chain_forget` decomposition at
-      -- a reserved-borrow head (D-N3): a chain from `resBorrow α τ_p β τ_f` ends the borrow by
-      -- ExtSubtype-ReservedBorrow (both not forbidden), -Activate (then the rest of the chain
-      -- starts at `&β mut τ_f τ_p`) or forgets it (`xf` of `&β mut τ_f τ_p`).
+      -- hold sibling budgets). `β_b` can be read off the chain (every first step from a reserved
+      -- borrow, and its forgettability, checks it); `α_b` does not. Hypothesis-free route: replay
+      -- the chain on the mutable-borrow view (`ExtSubtype.of_seal` turns the sealed content
+      -- step of ExtSubtype-ReservedBorrow into the content step of -MutableBorrow); it fails
+      -- where -ReservedBorrow-Activate is nested under a wrapper the same step introduces
+      -- (-MutableLoan-Right at a live lifetime, -SharedLoan-Right): the view must take a
+      -- reflexive step `&β mut τ_f latest ≤ itself` there, i.e. `no_forbidden(Γ, τ_f)` and
+      -- `no_forbidden(Γ, latest(τ_p, τ⃗))`, not available here.
       exact .activatedResBorrow rfl (hbcT rfl)
         (.cyclicResBorrow rfl ((hbcT rfl).mutBorrow_of_resBorrow (α := some α_b) sorry))
   | _ => simp only [reduceCtorEq] at *
