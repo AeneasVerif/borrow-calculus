@@ -220,18 +220,18 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     (hbchk : D.BorrowChecks)
     (hsymbols : statementSymbols s = ∅) :
     StmtSim D Δ Γ n Ω s := by
-  intro ν hinj hinv Out hbc
+  intro ν hinj hinv hsat Out hbc
   cases s with
   | assign p rv =>
       exact assign_sim rfl (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymbols))
-        hD ν hinj hinv Out hbc
+        hD ν hinj hinv hsat Out hbc
   | call p f αs τs ops =>
       have hτsym : ∀ τ ∈ τs, τ.symbols = ∅ := by
         simp only [statementSymbols, Finset.union_eq_empty] at hsymbols
         exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp hsymbols.1).2
-      exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv Out hbc
+      exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv hsat Out hbc
   | callPtr p op ops =>
-      exact Call.callPtr_simulation rfl hD hbchk ν hinj hinv Out hbc
+      exact Call.callPtr_simulation rfl hD hbchk ν hinj hinv hsat Out hbc
   | abort =>
       cases hbc with
       | abort he hOut =>
@@ -507,7 +507,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                     .loop rfl hbackCtx hbackEnv hvalid hbodyμ hnot hback rfl
                                   obtain ⟨next, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
-                                      μ hμ hi' _ hloop
+                                      μ hμ hi' (fun h => absurd rfl (h b)) _ hloop
                                   exact ⟨next, .loopContinue rfl rfl hleA hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -551,12 +551,16 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           obtain ⟨Γ₁, Ω₁, η, hΓ₁, hr, hi₁, hη, himage⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
           subst hΓ₁
+          -- Saturation of the hidden constraints before the statement (Lean-only): further
+          -- Reorg-AddHiddenConstraint steps, which BC does not see.
+          obtain ⟨Γs, hrs, -, hΓs, his, hsat⟩ := hi₁.saturate
+          have hr := Reorg.trans hr hrs
           have hsyntax : statementWithSymbols η s = statementWithSymbols ν s :=
             statementWithSymbols_congr s (fun a ha =>
               (Finset.notMem_empty a (hparts.1 ▸ ha)).elim)
-          rw [← himage, ← hsyntax] at hhead
+          rw [← himage, ← hsyntax, ← hΓs] at hhead
           obtain ⟨out, hehead, hresult⟩ :=
-            statement_sim hD hbchk hparts.1 η hη hi₁ _ hhead
+            statement_sim hD hbchk hparts.1 η hη his (fun _ => hsat) _ hhead
           cases out with
           | outOfFuel =>
               exact ⟨.outOfFuel, .seqExit rfl hr hehead (by simp [Outcome.isUnit]), trivial⟩

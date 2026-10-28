@@ -377,7 +377,7 @@ theorem call_frozen_induction_step
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
+  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hsat hv hbc
   cases n with
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
@@ -404,7 +404,7 @@ theorem call_frozen_induction_step
             simpa only [hmops, operandWithSymbols_eq_self] using hops
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
             arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
-              hty hstart hsteps hi hv
+              hty hstart hsteps hi hv hsat
           have hwf := hD.2 f f_d hdecl
           have hlenτraw : τs.length = f_d.typeVars.length := by
             simpa only [List.length_map] using hlenτ
@@ -415,7 +415,7 @@ theorem call_frozen_induction_step
           obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
             exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
               hwf.1 hwf.2.1 hlenα hlenτraw
-          obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
+          obtain ⟨hresidual, hargInv, hargFrame, hargVars, -⟩ :=
             hstages ops.length (Nat.le_refl _)
           have hwvalues (k : Nat) (hk : k < ops.length) :
               (values k).WellFormed D Δ Γ ∅ := by
@@ -455,7 +455,7 @@ theorem call_frozen_induction_step
               exact (BC.Value.LayoutEquivalent.allValid_iff
                 (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ)
                 Γ.toBC).mp ((allValidLifetimes_substSymbols ν Γ.toBC _).mpr h1)
-            obtain ⟨himg_k, hinv_k, -, -⟩ := hstages k (Nat.le_of_lt hk)
+            obtain ⟨himg_k, hinv_k, -, -, -⟩ := hstages k (Nat.le_of_lt hk)
             have hυvalid : (υs k).AllValidLifetimes Γ.toBC := by
               have hΩk := hinv_k.image_allValid_toBC_held ν
               rw [himg_k] at hΩk
