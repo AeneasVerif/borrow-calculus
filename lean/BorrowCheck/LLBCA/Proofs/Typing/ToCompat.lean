@@ -1173,14 +1173,6 @@ theorem SharedSubtypeVT.mono_of_wf {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     SharedSubtypeVT D Δ Γ' .sharedStrict v τ :=
   h.mono_strict hD hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
 
-/-- `SharedSubtypeVT.mono` for a well-formed value (in any context), in any shared mode. -/
-theorem SharedSubtypeVT.mono_of_wf_shared {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
-    {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead) (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (h : SharedSubtypeVT D Δ Γ m v τ) (hm : m.IsShared) :
-    SharedSubtypeVT D Δ Γ' m v τ :=
-  h.mono hD hm hΓΓ' ((h.wellFormed hD hwf).toWF (h.closed hD hwf))
-
 /-- Every shared BC view of a well-formed LLBCα value is well formed. -/
 theorem SharedSubtypeVT.wellFormedWF {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m : BC.ExtSubtypeMode} {Αwf : BC.LftSet}
     {allowDead : Bool}

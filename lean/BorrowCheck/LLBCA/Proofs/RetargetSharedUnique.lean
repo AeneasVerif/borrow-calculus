@@ -338,6 +338,13 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
       exact hshared.subtype hD hm (hwf.mono_alpha Finset.subset_union_left)
+        (by
+          /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
+             `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
+             `SharedSubtypeVT.subtype`, S-ADT: the retained value of a dead virtual loan is
+             seen through its stored view in the loan's mode). The mode is arbitrary here and no
+             invariant records the hypothesis. -/
+          exact sorry)
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (ih₀₁ hwf hshared)
