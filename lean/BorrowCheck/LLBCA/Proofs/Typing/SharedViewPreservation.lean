@@ -98,7 +98,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
         (vl.get ⟨i, by rw [hlen]; omega⟩) τ →
       SharedSubtypeVT D Δ Γ' m
         (vl.get ⟨i + 1, by rw [hlen]; omega⟩) τ)
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf₀ : v₀.WellFormed D Δ Γwf Αw allowDead)
     (hmem : τ_view ∈ views)
@@ -113,7 +113,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
     | zero =>
         simpa [hfirst] using hwf₀.to_allowDead
     | succ i ih =>
-        exact Value.WellFormed.subtype_of_le_retarget hD hΓwf hret
+        exact Value.WellFormed.subtype_of_le_retarget hD hΓwf hwfΓ hret
           (ih (Nat.le_of_succ_le hi))
           (hsubs i (Nat.lt_of_succ_le hi))
   obtain ⟨j, hj, hget⟩ := List.mem_iff_getElem.mp hmem
@@ -166,20 +166,20 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
         (vl.get ⟨i, by rw [hlen]; omega⟩) τ →
       SharedSubtypeVT D Δ Γ' m
         (vl.get ⟨i + 1, by rw [hlen]; omega⟩) τ)
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hwf₀ : v₀.WellFormed D Δ Γwf Α allowDead)
     (hmem : τ_view ∈ views)
     (hanchor : ∀ {w : Value} {ad : Bool}, w.WellFormed D Δ Γwf Α ad →
       w.toBC = τ_view → SharedSubtypeVT D Δ Γ' m w τ) :
     SharedSubtypeVT D Δ Γ' m v_f τ :=
   SharedSubtypeVT.chain_from_stored_view_retarget hD hlen hfirst hlast hsubs htos
-    hsteps hΓwf (fun _ hβ => Or.inr hβ) hwf₀ hmem hanchor
+    hsteps hΓwf hwfΓ (fun _ hβ => Or.inr hβ) hwf₀ hmem hanchor
 /-- `CompatType.subtype` specialised to the shape used throughout the
     structural lemma below: the target's well-formedness and the source's
     deep constructor-indexing are both derivable from the source's. -/
 private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} (hD : D.WellFormed)
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
@@ -187,7 +187,7 @@ private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf 
     (hwf : v.WellFormed D Δ Γwf Αw true) :
     CompatType D v' τ :=
   hcompat.subtype hD hsub hwf
-    (Value.WellFormed.subtype_of_le_retarget hD hΓwf hret hwf hsub)
+    (Value.WellFormed.subtype_of_le_retarget hD hΓwf hwfΓ hret hwf hsub)
 
 private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
@@ -941,7 +941,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hm : m.IsShared)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf : v.WellFormed D Δ Γwf Αw true)
@@ -973,7 +973,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
     by
       intro Α Λ v v' t Αw hret hwf hcore Γ' m τ hP hm h
       exact SharedSubtypeVT.wrapLift hPkill
-        (fun hc => hc.subtype_of_le hD hΓwf hret t hwf) hcore hP hm h
+        (fun hc => hc.subtype_of_le hD hΓwf hwfΓ hret t hwf) hcore hP hm h
   have key : ∀ {Γx : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       Subtype D Δ Γx Α Λ v v' → Γx = .ext Γ →
       ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw) →
@@ -1006,7 +1006,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hΓx Αw hret hwf Γ' m τ hP hm hc
       subst hΓx
       have hshared₁ := ih₀₁ rfl Αw hret hwf hP hm hc
-      have hwf₁ := Value.WellFormed.subtype_of_le_retarget hD hΓwf hret hwf h₀₁
+      have hwf₁ := Value.WellFormed.subtype_of_le_retarget hD hΓwf hwfΓ hret hwf h₀₁
       exact lift h₁₂ Αw hret hwf₁ (ih₁₂ rfl Αw hret hwf₁) hP hm hshared₁
     case literalValue =>
       intro Α Λ v v' lit hv hv' hΓx Αw hret hwf Γ' m τ hP hm hc
@@ -1200,7 +1200,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         | zero =>
             simpa [hfirst] using hwf.1
         | succ i ihIndex =>
-            exact Value.WellFormed.subtype_of_le_retarget hD hΓwf hret
+            exact Value.WellFormed.subtype_of_le_retarget hD hΓwf hwfΓ hret
               (ihIndex (Nat.le_of_succ_le hi))
               (hsubs i (Nat.lt_of_succ_le hi))
       have hstep : ∀ i (hi : i < (τ_f :: τs).length),
@@ -1234,11 +1234,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | virtualMutLoan hge hmem hview =>
           exact SharedSubtypeVT.chain_from_stored_view_retarget hD
             hlen hfirst hlast hsubs htos (fun i hi _ hsharedi => hstep i hi hsharedi)
-            hΓwf hret hwf.1 hmem (hanchor hview)
+            hΓwf hwfΓ hret hwf.1 hmem (hanchor hview)
       | virtualMutLoanExists hmρ hge hmem hview =>
           exact SharedSubtypeVT.chain_from_stored_view_retarget hD
             hlen hfirst hlast hsubs htos (fun i hi _ hsharedi => hstep i hi hsharedi)
-            hΓwf hret hwf.1 hmem (hanchor hview)
+            hΓwf hwfΓ hret hwf.1 hmem (hanchor hview)
       | virtualMutLoanSkip hinner =>
           have hsharedChain : ∀ i, (hi : i ≤ (τ_f :: τs).length) →
               SharedSubtypeVT D Δ Γ' m
@@ -1537,7 +1537,7 @@ theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtype
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     SharedSubtypeVT D Δ Γ m v' τ :=
   SharedSubtypeVT.subtype_structural (Γ := Γ.toLftCtx) hD hm
-    (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
+    (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
     (fun _ hβ => Or.inr hβ) hwf.to_allowDead hshared hsub
 
 theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
@@ -1546,14 +1546,14 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf
     {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hm : m.IsShared)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hshared : SharedSubtypeVT D Δ Γ' m v τ)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     SharedSubtypeVT D Δ Γ' m v' τ :=
   SharedSubtypeVT.subtype_structural hD hm
-    hΓΓ' hΓwf hWfΓ' (fun _ hβ => Or.inr hβ)
+    hΓΓ' hΓwf hwfΓ hWfΓ' (fun _ hβ => Or.inr hβ)
     hwf.to_allowDead hshared hsub
 
 /-- `SharedSubtypeVT.subtype_of_le` with the value well formed at a set `Αw`
@@ -1564,7 +1564,7 @@ theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hm : m.IsShared)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hΓwf : BC.Ctx.Le Γ Γwf) (hwfΓ : BC.Ctx.Le Γwf Γ)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ β ∈ Αw)
     (hwf : v.WellFormed D Δ Γwf Αw allowDead)
@@ -1572,7 +1572,7 @@ theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     SharedSubtypeVT D Δ Γ' m v' τ :=
   SharedSubtypeVT.subtype_structural hD hm
-    hΓΓ' hΓwf hWfΓ' hret hwf.to_allowDead hshared hsub
+    hΓΓ' hΓwf hwfΓ hWfΓ' hret hwf.to_allowDead hshared hsub
 end BorrowCheck.LLBCA
 
 end

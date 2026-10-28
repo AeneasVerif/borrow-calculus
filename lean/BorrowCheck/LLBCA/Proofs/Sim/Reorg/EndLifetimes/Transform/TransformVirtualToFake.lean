@@ -94,9 +94,9 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       SharedSubtypeVT.chain_from_stored_view hD
         hlen hfirst hlast hsubs htos
         (fun i hi hwf hshared =>
-          hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ)
+          hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
             hΓΓ'' hwf (hsubs i hi))
-        (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
+        (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
         (fun hwf hto => by
           have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
             Value.sharedHiddenConstraints_sharedStrict_hyp
@@ -150,7 +150,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       subst_vars
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hD hm hΓΓ'
-          (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
+          (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
   | lit hv | var hv | mutBorrow hv | mutBorrowExists hv | cyclicMutBorrow hv
   | cyclicMutBorrowExists hv | deadMutBorrow hv
   | deadMutBorrowExists hv | shrBorrow hv | deadShrBorrow hv | mutLoan hv | mutLoanExists hv

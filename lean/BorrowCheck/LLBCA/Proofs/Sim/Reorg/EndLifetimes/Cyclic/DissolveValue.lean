@@ -2225,8 +2225,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hm hΓΓ' (BC.Ctx.Le.refl Γ)
-                hΓΓ' hret hwfi (hsubs i hi))
-            (BC.Ctx.Le.refl Γ) hret
+                (BC.Ctx.Le.refl Γ) hΓΓ' hret hwfi (hsubs i hi))
+            (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
               have hexact := hwfw.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
