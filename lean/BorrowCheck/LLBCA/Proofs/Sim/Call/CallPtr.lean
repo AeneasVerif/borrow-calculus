@@ -420,8 +420,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   have hpin1 : BC.SharedSubtype D Δ.toBC (Γ.freshBelow γ) τ_fn_0 τ_fn := by
     obtain ⟨nf, Cf, τsf, τf, hτf⟩ := hshapefn
     rw [hτ0, hτf] at hpin1ext ⊢
-    exact BC.ExtSubtype.fnPtr_toShared BC.ExtSubtypeMode.isShared_sharedStrict
-      (fun _ h => by cases h) hpin1ext
+    exact BC.ExtSubtype.fnPtr_toShared (fun _ h => by cases h) hpin1ext
   have hwf := hD.2 f f_d hdecl
   -- validity of the BC environments, in `Γ`
   have hvalid0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=
