@@ -195,7 +195,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha hr
       (hwΞ.allLive_of_envRead hr)
-      (hrel.mono_of_wf_shared hw.declsWf (hw.wellFormed_of_envRead hr).choose_spec hforward hm.1)
+      (hrel.equiv hforward hback)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by

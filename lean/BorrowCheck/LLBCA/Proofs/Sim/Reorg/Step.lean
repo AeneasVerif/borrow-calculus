@@ -257,6 +257,8 @@ theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
     (hhcv : HiddenConstraintsValid (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω)
     (hshc : ShcClosed (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω)
+    (hlsat : Env.LoansHiddenSat (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) [] Ω := by
@@ -269,7 +271,7 @@ theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
     · exact ⟨(Finset.mem_sdiff.mp hlive).2, hη⟩
     · exact absurd hc' hnot
   exact hinv.addHidden hext (by simpa [Env.consAnonList] using hhcv)
-    (by simpa [Env.consAnonList] using hshc)
+    (by simpa [Env.consAnonList] using hshc) (by rw [Env.consAnonList_nil]; exact hlsat)
 
 /-- Adding a constraint whose longer lifetime is hidden leaves BC's view unchanged. -/
 theorem LftCtx.toBC_addHiddenConstraint {Γ : LftCtx} {«λ» η : Lifetime}
