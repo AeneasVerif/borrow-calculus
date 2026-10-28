@@ -805,13 +805,22 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case cyclicResLoan =>
-    -- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content
-    -- (`v_c ≤ v'_c` under `filter(Γ, β₀, Α)`, `insert ℓ Λ`): as for Subtype-ReservedLoan, build
-    -- the `SubtypeResult` of the loan from the induction hypothesis for the content
-    -- (`ToLLBC-CyclicReservedLoan` converts the content, so the image changes under the hole
-    -- `.resLoan ℓ τ .hole`), with the weak well-formedness of the content.
-    intros
-    sorry
+    intro Α Λ v v' vc vc' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hβ hprefix hseq hvis hsub ih
+      hm w hr hweak
+    subst v; subst v'
+    have hs' : Subtype D Δ Γ Α Λ (.cyclicResLoan vis ℓ Α_c β₀ β f ts vc)
+        (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' vc') :=
+      .cyclicResLoan rfl rfl hβ hprefix hseq hvis hsub
+    have hi := hm.read (.cyclicResLoan rfl rfl (.base rfl rfl))
+    obtain ⟨τ, wc, rfl, hrc, hAnn⟩ := ToLLBC.cases_iff.mp hr
+    obtain ⟨wc', hrc', hc, hm'⟩ := ih hi hrc hweak.1
+    have hc' := hc.under (Λ := Λ) (.cyclicResLoan ℓ τ .hole) (by simp [ValueContext.loans])
+    apply subtype_result hs' hD hweak hm (.cyclicResLoan rfl hrc hAnn rfl)
+      (.cyclicResLoan rfl hrc' hAnn rfl) hc'
+    intro e u he
+    have hu : u = vc' := by unfold Value.childAt at he; grind
+    subst u
+    exact hm'
   case activatedResLoan =>
     intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs
       hv hv' hmeta hd hsub htarget ih hm w hr hweak
@@ -827,18 +836,28 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     subst u
     exact hm'
   case activatedResLoanLeft =>
-    -- TODO(exadt-w3): `Subtype-ActivatedReservedLoan-Left` now targets the ghost holder
-    -- `GH(v₀, η⃗)`: from the induction hypothesis for `v_l ≤ v₀` (a `SubtypeResult` for `v₀`),
-    -- build one for `GH(v₀, η⃗)` — `ToLLBC-Ghost` is transparent, and `Value.MemoryWf` of the
-    -- holder needs `MemoryFacts` of `GH(v₀, η⃗)` itself (from its weak well-formedness).
-    intros
-    sorry
+    intro Α Λ v v' vl α β p c f ηs X v₀ hv hv' hX hforget hdead hsub htarget ih hm w hr hweak
+    subst v; subst v'
+    have hi := hm.read (.activatedResLoan rfl rfl (.base rfl rfl))
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi (ToLLBC.cases_iff.mp hr) hweak.2.1
+    apply subtype_result (Γ := Γ) (Α := Α)
+      (.activatedResLoanLeft rfl rfl hX hforget hdead hsub htarget) hD hweak hm hr
+      (.ghost rfl hr') hc
+    intro e u he
+    have hu : u = v₀ := by unfold Value.childAt at he; grind
+    subst u
+    exact hm'
   case ghost =>
-    -- TODO(exadt-w3): `Subtype-Ghost` congruence: from the `SubtypeResult` of the contents,
-    -- one for the holders (`ToLLBC-Ghost` transparent; `Value.MemoryWf` of `GH(v'₀, η⃗)` needs
-    -- `MemoryFacts` of the holder itself).
-    intros
-    sorry
+    intro Α Λ v v' v₀ v'₀ ηs hv hv' hsub ih hm w hr hweak
+    subst v; subst v'
+    have hi := hm.read (.ghost rfl rfl (.base rfl rfl))
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi (ToLLBC.cases_iff.mp hr) hweak
+    apply subtype_result (Γ := Γ) (Α := Α) (.ghost rfl rfl hsub) hD hweak hm hr
+      (.ghost rfl hr') hc
+    intro e u he
+    have hu : u = v'₀ := by unfold Value.childAt at he; grind
+    subst u
+    exact hm'
   case activatedResLoanRight =>
     intro Α Λ v v' α β p c f ηs hv' hd hpc hcf htype hm w hr hweak
     subst v'
@@ -1118,13 +1137,40 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       subst u
       exact hm'
   case cyclicMutBorrow =>
-    -- TODO(exadt-w3): Subtype-CyclicMutableBorrow now subtypes the retained content
-    -- (`v_c ≤ v'_c`, with `HasType v'_c τ'_c`); `ToLLBC-CyclicMutableBorrow` converts the
-    -- content, so the image changes: combine the layout argument below (old proof,
-    -- `mutBorrow_ext_compat` / `Value.MemoryWf.of_subtype_layout`) with the induction
-    -- hypothesis for the content.
-    intros
-    sorry
+    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vc vc' hv hv' hα hp hc hsub htype ih
+      hm w hr hweak
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c vc)
+        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vc') :=
+      .cyclicMutBorrow rfl rfl hα hp hc hsub htype
+    have hi := hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨τ, wc, rfl, hAnn, hrc⟩ := hr
+    obtain ⟨wc', hrc', hch, hm'⟩ := ih hi hrc hweak.2.2.1
+    have hbc := hm.root.layout.bcWf
+    simp only [Value.toBC] at hbc
+    obtain ⟨hcomp, hwf'⟩ := mutBorrow_ext_compat (β := β) hD hbc hp hc
+    have hσ := Call.compat_layout (Δ := Δ) hD hbc.toL.arityOk hcomp
+    have hrel : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vc')
+        (.cyclicMutBorrow ℓ τ wc') := .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hrc' rfl
+    have hch' := hch.under (Λ := Λ) (.cyclicMutBorrow ℓ τ .hole)
+      (by simp [ValueContext.loans])
+    refine ⟨_, hrel, hch', ?_⟩
+    have hwfp := (BC.Value.WellFormed.mutBorrow_iff.mp hwf').2.1
+    have hwfc := (BC.Value.WellFormed.mutBorrow_iff.mp hwf').2.2.1
+    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs ηs he; cases he)
+      hparent hm (.cyclicMutBorrow rfl hAnn hrc rfl) hrel hch'.layout
+    · simpa only [Value.toBC] using hwf'
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hwfp, hwfc, hm'.root.annotations⟩
+    · intro T tag cons αs ts vs ηs he
+      cases he
+    · intro k α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vc' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
   case deadMutBorrow =>
     intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c ηs hv hv' hα hp hc hm w hr hweak
     subst v; subst v'
