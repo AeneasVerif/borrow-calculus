@@ -422,9 +422,9 @@ theorem call_frozen_induction_step
             apply held_value_wellFormed hargInv
             exact List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)
-          have hinputTypesCaller : ∀ k < ops.length, ∀ x τ,
+          have hinputPlainCaller : ∀ k < ops.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
-                HasType D Δ Γ ∅ (values k) (τ.subst σ) := by
+                BC.Subtype D Δ.toBC Γ ∅ (values k).toBC (τ.subst σ) := by
             intro k hk x τ hget
             have hmem : (x, τ) ∈ f_d.inputs := List.mem_of_getElem? hget
             have hwτ : τ.WellFormed D f_d.tyVarCtx := by
@@ -436,8 +436,9 @@ theorem call_frozen_induction_step
               obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
               exact hsymbols _ (List.mem_append_left _
                 (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
-            apply input_hasType_subst hwf hσlft hσty hget
-            apply hasType_of_namespace_layout hD hinj (hwvalues k hk)
+            rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty
+              (List.mem_append_left _ (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))]
+            apply subtype_of_namespace_layout hD hinj (hwvalues k hk)
               (substFunDecl_wellFormed hD hlenτraw hwargsRaw hwτ)
               (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ).symm
             -- `hargs` read in `Γ`: the argument is the result of a BC operand evaluated in
@@ -469,6 +470,10 @@ theorem call_frozen_induction_step
               (LftCtx.not_hidden_of_toBC_allValid hTvalid)
               ((hwvalues k hk).toBC.substSymbols hcv.toLCv ν) hcs
               ((hsub.closed_iff hD).mp hcs) hsub
+          have hinputTypesCaller : ∀ k < ops.length, ∀ x τ,
+              f_d.inputs[k]? = some (x, τ) →
+                HasType D Δ Γ ∅ (values k) (τ.subst σ) :=
+            fun k hk x τ hget => .of_subtype (hinputPlainCaller k hk x τ hget)
           have hlargsLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ := by
             intro τ hτ
             exact allLiveLifetimes_of_substSymbols ν τ
@@ -508,12 +513,12 @@ theorem call_frozen_induction_step
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
-                HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
+                BC.Subtype D Δ.toBC Γ.freeze ∅ (values k).toBC (τ.subst σ) := by
             intro k hk x τ hget
             have hk' : k < ops.length := by omega
-            exact (hinputTypesCaller k hk' x τ hget).mono_equiv
+            exact BC.SubtypeM.mono
               (show BC.Ctx.Le Γ Γ.freeze from ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩)
-              (show BC.Ctx.Le Γ.freeze Γ from ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩)
+              (hinputPlainCaller k hk' x τ hget)
           have hsignatureLive : ∀ τ ∈ f_d.inputs.map Prod.snd,
               (τ.subst σ).AllValidLifetimes Γ.freeze := by
             intro τ hτ

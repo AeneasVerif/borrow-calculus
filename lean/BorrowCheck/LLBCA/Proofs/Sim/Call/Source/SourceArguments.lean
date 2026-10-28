@@ -68,6 +68,23 @@ theorem forgettable_of_namespace
   simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using he'
 
 
+theorem subtype_of_namespace_layout
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γw : LftCtx}
+    {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
+    (hD : D.WellFormed) (hinj : Function.Injective ν)
+    (hw : v.WellFormed D Δ Γw ∅) (hwτ : τ.WellFormed D Δ.toBC)
+    (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
+    (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
+    BC.Subtype D Δ.toBC Γ ∅ v.toBC τ := by
+  have hcv := (hw.weak hD).toBC_closed
+  have hws := hw.toBC.substSymbols hcv.toLCv ν
+  have hcs := BC.Value.ClosedIn.substSymbols ν hcv
+  have hwt := (hs.wellFormedL_iff hD hcs).mp hws
+  have hwτν := hwτ.substSymbols ν
+  exact subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
+    (.trans hs (hl.symm.subtypeRecCS hD .regular Δ.toBC Γ ∅
+      (BC.Value.WellFormed.closed _ hwτν) ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
+
 theorem hasType_of_namespace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γw : LftCtx}
     {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
@@ -75,15 +92,8 @@ theorem hasType_of_namespace_layout
     (hw : v.WellFormed D Δ Γw ∅) (hwτ : τ.WellFormed D Δ.toBC)
     (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
     (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
-    HasType D Δ Γ ∅ v τ := by
-  have hcv := (hw.weak hD).toBC_closed
-  have hws := hw.toBC.substSymbols hcv.toLCv ν
-  have hcs := BC.Value.ClosedIn.substSymbols ν hcv
-  have hwt := (hs.wellFormedL_iff hD hcs).mp hws
-  have hwτν := hwτ.substSymbols ν
-  exact .of_subtype <| subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
-    (.trans hs (hl.symm.subtypeRecCS hD .regular Δ.toBC Γ ∅
-      (BC.Value.WellFormed.closed _ hwτν) ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
+    HasType D Δ Γ ∅ v τ :=
+  .of_subtype (subtype_of_namespace_layout hD hinj hw hwτ hl hs)
 
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

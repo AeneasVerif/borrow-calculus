@@ -21,7 +21,7 @@ theorem declaredEnv_eq (f_d : BC.FunDecl) (σ : BC.Subst) :
 theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ ∅ (values k) (τ.subst σ)) :
+      BC.Subtype D Δ.toBC Γ ∅ (values k).toBC (τ.subst σ)) :
     BC.EnvSubtype D Δ.toBC Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).toBC (declaredEnv f_d σ) := by
   have hi : List.Forall₂
@@ -34,11 +34,7 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro i hi hi'
     simp only [List.length_map, List.length_zipIdx] at hi
     simp only [List.get_eq_getElem, List.getElem_map, List.getElem_zipIdx, Nat.zero_add]
-    refine ⟨trivial, ?_⟩
-    -- TODO(exadt-w3): the LLBCα argument typings `hargs` are `has_type` (extended), while
-    -- the declared BC environment needs plain BC subtyping of the arguments; take it from
-    -- BC's Eval-Call premise (plain, given by the BC derivation) instead of `hargs`.
-    sorry
+    exact ⟨trivial, hargs i hi _ _ (List.getElem?_eq_getElem hi)⟩
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
   apply List.rel_append
   · apply List.rel_append
@@ -84,7 +80,7 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ ∅ (values k) (τ.subst σ))
+      BC.Subtype D Δ.toBC Γ ∅ (values k).toBC (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ (.ext Γ) ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
