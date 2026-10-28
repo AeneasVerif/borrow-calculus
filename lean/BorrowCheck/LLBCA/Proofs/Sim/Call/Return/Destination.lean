@@ -118,15 +118,9 @@ theorem store_held_result
                   hclosedOut, hacyc, ?_, ?_, ?_⟩
                 · exact HiddenWf.swap (Q := []) (EnvRead.base hlook hread.toRead) (.base rfl rfl)
                     hwrite hvh hinv.hiddenWf
-                · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by the destination
-                  -- write (as for Eval-Assign): the justifying shared loans are kept.
-                  exact sorry
-                · -- TODO(exadt-w3): `cyclic_sets_covered` preservation by the destination
-                  -- write (as for Eval-Assign in `assign_sim_realization_of_namespace`): the
-                  -- written value's pairs and walks relocate into the destination place, the
-                  -- old value is pushed as an anonymous binding, and a walk reaching the
-                  -- destination from above now crosses its ancestors.
-                  exact sorry
+                · exact HiddenConstraintsValid.swap (Q := []) hlook hread (.base rfl rfl)
+                    (fun S _ _ _ _ _ => ⟨S, rfl⟩) hwrite hinv.hiddenConstraintsValid
+                · exact CyclicSetsCovered.swap hlook hread hwrite hinv.cyclicSetsCovered
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩
