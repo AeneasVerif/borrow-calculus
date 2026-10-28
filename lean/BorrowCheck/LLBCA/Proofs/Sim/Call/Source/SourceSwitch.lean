@@ -135,8 +135,8 @@ theorem normalize_literal_place
   | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow | cyclicMutBorrowExists
   | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow | fakeMutLoan
   | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot | mutLoanRight
-  | mutLoanRightExists | shrLoanRight | activatedResLoan | activatedResBorrow | cyclicResBorrow
-  | resBorrowRightExists | shrLoanRight | activatedResLoan | activatedResBorrow | cyclicResBorrow
+  | mutLoanRightExists | resBorrowRightExists | shrLoanRight | activatedResLoan
+  | activatedResBorrow | cyclicResBorrow
   | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse | fnPtr =>
       simp_all only [reduceCtorEq]
@@ -231,7 +231,12 @@ theorem source_symbolicPlace
   have hwf := hi.core.wellFormedAndLive
   obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs⟩, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
-  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv hs
+  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv (Γs := Γ)
+    (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+      /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+         `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) of the accessed
+         scrutinee in `Γ`, which `access_shared` does not expose. -/
+      sorry)) hs
     (BC.ExtSubtype.symbolicElim (Α := ∅) rfl rfl (by
       rintro rfl
       rcases hm.1 with h | ⟨_, h⟩
@@ -364,7 +369,7 @@ theorem normalize_symbolic_place
   | lit | symbolicElim | var | tuple | mutBorrow | mutBorrowExists | cyclicMutBorrow
   | cyclicMutBorrowExists | deadMutBorrow | deadMutBorrowExists | shrBorrow | deadShrBorrow
   | fakeMutLoan | fakeMutLoanExists | shrLoan | box | botBot | adt | adtView | cons | bot
-  | mutLoanRight | mutLoanRightExists | shrLoanRight | activatedResLoan | activatedResBorrow
+  | mutLoanRight | mutLoanRightExists | resBorrowRightExists | shrLoanRight | activatedResLoan | activatedResBorrow
   | cyclicResBorrow | cyclicResBorrowExists | resLoanDeadRight | resBorrowRight
   | ifThenElseTrue | ifThenElseFalse | fnPtr =>
       simp_all only [reduceCtorEq]

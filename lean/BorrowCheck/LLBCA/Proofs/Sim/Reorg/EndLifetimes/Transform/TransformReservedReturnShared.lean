@@ -169,14 +169,26 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro hm he hΓ
       cases hv
       cases he
-      apply SharedSubtypeVT.trans hm hD hwNew ?_ hs
+      refine SharedSubtypeVT.trans hm hD hwNew (Γs := Γ)
+        (Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
+             through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
+             constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
+             proof does not carry. -/
+          sorry)) ?_ hs
       exact .mutLoanRight rfl ((hbase _ hmem).mono_of_wf hD hwNew
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
   | cyclicResLoanExists hv hρ hle hmem hs =>
       intro hm he hΓ
       cases hv
       cases he
-      apply SharedSubtypeVT.trans hm hD hwNew ?_ hs
+      refine SharedSubtypeVT.trans hm hD hwNew (Γs := Γ)
+        (Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. The returned value is seen in `m = shared-exists(ρ)`
+             through its cyclic reserved loan; `SharedSubtypeVT.trans` needs its recorded
+             constraints `shared_hidden_constraints(Γ, m, ·)` in the view context, which this
+             proof does not carry. -/
+          sorry)) ?_ hs
       exact .mutLoanRight rfl ((hbase _ hmem).mono_of_wf hD hwNew
         (by rw [LftCtx.kill_toLftCtx]; exact hΓ.trans (BC.Ctx.Le.kill_self _ _)))
   | mutLoanRight ht hs ih =>
@@ -472,9 +484,11 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ .sharedStrict target σ := by
   intro σ hσ
   have hm := BC.ExtSubtypeMode.isShared_sharedStrict
-  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw
+  have hv₁ := SharedSubtypeVT.trans_hasType hm hD hw (Γs := Γ)
+    Value.sharedHiddenConstraints_sharedStrict_hyp
     (hw.shared_toBC Γ hm hD Value.sharedHiddenConstraints_sharedStrict_hyp) ht
-  have hv := SharedSubtypeVT.trans hm hD hw hv₁
+  have hv := SharedSubtypeVT.trans hm hD hw (Γs := Γ)
+    Value.sharedHiddenConstraints_sharedStrict_hyp hv₁
     (BC.ExtSubtype.regular_to_shared hm (hdecl.mem_subtype hσ))
   exact h.subtypeSteps.sharedSubtype hD hm ⟨Α, hw⟩ hv
 

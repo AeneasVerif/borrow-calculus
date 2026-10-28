@@ -79,6 +79,30 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hws⟩).1
 
+/-- The weak invariant after an rvalue, in the rvalue's output context `Γ'`. -/
+theorem EvalRv.held_executionState_out {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
+    ExecutionState D Δ Γ' (Env.consAnon v Ω') := by
+  have h₀ := h.held_executionState hs
+  cases h with
+  | op => exact h₀
+  | mutBorrow => exact h₀
+  | resBorrow => exact h₀
+  | boolNot => exact h₀
+  | binOpArith => exact h₀
+  | binOpCmp => exact h₀
+  | binOpBoolCmp => exact h₀
+  | new => exact h₀
+  | fnPtr => exact h₀
+  | shrBorrowFresh | shrBorrowBorrow | shrBorrowLoan =>
+      /- TODO(exadt-w3): `Rv-SharedBorrow-*` return `Γ' = Γ ∪ shared_hidden_constraints(…)`.
+         Only `TyVarCtx.WellFormed` depends on the context (its frozen and forget clauses,
+         `TyVarCtx.WellFormed.withLifetimes`): it needs the extension to kill no frozen
+         lifetime, i.e. the recorded longer lifetimes to be live (they are hidden, hence live,
+         under `hidden_wf`, which the weak invariant does not carry). -/
+      sorry
+
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)

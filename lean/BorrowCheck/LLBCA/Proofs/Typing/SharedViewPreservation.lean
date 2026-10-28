@@ -1219,7 +1219,16 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
         have hexact := hwfa.shared_toBC Γ' BC.ExtSubtypeMode.isShared_sharedStrict hD
           Value.sharedHiddenConstraints_sharedStrict_hyp
         rw [htoa] at hexact
-        exact SharedSubtypeVT.trans hm hD hwfa
+        have hshcw : ∀ c ∈ Value.sharedHiddenConstraints Γ' m w,
+            BC.LftLe Γ' (some c.shorter) (some c.longer) :=
+          Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. The retained value `w` is seen in `shared-exists(ρ)` through
+               `&mut_loan β τ_view` (its own conversion); `SharedSubtypeVT.trans` (case
+               ExtSubtype-MutableLoan-Dead-Left) needs the recorded constraints
+               `shared_hidden_constraints(Γ, shared-exists(ρ), w)` (`ρ ≤ η` for the hidden `η` of its
+               folded ADT values) in the view context, which this proof does not carry. -/
+            sorry)
+        exact SharedSubtypeVT.trans hm hD hwfa hshcw
           (.mutLoanRight rfl (hexact.mono_of_wf hD hwfa (hPkill Γ' β hP).2)) hview
       cases hc with
       | virtualMutLoan hge hmem hview =>

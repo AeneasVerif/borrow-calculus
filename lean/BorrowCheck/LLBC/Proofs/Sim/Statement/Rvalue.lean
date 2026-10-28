@@ -19,7 +19,8 @@ private theorem fresh_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value} {τ : BC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    {m : BC.ExtSubtypeMode} (hs : SharedSubtypeVT D Δ Γ m v τ) (he : ToLLBC D Δ v w) :
+    {Γv : LftCtx} {m : BC.ExtSubtypeMode} (hs : SharedSubtypeVT D Δ Γv m v τ)
+    (he : ToLLBC D Δ v w) :
     w.Compatible D (τ.subst Δ.layoutSubst) := by
   exact hs.compatible_from_weak hinv.1.declsWf hinv.1.tyVarsWf (hinv.1.read hr) he
 
@@ -32,7 +33,7 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))
     (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
     (hp : PlaceEval Γ Ω_r (π ++ [PathElem.loan]) v_l P (.deref β) v_a π')
-    {m : BC.ExtSubtypeMode} (hs : SharedSubtypeVT D Δ Γ m v_a τ_c) :
+    {Γv : LftCtx} {m : BC.ExtSubtypeMode} (hs : SharedSubtypeVT D Δ Γv m v_a τ_c) :
     ∃ π'_l w_a, Ω_r.pathToLLBC π' = some π'_l ∧ ToLLBC D Δ v_a w_a ∧
       LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .deref w_a π'_l ∧
       w_a.Compatible D (τ_c.subst Δ.layoutSubst) := by

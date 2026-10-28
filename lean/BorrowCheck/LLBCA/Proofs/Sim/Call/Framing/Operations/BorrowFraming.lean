@@ -38,7 +38,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Γ' Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -69,7 +69,7 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.resBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.resBorrow p) out Γ' Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -206,7 +206,7 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Ω') :
+    {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Γ' Ω') :
     FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by

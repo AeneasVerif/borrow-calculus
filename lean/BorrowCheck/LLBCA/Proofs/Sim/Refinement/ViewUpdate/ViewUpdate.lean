@@ -484,7 +484,13 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
       have hviewC :=
         cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
-      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+      have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+        (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+             `shared_hidden_constraints(Γ, m, v_c)` (`m = shared-exists(ρ)`) in the view
+             context, which `SharedSubtypeVTAny` does not carry. -/
+          sorry))
+        hviewC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
         hread_l.loanSet_subset
@@ -498,7 +504,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (by rw [coeLft_eq_map]; exact hrelC) halC
         (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-  | resLoanDeadRight | resBorrowRight | mutLoanRightExists =>
+  | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists =>
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
@@ -637,7 +643,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hh := hs.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
     | activatedResLoan | activatedResBorrow | cyclicResBorrow | cyclicResBorrowExists
-    | resLoanDeadRight | resBorrowRight | mutLoanRightExists | adtView =>
+    | resLoanDeadRight | resBorrowRight | mutLoanRightExists | resBorrowRightExists | adtView =>
         simp_all only [reduceCtorEq]
     | mutLoan hv hle hmem hs =>
         subst hv
@@ -675,7 +681,13 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
         have hviewC :=
           cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+               `shared_hidden_constraints(Γ, m, v_c)` (`m = shared-exists(ρ)`) in the view
+               context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

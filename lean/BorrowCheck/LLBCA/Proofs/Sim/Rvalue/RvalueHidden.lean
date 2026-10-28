@@ -89,6 +89,23 @@ theorem Env.SimInvariant.evalRv_toBC_hiddenFree {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hl, hh⟩ := Finset.mem_inter.mp ha
   exact LftCtx.not_hidden_of_toBC_live (BC.Value.lifetimes_allLive hvalid a hl) hh
 
+/-- `Env.SimInvariant.evalRv_toBC_hiddenFree` in a context with the same BC view (the output
+    context of the rvalue). -/
+theorem Env.SimInvariant.evalRv_toBC_hiddenFree_of_toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId} {rv : BC.Rvalue}
+    {τ : BC.Value} {Ω_r' : BC.Env} {v : Value} (hi : Env.SimInvariant D Δ Γ held Ω)
+    (h : BC.EvalRv D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) rv τ Ω_r')
+    (hv : v.toBCWithSymbols ν = τ) (hΓ : Γ'.toBC = Γ.toBC) :
+    v.toBC.lifetimes ∩ Γ'.hidden = ∅ := by
+  have hτ := evalRv_value_allValid hi.core.wellFormedAndLive.declsWf h
+    (hi.image_allValid_toBC_held ν)
+  rw [← hv, ← hΓ] at hτ
+  have hvalid := (allValidLifetimes_substSymbols ν Γ'.toBC v.toBC).mp hτ
+  apply Finset.eq_empty_of_forall_notMem
+  intro a ha
+  obtain ⟨hl, hh⟩ := Finset.mem_inter.mp ha
+  exact LftCtx.not_hidden_of_toBC_live (BC.Value.lifetimes_allLive hvalid a hl) hh
+
 end BorrowCheck.LLBCA
 
 end

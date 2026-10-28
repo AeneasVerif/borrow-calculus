@@ -158,17 +158,17 @@ namespace BorrowCheck.LLBCA.StatementCases
 
 theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-    {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path}
-    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
-    (hp : Place Γ Ω₁ p .mut v_dest π)
+    {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path} {Γ₁ : LftCtx}
+    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Γ₁ Ω₁)
+    (hp : Place Γ₁ Ω₁ p .mut v_dest π)
     (hover : Overwritable (Env.consAnon v_rv Ω₁) v_dest)
     (hc : Compat D v_rv v_dest) (hw : EnvWrite Ω₁ π v_rv Ω₂)
-    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ Ω') :
+    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ₁ Ω') :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
   intro hs Ω_l hEnv
   obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.context_toLLBC hs hEnv
-  have hs₁ := hrv.held_executionState hs
+  have hs₁ := hrv.held_executionState_out hs
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   have hp_l' : LLBC.Place Ω₁_l p .mut w_dest π_l := by
     simpa only [Capa.toLLBC] using hp_l

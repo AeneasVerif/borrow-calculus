@@ -245,6 +245,76 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
         hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
       exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
 
+/-- `Reorg-AddHiddenConstraint` preserves the simulation invariant: adding `λ ≤ η` with `η`
+    hidden only adds orderings, never kills a lifetime, and the rule's premise is the new
+    `hidden_constraints_valid`. BC takes no step (`LftCtx.toBC_addHiddenConstraint`). -/
+theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {«λ» η : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hlive : BC.LftLive Γ.toBC «λ») (hη : η ∈ Γ.hidden)
+    (hhcv : HiddenConstraintsValid (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω) :
+    Env.SimInvariant D Δ (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) [] Ω := by
+  let Γ' := Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2
+  have hctx : BC.Ctx.Le Γ Γ' :=
+    BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨«λ», η⟩
+      (Finset.mem_sdiff.mp hlive).1 (Γ.hiddenLive hη)
+  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
+    constructor
+    · intro c hc
+      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      exact BC.LftLe.assum
+        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+          ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
+    · intro γ hnot
+      exact BC.LftDead.mem (fun hl => hnot (by
+        simpa [Γ', LftCtx.addConstraint, BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
+          BC.LftLive] using hl))
+  have hDeadBack : ∀ γ : Option Lifetime,
+      BC.LftDead Γ' γ → BC.LftDead Γ γ := by
+    intro γ hdead
+    cases γ with
+    | none => exact BC.LftDead.empty
+    | some x =>
+        refine BC.LftDead.mem (fun hl => ?_)
+        exact hdead.not_live
+          (by simpa [Γ', LftCtx.addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hl)
+  /- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ`, i.e. `λ ≤ η` already derivable in `Γ`
+     (FALSE in general: the rule adds it because it is not). It transports the well-formedness
+     to `Γ'` (`Env.SimInvariant.mono`); needs a one-way weakening for constraints whose longer
+     lifetime is hidden (as for `rvShrBorrowFresh_sim` and `Env.SimInvariant.addConstraint`). -/
+  exact hinv.mono hctx sorry (fun _ hγ => hγ) rfl hhcv hDeadBack
+    (fun _ hγ => hγ)
+    (fun hlookup =>
+      BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ'.toLftCtx) (fun _ hγ => hγ)
+        (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
+    (fun hconstraint => by
+      obtain ⟨τ, hlookup, hforget⟩ :=
+        hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
+      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+
+/-- Adding a constraint whose longer lifetime is hidden leaves BC's view unchanged. -/
+theorem LftCtx.toBC_addHiddenConstraint {Γ : LftCtx} {«λ» η : Lifetime}
+    (hlive : BC.LftLive Γ.toBC «λ») (hη : η ∈ Γ.hidden) :
+    (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1 (Γ.hiddenLive hη)
+      (Finset.mem_sdiff.mp hlive).2).toBC = Γ.toBC := by
+  apply BC.LftCtx.ext
+  · rfl
+  · rfl
+  · simp only [LftCtx.toBC, LftCtx.addConstraint, BC.LftCtx.addConstraint]
+    ext c
+    constructor
+    · intro h
+      obtain ⟨hmem, hs⟩ := Finset.mem_filter.mp h
+      rcases Finset.mem_insert.mp hmem with rfl | hc
+      · exact absurd hη hs.2
+      · exact Finset.mem_filter.mpr ⟨hc, hs⟩
+    · intro h
+      obtain ⟨hc, hs⟩ := Finset.mem_filter.mp h
+      exact Finset.mem_filter.mpr ⟨Finset.mem_insert_of_mem hc, hs⟩
+
 /-- `toBC` commutes with adding a constraint between non-hidden lifetimes. -/
 theorem LftCtx.toBC_addConstraint {Γ : LftCtx} {α β : Lifetime}
     (hα : BC.LftLive Γ.toBC α) (hβ : BC.LftLive Γ.toBC β) :

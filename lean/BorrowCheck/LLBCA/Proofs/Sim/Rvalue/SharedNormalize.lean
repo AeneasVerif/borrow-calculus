@@ -333,7 +333,12 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
         have hviewC :=
           cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
+          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
+               `∀ c ∈ shared_hidden_constraints(Γ, md, v_c), Γ ⊢ c.shorter ≤ c.longer`
+               (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
+            sorry)) hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

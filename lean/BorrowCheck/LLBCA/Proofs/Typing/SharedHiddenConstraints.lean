@@ -343,6 +343,23 @@ theorem Value.sharedHiddenConstraints_sharedStrict_hyp {Γ₀ : LftCtx} {Γ : BC
   intro c hc
   simp [Value.sharedHiddenConstraints] at hc
 
+/-- In a shared mode, the recorded constraints hold when they hold in every mode
+    `shared-exists(ρ)` with `ρ` a lifetime (nothing is recorded otherwise). -/
+theorem Value.sharedHiddenConstraints_hyp_cases {Γ₀ : LftCtx} {Γ : BC.LftCtx}
+    {m : BC.ExtSubtypeMode} {v : Value} (hm : m.IsShared)
+    (hex : ∀ ρ, m = .sharedExists (some ρ) →
+      ∀ c ∈ Value.sharedHiddenConstraints Γ₀ m v, BC.LftLe Γ (some c.shorter) (some c.longer)) :
+    ∀ c ∈ Value.sharedHiddenConstraints Γ₀ m v, BC.LftLe Γ (some c.shorter) (some c.longer) := by
+  rcases hm with hm | ⟨ρ, hm⟩
+  · subst hm
+    exact Value.sharedHiddenConstraints_sharedStrict_hyp
+  · cases ρ with
+    | none =>
+        subst hm
+        intro c hc
+        simp [Value.sharedHiddenConstraints_none] at hc
+    | some ρ => exact hex ρ hm
+
 /-! ### `Γ ∪ C` for hidden constraints -/
 
 /-- Extending `Γ` with constraints whose longer lifetimes are hidden (hence live) kills

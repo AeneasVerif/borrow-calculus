@@ -42,14 +42,21 @@ private theorem snapshot_source_bound
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
   Value.cyclicSnapshot_constructor_reflection hD (ExtModeLive.sharedStrict _) hw hv
     (toBC_allLive (hw.weak hD) hv rfl) hw.toBC_V.1 hb (.refl rfl)
-    (hw.shared_toBC BC.ExtSubtypeMode.isShared_sharedStrict hD) (.refl D _)
+    (hw.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
+      Value.sharedHiddenConstraints_sharedStrict_hyp) (.refl D _)
 
 /-- A plain shared bound of the shared core of a value is a shared view of the value. -/
 private theorem coreTrans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value} (hm : m.IsShared)
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
     (h : BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) τ) : SharedSubtypeVT D Δ Γ m v τ :=
-  (v.sharedCore_shared D Δ Γ hw hm hD).trans hm hD hw (BC.SharedSubtype.toExt hm h)
+  (v.sharedCore_shared D Δ Γ hw hm hD).trans hm hD hw (Γs := Γ)
+    (Value.sharedHiddenConstraints_hyp_cases hm (fun ρ hρ => by
+      /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
+         `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) in `Γ`, which the
+         source-constructor reflection does not carry. -/
+      sorry))
+    (BC.SharedSubtype.toExt hm h)
 
 set_option maxRecDepth 4096
 
@@ -70,7 +77,12 @@ theorem Value.source_constructor_reflection
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
   obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback hwf hacyc hr hm
     (toBC_allLive (hw.weak hwf.declsWf) hv rfl) hl hlc himage hcf
-    (hw.shared_toBC hm.1 hwf.declsWf) hs
+    (hw.shared_toBC bases.ctx hm.1 hwf.declsWf
+      (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+        /- TODO(exadt-w3): S-ADT. The value's shared view in the constructor mode
+           `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for its folded ADT values
+           (`shared_hidden_constraints(Γ, m, v)`), not carried by the reflection. -/
+        sorry))) hs
   exact .transRule (source_constructor_reflection_exact hwf hacyc hr hm htable hnew hc) ht
 termination_by (sizeOf v, 1)
 decreasing_by
@@ -424,8 +436,15 @@ private theorem source_constructor_reflection_exact
               -- source-constructor reflection still consumes plain shared views: migrate
               -- `Value.source_constructor_reflection` to extended views in a mode.
               exact sorry)
-          have hhold := SharedSubtypeVT.trans_hasType hm.1 hwf.declsWf hw.2.1
-            (hw.2.1.shared_toBC hm.1 hwf.declsWf) hw.2.2
+          have hshc : ∀ c ∈ Value.sharedHiddenConstraints bases.ctx m child,
+              BC.LftLe bases.ctx (some c.shorter) (some c.longer) :=
+            Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The child's shared view in the constructor mode
+                 `m = shared-exists(ρ)` needs `Γ ⊢ η ≥ ρ` for its folded ADT values
+                 (`shared_hidden_constraints(Γ, m, child)`), not carried by the reflection. -/
+              sorry)
+          have hhold := SharedSubtypeVT.trans_hasType hm.1 hwf.declsWf hw.2.1 hshc
+            (hw.2.1.shared_toBC bases.ctx hm.1 hwf.declsWf hshc) hw.2.2
           simp only [Value.sharedCore] at hmax
           have hchildRB := coreTrans (v := child) hm.1 hwf.declsWf hw.2.1 hmax
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=

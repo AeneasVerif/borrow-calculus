@@ -521,8 +521,8 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     SharedSubtypeVT D Δ Γ m v τ_view := by
   have hbase : SharedSubtypeVT D Δ Γ m v v.toBC := hwf.shared_toBC Γ₀ hm hD hshc
   have hf : SharedSubtypeVT D Δ Γ m v τ_f :=
-    SharedSubtypeVT.trans_hasType hm hD hwf hbase h
-  exact SharedSubtypeVT.trans hm hD hwf hf
+    SharedSubtypeVT.trans_hasType hm hD hwf hshc hbase h
+  exact SharedSubtypeVT.trans hm hD hwf hshc hf
     (BC.ExtSubtype.regular_to_shared hm (hseq.mem_subtype hmem))
 
 /-- The retained value of a cyclic mutable borrow shared-subtypes every stored future view of

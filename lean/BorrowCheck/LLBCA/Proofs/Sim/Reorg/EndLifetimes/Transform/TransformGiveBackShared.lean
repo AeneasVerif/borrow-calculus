@@ -448,7 +448,14 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
             Value.sharedHiddenConstraints_sharedStrict_hyp
           rw [hto] at hexact
-          exact SharedSubtypeVT.trans hm'' hD hwf
+          exact SharedSubtypeVT.trans hm'' hD hwf (Γs := Γ)
+            (Value.sharedHiddenConstraints_hyp_cases hm'' (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The retained value `w` is seen in `shared-exists(ρ)` through
+                 `&mut_loan β τ_view` (its own conversion); `SharedSubtypeVT.trans` (case
+                 ExtSubtype-MutableLoan-Dead-Left) needs the recorded constraints
+                 `shared_hidden_constraints(Γ, shared-exists(ρ), w)` (`ρ ≤ η` for the hidden `η` of its
+                 folded ADT values) in the view context, which this proof does not carry. -/
+              sorry))
             (.mutLoanRight rfl
               (hexact.mono_of_wf hD hwf (LftCtx.kill_toLftCtx Γ'' _ ▸
                 BC.Ctx.Le.trans hΓΓ'' (BC.Ctx.Le.kill_self _ _))))

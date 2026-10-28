@@ -164,7 +164,7 @@ theorem held_moveable_write_acyclic
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using
       congrArg some ht
   obtain ⟨he, hi₁, hb₁⟩ := move_named_root hi₀ hf hl hfBC hlBC ht hm
-  have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v.unghost
+  have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v.unghost Γ
       ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩ :=
     .op rfl he
   have hp₁ := place_named_shift (v := .bot none τ) hx hp
