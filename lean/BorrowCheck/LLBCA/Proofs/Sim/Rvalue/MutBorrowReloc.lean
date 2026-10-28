@@ -1223,6 +1223,33 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             rbToRl := ?_
             crlToCrb := ?_
             crbToCrl := ?_
+            cmbContent := by
+              -- cmbToCml
+              intro π_b k Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c hborrow
+              obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
+                mutBorrowReloc_in_simple hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp,
+                    by simp, by simp⟩ hborrow
+              obtain ⟨source_l, vis, α_c, τ_f, τs,
+                  hloanSource, hty⟩ :=
+                hwf.cmbContent hborrowSource
+              obtain ⟨π_l, hrel_l, hloan⟩ :=
+                mutBorrowReloc_out_simple hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp,
+                    by simp⟩ hloanSource
+              exact ⟨π_l, vis, α_c, τ_f, τs, hloan, hty⟩
+            crlContent := by
+              intro π vis k Α_c β₀ β_l f ts c hr
+              obtain ⟨π₀, hrel, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
+              obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hr₀
+              obtain ⟨π_b', hrel_b, hb'⟩ := mutBorrowReloc_out_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
+              exact ⟨π_b', β_b, f_b_0, f_b, p, ts_b, hb', ht⟩
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

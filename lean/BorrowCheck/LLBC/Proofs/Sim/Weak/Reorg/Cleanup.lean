@@ -46,8 +46,8 @@ private theorem Env.resolveReserved_identity_weak
     .refl (by simp only [Value.toBC, hto])
   have hb₁ := (hwl.read_disjoint hdisj).mpr hb
   have hΩa : Ω.AnnotationsWf D Δ.toBC := Env.AnnotationsWf.of_weak hs.bindingsWf
-  have hbindings₁ := hwl.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnLoan hl hcLoan
-  have hbindings₂ := hwb.weak_bindings hs.declsWf hs.tyVarsWf hbindings₁ hnBorrow hb₁ hcBorrow
+  have hbindings₁ := hwl.weak_bindings hs.declsWf hs.bindingsWf hnLoan hl hcLoan
+  have hbindings₂ := hwb.weak_bindings hs.declsWf hbindings₁ hnBorrow hb₁ hcBorrow
   have hfuture := hs.crlCrbCompat hl hb
   refine ⟨hs.declsWf, hs.tyVarsWf, hbindings₂,
     Env.resolveReserved_loanUnique hs.loanUnique hl hdisj hwl hwb

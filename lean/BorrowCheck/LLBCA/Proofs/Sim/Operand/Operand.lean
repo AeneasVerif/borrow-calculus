@@ -660,6 +660,17 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlContent := hreserved.crlContent
+    cmbContent := by
+      intro π_b k A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+      rcases consAnon_shrBorrow_read hread with
+        hzero | ⟨ρ, hpath, hsource⟩
+      · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+      · subst π_b
+        obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
+          hwf.cmbContent hsource
+        exact ⟨⟨π_l.pos + 1, π_l.projs⟩, vis, α, τ_f, τs,
+          (consAnon_envRead_succ (v := head)).mpr hloan, htype⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -2150,6 +2161,12 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     rbToRl := pairs.rbToRl
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
+    crlContent := pairs.crlContent
+    cmbContent := by
+      intro π ℓ A β p₀ p c₀ c v hr
+      obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+      obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := hwf.cmbContent hs
+      exact ⟨shift π_l, vis, α, f, ts, up hl, ht⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -2280,6 +2297,12 @@ private theorem wf_consAnon_ghost {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     rbToRl := pairs.rbToRl
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
+    crlContent := pairs.crlContent
+    cmbContent := by
+      intro π ℓ A β p₀ p c₀ c v hr
+      obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+      obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := hwf.cmbContent hs
+      exact ⟨shift π_l, vis, α, f, ts, up hl, ht⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -2413,6 +2436,12 @@ private theorem wf_consAnon_of_ghost {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     rbToRl := pairs.rbToRl
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
+    crlContent := pairs.crlContent
+    cmbContent := by
+      intro π ℓ A β p₀ p c₀ c v hr
+      obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := hwf.cmbContent (up hr)
+      obtain ⟨ρ, _, hs⟩ := back (by simp) hl
+      exact ⟨ρ, vis, α, f, ts, hs, ht⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

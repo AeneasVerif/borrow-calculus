@@ -130,7 +130,9 @@ end
     mutable family mirrors `Env.WellFormed.cmlToCmb`: the borrow's current type is
     compatible with the loan's base future type. The reserved family mirrors
     `Env.WellFormed.crlToCrb`: the loan's retained value is typed at a type
-    compatible with the borrow's promised type. -/
+    compatible with the borrow's promised type. Both families also record the
+    typing of the retained value at the partner's type, mirroring the content
+    conjuncts `Env.WellFormed.cmbContent` / `crlContent` (P-SHV). -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
@@ -138,7 +140,7 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
     ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-      BC.Compat D τ_c τ_f) ∧
+      BC.Compat D τ_c τ_f ∧ HasType D Δ Γ ∅ v_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
@@ -146,7 +148,7 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
       (τ_s_b : List BC.Value),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       (∃ τ_c, HasType D Δ Γ ∅ v_c τ_c ∧ BC.Compat D τ_c τ_p) ∧
-        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_b τ_f)
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ_b τ_f ∧ HasType D Δ Γ ∅ v_c τ_p)
 
 end BorrowCheck.LLBCA
 

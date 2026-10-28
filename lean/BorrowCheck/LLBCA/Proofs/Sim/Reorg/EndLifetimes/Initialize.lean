@@ -88,6 +88,12 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
       conditionalAgreement := h.conditionalAgreement
+      cmbContent := fun hread => by
+        obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ := h.cmbContent hread
+        exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ' hΓ'Γ⟩
+      crlContent := fun hr => by
+        obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := h.crlContent hr
+        exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hΓΓ' hΓ'Γ⟩
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hΓ'Γ hFrozenSubset

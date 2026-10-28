@@ -92,7 +92,7 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       have hcompat : BC.Compat D (Value.bot none τ).toBC v.toBC := by
         simp only [Value.toBC]
         exact .bot rfl hc.symm
-      have hwf := hreverse.weakWellFormed hs.declsWf hs.tyVarsWf hout hv hreadBot.toRead hcompat
+      have hwf := hreverse.weakWellFormed hs.declsWf hout hv hreadBot.toRead hcompat
       refine ⟨hs.declsWf, hs.tyVarsWf, update_forall_restore hget htail hwf,
         ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁

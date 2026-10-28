@@ -323,22 +323,29 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
         obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
-        obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
+        obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, -⟩ :=
           hwf.cmlToCmb hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
             rfl rfl (Read.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
-        obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
         have hviewC :=
-          cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
+          HasType.sharedView hmd.1 hwf.declsWf Γ
+            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
+              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+                 the view context, which `SharedSubtypeVTAny` does not carry. -/
+              sorry))
+            hwfC hcmlWf.2.2.1 hmem
+            (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
         have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
           (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-            /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs
-               `∀ c ∈ shared_hidden_constraints(Γ, md, v_c), Γ ⊢ c.shorter ≤ c.longer`
-               (`md = shared-exists(ρ)`), which `SharedSubtypeVTAny` does not carry. -/
-            sorry)) hviewC hsub
+            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
+               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
+               the view context, which `SharedSubtypeVTAny` does not carry. -/
+            sorry))
+          hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

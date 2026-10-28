@@ -1025,8 +1025,8 @@ inductive Forgettable :
     (`doc/Proofs/llbca.typ`, § Basic): `Γ` is an extended lifetime context and the multiset
     `Y` is the budget of the hidden lifetimes the typing may bind. A part of the value binds
     only lifetimes hidden in its own subtree or left unused by its ancestors, never those of
-    a sibling: HasType-Tail binds lifetimes of the budget by a chain, HasType-Bot by
-    forgettability, and tuples and constructor applications split and fund the budget, each
+    a sibling: HasType-Tail binds lifetimes of the budget by a chain, HasType-Bot by a
+    chain followed by forgettability, and tuples and constructor applications split and fund the budget, each
     component seeing the budgets allotted to its siblings as consumed (a multiset used as a
     set stands for its support, `Multiset.toFinset`). The Lean budget is a finite multiset
     (`Multiset Lifetime`) so that this consumed set is a finite set; the root budget
@@ -1135,11 +1135,13 @@ inductive HasTypeY :
       HasTypeY D Δ Γ Α Y source target
   /-- HasType-Bot -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {v : Value} {target τ_b : BC.Value} {X : Finset Lifetime},
+      {Y Y₁ : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value} {X : Finset Lifetime},
       target = .bot τ_b →
-      X.val ≤ Y →
-      X ∩ Γ.consumed = ∅ →
-      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false v.toBC →
+      Y₁ + X.val ≤ Y →
+      (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
+      Chain D Δ Γ Y₁ Α .regular v.toBC τ' →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
+      BC.Compat D τ' τ_b →
       Forgettable D Δ Γ none Α Y false v →
       CompatType D v τ_b →
       Γ.NoForbidden v.toBC →

@@ -517,11 +517,11 @@ theorem HasTypeY.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ex
     obtain ⟨u, rfl, hu⟩ :=
       Value.eq_box_of_eraseCyclicSets (by simpa only [Value.eraseCyclicSets] using he)
     exact .box rfl htgt (ih u hu (hg.child (e := .deref) rfl rfl))
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     intro v' he hg
     have hbc := Value.toBC_eq_of_eraseCyclicSets he
-    exact .bot htgt hX hXc (hbc ▸ hxf) (hf.of_eraseCyclicSets he hg) (hct.of_eraseCyclicSets he)
-      (hbc ▸ hnf)
+    exact .bot htgt hY hc (hbc ▸ hch) hxf hcompat (hf.of_eraseCyclicSets he hg)
+      (hct.of_eraseCyclicSets he) (hbc ▸ hnf)
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
     intro v' he hg
     subst hsrc
@@ -1257,7 +1257,41 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       sbToSl := ?sbToSl
       symbolicAgreement := ?symbolicAgreement
       symbolicConditionalAgreement := ?symbolicConditionalAgreement
-      conditionalAgreement := ?conditionalAgreement }
+      conditionalAgreement := ?conditionalAgreement
+      cmbContent := ?cmbContent
+      crlContent := ?crlContent }
+  case cmbContent =>
+    intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨v, hv, he⟩ := back hr
+    have he' := he
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨A, u, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets he.symm
+    have hu : v_c.eraseCyclicSets = u.eraseCyclicSets := by
+      simpa [Value.eraseCyclicSets] using he'
+    obtain ⟨π_l, vis, α, τ_f, τs, hl, hty⟩ := hwf.cmbContent hv
+    obtain ⟨w, hw, hew⟩ := fwd hl
+    simp only [Value.eraseCyclicSets] at hew
+    obtain ⟨A', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets hew
+    have hA := hagree.1 hw hr
+    subst hA
+    exact ⟨π_l, vis, α, τ_f, τs, hw,
+      hty.of_eraseCyclicSets hu (Value.CmbSetsGrow.child (e := .cycle) (hgrow.read hv hr) rfl rfl)⟩
+  case crlContent =>
+    intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨v, hv, he⟩ := back hr
+    have he' := he
+    simp only [Value.eraseCyclicSets] at he
+    obtain ⟨A, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he.symm
+    have hu : v_c.eraseCyclicSets = u.eraseCyclicSets := by
+      simpa [Value.eraseCyclicSets] using he'
+    obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty⟩ := hwf.crlContent hv
+    obtain ⟨w, hw, hew⟩ := fwd hb
+    simp only [Value.eraseCyclicSets] at hew
+    obtain ⟨A', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hew
+    have hA := hagree.2 hr hw
+    subst hA
+    exact ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hw,
+      hty.of_eraseCyclicSets hu (Value.CmbSetsGrow.child (e := .loan) (hgrow.read hv hr) rfl rfl)⟩
   case mlToMb =>
     intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨v, hv, he⟩ := back hr

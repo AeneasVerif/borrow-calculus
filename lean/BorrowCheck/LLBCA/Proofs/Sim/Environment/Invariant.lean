@@ -210,6 +210,35 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π (.ifThenElse s b v τ_i_0 τ) →
       EnvRead Ω π' (.ifThenElse s b' v' τ'_i_0 τ') →
       b = b'
+  /-- Lean-only (P-SHV): the retained value of a cyclic mutable borrow is typed at
+      the base future type `τ_f` of its cyclic mutable loan, hence shared-subtypes
+      every future view of that loan (`HasType.sharedView`).
+
+      `cmbToCml` only links the borrow's current type to `τ_f` by compatibility,
+      because `Subtype-CyclicMutableBorrow` may subtype the retained value away
+      from `τ_f`. The simulation never takes such a content step: its
+      `Reorg-Subtype` case keeps the retained value
+      (`Env.CyclicContentsTransport`), so the retained value stays below the
+      loan's views. -/
+  cmbContent : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
+        (τ_f : BC.Value) (τs : List BC.Value),
+        EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
+        HasType D Δ Γ ∅ v_c τ_f
+  /-- Lean-only (P-SHV): the retained value of a cyclic reserved loan is typed at
+      the promised type `τ_p` of its cyclic reserved borrow. `crlToCrb` only
+      types it at some type compatible with `τ_p`, because
+      `Subtype-CyclicReservedLoan` may subtype it; the simulation keeps it (see
+      `cmbContent`). -/
+  crlContent : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {β₀ β_l : Lifetime} {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) →
+      ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
+        (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
+        HasType D Δ Γ ∅ v_c τ_p
 
 /-- Environment well-formedness together with the lifetime validity assumptions
     required by execution and simulation proofs. -/
@@ -244,6 +273,52 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   symbolicAgreement := h.symbolicAgreement
   symbolicConditionalAgreement := h.symbolicConditionalAgreement
   conditionalAgreement := h.conditionalAgreement
+  cmbContent := h.cmbContent
+  crlContent := h.crlContent
+
+/-- The two Lean-only content conjuncts of `Env.WellFormed` (P-SHV): `cmbContent` and
+    `crlContent`, stated on their own so that a step can take them as a separate obligation. -/
+def Env.CyclicContents (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
+        (τ_f : BC.Value) (τs : List BC.Value),
+        EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
+        HasType D Δ Γ ∅ v_c τ_f) ∧
+  (∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {β₀ β_l : Lifetime} {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) →
+      ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
+        (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
+        HasType D Δ Γ ∅ v_c τ_p)
+
+/-- A step from `Ω` to `Ω'` keeps the retained values of the cyclic families up to typing:
+    every cyclic mutable borrow (cyclic reserved loan) of `Ω'` comes from one of `Ω` with the
+    same identifier and cycle set (and fixed lifetime), whose retained value types the new one at
+    every type. This is how a `Reorg-Subtype` step that never subtypes a retained value
+    (`Subtype-CyclicMutableBorrow` / `-CyclicReservedLoan` with an identity content step)
+    preserves the content conjuncts `Env.WellFormed.cmbContent` / `crlContent` (P-SHV). -/
+def Env.CyclicContentsKept (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+  (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c' : Value},
+      EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c') →
+      ∃ (π₀ : Path) (β₀ : Option Lifetime) (σ_p_0 σ_p σ_c_0 σ_c : BC.Value) (c : Value),
+        EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β₀ σ_p_0 σ_p σ_c_0 σ_c c) ∧
+        ∀ {τ : BC.Value}, HasType D Δ Γ ∅ c τ → HasType D Δ Γ ∅ c' τ) ∧
+  (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {c' : Value},
+      EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c') →
+      ∃ (π₀ : Path) (vis₀ : Bool) (β' : Lifetime) (σ_f : BC.Value) (σs : List BC.Value)
+        (c : Value),
+        EnvRead Ω π₀ (.cyclicResLoan vis₀ ℓ Α_c β₀ β' σ_f σs c) ∧
+        ∀ {τ : BC.Value}, HasType D Δ Γ ∅ c τ → HasType D Δ Γ ∅ c' τ)
+
+theorem Env.WellFormed.cyclicContents {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead) :
+    Ω.CyclicContents D Δ Γ :=
+  ⟨h.cmbContent, h.crlContent⟩
 
 /-- The `Env.WellFormedAndLive` counterpart of `Env.WellFormed.mono_allowDead`. -/
 theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -1976,7 +2051,7 @@ theorem HasType.reservedCompatL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
   exact BC.Compat.trans (ht.toCompatRec hD hw hcl) hc
 
 /-- The retained value of a cyclic reserved loan is typed at the promised type of its cyclic
-    reserved borrow. -/
+    reserved borrow (`Env.WellFormed.crlContent`, pair form). -/
 theorem Env.WellFormed.crlContent_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
@@ -1985,15 +2060,30 @@ theorem Env.WellFormed.crlContent_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b)) :
     HasType D Δ Γ ∅ v_c τ_p := by
-  -- TODO(exadt-w3): typing of a cyclic reserved loan's retained value at its borrow's promised
-  -- type `τ_p`, needed by the consumers that read the value through the borrow
-  -- (`PlaceProj-Deref` in SharedAccess) or give it back at `τ_p` (activation, resolution and
-  -- return of the cyclic reserved borrow). D-CRL loosened `crlToCrb` to
-  -- `∃ τ_c, HasType v_c τ_c ∧ Compat τ_c τ_p`; Subtype-CyclicReservedLoan subtypes the retained
-  -- value with no typing premise, so this is not implied by `Env.WellFormed`
-  -- (`v_c` a shared borrow at `α`, `τ_p` a shared-borrow type at a longer `β`). Same decision
-  -- as D-SHV (`cyclicContent_sharedView`).
-  exact (fun _ _ _ => sorry) h hl hb
+  obtain ⟨π_b', β_b', τ_f_b_0', τ_f_b', τ_p', τ_s_b', hb', hty⟩ := h.crlContent hl
+  have hpos : π_b' = π_b := h.borrowUnique hb hb' rfl rfl
+  subst hpos
+  have heq := EnvRead.det hb' hb
+  injection heq with _ _ _ _ _ _ hp
+  subst hp
+  exact hty
+
+/-- The retained value of a cyclic mutable borrow is typed at the base future type of its
+    cyclic mutable loan (`Env.WellFormed.cmbContent`, pair form). -/
+theorem Env.WellFormed.cmbContent_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet} {α β : Option Lifetime}
+    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    HasType D Δ Γ ∅ v_c τ_f := by
+  obtain ⟨π_l', vis', α', τ_f', τs', hl', hty⟩ := h.cmbContent hb
+  have hpos : π_l' = π_l := h.loanUnique hl hl' rfl rfl
+  subst hpos
+  have heq := EnvRead.det hl' hl
+  injection heq with _ _ _ _ hf
+  subst hf
+  exact hty
 
 end BorrowCheck.LLBCA
 

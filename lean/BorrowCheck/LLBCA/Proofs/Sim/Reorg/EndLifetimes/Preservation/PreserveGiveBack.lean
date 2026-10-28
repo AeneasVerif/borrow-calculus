@@ -581,7 +581,13 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (Env.AnnotationsWf.of_wellFormed hbindings₁)
     (fun q hq => (hinv.wellFormed.bindingsWf q hq).weak hinv.wellFormed.declsWf)
     hinv.wellFormed.declsWf
-  have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
+  have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after giving back a mutable borrow (its loan is replaced by the returned value):
+    -- a retained value (of a cyclic mutable borrow / cyclic reserved loan) containing a written
+    -- place is rewritten, and its typing at the loan's base future type / borrow's promised type
+    -- needs a typing transport along the writes (as `Env.RootEndTransform.cmbContent`).
+    sorry
+  have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs hcontents.2
   obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
     hwrite_b.returnedSymbolicOrigins hwrite_l
       (hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -606,6 +612,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
+    cmbContent := hcontents.1
+    crlContent := hcontents.2
     mlToMb := Env.giveBack_mlToMb
       hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks

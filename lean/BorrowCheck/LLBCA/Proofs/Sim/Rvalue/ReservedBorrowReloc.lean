@@ -215,6 +215,18 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cmbContent := by
+      intro π k A b p₀ p c₀ c v hr
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      obtain ⟨q_l, vis, a, f, ts, hl, ht⟩ := hwf.cmbContent hq
+      obtain ⟨ρ, hρ⟩ := stableForward hl rfl
+      exact ⟨ρ, vis, a, f, ts, hρ, ht⟩
+    crlContent := by
+      intro π vis k A b₀ b f ts c hr
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      obtain ⟨q_b, bb, fb₀, fb, p, tsb, hb, ht⟩ := hwf.crlContent hq
+      obtain ⟨ρ, hρ⟩ := stableForward hb rfl
+      exact ⟨ρ, bb, fb₀, fb, p, tsb, hρ, ht⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

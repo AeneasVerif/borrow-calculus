@@ -801,7 +801,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (Value.deadMutBorrow none b₀ b p (latestFuture p ps) []).toBC := by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-      have hwcut := hcut.weakWellFormed hm.declsWf hweakEnv.tyVarsWf hwc hbot hb hcutCompat
+      have hwcut := hcut.weakWellFormed hm.declsWf hwc hbot hb hcutCompat
       have hbf := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.1.arityOk hwb.1
       have hbp := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.2.2.2.1.arityOk
         hlatest.2
@@ -1128,7 +1128,7 @@ theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | true => simp [Value.toBC, BC.Value.shape]
   have hcompat := BC.Compat.ofShapeRec (hs.read hr).toBC hnew.toBC
     (hs.read hr).toBC_closed hnew.toBC_closed hshape
-  have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnew hr hcompat
+  have hbindings := hw.weak_bindings hs.declsWf hs.bindingsWf hnew hr hcompat
   apply hs.relocate_heads hbindings (ConditionalPath cut)
   · intro π u hu hhead
     by_cases hunder : cut.IsPrefix π

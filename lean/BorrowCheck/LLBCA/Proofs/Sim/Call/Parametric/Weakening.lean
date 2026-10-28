@@ -462,6 +462,12 @@ theorem Env.WellFormed.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   symbolicAgreement := h.symbolicAgreement
   symbolicConditionalAgreement := h.symbolicConditionalAgreement
   conditionalAgreement := h.conditionalAgreement
+  cmbContent := fun hr => by
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, ht⟩ := h.cmbContent hr
+    exact ⟨π_l, vis, α, τ_f, τs, hrl, ht.tyVarExt hΔ⟩
+  crlContent := fun hr => by
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, ht⟩ := h.crlContent hr
+    exact ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, ht.tyVarExt hΔ⟩
 
 /-- **The simulation invariant survives a fresh type-variable extension**,
     given the type-variable invariant of the extension

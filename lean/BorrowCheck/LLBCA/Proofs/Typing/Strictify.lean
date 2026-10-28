@@ -431,8 +431,8 @@ theorem HasTypeY.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   | box hsrc htgt _ ih =>
     subst hsrc
     exact .box rfl htgt ih
-  | bot htgt hX hXc hxf hf hct hnfv =>
-    refine .bot htgt hX hXc (by rw [Value.strictView_toBC]; exact hxf) hf.strictView ?_
+  | bot htgt hY hc hch hxf hcompat hf hct hnfv =>
+    refine .bot htgt hY hc (by rw [Value.strictView_toBC]; exact hch) hxf hcompat hf.strictView ?_
       (by rw [Value.strictView_toBC]; exact hnfv)
     simpa only [CompatType, Value.strictView_toBC] using hct
   | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>

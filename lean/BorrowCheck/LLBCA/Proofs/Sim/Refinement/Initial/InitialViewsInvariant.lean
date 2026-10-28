@@ -79,7 +79,25 @@ theorem Env.InitialViews.wellFormed
       obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
       obtain ⟨child', he', hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
-      exact hwf.conditionalAgreement ho ho' }
+      exact hwf.conditionalAgreement ho ho'
+    cmbContent := by
+      intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
+      obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
+      obtain ⟨d, rfl, hd⟩ := hrel.cyclicBorrow_back
+      obtain ⟨π_l, vis, α, τ_f, τs, hl, ht⟩ := hwf.cmbContent hb₀
+      obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+      have heq := hloan.invert
+      subst loan
+      exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasType ht⟩
+    crlContent := by
+      intro π vis ℓ Α_c b₀ β f ts c hl
+      obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
+      obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hl₀
+      obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+      have heq := hborrow.invert
+      subst borrow
+      exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', hc.hasType ht⟩ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)

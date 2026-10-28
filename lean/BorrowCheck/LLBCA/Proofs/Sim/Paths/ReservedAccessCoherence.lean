@@ -477,23 +477,24 @@ private theorem no_live_reserved_empty_future
         (hz.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
   | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
-      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
+      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, -⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
-      have hcmbWf := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hborrow
+      have hshcB : ∀ c ∈ Value.sharedHiddenConstraints Γ m child,
+          BC.LftLe Γ (some c.shorter) (some c.longer) :=
+        Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
+          /- TODO(exadt-w3): S-ADT. The cyclic content `child` is seen in
+             `m = shared-exists(ρ)`; `HasType.sharedView` and `SharedSubtypeVT.trans`
+             need `shared_hidden_constraints(Γ, m, child)` in `Γ`, which the access coherence does not carry. -/
+          sorry)
       have hbaseView :=
-        cyclicContent_sharedView hm.1 hwf.declsWf hchild hw.2.2.1 hmem hcmbWf.2.2.1 htyped
+        HasType.sharedView hm.1 hwf.declsWf Γ hshcB hchild hw.2.2.1 hmem
+          (hwf.toWellFormed.cmbContent_hasType hr hborrow)
       have htarget : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ_view
           (.resLoan (some α) p c none f) :=
         BC.ExtSubtype.trans_ext
           (BC.SharedSubtype.toExt hm.1 (.sharedMutLoanRight rfl rfl rfl (.refl rfl))) hs
-      have hview := SharedSubtypeVT.trans hm.1 hwf.declsWf hchild (Γs := Γ)
-        (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
-          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-             `shared_hidden_constraints(Γ, m, child)` (`m = shared-exists(ρ)`) in the view
-             context, which the access coherence does not carry. -/
-          sorry))
-        hbaseView htarget
+      have hview := SharedSubtypeVT.trans hm.1 hwf.declsWf hchild hshcB hbaseView htarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
       have hmemℓ : ℓ ∈ Ω.loanSet := hr.loanSet_subset

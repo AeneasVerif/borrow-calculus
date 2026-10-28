@@ -222,10 +222,10 @@ private theorem HasTypeY.of_resBorrow_activate {Γ : BC.ExtLftCtx} {Α : BC.LftS
     rw [activationCutNew_hiddenOf, activationCutNew_own]
     exact hY
   | tail _ hch hY hcons hnf ih => exact .tail (ih hv) hch hY hcons hnf
-  | bot htgt hX hXc hxf hf hct hnf =>
+  | bot htgt hY hc hch hxf hcompat hf hct hnf =>
     subst hv
-    refine .bot htgt hX hXc (activationCut_image ▸ hxf) (Forgettable.of_resBorrow_activate hf)
-      ?_ (activationCut_image ▸ hnf)
+    refine .bot htgt hY hc (activationCut_image ▸ hch) hxf hcompat
+      (Forgettable.of_resBorrow_activate hf) ?_ (activationCut_image ▸ hnf)
     unfold CompatType at hct ⊢
     rw [activationCut_image]
     exact hct
@@ -580,7 +580,8 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
-    (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
+    (hfuture : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l)
+    (hcontents : Ω'.CyclicContents D Δ Γ) : Ω'.ReservedPairs D Δ Γ := by
   have htype : HasType D Δ Γ ∅ cut p_b :=
     HasType.write_congr (Ok := fun u Q =>
         Read u Q (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
@@ -659,6 +660,7 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
         unfold CompatType at h₀ ⊢
         rwa [hc]
       exact ⟨π', visible, b_l, f', ts', c', ht, CompatType.reservedPayload hcc, hf⟩
+  · exact hcontents.2
 
 end Nested
 

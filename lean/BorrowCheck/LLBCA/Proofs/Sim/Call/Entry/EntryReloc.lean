@@ -79,6 +79,12 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v hr
+        obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+        obtain ⟨π_l, vis, β, τ_f, τs, hl, ht⟩ := h.cmbContent hr₀
+        exact ⟨rootPath ρ π_l, vis, β, τ_f, τs, hfwd hl, ht⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

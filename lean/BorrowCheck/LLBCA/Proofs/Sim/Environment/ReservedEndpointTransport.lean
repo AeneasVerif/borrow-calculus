@@ -138,9 +138,16 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
 
 theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : LftCtx} {source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
-    (hpairs : source.ReservedPairs D Δ Γ) :
+    (hpairs : source.ReservedPairs D Δ Γ)
+    (hcontent : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+      {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
+      EnvRead target π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
+      ∃ π_b β_b f_b₀ f_b p ts_b,
+        EnvRead target π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧
+          HasType D Δ Γ ∅ v_c p)
+    :
     target.ReservedPairs D Δ Γ := by
-  constructor
+  refine ⟨?_, ?_, ?_, ?_, hcontent⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
@@ -211,9 +218,16 @@ theorem Env.ReservedPairs.transport_except {D Δ} {Γ : LftCtx} {source target} 
       d.loan ≠ consumed →
       ∃ π₁ v₁ d₁, EnvRead target π₁ v₁ ∧ v₁.reservedDescriptor = some d₁ ∧
         ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d₁)
-    (habsent : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d → d.loan ≠ consumed) :
+    (habsent : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d → d.loan ≠ consumed)
+    (hcontent : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+      {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
+      EnvRead target π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
+      ∃ π_b β_b f_b₀ f_b p ts_b,
+        EnvRead target π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧
+          HasType D Δ Γ ∅ v_c p)
+    :
     target.ReservedPairs D Δ Γ := by
-  constructor
+  refine ⟨?_, ?_, ?_, ?_, hcontent⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts current hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl

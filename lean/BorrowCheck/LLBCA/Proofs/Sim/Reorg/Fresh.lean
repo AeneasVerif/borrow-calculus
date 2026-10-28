@@ -2403,6 +2403,29 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
       symbolicConditionalAgreement := fun hr hr' => h.symbolicConditionalAgreement hr hr'
       conditionalAgreement := fun hr hr' => h.conditionalAgreement hr hr'
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
+        obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, htype⟩ := h.cmbContent hborrow
+        have hall := h.allLive_read hloan
+        have halb := h.allLive_read hborrow
+        obtain ⟨_, hwfb⟩ := h.toWellFormed.wellFormed_read hborrow
+        refine ⟨π_l, vis, α_l, τ_f, τs, hloan, ?_⟩
+        exact HasType.addLive_of_not_mem h.declsWf hfresh BC.LftSet.empty_ne
+          (not_mem_hiddenOf (fun hx => hfresh.1 (Value.hiddenAdt_live halb.2.2.2.2.2.2 α hx))
+            (by simpa only [Value.retained] using hretR hborrow))
+          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
+            (toBC_allLive (hwfb.2.2.2.1.weak h.declsWf) halb.2.2.2.2.2.2 rfl))
+          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall.2.2.1)
+          htype
+      crlContent := by
+        intro π_l vis ℓ Α_c b₀ b f ts c hl
+        obtain ⟨π_b, β, f_b_0, f_b, p, ts_b, hb, ht⟩ := h.crlContent hl
+        have hll := h.allLive_read hl
+        have hlb := h.allLive_read hb
+        obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
+        exact ⟨π_b, β, f_b_0, f_b, p, ts_b, hb,
+          HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
+            hlb.2.2.2.2.2.1 (by simpa only [Value.retained] using hretR hl) ht⟩
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp

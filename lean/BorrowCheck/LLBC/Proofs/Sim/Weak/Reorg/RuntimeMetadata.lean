@@ -406,7 +406,7 @@ theorem EnvWrite.weak_runtime_metadata
     (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
       WeakHeads.borrow old = WeakHeads.borrow new) :
     Ω'.WeakWellFormed D Δ Γ := by
-  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnew hr hc
+  have hb := hw.weak_bindings hs.declsWf hs.bindingsWf hnew hr hc
   apply hs.heads_transport hb
   · intro π v hread
     obtain ⟨u, hu, hl, hm⟩ := (hw.reverse hr).read_heads_back hs.declsWf hs.tyVarsWf
