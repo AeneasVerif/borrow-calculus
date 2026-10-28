@@ -980,6 +980,42 @@ def Env.TransportHiddenFree (Ω : Env) : Prop :=
     EnvRead Ω π (.resLoan res ℓ α₀ α τ_p current vis β₀ β τ_f τs) →
     ∀ σ ∈ τ_f :: τs, Disjoint σ.lifetimes current.hiddenAdt)
 
+/-- The fields of a value that the cyclic pairs and the restoration pairs of
+    `Env.ReorgHiddenInv` read at its head: a kind tag, the identifier, the stored cyclic set, the
+    fixed lifetime `β₀` of a cyclic reservation, and the stored BC views the transports use. -/
+def Value.hiddenInvHead :
+    Value → Option (Nat × Option LoanId × BC.LftSet × Option Lifetime × List BC.Value)
+  | .mutBorrow ℓ _ _ _ _ _ => some (0, some ℓ, ∅, none, [])
+  | .mutLoan _ ℓ _ _ τ_f τs => some (1, some ℓ, ∅, none, τ_f :: τs)
+  | .virtualMutLoan _ _ _ τ_f τs => some (2, none, ∅, none, τ_f :: τs)
+  | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ _ => some (3, some ℓ, Α_c, none, [])
+  | .cyclicMutLoan _ ℓ Α_c _ τ_f τs => some (4, some ℓ, Α_c, none, τ_f :: τs)
+  | .resLoan _ ℓ _ _ _ _ _ _ _ τ_f τs => some (5, some ℓ, ∅, none, τ_f :: τs)
+  | .resBorrow _ ℓ _ _ p ts _ _ _ _ => some (6, some ℓ, ∅, none, p :: ts)
+  | .cyclicResLoan _ ℓ Α_c β₀ _ τ_f τs _ => some (7, some ℓ, Α_c, some β₀, τ_f :: τs)
+  | .cyclicResBorrow ℓ Α_c β₀ _ _ _ p ts => some (8, some ℓ, Α_c, some β₀, p :: ts)
+  | _ => none
+
+/-- Lean-only: the lifetime `x` is bound by an ADT value read strictly above the place `q` (one of
+    its existential lifetimes, `x ∈ η⃗`). -/
+def Env.BoundAbove (Ω : Env) (q : Path) (x : Lifetime) : Prop :=
+  ∃ (q₀ : Path) (S : PathElems) (T : String) (n : Nat) (cons : Bool)
+    (αs? : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value)
+    (ηs : List Lifetime),
+    q = q₀ ++ S ∧ S ≠ [] ∧ EnvRead Ω q₀ (.adt T n cons αs? τs vs ηs) ∧ x ∈ ηs
+
+/-- Lean-only: **stored views and content images avoid `Hid` outside their own ADT binders**.
+    Every stored view of a head of `Ω` (`Value.hiddenInvHead`), and the BC image of every child of
+    such a head (the retained or current value of a pair), mentions a lifetime of `Hid` only if
+    an ADT value strictly above the head binds it. With `Hid = Γ.hidden` it is the global form of
+    "the views come from BC and are valid in `toBC(Γ)`, extended by the existential lifetimes of
+    the enclosing ADT values" (main-agent decision, exadt/w2 session 10). -/
+def Env.ViewsScoped (Hid : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ ⦃q : Path⦄ {w : Value} {k : Nat} {ℓ : Option LoanId} {A : BC.LftSet} {b : Option Lifetime}
+    {vs : List BC.Value}, EnvRead Ω q w → w.hiddenInvHead = some (k, ℓ, A, b, vs) →
+    ∀ x ∈ Hid, ((∃ σ ∈ vs, x ∈ σ.lifetimes) ∨
+      (∃ e c, w.childAt e = some c ∧ x ∈ c.toBC.lifetimes)) → Env.BoundAbove Ω q x
+
 /-- Lean-only conjuncts of the reorganization invariant about the hidden lifetimes and the
     cyclic sets (main-agent decisions in `reports/exadt-proof-progress.md`, "cyclic-pair (P)
     sites" items 2–3 and "after transport session" item 1). -/
@@ -995,6 +1031,8 @@ structure Env.ReorgHiddenInv (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) 
   /-- The BC types of the restorations' transports are free of the transported value's
       hidden lifetimes. -/
   transportFree : Env.TransportHiddenFree Ω
+  /-- Stored views and content images avoid `Γ.hidden` outside their own ADT binders. -/
+  viewsScoped : Env.ViewsScoped Γ.hidden Ω
 
 private theorem subset_foldl_union {α : Type} (f : α → Finset Lifetime) (l : List α)
     (s : Finset Lifetime) : s ⊆ l.foldl (fun acc a => acc ∪ f a) s := by

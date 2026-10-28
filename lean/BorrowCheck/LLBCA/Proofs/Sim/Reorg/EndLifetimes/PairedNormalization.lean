@@ -251,7 +251,16 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
             exact Multiset.toFinset_subset.mpr (Multiset.subset_of_le (Multiset.le_add_left _ _))
           obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan hborrow
             hdisj hs.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
-          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }, hnosb₂, ?_⟩
+          have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
+            -- TODO(exadt-w3): `Env.ViewsScoped` after activating a reserved pair: the current
+            -- value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change place, so the ADT binders above them change: their old views /
+            -- content images must not mention binders above the source place that are not above the
+            -- destination, and the subtyped interior needs the binder correspondence that
+            -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
+            -- the pairs whose content encloses the destination keep their views, and their content image
+            -- gains only lifetimes of the moved value's new image.
+            exact sorry
+          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2, hviews⟩) }, hnosb₂, ?_⟩
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
   have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h
