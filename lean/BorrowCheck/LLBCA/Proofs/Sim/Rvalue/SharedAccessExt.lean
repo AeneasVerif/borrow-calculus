@@ -504,52 +504,305 @@ theorem _root_.BorrowCheck.BC.ExtSubtype.mutLoan_source_inv {D : BC.DeclCtx}
     | lit | var | tuple | box | adt | cons | symbolic | ifThenElse | fnPtr =>
         simp only [extAccessBlocked] at hb
 
+/-- Lean-only: `current` reaches `c` by extended subtyping steps in `ext(Γ)`, each in some
+    live shared mode (`ExtModeLive`). The modes of the steps may differ: the content premise
+    of ExtSubtype-Shared-ReservedLoan-Exists is in `cross(Γ, m, α'^?)`, which need not be `m`. -/
+def ExtSharedReach (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) :
+    BC.Value → BC.Value → Prop :=
+  Relation.ReflTransGen fun a b => ∃ m, ExtModeLive Γ m ∧ BC.ExtSubtype D Δ (.ext Γ) ∅ m a b
+
 /-- The counterpart of `SharedReservedRoot` for the extended subtyping premises of a
-    reserved view in the live shared mode `m`: the observed current type is related
-    in `m`. -/
+    reserved view in a live shared mode: the observed current type reaches the reserved
+    loan's current type by live shared steps (`ExtSharedReach`). -/
 def ExtReservedRoot (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
-    (m : BC.ExtSubtypeMode) (observe : Bool) (observer : Option Lifetime)
+    (observe : Bool) (observer : Option Lifetime)
     (current : BC.Value) : BC.Value → Prop
   | .resLoan α _ c β f =>
       (BC.LftDead Γ (BC.LftVar.toFree? α) ∨
-        (observe = true ∧ BC.ExtSubtype D Δ (.ext Γ) ∅ m current c ∧
+        (observe = true ∧ ExtSharedReach D Δ Γ current c ∧
           BC.LftLe Γ (BC.LftVar.toFree? α) observer)) ∧
         (BC.LftDead Γ (BC.LftVar.toFree? β) →
-          ExtReservedRoot D Δ Γ m observe observer current f)
+          ExtReservedRoot D Δ Γ observe observer current f)
   | .resBorrow α _ β _ =>
       (¬ BC.LftDead Γ (BC.LftVar.toFree? α)) ∨ BC.LftDead Γ (BC.LftVar.toFree? β)
   | .mutLoan α τ =>
-      BC.LftDead Γ (BC.LftVar.toFree? α) → ExtReservedRoot D Δ Γ m observe observer current τ
-  | .shrLoan _ τ => ExtReservedRoot D Δ Γ m observe observer current τ
+      BC.LftDead Γ (BC.LftVar.toFree? α) → ExtReservedRoot D Δ Γ observe observer current τ
+  | .shrLoan _ τ => ExtReservedRoot D Δ Γ observe observer current τ
   | .mutBorrow α _ _ | .shrBorrow α _ => BC.LftDead Γ (BC.LftVar.toFree? α)
   | .bot _ => True
   | _ => False
 
+/-- A content step of a reserved-loan rule, in a live shared mode of `ext(Γ)`, extends the
+    observed reach. -/
+private theorem ExtSharedReach.tail_step {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {m : BC.ExtSubtypeMode} {current c c' : BC.Value}
+    (hr : ExtSharedReach D Δ Γ current c) (hm : ExtModeLive Γ m)
+    (hs : BC.ExtSubtype D Δ (.ext Γ) Α m c c') : ExtSharedReach D Δ Γ current c' :=
+  Relation.ReflTransGen.tail hr ⟨m, hm, hs.shared_change_alpha hm.1 ∅⟩
+
+/-- `cross(Γ, shared-exists(ρ^?), α^?)` is live when `ρ^?` and `α^?` are. -/
+private theorem ExtModeLive.cross_sharedExists {Γ : BC.LftCtx} {ρ α : Option Lifetime}
+    (hρ : ¬ BC.LftDead Γ ρ) (hα : ¬ BC.LftDead Γ α) :
+    ExtModeLive Γ (BC.ExtSubtypeMode.cross Γ (.sharedExists ρ) α) := by
+  simp only [BC.ExtSubtypeMode.cross]
+  split_ifs with h₁ h₂
+  case pos =>
+    exact ⟨Or.inr ⟨ρ, rfl⟩, fun _ he => by cases he; exact hρ⟩
+  case pos =>
+    exact ⟨Or.inr ⟨α, rfl⟩, fun _ he => by cases he; exact hα⟩
+  case neg =>
+    exact ExtModeLive.sharedStrict Γ
+
+/-- **Root observation along extended subtyping** in a live shared mode. The observed
+    current relation is a reach (`ExtSharedReach`), not a single step in `m`: with
+    `m = shared-exists(ρ)`, `α' ≤ ρ`, `¬ (ρ ≤ α')`, ExtSubtype-Shared-ReservedLoan-Exists
+    relates the current types in `cross(Γ, m, α') = shared-exists(α')`, e.g.
+    `&mut_loan γ i32 ≤ &mut_loan δ i32` for `α' ≤ δ`, which has no derivation in `m` when
+    neither `γ ≤ δ` nor `ρ ≤ δ` holds and `γ` is live. -/
 theorem ExtReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
     {observe : Bool} {observer : Option Lifetime}
     {current a b : BC.Value} (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m a b)
-    (ha : ExtReservedRoot D Δ Γ m observe observer current a) :
-    ExtReservedRoot D Δ Γ m observe observer current b := by
-  -- TODO(exadt-w3): induction on extended subtyping, as for
-  -- `SharedReservedRoot.transport`. The observed current type is composed in `m`
-  -- (ExtSubtype-Trans); the current premise of ExtSubtype-Shared-ReservedLoan is in
-  -- `shared-strict` (lifted by `ExtSubtype.strict_to_shared`), that of
-  -- ExtSubtype-Shared-ReservedLoan-Exists in `cross(Γ, m, α'^?)`, which needs
-  -- `shared-exists(α'^?)` derivations to be `shared-exists(ρ^?)` derivations for
-  -- `α'^? ≤ ρ^?` (mode lowering); the `-Exists` rules bound the target lifetimes below by
-  -- the live `ρ^?` (`hm`).
-  sorry
+    (ha : ExtReservedRoot D Δ Γ observe observer current a) :
+    ExtReservedRoot D Δ Γ observe observer current b := by
+  suffices H : ∀ {Γx : BC.ExtLftCtx} {Αx : BC.LftSet} {m₁ : BC.ExtSubtypeMode}
+      {a b : BC.Value}, BC.ExtSubtype D Δ Γx Αx m₁ a b → Γx = .ext Γ → ExtModeLive Γ m₁ →
+      ExtReservedRoot D Δ Γ observe observer current a →
+      ExtReservedRoot D Δ Γ observe observer current b from H h rfl hm ha
+  intro Γx Αx m₁ a b hab
+  apply BC.ExtSubtype.recSV
+    (motive_1 := fun Γx _ m₁ a b _ => Γx = .ext Γ → ExtModeLive Γ m₁ →
+      ExtReservedRoot D Δ Γ observe observer current a →
+      ExtReservedRoot D Δ Γ observe observer current b)
+    (motive_2 := fun _ _ _ _ _ _ => True) (t := hab)
+  case refl =>
+    intro _ _ _ _ _ _ he₀ he₁ _ _ _ ha
+    subst he₀; subst he₁
+    exact ha
+  case literalValue =>
+    intro _ _ _ _ _ _ he₀ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case transRule =>
+    intro _ _ _ _ _ _ _ _ ih₀ ih₁ hΓ hlive ha
+    subst hΓ
+    exact ih₁ (BC.ExtLftCtx.seal_ext _) hlive (ih₀ (BC.ExtLftCtx.seal_ext _) hlive ha)
+  case mutBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hge _ _ _ _ _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact BC.LftDead.leDead ha hge
+  case shrBorrow =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hge _ _ _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact BC.LftDead.leDead ha hge
+  case mutLoan =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ hle _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact fun hd => ih (BC.ExtLftCtx.seal_ext _) hlive.strict (ha (BC.LftDead.leDead hd hle))
+  case resBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hge _ _ _ _ _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    rcases ha with ha | hb
+    · exact Or.inl (fun hd => ha (BC.LftDead.leDead hd hle))
+    · exact Or.inr (BC.LftDead.leDead hb hge)
+  case resBorrowActivate =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact ha.resolve_left (fun hn => hn hdead)
+  case resBorrowRight =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ha
+    subst he₀; subst he₁
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact Or.inr ha
+  case resLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hge hle _ _ hc _ _ _ ihf hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    refine ⟨?_, fun hd => ihf (BC.ExtLftCtx.seal_ext _) hlive.strict
+      (ha.2 (BC.LftDead.leDead hd hle))⟩
+    rcases ha.1 with hd | ⟨ho, hr, hobs⟩
+    · exact Or.inl (BC.LftDead.leDead hd hge)
+    · exact Or.inr ⟨ho, hr.tail_step hlive.strict hc, BC.LftLe.trans hge hobs⟩
+  case resLoanActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ ha
+    subst he₀; subst he₁
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact ha.2
+  case resLoanDeadRight =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead _ _ _ _ _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact ⟨Or.inl hdead, ha⟩
+  case shrLoan =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot] at ha ⊢
+    exact ih (BC.ExtLftCtx.restrict_ext _ _) hlive ha
+  case shrLoanSubsumed =>
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot] at ha
+    exact ih (BC.ExtLftCtx.restrict_ext _ _) hlive ha
+  case box =>
+    intro _ _ _ _ _ _ _ he₀ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case bot =>
+    intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _
+    subst he₁
+    simp only [ExtReservedRoot]
+  case mutLoanDeadLeft =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ hdead _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha
+    exact ih rfl hlive.strict (ha hdead)
+  case shrLoanDeadLeft =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot] at ha
+    exact ih (BC.ExtLftCtx.restrict_ext _ _) hlive ha
+  case mutLoanRight =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
+    intro hd
+    refine ih ?_ hlive.strict ha
+    rw [BC.ExtLftCtx.seal_ext, BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
+  case mutLoanSame =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
+    exact fun _ => ih (BC.ExtLftCtx.seal_ext _) hlive.strict ha
+  case shrLoanRight =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot]
+    exact ih (BC.ExtLftCtx.restrict_ext _ _) hlive ha
+  case tuple =>
+    intro _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case adt =>
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case cons =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case consAdt =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case adtStruct =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case fnPtr =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    obtain ⟨_, _, _, rfl⟩ := BC.Value.eq_fnPtr_of_mapOptLifetimes hv₀
+    simp only [ExtReservedRoot] at ha
+  case symbolicElim =>
+    intro _ _ _ _ _ _ _ he₀ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case symbolicSubtype =>
+    intro _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case ifThenElse =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case sharedShrLoanLeft =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih hΓ hlive ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot] at ha
+    exact ih (BC.ExtLftCtx.restrict_ext _ _) hlive ha
+  case sharedBot =>
+    intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _
+    subst he₁
+    simp only [ExtReservedRoot]
+  case sharedMutLoanRight =>
+    intro _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ih hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
+    intro hd
+    refine ih ?_ (ExtModeLive.sharedStrict Γ) ha
+    rw [BC.ExtLftCtx.seal_ext, BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hd]
+  case sharedResLoan =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hge hle _ _ hc _ _ ihf hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    refine ⟨?_, fun hd => ihf (BC.ExtLftCtx.seal_ext _) (ExtModeLive.sharedStrict Γ)
+      (ha.2 (BC.LftDead.leDead hd hle))⟩
+    rcases ha.1 with hd | ⟨ho, hr, hobs⟩
+    · exact Or.inl (BC.LftDead.leDead hd hge)
+    · exact Or.inr ⟨ho, hr.tail_step (ExtModeLive.sharedStrict Γ) hc, BC.LftLe.trans hge hobs⟩
+  case sharedResLoanActivate =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ ha
+    subst he₀; subst he₁
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact ha.2
+  case mutBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hge _ _ _ _ hΓ _ ha
+    subst he₀; subst he₁; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    exact BC.LftDead.leDead ha hge
+  case sharedMutLoanExists =>
+    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hle _ _ _ hΓ hlive _
+    subst he₀; subst he₁; subst hmρ; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
+    exact fun hd => (hlive.2 _ rfl (BC.LftDead.leDead hd hle)).elim
+  case sharedResLoanExists =>
+    intro _ _ _ _ _ _ _ α' _ _ _ _ _ _ _ _ he₀ he₁ hmρ hge hle _ _ hc _ _ _ hΓ hlive ha
+    subst he₀; subst he₁; subst hmρ; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift] at ha ⊢
+    refine ⟨?_, fun hd => (hlive.2 _ rfl (BC.LftDead.leDead hd hle)).elim⟩
+    rcases ha.1 with hd | ⟨ho, hr, hobs⟩
+    · exact Or.inl (BC.LftDead.leDead hd hge)
+    · by_cases hd' : BC.LftDead Γ α'
+      · exact Or.inl hd'
+      · exact Or.inr ⟨ho,
+          hr.tail_step (ExtModeLive.cross_sharedExists (hlive.2 _ rfl) hd') hc,
+          BC.LftLe.trans hge hobs⟩
+  case sharedResBorrowExists =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hmρ hle _ _ _ _ hΓ hlive _
+    subst he₀; subst he₁; subst hmρ; subst hΓ
+    simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
+    exact Or.inl (fun hd => hlive.2 _ rfl (BC.LftDead.leDead hd hle))
+  case sharedAdtStructView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case sharedConsAdtView =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha
+    subst he₀
+    simp only [ExtReservedRoot] at ha
+  case covariant =>
+    intros
+    trivial
+  case contravariant =>
+    intros
+    trivial
+  case invariant =>
+    intros
+    trivial
 
 theorem ExtReservedRoot.resLoan {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
     {α β : Option Lifetime} {p c f τ : BC.Value}
     (hb : ¬ BC.LftDead Γ β)
     (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m (.resLoan α p c β f) τ) :
-    ExtReservedRoot D Δ Γ m true α c τ :=
+    ExtReservedRoot D Δ Γ true α c τ :=
   ExtReservedRoot.transport hm h (by
     simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
-    exact ⟨Or.inr ⟨trivial, BC.ExtSubtype.refl_ext _, BC.LftLe.refl rfl⟩,
+    exact ⟨Or.inr ⟨trivial, Relation.ReflTransGen.refl, BC.LftLe.refl rfl⟩,
       fun hd => (hb hd).elim⟩)
 
 theorem ExtReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -557,16 +810,16 @@ theorem ExtReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
     {α β : Option Lifetime} {p f τ current : BC.Value}
     (ha : ¬ BC.LftDead Γ α)
     (h : BC.ExtSubtype D Δ (.ext Γ) ∅ m (.resBorrow α p β f) τ) :
-    ExtReservedRoot D Δ Γ m false none current τ :=
+    ExtReservedRoot D Δ Γ false none current τ :=
   ExtReservedRoot.transport hm h (by
     simp only [ExtReservedRoot, BC.LftVar.toFree?_monadLift]
     exact Or.inl ha)
 
 /-- A blocked/reserved view is never copyable (`SharedReservedRoot.copy`). -/
 theorem ExtReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {m : BC.ExtSubtypeMode} {observe : Bool} {observer : Option Lifetime}
+    {observe : Bool} {observer : Option Lifetime}
     {current σ τ : BC.Value}
-    (hr : ExtReservedRoot D Δ Γ m observe observer current σ)
+    (hr : ExtReservedRoot D Δ Γ observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih =>
@@ -589,13 +842,13 @@ theorem ExtReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftC
     {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
     {observe : Bool} {observer : Option Lifetime}
     {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
-    {k : BC.Capa} {n : Nat} (hr : ExtReservedRoot D Δ Γ m observe observer current σ)
+    {k : BC.Capa} {n : Nat} (hr : ExtReservedRoot D Δ Γ observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
     (P = [] ∧ τ = σ) ∨
     (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
       BC.ExtSubtype D Δ (.ext Γ) ∅ m σ inner) ∨
     (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
-      observe = true ∧ BC.ExtSubtype D Δ (.ext Γ) ∅ m current inner ∧
+      observe = true ∧ ExtSharedReach D Δ Γ current inner ∧
         (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
           ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) observer)) := by
   cases hacc with

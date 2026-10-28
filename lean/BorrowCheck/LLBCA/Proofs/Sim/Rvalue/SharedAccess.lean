@@ -124,10 +124,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · have hrc := hread.append (.resLoan rfl rfl (.base rfl rfl))
         obtain ⟨Α, hwc⟩ := hwf.wellFormed_of_envRead hrc
         have hcs : SharedSubtypeVT D Δ _ .sharedStrict _ _ := hmd.1.strict_eq ▸ hc
-        have hc' := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwc
-          (SharedSubtypeVT.liftStrict hmd.1 hcs) hsi
         obtain ⟨va, π', he, ht, hl⟩ := decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty
-          hac hcap _ ⟨_, hmd, hc'⟩ P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
+          hac hcap _ ⟨_, hmd, by
+            -- TODO(exadt-w3): the content is typed at the reserved loan's current type in
+            -- `shared-strict` (`hcs`, well formed by `hwc`), and the accessed `inner` is reached
+            -- from it by extended steps each in some live shared mode (`hsi : ExtSharedReach`:
+            -- the content premise of ExtSubtype-Shared-ReservedLoan-Exists is in
+            -- `cross(Γ, m, α')`, not in `m`). Folding `SharedSubtypeVT.trans` along the reach
+            -- needs the view in the mode of each step (mode conversion of shared typing).
+            exact sorry⟩ P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
           Env.ZeroReach.empty
         refine ⟨va, π', .enterReservedLoan rfl ?_ he, ht, hl⟩
         cases hcap with
