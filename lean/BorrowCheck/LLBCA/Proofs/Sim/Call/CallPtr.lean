@@ -34,7 +34,8 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.toBC.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
-    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden)) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
@@ -849,13 +850,15 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_r : LftCtx} {Γ�
     (hi : Env.SimInvariant D Δ Γ_r [] Ω'')
     (hwiden : BC.EnvSubtype D Δ.toBC Γ_r.toBC (Ω''.toBCWithSymbols ν') Ω')
     (hvalid : BC.Env.AllValidLifetimes Γ.toBC Ω')
-    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ_r.hidden))
     (hL1 : Env.EndableOrNoHard D Δ (Γ_r.killSet {γ}) Ω'') :
     ∃ Γ'' Ω_fin, Reorg D Δ Γ_r Ω'' Γ'' Ω_fin ∧ Γ''.toBC = Γ.toBC ∧
       Env.SimInvariant D Δ Γ'' [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
-      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
+      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ''.hidden) := by
   -- TODO(exadt-w3): the proof of the former `callPtr_return` (git `HEAD`, kept in
   -- `.exadt/CallPtr_HEAD.lean`) at LLBCα contexts: end `γ` in `Γ_r` with
   -- `reorganization_endLifetimes_frameTransport_of` (`Alpha = {γ}`, not hidden since it is
@@ -929,7 +932,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 subst hget
                 rw [hfb']
                 simpa only [operandWithSymbols_eq_self] using hopγ)
-              his hv hsatS
+              his (payloads_frozen_hidden_mono hext.2.2.1.symm.subset hv) hsatS
           obtain ⟨himg₁, hinv₁, hframes₁, hvars₁, hsat₁⟩ := hstages 1 (by simp)
           have heop := hchain 0 (by simp) op rfl
           simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
@@ -954,7 +957,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           have hs₁ : HiddenSaturated Γs (Ωl 1) :=
             hsat₁.of_sharedLoansIn (Env.SharedLoansIn.of_consAnon _ _)
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
-              w.Frozen Γ₀ := by
+              w.Frozen (payloadBase Γ₀ Γs.hidden) := by
             intro q hq P name w hr
             apply hvars₁ q _ hr
             rw [Env.bindings_consAnonList]

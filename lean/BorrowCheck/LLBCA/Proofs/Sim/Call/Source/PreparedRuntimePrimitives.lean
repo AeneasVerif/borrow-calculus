@@ -27,7 +27,8 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
     Function.Injective ν' ∧ NamespaceAgrees support ν₀ ν' ∧
     Ω'.toBCWithSymbols ν' = Ω_r' ∧
-    (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+    (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ'.hidden)) ∧
     FrameTransport Ω.outFrames Ω'.outFrames
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolId → SymbolId}
@@ -53,7 +54,8 @@ theorem runtime_fresh_framed
     {E : Env} {ν : SymbolId → SymbolId} {S : Finset SymbolId}
     {p : BC.Place} {π : BC.Path} {l : BC.Literal.Ty} {s : SymbolId} {E_r : BC.Env}
     (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (haBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p .mut (.lit l) π)
     (hfresh : s ∉ (E.toBCWithSymbols ν).symbols)
     (havoid : s ∉ S.image ν)
@@ -110,7 +112,8 @@ theorem runtime_subtype_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsBC : BC.EnvSubtype D Δ.toBC Γb (E.toBCWithSymbols ν) E_r)
     (hlBC : BC.Env.AllValidLifetimes Γb E_r) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γb E_r ν S := by
@@ -146,7 +149,8 @@ private theorem runtime_conditional_framed_sat
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (S : Finset SymbolId) (b : Bool)
     (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hgBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p .immut (.symbolic s (.val (.bool b))) π)
     (haBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p' .mut τ π')
     (hc : BC.Compat D τ τ') (hlBC : τ'.AllValidLifetimes Γb)
@@ -217,7 +221,8 @@ theorem runtime_conditional_framed
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (S : Finset SymbolId) (b : Bool)
     (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hgBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p .immut (.symbolic s (.val (.bool b))) π)
     (haBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p' .mut τ π')
     (hc : BC.Compat D τ τ') (hlBC : τ'.AllValidLifetimes Γb)
@@ -227,9 +232,10 @@ theorem runtime_conditional_framed
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γb E_r ν S := by
   -- Saturate the hidden constraints first (Reorg-AddHiddenConstraint steps, `toBC(Γ)` and the
   -- environment unchanged): the shared access to the flag needs the saturation.
-  obtain ⟨Γs, hrs, -, htoBCs, his, hsat⟩ := hi.saturate
+  obtain ⟨Γs, hrs, hext, htoBCs, his, hsat⟩ := hi.saturate
   obtain ⟨Γ', Ω', ν', hΓ', hr, hrest⟩ :=
-    runtime_conditional_framed_sat S b his hsat (htoBCs.trans hΓb) hν hv hgBC haBC hc hlBC ht hw
+    runtime_conditional_framed_sat S b his hsat (htoBCs.trans hΓb) hν
+      (payloads_frozen_hidden_mono hext.2.2.1.symm.subset hv) hgBC haBC hc hlBC ht hw
   exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr, hrest⟩
 
 theorem runtime_freshLifetime_framed
@@ -237,7 +243,8 @@ theorem runtime_freshLifetime_framed
     {E : Env} {ν : SymbolId → SymbolId} {α : Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb)
     (hν : Function.Injective ν)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfresh : Γb.fresh α) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addLive α) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
@@ -259,7 +266,8 @@ theorem runtime_addConstraint_framed
     {E : Env} {ν : SymbolId → SymbolId} {α β : Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb)
     (hν : Function.Injective ν)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hα : BC.LftLive Γb α) (hβ : BC.LftLive Γb β) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addConstraint ⟨α, β⟩) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
@@ -271,20 +279,22 @@ theorem runtime_equiv_framed
     {E : Env} {ν : SymbolId → SymbolId}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb)
     (hν : Function.Injective ν)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hle : Γb.Le Γ'_bc) (hge : Γ'_bc.Le Γb) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E Γ'_bc (E.toBCWithSymbols ν) ν S := by
   subst hΓb
   obtain ⟨Γ', hΓ', hle', hge', hi'⟩ := hi.equiv_of_toBC hle hge
-  exact ⟨Γ', E, ν, hΓ', .single (.equiv hle' hge' rfl), hi', hν, fun _ _ => rfl, rfl, hv,
-    .refl _⟩
+  exact ⟨Γ', E, ν, hΓ', .single (.equiv hle' hge' rfl), hi', hν, fun _ _ => rfl, rfl,
+    payloads_frozen_hidden_mono hle'.2.subset hv, .refl _⟩
 
 theorem runtime_lifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
     {saved E : Env} {ν : SymbolId → SymbolId} {ρ : Lifetime → Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ = saved)
     (hstep : BC.DirectReorg D Δ.toBC Γb (E.toBCWithSymbols ν) (Γb.substLifetimes ρ)
@@ -305,7 +315,8 @@ theorem runtime_end_framed
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env} {Alpha : Finset Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hg : BC.EndableLifetimeCtx Γb Alpha)
     (hl : BC.Endable D Δ.toBC (Γb.killSet Alpha) (E.toBCWithSymbols ν))
     (he : BC.Env.EndLifetimes D (Γb.killSet Alpha) (E.toBCWithSymbols ν) E_r) :
@@ -339,6 +350,7 @@ theorem runtime_end_framed
   obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=
     reorganization_endLifetimes_frameTransport hf hi hg' hhid hl₀ he₀ hv
   exact ⟨Γ.killSet (Alpha \ Γ.hidden), E', η, hkill, hr, hi', η.injective, hagree,
-    (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..), hv', hframe⟩
+    (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..),
+    payloads_frozen_hidden_mono (LftCtx.hidden_subset_killSet hhid) hv', hframe⟩
 
 end BorrowCheck.LLBCA.Call

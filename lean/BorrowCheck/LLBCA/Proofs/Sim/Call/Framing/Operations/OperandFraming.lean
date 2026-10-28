@@ -38,7 +38,7 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π)
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ) Ω_r') :
@@ -49,7 +49,7 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       Env.SharedLoansIn (Env.consAnonList (v :: held) Ω') (Env.consAnonList held Ω) := by
   obtain ⟨Ω', v, he, hi, hb, ht, hin⟩ :=
     opMove_sim_held_of_namespace hinj hinv hacc hmv hwr
@@ -62,11 +62,11 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (he : EvalOp D Δ Γ Ω (.lit lv) v Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   cases he with
   | lit hop hv henv | literalValue hop hv henv =>
       subst v
@@ -82,7 +82,7 @@ theorem opLit_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
         (Env.consAnonList held Ω') ∧
@@ -90,7 +90,7 @@ theorem opLit_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = lv.toType ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held_of_namespace (lv := lv) ν hinv
   obtain ⟨hout, hv⟩ := literal_operand_framed hvars he
   exact ⟨Ω', v, he, hi, hb, ht,
@@ -101,7 +101,7 @@ theorem opLiteralValue_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVar
     (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
         (Env.consAnonList held Ω') ∧
@@ -109,7 +109,7 @@ theorem opLiteralValue_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVar
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = .lit (.val lv) ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
     opLiteralValue_sim_held_of_namespace (lv := lv) ν hinv
   obtain ⟨hout, hv⟩ := literal_operand_framed hvars he
@@ -146,7 +146,7 @@ theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π)
     (hcopy : BC.Copy Δ.toBC τ τ') :
@@ -155,7 +155,7 @@ theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ (out :: held) Ω ∧
       out.toBCWithSymbols ν = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
@@ -181,7 +181,8 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀) :
     OperandRealizationWithNamespace D Δ Γ ν (fun Ω =>
       Ω.outFrames = saved ∧
-      (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       HiddenSaturated Γ Ω) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
@@ -234,7 +235,7 @@ theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (operandWithSymbols ν op) τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ (Env.consAnonList held Ω)) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
@@ -242,7 +243,7 @@ theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       HiddenSaturated Γ (Env.consAnonList (v :: held) Ω') := by
   rw [operandWithSymbols_eq_self] at hbc
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hs⟩ :=
@@ -262,7 +263,8 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀) :
     OperandRealization D Δ Γ (fun Ω =>
       Ω.outFrames = saved ∧
-      (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       HiddenSaturated Γ Ω) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
@@ -326,14 +328,14 @@ theorem operand_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hbc : BC.EvalOp D Δ.toBC Γ.toBC Ω.toBC op τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ (Env.consAnonList held Ω)) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
       HiddenSaturated Γ (Env.consAnonList (v :: held) Ω') := by
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hs⟩ :=
     operand_sim_held_realization (operand_choices_framed Ω.outFrames hf hcs hty)

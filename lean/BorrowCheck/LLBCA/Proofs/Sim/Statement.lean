@@ -283,7 +283,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           injection he with hp
           subst hp
           subst Out
-          have hvars := Call.var_payload_frozenValue hinv
+          have hvars := Call.var_payload_frozen_callBase hinv
           obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
             Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwr
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
@@ -412,7 +412,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hp
           subst hbranches
           rename_i π T αs ts T_d γs? Γs Ωs outs
-          have hv := Call.var_payload_frozenValue hinv
+          have hv := Call.var_payload_frozen_callBase hinv
           obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hplace, -⟩ :=
             Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv
               (hsat (fun _ h => by cases h)) hv hacc hdecl
@@ -459,7 +459,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               injection he with hb
               subst hb
               subst Out
-              have hv := Call.var_payload_frozenValue hinv
+              have hv := Call.var_payload_frozen_callBase hinv
               obtain ⟨Γf, hleA, hΓf, hhcA⟩ := LftCtx.loop_context hle
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
                 source_loop_entry (blockSymbols b) hinv hinj hv hleA hhcA hsub (hΓf ▸ hvalid)

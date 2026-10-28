@@ -12,9 +12,10 @@ simulation contract. Stops carry no residual heap obligation. -/
 def OutcomeFrame (Γ₀ : BC.LftCtx) (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
-  | .state _ _ Ω' =>
+  | .state _ Γ' Ω' =>
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀
+      ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ'.hidden)
 
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
@@ -225,7 +226,8 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (hi : Env.SimInvariant D Δ Γc [] Ω) (hΓc : Γc.toBC = liftContext Γ Ξ σ.applyLft)
     (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
       (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
-    (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γc.hidden))
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :

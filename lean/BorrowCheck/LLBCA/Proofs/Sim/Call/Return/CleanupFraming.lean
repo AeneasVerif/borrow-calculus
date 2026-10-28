@@ -17,13 +17,14 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) :
     ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ HiddenEq Ω.outFrames Ω'.outFrames := by
-  obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
+      HiddenEq Ω.outFrames Ω'.outFrames := by
+  obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hhid hinv hvars
   have hcBatch : ∀ {π name payload},
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hinv.wellFormed

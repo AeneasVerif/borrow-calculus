@@ -509,7 +509,8 @@ theorem call_frozen_induction_step
             simpa only [hleninputs] using hargInv
           have hentryVars : ∀ b ∈ (Env.consAnonList
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).bindings,
-              ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+              ∀ {P name w}, Read b.2 P (.var name w) →
+                w.Frozen (payloadBase Γ₀ Γ.hidden) := by
             simpa only [hleninputs] using hargVars
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
@@ -585,7 +586,7 @@ theorem call_frozen_induction_step
               (callee_source_symbols_empty hwf) hprepared
               htransport hty hΓ₀ hcBC hsig
               (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hΓc hentryPrepared
-              hv_e hsaved hbodyPrepared
+              (payloads_frozen_hidden_mono hcle.2.subset hv_e) hsaved hbodyPrepared
           have hprefix : Reorg D Δ Γ.freeze Ω_e Γc Ω_e :=
             Reorg.single (.equiv hcle hcge rfl)
           have hbodyExec := hbodyLift.reorg_prefix hprefix

@@ -47,7 +47,8 @@ theorem source_match_folded
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
@@ -60,7 +61,8 @@ theorem source_match_folded
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
-          (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+            w.Frozen (payloadBase Γ₀ Γ.hidden)) ∧
           FrameTransport E.outFrames E'.outFrames := by
   have ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) π :=
@@ -98,7 +100,8 @@ theorem source_match_instExists
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
     (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d)
@@ -114,7 +117,8 @@ theorem source_match_instExists
       RawRefine D Δ Γ_l E₁ E' ∧ Env.SimInvariant D Δ Γ_l [] E' ∧
       Function.Injective η ∧ NamespaceAgrees S ν η ∧
       BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
-      (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+      (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ.hidden)) := by
   -- TODO(exadt-w3): (WP30) realize BC `InstExists` (`hinst`) by LLBCα `InstExists` on the
   -- observed value: InstExists-Reveal when BC reveals (its fresh `γs` become the hidden
   -- lifetimes `ηs` of the value, renamed by Reorg-RenameHidden if needed; the constraints

@@ -45,17 +45,18 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i → HiddenSaturated Γ Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) →
       (∃ Γ' Ω' v, EvalRv D Δ Γ Ω_i rv v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧
         Env.SimInvariant D Δ Γ' [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv)
+          Read b.2 P (.var name w) →
+            w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨ EvalRvAbort D Δ Γ Ω_i rv)
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ Ω)
     (hbc : BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.assign p rv)) Out) :
@@ -64,10 +65,11 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Outcome.state .unit Γ.toBC (Ω'.toBCWithSymbols ν) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   let P := fun E : Env => FrameTransport Ω.outFrames E.outFrames ∧
-    ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
+    ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden)
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ.toBC (Ω_i.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
@@ -106,7 +108,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ Ω)
     (hbc : BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.assign p rv)) Out) :
@@ -117,7 +119,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Outcome.state .unit Γ.toBC (Ω'.toBCWithSymbols η) ∈ Out ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj (Ω.symbols ∪ S)
   have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
@@ -130,13 +132,14 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i → HiddenSaturated Γ Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) →
       (∃ Γ' Ω' v, EvalRv D Δ Γ Ω_i rv v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧
         Env.SimInvariant D Δ Γ' [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
+          Read b.2 P (.var name w) →
+            w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hsi hv
     rw [rvalueWithSymbols_eq_self] at hbc
     exact rvalue_sim_framed_of_permutation η hf hcs hty hbc hsymrv hi hv hsi
@@ -155,26 +158,27 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hsat : HiddenSaturated Γ Ω)
     (hbc : BC.EvalStmt D Δ.toBC Γ.toBC Ω.toBC (.assign p rv) Out) :
     (∃ Γ' Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ' Ω') ∧ Γ'.toBC = Γ.toBC ∧
       Outcome.Sim D Δ Out (.state .unit Γ' Ω') ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨
       EvalStmt D Δ Γ Ω n (.assign p rv) .abort := by
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ.toBC (Ω_i.toBCWithSymbols id) (rvalueWithSymbols id rv) τ Ω_r' →
       RvalueFnArgsSymbolFree rv →
       Env.SimInvariant D Δ Γ [] Ω_i → HiddenSaturated Γ Ω_i →
       (∀ b ∈ Ω_i.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) →
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ.hidden)) →
       (∃ Γ' Ω' v, EvalRv D Δ Γ Ω_i rv v Γ' Ω' ∧ Γ'.toBC = Γ.toBC ∧
         Env.SimInvariant D Δ Γ' [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
         FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-          Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
+          Read b.2 P (.var name w) →
+            w.Frozen (payloadBase Γ₀ Γ.hidden))) ∨ EvalRvAbort D Δ Γ Ω_i rv := by
     intro Ω_i rv τ Ω_r' he hsymrv hi hsi hv
     simp only [Env.toBCWithSymbols_id, rvalueWithSymbols_eq_self] at he
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using

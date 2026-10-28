@@ -146,7 +146,7 @@ theorem restore_call_return_withHidden
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ_b.hidden))
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
@@ -156,7 +156,7 @@ theorem restore_call_return_withHidden
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ Γ_r.hidden)) := by
   obtain ⟨Γ_r, hr, hrBC⟩ := LftCtx.withHidden_exists hfr
   have hi := popFrame_invariant_held hinv hd
   have hv := popFrame_var_frozen_held hvars
@@ -171,7 +171,8 @@ theorem restore_call_return_withHidden
     -- shorter lifetime is still live are kept); on non-hidden lifetimes `Γ_r` and `Γ_b`
     -- agree up to the frozen-set restoration of `return_restore_held`.
     sorry
-  refine ⟨Γ_r, hr, hrBC, hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
+  refine ⟨Γ_r, hr, hrBC, hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_,
+    payloads_frozen_hidden_mono hr.2.2.2.symm.subset hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames
 

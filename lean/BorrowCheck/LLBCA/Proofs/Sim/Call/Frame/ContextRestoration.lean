@@ -291,6 +291,22 @@ theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨τ, ht, hv, htype, hf, hwt, hforget⟩ := hv
   exact hf
 
+/-- The `var` payloads of a simulated environment are frozen up to the hidden lifetimes
+    (`frozen_value(Γ, w)`, `doc/Proofs/llbca.typ`, § Environments): frozen in the context
+    `Γ.hiddenAsFrozen`.
+
+    They are *not* frozen in `toBC(Γ)` in general: a payload may contain a folded ADT whose
+    fields mention its hidden lifetimes (counterexample: `reports/exadt-par-w2.md`,
+    session 3). -/
+theorem var_payload_frozenValue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hi : Env.SimInvariant D Δ Γ [] Ω) :
+    ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
+      w.Frozen Γ.hiddenAsFrozen := by
+  intro q hq P name w hr
+  have hw := hi.core.wellFormedAndLive
+  simp only [Env.consAnonList_nil] at hw
+  exact var_payload_frozen_of_wf (hw.bindingsWf q hq) hr hw.declsWf
+
 /-- Return-context inclusion gives the semantic order needed by restoration,
 but deliberately makes no false assertion about frozen-set inclusion. The body
 context also derives the constraints of the caller (`hcon`), so the two contexts
