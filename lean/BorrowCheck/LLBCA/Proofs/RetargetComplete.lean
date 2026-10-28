@@ -57,7 +57,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
       exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb⟩
   | false =>
-      have hislands := hsu.strictIslands hwt.strictIslands
+      have hislands := hsu.strictIslands hD hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
       have hcombined : Subtype D Δ (.ext Γ) Α Λ v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
