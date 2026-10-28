@@ -1271,14 +1271,14 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     hsat.loansHiddenSat (by simpa [Env.consAnonList] using hhwfH.2.1.2.2)
   have hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅ := by
     simpa [Env.consAnonList] using hhwfH.2.2
-  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, -⟩, hread₀, hal₀⟩ :=
+  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, hprov₀⟩, hread₀, hal₀⟩ :=
     access_shared hwf hsatL hfree hacyc hacc
   have halAccess := access_toBC_allLive hwf hacc
   have halAccessB := access_toBC_allValid_toBC hwf hfree hacc
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
       hpl, hα₀α, -, hloan, hγα, hrel_l⟩ :=
-    hpl₀.normalize_sharedBorrow hwf hacyc hmd₀ hrel₀ hal₀ hαlive
+    hpl₀.normalize_sharedBorrow hwf hacyc hmd₀ hrel₀ hprov₀ hal₀ hαlive
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hγβ : LftGe Γ γ (some β) :=
