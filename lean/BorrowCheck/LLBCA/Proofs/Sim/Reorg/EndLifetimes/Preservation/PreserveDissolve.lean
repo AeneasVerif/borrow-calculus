@@ -652,14 +652,10 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         -- ReorgEnd-CyclicMutableBorrow (dissolving a cyclic pair): the retained value moves from
         -- `π_b ++ [cycle]` to the loan's position `π_l`, subtyped to the loan's future views. The
         -- subtyped interior is handled by `Env.HeadReadsBackFree` (HiddenInvSubtype) given the BC
-        -- side of the restoration; the pairs whose content encloses `π_l` gain `hidden_adt(v_c)`:
-        -- by `Env.ViewsScoped.disjoint_of_not_below` (with `viewsScoped`, distinctness and the
-        -- image of their new content lying in the old one) their views and content image avoid it
-        -- unless their head lies inside `v_c`: the borrow cannot (the source and destination are
-        -- disjoint), but that their *loan* is not inside `v_c` (no loan cycle through the moved
-        -- value crossing an indirection) is given by no invariant (`Env.BorrowDepAcyclic` excludes
-        -- only indirection-free cycles). The moved anchors (`Α_c` ↦ the loan's index) need covers
-        -- live in `toBC(Γ)` (WF gives liveness only).
+        -- side of the restoration; not handled: the pairs whose content encloses `π_l` gain
+        -- `hidden_adt(v_c)` in their content, which their views / content image must avoid (no
+        -- invariant gives it), and the moved anchors (`Α_c` ↦ the loan's index) need covers live
+        -- in `toBC(Γ)` (WF gives liveness only).
         exact sorry
       have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
         -- TODO(exadt-w3): `Env.ViewsScoped` after dissolving a cyclic pair: the retained value
@@ -668,8 +664,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         -- above the source place that are not above the destination, and the subtyped interior
         -- needs the binder correspondence that `Value.HeadReadsBackFree` does not record (see
         -- `Env.ReorgInvariant.preserve_end_write`); the pairs whose content encloses the
-        -- destination keep their views, and their content image gains only lifetimes of the moved
-        -- value's new image.
+        -- destination keep their views, and their content image gains only lifetimes of the
+        -- moved value's new image.
         exact sorry
       exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2, hviews⟩)⟩,
     hnosb₂⟩

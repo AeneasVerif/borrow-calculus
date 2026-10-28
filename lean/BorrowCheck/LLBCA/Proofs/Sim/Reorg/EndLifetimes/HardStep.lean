@@ -1349,9 +1349,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             -- TODO(exadt-w3): `Env.ViewsScoped` after ReorgEnd-MutableBorrow-Cyclic (the borrow
             -- becomes a cyclic mutable borrow, its loan inside the retained value becomes a cyclic
             -- mutable loan): the heads keep their places and the ADT values above them; the
-            -- obligations are the relabelled heads' views (the cyclic loan keeps the mutable loan's
-            -- views) and content images (the retained value keeps its image up to the relabelled
-            -- loan's), as in `Env.mbCyclic_coveredAndTransportFree`; needs an
+            -- obligations are the relabelled heads' views (the cyclic loan keeps the mutable
+            -- loan's views) and content images (the retained value keeps its image up to the
+            -- relabelled loan's), as in `Env.mbCyclic_coveredAndTransportFree`; needs an
             -- `Env.ViewsScoped.of_headReadsBackExcept` with the ADT values kept.
             exact sorry
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct

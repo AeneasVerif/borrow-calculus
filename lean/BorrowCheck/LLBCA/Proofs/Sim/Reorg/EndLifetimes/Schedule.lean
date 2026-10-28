@@ -2885,17 +2885,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     -- `Env.ReorgInvariant.resBorrow_activate_from_sequence_checked`: (1) the
                     -- cyclic-set coverage and (2) the transport hidden-freeness of the moved,
                     -- subtyped current value (interior: `Env.HeadReadsBackFree` given the BC side
-                    -- `Value.HeadReadsBackFree … returned … current`), of the new mutable pair
-                    -- (from clauses 4 and 7 of `Env.TransportHiddenFree`), and of the pairs whose
-                    -- content encloses `π_b ++ [deref]`: the pairs whose content encloses `π_b ++
-                    -- [deref]` gain `hidden_adt(current)`: by
-                    -- `Env.ViewsScoped.disjoint_of_not_below` (with `viewsScoped`, distinctness and
-                    -- the image of their new content lying in the old one) their views and content
-                    -- image avoid it unless their head lies inside `current`: the borrow cannot
-                    -- (the source and destination are disjoint), but that their *loan* is not
-                    -- inside `current` (no loan cycle through the moved value crossing an
-                    -- indirection) is given by no invariant (`Env.BorrowDepAcyclic` excludes only
-                    -- indirection-free cycles).
+                    -- `Value.HeadReadsBackFree … returned … current`), of the new mutable pair (from
+                    -- clauses 4 and 7 of `Env.TransportHiddenFree`), and of the pairs whose content
+                    -- encloses `π_b ++ [deref]` (they gain `hidden_adt(current)`; no invariant
+                    -- makes their views / content image avoid it).
                     exact sorry
                   have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
                       Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧
@@ -2908,16 +2901,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
                   have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
                     -- TODO(exadt-w3): `Env.ViewsScoped` after activating a disjoint reserved pair:
-                    -- the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved
-                    -- value's heads change place, so the ADT binders above them change: their old
-                    -- views / content images must not mention binders above the source place that
-                    -- are not above the destination, and the subtyped interior needs the binder
-                    -- correspondence that `Value.HeadReadsBackFree` does not record (see
-                    -- `Env.ReorgInvariant.preserve_end_write`); the pairs whose content encloses
-                    -- the destination keep their views, and their content image gains only
-                    -- lifetimes of the moved value's new image. The new mutable pair's views `f_l
-                    -- :: ts_l` were the reserved loan's (scoped at `π_l`, needed at `π_l`: same
-                    -- place).
+                    -- the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change place, so the ADT binders above them change: their old views /
+                    -- content images must not mention binders above the source place that are not above the
+                    -- destination, and the subtyped interior needs the binder correspondence that
+                    -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
+                    -- the pairs whose content encloses the destination keep their views, and their content image
+                    -- gains only lifetimes of the moved value's new image.
+                    -- The new mutable pair's views `f_l :: ts_l` were the reserved loan's (scoped at
+                    -- `π_l`, needed at `π_l`: same place).
                     exact sorry
                   exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2, hviews⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
@@ -3075,10 +3066,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
                   hrest.1, hrest.2, by
                     -- TODO(exadt-w3): `Env.ViewsScoped` after the cyclic cut of a reserved loan
-                    -- (its current value, cut at the borrow, is wrapped into a cyclic reserved loan
-                    -- at the same place): the heads keep their places and the ADT values above
-                    -- them, the new cyclic reserved loan keeps the reserved loan's views and the
-                    -- cut's image only loses the borrow's; needs an
+                    -- (its current value, cut at the borrow, is wrapped into a cyclic reserved
+                    -- loan at the same place): the heads keep their places and the ADT values
+                    -- above them, the new cyclic reserved loan keeps the reserved loan's views and
+                    -- the cut's image only loses the borrow's; needs an
                     -- `Env.ViewsScoped.of_headReadsBackExcept` with the ADT values kept, as in
                     -- `Env.cyclicCut_coveredAndTransportFree`.
                     exact sorry⟩) }
@@ -3249,9 +3240,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   -- (the subtyped cut replaces the loan at `π_l`): as at
                   -- `Env.ReorgInvariant.preserve_end_write`, the read-back `hreadsBack` reaches the
                   -- source heads at other paths; needs the binder correspondence in
-                  -- `Value.HeadReadsBackFree` (ADT values above a source head inside `current` have
-                  -- counterparts with the same hidden lists above the result head inside `v_f`) and
-                  -- `Value.FreshVirtualFree` scoped likewise.
+                  -- `Value.HeadReadsBackFree` (ADT values above a source head inside `current`
+                  -- have counterparts with the same hidden lists above the result head inside
+                  -- `v_f`) and `Value.FreshVirtualFree` scoped likewise.
                   exact sorry
                 exact ⟨hsub, hdistinct, hinv.hiddenInv.cyclicCover.of_headReadsBackFree hreadsBack,
                   hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack

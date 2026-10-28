@@ -250,19 +250,15 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       hiddenInv := (by
           have hrestCov : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧
               Ω₂.TransportHiddenFree := by
-            -- TODO(exadt-w3): after resolving a cyclic reservation (ReorgEnd-CyclicReservedBorrow):
-            -- (1) the cyclic-set coverage and (2) the transport hidden-freeness: the current value
-            -- moves from `π_l ++ [loan]` to `π_b ++ [deref]`, subtyped to the promised views
-            -- (interior: `Env.HeadReadsBackFree` given the BC side, `Value.HeadReadsBackFree … out
-            -- … current`); the new mutable pair's transport clause needs the loan's future views
-            -- `f_l :: ts_l` free of `hidden_adt(current)` (clause 6 of the cyclic reserved loan);
-            -- the pairs whose content encloses `π_b ++ [deref]` gain `hidden_adt(current)`: by
-            -- `Env.ViewsScoped.disjoint_of_not_below` (with `viewsScoped`, distinctness and the
-            -- image of their new content lying in the old one) their views and content image avoid
-            -- it unless their head lies inside `current`: the borrow cannot (the source and
-            -- destination are disjoint), but that their *loan* is not inside `current` (no loan
-            -- cycle through the moved value crossing an indirection) is given by no invariant
-            -- (`Env.BorrowDepAcyclic` excludes only indirection-free cycles).
+            -- TODO(exadt-w3): after resolving a cyclic reservation
+            -- (ReorgEnd-CyclicReservedBorrow): (1) the cyclic-set coverage and (2) the transport
+            -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
+            -- subtyped to the promised views (interior: `Env.HeadReadsBackFree` given the BC side,
+            -- `Value.HeadReadsBackFree … out … current`); the new mutable pair's transport clause
+            -- needs the loan's future views `f_l :: ts_l` free of `hidden_adt(current)` (clause 6
+            -- of the cyclic reserved loan); not handled by any invariant: the pairs whose content
+            -- encloses `π_b ++ [deref]` gain `hidden_adt(current)`, which their views / content
+            -- image must avoid.
             exact sorry
           have hrest : out.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
               Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
@@ -291,13 +287,12 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
             simp only [Value.hiddenAdtM, hsequence.hiddenAdtM_eq, zero_add, add_zero, le_refl]
           have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
             -- TODO(exadt-w3): `Env.ViewsScoped` after resolving a cyclic reservation: the current
-            -- value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change
-            -- place, so the ADT binders above them change: their old views / content images must
-            -- not mention binders above the source place that are not above the destination, and
-            -- the subtyped interior needs the binder correspondence that `Value.HeadReadsBackFree`
-            -- does not record (see `Env.ReorgInvariant.preserve_end_write`); the pairs whose
-            -- content encloses the destination keep their views, and their content image gains only
-            -- lifetimes of the moved value's new image.
+            -- value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change place, so the ADT binders above them change: their old views /
+            -- content images must not mention binders above the source place that are not above the
+            -- destination, and the subtyped interior needs the binder correspondence that
+            -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
+            -- the pairs whose content encloses the destination keep their views, and their content image
+            -- gains only lifetimes of the moved value's new image.
             exact sorry
           exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2, hviews⟩) },
     hn₂, hhard, hcount, hmass,
