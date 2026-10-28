@@ -465,7 +465,8 @@ theorem chainForget.none_mu (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option
     (h : chainForget D Δ (.ext Γ₀) none Α Y inside τ) :
     chainForget D Δ (.ext Γ₀) μ Α Y inside τ := by
   obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
-  refine ⟨Y₁, X, τ', hY, hc, hch, BC.ExtForgettable.none_mu hD (hch.wf_fwd hD hw) ?_ hf⟩
+  refine ⟨Y₁, X, τ', hY, hc, hch,
+    BC.ExtForgettable.none_mu hD (hch.wf_fwd hD hw) (fun _ _ => Finset.notMem_empty _) ?_ hf⟩
   intro x hx
   simp only [BC.ExtLftCtx.withExists, BC.ExtLftCtx.ext, Finset.empty_union] at hx ⊢
   exact hnb x (Multiset.mem_of_le hY (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx))))

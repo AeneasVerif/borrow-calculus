@@ -100,11 +100,17 @@ namespace ExtLftCtx
 
 variable {Γ Γ' Γ'' : ExtLftCtx}
 
-theorem MonoLeX.refl (Γ : ExtLftCtx) : Γ.MonoLeX Γ :=
-  ⟨Ctx.Le.refl _, subset_rfl, subset_rfl, subset_rfl⟩
+theorem MonoLeX.refl (Γ : ExtLftCtx) (hdisj : ∀ x ∈ Γ.exists, x ∉ Γ.consumed) :
+    Γ.MonoLeX Γ :=
+  ⟨Ctx.Le.refl _, subset_rfl, subset_rfl, subset_rfl, hdisj⟩
 
-theorem MonoLeX.trans (h₁ : Γ.MonoLeX Γ') (h₂ : Γ'.MonoLeX Γ'') : Γ.MonoLeX Γ'' :=
-  ⟨h₁.1.trans h₂.1, h₁.2.1.trans h₂.2.1, h₂.2.2.1.trans h₁.2.2.1, h₂.2.2.2.trans h₁.2.2.2⟩
+/-- Transitivity, where the second step need not keep the bindable lifetimes of `Γ'` out of
+    the consumed lifetimes of `Γ''`. -/
+theorem MonoLeX.trans_weak (h₁ : Γ.MonoLeX Γ') (hctx : Ctx.Le Γ'.ctx Γ''.ctx)
+    (hex : Γ'.exists ⊆ Γ''.exists) (hcons : Γ''.consumed ⊆ Γ'.consumed)
+    (hforb : Γ''.forbidden ⊆ Γ'.forbidden) : Γ.MonoLeX Γ'' :=
+  ⟨h₁.1.trans hctx, h₁.2.1.trans hex, hcons.trans h₁.2.2.1, hforb.trans h₁.2.2.2.1,
+    fun x hx hx'' => h₁.2.2.2.2 x hx (hcons hx'')⟩
 
 theorem Cone.refl (Γ : ExtLftCtx) : Γ.Cone Γ := fun _ _ _ h => h
 
@@ -188,27 +194,6 @@ theorem MonoLeX.extendC_none_mu (h : Γ.MonoLeX Γ') (hc : Γ.Cone Γ') {γs : L
     exact hnb y (Finset.mem_sdiff.mp hy₁).1
       (LftLe.extend_leEach_inv (hnb y (Finset.mem_sdiff.mp hy₁).1)
         (LftCtx.live_of_extend_leEach hy₂) hle)
-  have hle₂ : ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
-      (LftOptConstraint.leEach none γs)).MonoLeX
-      ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) := by
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [hctx₀, hctx]
-      exact Ctx.Le.self_extend_nil _ _
-    · intro y hy
-      obtain ⟨hy₁, hy₂⟩ := (hmem₀ y).mp hy
-      exact (hmem y).mpr ⟨hy₁,
-        LftCtx.live_extend_leEach_of_not_le (hnb y (Finset.mem_sdiff.mp hy₁).1) hy₂⟩
-    · rw [hcons, hcons]
-    · intro y hy
-      simp only [ExtLftCtx.forbidden, Finset.mem_union] at hy ⊢
-      rcases hy with hy | hy
-      case inl =>
-        obtain ⟨hy₁, hy₂⟩ := (hmem y).mp hy
-        exact Or.inl ((hmem₀ y).mpr ⟨hy₁, LftCtx.live_of_extend_leEach hy₂⟩)
-      case inr =>
-        rw [hcons] at hy
-        rw [hcons]
-        exact Or.inr hy
   have hc₂ : ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC
       (LftOptConstraint.leEach none γs)).Cone
       ((Γ'.withExists (Γ'.exists \ γs.toFinset)).extendC (LftOptConstraint.leEach μ γs)) := by
@@ -217,7 +202,24 @@ theorem MonoLeX.extendC_none_mu (h : Γ.MonoLeX Γ') (hc : Γ.Cone Γ') {γs : L
     rw [hctx] at hle
     rw [hctx₀]
     exact LftLe.extend_leEach_inv (hnb y (Finset.mem_sdiff.mp hy₁).1) hy₂ hle
-  exact ⟨hle₁.trans hle₂, hc₁.trans hc₂ hle₁.2.1, hnb'⟩
+  refine ⟨hle₁.trans_weak ?_ ?_ ?_ ?_, hc₁.trans hc₂ hle₁.2.1, hnb'⟩
+  · rw [hctx₀, hctx]
+    exact Ctx.Le.self_extend_nil _ _
+  · intro y hy
+    obtain ⟨hy₁, hy₂⟩ := (hmem₀ y).mp hy
+    exact (hmem y).mpr ⟨hy₁,
+      LftCtx.live_extend_leEach_of_not_le (hnb y (Finset.mem_sdiff.mp hy₁).1) hy₂⟩
+  · rw [hcons, hcons]
+  · intro y hy
+    simp only [ExtLftCtx.forbidden, Finset.mem_union] at hy ⊢
+    rcases hy with hy | hy
+    case inl =>
+      obtain ⟨hy₁, hy₂⟩ := (hmem y).mp hy
+      exact Or.inl ((hmem₀ y).mpr ⟨hy₁, LftCtx.live_of_extend_leEach hy₂⟩)
+    case inr =>
+      rw [hcons] at hy
+      rw [hcons]
+      exact Or.inr hy
 
 end ExtLftCtx
 
@@ -393,9 +395,9 @@ theorem ExtForgettable.mono_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     below `μ^?`. -/
 theorem ExtForgettable.none_mu {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     {Α : LftSet} {inside : Bool} {τ : Value} {μ : Option Lifetime} (hD : D.WellFormed)
-    (hw : τ.WellFormed D Δ) (hnb : Γ.NotBelow μ) (h : ExtForgettable D Δ Γ none Α inside τ) :
-    ExtForgettable D Δ Γ μ Α inside τ :=
-  h.mono_mu hD hw Γ Α μ (.refl Γ) (.refl Γ) (fun _ hβ => Or.inl hβ) (Or.inr ⟨rfl, hnb⟩)
+    (hw : τ.WellFormed D Δ) (hdisj : ∀ x ∈ Γ.exists, x ∉ Γ.consumed) (hnb : Γ.NotBelow μ)
+    (h : ExtForgettable D Δ Γ none Α inside τ) : ExtForgettable D Δ Γ μ Α inside τ :=
+  h.mono_mu hD hw Γ Α μ (.refl Γ hdisj) (.refl Γ) (fun _ hβ => Or.inl hβ) (Or.inr ⟨rfl, hnb⟩)
 
 end BorrowCheck.BC
 
