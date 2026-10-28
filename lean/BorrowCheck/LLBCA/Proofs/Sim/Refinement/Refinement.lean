@@ -274,18 +274,8 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
-  have hcontents : (Ω.update i v').CyclicContents D Δ Γ := by
-    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV: retained value of a
-    -- cyclic mutable borrow typed at its loan's base future type, of a cyclic reserved loan at
-    -- its borrow's promised type) after a checked cyclic root refinement (`CyclicRepr v v'`).
-    -- `CyclicRepr` replaces a cyclic mutable loan's base future `τ_f` by a shared subtype
-    -- `τ'_f ≤ τ_f` and the retained value `c` by a refined `c'` (`CyclicRepr c c'`), so the
-    -- source typing `HasType c τ_f` does not give `HasType c' τ'_f`; the pair certificate
-    -- `CyclicPairs` (proof-side) would have to record the typing of the refined retained values,
-    -- as it did before Re-review 10.
-    sorry
   have hwf' := henv.wellFormed_of_currentForget hwf.toWellFormed
-    (fun p hp => (hguards p hp).1) hpairs' hcontents
+    (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩

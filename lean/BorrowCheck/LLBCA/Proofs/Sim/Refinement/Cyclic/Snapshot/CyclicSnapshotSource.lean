@@ -312,10 +312,18 @@ theorem Value.cyclicSnapshot_pairs
     have hceq := hcstar.inv_cyclicMutBorrow
     subst hceq
     have hcmb := hv.read_at hc
-    refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
-    show BC.Compat D τ_c (bases ℓ)
-    rw [htable]
-    exact (hcmb.2.2.1.wf_compat hD (hcmb.2.2.2.1.weak hD).toBCWF).symm
+    have hcw := hcmb.2.2.2.1
+    have hbc := (hb.subread hc).subread_at (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
+    have hrepr := c.cyclicSnapshot_repr true hD hcw hbc
+    have hdec := hrepr.toBC_subtype_empty
+      (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1 (hcw.weak hD)
+    refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_, ?_⟩
+    · show BC.Compat D τ_c (bases ℓ)
+      rw [htable]
+      exact (hcmb.2.2.1.wf_compat hD (hcmb.2.2.2.1.weak hD).toBCWF).symm
+    · show HasType D Δ Γ ∅ (c.cyclicSnapshot bases true A) (bases ℓ)
+      rw [htable]
+      exact HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge (HasType.refl c)
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, ts₀, rfl, -, hcurrent⟩ := hsub.invert_back
@@ -334,7 +342,8 @@ theorem Value.cyclicSnapshot_pairs
     have hdec := hrepr.toBC_subtype_empty
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1 (hcw.weak hD)
     exact ⟨Q, b, fb₀, fb, p, _, hborrow',
-      ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hp.1, hp.2⟩, hf⟩
+      ht.imp fun _ hp => ⟨HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hp.1, hp.2⟩, hf.1,
+      HasType.ofSubtypeBack_at hdec hrepr.hiddenOf_eq.ge hf.2⟩
 
 end BorrowCheck.LLBCA
 

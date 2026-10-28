@@ -579,223 +579,664 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
       · simp only [List.getElem_set, if_neg (Ne.symm he)]
         exact h.child (e := .field j) trivial (List.getElem?_eq_getElem hj)
 
-/-- Both local ownership clauses survive every annotated subtype rule.
-    The cyclic-owner rules retain their current value exactly; recursive
-    descent in all other rules occurs outside an owner boundary. -/
-theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+/-- Lean-only proof helper: `Value.ClosedCycles` up to exempt cyclic identities. A cyclic
+    mutable loan `(ℓ, Α_c)` with `Em ℓ Α_c` and a cyclic reserved borrow `(ℓ, Α_c, β₀)` with
+    `Er ℓ Α_c β₀` need no owner inside the value (their owner encloses it). This is the
+    invariant of the retained value of a cyclic owner, whose own loan (borrow) is exempt. -/
+def Value.ClosedCyclesUpTo (Em : LoanId → BC.LftSet → Prop)
+    (Er : LoanId → BC.LftSet → Lifetime → Prop) (v : Value) : Prop :=
+  (∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+    Read v Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    Em ℓ Α_c ∨
+    ∃ (Q_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+      Read v Q_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
+      Q_b ++ [PathElem.cycle] <+: Q) ∧
+  (∀ {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+    Read v Q (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) →
+    Er ℓ Α_c β₀ ∨
+    ∃ (Q_l : PathElems) (vis : Bool) (β_l : Lifetime) (τ_l : BC.Value)
+      (τ_l_s : List BC.Value) (v_c : Value),
+      Read v Q_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_l τ_l_s v_c) ∧
+      Q_l ++ [PathElem.loan] <+: Q)
+
+section ClosedCyclesUpTo
+
+variable {Em : LoanId → BC.LftSet → Prop} {Er : LoanId → BC.LftSet → Lifetime → Prop}
+
+theorem Value.ClosedCycles.upTo {v : Value} (h : v.ClosedCycles) :
+    v.ClosedCyclesUpTo Em Er :=
+  ⟨fun hr => .inr (h.1 hr), fun hr => .inr (h.2 hr)⟩
+
+theorem Value.ClosedCyclesUpTo.closed {v : Value}
+    (h : v.ClosedCyclesUpTo (fun _ _ => False) (fun _ _ _ => False)) : v.ClosedCycles :=
+  ⟨fun hr => (h.1 hr).resolve_left id, fun hr => (h.2 hr).resolve_left id⟩
+
+theorem Value.ClosedCyclesUpTo.of_children {v : Value}
+    (hroot : v.notCycleTarget)
+    (hc : ∀ e c, v.childAt e = some c → c.ClosedCyclesUpTo Em Er) :
+    v.ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis ℓ Α_c α f ts hr
+    cases Q with
+    | nil =>
+        have he := hr.det (.base rfl rfl)
+        rw [← he] at hroot
+        exact hroot.elim
+    | cons e Q =>
+        obtain ⟨c, hchild, hr⟩ := Read.cons_iff.mp hr
+        rcases (hc e c hchild).1 hr with hex | ⟨P, β, p₀, p, cty₀, cty, inner, hb, hpre⟩
+        · exact .inl hex
+        · refine .inr ⟨e :: P, β, p₀, p, cty₀, cty, inner,
+            Read.cons_iff.mpr ⟨c, hchild, hb⟩, ?_⟩
+          exact List.cons_prefix_cons.mpr ⟨rfl, hpre⟩
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hr
+    cases Q with
+    | nil =>
+        have he := hr.det (.base rfl rfl)
+        rw [← he] at hroot
+        exact hroot.elim
+    | cons e Q =>
+        obtain ⟨c, hchild, hr⟩ := Read.cons_iff.mp hr
+        rcases (hc e c hchild).2 hr with hex | ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩
+        · exact .inl hex
+        · refine .inr ⟨e :: P, vis, β_l, f_l, ts_l, inner,
+            Read.cons_iff.mpr ⟨c, hchild, hl⟩, ?_⟩
+          exact List.cons_prefix_cons.mpr ⟨rfl, hpre⟩
+
+theorem Value.ClosedCyclesUpTo.child {v c : Value} {e : PathElem}
+    (h : v.ClosedCyclesUpTo Em Er) (howner : v.notCycleOwner)
+    (hc : v.childAt e = some c) : c.ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis ℓ Α_c α f ts hr
+    rcases h.1 (Read.cons_iff.mpr ⟨c, hc, hr⟩) with hex | ⟨P, β, p₀, p, cty₀, cty, inner, hb, hpre⟩
+    · exact .inl hex
+    · cases P with
+      | nil =>
+          have he := hb.det (.base rfl rfl)
+          rw [← he] at howner
+          exact howner.elim
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hb⟩ := Read.cons_iff.mp hb
+          have he : c' = c := Option.some.inj (hc'.symm.trans hc)
+          subst c'
+          exact .inr ⟨P, β, p₀, p, cty₀, cty, inner, hb, htail⟩
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hr
+    rcases h.2 (Read.cons_iff.mpr ⟨c, hc, hr⟩) with hex | ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩
+    · exact .inl hex
+    · cases P with
+      | nil =>
+          have he := hl.det (.base rfl rfl)
+          rw [← he] at howner
+          exact howner.elim
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hl⟩ := Read.cons_iff.mp hl
+          have he : c' = c := Option.some.inj (hc'.symm.trans hc)
+          subst c'
+          exact .inr ⟨P, vis, β_l, f_l, ts_l, inner, hl, htail⟩
+
+private theorem Value.ClosedCyclesUpTo.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α f ts).ClosedCyclesUpTo Em Er) : Em ℓ Α_c := by
+  rcases h.1 (.base rfl rfl) with hex | ⟨P, β, p₀, p, c₀, c, inner, hr, hp⟩
+  · exact hex
+  · have hh := hp.length_le
+    simp at hh
+
+private theorem Value.ClosedCyclesUpTo.cyclicResBorrow_elim {ℓ : LoanId} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    (h : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).ClosedCyclesUpTo Em Er) : Er ℓ Α_c β₀ := by
+  rcases h.2 (.base rfl rfl) with hex | ⟨P, vis, β_l, f_l, ts_l, inner, hr, hp⟩
+  · exact hex
+  · have hh := hp.length_le
+    simp at hh
+
+/-- The retained value of a cyclic mutable borrow is closed up to its own identity. -/
+private theorem Value.ClosedCyclesUpTo.cyclicMutBorrow_content {ℓ : LoanId}
+    {β : Option Lifetime} {p₀ p c₀ c : BC.Value} {v : Value}
+    (h : (Value.cyclicMutBorrow ℓ Α_c β p₀ p c₀ c v).ClosedCyclesUpTo Em Er) :
+    v.ClosedCyclesUpTo (fun k A => Em k A ∨ (k = ℓ ∧ A = Α_c)) Er := by
+  constructor
+  · intro Q vis k A α f ts hr
+    rcases h.1 (Read.cyclicMutBorrow rfl rfl hr) with hex | ⟨P, β', p₀', p', c₀', c', inner, hb, hpre⟩
+    · exact .inl (.inl hex)
+    · cases P with
+      | nil =>
+          have he := hb.det (.base rfl rfl)
+          cases he
+          exact .inl (.inr ⟨rfl, rfl⟩)
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hb⟩ := Read.cons_iff.mp hb
+          simp only [Value.childAt, Option.some.injEq] at hc'
+          subst c'
+          exact .inr ⟨P, β', p₀', p', c₀', c', inner, hb, htail⟩
+  · intro Q k A β₀ β' f₀ f p' ts hr
+    rcases h.2 (Read.cyclicMutBorrow rfl rfl hr) with hex | ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩
+    · exact .inl hex
+    · cases P with
+      | nil =>
+          have he := hl.det (.base rfl rfl)
+          cases he
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hl⟩ := Read.cons_iff.mp hl
+          simp only [Value.childAt, Option.some.injEq] at hc'
+          subst c'
+          exact .inr ⟨P, vis, β_l, f_l, ts_l, inner, hl, htail⟩
+
+/-- A cyclic mutable borrow closes the cyclic mutable loans of its identity in its content. -/
+private theorem Value.ClosedCyclesUpTo.cyclicMutBorrow_of_content {ℓ : LoanId}
+    {β : Option Lifetime} {p₀ p c₀ c : BC.Value} {v : Value}
+    (h : v.ClosedCyclesUpTo (fun k A => Em k A ∨ (k = ℓ ∧ A = Α_c)) Er) :
+    (Value.cyclicMutBorrow ℓ Α_c β p₀ p c₀ c v).ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis k A α f ts hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | cycle =>
+            simp only [Value.childAt, Option.some.injEq] at hc'
+            subst c'
+            rcases h.1 hr with (hex | ⟨rfl, rfl⟩) | ⟨P, β', p₀', p', c₀', c', inner, hb, hpre⟩
+            · exact .inl hex
+            · exact .inr ⟨[], β, p₀, p, c₀, c, v, .base rfl rfl, by simp⟩
+            · exact .inr ⟨.cycle :: P, β', p₀', p', c₀', c', inner, Read.cyclicMutBorrow rfl rfl hb,
+                List.cons_prefix_cons.mpr ⟨rfl, hpre⟩⟩
+        | var | deref | loan | bot | field i | ifThenElse => simp [Value.childAt] at hc'
+  · intro Q k A β₀ β' f₀ f p' ts hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | cycle =>
+            simp only [Value.childAt, Option.some.injEq] at hc'
+            subst c'
+            rcases h.2 hr with hex | ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩
+            · exact .inl hex
+            · exact .inr ⟨.cycle :: P, vis, β_l, f_l, ts_l, inner, Read.cyclicMutBorrow rfl rfl hl,
+                List.cons_prefix_cons.mpr ⟨rfl, hpre⟩⟩
+        | var | deref | loan | bot | field i | ifThenElse => simp [Value.childAt] at hc'
+
+/-- The retained value of a cyclic reserved loan is closed up to its own identity. -/
+private theorem Value.ClosedCyclesUpTo.cyclicResLoan_content {vis : Bool} {ℓ : LoanId}
+    {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value} {v : Value}
+    (h : (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts v).ClosedCyclesUpTo Em Er) :
+    v.ClosedCyclesUpTo Em (fun k A b => Er k A b ∨ (k = ℓ ∧ A = Α_c ∧ b = β₀)) := by
+  constructor
+  · intro Q vis' k A α f' ts' hr
+    rcases h.1 (Read.cyclicResLoan rfl rfl hr) with hex | ⟨P, β', p₀, p, c₀, c, inner, hb, hpre⟩
+    · exact .inl hex
+    · cases P with
+      | nil =>
+          have he := hb.det (.base rfl rfl)
+          cases he
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hb⟩ := Read.cons_iff.mp hb
+          simp only [Value.childAt, Option.some.injEq] at hc'
+          subst c'
+          exact .inr ⟨P, β', p₀, p, c₀, c, inner, hb, htail⟩
+  · intro Q k A b₀ β' f₀ f' p ts' hr
+    rcases h.2 (Read.cyclicResLoan rfl rfl hr) with hex | ⟨P, vis', β_l, f_l, ts_l, inner, hl, hpre⟩
+    · exact .inl (.inl hex)
+    · cases P with
+      | nil =>
+          have he := hl.det (.base rfl rfl)
+          cases he
+          exact .inl (.inr ⟨rfl, rfl, rfl⟩)
+      | cons e' P =>
+          obtain ⟨rfl, htail⟩ := List.cons_prefix_cons.mp hpre
+          obtain ⟨c', hc', hl⟩ := Read.cons_iff.mp hl
+          simp only [Value.childAt, Option.some.injEq] at hc'
+          subst c'
+          exact .inr ⟨P, vis', β_l, f_l, ts_l, inner, hl, htail⟩
+
+/-- A cyclic reserved loan closes the cyclic reserved borrows of its identity in its content. -/
+private theorem Value.ClosedCyclesUpTo.cyclicResLoan_of_content {vis : Bool} {ℓ : LoanId}
+    {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value} {v : Value}
+    (h : v.ClosedCyclesUpTo Em (fun k A b => Er k A b ∨ (k = ℓ ∧ A = Α_c ∧ b = β₀))) :
+    (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts v).ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis' k A α f' ts' hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hc'
+            subst c'
+            rcases h.1 hr with hex | ⟨P, β', p₀, p, c₀, c, inner, hb, hpre⟩
+            · exact .inl hex
+            · exact .inr ⟨.loan :: P, β', p₀, p, c₀, c, inner, Read.cyclicResLoan rfl rfl hb,
+                List.cons_prefix_cons.mpr ⟨rfl, hpre⟩⟩
+        | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc'
+  · intro Q k A b₀ β' f₀ f' p ts' hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at hc'
+            subst c'
+            rcases h.2 hr with (hex | ⟨rfl, rfl, rfl⟩) | ⟨P, vis', β_l, f_l, ts_l, inner, hl, hpre⟩
+            · exact .inl hex
+            · exact .inr ⟨[], vis, β, f, ts, v, .base rfl rfl, by simp⟩
+            · exact .inr ⟨.loan :: P, vis', β_l, f_l, ts_l, inner, Read.cyclicResLoan rfl rfl hl,
+                List.cons_prefix_cons.mpr ⟨rfl, hpre⟩⟩
+        | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc'
+
+
+private theorem Value.ClosedCyclesUpTo.cyclicMutLoan_of_exempt {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {f : BC.Value} {ts : List BC.Value} (hex : Em ℓ Α_c) :
+    (Value.cyclicMutLoan vis ℓ Α_c α f ts).ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis' k A α' f' ts' hr
+    cases Q with
+    | nil =>
+        cases hr.det (.base rfl rfl)
+        exact .inl hex
+    | cons e Q =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  · intro Q k A b₀ β f₀ f' p ts' hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+private theorem Value.ClosedCyclesUpTo.cyclicResBorrow_of_exempt {ℓ : LoanId} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value} (hex : Er ℓ Α_c β₀) :
+    (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).ClosedCyclesUpTo Em Er := by
+  constructor
+  · intro Q vis k A α f' ts' hr
+    cases Q with
+    | nil => cases hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  · intro Q k A b₀ β' f₀' f' p' ts' hr
+    cases Q with
+    | nil =>
+        cases hr.det (.base rfl rfl)
+        exact .inl hex
+    | cons e Q =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+private theorem Value.ClosedCyclesUpTo.ifThenElse {s : SymbolId} {b : Bool} {v : Value}
+    {τ_i_0 τ : BC.Value} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.ifThenElse s b v τ_i_0 τ).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | ifThenElse =>
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
+  | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.box {v : Value} (h : v.ClosedCyclesUpTo Em Er) : (Value.box v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | deref => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {p₀ p : BC.Value} {v : Value} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.mutBorrow ℓ α₀ α p₀ p v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | deref => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.shrLoan {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {v : Value} (h : v.ClosedCyclesUpTo Em Er) : (Value.shrLoan vis ℓ α v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.bot {v? : Option Value} {τ : BC.Value}
+    (h : ∀ v, v? = some v → v.ClosedCyclesUpTo Em Er) : (Value.bot v? τ).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases v? with
+  | none => cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  | some v =>
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          exact hc ▸ h v rfl
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.virtualMutLoan {α₀ α : Lifetime} {v : Value}
+    {f : BC.Value} {ts : List BC.Value} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.virtualMutLoan α₀ α v f ts).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.fakeMutLoan {α : Option Lifetime} {v : Value}
+    (h : v.ClosedCyclesUpTo Em Er) : (Value.fakeMutLoan α v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
+    {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {v : Value}
+    (h : v.ClosedCyclesUpTo Em Er) : (Value.resLoan res ℓ α₀ α p v vis β₀ β f ts).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.activatedResLoan {α β : Option Lifetime}
+    {p c f : BC.Value} {v : Value} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.activatedResLoan α p c β f v ηr₂).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.ghost {v : Value} {ηs : List Lifetime} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.ghost v ηs).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.activatedResBorrow {α β : Option Lifetime}
+    {p f : BC.Value} {v : Value} (h : v.ClosedCyclesUpTo Em Er) :
+    (Value.activatedResBorrow α p β f v).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.tuple {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].ClosedCyclesUpTo Em Er) : (Value.tuple vs).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | field i =>
+      obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hc
+      exact he ▸ h i hi
+  | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+
+
+private theorem Value.ClosedCyclesUpTo.adt {T : String} {n : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value}
+    {ηs : List Lifetime}
+    (h : ∀ i (hi : i < vs.length), vs[i].ClosedCyclesUpTo Em Er) :
+    (Value.adt T n cons αs ts vs ηs).ClosedCyclesUpTo Em Er := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | field i =>
+      obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hc
+      exact he ▸ h i hi
+  | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+
+
+/-- `Subtype.closedCycles` up to exempt cyclic identities: the retained value of a cyclic
+    owner is closed up to the owner's own identity, and the content step of
+    Subtype-CyclicMutableBorrow / -CyclicReservedLoan runs at that exemption. -/
+private theorem Subtype.closedCyclesUpTo {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
-    v.ClosedCycles → v'.ClosedCycles := by
+    ∀ (Em : LoanId → BC.LftSet → Prop) (Er : LoanId → BC.LftSet → Lifetime → Prop),
+      v.ClosedCyclesUpTo Em Er → v'.ClosedCyclesUpTo Em Er := by
   apply Subtype.rec (t := hsub)
-    (motive := fun _ _ source target _ => source.ClosedCycles → target.ClosedCycles)
+    (motive := fun _ _ source target _ =>
+      ∀ (Em : LoanId → BC.LftSet → Prop) (Er : LoanId → BC.LftSet → Lifetime → Prop),
+        source.ClosedCyclesUpTo Em Er → target.ClosedCyclesUpTo Em Er)
   case refl =>
     intros
     subst_vars
     assumption
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
-    exact ih₁ (ih₀ h)
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ Em Er h
+    exact ih₁ Em Er (ih₀ Em Er h)
   case literalValue | symbolicElim =>
     intros
     subst_vars
-    exact .lit
+    exact Value.ClosedCycles.lit.upTo
   case symbolicSubtype =>
     intros
     subst_vars
-    exact .lit
+    exact Value.ClosedCycles.lit.upTo
   case ifThenElse =>
     intros
     subst_vars
-    rename_i ih h
-    exact .ifThenElse (ih (h.child (e := .ifThenElse) trivial rfl))
+    rename_i ih Em Er h
+    exact .ifThenElse (ih Em Er (h.child (e := .ifThenElse) trivial rfl))
   case mutBorrow =>
     intros
     subst_vars
-    rename_i ih h
-    exact .mutBorrow (ih (h.child (e := .deref) trivial rfl))
+    rename_i ih Em Er h
+    exact .mutBorrow (ih Em Er (h.child (e := .deref) trivial rfl))
   case deadMutBorrow =>
     intros
     subst_vars
-    exact Value.ClosedCycles.deadMutBorrow
+    exact Value.ClosedCycles.deadMutBorrow.upTo
   case cyclicMutBorrow =>
     intros
     subst_vars
-    /- TODO(exadt-w3): Subtype-CyclicMutableBorrow now subtypes the retained content
-       `v_c ≤ v'_c` (Re-review 10). Obligation: `CMB(ℓ, v_c).ClosedCycles` and the content
-       step give `CMB(ℓ, v'_c).ClosedCycles`. The induction hypothesis needs
-       `v_c.ClosedCycles`, which fails for the cyclic mutable loans of identity `ℓ` closed by
-       this root; the motive must be generalized to `ClosedCycles` up to a set of exempt
-       identities (cyclic mutable loans with an identity in the set need no ancestor). -/
-    sorry
+    rename_i ih Em Er h
+    exact .cyclicMutBorrow_of_content (ih _ Er h.cyclicMutBorrow_content)
   case shrBorrow =>
     intros
     subst_vars
-    exact .shrBorrow
+    exact Value.ClosedCycles.shrBorrow.upTo
   case deadShrBorrow =>
     intros
     subst_vars
-    exact Value.ClosedCycles.deadShrBorrow
+    exact Value.ClosedCycles.deadShrBorrow.upTo
   case fnPtr =>
     intros
     subst_vars
-    exact Value.ClosedCycles.fnPtr
+    exact Value.ClosedCycles.fnPtr.upTo
   case mutLoan =>
     intros
     subst_vars
-    exact .mutLoan
+    exact Value.ClosedCycles.mutLoan.upTo
   case cyclicMutLoan =>
     intros
     subst_vars
-    rename_i h
-    exact h.cyclicMutLoan_elim.elim
+    rename_i Em Er h
+    exact .cyclicMutLoan_of_exempt h.cyclicMutLoan_elim
   case resLoan =>
     intros
     subst_vars
-    rename_i ih h
-    exact .resLoan (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .resLoan (ih Em Er (h.child (e := .loan) trivial rfl))
   case resBorrow =>
     intros
     subst_vars
-    exact .resBorrow
+    exact Value.ClosedCycles.resBorrow.upTo
   case cyclicResLoan =>
     intros
     subst_vars
-    /- TODO(exadt-w3): Subtype-CyclicReservedLoan now subtypes the retained content
-       `v_c ≤ v'_c` (Re-review 10). Obligation: `CRL(ℓ, v_c).ClosedCycles` and the content
-       step give `CRL(ℓ, v'_c).ClosedCycles`; as for the cyclic mutable borrow case, the
-       motive must exempt the cyclic reserved borrows of identity `ℓ` closed by this root. -/
-    sorry
+    rename_i ih Em Er h
+    exact .cyclicResLoan_of_content (ih Em _ h.cyclicResLoan_content)
   case cyclicResBorrow =>
     intros
     subst_vars
-    rename_i h
-    exact h.cyclicResBorrow_elim.elim
+    rename_i Em Er h
+    exact .cyclicResBorrow_of_exempt h.cyclicResBorrow_elim
   case activatedResLoan =>
     intros
     subst_vars
-    rename_i ih h
-    exact .activatedResLoan (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .activatedResLoan (ih Em Er (h.child (e := .loan) trivial rfl))
   case activatedResBorrow =>
     intros
     subst_vars
-    rename_i ih h
-    exact .activatedResBorrow (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .activatedResBorrow (ih Em Er (h.child (e := .loan) trivial rfl))
   case activatedResLoanLeft =>
     intros
     subst_vars
-    rename_i ih h
-    exact .ghost (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .ghost (ih Em Er (h.child (e := .loan) trivial rfl))
   case ghost =>
     intros
     subst_vars
-    rename_i ih h
-    exact .ghost (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .ghost (ih Em Er (h.child (e := .loan) trivial rfl))
   case activatedResBorrowLeft =>
     intros
     subst_vars
-    rename_i ih h
-    exact ih (h.child (e := .loan) trivial rfl)
+    rename_i ih Em Er h
+    exact ih Em Er (h.child (e := .loan) trivial rfl)
   case activatedResLoanRight =>
     intros
     subst_vars
-    rename_i h
+    rename_i Em Er h
     exact h.activatedResLoan
   case activatedResBorrowRight =>
     intros
     subst_vars
-    rename_i h
+    rename_i Em Er h
     exact h.activatedResBorrow
   case virtualMutLoan =>
     intros
     subst_vars
-    rename_i ih h
-    exact .virtualMutLoan (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .virtualMutLoan (ih Em Er (h.child (e := .loan) trivial rfl))
   case fakeMutLoan =>
     intros
     subst_vars
-    rename_i ih h
-    exact .fakeMutLoan (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .fakeMutLoan (ih Em Er (h.child (e := .loan) trivial rfl))
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih Em Er h
     subst source
     have hc := h.child (e := .loan) trivial rfl
-    have hchain : ∀ i (hi : i < vs.length), vs[i].ClosedCycles := by
+    have hchain : ∀ i (hi : i < vs.length), vs[i].ClosedCyclesUpTo Em Er := by
       intro i
       induction i with
       | zero => intro hi; rw [hfirst]; exact hc
-      | succ i ihi => intro hi; exact ih i (by omega) (ihi (by omega))
+      | succ i ihi => intro hi; exact ih i (by omega) Em Er (ihi (by omega))
     have htarget := hchain (f :: ts).length (by omega)
     rwa [hlast] at htarget
   case fakeMutLoanDeadLeft =>
     intros
     subst_vars
-    rename_i ih h
-    exact ih (h.child (e := .loan) trivial rfl)
+    rename_i ih Em Er h
+    exact ih Em Er (h.child (e := .loan) trivial rfl)
   case shrLoan =>
     intros
     subst_vars
-    rename_i ih h
-    exact .shrLoan (ih (h.child (e := .loan) trivial rfl))
+    rename_i ih Em Er h
+    exact .shrLoan (ih Em Er (h.child (e := .loan) trivial rfl))
   case shrLoanDeadLeft =>
     intros
     subst_vars
-    rename_i ih h
-    exact ih (h.child (e := .loan) trivial rfl)
+    rename_i ih Em Er h
+    exact ih Em Er (h.child (e := .loan) trivial rfl)
   case box =>
     intros
     subst_vars
-    rename_i ih h
-    exact .box (ih h.unbox)
+    rename_i ih Em Er h
+    exact .box (ih Em Er (h.child (e := .deref) trivial rfl))
   case tuple =>
-    intro Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro Α Λ source target vs vs' hv hv' hlen hs ih Em Er h
     subst source; subst target
-    apply Value.ClosedCycles.tuple
+    apply Value.ClosedCyclesUpTo.tuple
     intro i hi
-    exact ih i (by omega)
+    exact ih i (by omega) Em Er
       (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
   case adt =>
     intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs
-      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
+      hv hv' hshape hshape' hlenT hc ht hlen hs hf ih Em Er h
     subst source; subst target
-    apply Value.ClosedCycles.adt
+    apply Value.ClosedCyclesUpTo.adt
     intro i hi
-    exact ih i (by omega)
+    exact ih i (by omega) Em Er
       (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
   case bot =>
     intros
     subst_vars
-    rename_i ih h
-    apply Value.ClosedCycles.bot
+    rename_i ih Em Er h
+    apply Value.ClosedCyclesUpTo.bot
     intro w hw
     cases hw
-    exact ih h
+    exact ih Em Er h
   case botBotEmpty =>
     intros
     subst_vars
-    apply Value.ClosedCycles.bot
+    apply Value.ClosedCyclesUpTo.bot
     intro w hw
     cases hw
   case botBotValue =>
     intros
     subst_vars
-    rename_i ih h
-    apply Value.ClosedCycles.bot
+    rename_i ih Em Er h
+    apply Value.ClosedCyclesUpTo.bot
     intro w hw
     cases hw
-    exact ih (h.child (e := .bot) trivial rfl)
+    exact ih Em Er (h.child (e := .bot) trivial rfl)
   case virtualMutLoanRight =>
     intros
     subst_vars
-    rename_i ih h
-    exact .virtualMutLoan (ih h)
+    rename_i ih Em Er h
+    exact .virtualMutLoan (ih Em Er h)
   case fakeMutLoanRight =>
     intros
     subst_vars
-    rename_i ih h
-    exact .fakeMutLoan (ih h)
+    rename_i ih Em Er h
+    exact .fakeMutLoan (ih Em Er h)
   case shrLoanRight =>
-    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih Em Er h
     subst v; subst v'
-    exact .shrLoan (ih h)
+    exact .shrLoan (ih Em Er h)
+
+
+/-- Both local ownership clauses survive every annotated subtype rule.
+    The cyclic-owner rules retain their current value up to their own identity; recursive
+    descent in all other rules occurs outside an owner boundary. -/
+theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId} {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
+    v.ClosedCycles → v'.ClosedCycles :=
+  fun h => (hsub.closedCyclesUpTo _ _ h.upTo).closed
+
+end ClosedCyclesUpTo
 
 end BorrowCheck.LLBCA
 

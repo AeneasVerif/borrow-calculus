@@ -23,6 +23,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
   · intro Pi vis ℓ Α_c α τ_f τs hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl
+    have hcontent := hwf.cmbContent_hasType hl hb
     obtain ⟨π_c, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hc, hprefix⟩ := hclosed.1 hl
     have heq : π_c = π_b := hwf.borrowUnique hb hc rfl rfl
     subst π_c
@@ -34,10 +35,11 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     | base hblook hread =>
         have heq := Option.some.inj (hlook.symm.trans hblook)
         subst_vars
-        exact ⟨Pb, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, ht⟩
+        exact ⟨Pb, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, ht, hcontent⟩
   · intro Pi vis ℓ Α_c b₀ β f ts c hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c) := .base hlook hr
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
+    have hcontent := hwf.crlContent_hasType hl hb
     obtain ⟨π_l, vis', β_l, f_l, ts_l, c', hl', hprefix⟩ := hclosed.2 hb
     have heq : π_l = ⟨i, Pi⟩ := hwf.loanUnique hl hl' rfl rfl
     rw [heq] at hprefix
@@ -48,7 +50,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     | base hblook hread =>
         have heq := Option.some.inj (hlook.symm.trans hblook)
         subst_vars
-        exact ⟨Pb, β_b, f_b_0, f_b, p, ts_b, hread, ht, hf⟩
+        exact ⟨Pb, β_b, f_b_0, f_b, p, ts_b, hread, ht, hf, hcontent⟩
 
 private theorem pairs_envRead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -58,7 +60,7 @@ private theorem pairs_envRead
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (c : Value),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
-      BC.Compat D τ_c τ_f := by
+      BC.Compat D τ_c τ_f ∧ HasType D Δ Γ ∅ c τ_f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
@@ -74,7 +76,7 @@ private theorem pairs_reserved_envRead
     ∃ π_b β_b f_b_0 f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b_0 f_b p ts_b) ∧
       (∃ τ_c, HasType D Δ Γ ∅ c τ_c ∧ BC.Compat D τ_c p) ∧
-        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f := by
+        BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f ∧ HasType D Δ Γ ∅ c p := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
@@ -87,22 +89,27 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
-    (hcontents : Ω'.CyclicContents D Δ Γ) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
-    cmbContent := hcontents.1
-    crlContent := hcontents.2
+    cmbContent := ?_
+    crlContent := fun hl => by
+      obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, -, -, ht⟩ := pairs_reserved_envRead hpairs hl
+      exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings
     mlToMb := ?_
     mbToMl := ?_
-    cmlToCmb := pairs_envRead hpairs
+    cmlToCmb := fun hl => by
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht, -⟩ := pairs_envRead hpairs hl
+      exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩
     cmbToCml := ?_
     rlToRb := ?_
     rbToRl := ?_
-    crlToCrb := pairs_reserved_envRead hpairs
+    crlToCrb := fun hl => by
+      obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf, -⟩ := pairs_reserved_envRead hpairs hl
+      exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩
     crbToCrl := ?_
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
@@ -155,7 +162,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     subst π_b
     have hvalue := hb.det hb'
     cases hvalue
-    exact ⟨π_l, vis, α, σ_f, σs, hl', ht⟩
+    exact ⟨π_l, vis, α, σ_f, σs, hl', ht.1⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, ts₀, rfl, -, hc⟩ := hrel.invert_back
@@ -181,7 +188,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     subst π_b
     have he := hb.det hb'
     cases he
-    exact ⟨π_l, vis, β_l, f_l, ts', c', hl', ht', hf'⟩
+    exact ⟨π_l, vis, β_l, f_l, ts', c', hl', ht', hf'.1⟩
   · intro π ℓ α₀ τ₀ α τ hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
@@ -195,16 +202,27 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     exact ⟨π_l, vis', β, d, hl', hle,
       hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁
         (BC.ExtSubtypeMode.isShared_sharedExists _) ht⟩
+  · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
+    obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
+    obtain ⟨d, rfl, hd⟩ := hrel.invert_back
+    obtain ⟨π_l, vis, α, τ_f, τs, hl, -⟩ := hwf.cmbToCml hb₀
+    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+    obtain ⟨σ_f, σs, rfl, hbase, hseq⟩ := hloan.invert
+    obtain ⟨π_b, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hb', -, ht⟩ := pairs_envRead hpairs hl'
+    have heq : π_b = π := hΩ.borrowUnique hwf hb hb' rfl rfl
+    subst π_b
+    have hvalue := hb.det hb'
+    cases hvalue
+    exact ⟨π_l, vis, α, σ_f, σs, hl', ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
-    (hcontents : Ω'.CyclicContents D Δ Γ) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
-  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs hcontents
+  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/
