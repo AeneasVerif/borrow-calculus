@@ -340,7 +340,7 @@ theorem callee_runtime_direct
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
-        (runtime_freshLifetime_framed S hi hΓc hν hv hnew').rebase hagree⟩
+        (runtime_freshLifetime_framed S hi hΓc hν hf₀ hv hnew').rebase hagree⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β

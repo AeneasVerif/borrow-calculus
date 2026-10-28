@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenameHiddenFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RuntimeFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OpaquePayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
@@ -61,28 +62,19 @@ theorem reorganization_equiv_frameTransport
 
 theorem reorganization_freshLifetime_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α : Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfresh : Γ.toBC.fresh α) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addLive α) Ω.toBC := by
-  by_cases hα : α ∈ Γ.hidden ∨ α ∈ Ω.lifetimesNL
-  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` or occurs outside the
-    -- layout annotations of `Ω`: rename it first with Reorg-RenameHidden as in
-    -- `freshLifetime_prepareNL` (`α ↔ α'`, `α'` fresh), then add it as below. The payloads
-    -- follow by a `substLifetimesNL` version of `rename_env_var_frozen_hidden` (missing:
-    -- `Value.Frozen` and the `var` reads under `substLifetimesNL`). The caller frames follow
-    -- by `rename_hframeTransport` for `substLifetimesNL`, once `HFrameTransport` compares the
-    -- BC images of the *named* bindings only (`Env.toBC` reads only those; an anonymous
-    -- caller binding may mention the hidden `α` in its BC image, which the renaming changes;
-    -- named ones may mention it only in layout annotations, which `substLifetimesNL` keeps).
-    sorry
-  · obtain ⟨hαh, hαΩ⟩ := not_or.mp hα
-    have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
-    exact ⟨Γ.addLive α, Ω, LftCtx.toBC_addLive hαh,
-      Reorg.single (.freshLifetime hfresh' hαΩ rfl rfl), hinv.addLive hfresh' hαΩ,
-      ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars,
-      HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
+  obtain ⟨Γ₁, Ω₁, hΓ₁, hr₁, hi₁, hΩ₁, hαh, hfresh₁, hαΩ, hv₁, hft₁⟩ :=
+    freshLifetime_frame_prepare hinv hf hvars hfresh
+  refine ⟨Γ₁.addLive α, Ω₁, ?_,
+    Reorg.trans hr₁ (Reorg.single (.freshLifetime hfresh₁ hαΩ rfl rfl)), hi₁.addLive hfresh₁ hαΩ,
+    ⟨id, Function.injective_id, ?_⟩, hv₁,
+    hft₁.trans (HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h))⟩
+  · rw [LftCtx.toBC_addLive hαh, hΓ₁]
+  · rw [hΩ₁ id, Env.toBCWithSymbols_id]
 
 theorem reorganization_addConstraint_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {α β : Lifetime}

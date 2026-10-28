@@ -848,4 +848,154 @@ theorem Value.AllValidLifetimes.substLiveNL {D : BC.DeclCtx} {Δ : TyVarCtx}
                     exact bcNL (h.2.1 τ₀ hτ₀)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) hw h
 
+/-- `σ_nl` does not change the symbols of a BC image. -/
+theorem Value.toBC_symbols_substLifetimesNL (σ : Lifetime → Lifetime) (v : Value) :
+    (v.substLifetimesNL σ).toBC.symbols = v.toBC.symbols := by
+  rw [ToBC.substLifetimesNL σ rfl, BCValue.substLifetimesNL_eq_mapOpt,
+    BC.Value.symbols_mapOptLifetimesNoLayout]
+
+/-- **A frozen-fixing `σ_nl` is a hidden-relative frame transport** (as `rename_hframeTransport`)
+    when it keeps the BC images of the named bindings: the hidden lifetimes are renamed along
+    with the hidden set, the layout annotations it keeps are ignored by validity
+    (`Value.AllValidLifetimes.substLiveNL`). -/
+theorem rename_hframeTransportNL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+    (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
+    (ht : ∀ x w, (.named x, w) ∈ Ω.bindings → (w.substLifetimesNL σ).toBC = w.toBC) :
+    HFrameTransport Γ.hidden (Γ.hidden.image σ) Ω (Ω.substLifetimesNL σ) := by
+  refine ⟨(rename_framesNL σ Ω).symm, ?_⟩
+  rw [rename_bindingsNL]
+  have key : ∀ bs : List (Binder × Value),
+      (∀ p ∈ bs, Value.FrozenLifetimes Γ p.2) →
+      (∀ p ∈ bs, p.2.WeakWellFormed D Δ) →
+      (∀ x w, (.named x, w) ∈ bs → (w.substLifetimesNL σ).toBC = w.toBC) →
+      List.Forall₂ (HBindingTransport Γ.hidden (Γ.hidden.image σ))
+        bs (bs.map (fun p => (p.1, p.2.substLifetimesNL σ))) := by
+    intro bs
+    induction bs with
+    | nil => intro _ _ _; exact .nil
+    | cons p ps ih =>
+        intro hv hw ht
+        refine .cons ⟨rfl, ⟨fun x hx => ?_, (Value.toBC_symbols_substLifetimesNL σ p.2).subset⟩,
+            fun Ξ hp => ?_⟩
+          (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
+            (fun q hq => hw q (List.mem_cons_of_mem _ hq))
+            (fun x w hq => ht x w (List.mem_cons_of_mem _ hq)))
+        · refine ht x p.2 ?_
+          rw [← hx]
+          exact List.mem_cons_self ..
+        · rw [Value.eraseHidden_substLifetimesNL, Value.eraseCyclicSets_substLifetimesNL]
+          apply Value.AllValidLifetimes.substLiveNL
+            (Γ := liveIntersection (liveWith Ξ Γ.hidden) Γ.frozenOrHidden) ?_
+            (hw p (List.mem_cons_self ..)).eraseHidden.eraseCyclicSets
+            (runtime_valid_intersection _ hp (hv p (List.mem_cons_self ..)))
+          intro α hα
+          obtain ⟨h₁, h₂⟩ := Finset.mem_inter.mp hα
+          rcases Finset.mem_union.mp h₂ with hf | hh
+          · rw [hfixed α hf]
+            rcases Finset.mem_union.mp h₁ with hΞ | hH
+            · exact Finset.mem_union_left _ hΞ
+            · have hm : α ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hH, hf⟩
+              rw [Γ.hiddenFrozen] at hm
+              exact absurd hm (Finset.notMem_empty α)
+          · exact Finset.mem_union_right _ (Finset.mem_image_of_mem σ hh)
+  exact key Ω.bindings hv hw ht
+
+/-- **Renaming the BC-fresh lifetime away, with the caller frames** (`freshLifetime_prepareNL`
+    with the payload provenance and the hidden-relative frame transport). The BC images of the
+    named bindings, in every frame, mention neither the renamed lifetime nor its fresh
+    replacement: they are valid in `toBC(Γ)` (`hidden_wf`, clause 3). -/
+theorem freshLifetime_frame_prepare {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Γ : LftCtx} {Ω : Env} {α : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+      w.Frozen (payloadBase Γ₀ Γ.hidden))
+    (hfresh : Γ.toBC.fresh α) :
+    ∃ Γ₁ Ω₁, Γ₁.toBC = Γ.toBC ∧ Reorg D Δ Γ Ω Γ₁ Ω₁ ∧ Env.SimInvariant D Δ Γ₁ [] Ω₁ ∧
+      (∀ ν, Ω₁.toBCWithSymbols ν = Ω.toBCWithSymbols ν) ∧
+      α ∉ Γ₁.hidden ∧ Γ₁.toLftCtx.fresh α ∧ α ∉ Ω₁.lifetimesNL ∧
+      (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
+        w.Frozen (payloadBase Γ₀ Γ₁.hidden)) ∧
+      HFrameTransport Γ.hidden Γ₁.hidden Ω.outFrames Ω₁.outFrames := by
+  by_cases hdirect : α ∉ Γ.hidden ∧ α ∉ Ω.lifetimesNL
+  · exact ⟨Γ, Ω, rfl, Reorg.refl, hinv, fun _ => rfl, hdirect.1,
+      LftCtx.fresh_of_toBC hfresh hdirect.1, hdirect.2, hvars, HFrameTransport.refl _ _⟩
+  · obtain ⟨α', hα'⟩ := BC.Lifetime.exists_fresh
+      (insert α (Γ.lifetimes ∪ Ω.lifetimeSet ∪ Ω.lifetimesNL))
+    simp only [Finset.mem_insert, Finset.mem_union, not_or] at hα'
+    obtain ⟨hne, ⟨hα'Γ, hα'Ω⟩, hα'nl⟩ := hα'
+    have hα'live : α' ∉ Γ.live := fun h =>
+      hα'Γ (BC.LftCtx.live_sub_lifetimes Γ.toLftCtx α' h)
+    have hinj := lftSwap_injective α α'
+    have hη : α ∈ Γ.hidden ∨ Γ.toLftCtx.fresh α := by
+      by_cases hh : α ∈ Γ.hidden
+      · exact Or.inl hh
+      · exact Or.inr (LftCtx.fresh_of_toBC hfresh hh)
+    have hη' : α' ∉ Γ.lifetimes ∪ Ω.lifetimeSet := by
+      simp only [Finset.mem_union, not_or]
+      exact ⟨hα'Γ, hα'Ω⟩
+    have hfixF : ∀ x ∈ Γ.frozen, lftSwap α α' x = x := by
+      intro x hx
+      refine lftSwap_of_ne ?_ ?_
+      · rintro rfl
+        exact hfresh.2.1 hx
+      · rintro rfl
+        exact hα'live (Γ.frozenLive hx)
+    have hΓ₁ : (Γ.substInj (lftSwap α α') hinj).toBC = Γ.toBC := by
+      rw [LftCtx.toBC_substInj, lftSwap_eq_swap]
+      apply BC.LftCtx.substLifetimes_eq_self
+      intro x hx
+      have hxl : x ∈ Γ.toBC.live := BC.LftCtx.lifetimes_sub_live Γ.toBC x hx
+      refine Equiv.swap_apply_of_ne_of_ne ?_ ?_
+      · rintro rfl
+        exact hfresh.1 hxl
+      · rintro rfl
+        exact hα'live (Finset.mem_sdiff.mp hxl).1
+    -- the BC images of the named bindings mention neither `α` nor `α'`
+    have hnamed : ∀ x w, (.named x, w) ∈ Ω.bindings →
+        ∀ y ∈ w.toBC.lifetimes, lftSwap α α' y = y := by
+      intro x w hm y hy
+      have hmem := mem_consAnonList_of_mem (held := []) hm
+      have hvalid := hinv.core.wellFormedAndLive.binding_toBC_allValid_toBC hmem
+        (hinv.hiddenWf.2.2 x w hmem)
+      have hyl : BC.LftLive Γ.toBC y := BC.Value.lifetimes_allLive hvalid y hy
+      refine lftSwap_of_ne ?_ ?_
+      · rintro rfl
+        exact hfresh.1 hyl
+      · rintro rfl
+        exact hα'live (LftCtx.live_of_toBC_live hyl)
+    have hpre : ∀ {y : Lifetime}, lftSwap α α' y = α → y = α' := by
+      intro y hy
+      apply hinj
+      rw [hy]
+      simp [lftSwap, hne]
+    refine ⟨Γ.substInj (lftSwap α α') hinj, Ω.substLifetimesNL (lftSwap α α'), hΓ₁,
+      Reorg.single (DirectReorg.renameHidden hη hη' rfl (LftCtx.isSubst_substInj _ hinj Γ) rfl),
+      Env.SimInvariant.renameHidden hη hη' (LftCtx.isSubst_substInj _ hinj Γ) hinv,
+      fun ν => Env.toBCWithSymbols_substLifetimesNL_eq ν
+        (fun x v hm => hnamed x v (Env.mem_bindings_of_mem_curFrame hm)), ?_, ?_, ?_,
+      rename_env_var_frozen_hiddenNL (fun x hx => hfixF x (hf hx))
+        (fun x hx => Finset.mem_image_of_mem _ hx) hvars, ?_⟩
+    · intro h
+      obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
+      exact hα'live (Γ.hiddenLive (hpre he ▸ hy))
+    · refine BC.LftCtx.fresh_iff.mpr ?_
+      intro h
+      obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
+      exact hα'live (hpre he ▸ hy)
+    · intro h
+      rw [Env.lifetimesNL_substLifetimesNL] at h
+      obtain ⟨y, hy, he⟩ := Finset.mem_image.mp h
+      exact hα'nl (hpre he ▸ hy)
+    · rw [rename_outFramesNL]
+      refine rename_hframeTransportNL (D := D) (Δ := Δ) hfixF hinv.core.outerFrozen
+        (fun p hp => (hinv.core.wellFormedAndLive.bindingsWf p
+          (mem_consAnonList_of_mem (held := []) (Env.mem_bindings_of_mem_outFrames hp))).weak
+          hinv.core.wellFormedAndLive.declsWf) ?_
+      intro x w hm
+      exact Value.toBC_substLifetimesNL_eq
+        (hnamed x w (Env.mem_bindings_of_mem_outFrames hm))
+
 end BorrowCheck.LLBCA.Call

@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenameHiddenFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
@@ -245,28 +246,21 @@ theorem runtime_freshLifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {α : Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb)
-    (hν : Function.Injective ν)
+    (hν : Function.Injective ν) (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γ.hidden))
     (hfresh : Γb.fresh α) :
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.addLive α) (E.toBCWithSymbols ν) ν S := by
   subst hΓb
-  by_cases hα : α ∈ Γ.hidden ∨ α ∈ E.lifetimesNL
-  · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` or occurs outside the
-    -- layout annotations of `E`: rename it first with Reorg-RenameHidden as in
-    -- `freshLifetime_prepareNL` (`α ↔ α'`, `α'` fresh), then add it as below. The payloads
-    -- follow by a `substLifetimesNL` version of `rename_env_var_frozen_hidden` (missing:
-    -- `Value.Frozen` and the `var` reads under `substLifetimesNL`). The caller frames follow
-    -- by `rename_hframeTransport` for `substLifetimesNL`, once `HFrameTransport` compares the
-    -- BC images of the *named* bindings only (`Env.toBC` reads only those; an anonymous
-    -- caller binding may mention the hidden `α` in its BC image, which the renaming changes;
-    -- named ones may mention it only in layout annotations, which `substLifetimesNL` keeps).
-    sorry
-  · obtain ⟨hαh, hαE⟩ := not_or.mp hα
-    have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
-    exact ⟨Γ.addLive α, E, ν, LftCtx.toBC_addLive hαh,
-      .single (.freshLifetime hfresh' hαE rfl rfl), hi.addLive hfresh' hαE, hν, fun _ _ => rfl,
-      rfl, hv, HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h)⟩
+  -- Reorg-RenameHidden first when `α` is hidden or occurs outside the layout annotations
+  -- (`freshLifetime_frame_prepare`), then Reorg-FreshLifetime.
+  obtain ⟨Γ₁, E₁, hΓ₁, hr₁, hi₁, hE₁, hαh, hfresh₁, hαE, hv₁, hft₁⟩ :=
+    freshLifetime_frame_prepare hi hf hv hfresh
+  refine ⟨Γ₁.addLive α, E₁, ν, ?_,
+    Reorg.trans hr₁ (.single (.freshLifetime hfresh₁ hαE rfl rfl)), hi₁.addLive hfresh₁ hαE, hν,
+    fun _ _ => rfl, hE₁ ν, hv₁,
+    hft₁.trans (HFrameTransport.of_plain (FrameTransport.refl _) (fun _ h => h))⟩
+  rw [LftCtx.toBC_addLive hαh, hΓ₁]
 
 theorem runtime_addConstraint_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
