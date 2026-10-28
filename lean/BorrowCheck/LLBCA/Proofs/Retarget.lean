@@ -46,6 +46,31 @@ private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h
 
+/-- The value-level counterpart of `Env.CyclicContentsKept`: every cyclic mutable borrow
+    (cyclic reserved loan) of `v'` comes from one of `v` with the same identifier and cycle set
+    (and fixed lifetime), whose retained value types the new one at every type. A retargeting
+    records it for each binding, since Subtype-CyclicMutableBorrow / -CyclicReservedLoan may
+    subtype a retained value below the loan's base future type (P-SHV). -/
+def Value.CyclicContentsKept (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v v' : Value) :
+    Prop :=
+  (∀ {R : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c' : Value},
+      Read v' R (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c') →
+      ∃ (R₀ : PathElems) (β₀ : Option Lifetime) (σ_p_0 σ_p σ_c_0 σ_c : BC.Value) (c : Value),
+        Read v R₀ (.cyclicMutBorrow ℓ Α_c β₀ σ_p_0 σ_p σ_c_0 σ_c c) ∧
+        ∀ {τ : BC.Value}, HasType D Δ Γ ∅ c τ → HasType D Δ Γ ∅ c' τ) ∧
+  (∀ {R : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {c' : Value},
+      Read v' R (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c') →
+      ∃ (R₀ : PathElems) (vis₀ : Bool) (β' : Lifetime) (σ_f : BC.Value) (σs : List BC.Value)
+        (c : Value),
+        Read v R₀ (.cyclicResLoan vis₀ ℓ Α_c β₀ β' σ_f σs c) ∧
+        ∀ {τ : BC.Value}, HasType D Δ Γ ∅ c τ → HasType D Δ Γ ∅ c' τ)
+
+theorem Value.CyclicContentsKept.refl {Δ : TyVarCtx} {Γ : LftCtx} (v : Value) :
+    Value.CyclicContentsKept D Δ Γ v v :=
+  ⟨fun hr => ⟨_, _, _, _, _, _, _, hr, id⟩, fun hr => ⟨_, _, _, _, _, _, hr, id⟩⟩
+
 def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (Ω : Env) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) (allowDead : Bool := false) : Prop :=

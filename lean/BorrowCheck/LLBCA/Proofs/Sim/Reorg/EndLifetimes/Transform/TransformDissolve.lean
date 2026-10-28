@@ -798,8 +798,9 @@ private theorem Env.dissolve_cyclicMutLoanTarget
       .same rfl⟩
 
 /-- A cyclic mutable borrow *other than the dissolved one* survives a dissolve,
-    with its identifier fixed and its retained value's BC image still subtyping
-    the old one. -/
+    with its identifier fixed and its retained value either kept up to a BC subtype of
+    its image (away from the dissolved borrow) or related to the old one by content
+    subtyping steps (moved out of the dissolved borrow's retained value). -/
 private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
@@ -836,7 +837,8 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
     (hnotOuter : π ≠ π_b) :
     ∃ π' δ θ_p_0 θ_p θ_c_0 θ_c w'_c,
       EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w'_c) ∧
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ w'_c.toBC w_c.toBC ∧
+      (BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ w'_c.toBC w_c.toBC ∨
+        Value.ContentRel D Δ w_c w'_c) ∧
       Value.HiddenGrows w_c w'_c ∧
       Env.Dissolved π_b π_l π π' := by
   by_cases hprefix : Path.IsPrefix π_b π
@@ -848,15 +850,10 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
       δ, θ_p_0, θ_p, θ_c_0, θ_c, w'_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      ?_, hrel.hiddenGrows,
+      Or.inr hrel, hrel.hiddenGrows,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩
-    -- TODO(exadt-w3): `w'_c.toBC ≤ w_c.toBC` in `Γ.killSet Alpha`: the retained value of the
-    -- linked cyclic borrow is related by content subtyping steps (`ContentRel`), whose
-    -- contexts are existentially quantified; needs `ContentRel` to record the steps' context
-    -- and `Subtype.toBC` along them.
-    sorry
   · obtain ⟨w₁_c, hread₁, hsub₁⟩ :=
       hwrite_b.cyclicMutBorrowTarget_subtype hD hbindingsWf
         hborrow hdata_b hread hprefix
@@ -885,7 +882,8 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
     have hu₂eq := EnvRead.det hu₂ hread₂
     subst hu₂eq
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, w₂_c, hread₂,
-      BC.Subtype.trans hsub₂ hsub₁, Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂), .same rfl⟩
+      Or.inl (BC.Subtype.trans hsub₂ hsub₁),
+      Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂), .same rfl⟩
 
 /-! ## The dissolved identifier does not survive
 
@@ -1801,13 +1799,27 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     hrelated.1.trans hfixedBorrow,
     BC.ExtSubtype.trans_ext hpromise hrelated.2⟩
 
-private theorem Value.dissolve_hasType_of_subtype_toBC
-    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
-    (hhid : w.hiddenOf ≤ v.hiddenOf)
-    (htype : HasType D Δ Γ Α w τ) :
-    HasType D Δ Γ Α v τ :=
-  HasType.ofSubtypeBack_at hsub hhid htype
+/-- The current types of a cyclic mutable borrow before and after a dissolve are compatible:
+    both type their retained values, whose images are compatible (a BC subtype, or content
+    subtyping steps). -/
+private theorem Value.dissolve_cmb_compat {Γ Γ' Γ'' : LftCtx} {Α Α' Α'' : BC.LftSet}
+    {allowDead allowDead' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {γ δ : Option Lifetime}
+    {σ_p_0 σ_p σ_c_0 σ_c θ_p_0 θ_p θ_c_0 θ_c : BC.Value} {w_c w'_c : Value}
+    (hD : D.WellFormed)
+    (hwb₀ : (Value.cyclicMutBorrow ℓ Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c).WellFormed D Δ Γ Α
+      allowDead)
+    (hwb' : (Value.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w'_c).WellFormed D Δ Γ' Α'
+      allowDead')
+    (hrel : BC.Subtype D Δ.toBC Γ'' Α'' w'_c.toBC w_c.toBC ∨ Value.ContentRel D Δ w_c w'_c) :
+    BC.Compat D σ_c θ_c := by
+  have hwk₀ := hwb₀.2.2.2.1.weak hD
+  have hwk' := hwb'.2.2.2.1.weak hD
+  have hc : BC.Compat D w_c.toBC w'_c.toBC := by
+    rcases hrel with hsub | hcr
+    case inl => exact (hsub.wf_compat hD hwk'.toBCWF).symm
+    case inr => exact (hcr.weak_compat hD hwk₀).2
+  exact (hwb₀.2.2.1.wf_compat hD hwk₀.toBCWF).symm.trans
+    (hc.trans (hwb'.2.2.1.wf_compat hD hwk'.toBCWF))
 
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
@@ -1876,14 +1888,13 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     subst hℓ
     exact Env.dissolve_no_outer_cyclicMutLoan hwf hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hread
-  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow', hsub, hgrow, _⟩ :=
+  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow', hsub, -, _⟩ :=
     Env.dissolve_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret
       hborrow₀ hnotOuter
   have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
   have hwb' := Env.wellFormed_read_at hbindingsWf₂ hborrow' hD
-  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
-    (Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  have hcur := Value.dissolve_cmb_compat hD hwb₀ hwb' hsub
   exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w_c, hborrow', hcur.symm.trans htype₀⟩
 
 theorem Env.dissolve_cmbToCml {allowDead : Bool}
@@ -1949,7 +1960,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
   obtain ⟨π_l', vis', γ', τs', hloan', _⟩ :=
     Env.dissolve_cyclicMutLoanTarget hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hloan₀ hnotOuterL
-  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w'_c, hborrow', hsub, hgrow, _⟩ :=
+  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, w'_c, hborrow', hsub, -, _⟩ :=
     Env.dissolve_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret
       hborrow₀ hnotOuterB
@@ -1962,8 +1973,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
   subst hτ hv
   have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
   have hwb' := Env.wellFormed_read_at hbindingsWf₂ hread hD
-  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
-    (Value.dissolve_hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  have hcur := Value.dissolve_cmb_compat hD hwb₀ hwb' hsub
   exact ⟨π_l', vis', γ', τ_f, τs', hloan', hcur.symm.trans htype₀⟩
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/

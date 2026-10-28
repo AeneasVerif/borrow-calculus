@@ -1335,6 +1335,75 @@ theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨Q', hsource⟩ := Read.dropDeadHidden_shrBorrow hread
   exact h hsource
 
+/-- A cyclic mutable borrow of the dropped value is one of the source, below a stack of erased
+    hidden shared loans: the drop leaves cyclic values unchanged. -/
+theorem Value.dropDeadHidden_eq_cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value} :
+    ∀ (v : Value),
+      v.dropDeadHidden = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c →
+      ∃ Q : PathElems, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c)
+  | .cyclicMutBorrow .., h => by
+      cases h
+      exact ⟨[], .base rfl rfl⟩
+  | .shrLoan false _ none w, h => by
+      obtain ⟨Q, hread⟩ := Value.dropDeadHidden_eq_cyclicMutBorrow w h
+      exact ⟨.loan :: Q, .shrLoan rfl rfl hread⟩
+  | .lit .., h | .fnPtr .., h | .var .., h | .tuple _, h | .mutLoan .., h | .mutBorrow .., h
+  | .deadMutBorrow .., h | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
+  | .shrLoan false _ (some _) _, h | .shrLoan true _ _ _, h | .shrBorrow .., h
+  | .deadShrBorrow .., h | .box _, h | .adt .., h | .bot none _, h | .bot (some _) _, h
+  | .ifThenElse .., h | .resLoan .., h | .resBorrow .., h | .activatedResLoan .., h
+  | .activatedResBorrow .., h | .ghost .., h | .cyclicResBorrow .., h | .cyclicResLoan .., h => by
+      simp [Value.dropDeadHidden] at h
+
+/-- The same for a cyclic reserved loan. -/
+theorem Value.dropDeadHidden_eq_cyclicResLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value} :
+    ∀ (v : Value),
+      v.dropDeadHidden = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c →
+      ∃ Q : PathElems, Read v Q (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)
+  | .cyclicResLoan .., h => by
+      cases h
+      exact ⟨[], .base rfl rfl⟩
+  | .shrLoan false _ none w, h => by
+      obtain ⟨Q, hread⟩ := Value.dropDeadHidden_eq_cyclicResLoan w h
+      exact ⟨.loan :: Q, .shrLoan rfl rfl hread⟩
+  | .lit .., h | .fnPtr .., h | .var .., h | .tuple _, h | .mutLoan .., h | .mutBorrow .., h
+  | .deadMutBorrow .., h | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
+  | .shrLoan false _ (some _) _, h | .shrLoan true _ _ _, h | .shrBorrow .., h
+  | .deadShrBorrow .., h | .box _, h | .adt .., h | .bot none _, h | .bot (some _) _, h
+  | .ifThenElse .., h | .resLoan .., h | .resBorrow .., h | .activatedResLoan .., h
+  | .activatedResBorrow .., h | .ghost .., h | .cyclicResBorrow .., h
+  | .cyclicMutBorrow .., h => by
+      simp [Value.dropDeadHidden] at h
+
+/-- The drop keeps the retained values of the cyclic families. -/
+theorem Value.dropDeadHidden_cyclicContentsKept {Δ : TyVarCtx} {Γ : LftCtx} (v : Value) :
+    Value.CyclicContentsKept D Δ Γ v v.dropDeadHidden := by
+  constructor
+  case left =>
+    intro R ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' hr
+    obtain ⟨Q', u', hread, hd⟩ := Read.dropDeadHidden_reflect v hr
+    rcases hd with hd | hd
+    case inl =>
+      obtain ⟨Qp, hpeel⟩ := Value.dropDeadHidden_eq_cyclicMutBorrow u' hd.symm
+      exact ⟨Q' ++ Qp, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hread.append hpeel, id⟩
+    case inr =>
+      refine ⟨Q', β, τ_p_0, τ_p, τ_c_0, τ_c, c', ?_, id⟩
+      rw [hd]
+      exact hread
+  case right =>
+    intro R vis ℓ Α_c β₀ β τ_f τs c' hr
+    obtain ⟨Q', u', hread, hd⟩ := Read.dropDeadHidden_reflect v hr
+    rcases hd with hd | hd
+    case inl =>
+      obtain ⟨Qp, hpeel⟩ := Value.dropDeadHidden_eq_cyclicResLoan u' hd.symm
+      exact ⟨Q' ++ Qp, vis, β, τ_f, τs, c', hread.append hpeel, id⟩
+    case inr =>
+      refine ⟨Q', vis, β, τ_f, τs, c', ?_, id⟩
+      rw [hd]
+      exact hread
+
 /-! ### The environment-level step
 
 The drop is one `Reorg-Subtype`. Every field of `Env.WellFormed` beyond
@@ -1386,6 +1455,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           Value.AllValidLifetimes.dropDeadHidden hal_v,
           hwt_out, hwt_out.mutLoanLinked (hD := hwf.declsWf),
           hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden⟩
+        (Value.dropDeadHidden_cyclicContentsKept v)
         (Subtype.dropDeadHidden v hwt_v)
         (ih (pre ++ [(b, v)]) _ hbindings_tail)
 

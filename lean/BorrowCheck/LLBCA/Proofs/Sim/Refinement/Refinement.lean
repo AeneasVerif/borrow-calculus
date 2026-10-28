@@ -91,8 +91,17 @@ theorem DirectRefine.physical_preserves
     simp only [Env.lookup, hget, Option.map_some]
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
   subst old
+  have hkeep : Value.CyclicContentsKept D Δ Γ v v' := by
+    -- TODO(exadt-w3): a checked physical refinement keeps the retained values of the cyclic
+    -- families (`Value.CyclicContentsKept v v'`), so that the content conjuncts of
+    -- `Env.WellFormed` (P-SHV) carry over. Not implied by `DirectRefine.physical`: its root
+    -- subtype may use Subtype-CyclicMutableBorrow / -CyclicReservedLoan with a content step
+    -- below the loan's base future type (counterexample in `reports/exadt-par-w2.md`,
+    -- session 2). Needs `DirectRefine.physical` (doc/Proofs/llbca.typ, checked refinement) to
+    -- record it, or its producers to choose identity content steps — owner decision.
+    exact sorry
   have hbindings :=
-    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
+    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb hkeep
   have hΩ := hwrite.root_eq hlook
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
