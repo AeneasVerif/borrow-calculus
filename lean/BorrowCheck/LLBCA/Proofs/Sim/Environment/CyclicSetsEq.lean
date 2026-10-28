@@ -437,6 +437,42 @@ theorem Value.eq_shrBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ 
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
+theorem Value.eq_cyclicMutBorrow_content_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {Α : BC.LftSet}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    (h : v.eraseCyclicSets = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c c) :
+    ∃ Α' u, v = .cyclicMutBorrow ℓ Α' β τ_p_0 τ_p τ_c_0 τ_c u ∧ u.eraseCyclicSets = c := by
+  match v, h with
+  | .cyclicMutBorrow _ Α' _ _ _ _ _ u, h =>
+      simp only [Value.eraseCyclicSets, Value.cyclicMutBorrow.injEq] at h
+      obtain ⟨rfl, -, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨Α', u, rfl, rfl⟩
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
+  | .shrBorrow .., h | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
+  | .shrLoan .., h | .box .., h | .resBorrow .., h | .activatedResBorrow .., h
+  | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h
+  | .bot none _, h | .bot (some _) _, h =>
+      simp [Value.eraseCyclicSets] at h
+
+theorem Value.eq_cyclicResLoan_content_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
+    {Α : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+    (h : v.eraseCyclicSets = .cyclicResLoan vis ℓ Α β₀ β τ_f τs c) :
+    ∃ Α' u, v = .cyclicResLoan vis ℓ Α' β₀ β τ_f τs u ∧ u.eraseCyclicSets = c := by
+  match v, h with
+  | .cyclicResLoan _ _ Α' _ _ _ _ u, h =>
+      simp only [Value.eraseCyclicSets, Value.cyclicResLoan.injEq] at h
+      obtain ⟨rfl, rfl, -, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨Α', u, rfl, rfl⟩
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
+  | .shrBorrow .., h | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h
+  | .fakeMutLoan .., h | .shrLoan .., h | .box .., h | .resBorrow .., h
+  | .activatedResBorrow .., h | .cyclicResBorrow .., h | .resLoan .., h
+  | .activatedResLoan .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h
+  | .bot none _, h | .bot (some _) _, h =>
+      simp [Value.eraseCyclicSets] at h
+
 private theorem EnvRead.child {Ω : Env} {π : Path} {v c : Value} {e : PathElem}
     (h : EnvRead Ω π v) (hc : v.childAt e = some c) : EnvRead Ω (π ++ [e]) c :=
   EnvRead.append h (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)

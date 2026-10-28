@@ -171,12 +171,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact sorry
   · rw [Env.consAnonList_nil]
     intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hle, hread, hadt, hmb, hrl⟩ :=
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ :=
       hinv.hiddenConstraintsValid c hc
-    exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hΓ.lftLe hle, hread, hadt,
-      fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb => hΓ.lftLe (hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb),
-      fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb =>
-        hΓ.lftLe (hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+    exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hΓ.lftLe hle, hadt,
+      (hlog.mono hΓ).of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
 
 end BorrowCheck.LLBCA.Call
 

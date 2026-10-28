@@ -1367,15 +1367,31 @@ theorem HiddenConstraintsValid.consAnon_mutBorrow {Γ : LftCtx} {Ω : Env} {v : 
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) := by
   intro c hc
-  obtain ⟨⟨pos, P_l⟩, vis, ℓ', ρ, v_l, P, w, hr, hrest⟩ := h c hc
+  obtain ⟨⟨pos, P_l⟩, vis, ℓ', ρ, v_l, w, hr, hle, hadt, hlog⟩ := h c hc
+  have hj : Env.JumpsIn (Env.consAnon v Ω) (Env.consAnon (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) Ω) := by
+    refine ⟨fun {π _ _ _ _ _ _ _ _} hb => ?_, fun {π _ _ _ _ _ _ _ _} hb => ?_⟩
+    case refine_1 =>
+      obtain ⟨pos', Q⟩ := π
+      cases pos' with
+      | zero =>
+          exact ⟨⟨0, .deref :: Q⟩,
+            consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hb))⟩
+      | succ i => exact ⟨⟨i + 1, Q⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hb)⟩
+    case refine_2 =>
+      obtain ⟨pos', Q⟩ := π
+      cases pos' with
+      | zero =>
+          exact ⟨⟨0, .deref :: Q⟩,
+            consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hb))⟩
+      | succ i => exact ⟨⟨i + 1, Q⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hb)⟩
   cases pos with
   | zero =>
-      exact ⟨⟨0, .deref :: P_l⟩, vis, ℓ', ρ, v_l, P, w,
+      exact ⟨⟨0, .deref :: P_l⟩, vis, ℓ', ρ, v_l, w,
         consAnon_envRead_zero.mpr (Read.derefMutBorrow rfl rfl (consAnon_envRead_zero.mp hr)),
-        hrest⟩
+        hle, hadt, hlog.of_jumpsIn hj⟩
   | succ i =>
-      exact ⟨⟨i + 1, P_l⟩, vis, ℓ', ρ, v_l, P, w,
-        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), hrest⟩
+      exact ⟨⟨i + 1, P_l⟩, vis, ℓ', ρ, v_l, w,
+        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), hle, hadt, hlog.of_jumpsIn hj⟩
 
 /-- **Swapping the head anonymous value into a mutable place keeps `cyclic_sets_covered`**
     (Eval-Assign): `w` is written at `π` in place of `old`, which is pushed. The pairs move with

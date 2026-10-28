@@ -396,6 +396,7 @@ private theorem no_live_reserved_empty_future
     {α : Lifetime} {p c f : BC.Value} (hα : BC.LftLive Γ α)
     {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
     (hs : SharedSubtypeVT D Δ Γ m v (.resLoan (some α) p c none f))
+    (hprov : Value.ShcProv Γ Ω m v)
     (htc : (BC.Value.resLoan (some α) p c none f).Closed) : False := by
   have hw := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
@@ -445,49 +446,59 @@ private theorem no_live_reserved_empty_future
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | fakeMutLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | botEnter he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.bot rfl rfl (.base rfl rfl)))
-        (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .bot) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | shrLoanLeft he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | activatedResLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | activatedResBorrowSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | ghost he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.ghost rfl rfl (.base rfl rfl)))
-        (hz.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hα hm hi htc
+        (hz.elem (.ghost rfl rfl (.base rfl rfl)) rfl) hα hm hi
+        (hprov.child (e := .loan) rfl (fun _ _ _ _ _ _ he => nomatch he)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ => by simp)) htc
   | @cyclicMutLoan _ _ _ _ vis ℓ Α_c a β τ_f τ_view τ_seq he hmem hs =>
       subst v
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, -⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
+      have hprovC : Value.ShcProv Γ Ω m child := hprov.cml_content hborrow
       have hshcB : ∀ c ∈ Value.sharedHiddenConstraints Γ m child,
-          BC.LftLe Γ (some c.shorter) (some c.longer) :=
-        Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
-          /- TODO(exadt-w3): S-ADT. The cyclic content `child` is seen in
-             `m = shared-exists(ρ)`; `HasType.sharedView` and `SharedSubtypeVT.trans`
-             need `shared_hidden_constraints(Γ, m, child)` in `Γ`, which the access coherence does not carry. -/
-          sorry)
+          BC.LftLe Γ (some c.shorter) (some c.longer) := hprovC.shc
       have hbaseView :=
         HasType.sharedView hm.1 hwf.declsWf Γ hshcB hchild hw.2.2.1 hmem
           (hwf.toWellFormed.cmbContent_hasType hr hborrow)
@@ -502,7 +513,7 @@ private theorem no_live_reserved_empty_future
         (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)
       have hdecr := Env.ZeroReach.card_lt hV hmemℓ hnot
       exact no_live_reserved_empty_future hwf hacyc
-        (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hm hview htc
+        (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hm hview hprovC htc
   | lit he ht => simp only [reduceCtorEq] at ht
   | symbolicElim he ht | symbolicSubtype he ht
   | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
@@ -534,9 +545,10 @@ theorem Env.WellFormedAndLive.no_live_reserved_empty_future
     {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Value}
     (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
     {m : BC.ExtSubtypeMode} (hm : ExtModeLive Γ m)
-    (hs : SharedSubtypeVT D Δ Γ m v (.resLoan (some α) p c none f)) : False :=
+    (hs : SharedSubtypeVT D Δ Γ m v (.resLoan (some α) p c none f))
+    (hprov : Value.ShcProv Γ Ω m v) : False :=
   BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα
-    hm hs
+    hm hs hprov
     (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
 theorem Env.WellFormedAndLive.accessCoherent
@@ -548,7 +560,7 @@ theorem Env.WellFormedAndLive.accessCoherent
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hprovs : Value.ShcProv Γ m v ∧ Env.LoansHiddenSat Γ Ω ∧ σ.AllValidLifetimes Γ.toBC := by
+  have hprovs : Value.ShcProv Γ Ω m v ∧ Env.LoansHiddenSat Γ Ω ∧ σ.AllValidLifetimes Γ.toBC := by
     /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` and the shared access need the provenance
        of the mode (`m = shared-exists(ρ)`: `v` saturated below `ρ`, `Value.HiddenSatBelow`),
        the saturation of the shared loans of `Ω` (`Env.LoansHiddenSat`, from `HiddenSaturated`
@@ -559,11 +571,11 @@ theorem Env.WellFormedAndLive.accessCoherent
     sorry
   have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv (Γs := Γ) hprovs.1.shc
     hs (BC.SharedSubtype.toExt hm.1 hview)
-  obtain ⟨out, π, hp, ⟨m', hm', ht, -⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2.1 hacyc ha
+  obtain ⟨out, π, hp, ⟨m', hm', ht, hprov'⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2.1 hacyc ha
     (.immut rfl rfl) v ⟨m, hm, hs', hprovs.1⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr)
     hprovs.2.2 hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
-  exact hwf.no_live_reserved_empty_future hacyc hr' hα hm' ht
+  exact hwf.no_live_reserved_empty_future hacyc hr' hα hm' ht hprov'
 
 end BorrowCheck.LLBCA
 

@@ -1918,27 +1918,74 @@ theorem HiddenConstraintsValid.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenConstraintsValid Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-    hmb, hrl⟩ := h c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
   obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets he.symm
-  obtain ⟨r, hr', hre⟩ := hread.cyclicSetsEq hu.symm
-  simp only [Value.eraseCyclicSets] at hre
-  obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hre.symm
-  refine ⟨π_l, vis, ℓ, ρ, u, P, _, hw, hle, hr', ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, ?_, ?_⟩
-  case refine_1 =>
-    intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-    obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
-    simp only [Value.eraseCyclicSets] at hre₁
-    obtain ⟨u₁, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hre₁.symm
-    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p u₁ hP hr₁
-  case refine_2 =>
-    intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-    obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
-    simp only [Value.eraseCyclicSets] at hre₁
-    obtain ⟨u₁, rfl, -⟩ := Value.eq_resLoan_of_eraseCyclicSets hre₁.symm
-    exact hrl P₁ P₂ res ℓ' α₀ α τ_p u₁ vis' β₀ β τ_f τs' hP hr₁
+  have hseg : ∀ {a a' r : Value} {P : PathElems}, a.eraseCyclicSets = a'.eraseCyclicSets →
+      Read a P r → HiddenPathConds Γ c.shorter a P →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧
+        r.eraseCyclicSets = r'.eraseCyclicSets := by
+    intro a a' r P hR hread hP
+    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨r', hr', hre⟩ := hread.cyclicSetsEq hR
+    refine ⟨P, r', hr', ⟨?_, ?_⟩, hre⟩
+    case refine_1 =>
+      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+      obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
+      simp only [Value.eraseCyclicSets] at hre₁
+      obtain ⟨u₁, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hre₁.symm
+      exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p u₁ hP hr₁
+    case refine_2 =>
+      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+      obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hR.symm
+      simp only [Value.eraseCyclicSets] at hre₁
+      obtain ⟨u₁, rfl, -⟩ := Value.eq_resLoan_of_eraseCyclicSets hre₁.symm
+      exact hrl P₁ P₂ res ℓ' α₀ α τ_p u₁ vis' β₀ β τ_f τs' hP hr₁
+  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+      (Value.cyclicMutLoan vis ℓ Α α τ_f τs).eraseCyclicSets = w'.eraseCyclicSets →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' := by
+    intro vis ℓ Α α τ_f τs w' hR
+    simp only [Value.eraseCyclicSets] at hR
+    obtain ⟨Α', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets hR.symm
+    exact ⟨vis, Α', α, τ_f, τs, rfl⟩
+  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
+        v_c.eraseCyclicSets = v_c'.eraseCyclicSets := by
+    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    obtain ⟨b', hb', hbe⟩ := hb.cyclicSetsEq heq
+    simp only [Value.eraseCyclicSets] at hbe
+    obtain ⟨Α', u', rfl, hu'⟩ := Value.eq_cyclicMutBorrow_content_of_eraseCyclicSets hbe.symm
+    exact ⟨π, Α', β, τ_p_0, τ_p, τ_c_0, τ_c, u', hb', hu'.symm⟩
+  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      (Value.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs).eraseCyclicSets = w'.eraseCyclicSets →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' := by
+    intro ℓ Α β₀ β τ_f_0 τ_f τ_p τs w' hR
+    simp only [Value.eraseCyclicSets] at hR
+    obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hR.symm
+    exact ⟨Α', β, τ_f_0, τ_f, τ_p, τs, rfl⟩
+  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
+        v_c.eraseCyclicSets = v_c'.eraseCyclicSets := by
+    intro π vis ℓ Α β₀ β τ_f τs v_c hl
+    obtain ⟨l', hl', hle'⟩ := hl.cyclicSetsEq heq
+    simp only [Value.eraseCyclicSets] at hle'
+    obtain ⟨Α', u', rfl, hu'⟩ := Value.eq_cyclicResLoan_content_of_eraseCyclicSets hle'.symm
+    exact ⟨π, vis, Α', β, τ_f, τs, u', hl', hu'.symm⟩
+  obtain ⟨x, hx, hRx⟩ := hlog.transport id (fun a a' => a.eraseCyclicSets = a'.eraseCyclicSets)
+    (fun a a' => a.eraseCyclicSets = a'.eraseCyclicSets)
+    (fun _ h => h) hseg hcml hcmb hcrb hcrl hu.symm
+  simp only [Value.eraseCyclicSets] at hRx
+  obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hRx.symm
+  exact ⟨π_l, vis, ℓ, ρ, u, _, hw, hle, ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, hx⟩
 
 /-! ### Transporting `OuterSharedLoans` walks along an enlargement -/
 

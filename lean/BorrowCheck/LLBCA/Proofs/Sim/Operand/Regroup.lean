@@ -180,9 +180,7 @@ include hW₁ in
 theorem HiddenConstraintsValid.regroup {Γ : LftCtx}
     (h : HiddenConstraintsValid Γ (Env.consAnonList vals.reverse E)) :
     HiddenConstraintsValid Γ (Env.consAnon W E) := by
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h c hc
-  exact ⟨_, vis, ℓ, ρ, v_l, P, w, Env.regroup_fwd hW₁ hr, hrest⟩
+  exact h.of_allReads (fun hr => ⟨_, Env.regroup_fwd hW₁ hr⟩)
 
 include hW₁ hW₂ in
 /-- **Regrouping preserves `hidden_wf`** when the aggregate hides no lifetime of its own
@@ -284,12 +282,23 @@ theorem ShcClosed.regroup {Γ : LftCtx}
 
 include hW₂ in
 /-- Regrouping reads no new shared loan when the aggregate is not a shared loan. -/
-theorem Env.SharedLoansIn.regroup (hWl : ∀ vis ℓ ρ v_l, W ≠ .shrLoan vis ℓ ρ v_l) :
+theorem Env.SharedLoansIn.regroup (hWl : ∀ vis ℓ ρ v_l, W ≠ .shrLoan vis ℓ ρ v_l)
+    (hWb : ∀ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c, W ≠ .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (hWr : ∀ vis ℓ Α β₀ β τ_f τs v_c, W ≠ .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) :
     Env.SharedLoansIn (Env.consAnon W E) (Env.consAnonList vals.reverse E) := by
-  intro π vis ℓ ρ v_l hr
-  rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
-  case inl => exact absurd he.symm (hWl vis ℓ ρ v_l)
-  case inr => exact ⟨π₀, h₀⟩
+  refine ⟨?_, ?_, ?_⟩
+  · intro π vis ℓ ρ v_l hr
+    rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+    case inl => exact absurd he.symm (hWl vis ℓ ρ v_l)
+    case inr => exact ⟨π₀, h₀⟩
+  · intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+    case inl => exact absurd he.symm (hWb ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
+    case inr => exact ⟨π₀, h₀⟩
+  · intro π vis ℓ Α β₀ β τ_f τs v_c hr
+    rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+    case inl => exact absurd he.symm (hWr vis ℓ Α β₀ β τ_f τs v_c)
+    case inr => exact ⟨π₀, h₀⟩
 
 end Regroup
 

@@ -634,6 +634,158 @@ theorem MutRead.not_shrLoan_above {v v' : Value} {P : PathElems} (h : MutRead v 
           obtain ⟨rfl, hQ⟩ := hAS
           exact ih hQ hS (hr.after_child (by simpa [Value.childAt] using hg))
 
+theorem MutRead.not_jump_above {v v' : Value} {P : PathElems} (h : MutRead v P v') :
+    ∀ {A S : PathElems} {r : Value}, P = A ++ S → S ≠ [] → Read v A r →
+      (∀ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w, r ≠ .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w) ∧
+      (∀ vis ℓ Α β₀ β τ_f τs w, r ≠ .cyclicResLoan vis ℓ Α β₀ β τ_f τs w) := by
+  induction h with
+  | base hP _ =>
+      intro A S r hAS hS _
+      subst hP
+      exact (hS (List.append_eq_nil_iff.mp hAS.symm).2).elim
+  | derefBox hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | derefMutBorrow hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | fakeMutLoan hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | ghost hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | resLoan hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | virtualBottom hv hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child rfl)
+  | fieldTuple hv hg hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child (by simpa [Value.childAt] using hg))
+  | fieldAdt hv hg hP _ ih =>
+      intro A S r hAS hS hr
+      subst hv hP
+      cases A with
+      | nil =>
+          rw [hr.det (.base rfl rfl)]
+          exact ⟨fun _ _ _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ _ _ _ he => by cases he⟩
+      | cons e A =>
+          simp only [List.cons_append, List.cons.injEq] at hAS
+          obtain ⟨rfl, hQ⟩ := hAS
+          exact ih hQ hS (hr.after_child (by simpa [Value.childAt] using hg))
+
+/-- Forwarding the values of a shape `X` through a swap at a mutable place: those of the
+    overwritten value lie below `Q` (and are pushed with `u`), and no value of shape `X` lies
+    strictly above the place. -/
+theorem EnvWrite.swap_fwd {Ω Ω' : Env} {π : Path} {Q : PathElems} {root old u w : Value}
+    (X : Value → Prop)
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old) (hu : Read old Q u)
+    (hQ : ∀ S x, Read old S x → X x → ∃ S', S = Q ++ S')
+    (hab : ∀ {A S : PathElems} {r : Value}, π.projs = A ++ S → S ≠ [] → Read root A r → ¬ X r)
+    (hw : EnvWrite Ω π w Ω') :
+    ∀ {π_l : Path} {x : Value}, EnvRead (Env.consAnon w Ω) π_l x → X x →
+      ∃ π_l', EnvRead (Env.consAnon u Ω') π_l' x := by
+  classical
+  have hro : Read root π.projs old := hmr.toRead
+  intro π_l x hr hX
+  obtain ⟨pos, R⟩ := π_l
+  cases pos with
+  | zero =>
+      have hr₀ := consAnon_envRead_zero.mp hr
+      have hw' : EnvWrite Ω ⟨π.pos, π.projs⟩ w Ω' := hw
+      exact ⟨⟨π.pos + 1, π.projs ++ R⟩, consAnon_envRead_succ.mpr (hw'.read_append.mpr hr₀)⟩
+  | succ j =>
+      have hr₁ := consAnon_envRead_succ.mp hr
+      by_cases hpre : π.IsPrefix ⟨j, R⟩
+      · obtain ⟨hpos, S, hS⟩ := hpre
+        simp only at hpos hS
+        subst hpos hS
+        obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup π.pos = some root' ∧
+            Read root' (π.projs ++ S) x := by
+          cases hr₁ with
+          | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+        obtain rfl := Option.some.inj (hl.symm.trans hl')
+        obtain ⟨m, hm, hmS⟩ := hrd.split
+        obtain rfl := hm.det hro
+        obtain ⟨S', rfl⟩ := hQ S x hmS hX
+        obtain ⟨m', hm', hmS'⟩ := hmS.split
+        obtain rfl := hm'.det hu
+        exact ⟨⟨0, S'⟩, consAnon_envRead_zero.mpr hmS'⟩
+      · by_cases hpre' : (⟨j, R⟩ : Path).IsPrefix π
+        · obtain ⟨hpos, S, hS⟩ := hpre'
+          simp only at hpos hS
+          have hSne : S ≠ [] := by
+            rintro rfl
+            apply hpre
+            exact ⟨hpos.symm, by rw [← hS, List.append_nil]⟩
+          obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup j = some root' ∧
+              Read root' R x := by
+            cases hr₁ with
+            | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+          rw [hpos, hl] at hl'
+          obtain rfl := Option.some.inj hl'
+          exact (hab hS.symm hSne hrd hX).elim
+        · exact ⟨⟨j + 1, R⟩, consAnon_envRead_succ.mpr
+            ((hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr₁)⟩
+
 /-- **Moving a value out of a mutable place keeps `hidden_constraints_valid`.** The value `w`
     of the head anonymous binding is written at `π` (reached by a mutable read, which crosses
     no shared loan), and the subvalue `u` at `Q` below the overwritten value, which contains all
@@ -643,58 +795,31 @@ theorem HiddenConstraintsValid.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {Q 
     {root old u w : Value}
     (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old) (hu : Read old Q u)
     (hQ : ∀ S vis ℓ ρ v_l, Read old S (.shrLoan vis ℓ ρ v_l) → ∃ S', S = Q ++ S')
+    (hQb : ∀ S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+      Read old S (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) → ∃ S', S = Q ++ S')
+    (hQr : ∀ S vis ℓ Α β₀ β τ_f τs v_c,
+      Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) → ∃ S', S = Q ++ S')
     (hw : EnvWrite Ω π w Ω')
     (h : HiddenConstraintsValid Γ (Env.consAnon w Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon u Ω') := by
-  classical
-  have hro : Read root π.projs old := hmr.toRead
-  have hfwd : ∀ {π_l : Path} {vis ℓ ρ v_l},
-      EnvRead (Env.consAnon w Ω) π_l (.shrLoan vis ℓ ρ v_l) →
-        ∃ π_l', EnvRead (Env.consAnon u Ω') π_l' (.shrLoan vis ℓ ρ v_l) := by
-    intro π_l vis ℓ ρ v_l hr
-    obtain ⟨pos, R⟩ := π_l
-    cases pos with
-    | zero =>
-        have hr₀ := consAnon_envRead_zero.mp hr
-        have hw' : EnvWrite Ω ⟨π.pos, π.projs⟩ w Ω' := hw
-        exact ⟨⟨π.pos + 1, π.projs ++ R⟩, consAnon_envRead_succ.mpr (hw'.read_append.mpr hr₀)⟩
-    | succ j =>
-        have hr₁ := consAnon_envRead_succ.mp hr
-        by_cases hpre : π.IsPrefix ⟨j, R⟩
-        · obtain ⟨hpos, S, hS⟩ := hpre
-          simp only at hpos hS
-          subst hpos hS
-          obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup π.pos = some root' ∧
-              Read root' (π.projs ++ S) (.shrLoan vis ℓ ρ v_l) := by
-            cases hr₁ with
-            | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
-          obtain rfl := Option.some.inj (hl.symm.trans hl')
-          obtain ⟨m, hm, hmS⟩ := hrd.split
-          obtain rfl := hm.det hro
-          obtain ⟨S', rfl⟩ := hQ S vis ℓ ρ v_l hmS
-          obtain ⟨m', hm', hmS'⟩ := hmS.split
-          obtain rfl := hm'.det hu
-          exact ⟨⟨0, S'⟩, consAnon_envRead_zero.mpr hmS'⟩
-        · by_cases hpre' : (⟨j, R⟩ : Path).IsPrefix π
-          · obtain ⟨hpos, S, hS⟩ := hpre'
-            simp only at hpos hS
-            have hSne : S ≠ [] := by
-              rintro rfl
-              apply hpre
-              exact ⟨hpos.symm, by rw [← hS, List.append_nil]⟩
-            obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup j = some root' ∧
-                Read root' R (.shrLoan vis ℓ ρ v_l) := by
-              cases hr₁ with
-              | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
-            rw [hpos, hl] at hl'
-            obtain rfl := Option.some.inj hl'
-            exact (hmr.not_shrLoan_above hS.symm hSne hrd vis ℓ ρ v_l rfl).elim
-          · exact ⟨⟨j + 1, R⟩, consAnon_envRead_succ.mpr
-              ((hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr₁)⟩
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hrest⟩ := h c hc
-  obtain ⟨π_l', hr'⟩ := hfwd hr
-  exact ⟨π_l', vis, ℓ, ρ, v_l, P, v, hr', hrest⟩
+  refine h.of_reads (fun hr => EnvWrite.swap_fwd (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
+    hl hmr hu (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hQ S vis ℓ ρ v_l hr)
+    (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx) hw hr
+    ⟨_, _, _, _, rfl⟩) ⟨fun hr => ?_, fun hr => ?_⟩
+  · exact EnvWrite.swap_fwd (fun x => ∃ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+        x = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
+      hl hmr hu (fun S x hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ => by
+        subst hx; exact hQb S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hr)
+      (fun hAS hS hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ =>
+        (hmr.not_jump_above hAS hS hr).1 ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hx) hw hr
+      ⟨_, _, _, _, _, _, _, _, rfl⟩
+  · exact EnvWrite.swap_fwd (fun x => ∃ vis ℓ Α β₀ β τ_f τs v_c,
+        x = .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c)
+      hl hmr hu (fun S x hr ⟨vis, ℓ, Α, β₀, β, τ_f, τs, v_c, hx⟩ => by
+        subst hx; exact hQr S vis ℓ Α β₀ β τ_f τs v_c hr)
+      (fun hAS hS hr ⟨vis, ℓ, Α, β₀, β, τ_f, τs, v_c, hx⟩ =>
+        (hmr.not_jump_above hAS hS hr).2 vis ℓ Α β₀ β τ_f τs v_c hx) hw hr
+      ⟨_, _, _, _, _, _, _, _, rfl⟩
 
 /-- `hidden_constraints_valid` after moving a value out of a mutable place (Op-Move, Eval-Free):
     an empty bottom is written at `π` and the subvalue `u` at `Q` below the moved value, which
@@ -703,10 +828,57 @@ theorem HiddenConstraintsValid.moveOut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
     {root old u : Value} {τ : BC.Value}
     (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old) (hu : Read old Q u)
     (hQ : ∀ S vis ℓ ρ v_l, Read old S (.shrLoan vis ℓ ρ v_l) → ∃ S', S = Q ++ S')
+    (hQb : ∀ S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+      Read old S (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) → ∃ S', S = Q ++ S')
+    (hQr : ∀ S vis ℓ Α β₀ β τ_f τs v_c,
+      Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) → ∃ S', S = Q ++ S')
     (hw : EnvWrite Ω π (.bot none τ) Ω')
     (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ (Env.consAnon u Ω') :=
-  HiddenConstraintsValid.swap hl hmr hu hQ hw (h.consAnon _)
+  HiddenConstraintsValid.swap hl hmr hu hQ hQb hQr hw (h.consAnon _)
+
+/-- Forwarding the values of a shape `X` through a write at a mutable place: those of the
+    overwritten value are read in the new value, and no value of shape `X` lies strictly above
+    the place. -/
+theorem EnvWrite.writeMut_fwd {Ω Ω' : Env} {π : Path} {root old w : Value} (X : Value → Prop)
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
+    (hshr : ∀ S x, Read old S x → X x → ∃ S', Read w S' x)
+    (hab : ∀ {A S : PathElems} {r : Value}, π.projs = A ++ S → S ≠ [] → Read root A r → ¬ X r)
+    (hw : EnvWrite Ω π w Ω') :
+    ∀ {π_l : Path} {x : Value}, EnvRead Ω π_l x → X x → ∃ π_l', EnvRead Ω' π_l' x := by
+  classical
+  have hro : Read root π.projs old := hmr.toRead
+  intro π_l x hr hX
+  obtain ⟨j, R⟩ := π_l
+  by_cases hpre : π.IsPrefix ⟨j, R⟩
+  · obtain ⟨hpos, S, hS⟩ := hpre
+    simp only at hpos hS
+    subst hpos hS
+    obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup π.pos = some root' ∧
+        Read root' (π.projs ++ S) x := by
+      cases hr with
+      | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+    obtain rfl := Option.some.inj (hl.symm.trans hl')
+    obtain ⟨m, hm, hmS⟩ := hrd.split
+    obtain rfl := hm.det hro
+    obtain ⟨S', hS'⟩ := hshr S x hmS hX
+    have hw' : EnvWrite Ω ⟨π.pos, π.projs⟩ w Ω' := hw
+    exact ⟨⟨π.pos, π.projs ++ S'⟩, hw'.read_append.mpr hS'⟩
+  · by_cases hpre' : (⟨j, R⟩ : Path).IsPrefix π
+    · obtain ⟨hpos, S, hS⟩ := hpre'
+      simp only at hpos hS
+      have hSne : S ≠ [] := by
+        rintro rfl
+        apply hpre
+        exact ⟨hpos.symm, by rw [← hS, List.append_nil]⟩
+      obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup j = some root' ∧
+          Read root' R x := by
+        cases hr with
+        | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
+      rw [hpos, hl] at hl'
+      obtain rfl := Option.some.inj hl'
+      exact (hab hS.symm hSne hrd hX).elim
+    · exact ⟨⟨j, R⟩, (hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr⟩
 
 /-- **Rewriting the value at a mutable place keeps `hidden_constraints_valid`** when every shared
     loan of the overwritten value `old` (with its contents) is read in the new value `w`. A
@@ -716,52 +888,51 @@ theorem HiddenConstraintsValid.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
     (hshr : ∀ S vis ℓ ρ v_l, Read old S (.shrLoan vis ℓ ρ v_l) →
       ∃ S', Read w S' (.shrLoan vis ℓ ρ v_l))
+    (hshrB : ∀ S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+      Read old S (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ S', Read w S' (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (hshrR : ∀ S vis ℓ Α β₀ β τ_f τs v_c, Read old S (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ S', Read w S' (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c))
     (hw : EnvWrite Ω π w Ω')
     (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
-  classical
-  have hro : Read root π.projs old := hmr.toRead
-  have hfwd : ∀ {π_l : Path} {vis ℓ ρ v_l},
-      EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) →
-        ∃ π_l', EnvRead Ω' π_l' (.shrLoan vis ℓ ρ v_l) := by
-    intro π_l vis ℓ ρ v_l hr
-    obtain ⟨j, R⟩ := π_l
-    by_cases hpre : π.IsPrefix ⟨j, R⟩
-    · obtain ⟨hpos, S, hS⟩ := hpre
-      simp only at hpos hS
-      subst hpos hS
-      obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup π.pos = some root' ∧
-          Read root' (π.projs ++ S) (.shrLoan vis ℓ ρ v_l) := by
-        cases hr with
-        | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
-      obtain rfl := Option.some.inj (hl.symm.trans hl')
-      obtain ⟨m, hm, hmS⟩ := hrd.split
-      obtain rfl := hm.det hro
-      obtain ⟨S', hS'⟩ := hshr S vis ℓ ρ v_l hmS
-      have hw' : EnvWrite Ω ⟨π.pos, π.projs⟩ w Ω' := hw
-      exact ⟨⟨π.pos, π.projs ++ S'⟩, hw'.read_append.mpr hS'⟩
-    · by_cases hpre' : (⟨j, R⟩ : Path).IsPrefix π
-      · obtain ⟨hpos, S, hS⟩ := hpre'
-        simp only at hpos hS
-        have hSne : S ≠ [] := by
-          rintro rfl
-          apply hpre
-          exact ⟨hpos.symm, by rw [← hS, List.append_nil]⟩
-        obtain ⟨root', hl', hrd⟩ : ∃ root', Ω.lookup j = some root' ∧
-            Read root' R (.shrLoan vis ℓ ρ v_l) := by
-          cases hr with
-          | base hl₀ hr₀ => exact ⟨_, hl₀, hr₀⟩
-        rw [hpos, hl] at hl'
-        obtain rfl := Option.some.inj hl'
-        exact (hmr.not_shrLoan_above hS.symm hSne hrd vis ℓ ρ v_l rfl).elim
-      · exact ⟨⟨j, R⟩, (hw.read_disjoint ⟨hpre, hpre'⟩).mpr hr⟩
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hrest⟩ := h c hc
-  obtain ⟨π_l', hr'⟩ := hfwd hr
-  exact ⟨π_l', vis, ℓ, ρ, v_l, P, v, hr', hrest⟩
+  refine h.of_reads (fun hr => EnvWrite.writeMut_fwd
+    (fun x => ∃ vis ℓ ρ v_l, x = .shrLoan vis ℓ ρ v_l)
+    hl hmr (fun S x hr ⟨vis, ℓ, ρ, v_l, hx⟩ => by subst hx; exact hshr S vis ℓ ρ v_l hr)
+    (fun hAS hS hr ⟨vis, ℓ, ρ, v_l, hx⟩ => hmr.not_shrLoan_above hAS hS hr vis ℓ ρ v_l hx) hw hr
+    ⟨_, _, _, _, rfl⟩) ⟨fun hr => ?_, fun hr => ?_⟩
+  · exact EnvWrite.writeMut_fwd (fun x => ∃ ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c,
+        x = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)
+      hl hmr (fun S x hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ => by
+        subst hx; exact hshrB S ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hr)
+      (fun hAS hS hr ⟨ℓ, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hx⟩ =>
+        (hmr.not_jump_above hAS hS hr).1 ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hx) hw hr
+      ⟨_, _, _, _, _, _, _, _, rfl⟩
+  · exact EnvWrite.writeMut_fwd (fun x => ∃ vis ℓ Α β₀ β τ_f τs v_c,
+        x = .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c)
+      hl hmr (fun S x hr ⟨vis, ℓ, Α, β₀, β, τ_f, τs, v_c, hx⟩ => by
+        subst hx; exact hshrR S vis ℓ Α β₀ β τ_f τs v_c hr)
+      (fun hAS hS hr ⟨vis, ℓ, Α, β₀, β, τ_f, τs, v_c, hx⟩ =>
+        (hmr.not_jump_above hAS hS hr).2 vis ℓ Α β₀ β τ_f τs v_c hx) hw hr
+      ⟨_, _, _, _, _, _, _, _, rfl⟩
 
 
 /-- Every shared loan of a box lies below its dereference. -/
+theorem Read.box_prefix {v w : Value} {S : PathElems} (h : Read (.box v) S w)
+    (hw : w ≠ .box v) : ∃ S', S = [PathElem.deref] ++ S' := by
+  cases S with
+  | nil => exact absurd (h.det (.base rfl rfl)) hw
+  | cons e S' =>
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp h
+      cases e with
+      | deref => exact ⟨S', rfl⟩
+      | loan => simp [Value.childAt] at hc
+      | bot => simp [Value.childAt] at hc
+      | var => simp [Value.childAt] at hc
+      | cycle => simp [Value.childAt] at hc
+      | field n => simp [Value.childAt] at hc
+      | ifThenElse => simp [Value.childAt] at hc
+
 theorem Read.box_shrLoan_prefix {v v_l : Value} {S : PathElems} {vis : Bool} {ℓ : LoanId}
     {ρ : Option Lifetime} (h : Read (.box v) S (.shrLoan vis ℓ ρ v_l)) :
     ∃ S', S = [PathElem.deref] ++ S' := by

@@ -225,12 +225,9 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
       rcases hmem with rfl | hmem
       · exact absurd hlonger (Finset.mem_sdiff.mp hβ).2
       · exact hmem
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, hadt, hmb, hrl⟩ :=
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ :=
       hinv.hiddenConstraintsValid c hc₀
-    exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hctx.lftLe hle, hread, hadt,
-      fun P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb => hctx.lftLe (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
-      fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
-        hctx.lftLe (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle, hadt, hlog.mono hctx⟩
   -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ`, i.e. `α ≤ β` already derivable in `Γ`
   -- (`Env.SimInvariant.mono`: the pinned views and hidden-payload typings bind lifetimes and
   -- transport only between mutually weakening contexts; a new constraint `α ≤ γ` may enlarge a
@@ -1514,12 +1511,9 @@ theorem Env.SimInvariant.equiv_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : B
       rcases Finset.mem_union.mp hmem with hmem | hmem
       · exact absurd hlonger (hbcFree c hmem).2
       · exact (Finset.mem_filter.mp hmem).1
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle', hread, hadt, hmb, hrl⟩ :=
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle', hadt, hlog⟩ :=
       hinv.hiddenConstraintsValid c hc₀
-    exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hctx.lftLe hle', hread, hadt,
-      fun P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb => hctx.lftLe (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
-      fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
-        hctx.lftLe (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hctx.lftLe hle', hadt, hlog.mono hctx⟩
   have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with

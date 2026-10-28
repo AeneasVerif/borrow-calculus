@@ -253,7 +253,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) :=
     ShcClosed.of_saturated hout.toWellFormed.sharedBorrowsBelowLoans hhwfOut.2.1.2.2
       (hsat.of_sharedLoansIn (Env.SharedLoansIn.consAnon _
-        (fun _ _ _ _ _ hr => hcopied.noShrLoan hr)))
+        (fun _ _ _ _ _ hr => hcopied.noShrLoan hr)
+        (fun _ _ _ _ _ _ _ _ _ hr => hcopied.noCyclic _ _ hr True.intro)
+        (fun _ _ _ _ _ _ _ _ _ hr => hcopied.noCyclic _ _ hr True.intro)))
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := by
     refine ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,

@@ -278,7 +278,9 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, add_zero])
       (by simp only [Value.toBC, BC.Value.lifetimes, Finset.empty_inter]) hinv.hiddenWf
   · exact HiddenConstraintsValid.replace_head
-      (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
+      (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
   · exact CyclicSetsCovered.replace_head Read.lit_not_cyclic Read.lit_not_cyclic
       hinv.cyclicSetsCovered
   · exact ShcClosed.replace_head (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
@@ -773,6 +775,8 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | cycle => simp [Value.childAt] at hc
                   | field i => simp [Value.childAt] at hc
                   | ifThenElse => simp [Value.childAt] at hc)
+            (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+            (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
             hew hcv₀
         simpa only [Env.consAnonList_nil] using hcv₁
       · have hcc₀ : CyclicSetsCovered Γ Ω := by

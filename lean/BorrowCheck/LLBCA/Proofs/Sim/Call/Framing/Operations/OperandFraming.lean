@@ -215,13 +215,17 @@ theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2.1,
       hP.2.2.of_sharedLoansIn (Env.SharedLoansIn.regroup (W := .tuple vals)
-        (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ h => Value.noConfusion h))⟩
+        (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h))⟩
   · intro Ω vals T n αs τargs hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2.1,
       hP.2.2.of_sharedLoansIn (Env.SharedLoansIn.regroup
         (W := .adt T n true αs τargs vals [])
-        (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ h => Value.noConfusion h))⟩
+        (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h))⟩
 
 theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId}
@@ -309,13 +313,17 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2.1,
       hP.2.2.of_sharedLoansIn (Env.SharedLoansIn.regroup (W := .tuple vals)
-        (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ h => Value.noConfusion h))⟩
+        (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h))⟩
   · intro Ω vals T n αs τargs hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2.1,
       hP.2.2.of_sharedLoansIn (Env.SharedLoansIn.regroup
         (W := .adt T n true αs τargs vals [])
-        (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ h => Value.noConfusion h))⟩
+        (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h)
+        (fun _ _ _ _ _ _ _ _ h => Value.noConfusion h))⟩
 
 theorem operand_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}

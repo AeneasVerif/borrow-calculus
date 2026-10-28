@@ -331,23 +331,64 @@ theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} 
     {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-    hmb, hrl⟩ := h c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
+  have hseg : ∀ {a a' r : Value} {P : PathElems}, CurrentViews D Γ_s a a' → Read a P r →
+      HiddenPathConds Γ c.shorter a P →
+      ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ c.shorter a' P' ∧ CurrentViews D Γ_s r r' := by
+    intro a a' r P hR hread hP
+    obtain ⟨hmb, hrl⟩ := hP
+    obtain ⟨u, hu, hrel_u⟩ := hR.read hread
+    refine ⟨P, u, hu, ⟨?_, ?_⟩, hrel_u⟩
+    case refine_1 =>
+      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
+      exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
+    case refine_2 =>
+      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+      obtain ⟨b, hb₀, hrel_b⟩ := hR.read_back hb
+      have he := hrel_b.symm.invert
+      rw [he] at hb₀
+      exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
+  have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
+      CurrentViews D Γ_s (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs' :=
+    fun {vis _ Α α τ_f τs _} hR => ⟨vis, Α, α, τ_f, τs, hR.invert⟩
+  have hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧
+        CurrentViews D Γ_s v_c v_c' := by
+    intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hb
+    obtain ⟨w, hw, hrel⟩ := henv.read hb
+    have he : w = .cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c := hrel.invert
+    subst he
+    exact ⟨π, Α, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hw, CurrentViews.refl v_c⟩
+  have hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      CurrentViews D Γ_s (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (id β₀) β' τ_f_0' τ_f' τ_p' τs' :=
+    fun {_ Α _ β τ_f_0 τ_f τ_p τs _} hR => ⟨Α, β, τ_f_0, τ_f, τ_p, τs, hR.invert⟩
+  have hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (id β₀) β' τ_f' τs' v_c') ∧
+        CurrentViews D Γ_s v_c v_c' := by
+    intro π vis ℓ Α β₀ β τ_f τs v_c hl
+    obtain ⟨w, hw, hrel⟩ := henv.read hl
+    have he : w = .cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c := hrel.invert
+    subst he
+    exact ⟨π, vis, Α, β, τ_f, τs, v_c, hw, CurrentViews.refl v_c⟩
   obtain ⟨w, hw, hrel⟩ := henv.read hr
   obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨u, hu, hrel_u⟩ := hrel_l.read hread
-  obtain ⟨ws, rfl, -⟩ := hrel_u.adt
-  refine ⟨π_l, vis, ℓ, ρ, w_l, P, _, hw, hle, hu, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩,
-    ?_, ?_⟩
-  · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
-    obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
-    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
-  · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
-    have he := hrel_b.symm.invert
-    rw [he] at hb₀
-    exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
+  obtain ⟨x, hx, hRx⟩ := hlog.transport id (CurrentViews D Γ_s) (CurrentViews D Γ_s)
+    (fun _ h => h) hseg hcml hcmb
+    hcrb hcrl hrel_l
+  obtain ⟨ws, rfl, -⟩ := hRx.adt
+  exact ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, hx⟩
 
 end BorrowCheck.LLBCA
 

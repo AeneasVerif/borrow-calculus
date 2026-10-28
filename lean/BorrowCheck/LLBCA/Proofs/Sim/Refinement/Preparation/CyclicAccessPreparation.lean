@@ -103,7 +103,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hm : ExtModeLive Γ m)
+    (hm : ExtModeLive Γ m) (hprov : Value.ShcProv Γ Ω₁ m w)
     (hs : SharedSubtypeVT D Δ Γ m w η) (hcf : BC.ConstructorRefines D τ₀ η) :
     ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
       SharedSubtypeVT D Δ Γ m root η := by
@@ -118,7 +118,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
   have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
     (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
-  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf hm
+  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf hm hprov
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread hwf₁.declsWf)
     (hwf₁.allLive_of_envRead hwread) hl
     ((himage'.closed_iff hwf₁.declsWf).mp

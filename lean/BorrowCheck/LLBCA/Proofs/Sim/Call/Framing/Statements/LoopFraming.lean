@@ -46,12 +46,9 @@ theorem loop_entry_realization
     | some α => exact .mem (fun hl => hd.not_live (hle.1.1 α hl))
   have hhcv : HiddenConstraintsValid Γ_f (Ω.withCurFrame bs) := by
     intro c hcm
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle', hread, hadt, hmb, hrl⟩ :=
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle', hadt, hlog⟩ :=
       hi.hiddenConstraintsValid c (hhc hcm)
-    exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hc.lftLe hle', hread, hadt,
-      fun P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb => hc.lftLe (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
-      fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
-        hc.lftLe (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+    exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hc.lftLe hle', hadt, hlog.mono hc⟩
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
     -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ_f Γ` (`Env.SimInvariant.mono`: pinned
     -- views and hidden-payload typings transport only between mutually weakening contexts); the

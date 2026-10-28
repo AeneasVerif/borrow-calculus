@@ -2574,15 +2574,11 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   -- `Γ.addLive α` keeps the hidden lifetimes and the constraints; the justifying
   -- orderings transport since the shorter lifetime of a constraint is not `α`.
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, hadt, hmb, hrl⟩ :=
-    h.hiddenConstraintsValid c hc
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, hadt, hlog⟩ := h.hiddenConstraintsValid c hc
   have hne : (some c.shorter : Option Lifetime) ≠ some α := fun he =>
     (hfresh.2.2 c (Finset.mem_filter.mp hc).1).1 (Option.some.inj he)
-  exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, BC.LftLe.addLive_of_ne hfresh hne hle, hread, hadt,
-    fun P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb =>
-      BC.LftLe.addLive_of_ne hfresh hne (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
-    fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
-      BC.LftLe.addLive_of_ne hfresh hne (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+  exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, BC.LftLe.addLive_of_ne hfresh hne hle,
+    hadt, hlog.map_le (fun _ hx => BC.LftLe.addLive_of_ne hfresh hne hx)⟩
   · -- TODO(exadt-w3): `shc_closed(Γ.addLive α, Ω)` from `shc_closed(Γ, Ω)`: a fresh live lifetime changes no
     -- entailment between the lifetimes of `Ω`, hence neither the crossings of the recorded sets.
     exact sorry

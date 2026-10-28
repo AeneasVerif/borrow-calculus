@@ -186,26 +186,53 @@ def HiddenWf (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
     Ω.hiddenOf.toFinset ⊆ Γ.hidden) ∧
   (∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
 
+/-- The path conditions of `hidden_constraints_valid(Γ, Ω)` for a constraint of shorter
+    lifetime `λ` and a segment `P` read below `v`: `λ` is below the initial lifetime of every
+    mutable borrow dereferenced by `P` and of every reserved loan entered by `P`. -/
+def HiddenPathConds (Γ : BC.LftCtx) («λ» : Lifetime) (v : Value) (P : PathElems) : Prop :=
+  (∀ P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c, P = P₁ ++ PathElem.deref :: P₂ →
+    Read v P₁ (.mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c) → BC.LftLe Γ (some «λ») (some α₀)) ∧
+  (∀ P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, P = P₁ ++ PathElem.loan :: P₂ →
+    Read v P₁ (.resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) → BC.LftLe Γ (some «λ») (some α₀))
+
+/-- `v` lies *logically* below `v₀` for a constraint of shorter lifetime `λ`, as in
+    `hidden_constraints_valid(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Lifetime contexts): segments
+    `v_i ⊢ P_i ⇝ w_(i+1)` satisfying the path conditions, each `w_(i+1)` a jump as in
+    PlaceProj-CyclicMutableLoan (a cyclic mutable loan `ℓ_i`, continuing in the content of
+    the cyclic mutable borrow `ℓ_i` of `Ω`) or PlaceProj-CyclicReservedBorrow (a cyclic
+    reserved borrow `ℓ_i` of initial lifetime `β_i`, continuing in the content of the cyclic
+    reserved loan `ℓ_i` of `Ω` with the same `β_i`, `Γ ⊢ λ ≤ β_i`), the last segment ending at
+    `v`. Lean-only encoding: the segmented path `P_0, …, P_n` is the derivation itself, and the
+    path conditions are stated segment by segment (`HiddenPathConds`). -/
+inductive HiddenLogicalRead (Γ : BC.LftCtx) (Ω : Env) («λ» : Lifetime) : Value → Value → Prop where
+  | read {v₀ v : Value} {P_n : PathElems} :
+      Read v₀ P_n v → HiddenPathConds Γ «λ» v₀ P_n → HiddenLogicalRead Γ Ω «λ» v₀ v
+  | cml {v₀ v v_i : Value} {P_i : PathElems} {vis : Bool} {ℓ_i : LoanId} {Α Α' : BC.LftSet}
+      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value}
+      {π : Path} :
+      Read v₀ P_i (.cyclicMutLoan vis ℓ_i Α α τ_f τs) → HiddenPathConds Γ «λ» v₀ P_i →
+      EnvRead Ω π (.cyclicMutBorrow ℓ_i Α' β τ_p_0 τ_p τ_c_0 τ_c v_i) →
+      HiddenLogicalRead Γ Ω «λ» v_i v → HiddenLogicalRead Γ Ω «λ» v₀ v
+  | crb {v₀ v v_i : Value} {P_i : PathElems} {vis : Bool} {ℓ_i : LoanId} {Α Α' : BC.LftSet}
+      {β_i β' : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p τ'_f : BC.Value}
+      {τs τs' : List BC.Value} {π : Path} :
+      Read v₀ P_i (.cyclicResBorrow ℓ_i Α β_i β τ_f_0 τ_f τ_p τs) → HiddenPathConds Γ «λ» v₀ P_i →
+      EnvRead Ω π (.cyclicResLoan vis ℓ_i Α' β_i β' τ'_f τs' v_i) →
+      BC.LftLe Γ (some «λ») (some β_i) →
+      HiddenLogicalRead Γ Ω «λ» v_i v → HiddenLogicalRead Γ Ω «λ» v₀ v
+
 /-- `hidden_constraints_valid(Γ, Ω)`: every hidden constraint `λ ≤ η` of `Γ` is
-    justified by a shared loan `ρ` of `Ω` with `Γ ⊢ λ ≤ ρ`, below which lies (at
-    the projections `P`) an ADT value whose hidden list contains `η`, `λ` being
-    below the initial lifetime of every mutable borrow dereferenced by `P` and of
-    every reserved loan entered by `P` (`doc/Proofs/llbca.typ`, § Lifetime
-    contexts). -/
+    justified by a shared loan `ρ` of `Ω` with `Γ ⊢ λ ≤ ρ`, below which lies logically
+    (`HiddenLogicalRead`: segmented paths with the path conditions, jumping from a cyclic
+    mutable loan or a cyclic reserved borrow to the content of its partner) an ADT value
+    whose hidden list contains `η` (`doc/Proofs/llbca.typ`, § Lifetime contexts). -/
 @[typst "phcvalid" [true, true] false]
 def HiddenConstraintsValid (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ c ∈ Γ.hconstraints,
-    ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (ρ : Option Lifetime) (v_l : Value)
-      (P : PathElems) (v : Value),
+    ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (ρ : Option Lifetime) (v_l : Value) (v : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) ∧ BC.LftLe Γ (some c.shorter) ρ ∧
-      Read v_l P v ∧
       (∃ T n cons αs? τs vs ηs, v = .adt T n cons αs? τs vs ηs ∧ c.longer ∈ ηs) ∧
-      (∀ P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c, P = P₁ ++ PathElem.deref :: P₂ →
-        Read v_l P₁ (.mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c) →
-        BC.LftLe Γ (some c.shorter) (some α₀)) ∧
-      (∀ P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, P = P₁ ++ PathElem.loan :: P₂ →
-        Read v_l P₁ (.resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs) →
-        BC.LftLe Γ (some c.shorter) (some α₀))
+      HiddenLogicalRead Γ Ω c.shorter v_l v
 
 /-- `cyclic_sets_covered(Γ, Ω)`: the sets `Α_c` of the cyclic pairs are covered by
     lifetimes BC sees (`doc/Proofs/llbca.typ`, § Lifetime contexts): every cyclic pair has

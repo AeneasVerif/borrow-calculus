@@ -209,6 +209,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       (by simpa [Env.consAnonList] using hhwf)
   · simpa [Env.consAnonList] using HiddenConstraintsValid.of_consAnon (v := .lit q lv)
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
       (by simpa [Env.consAnonList] using hhcv)
   · simpa [Env.consAnonList] using CyclicSetsCovered.of_consAnon (v := .lit q lv)
       Read.lit_not_cyclic (by simpa [Env.consAnonList] using hcsc)
@@ -741,7 +743,8 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     | base hl hr =>
         simpa [Env.consAnonList, target] using
           (HiddenConstraintsValid.swap (Q := []) hl (hmut _ hl) (.base rfl rfl)
-            (fun S _ _ _ _ _ => ⟨S, rfl⟩) hwrite (hcv₀.consAnon _)).consAnon_mutBorrow
+            (fun S _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
+            (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) hwrite (hcv₀.consAnon _)).consAnon_mutBorrow
   · have hcc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hccΩ
     cases hpl.read_at_output with
     | base hl hr =>
@@ -904,6 +907,8 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         simpa [Env.consAnonList] using
           (HiddenConstraintsValid.writeMut hl (hmut _ hl)
             (fun S _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
+            (fun S _ _ _ _ _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
+            (fun S _ _ _ _ _ _ _ _ hS => ⟨.loan :: S, Read.cons_iff.mpr ⟨current, rfl, hS⟩⟩)
             hwrite hcv₀).consAnon target
   · have hcc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hccΩ
     have hsh : WwShape Γ current loan [.loan] := by
@@ -994,20 +999,14 @@ theorem HiddenConstraintsValid.addSharedLoan {Γ Γ' : LftCtx} {Ω : Env} {π_l 
   · have hc₀ : c ∈ Γ.hconstraints := by
       simp only [LftCtx.hconstraints, Finset.mem_filter]
       exact ⟨hold, hhidden ▸ hlonger⟩
-    obtain ⟨π, vis', ℓ', ρ', v', P, w, hr, hle', hread', hadt, hmb, hrl⟩ := h c hc₀
-    exact ⟨π, vis', ℓ', ρ', v', P, w, hr, hle.lftLe hle', hread', hadt,
-      fun P₁ P₂ ℓ'' α₀ a τ_p_0 τ_p v_c hP hb => hle.lftLe (hmb P₁ P₂ ℓ'' α₀ a τ_p_0 τ_p v_c hP hb),
-      fun P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs hP hb =>
-        hle.lftLe (hrl P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs hP hb)⟩
+    obtain ⟨π, vis', ℓ', ρ', v', w, hr, hle', hadt, hlog⟩ := h c hc₀
+    exact ⟨π, vis', ℓ', ρ', v', w, hr, hle.lftLe hle', hadt, hlog.mono hle⟩
   · obtain ⟨μ', hm, hsh, P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
       Value.sharedHiddenConstraints_witness v_l _ c hnew
     simp only [BC.ExtSubtypeMode.sharedExists.injEq, Option.some.injEq] at hm
     subst hm
-    exact ⟨π_l, vis, ℓ, ρ, v_l, P, _, hread, hle.lftLe (hsh.trans hμ), hr,
-      ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-      fun P₁ P₂ ℓ'' α₀ a τ_p_0 τ_p v_c hP' hb => hle.lftLe (hP.1 P₁ P₂ ℓ'' α₀ a τ_p_0 τ_p v_c hP' hb),
-      fun P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb =>
-        hle.lftLe (hP.2 P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb)⟩
+    exact ⟨π_l, vis, ℓ, ρ, v_l, _, hread, hle.lftLe (hsh.trans hμ),
+      ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read hr (hP.mono hle)⟩
 
 /-- Pushing a new shared borrow of initial lifetime `β` keeps `shc_closed` when its loan is
     unique in `Ω` and its content's recorded constraints are entailed. -/
@@ -1272,14 +1271,14 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     hsat.loansHiddenSat (by simpa [Env.consAnonList] using hhwfH.2.1.2.2)
   have hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅ := by
     simpa [Env.consAnonList] using hhwfH.2.2
-  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, -⟩, hread₀, hal₀⟩ :=
+  obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, hprov₀⟩, hread₀, hal₀⟩ :=
     access_shared hwf hsatL hfree hacyc hacc
   have halAccess := access_toBC_allLive hwf hacc
   have halAccessB := access_toBC_allValid_toBC hwf hfree hacc
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
       hpl, hα₀α, -, hloan, hγα, hrel_l⟩ :=
-    hpl₀.normalize_sharedBorrow hwf hacyc hmd₀ hrel₀ hal₀ hαlive
+    hpl₀.normalize_sharedBorrow hwf hacyc hmd₀ hrel₀ hprov₀ hal₀ hαlive
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hγβ : LftGe Γ γ (some β) :=
@@ -1293,7 +1292,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       injection h with h
       subst h
       exact BC.LftDead.some_iff.mp hd hαlive⟩
-  have hprovα : Value.ShcProv Γ (.sharedExists (some α)) v_l := by
+  have hprovα : Value.ShcProv Γ Ω (.sharedExists (some α)) v_l := by
     intro ρ' hρ'
     cases hρ'
     exact hsatL hloan hγα
@@ -1486,7 +1485,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨Α_l, hwf_vl⟩ := hwf.wellFormed_of_envRead hread_l
-  have hrel_l : SharedSubtypeVTSat D Δ Γ v_l τ_l := by
+  have hrel_l : SharedSubtypeVTSat D Δ Γ Ω v_l τ_l := by
     rw [← hto_l]
     exact .of_strict (hwf_vl.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hwf.declsWf
       Value.sharedHiddenConstraints_sharedStrict_hyp)

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryReloc
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenConsAnon
 
 @[expose] public section
 
@@ -215,10 +216,8 @@ private theorem hiddenWf_of_values_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : E
 /-- `hidden_constraints_valid` depends only on the values of the environment. -/
 private theorem hiddenConstraintsValid_of_values_eq {Γ : LftCtx} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
-    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hrest⟩ := h c hc
-  exact ⟨π_l, vis, ℓ, ρ, v_l, P, v, (read_of_values_eq hv).mpr hr, hrest⟩
+    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' :=
+  HiddenConstraintsValid.of_allReads (fun {π _} hr => ⟨π, (read_of_values_eq hv).mpr hr⟩) h
 
 /-- Popping a frame anonymizes the current frame, so its named bindings were
     already named bindings. -/

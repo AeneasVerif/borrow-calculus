@@ -604,32 +604,208 @@ It holds for the content of a shared loan `SL(ℓ, ρ_ℓ, v_l)` of a saturated 
 mode lifetime `ρ ≤ ρ_ℓ` not hidden, and it is inherited by the components of the value (with
 the crossing lifetimes of mutable borrows and reserved loans). -/
 
-/-- Lean-only: every hidden constraint `λ ≤ η` justified inside `v` for a lifetime `λ` below
-    `ρ` (as in `hidden_constraints_valid`: `v` holds at `P` an ADT value whose hidden list
-    contains `η`, and `P` satisfies the path conditions for `λ`) is entailed by `Γ`. -/
-def Value.HiddenSatBelow (Γ : LftCtx) (ρ : Lifetime) (v : Value) : Prop :=
-  ∀ (lam η : Lifetime) (P : PathElems), BC.LftLe Γ (some lam) (some ρ) →
-    (∃ T n cons αs? τs vs ηs, Read v P (.adt T n cons αs? τs vs ηs) ∧ η ∈ ηs) →
-    ShcPath Γ lam v P → BC.LftLe Γ (some lam) (some η)
+/-- The path conditions of `hidden_constraints_valid` are those of `ShcPath`. -/
+theorem shcPath_iff {Γ : BC.LftCtx} {«λ» : Lifetime} {v : Value} {P : PathElems} :
+    ShcPath Γ «λ» v P ↔ HiddenPathConds Γ «λ» v P :=
+  Iff.rfl
+
+theorem HiddenLogicalRead.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w : Value}
+    (hle : BC.Ctx.Le Γ Γ') (h : HiddenLogicalRead Γ Ω «λ» v w) : HiddenLogicalRead Γ' Ω «λ» v w := by
+  induction h with
+  | read hr hP => exact .read hr (ShcPath.mono hle hP)
+  | cml hr hP hb _ ih => exact .cml hr (ShcPath.mono hle hP) hb ih
+  | crb hr hP hl hβ _ ih => exact .crb hr (ShcPath.mono hle hP) hl (hle.lftLe hβ) ih
+
+/-- A logical read transports to a context entailing the orderings from its shorter lifetime. -/
+theorem HiddenLogicalRead.map_le {Γ Γ' : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w : Value}
+    (f : ∀ x, BC.LftLe Γ (some «λ») (some x) → BC.LftLe Γ' (some «λ») (some x))
+    (h : HiddenLogicalRead Γ Ω «λ» v w) : HiddenLogicalRead Γ' Ω «λ» v w := by
+  have hc : ∀ {u : Value} {P : PathElems}, HiddenPathConds Γ «λ» u P → HiddenPathConds Γ' «λ» u P :=
+    fun hP => ⟨fun P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb => f _ (hP.1 P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hQ hb),
+      fun P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb =>
+        f _ (hP.2 P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs hQ hb)⟩
+  induction h with
+  | read hr hP => exact .read hr (hc hP)
+  | cml hr hP hb _ ih => exact .cml hr (hc hP) hb ih
+  | crb hr hP hl hβ _ ih => exact .crb hr (hc hP) hl (f _ hβ) ih
+
+/-- Lean-only: the jump targets of `Ω'` (the cyclic mutable borrows and the cyclic reserved
+    loans, with their contents) are jump targets of `Ω`. -/
+def Env.JumpsIn (Ω' Ω : Env) : Prop :=
+  (∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω' π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π', EnvRead Ω π' (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c)) ∧
+  (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω' π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π', EnvRead Ω π' (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c))
+
+theorem Env.JumpsIn.refl (Ω : Env) : Env.JumpsIn Ω Ω :=
+  ⟨fun {π _ _ _ _ _ _ _ _} hr => ⟨π, hr⟩, fun {π _ _ _ _ _ _ _ _} hr => ⟨π, hr⟩⟩
+
+theorem Env.JumpsIn.trans {Ω₁ Ω₂ Ω₃ : Env} (h₁₂ : Env.JumpsIn Ω₁ Ω₂) (h₂₃ : Env.JumpsIn Ω₂ Ω₃) :
+    Env.JumpsIn Ω₁ Ω₃ := by
+  constructor
+  · intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨π', hr'⟩ := h₁₂.1 hr
+    exact h₂₃.1 hr'
+  · intro π vis ℓ Α β₀ β τ_f τs v_c hr
+    obtain ⟨π', hr'⟩ := h₁₂.2 hr
+    exact h₂₃.2 hr'
+
+theorem HiddenLogicalRead.of_jumpsIn {Γ : BC.LftCtx} {Ω Ω' : Env} {«λ» : Lifetime} {v w : Value}
+    (hin : Env.JumpsIn Ω Ω') (h : HiddenLogicalRead Γ Ω «λ» v w) : HiddenLogicalRead Γ Ω' «λ» v w := by
+  induction h with
+  | read hr hP => exact .read hr hP
+  | cml hr hP hb _ ih =>
+      obtain ⟨π', hb'⟩ := hin.1 hb
+      exact .cml hr hP hb' ih
+  | crb hr hP hl hβ _ ih =>
+      obtain ⟨π', hl'⟩ := hin.2 hl
+      exact .crb hr hP hl' hβ ih
+
+/-- Prepending one step of a read to the first segment of a logical read. -/
+theorem HiddenLogicalRead.step {Γ : BC.LftCtx} {Ω : Env} {«λ» : Lifetime} {v w x : Value}
+    {e : PathElem} (hc : v.childAt e = some w)
+    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v = .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c →
+      BC.LftLe Γ (some «λ») (some α₀))
+    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
+      v = .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs → BC.LftLe Γ (some «λ») (some α₀))
+    (h : HiddenLogicalRead Γ Ω «λ» w x) : HiddenLogicalRead Γ Ω «λ» v x := by
+  cases h with
+  | read hr hP => exact .read (Read.cons_iff.mpr ⟨w, hc, hr⟩) (ShcPath.step hc hmb hrl hP)
+  | cml hr hP hb hrest => exact .cml (Read.cons_iff.mpr ⟨w, hc, hr⟩) (ShcPath.step hc hmb hrl hP) hb hrest
+  | crb hr hP hl hβ hrest =>
+      exact .crb (Read.cons_iff.mpr ⟨w, hc, hr⟩) (ShcPath.step hc hmb hrl hP) hl hβ hrest
+
+/-- **Transporting a logical read** along a relation `R` between the values of `Ω` and of `Ω'`
+    at the start of the segments, `R'` at their ends, and a renaming `f` of lifetimes: every
+    segment transports (`hseg`), a cyclic mutable loan or a cyclic reserved borrow keeps its
+    loan identifier (and the renamed initial lifetime), and every jump target of `Ω` has a
+    partner in `Ω'` with a related content. The segments need only transport when they end at a
+    value satisfying `E` (cyclic mutable loans, cyclic reserved borrows and the final value). -/
+theorem HiddenLogicalRead.transportE {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» μ : Lifetime}
+    (f : Lifetime → Lifetime) (R R' : Value → Value → Prop) (E : Value → Prop)
+    (hβ : ∀ x, BC.LftLe Γ (some «λ») (some x) → BC.LftLe Γ' (some μ) (some (f x)))
+    (hseg : ∀ {v v' w : Value} {P : PathElems}, R v v' → Read v P w →
+      HiddenPathConds Γ «λ» v P → E w →
+      ∃ P' w', Read v' P' w' ∧ HiddenPathConds Γ' μ v' P' ∧ R' w w')
+    (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value} {w' : Value}, R' (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs')
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧ R v_c v_c')
+    (hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      R' (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (f β₀) β' τ_f_0' τ_f' τ_p' τs')
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (f β₀) β' τ_f' τs' v_c') ∧ R v_c v_c')
+    (hEcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value}, E (.cyclicMutLoan vis ℓ Α α τ_f τs))
+    (hEcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      E (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs))
+    {v v' w : Value} (h : HiddenLogicalRead Γ Ω «λ» v w) (hE : E w) (hR : R v v') :
+    ∃ w', HiddenLogicalRead Γ' Ω' μ v' w' ∧ R' w w' := by
+  induction h generalizing v' with
+  | read hr hP =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hE
+      exact ⟨w', .read hr' hP', hRw⟩
+  | cml hr hP hb _ ih =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hEcml
+      obtain ⟨vis', Α', α', τ_f', τs', rfl⟩ := hcml hRw
+      obtain ⟨π', Α'', β', τ_p_0', τ_p', τ_c_0', τ_c', v_c', hb', hRc⟩ := hcmb hb
+      obtain ⟨x, hx, hRx⟩ := ih hE hRc
+      exact ⟨x, .cml hr' hP' hb' hx, hRx⟩
+  | crb hr hP hl hβi _ ih =>
+      obtain ⟨P', w', hr', hP', hRw⟩ := hseg hR hr hP hEcrb
+      obtain ⟨Α', β', τ_f_0', τ_f', τ_p', τs', rfl⟩ := hcrb hRw
+      obtain ⟨π', vis', Α'', β'', τ_f'', τs'', v_c', hl', hRc⟩ := hcrl hl
+      obtain ⟨x, hx, hRx⟩ := ih hE hRc
+      exact ⟨x, .crb hr' hP' hl' (hβ _ hβi) hx, hRx⟩
+
+/-- `HiddenLogicalRead.transportE` without condition on the ends of the segments. -/
+theorem HiddenLogicalRead.transport {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {«λ» μ : Lifetime}
+    (f : Lifetime → Lifetime) (R R' : Value → Value → Prop)
+    (hβ : ∀ x, BC.LftLe Γ (some «λ») (some x) → BC.LftLe Γ' (some μ) (some (f x)))
+    (hseg : ∀ {v v' w : Value} {P : PathElems}, R v v' → Read v P w →
+      HiddenPathConds Γ «λ» v P →
+      ∃ P' w', Read v' P' w' ∧ HiddenPathConds Γ' μ v' P' ∧ R' w w')
+    (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
+      {τs : List BC.Value} {w' : Value}, R' (.cyclicMutLoan vis ℓ Α α τ_f τs) w' →
+      ∃ vis' Α' α' τ_f' τs', w' = .cyclicMutLoan vis' ℓ Α' α' τ_f' τs')
+    (hcmb : ∀ {π : Path} {ℓ : LoanId} {Α : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ π' Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c',
+        EnvRead Ω' π' (.cyclicMutBorrow ℓ Α' β' τ_p_0' τ_p' τ_c_0' τ_c' v_c') ∧ R v_c v_c')
+    (hcrb : ∀ {ℓ : LoanId} {Α : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value} {w' : Value},
+      R' (.cyclicResBorrow ℓ Α β₀ β τ_f_0 τ_f τ_p τs) w' →
+      ∃ Α' β' τ_f_0' τ_f' τ_p' τs', w' = .cyclicResBorrow ℓ Α' (f β₀) β' τ_f_0' τ_f' τ_p' τs')
+    (hcrl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α β₀ β τ_f τs v_c) →
+      ∃ π' vis' Α' β' τ_f' τs' v_c',
+        EnvRead Ω' π' (.cyclicResLoan vis' ℓ Α' (f β₀) β' τ_f' τs' v_c') ∧ R v_c v_c')
+    {v v' w : Value} (h : HiddenLogicalRead Γ Ω «λ» v w) (hR : R v v') :
+    ∃ w', HiddenLogicalRead Γ' Ω' μ v' w' ∧ R' w w' :=
+  h.transportE f R R' (fun _ => True) hβ (fun hR hr hP _ => hseg hR hr hP) hcml hcmb hcrb
+    hcrl trivial trivial trivial hR
+
+/-- Lean-only: every hidden constraint `λ ≤ η` justified *logically* below `v` for a lifetime
+    `λ` below `ρ` (as in `hidden_constraints_valid`: an ADT value whose hidden list contains `η`
+    lies below `v` by a `HiddenLogicalRead` for `λ`, jumping through the cyclic pairs of `Ω`)
+    is entailed by `Γ`. -/
+def Value.HiddenSatBelow (Γ : LftCtx) (Ω : Env) (ρ : Lifetime) (v : Value) : Prop :=
+  ∀ (lam η : Lifetime) (w : Value), BC.LftLe Γ (some lam) (some ρ) →
+    HiddenLogicalRead Γ Ω lam v w →
+    (∃ T n cons αs? τs vs ηs, w = .adt T n cons αs? τs vs ηs ∧ η ∈ ηs) →
+    BC.LftLe Γ (some lam) (some η)
 
 /-- Lean-only: the provenance of the shared mode `m` for `v`: in `shared-exists(ρ)`, `v` is
     saturated below `ρ`. -/
-def Value.ShcProv (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value) : Prop :=
-  ∀ ρ, m = .sharedExists (some ρ) → Value.HiddenSatBelow Γ ρ v
+def Value.ShcProv (Γ : LftCtx) (Ω : Env) (m : BC.ExtSubtypeMode) (v : Value) : Prop :=
+  ∀ ρ, m = .sharedExists (some ρ) → Value.HiddenSatBelow Γ Ω ρ v
 
 /-- Lean-only: the contents of the shared loans of `Ω` are saturated below every lifetime
     which is not hidden and is below the loan's lifetime. -/
 def Env.LoansHiddenSat (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {ρ_ℓ : Option Lifetime} {v_l : Value}
     {ρ : Lifetime}, EnvRead Ω π_l (.shrLoan vis ℓ ρ_ℓ v_l) → BC.LftLe Γ (some ρ) ρ_ℓ →
-    ρ ∉ Γ.hidden → Value.HiddenSatBelow Γ ρ v_l
+    ρ ∉ Γ.hidden → Value.HiddenSatBelow Γ Ω ρ v_l
 
-theorem Value.ShcProv.sharedStrict {Γ : LftCtx} {v : Value} :
-    Value.ShcProv Γ .sharedStrict v :=
+/-- The content of the cyclic mutable borrow of a cyclic mutable loan lies logically at the
+    loan's place (PlaceProj-CyclicMutableLoan). -/
+theorem Value.HiddenSatBelow.cml_content {Γ : LftCtx} {Ω : Env} {ρ : Lifetime}
+    {vis : Bool} {ℓ : LoanId} {Α Α' : BC.LftSet} {α β : Option Lifetime}
+    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {π : Path} {v_c : Value}
+    (hb : EnvRead Ω π (.cyclicMutBorrow ℓ Α' β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (h : Value.HiddenSatBelow Γ Ω ρ (.cyclicMutLoan vis ℓ Α α τ_f τs)) :
+    Value.HiddenSatBelow Γ Ω ρ v_c :=
+  fun lam η w hlam hlog hadt => h lam η w hlam (.cml (.base rfl rfl) ShcPath.nil hb hlog) hadt
+
+theorem Value.ShcProv.cml_content {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode}
+    {vis : Bool} {ℓ : LoanId} {Α Α' : BC.LftSet} {α β : Option Lifetime}
+    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {π : Path} {v_c : Value}
+    (hb : EnvRead Ω π (.cyclicMutBorrow ℓ Α' β τ_p_0 τ_p τ_c_0 τ_c v_c))
+    (h : Value.ShcProv Γ Ω m (.cyclicMutLoan vis ℓ Α α τ_f τs)) : Value.ShcProv Γ Ω m v_c :=
+  fun ρ hm => (h ρ hm).cml_content hb
+
+theorem Value.ShcProv.sharedStrict {Γ : LftCtx} {Ω : Env} {v : Value} :
+    Value.ShcProv Γ Ω .sharedStrict v :=
   fun _ h => by cases h
 
-theorem Value.ShcProv.modeStrict {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} :
-    Value.ShcProv Γ m.strict v := by
+theorem Value.ShcProv.modeStrict {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.ShcProv Γ Ω m.strict v := by
   intro ρ h
   cases m with
   | sharedExists _ => simp [BC.ExtSubtypeMode.strict] at h
@@ -638,30 +814,28 @@ theorem Value.ShcProv.modeStrict {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Valu
   | sharedStrict => simp [BC.ExtSubtypeMode.strict] at h
 
 /-- **The hypothesis of `SharedSubtypeVT.trans` from the provenance of the mode.** -/
-theorem Value.ShcProv.shc {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
-    (h : Value.ShcProv Γ m v) :
+theorem Value.ShcProv.shc {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode} {v : Value}
+    (h : Value.ShcProv Γ Ω m v) :
     ∀ c ∈ Value.sharedHiddenConstraints Γ m v, BC.LftLe Γ (some c.shorter) (some c.longer) := by
   intro c hc
   obtain ⟨ρ, hm, hle, P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
     Value.sharedHiddenConstraints_witness v m c hc
-  exact h ρ hm c.shorter c.longer P hle ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP
+  exact h ρ hm c.shorter c.longer _ hle (.read hr hP) ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩
 
-theorem Value.HiddenSatBelow.mono {Γ : LftCtx} {ρ ρ' : Lifetime} {v : Value}
-    (hle : BC.LftLe Γ (some ρ') (some ρ)) (h : Value.HiddenSatBelow Γ ρ v) :
-    Value.HiddenSatBelow Γ ρ' v :=
-  fun lam η P hlam hadt hP => h lam η P (hlam.trans hle) hadt hP
+theorem Value.HiddenSatBelow.mono {Γ : LftCtx} {Ω : Env} {ρ ρ' : Lifetime} {v : Value}
+    (hle : BC.LftLe Γ (some ρ') (some ρ)) (h : Value.HiddenSatBelow Γ Ω ρ v) :
+    Value.HiddenSatBelow Γ Ω ρ' v :=
+  fun lam η w hlam hlog hadt => h lam η w (hlam.trans hle) hlog hadt
 
 /-- A component of `v` reached without crossing a mutable borrow or a reserved loan. -/
-theorem Value.HiddenSatBelow.child {Γ : LftCtx} {ρ : Lifetime} {v w : Value} {e : PathElem}
-    (hc : v.childAt e = some w)
+theorem Value.HiddenSatBelow.child {Γ : LftCtx} {Ω : Env} {ρ : Lifetime} {v w : Value}
+    {e : PathElem} (hc : v.childAt e = some w)
     (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
     (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
       v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
-    (h : Value.HiddenSatBelow Γ ρ v) : Value.HiddenSatBelow Γ ρ w := by
-  intro lam η P hlam hadt hP
-  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
-  refine h lam η (e :: P) hlam ⟨T, n, cons, αs?, τs, vs, ηs, Read.cons_iff.mpr ⟨w, hc, hr⟩, hη⟩
-    (ShcPath.step hc ?_ ?_ hP)
+    (h : Value.HiddenSatBelow Γ Ω ρ v) : Value.HiddenSatBelow Γ Ω ρ w := by
+  intro lam η x hlam hlog hadt
+  refine h lam η x hlam (hlog.step hc ?_ ?_) hadt
   · intro ℓ' α₀ α τ_p_0 τ_p v_c he hv
     exact absurd hv (hmb ℓ' α₀ α τ_p_0 τ_p v_c he)
   · intro res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs he hv
@@ -669,19 +843,16 @@ theorem Value.HiddenSatBelow.child {Γ : LftCtx} {ρ : Lifetime} {v w : Value} {
 
 /-- The content of a mutable borrow or a reserved loan of initial lifetime `α₀`, below a
     lifetime `ρ'` which is below both `ρ` and `α₀`. -/
-theorem Value.HiddenSatBelow.cross {Γ : LftCtx} {ρ ρ' α₀ : Lifetime} {v w : Value}
+theorem Value.HiddenSatBelow.cross {Γ : LftCtx} {Ω : Env} {ρ ρ' α₀ : Lifetime} {v w : Value}
     {e : PathElem} (hc : v.childAt e = some w)
     (hmb : ∀ ℓ' α₀' α τ_p_0 τ_p v_c, e = .deref → v = .mutBorrow ℓ' α₀' α τ_p_0 τ_p v_c →
       α₀' = α₀)
     (hrl : ∀ res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
       v = .resLoan res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs → α₀' = α₀)
     (hρ : BC.LftLe Γ (some ρ') (some ρ)) (hα : BC.LftLe Γ (some ρ') (some α₀))
-    (h : Value.HiddenSatBelow Γ ρ v) : Value.HiddenSatBelow Γ ρ' w := by
-  intro lam η P hlam hadt hP
-  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
-  refine h lam η (e :: P) (hlam.trans hρ)
-    ⟨T, n, cons, αs?, τs, vs, ηs, Read.cons_iff.mpr ⟨w, hc, hr⟩, hη⟩
-    (ShcPath.step hc ?_ ?_ hP)
+    (h : Value.HiddenSatBelow Γ Ω ρ v) : Value.HiddenSatBelow Γ Ω ρ' w := by
+  intro lam η x hlam hlog hadt
+  refine h lam η x (hlam.trans hρ) (hlog.step hc ?_ ?_) hadt
   · intro ℓ' α₀' α τ_p_0 τ_p v_c he hv
     rw [hmb ℓ' α₀' α τ_p_0 τ_p v_c he hv]
     exact hlam.trans hα
@@ -691,12 +862,13 @@ theorem Value.HiddenSatBelow.cross {Γ : LftCtx} {ρ ρ' α₀ : Lifetime} {v w 
 
 /-- The provenance of the mode is inherited by a component reached without crossing a mutable
     borrow or a reserved loan. -/
-theorem Value.ShcProv.child {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v w : Value} {e : PathElem}
+theorem Value.ShcProv.child {Γ : LftCtx} {Ω : Env} {m : BC.ExtSubtypeMode} {v w : Value}
+    {e : PathElem}
     (hc : v.childAt e = some w)
     (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
     (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
       v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
-    (h : Value.ShcProv Γ m v) : Value.ShcProv Γ m w :=
+    (h : Value.ShcProv Γ Ω m v) : Value.ShcProv Γ Ω m w :=
   fun ρ hm => (h ρ hm).child hc hmb hrl
 
 
