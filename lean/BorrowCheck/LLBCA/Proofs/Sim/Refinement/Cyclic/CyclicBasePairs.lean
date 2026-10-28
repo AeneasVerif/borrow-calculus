@@ -170,12 +170,12 @@ theorem EnvWrite.rebase_cyclicBase_pairs
   have htargetPairs :
       (∀ {π_l vis k Α_c α f ts}, EnvRead Ω' π_l (.cyclicMutLoan vis k Α_c α f ts) →
         ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧
-          BC.Compat D c f) ∧
+          BC.Compat D c f ∧ HasType D Δ Γ ∅ child f) ∧
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
           (∃ τ_c, HasType D Δ Γ ∅ current τ_c ∧ BC.Compat D τ_c p) ∧
-          BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f) := by
+          BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f ∧ HasType D Δ Γ ∅ current p) := by
     constructor
     · intro π_l vis k A α f ts hloan
       obtain ⟨oldLoan, hloan₀, hloanRel⟩ := hrel.read_back hloan
@@ -192,14 +192,22 @@ theorem EnvWrite.rebase_cyclicBase_pairs
           exact (hw.cyclicMutLoan_not_ancestor hS).elim
       obtain ⟨rfl, rfl⟩ := hunchanged
       obtain ⟨π_b, β, p₀, p, c₀, c, child, hborrow, ht⟩ := hsourcePairs.cmlToCmb hloan₀
+      have hcontent := hsourcePairs.cmbContent_hasType hloan₀ hborrow
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
-      obtain ⟨child', rfl, -⟩ := hborrowRel.invert
-      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', ht⟩
+      obtain ⟨child', rfl, hchild⟩ := hborrowRel.invert
+      have hread₀ := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      have hread := hborrow'.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      obtain ⟨out, hout, -, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
+        (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
+      cases hout.det hread
+      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', ht,
+        HasType.ofSubtypeBack_at (hback ∅) hchild.hiddenOf_eq.ge hcontent⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
       obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back
       obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hborrow, htyped, hfuture⟩ :=
         hsourcePairs.crlToCrb hloan₀
+      have hcontent := hsourcePairs.crlContent_hasType hloan₀ hborrow
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
       obtain ⟨p', ts_b', rfl, hbase, hviews⟩ := hborrowRel.invert
       have hread₀ := hloan₀.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
@@ -207,19 +215,21 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
       cases hout.det hread
-      have htyped' : ∃ τ_c, HasType D Δ Γ ∅ current τ_c ∧ BC.Compat D τ_c p' := by
+      have htyped' : (∃ τ_c, HasType D Δ Γ ∅ current τ_c ∧ BC.Compat D τ_c p') ∧
+          HasType D Δ Γ ∅ current p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
-          exact htyped.imp fun _ hp =>
-            ⟨HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hp.1, hp.2⟩
+          exact ⟨htyped.imp fun _ hp =>
+            ⟨HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hp.1, hp.2⟩,
+            HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge hcontent⟩
         · obtain ⟨S, hpath, hh⟩ := hinside
           obtain ⟨rfl, hv⟩ := hh.cyclicResBorrow_eq
           cases hv
-          exact ⟨_, HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge (howner hloan₀),
-            .refl rfl⟩
+          have ht := HasType.ofSubtypeBack_at (hback ∅) hcurrent.hiddenOf_eq.ge (howner hloan₀)
+          exact ⟨⟨_, ht, .refl rfl⟩, ht⟩
         · obtain ⟨S, hpath, hS, v, hv, hw⟩ := habove
           exact (hw.cyclicResBorrow_no_child hS).elim
-      exact ⟨π_b, β_b, f_b_0, f_b, p', ts_b', hborrow', htyped', hfuture⟩
+      exact ⟨π_b, β_b, f_b_0, f_b, p', ts_b', hborrow', htyped'.1, hfuture, htyped'.2⟩
   intro binding hbinding
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hbinding
   have hlook : Ω'.lookup i = some binding.2 := by simp [Env.lookup, hi]
