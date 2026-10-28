@@ -344,7 +344,10 @@
 /// LLBCα forgettable judgement with α?: 𝒟, Δ, Γ, α?, Α ⊢_inside v ≤ ⊥
 #let jforgetvx(dctx, delta, g, a, alpha, inside, v) = $#dctx, #delta, #g, #a, #alpha tack.r_#inside #v <= bot$
 /// LLBCα forgettable judgement with α? and a budget Y: 𝒟, Δ, Γ, α?, Α, Y ⊢_inside v ≤ ⊥
+/// (abbreviates the judgement with binding budget U = Y)
 #let jforgetvy(dctx, delta, g, a, alpha, y, inside, v) = $#dctx, #delta, #g, #a, #alpha, #y tack.r_#inside #v <= bot$
+/// LLBCα forgettable judgement with a budget Y and a binding budget U: 𝒟, Δ, Γ, α?, Α, Y, U ⊢_inside v ≤ ⊥
+#let jforgetvyu(dctx, delta, g, a, alpha, y, u, inside, v) = $#dctx, #delta, #g, #a, #alpha, #y, #u tack.r_#inside #v <= bot$
 /// pin(𝒟, Δ, Γ, Α, m, τ_a, τ_b): reflexive-transitive closure of extended steps binding any lifetimes
 #let ppin(dctx, delta, g, a, m, t1, t2) = $#box[#raw("pin")$(#dctx, #delta, #g, #a, #m, #t1, #t2)$]$
 /// LLBCα instantiation of the existential lifetimes at a path: Γ, Ω ⊢ π ⇝ Γ', Ω'
@@ -1136,8 +1139,8 @@
 
 /// (Sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ, Α ⊢ v ≤ τ.
 #let phas_type(dctx, delta, gamma, alpha, v, tau) = $#dctx, #delta, #gamma, #alpha tack.r #v subtype #tau$
-/// Positional typing with a budget Y of hidden lifetimes: 𝒟, Δ, Γ, Α, Y ⊢ v ≤ τ.
-#let jhastypey(dctx, delta, gamma, alpha, y, v, tau) = $#dctx, #delta, #gamma, #alpha, #y tack.r #v subtype #tau$
+/// Positional typing with a budget Y of hidden lifetimes and a binding budget U: 𝒟, Δ, Γ, Α, Y, U ⊢ v ≤ τ.
+#let jhastypey(dctx, delta, gamma, alpha, y, u, v, tau) = $#dctx, #delta, #gamma, #alpha, #y, #u tack.r #v subtype #tau$
 /// own(v): the hidden or retained list held by the root of an LLBCα value
 #let pown(x) = $#box[#raw("own")$(#x)$]$
 /// strip_retained(Ω, X): Ω with the lifetimes of X removed from every retained list

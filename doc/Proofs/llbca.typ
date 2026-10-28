@@ -3,13 +3,14 @@
 #let xs(g, a, m, t1, t2) = jxsubtype($cal(D)$, $#tobc($Delta$)$, g, a, m, t1, t2)
 #let xf(g, al, a, i, t) = jxforget($cal(D)$, $#tobc($Delta$)$, g, al, a, i, t)
 #let st(g, m, v, t) = jsharedtypem($cal(D)$, $Delta$, g, m, v, t)
-#let fv(g, al, a, y, i, v) = jforgetvy($cal(D)$, $Delta$, g, al, a, y, i, v)
+#let fv(g, al, a, y, u, i, v) = jforgetvyu($cal(D)$, $Delta$, g, al, a, y, u, i, v)
+#let fvy(g, al, a, y, i, v) = jforgetvy($cal(D)$, $Delta$, g, al, a, y, i, v)
 #let pn(g, a, m, t1, t2) = ppin($cal(D)$, $Delta$, g, a, m, t1, t2)
 #let ex(g) = $#g.#kw("exists")$
 #let cs(g) = $#g.#kw("consumed")$
 #let cf(g, al, a, y, i, t) = $#box[#raw("chain_forget")$(cal(D), Delta, #g, #al, #a, #y, #i, #t)$]$
 #let ch(g, y, a, m, t1, t2) = pxchain($cal(D)$, $Delta$, g, y, a, m, t1, t2)
-#let ht(g, a, y, v, t) = jhastypey($cal(D)$, $Delta$, g, a, y, v, t)
+#let ht(g, a, y, u, v, t) = jhastypey($cal(D)$, $Delta$, g, a, y, u, v, t)
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$) for the same reason (we sometimes want to type a value as a mutable loan).
@@ -1240,13 +1241,16 @@ $X$ (unrestricted binding: pinned views are type-level links through which no va
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
 A typing binds hidden lifetimes positionally: a part of the value binds only lifetimes hidden in
 its own subtree or left unused by its ancestors, never those of a sibling. The judgement
-$#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$ types $v$ with the budget $Y$ (a finite multiset), where
+$#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$ types $v$ with the budget $Y$ (a finite multiset),
+which funds the hidden lifetimes of $v$, and the binding budget $U subset.eq Y$, the lifetimes the
+derivation may bind, where
 $Gamma$ is an extended lifetime context as in extended subtyping (with $#ex($Gamma$) = emptyset$, as $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ uses $#lxext($Gamma$)$). HasType-Tail binds lifetimes
-of the budget by a chain, and HasType-Bot by a chain followed by forgettability. Tuples and constructor
-applications split and fund the budget as in Forgettable-Tuple and Forgettable-Adt, and, as in
-the split of extended subtyping, each component sees the budgets allotted to its siblings as
-consumed; a multiset used as a set stands for its support, so a lifetime lying in the budgets of
-two siblings (a retained duplicate) is consumed for both. The other values (in particular the folded ADT
+of the binding budget by a chain, and HasType-Bot by a chain followed by forgettability. Tuples and constructor
+applications split and fund the budgets as in Forgettable-Tuple and Forgettable-Adt, and, as in
+the split of extended subtyping, each component sees the binding budgets allotted to its siblings as
+consumed (a sibling only needs to avoid what the others bind, not what merely funds them); a
+multiset used as a set stands for its support, so a lifetime lying in the binding budgets of
+two siblings is consumed for both. The other values (in particular the folded ADT
 values) are typed by HasType-Exact, which uses the list $#pown($v$)$ held by the root of $v$
 ($without$ is the multiset difference):
 $
@@ -1256,10 +1260,10 @@ $
   #pown($#avgh($v$, $#ov($eta$)$)$) &::= #ov($eta$) \
   #pown($v$) &::= [] quad "otherwise"
 $
-The typing of a value uses its hidden lifetimes as budget:
+The typing of a value uses its hidden lifetimes as both budgets:
 $
   #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) ::=
-    #ht($Gamma$, $Alpha$, $#phiddenof($v$)$, $v$, $tau$).
+    #ht($Gamma$, $Alpha$, $#phiddenof($v$)$, $#phiddenof($v$)$, $v$, $tau$).
 $
 
 #[
@@ -1273,37 +1277,43 @@ $
       name: [HasType-Exact],
       $#phiddenof($v$) without #pown($v$) subset.eq Y$,
       $#pnoforbidden($Gamma$, $#tobc($v$)$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $#tobc($v$)$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $#tobc($v$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Tail],
-      $#ht($Gamma$, $Alpha$, $Y_1$, $v$, $tau$)
+      $#ht($Gamma$, $Alpha$, $Y_1$, $U_1$, $v$, $tau$)
         quad #ch($Gamma$, $Y_2$, $Alpha$, $#mregular$, $tau$, $tau'$)$,
       $Y_1 union.plus Y_2 subset.eq Y
-        quad Y_2 inter #cs($Gamma$) = emptyset
+        quad U_1 union.plus Y_2 subset.eq U
+        quad U_1 subset.eq Y_1$,
+      $Y_2 inter #cs($Gamma$) = emptyset
         quad #pnoforbidden($Gamma$, $tau'$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Tuple],
       $#ov($tau_i$).#kw("length") = #ov($v_i$).#kw("length")$,
       $union.plus.big_i Y_i subset.eq Y
-        quad forall i. thin #phiddenof($v_i$) subset.eq Y_i$,
-      $forall i. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) Y_j$)$,
-        $Alpha$, $Y_i$, $v_i$, $tau_i$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $(#ov($v_i$))$, $(#ov($tau_i$))$)$,
+        quad forall i. thin #phiddenof($v_i$) subset.eq Y_i
+        quad union.plus.big_i U_i subset.eq U
+        quad forall i. thin U_i subset.eq Y_i$,
+      $forall i. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) U_j$)$,
+        $Alpha$, $Y_i$, $U_i$, $v_i$, $tau_i$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $(#ov($v_i$))$, $(#ov($tau_i$))$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Cons],
       $#ov($tau'_k$).#kw("length") = #ov($upsilon_k$).#kw("length")$,
       $union.plus.big_k Y_k subset.eq Y
-        quad forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k$,
-      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != k) Y_j$)$,
-        $Alpha$, $Y_k$, $upsilon_k$, $tau'_k$)$,
-      $#ht($Gamma$, $Alpha$, $Y$,
+        quad forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k
+        quad union.plus.big_k U_k subset.eq U
+        quad forall k. thin U_k subset.eq Y_k$,
+      $forall k. quad #ht($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != k) U_j$)$,
+        $Alpha$, $Y_k$, $U_k$, $upsilon_k$, $tau'_k$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$,
         $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta$)$)$,
         $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($tau'_k$)$)$)$,
     ) $),
@@ -1314,9 +1324,11 @@ $
       $#xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
         quad #pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
       $Y_c subset.eq Y
-        quad Y_c inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
-      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $v_c$, $tau'_c$)$,
-      $#ht($Gamma$, $Alpha$, $Y$,
+        quad U_c subset.eq U
+        quad U_c subset.eq Y_c
+        quad U_c inter ({alpha^?, beta^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$)) = emptyset$,
+      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $U_c$, $v_c$, $tau'_c$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
     ) $),
@@ -1330,57 +1342,61 @@ $
       $#pnoforbidden($Gamma$, $tau_p$) quad #pnoforbidden($Gamma$, $tau'_p$)$,
       $#pnoforbidden($Gamma$, $#platest($tau_f$, $tau_s$)$) quad #pnoforbidden($Gamma$, $tau'_f$)$,
       $Y_c subset.eq Y
-        quad Y_c inter ({alpha^?, alpha'^?, beta^?, beta'^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$) \
+        quad U_c subset.eq U
+        quad U_c subset.eq Y_c$,
+      $U_c inter ({alpha^?, alpha'^?, beta^?, beta'^?} union #plftsnl($tau_p$) union #plftsnl($tau'_p$) \
           quad union #plftsnl($#platest($tau_f$, $tau_s$)$) union #plftsnl($tau'_f$)) = emptyset$,
-      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $v_c$, $tau'_c$)$,
-      $#ht($Gamma$, $Alpha$, $Y$,
+      $#ht($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $Y_c$, $U_c$, $v_c$, $tau'_c$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$,
         $#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
           $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$,
         $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
     ) $),
     $ #nrule(
       name: [HasType-SharedLoan-Hidden],
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $#avsl($#llfalse$, $ell$, $alpha^?$, $v$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [HasType-Ghost],
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $#avgh($v$, $#ov($eta$)$)$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $#avgh($v$, $#ov($eta$)$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [HasType-Box],
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $tau$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $#avbox($v$)$, $#tbox($tau$)$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $#avbox($v$)$, $#tbox($tau$)$)$,
     ) $,
     [],
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-Bot],
-      $Y_1 union.plus X subset.eq Y quad (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
+      $Y_1 union.plus X subset.eq U quad (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
         quad #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $#tobc($v$)$, $tau'$)$,
       $#xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $emptyset$, $Alpha$, $#kw("false")$, $tau'$)
         quad #jcompat($cal(D)$, $tau'$, $tau_b$)$,
-      $#fv($Gamma$, $emptyset$, $Alpha$, $Y$, $#kw("false")$, $v$)
+      $#fv($Gamma$, $emptyset$, $Alpha$, $Y$, $U$, $#kw("false")$, $v$)
         quad cal(D) tack.r v ~ tau_b quad #pnoforbidden($Gamma$, $#tobc($v$)$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $v$, $#tbot($tau_b$)$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $v$, $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-IfThenElse-True],
-      $Y_v subset.eq Y quad Y_v inter #plftsnl($tau$) = emptyset
+      $Y_v subset.eq Y quad U_v subset.eq U quad U_v subset.eq Y_v
+        quad U_v inter #plftsnl($tau$) = emptyset
         quad #pnoforbidden($Gamma$, $tau$)$,
-      $#ht($Gamma$, $Alpha$, $Y_v$, $v$, $tau'$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y_v$, $U_v$, $v$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$,
         $#tite($s$, $tau'$, $tau$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [HasType-IfThenElse-False],
-      $Y_v subset.eq Y quad Y_v inter #plftsnl($tau$) = emptyset
+      $Y_v subset.eq Y quad U_v subset.eq U quad U_v subset.eq Y_v
+        quad U_v inter #plftsnl($tau$) = emptyset
         quad #pnoforbidden($Gamma$, $tau$)$,
-      $#ht($Gamma$, $Alpha$, $Y_v$, $v$, $tau'$)$,
-      $#ht($Gamma$, $Alpha$, $Y$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$,
+      $#ht($Gamma$, $Alpha$, $Y_v$, $U_v$, $v$, $tau'$)$,
+      $#ht($Gamma$, $Alpha$, $Y$, $U$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$,
         $#tite($s$, $tau$, $tau'$)$)$,
     ) $),
   ),
@@ -1517,18 +1533,21 @@ $
 
 *Definition (forgettable #llbca value):*\
 The structural judgement
-$#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$ mirrors BC (extended)
-forgettability; the multiset $Y$ is the budget of hidden lifetimes its chains may bind, split
+$#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$ mirrors BC (extended)
+forgettability; as in the typing, the multiset $Y$ is the budget funding the hidden lifetimes of
+$v$ and $U subset.eq Y$ the binding budget its chains may bind, both split
 between the parts of a value as BC splits $#kw("exists")$. As in BC, $mu^?$ is the lifetime of the innermost mutable borrow being
 forgotten: forgetting an ADT value, we may assume that its hidden lifetimes outlive $mu^?$
 (Forgettable-Adt). It checks what dropping the value physically loses: a dead mutable borrow and
-the borrow half of an activated reserved loan hold no content. We write $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$
-for $#fv($Gamma$, $emptyset$, $Alpha$, $#phiddenof($v$)$, $#kw("inside")$, $v$)$.
+the borrow half of an activated reserved loan hold no content. We write
+$#fvy($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$ for
+$#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $Y$, $#kw("inside")$, $v$)$, and $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$
+for $#fvy($Gamma$, $emptyset$, $Alpha$, $#phiddenof($v$)$, $#kw("inside")$, $v$)$.
 The leaves check BC forgettability of their image after a chain, both binding lifetimes paid from
-the budget, as in HasType-Tail and HasType-Bot:
+the binding budget, as in HasType-Tail and HasType-Bot:
 $
-  & #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $tau$) ::= \
-  & quad exists Y_1, X, tau'. thin Y_1 union.plus X subset.eq Y
+  & #cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$, $tau$) ::= \
+  & quad exists Y_1, X, tau'. thin Y_1 union.plus X subset.eq U
     and (Y_1 union.plus X) inter #cs($Gamma$) = emptyset
     and #ch($Gamma$, $Y_1$, $Alpha$, $#mregular$, $tau$, $tau'$) \
   & quad and #xf($#lxwith($Gamma$, "exists", $#ex($Gamma$) union X$)$, $mu^?$, $Alpha$, $#kw("inside")$, $tau'$).
@@ -2522,61 +2541,61 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avvar($a$, $v$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
       $beta^? in.not #lforbidden($Gamma$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avdmb($beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#ov($eta$)$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $beta^?$, $tau_f$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($Gamma$, $Y_1$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
-      $#fv($Gamma$, $alpha^?$, $Alpha_c$, $Y$, $#kw("true")$, $v_c$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $alpha^?$, $Alpha_c$, $Y$, $U$, $#kw("true")$, $v_c$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avvml($beta_0$, $beta$, $v$, $tau_f$, $tau_s$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-FakeMutableLoan],
       $#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avfml($beta^?$, $v$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
@@ -2587,60 +2606,60 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
           or (exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?))$,
       $#fv($Gamma$, $mu^?$,
         $(#kw("if") thin #kw("vis") = #lltrue thin #kw("then") thin Alpha union {beta^?}
-          thin #kw("else") thin Alpha)$, $Y$, $#kw("inside")$, $v$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+          thin #kw("else") thin Alpha)$, $Y$, $U$, $#kw("inside")$, $v$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avsl($#kw("vis")$, $ell$, $beta^?$, $v$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avsb($ell$, $beta_0$, $tau_0$, $beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadSharedBorrow],
       $$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avdsb($beta^?$, $tau_0$, $tau$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
-      $#kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tresb($alpha$, $#platest($tau_p$, $tau_s$)$, $beta^?$, $tau_f$)$)$,
-      $not #kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $not #kw("res") arrow.r.double #cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
           $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v_b$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v_b$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($#lkill($Gamma$, $alpha^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
-      $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
+      $#fv($Gamma$, $alpha^?$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,
       $#cf($Gamma$, $mu^?$,
-        $Alpha$, $Y$, $#kw("inside")$,
+        $Alpha$, $U$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
           $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)$,
     ) $),
@@ -2648,33 +2667,33 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
       $alpha^? in.not #lforbidden($Gamma$)$,
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v_l$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v_l$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$, $#ov($eta$)$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-Ghost],
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $#avgh($v$, $#ov($eta$)$)$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $#avgh($v$, $#ov($eta$)$)$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-Box],
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("true")$, $v$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $#avbox($v$)$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("true")$, $v$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $#avbox($v$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bottom],
       $$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avbot($v^?$, $tau$)$)$,
     ) $,
 
@@ -2682,26 +2701,28 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-Tuple],
       $union.plus.big_i Y_i subset.eq Y
-        quad forall i. thin #phiddenof($v_i$) subset.eq Y_i$,
-      $forall i. quad #fv($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) Y_j$)$,
-        $mu^?$, $Alpha$, $Y_i$, $#kw("inside")$, $v_i$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+        quad forall i. thin #phiddenof($v_i$) subset.eq Y_i
+        quad union.plus.big_i U_i subset.eq U
+        quad forall i. thin U_i subset.eq Y_i$,
+      $forall i. quad #fv($#lxwith($Gamma$, "consumed", $#cs($Gamma$) union union.plus.big_(j != i) U_j$)$,
+        $mu^?$, $Alpha$, $Y_i$, $U_i$, $#kw("inside")$, $v_i$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $(#ov($v_i$))$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-FnPtr],
       $$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $Y_1 subset.eq Y quad Y_1 inter #cs($Gamma$) = emptyset
+      $Y_1 subset.eq U quad Y_1 inter #cs($Gamma$) = emptyset
         quad #ch($#lkill($Gamma$, $beta^?$)$, $Y_1$, $emptyset$, $#mregular$, $#tobc($v_c$)$, $tau_p$)$,
-      $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $Y$, $#kw("true")$, $v_c$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $Y$, $U$, $#kw("true")$, $v_c$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
@@ -2716,23 +2737,25 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $not #kw("cons") arrow.r.double
         exists #ov($alpha^?$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) and
         #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
-        #cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+        #cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
       $Gamma' = #lextendc($Gamma$, ${mu^? <= eta_l | l}$)$,
       $(#kw("cons") arrow.r.double union.plus.big_k Y_k subset.eq Y and
+          union.plus.big_k U_k subset.eq U and
           forall k. thin #phiddenof($upsilon_k$) subset.eq Y_k)
         quad (not #kw("cons") arrow.r.double forall k. thin Y_k = #phiddenof($upsilon_k$))$,
-      $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $#cs($Gamma'$) union union.plus.big_(j != k) Y_j$)$,
-        $mu^?$, $Alpha$, $Y_k$, $#kw("inside")$, $upsilon_k$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $forall k. thin U_k subset.eq Y_k$,
+      $forall k. quad #fv($#lxwith($Gamma'$, "consumed", $#cs($Gamma'$) union union.plus.big_(j != k) U_j$)$,
+        $mu^?$, $Alpha$, $Y_k$, $U_k$, $#kw("inside")$, $upsilon_k$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$, $#ov($eta_l$)$))$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-IfThenElse],
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $v$)$,
-      $#cf($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$, $tau$)$,
-      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $#kw("inside")$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$, $v$)$,
+      $#cf($Gamma$, $mu^?$, $Alpha$, $U$, $#kw("inside")$, $tau$)$,
+      $#fv($Gamma$, $mu^?$, $Alpha$, $Y$, $U$, $#kw("inside")$,
         $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $),),
   caption: [#llbca forgettability rules],
