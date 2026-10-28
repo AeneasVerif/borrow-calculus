@@ -1912,6 +1912,100 @@ theorem HiddenWf.of_cyclicSetsEq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     rw [← Value.toBC_eq_of_eraseCyclicSets he]
     exact h₅ x w₀ hw₀
 
+/-- `shared_hidden_constraints` ignores the sets `Α_c` of the cyclic values. -/
+theorem Value.sharedHiddenConstraints_eraseCyclicSets {Γ : LftCtx} :
+    ∀ (m : BC.ExtSubtypeMode) (v : Value),
+      Value.sharedHiddenConstraints Γ m v.eraseCyclicSets = Value.sharedHiddenConstraints Γ m v := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → ∀ (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ m v.eraseCyclicSets =
+        Value.sharedHiddenConstraints Γ m v := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv m
+        by_cases hm : m = .sharedStrict
+        · subst hm
+          simp [Value.sharedHiddenConstraints]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), sizeOf vs < sizeOf v →
+            (Values.eraseCyclicSets vs).foldl
+                (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ =
+              vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ := by
+          intro m' vs hvs
+          rw [Values.eraseCyclicSets_eq_map, List.foldl_map]
+          apply List.foldl_ext
+          intro acc w hw
+          have := List.sizeOf_lt_of_mem hw
+          rw [ih w (by omega) m']
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            | some w =>
+                simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+                exact ih w (by simp at hv; omega) m
+        | box w =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | fakeMutLoan α w =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | shrLoan vis ℓ α w =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ghost w ηs =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ifThenElse s b w τ_i_0 τ =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) _
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) _
+        | tuple vs =>
+            simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            exact hfold m vs (by simp)
+        | adt T n cons αs? τs vs ηs =>
+            match m, hm with
+            | .sharedExists (some ρ), _ =>
+                simp only [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+                rw [hfold _ vs (by simp; omega)]
+            | .sharedExists none, _ => simp [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            | .regular, _ => simp [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+            | .fnptr, _ => simp [Value.eraseCyclicSets, Value.sharedHiddenConstraints]
+  intro m v
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m
+
+/-- `shc_closed(Γ, Ω)` only depends on `Ω` up to its stored cyclic sets. -/
+theorem ShcClosed.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
+    (h : ShcClosed Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') : ShcClosed Γ Ω' := by
+  intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hh hl c hc
+  obtain ⟨b, hb', hbe⟩ := hb.cyclicSetsEq heq.symm
+  simp only [Value.eraseCyclicSets] at hbe
+  have hb₀ := Value.eq_shrBorrow_of_eraseCyclicSets hbe.symm
+  subst hb₀
+  obtain ⟨l, hl', hle⟩ := hl.cyclicSetsEq heq.symm
+  simp only [Value.eraseCyclicSets] at hle
+  obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets hle.symm
+  rw [← Value.sharedHiddenConstraints_eraseCyclicSets, ← hu,
+    Value.sharedHiddenConstraints_eraseCyclicSets] at hc
+  exact h π_b ℓ α₀ τ₀ α τ π_l vis ρ u hb' hh hl' c hc
+
 /-- `hidden_constraints_valid` only depends on the environment up to its stored
     cyclic sets. -/
 theorem HiddenConstraintsValid.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
@@ -2255,7 +2349,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
     {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hcov : Env.EnlargeCovered Γ Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := hinv
   have heq := h.cyclicSetsEq
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω := hwf
   have hagree := (h.readsBack_agree hwf'.cyclicSetsAgree
@@ -2273,9 +2367,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
   case refine_4 => exact hhwf.of_cyclicSetsEq heq
   case refine_5 => exact hhcv.of_cyclicSetsEq heq
   case refine_6 => exact hcsc.enlarge h hwf' hcov
-  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after enlarging cyclic sets: the shared borrows and loans are
-    -- those of `Ω` up to the sets `Α_c` of cyclic values, which `shared_hidden_constraints` ignores.
-    exact sorry
+  case refine_7 => exact hshc.of_cyclicSetsEq heq
 
 /-- The direct-step form of `EnlargeCyclicSets.preserves_simInvariant`. -/
 theorem DirectEnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
