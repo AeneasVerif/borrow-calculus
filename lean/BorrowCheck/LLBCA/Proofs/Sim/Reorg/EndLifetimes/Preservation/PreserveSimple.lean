@@ -447,9 +447,13 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         /- TODO(exadt-w3): `Env.LoanViewsSat (Γ.killSet Alpha) Ω`: the hypothesis of the view
            transports (`Value.SatBelowMode`) for the shared-loan contents, in the modes of their
            live shared borrows. It follows from the per-step saturation for a non-hidden `α₀`
-           (`HiddenSaturated.loansHiddenSat`), which is established before the BC step but is
-           neither threaded to the ReorgEnd steps nor kept by them (a give-back moves values
-           below shared loans, Reorg-AddHiddenConstraint). -/
+           (`HiddenSaturated.loansHiddenSat`, `Env.LoansHiddenSat.satBelowMode`), which is
+           established before the BC step but is not kept by the ReorgEnd steps: a give-back
+           (ReorgEnd-MutableBorrow-Kill) below a live shared loan breaks it, and Reorg-EndLifetimes
+           runs its ReorgEnd steps at the fixed context `Γ.killSet Alpha`, so the re-saturation
+           (`HiddenConstraintsValid.resaturate`) can only follow the whole group. Needs the
+           Lean-only reorganization invariant to check the shared views at a re-saturated
+           context (Session 17 report, w1). -/
         exact sorry)
       hread
       hlocalTransform htargetRootWf
