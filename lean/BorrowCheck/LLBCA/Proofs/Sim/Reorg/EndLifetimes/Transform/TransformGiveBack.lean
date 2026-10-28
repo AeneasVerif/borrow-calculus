@@ -2258,7 +2258,8 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c γ σ_p_0 σ_p σ_c_0 σ_c v_c)) :
     ∃ π' δ θ_p_0 θ_p θ_c_0 θ_c v'_c,
       EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c v'_c) ∧
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'_c.toBC v_c.toBC ∧
+      (BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'_c.toBC v_c.toBC ∨
+        Value.ContentRel D Δ v_c v'_c) ∧
       Value.HiddenGrows v_c v'_c ∧
       Env.GivenBack π_b π_l π π' := by
   by_cases hprefix : Path.IsPrefix π_b π
@@ -2275,15 +2276,10 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
       δ, θ_p_0, θ_p, θ_c_0, θ_c, v'_c,
       hwrite_l.read_written.append
         (Read.givenBack_inner_intro htarget),
-      ?_, hrel.hiddenGrows,
+      .inr hrel, hrel.hiddenGrows,
       .moved hpath rfl
         ((PathElems.branches_givenBack vis_l R').trans
           (PathElems.branches_eq_of_borrowTrace_eq htrace))⟩
-    -- TODO(exadt-w3): `v'_c.toBC ≤ v_c.toBC` in `Γ.killSet Alpha`: the retained value of the
-    -- linked cyclic borrow is now related by content subtyping steps (`ContentRel`), whose
-    -- contexts are existentially quantified; needs `ContentRel` to record the steps' context
-    -- (the one of the sequence links) and `Subtype.toBC` along them.
-    sorry
   · obtain ⟨v₁_c, hread₁, hsub₁⟩ :=
       hwrite_b.cyclicMutBorrowTarget_subtype hD hbindingsWf
         hborrow hdata_b hread hprefix
@@ -2312,7 +2308,8 @@ private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : 
     have hw₂eq := EnvRead.det hw₂ hread₂
     subst hw₂eq
     exact ⟨π, γ, σ_p_0, σ_p, σ_c_0, σ_c, v₂_c, hread₂,
-      BC.Subtype.trans hsub₂ hsub₁, Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂), .same rfl⟩
+      .inl (BC.Subtype.trans hsub₂ hsub₁),
+      Value.HiddenGrows.cyclicMutBorrow_inv (hgrow₁.trans hgrow₂), .same rfl⟩
 
 /-! ### The merged UNICITY fields across a give-back -/
 
@@ -2869,14 +2866,29 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
         (by simp [ReservedDescriptor.Side]) rfl
 
 /-! ### The cyclic cross-links across a give-back -/
-private theorem Value.hasType_of_subtype_toBC {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet}
-    {v w : Value} {τ : BC.Value}
-    (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
-    (hhid : w.hiddenOf ≤ v.hiddenOf)
-    (htype : HasType D Δ Γ Α w τ) :
-    HasType D Δ Γ Α v τ :=
-  HasType.ofSubtypeBack_at hsub hhid htype
+/-- The current types of two cyclic mutable borrows whose retained values are related by a
+    BC step back or by content subtyping steps are compatible: each current type is compatible
+    with its retained value's image (`has_type`), and the two images are compatible. -/
+private theorem Value.cyclicMutBorrow_current_compat {Δ : TyVarCtx}
+    {Γ Γ' Γs : LftCtx} {Α Α' Αs : BC.LftSet} {allowDead allowDead' : Bool}
+    {ℓ ℓ' : LoanId} {Α_c Α_c' : BC.LftSet} {β β' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c v'_c : Value}
+    (hD : D.WellFormed)
+    (hwb : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).WellFormed
+      D Δ Γ Α allowDead)
+    (hwb' : (Value.cyclicMutBorrow ℓ' Α_c' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c).WellFormed
+      D Δ Γ' Α' allowDead')
+    (hrel : BC.Subtype D Δ.toBC Γs Αs v'_c.toBC v_c.toBC ∨ Value.ContentRel D Δ v_c v'_c) :
+    BC.Compat D τ_c τ'_c := by
+  have hw := hwb.2.2.2.1.weak hD
+  have hw' := hwb'.2.2.2.1.weak hD
+  have hc : BC.Compat D v_c.toBC τ_c := hwb.2.2.1.wf_compat hD hw.toBCWF
+  have hc' : BC.Compat D v'_c.toBC τ'_c := hwb'.2.2.1.wf_compat hD hw'.toBCWF
+  have hvv : BC.Compat D v_c.toBC v'_c.toBC := by
+    rcases hrel with hsub | hcr
+    · exact (hsub.toCompat hD hw'.toBCWF).symm
+    · exact (hcr.weak_compat hD hw).2
+  exact hc.symm.trans (hvv.trans hc')
 
 /-- `Env.WellFormed.cmlToCmb` across a give-back. -/
 theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
@@ -2924,13 +2936,12 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
     Env.giveBack_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
   obtain ⟨π_b₀, δ_b, θ_p_0, θ_p, θ_c_0, θ_c, w_c, hborrow₀, htype₀⟩ :=
     hwf.cmlToCmb hsource
-  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v_c, hborrow', hsub, hgrow, _⟩ :=
+  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v_c, hborrow', hsub, -, _⟩ :=
     Env.giveBack_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret hborrow₀
   have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
   have hwb' := Env.wellFormed_read_at hbindingsWf₂ hborrow' hD
-  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
-    (Value.hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  have hcur := Value.cyclicMutBorrow_current_compat hD hwb₀ hwb' hsub
   exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v_c, hborrow', hcur.symm.trans htype₀⟩
 
 /-- `Env.WellFormed.cmbToCml` across a give-back. -/
@@ -2983,7 +2994,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
   obtain ⟨π_l', vis', γ', τs', hloan', _⟩ :=
     Env.giveBack_cyclicMutLoanTarget hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hloan₀
-  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v'_c, hborrow', hsub, hgrow, _⟩ :=
+  obtain ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v'_c, hborrow', hsub, -, _⟩ :=
     Env.giveBack_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hret hborrow₀
   have hpath : π' = π :=
@@ -2995,8 +3006,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
   subst hτ hv
   have hwb₀ := Env.wellFormed_read_at hwf.bindingsWf hborrow₀ hD
   have hwb' := Env.wellFormed_read_at hbindingsWf₂ hread hD
-  have hcur := Value.cyclicMutBorrow_compat_of_hasType hD hwb'
-    (Value.hasType_of_subtype_toBC hsub hgrow.le hwb₀.2.2.1)
+  have hcur := Value.cyclicMutBorrow_current_compat hD hwb₀ hwb' hsub
   exact ⟨π_l', vis', γ', τ_f, τs', hloan', hcur.symm.trans htype₀⟩
 
 end BorrowCheck.LLBCA
