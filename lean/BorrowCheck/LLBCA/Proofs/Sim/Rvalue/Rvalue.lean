@@ -1143,7 +1143,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   let target :=
     Value.shrBorrow ℓ β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ' ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext _, hwfτc, hwfτc⟩
+    ⟨BC.ExtSubtype.refl_ext _, BC.LftLe.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -1365,7 +1365,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c₁.wellFormedWF hD hwf_a
   have hwfTarget : target.WellFormed D Δ Γ' ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext _, hwfτc, hwfτc⟩
+    ⟨BC.ExtSubtype.refl_ext _, BC.LftLe.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
@@ -1547,7 +1547,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     hrel_c₁.wellFormedWF hD hwf_a
   have hwfTarget : target.WellFormed D Δ Γ' ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext _, hwfτc, hwfτc⟩
+    ⟨BC.ExtSubtype.refl_ext _, BC.LftLe.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
@@ -2023,7 +2023,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LftCtx} {Γ' :
       by simp [BC.LftVar.openFreeList, hlκ], hsigeq ▸ .refl rfl,
       hsigeq ▸ hvsig⟩,
     hwsig, hτw, hτsym, hτv, hmove, fun j τ_j hj hc => ?_,
-    fun γ hγ j τ_j hj => ?_, .refl rfl, hwsig, ⟨n, C, τs', τ', hshape⟩⟩,
+    fun γ hγ j τ_j hj => ?_, BC.ExtSubtype.refl_ext _, hwsig, ⟨n, C, τs', τ', hshape⟩⟩,
     ⟨hτv, hvsig, hvsig⟩⟩
   · -- the forget clause, at the opening lifetimes of `Rv-FnPtr`
     exact ⟨βs, hfrF, hΓ' ▸ hforget j τ_j hj hc⟩

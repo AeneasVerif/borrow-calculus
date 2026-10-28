@@ -834,8 +834,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.deadShrBorrow none τ₀ τ).WellFormed
               D Δ (Γ.killSet Alpha) Α true := by
         intro Α holdWf
-        exact ⟨.empty, holdWf.2.1, ExtSubtype.sharedExists_dead_none hinv.wellFormed.declsWf hdead
-          holdWf.2.2.1 holdWf.2.2.2, holdWf.2.2.2⟩
+        exact ⟨holdWf.1.shrBorrow_reanchor (.deadLe hdead) (.deadLe .empty), .empty,
+          holdWf.2.2.1, holdWf.2.2.2⟩
       have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.deadShrBorrow α τ₀ τ) →
@@ -890,8 +890,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               D Δ (Γ.killSet Alpha) Α true →
             (Value.shrBorrow ℓ α₀ τ₀ none τ).WellFormed
               D Δ (Γ.killSet Alpha) Α true :=
-        fun holdWf => ⟨.deadLe .empty, ExtSubtype.sharedExists_dead_none hinv.wellFormed.declsWf
-          hdead holdWf.2.1 holdWf.2.2.1, holdWf.2.2⟩
+        fun holdWf => ⟨holdWf.1.shrBorrow_reanchor (a' := some α₀) (b' := none) (.refl rfl)
+          (.deadLe .empty), .deadLe .empty,
+          holdWf.2.2⟩
       have hnewForget : ∀ {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool},
           Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y inside
               (.shrBorrow ℓ α₀ τ₀ α τ) →

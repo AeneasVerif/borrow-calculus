@@ -1107,7 +1107,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | deadShrBorrow hτ hge hview =>
           /- As for `Subtype-DeadMutableBorrow`; the whole-borrow premise is moved
              from the dead `α^?` to the dead `β^?` by ExtSubtype-SharedBorrow. -/
-          have hdead := hP.2.lftDead hwf.1
+          have hdead := hP.2.lftDead hwf.2.1
           refine .deadShrBorrow rfl hτ
             (BC.LftLe.deadLe (BC.LftDead.leDead hdead hge)) (BC.ExtSubtype.trans_ext ?_ hview)
           exact .shrBorrow rfl rfl (BC.LftLe.deadLe hdead)
@@ -1466,7 +1466,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftC
       | resBorrowExists hmρ ha₀ hb₀ hmem hc' hview =>
           exact .resBorrowExists rfl hmρ ha₀ hb₀ (hmem' hmem) hc' hview
     case cyclicResLoan =>
-      intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent ih
+      intro Α Λ v v' c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hcontent _ ih
         hΓx Αw hret hwf Γ' m τ hP hm hc
       subst v; subst v'
       have hmem' : ∀ {τ_view : BC.Value}, τ_view ∈ f :: ts → τ_view ∈ f :: ts' :=

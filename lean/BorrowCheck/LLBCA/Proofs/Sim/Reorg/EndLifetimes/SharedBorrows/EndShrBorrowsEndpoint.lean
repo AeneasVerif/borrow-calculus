@@ -237,7 +237,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=
-            .leDead (hdead α₀ hα₀) hwf.1
+            .leDead (hdead α₀ hα₀) hwf.2.1
           have hend' :
               BC.Value.EndLifetimes D (Γ.killSet Alpha)
                 (.shrBorrow α τ) target := by

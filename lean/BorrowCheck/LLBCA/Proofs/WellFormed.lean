@@ -111,7 +111,7 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
     α = none := by
   cases α with
   | none => rfl
-  | some α => exact (hwf.1.not_live hal.1).elim
+  | some α => exact (hwf.2.1.not_live hal.1).elim
 
 /-- The enclosing-shared-loan index the well-formedness descent reaches at the
     end of the path `P`, started from the ambient index `Α` at `v`.
@@ -243,12 +243,13 @@ theorem Value.WellFormed.fnPtr_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   exact hwfn.toL
 
 /-- The pinned initial visible type of a well-formed function pointer is a
-    well-formed shared subtype of its visible type. -/
+    well-formed `shared-strict` extended subtype of its visible type. -/
 theorem Value.WellFormed.fnPtr_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
-    BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Value.WellFormedL D Δ.toBC τ_fn_0 ∧
+    BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ_fn ∧
+      BC.Value.WellFormedL D Δ.toBC τ_fn_0 ∧
       ∃ n C τs_0 τ'_0, τ_fn_0 = .fnPtr n C τs_0 τ'_0 := by
   obtain ⟨f_d, hf, hlen, n, C₀, τs_fn, τ', heq, hsig, hwfn, hwτ, hsym, hval, hmove, hforget,
     hγ, hss, hw₀, hshape⟩ := h
@@ -766,7 +767,7 @@ theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
       FnPtrForget D Δ Γ' n C₀ (τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) τ_j)
     (hstar : FnPtrStar D Δ Γ' f_d τ_fn_0
       (if allowDead' then τs.map (BC.Value.endDeadLifetimes Γ') else τs))
-    (hpin : BC.SharedSubtype D Δ.toBC Γ' τ_fn_0 τ_fn) :
+    (hpin : BC.ExtSubtype D Δ.toBC (.ext Γ') ∅ .sharedStrict τ_fn_0 τ_fn) :
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ' Α' allowDead' := by
   have hforget₀ := @Value.WellFormed.fnPtr_forget _ _ _ _ _ _ _ _ _ _ hf h
   obtain ⟨f_d', hf', hlτ, n, C₀, τs_fn, τ', heq, -, hwτ, hwfs, hsym, -, hmove, -, -, -, hw₀,
@@ -857,7 +858,7 @@ theorem Value.WellFormed.fnPtr_retype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (_hf : D.HasFunDecl f f_d)
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
     (hwτ : BC.Value.WellFormed D Δ.toBC τ'_fn)
-    (hpin : BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn)
+    (hpin : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ'_fn)
     (hshape : ∃ n C τs' τ', τ'_fn = .fnPtr n C τs' τ') :
     (Value.fnPtr f τs τ'_fn τ_fn_0).WellFormed D Δ Γ Α allowDead := by
   obtain ⟨f_d', hf', hlτ, n, C₀, τs_fn, τ', heq, hsig, -, hwfs, hsym, hvalid, hmove, hforget,
@@ -875,7 +876,7 @@ theorem Value.WellFormed.fnPtr_selfView {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hpin := h.fnPtr_pin.1
   obtain ⟨n, C, τs', τ', hτ⟩ := h.fnPtr_shape
   exact .fnPtr (n := n) (C' := C) (τs' := τs') (τ'_out := τ') rfl hτ
-    (BC.SharedSubtype.toExt hm hpin)
+    (BC.ExtSubtype.strict_to_shared hm hpin)
 
 
 /-- A function pointer that is well formed in either mode is well formed in the
@@ -3042,7 +3043,7 @@ theorem Value.WellFormed.fnPtr_mono_equiv {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α 
   refine Value.WellFormed.fnPtr_of_star hf hwf
     ((hwf.fnPtr_sig0 hf).mono_equiv hΓΓ' hΓ'Γ)
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
-    (hwf.fnPtr_pin.1.mono hΓΓ')
+    (hwf.fnPtr_pin.1.equiv_ext hΓΓ' hΓ'Γ)
   · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
   · subst heq
@@ -3449,7 +3450,7 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
   refine Value.WellFormed.fnPtr_of_star hf hwf
     ((hwf.fnPtr_sig0 hf).mono hD hf (fun τ hτ => (hwfs τ hτ).closed) hΓΓ' hDeadBack)
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
-    (hwf.fnPtr_pin.1.mono hΓΓ')
+    (hwf.fnPtr_pin.1.mono_ext hD hΓΓ' hwf.fnPtr_pin_wf)
   · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
   · subst heq
@@ -3805,10 +3806,11 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono_ext hD hΓΓ' hwf.2.2.1,
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow (α := some _) rfl hwf.2.2.1), hΓΓ'.lftLe hwf.2.1,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono_ext hD hΓΓ' hwf.2.2.2, hwf.2.2.2⟩
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow rfl hwf.2.2.2), hΓΓ'.lftDead hwf.2.1, hwf.2.2.1,
+              hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             apply ih hDeadBack hwf
@@ -4755,7 +4757,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · exact (hwf.2.2.2.2.2.2.2 _ hmem).toL
         | deadShrBorrow α τ₀ τ =>
             simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
-            exact (hwf.2.1).toL
+            exact (hwf.2.2.1).toL
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.toBC, BC.Value.WellFormedL.box_iff]
@@ -4830,7 +4832,7 @@ theorem deadShrBorrow_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {α : Option Lifetime} {τ_b_0 τ_b : BC.Value}
     (h : (Value.deadShrBorrow α τ_b_0 τ_b).WellFormed D Δ Γ Α allowDead) :
     BC.Value.WellFormedL D Δ.toBC τ_b :=
-  h.2.1.toL
+  h.2.2.1.toL
 
 theorem bot_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {τ₀ : BC.Value} {v? : Option Value}
@@ -5258,7 +5260,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   (fun τ hτ => (hwf.2.2.2.2.2.2.2 τ hτ).closed)⟩
             exact ⟨BC.Value.WellFormedL.toLayout hwf.toBC hcl, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1,
               fun τ hτ => (hwf.2.2.2.2.2.2.2 τ hτ)⟩
-        | deadShrBorrow α τ₀ τ => simp only [Value.BCWellFormed]; exact ⟨hwf.2.1, hwf.2.2.2⟩
+        | deadShrBorrow α τ₀ τ => simp only [Value.BCWellFormed]; exact ⟨hwf.2.2.1, hwf.2.2.2⟩
         | box w =>
             change w.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.BCWellFormed]

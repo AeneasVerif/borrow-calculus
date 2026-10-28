@@ -3046,6 +3046,33 @@ theorem ExtSubtype.toCompatRec_target {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
   have hc₀ := (h.closed_iff hD).mpr hc
   Compat.ofShapeRec ((h.wellFormedL_iff hD hc₀).mpr hw) hw hc₀ hc h.toShape
 
+/-- Extended subtyping between two shared borrows relates layout-compatible
+    borrowed types (well-formed, closed contents). -/
+theorem ExtSubtype.shrBorrow_compat {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : ExtLftCtx} {Α : LftSet} {m : ExtSubtypeMode} {α β : Option LftVar} {τ τ' : Value}
+    (h : ExtSubtype D Δ Γ Α m (.shrBorrow α τ) (.shrBorrow β τ'))
+    (hw : τ.WellFormedL D Δ) (hw' : τ'.WellFormedL D Δ) (hc : τ.Closed) (hc' : τ'.Closed) :
+    Compat D τ τ' := by
+  have hs := h.toShape
+  simp only [Value.shape, Shape.shrBorrow.injEq] at hs
+  exact Compat.ofShapeRec hw hw' hc hc' hs
+
+/-- **Re-anchoring a shared-borrow step** in `ext(Γ₀)`: the source borrow may be
+    lengthened and the target borrow shortened (ExtSubtype-SharedBorrow with reflexive
+    contents, composed by ExtSubtype-Trans). -/
+theorem ExtSubtype.shrBorrow_reanchor {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {Α : LftSet} {m : ExtSubtypeMode} {a a' b b' : Option Lifetime} {τ₀ τ : Value}
+    (h : ExtSubtype D Δ (.ext Γ₀) Α m (.shrBorrow a τ₀) (.shrBorrow b τ))
+    (ha : LftLe Γ₀ a a') (hb : LftLe Γ₀ b' b) :
+    ExtSubtype D Δ (.ext Γ₀) Α m (.shrBorrow a' τ₀) (.shrBorrow b' τ) := by
+  have hpre : ExtSubtype D Δ (.ext Γ₀) Α m (.shrBorrow a' τ₀) (.shrBorrow a τ₀) :=
+    .shrBorrow rfl rfl ha ⟨ExtLftCtx.notForbidden_ext Γ₀ a', ExtLftCtx.notForbidden_ext Γ₀ a⟩
+      (by rw [ExtLftCtx.seal_ext]; exact ExtSubtype.refl_ext τ₀)
+  have hpost : ExtSubtype D Δ (.ext Γ₀) Α m (.shrBorrow b τ) (.shrBorrow b' τ) :=
+    .shrBorrow rfl rfl hb ⟨ExtLftCtx.notForbidden_ext Γ₀ b, ExtLftCtx.notForbidden_ext Γ₀ b'⟩
+      (by rw [ExtLftCtx.seal_ext]; exact ExtSubtype.refl_ext τ)
+  exact (hpre.trans_ext h).trans_ext hpost
+
 /-- Well-formedness of an extended subtyping source from its target. -/
 theorem ExtSubtype.wf_bwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
     {m : ExtSubtypeMode} {τ τ' : Value} (h : ExtSubtype D Δ Γ Α m τ τ') (hD : D.WellFormed)

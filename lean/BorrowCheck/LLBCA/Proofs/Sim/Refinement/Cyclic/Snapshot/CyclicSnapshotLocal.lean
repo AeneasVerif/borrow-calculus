@@ -557,7 +557,9 @@ private theorem snapshot_shape_of_wellFormed
       cases hidden with
       | false => simp only [Value.cyclicSnapshot, Bool.false_eq_true, if_false, Value.toBC]
       | true =>
-          simp only [Value.cyclicSnapshot, if_true, Value.toBC, BC.Value.shape, hv.2.1.toShape]
+          have h₀ := hv.1.toShape
+          simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at h₀
+          simp only [Value.cyclicSnapshot, if_true, Value.toBC, BC.Value.shape, h₀]
   | ifThenElse s b child τ_i_0 τ =>
       have hw' : (child.cyclicSnapshot bases hidden Α).toBC.shape = τ.shape := by
         exact hw.2.2.1.toShape
@@ -1268,7 +1270,9 @@ theorem Value.cyclicSnapshot_wellFormed_of
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hv
-      | true => exact ⟨hv.1, BC.ExtSubtype.refl_ext _, hv.2.2.1, hv.2.2.1⟩
+      | true =>
+          exact ⟨(BC.ExtSubtype.refl_ext _).shrBorrow_reanchor (a' := some α₀) (b' := α)
+              (.refl rfl) hv.2.1, hv.2.1, hv.2.2.1, hv.2.2.1⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have hwBase := (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).1
       have hview := (hb.cmlView (.base rfl rfl)).1

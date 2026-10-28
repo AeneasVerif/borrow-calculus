@@ -126,9 +126,10 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       · exact Or.inl ⟨hd.1, hΓ.lftDead hd.2⟩
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      exact ⟨hΓ.lftLe h.1, h.2.1.mono_ext hD hΓ h.2.2.1, h.2.2.1, h.2.2.2⟩
+      exact ⟨h.1.mono_ext hD hΓ (.shrBorrow (α := some _) rfl h.2.2.1), hΓ.lftLe h.2.1, h.2.2.1,
+        h.2.2.2⟩
   | deadShrBorrow α τ₀ τ =>
-      exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono_ext hD hΓ h.2.2.2, h.2.2.2⟩
+      exact ⟨h.1.mono_ext hD hΓ (.shrBorrow rfl h.2.2.2), hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2⟩
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead

@@ -1059,7 +1059,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           have hsub' := hsub.expandRec hD s c hsigwf.toL (by lcv_close)
           rw [BC.Value.expand_eq_self s c _ (by rw [hsigsym]; exact Finset.notMem_empty s)]
             at hsub'
-          have hpin' := hpin.expandRec hD s c hw₀.toL (by lcv_close)
+          have hpin' := hpin.expandRec hD s c hw₀.toL (by lcv_close) (ext_exists_inter_consumed _)
           have hX : Γ.lifetimes ∪ (τ_fn_0.expandFn s c).allLifetimes ∪ BC.Values.allLifetimes τs ⊆
               Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs :=
             Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _)
@@ -1179,14 +1179,18 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.WellFormed] at hw
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
-          exact ⟨hw.1, hw.2.1.expandRec hD s c hw.2.2.1.toL (by lcv_close) (ext_exists_inter_consumed _),
-            hτ hw.2.2.1, hτ hw.2.2.2⟩
+          have hw₀ := BC.Value.WellFormed.shrBorrow (α := some α₀) rfl hw.2.2.1
+          have hpin := hw.1.expandRec hD s c hw₀.toL hw₀.closed (ext_exists_inter_consumed _)
+          simp only [BC.Value.expandFn] at hpin
+          exact ⟨hpin, hw.2.1, hτ hw.2.2.1, hτ hw.2.2.2⟩
       | deadShrBorrow α τ₀ τ =>
           simp only [Value.WellFormed] at hw
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
-          exact ⟨hw.1, hτ hw.2.1, hw.2.2.1.expandRec hD s c hw.2.2.2.toL (by lcv_close) (ext_exists_inter_consumed _),
-            hτ hw.2.2.2⟩
+          have hw₀ := BC.Value.WellFormed.shrBorrow (α := α) rfl hw.2.2.2
+          have hpin := hw.1.expandRec hD s c hw₀.toL hw₀.closed (ext_exists_inter_consumed _)
+          simp only [BC.Value.expandFn] at hpin
+          exact ⟨hpin, hw.2.1, hτ hw.2.2.1, hτ hw.2.2.2⟩
       | resBorrow res ℓ α₀ α p ts β₀ β f₀ f =>
           simp only [Value.WellFormed] at hw
           obtain ⟨h₁, h₂, h₃, h₄, hseq, hcl, hpin, hpw, hfw, htw⟩ := hw

@@ -407,6 +407,7 @@ private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx}
   have hstep : Subtype D Δ (.ext Γ) Α Λ (.cyclicResLoan false ℓ Α_c β₀ β f ts c)
       (.cyclicResLoan false ℓ Α_c β₀ β f (ts ++ [τ]) c) :=
     .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq hw.2.1 (.refl rfl)
+      hw.2.2.2.2.1
   refine ⟨_, hstep, ?_, hw.subtype hD hstep, ?_, ?_, fun _ _ => Nat.le_refl _, Nat.le_refl _,
     by simp only [Value.hiddenAdt, subset_refl],
                   by simp only [Value.retained]⟩
@@ -3200,7 +3201,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         (.cyclicResLoan true ℓ Α_c β₀ b f τs current)
                         (.cyclicResLoan false ℓ Α_c β₀ b f (τs ++ [τ'_inner]) current) :=
                       .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq (fun _ => hd)
-                        (.refl rfl)
+                        (.refl rfl) hwf.2.2.2.2.1
                     have hstep : Subtype D Δ (.ext Γ) Α Λ
                         (.cyclicResLoan true ℓ Α_c β₀ b f τs current)
                         (.fakeMutLoan β (.cyclicResLoan false ℓ Α_c β₀ b f (τs ++ [τ'_inner]) current)) :=
@@ -3231,6 +3232,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           (.cyclicResLoan true ℓ Α_c β₀ b f τs current)
                           (.cyclicResLoan true ℓ Α_c β₀ b' f (τs ++ [τ'_inner]) current) :=
                         .cyclicResLoan rfl rfl hα ⟨[τ'_inner], rfl⟩ hseq (by simp) (.refl rfl)
+                          hwf.2.2.2.2.1
                       refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_,
                         fun Alpha hdead => by
                           have hb' : b' ∉ Alpha := fun hb' =>
@@ -4170,7 +4172,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (.cyclicResLoan true ℓ Α_c b₀ b f ts current)
                       (.cyclicResLoan false ℓ Α_c b₀ b f (ts ++ [τ']) current) :=
                     .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq (fun _ => hdead)
-                      (.refl rfl)
+                      (.refl rfl) hwf.2.2.2.2.1
                   refine ⟨_, hs, ?_, hwf.subtype hD hs, ?_, ?_, fun _ _ => Nat.le_refl _,
                     Nat.le_refl _, by simp only [Value.hiddenAdt, subset_refl],
                   by simp only [Value.retained]⟩

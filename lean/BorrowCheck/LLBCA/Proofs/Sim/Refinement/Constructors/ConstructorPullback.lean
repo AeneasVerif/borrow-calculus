@@ -1088,7 +1088,7 @@ theorem SharedSubtypeVT.constructor_source
       | none => trivial
       | some β =>
           have hd : BC.LftDead Γ α := by
-            exact hw.1
+            exact hw.2.1
           exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp htl.unfoldStep.1)
             (BC.LftDead.leDead hd hge)).elim
   | virtualMutLoanSkip hv hs

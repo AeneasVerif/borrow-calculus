@@ -451,7 +451,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-      have he := dead_valid_none hlocal.1 hv.1
+      have he := dead_valid_none hlocal.2.1 hv.1
       subst α
       rfl
   | shrBorrowKeep hr hd hl hw =>

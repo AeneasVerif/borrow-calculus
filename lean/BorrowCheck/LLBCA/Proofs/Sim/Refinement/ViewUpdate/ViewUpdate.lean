@@ -1021,7 +1021,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | deadShrBorrow a τ₀ t =>
-      have hd : BC.LftDead Γ a := hw.1
+      have hd : BC.LftDead Γ a := hw.2.1
       have hla : BC.LftLiveOpt Γ a := hl.1
       cases a with
       | some a => exact (hd.not_live hla).elim

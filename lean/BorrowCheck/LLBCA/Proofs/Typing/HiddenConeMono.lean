@@ -865,10 +865,11 @@ theorem Value.WellFormed.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono_ext hD hΓΓ' hwf.2.2.1,
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow (α := some _) rfl hwf.2.2.1), hΓΓ'.lftLe hwf.2.1,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono_ext hD hΓΓ' hwf.2.2.2, hwf.2.2.2⟩
+            exact ⟨hwf.1.mono_ext hD hΓΓ' (.shrBorrow rfl hwf.2.2.2), hΓΓ'.lftDead hwf.2.1, hwf.2.2.1,
+              hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             apply ih hDeadBack (Value.hiddenOf_child_sub (e := .deref) rfl hvE) hwf

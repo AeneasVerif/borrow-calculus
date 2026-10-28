@@ -2152,7 +2152,7 @@ private theorem pinnedView_substLifetimes {Δ : TyVarCtx}
     needed: a dead lifetime of the type arguments or of the pinned type could be
     identified with others (investigation report, item 6). -/
 private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.WellFormed)
-    (σ : Lifetime → Lifetime)
+    (σ : Lifetime → Lifetime) (hinj : Function.Injective σ)
     {Γ Γ' : LftCtx}
     (hcompat : LftSubstCompat σ Γ)
     (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ)
@@ -2169,7 +2169,8 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
   obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, hsigP, hwτ, hwfs, hsym, hvalid, hmove, hforget,
     hγ, hpin, hw₀, hshape⟩ := h
   subst heq
-  have hpinT := BC.SharedSubtype.substLifetimes (Δ := Δ) σ (hcompat := hcompat) hpin
+  have hpinT := BC.ExtSubtype.substLifetimes_ext (Δ := Δ) σ hinj (hcompat := hcompat) hpin
+  rw [Finset.image_empty] at hpinT
   rw [hcompat.tight_eq] at hpinT ⊢
   have hliveT : ∀ a, BC.LftLive Γ a → BC.LftLive (Γ.substLifetimes σ) (σ a) :=
     fun a ha => hcompat.live_iff.mpr ha
@@ -2658,7 +2659,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | lit =>
             simp only [Value.substLifetimes, Value.WellFormed]
         | fnPtr f τs τ_fn τ_fn_0 =>
-            exact Value.WellFormed.fnPtr_substLifetimes hD σ hcompat rfl h hval
+            exact Value.WellFormed.fnPtr_substLifetimes hD σ hinj hcompat rfl h hval
         | var name inner =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := h
             simp only [Value.substLifetimes]
@@ -2818,16 +2819,20 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.substLifetimes, Value.WellFormed,
               ] at h ⊢
-            exact ⟨BC.LftLe.substLifetimesTight σ h.1,
-              BC.ExtSubtype.substLifetimes_ext σ hinj h.2.1,
+            have hpin := BC.ExtSubtype.substLifetimes_ext σ hinj h.1
+            rw [Finset.image_empty] at hpin
+            simp only [BC.Value.substLifetimes, BC.LftVar.map_rename_bind] at hpin
+            exact ⟨hpin, BC.LftLe.substLifetimesTight σ h.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | deadShrBorrow α τ₀ τ =>
             simp only [Value.substLifetimes, Value.WellFormed,
               ] at h ⊢
-            exact ⟨BC.LftDead.substLifetimesTight σ h.1,
-              BC.Value.WellFormed.renameLifetimes σ h.2.1,
-              BC.ExtSubtype.substLifetimes_ext σ hinj h.2.2.1,
+            have hpin := BC.ExtSubtype.substLifetimes_ext σ hinj h.1
+            rw [Finset.image_empty] at hpin
+            simp only [BC.Value.substLifetimes, BC.LftVar.map_rename_bind] at hpin
+            exact ⟨hpin, BC.LftDead.substLifetimesTight σ h.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | box v =>
             simp only [Value.substLifetimes]

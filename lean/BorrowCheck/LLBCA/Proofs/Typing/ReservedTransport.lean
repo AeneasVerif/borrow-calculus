@@ -229,7 +229,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLft
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, BC.ExtSubtype.unseal hf, .none⟩ .nil
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c b₀ β β' f ts ts' hs ht hb hpre hseq hd hsub ih
+    intro Α Λ source target c c' vis vis' ℓ Α_c b₀ β β' f ts ts' hs ht hb hpre hseq hd hsub _ ih
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, BC.ExtSubtype.refl_ext _,
       .some (Relation.ReflTransGen.single ⟨_, _, _, hsub⟩)⟩ (ReservedRecords.prefix_both ih .loan)
