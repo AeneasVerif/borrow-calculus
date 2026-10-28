@@ -2891,7 +2891,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
-          hlocal.forgettable ForgetSide.inside (.root _ _) le_rfl
+          hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl
             hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow

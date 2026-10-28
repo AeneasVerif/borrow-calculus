@@ -392,64 +392,83 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : O
     along a path.
 
     The three disjuncts are the three ways the divergence is harmless.
-    `inside = true` makes the forgettability index inert
-    (`Forgettable.change_alpha_inside`). A `Frozen` source has no dead lifetime
+    Every lifetime of `Α` may be dead, kept in `Α'`, or below a lifetime of `Α'`
+    outside `S`, the target budget (`AlphaRetargetHidden`, D-FSIDE): the
+    forgettability transport `transportForgettableBackward_budget_w` then moves the
+    written value's well-formedness witnesses into `Α'` (the index is not inert at
+    `inside = true`, D-α). A `Frozen` source has no dead lifetime
     anywhere, which is what the `.var` clause of `Value.WellFormed` — the one
     clause that states its forgettability obligation at the fixed index `∅` —
     needs in order to descend at all. Failing both, every lifetime the descent
     accumulated must be dead or kept in `Α'`, so that `Value.WellFormed.change_alpha_core`
     moves the written value's well-formedness to `Α'` without any witness (a mere
     retargeting `β ≤ γ ∈ Α'` would need `γ` not hidden in the written value). -/
-def ForgetSide (Γ : LftCtx) (Alpha : Finset Lifetime)
-    (Α Α' : BC.LftSet) (inside : Bool) (source : Value) : Prop :=
-  inside = true ∨ source.FrozenValue (Γ.killSet Alpha) ∨
+def ForgetSide (Γ : LftCtx) (Alpha : Finset Lifetime) (S : Finset Lifetime)
+    (Α Α' : BC.LftSet) (source : Value) : Prop :=
+  AlphaRetargetHidden (Γ.killSet Alpha) S Α Α' ∨ source.FrozenValue (Γ.killSet Alpha) ∨
     ∀ β ∈ Α, BC.LftDead (Γ.killSet Alpha) β ∨ β ∈ Α'
 
-theorem ForgetSide.inside {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Α Α' : BC.LftSet} {source : Value} :
-    ForgetSide Γ Alpha Α Α' true source :=
-  Or.inl rfl
+/-- Tied indices: the well-formedness index is the forgettability index. -/
+theorem ForgetSide.tied {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α : BC.LftSet} {source : Value} :
+    ForgetSide Γ Alpha S Α Α source :=
+  Or.inl (.of_kept fun _ hβ => Or.inr hβ)
 
-theorem ForgetSide.of_frozen {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Α Α' : BC.LftSet} {inside : Bool} {source : Value}
+theorem ForgetSide.of_frozen {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α Α' : BC.LftSet} {source : Value}
     (h : source.FrozenValue (Γ.killSet Alpha)) :
-    ForgetSide Γ Alpha Α Α' inside source :=
+    ForgetSide Γ Alpha S Α Α' source :=
   Or.inr (Or.inl h)
 
-theorem ForgetSide.empty {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Α' : BC.LftSet} {inside : Bool} {source : Value} :
-    ForgetSide Γ Alpha ∅ Α' inside source :=
+theorem ForgetSide.empty {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α' : BC.LftSet} {source : Value} :
+    ForgetSide Γ Alpha S ∅ Α' source :=
   Or.inr (Or.inr (fun _ hβ => absurd hβ (by simp)))
 
 /-- Descent through a wrapper that leaves the well-formedness index alone. -/
-theorem ForgetSide.descend {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Α Α' : BC.LftSet} {inside : Bool} {source child : Value}
-    (h : ForgetSide Γ Alpha Α Α' inside source)
+theorem ForgetSide.descend {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α Α' : BC.LftSet} {source child : Value}
+    (h : ForgetSide Γ Alpha S Α Α' source)
     (hfrozen :
       source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
-    ForgetSide Γ Alpha Α Α' inside child := by
+    ForgetSide Γ Alpha S Α Α' child := by
   rcases h with h | h | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inl (hfrozen h))
-  · exact Or.inr (Or.inr h)
+  case inl => exact Or.inl h
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr => exact Or.inr (Or.inr h)
 
 /-- Descent through a *visible* shared loan, which grows both the well-formedness
     index and the forgettability index (`Forgettable-SharedLoan`) by the loan's
     lifetime. -/
-theorem ForgetSide.descend_insert {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Α Α' : BC.LftSet} {inside : Bool} {source child : Value}
+theorem ForgetSide.descend_insert {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α Α' : BC.LftSet} {source child : Value}
     {α : Option Lifetime}
-    (h : ForgetSide Γ Alpha Α Α' inside source)
+    (h : ForgetSide Γ Alpha S Α Α' source)
     (hfrozen :
       source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
-    ForgetSide Γ Alpha (insert α Α) (insert α Α') inside child := by
+    ForgetSide Γ Alpha S (insert α Α) (insert α Α') child := by
   rcases h with h | h | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inl (hfrozen h))
-  · refine Or.inr (Or.inr (fun β hβ => ?_))
+  case inl => exact Or.inl (h.insert α)
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr =>
+    refine Or.inr (Or.inr (fun β hβ => ?_))
     rcases Finset.mem_insert.mp hβ with rfl | hβ
-    · exact Or.inr (Finset.mem_insert_self _ _)
-    · exact (h β hβ).imp_right Finset.mem_insert_of_mem
+    case inl => exact Or.inr (Finset.mem_insert_self _ _)
+    case inr => exact (h β hβ).imp_right Finset.mem_insert_of_mem
+
+/-- Descent behind a borrow indirection, which filters both indices below the same
+    lifetime (`Value.WellFormed`, `Forgettable-MutableBorrow` / `-ReservedLoan`). -/
+theorem ForgetSide.descend_filterLe {Γ : LftCtx} {Alpha S : Finset Lifetime}
+    {Α Α' : BC.LftSet} {source child : Value} {μ : Option Lifetime}
+    (h : ForgetSide Γ Alpha S Α Α' source)
+    (hfrozen :
+      source.FrozenValue (Γ.killSet Alpha) → child.FrozenValue (Γ.killSet Alpha)) :
+    ForgetSide Γ Alpha S (BC.LftSet.filterLe (Γ.killSet Alpha) μ Α)
+      (BC.LftSet.filterLe (Γ.killSet Alpha) μ Α') child := by
+  rcases h with h | h | h
+  case inl => exact Or.inl (h.filterLe μ)
+  case inr.inl => exact Or.inr (Or.inl (hfrozen h))
+  case inr.inr => exact Or.inl ((AlphaRetargetHidden.of_kept h).filterLe μ)
 
 /-- Lean-only budget shift of an end-of-write forgettability transport (`source` replaced by
     `target`): `Y ⊎ hidden(target) ⊆ Y' ⊎ hidden(source)`, i.e. the target budget `Y'` covers
@@ -537,7 +556,7 @@ structure Value.EndWritePreserves
       ambient index. The budget moves by the shift `LftMultiset.ShiftLe` (a write may add
       hidden lifetimes, so the same budget before and after is not enough). -/
   forgettable : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha Α Α' inside source →
+      ForgetSide Γ Alpha Y'.toFinset Α Α' source →
       LftMultiset.ShiftLe Y Y' source.hiddenOf target.hiddenOf →
       source.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside source →
@@ -1990,7 +2009,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       new.WellFormed D Δ (Γ.killSet Alpha)
         (Value.alphaAt (Γ.killSet Alpha) Α source P) mode)
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' inside old →
+      ForgetSide Γ Alpha Y'.toFinset (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       old.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
@@ -2053,9 +2072,18 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_, ?_, ?_⟩
       · intro hhidden
         obtain ⟨hd, hty, hf⟩ := hwf.2.2.2.2.2.2.2.1 hhidden
+        have hsideC : ForgetSide Γ Alpha out.hiddenOf.toFinset
+            (BC.LftSet.filterLe (Γ.killSet Alpha) (some a₀) Α) ∅ current := by
+          /- TODO(exadt-w3): retargeting of the reserved loan's content index
+             `filter(Γ, α₀, Α)` into `∅` (`AlphaRetargetHidden`, witnesses outside
+             `hidden(out)`). The `res = false` clause of `Value.WellFormed` checks the content at
+             `filter(Γ, α₀, Α)` but stores its forgettability at `∅`; by D-α the move is not
+             available. D-RLF (store it at `filter(Γ, α₀, Α)`) is blocked by the rule premises
+             at `∅` (reports/exadt-par-w1.md, session 2). -/
+          sorry
         exact ⟨hd, HasType.ofSubtypeBack_alpha hsub
           (hw.hiddenGrows hread hgr).le hty,
-          hpres.forgettable ForgetSide.inside (.root _ _) le_rfl hf⟩
+          hpres.forgettable hsideC (.root _ _) le_rfl hf⟩
       · intro hvisible
         have hsrc := hend hvisible
         simp only [Value.Endable] at hsrc ⊢
@@ -2088,7 +2116,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             have hhid : current.hiddenOf ≤ out.hiddenOf := (hw.hiddenGrows hread hgr).le
             have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
             exact .resLoan rfl (le_trans hY₁ (hshC.mono hhid)) hcs (Chain.cons_kill_subtype hsub hty)
-              (hpres.forgettable ForgetSide.inside hshC (by cover_unwrap) hcurrent)
+              (hpres.forgettable (hside.descend_filterLe (fun h => h.2.2.2.2.1)) hshC
+                (by cover_unwrap) hcurrent)
               (hfuture.mono_budget (hshC.mono hhid))
         | _ => simp only [reduceCtorEq] at *
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hw ih =>
@@ -2098,8 +2127,15 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) (Α := Α_c) hwf.2.2.2.1 (by intro he; cases he)
         hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns hsv.2.2.2.1 hnv hgr (fun x hx hc => hfr x hx (by simpa only [Value.hiddenAdt] using hc))
+      have hsideC : ForgetSide Γ Alpha out.hiddenOf.toFinset Α_c ∅ current := by
+        /- TODO(exadt-w3): retargeting of the cyclic reserved loan's content index `Α_c` into
+           `∅` (`AlphaRetargetHidden`, witnesses outside `hidden(out)`). The cyclic-reserved-loan
+           clause of `Value.WellFormed` checks the content at `Α_c` but stores its
+           forgettability at `∅`; by D-α the move `Α_c → ∅` is not available. Same mismatch as
+           D-RLF (reports/exadt-par-w1.md, session 2). -/
+        sorry
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed,
-        hpres.forgettable ForgetSide.inside (.root _ _) le_rfl hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
+        hpres.forgettable hsideC (.root _ _) le_rfl hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), ?_, ?_⟩
       · cases vis with
         | false | true => exact .refl (by simp only [Value.toBC])
@@ -2245,8 +2281,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         by simpa only [Value.Endable] using hpres.endable, by
         simpa only [Value.toBC] using
           BC.SubtypeM.box rfl rfl hpres.subtype, ?_⟩
-      intro μ Α' Y Y' inside _ hsh hcov hf
-      exact .box rfl (hpres.forgettable ForgetSide.inside (by shift_unwrap) (by cover_unwrap)
+      intro μ Α' Y Y' inside hside hsh hcov hf
+      exact .box rfl (hpres.forgettable (hside.descend id) (by shift_unwrap) (by cover_unwrap)
         (Forgettable.box_inv hf))
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p
       current out P Q hsource hP htarget hinner ih =>
@@ -2309,7 +2345,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hshC : LftMultiset.ShiftLe Y Y' current.hiddenOf out.hiddenOf := by shift_unwrap
       exact .mutBorrow rfl (le_trans hY₁ (hshC.mono hhid)) (Finset.inter_empty _)
         (Chain.cons_kill_subtype hsub0 hsub_cf)
-        (hpres.forgettable ForgetSide.inside hshC (by cover_unwrap) hinner_cf)
+        (hpres.forgettable (hside.descend_filterLe (fun h => h.2.2.2.2)) hshC (by cover_unwrap)
+          hinner_cf)
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
       P Q hsource hP htarget hinner ih =>
       /- A cyclic mutable borrow hides its retained value from BC, so the BC
@@ -2347,7 +2384,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hhid : inner.hiddenOf ≤ out.hiddenOf := (hinner.hiddenGrows hreadInner hgr).le
       have hshC : LftMultiset.ShiftLe Y Y' inner.hiddenOf out.hiddenOf := by shift_unwrap
       exact .cyclicMutBorrow rfl (le_trans hY₁ (hshC.mono hhid)) (Finset.inter_empty _) hsub_cf
-        (hpres.forgettable ForgetSide.inside hshC (by cover_unwrap) hin_cf)
+        (hpres.forgettable ForgetSide.tied hshC (by cover_unwrap) hin_cf)
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -2374,11 +2411,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               exact hpres.subtype.mono (BC.Ctx.Le.kill_self (Γ.killSet Alpha) (some α₀)))
             (hinner.hiddenGrows hreadInner hgr).le
             hsourceWf.2.2.1
-      /- `Forgettable`'s index is inert at `inside = true`, so the obligation is
-         discharged at the ambient `Α` and then moved back down to `∅`. -/
+      have hsideV : ForgetSide Γ Alpha out.hiddenOf.toFinset Α ∅ inner := by
+        /- TODO(exadt-w3): retargeting of the virtual loan's content index `Α` into `∅`
+           (`AlphaRetargetHidden`, witnesses outside `hidden(out)`). The VML clause of
+           `Value.WellFormed` checks the content at `Α` but stores its forgettability at `∅`;
+           by D-α the move is not available. D-RLF (store it at `Α`) is blocked by the rule
+           premises at `∅` (reports/exadt-par-w1.md, session 2). -/
+        sorry
       have houtForget :
           Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true out :=
-        hpres.forgettable ForgetSide.inside (.root _ _) le_rfl
+        hpres.forgettable hsideV (.root _ _) le_rfl
           hsourceWf.2.2.2.2.1
       refine
         ⟨⟨hpres.wellFormed, hsourceWf.2.1, houtTyped,
@@ -2472,7 +2514,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hsourceEndable hreadInner hnewWf hnewForget hnewEndable hnewFrozen
         hnewSubtype hsv.2 hnv hgr (fun x hx hc => hfr x hx (by simpa only [Value.hiddenAdt] using hc))
       have hforgetOut : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-          ForgetSide Γ Alpha Α Α' inside (.shrLoan vis ℓ α inner) →
+          ForgetSide Γ Alpha Y'.toFinset Α Α' (.shrLoan vis ℓ α inner) →
           LftMultiset.ShiftLe Y Y' (Value.shrLoan vis ℓ α inner).hiddenOf
             (Value.shrLoan vis ℓ α out).hiddenOf →
           (Value.shrLoan vis ℓ α inner).hiddenOf ≤ Y →
@@ -2724,7 +2766,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       old.WellFormed D Δ (Γ.killSet Alpha) (Value.alphaAt (Γ.killSet Alpha) Α source P) mode →
       new.WellFormed D Δ (Γ.killSet Alpha) (Value.alphaAt (Γ.killSet Alpha) Α source P) mode)
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' inside old →
+      ForgetSide Γ Alpha Y'.toFinset (Value.alphaAt (Γ.killSet Alpha) Α source P) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       old.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
@@ -2842,7 +2884,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
       old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode →
       new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode)
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside old →
+      ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       old.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →
@@ -2998,7 +3040,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode →
       new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode)
     (hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside old →
+      ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α' old →
       LftMultiset.ShiftLe Y Y' old.hiddenOf new.hiddenOf →
       old.hiddenOf ≤ Y →
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y inside old →

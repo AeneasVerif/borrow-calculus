@@ -269,7 +269,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
   /- **The give-back's forgettability obligation.** The restored value is only
      well formed at the loan position's descent index, so a transport at an
      unrelated index `Α'` needs `ForgetSide`. All three of its disjuncts are
-     usable here: at `inside = true` the forgettability index is inert; the
+     usable here: a retargeting into `Α'` feeds the transport; the
      source loan is *not* frozen, since its initial lifetime is target-dead;
      and the remaining disjunct is
      literally `Value.WellFormed.change_alpha`'s premise at
@@ -295,7 +295,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     exact hwrite_b.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hborrow
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
   have hloanForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
+      ForgetSide Γ Alpha Y'.toFinset (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α'
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       LftMultiset.ShiftLe Y Y' (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hiddenOf
         (if vis then Value.fakeMutLoan α'_l restored else restored).hiddenOf →
@@ -325,14 +325,9 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     have hrestoredForget :
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside restored := by
       rcases hside with hins | hfrozen | hretarget
-      · subst hins
-        /- TODO(exadt-w3): retargeting of the write position's well-formedness index into `Α'`
-           (`AlphaRetargetHidden`, witnesses outside the budget). The `inside = true` disjunct of
-           `ForgetSide` assumed the index inert inside a borrow, which is FALSE for LLBCα
-           forgettability (D-α); `ForgetSide` should carry the retargeting instead (Lean-only
-           proof-side definition, decision needed; reports/exadt-par-w1.md). -/
-        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf sorry hY
-          hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
+      · rw [halpha] at hins
+        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hins hY
+          hrestoredHid.1 htoRestored hbcInner
       · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget

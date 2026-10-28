@@ -330,7 +330,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
   have hD := hinv.wellFormed.declsWf
   /- Forgettability of the restored value at an index `Α'` unrelated to the
      write position's own index, which is exactly what `ForgetSide` reconciles:
-     `inside = true` makes the index inert, a `Frozen` source is impossible
+     a retargeting into `Α'` feeds the transport, a `Frozen` source is impossible
      here because the initial anchor is target-dead, and the remaining disjunct
      keeps every lifetime of the enclosing set (up to dead ones) in `Α'`. -/
   have hvrDist : v_r.HiddenDistinct := by
@@ -338,7 +338,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     rw [hsequence.hiddenAdtM_eq]
     exact (hinv.hiddenInv.hiddenDistinct.read hread).read (.virtualMutLoan rfl rfl (.base rfl rfl))
   have hforget_r : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
+      ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
         (Value.virtualMutLoan α₀ α v τ_f τs) →
       LftMultiset.ShiftLe Y Y' v.hiddenOf v_r.hiddenOf →
       v.hiddenOf ≤ Y →
@@ -348,14 +348,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     intro μ Α' Y Y' inside hside hsh hcov hbc
     have hY : v_r.hiddenOf ≤ Y' := hsh.cover hcov
     rcases hside with hins | hfrozen | hretarget
-    · subst hins
-      /- TODO(exadt-w3): retargeting of the write position's well-formedness index into `Α'`
-         (`AlphaRetargetHidden`, witnesses outside the budget). The `inside = true` disjunct of
-         `ForgetSide` assumed the index inert inside a borrow, which is FALSE for LLBCα
-         forgettability (D-α); `ForgetSide` should carry the retargeting instead (Lean-only
-         proof-side definition, decision needed; reports/exadt-par-w1.md). -/
-      exact transportForgettableBackward_budget_w hD hwf_r sorry hY hvrDist hto_r
-        hbc.change_alpha_inside
+    · exact transportForgettableBackward_budget_w hD hwf_r hins hY hvrDist hto_r
+        hbc
     · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim
     · exact transportForgettableBackward_budget hD (hwf_r.change_alpha_core (.of_kept hretarget))
@@ -449,7 +443,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.deadLe .empty)
     have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-        ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
+        ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
@@ -572,7 +566,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.refl rfl)
     have hnewForget : ∀ {μ : Option Lifetime} {Α' : BC.LftSet} {Y Y' : Multiset Lifetime} {inside : Bool},
-        ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
+        ForgetSide Γ Alpha Y'.toFinset (Ω.alphaAt (Γ.killSet Alpha) π) Α'
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         LftMultiset.ShiftLe Y Y' (Value.virtualMutLoan α₀ α v τ_f τs).hiddenOf
           (Value.fakeMutLoan α' v_r).hiddenOf →
