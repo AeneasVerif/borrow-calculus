@@ -245,7 +245,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     -- TODO(exadt-w3): the premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy. A copied shared
     -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
     -- constraints need not be entailed by `Γ`; the simulation must first record them with
-    -- Reorg-AddHiddenConstraint steps, which this lemma (at a fixed `Γ`) cannot take.
+    -- Reorg-AddHiddenConstraint steps, which this lemma (at a fixed `Γ`) cannot take; as
+    -- LLBCα has no reorganization inside a statement, before the statement (see
+    -- `opCopy_sim_held`: block-level saturation threaded here as a hypothesis).
     exact sorry
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := by
     refine ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter⟩,

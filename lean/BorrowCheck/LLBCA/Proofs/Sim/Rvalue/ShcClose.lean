@@ -345,6 +345,43 @@ theorem HiddenConstraintsValid.shcClose {Γ Γ' : LftCtx} {Ω : Env} {π_w : Pat
       exact ⟨⟨pos, Q⟩, vis', ℓ', ρ, v_k, P, _, hl, (hle₁.lftLe hρ').trans hαρ, hr,
         ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hP'.1, hP'.2⟩
 
+/-- **Induction along `shc_close`.** A property of lifetime contexts that holds at `Γ` and is
+    preserved by every step `Γ_(i+1) = Γ_i ∪ C_i` of hidden constraints (`c.longer` hidden for
+    `c ∈ C_i`) holds at `Γ' = shc_close(Γ, Ω, β, v)`, provided the candidates of the closure have
+    hidden longer lifetimes. The closure keeps the hidden lifetimes of `Γ`. -/
+theorem LftCtx.IsShcClose.induction {Γ Γ' : LftCtx} {Ω : Env} {β : Lifetime} {v : Value}
+    (P : LftCtx → Prop)
+    (hlong : ∀ (Γ₁ : LftCtx) (c : BC.LftConstraint), Γ₁.hidden = Γ.hidden →
+      ShcCand Γ.hidden Γ₁ Ω β v c → c.longer ∈ Γ.hidden)
+    (hstep : ∀ (Γ₁ Γ₂ : LftCtx) (C : Finset BC.LftConstraint), P Γ₁ → Γ₁.hidden = Γ.hidden →
+      (∀ c ∈ C, c.longer ∈ Γ₁.hidden) → Γ₂.IsExtendC Γ₁ C → P Γ₂)
+    (h0 : P Γ) (h : Γ'.IsShcClose Γ Ω β v) : P Γ' ∧ Γ'.hidden = Γ.hidden := by
+  obtain ⟨n, Γs, Cs, hΓs, hCs, hΓ0, hsteps, -, -, hΓ'⟩ := h
+  have hall : ∀ i (hi : i ≤ n), P Γs[i] ∧ Γs[i].hidden = Γ.hidden := by
+    intro i
+    induction i with
+    | zero =>
+        intro _
+        rw [show Γs[0] = Γ from hΓ0]
+        exact ⟨h0, rfl⟩
+    | succ j ih =>
+        intro hj
+        obtain ⟨hP, hH⟩ := ih (by omega)
+        obtain ⟨hC, hext⟩ := hsteps j (by omega)
+        have hCh : ∀ c ∈ Cs[j], c.longer ∈ Γs[j].hidden := by
+          intro c hc
+          have hc' : c ∈ (↑Cs[j] : Set BC.LftConstraint) := Finset.mem_coe.mpr hc
+          rw [hC] at hc'
+          rw [hH]
+          exact hlong Γs[j] c hH hc'.1
+        refine ⟨hstep Γs[j] Γs[j + 1] Cs[j] hP hH hCh hext, ?_⟩
+        obtain ⟨hlive, -, -⟩ := LftCtx.extendC_hidden hCh
+        have hlive' : Γs[j + 1].live = Γs[j].live := by
+          rw [show Γs[j + 1].live = Γs[j + 1].toLftCtx.live from rfl, hext.1, hlive]
+        rw [hext.2, hlive', Finset.inter_eq_left.mpr Γs[j].hiddenLive, hH]
+  rw [hΓ']
+  exact hall n le_rfl
+
 end BorrowCheck.LLBCA
 
 end
