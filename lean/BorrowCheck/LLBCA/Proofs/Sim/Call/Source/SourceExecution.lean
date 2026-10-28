@@ -678,11 +678,10 @@ private theorem source_statement_step
         change α ∈ Γc.toBC.frozen
         rw [hΓc]
         exact liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
-      have hcs : Γ₀.constraints ⊆ Γc.constraints := fun c hc => by
+      have hcs : Γ₀.constraints ⊆ Γc.toBC.constraints := fun c hc => by
         have h : c ∈ (liftContext Γ Ξ σ.applyLft).constraints :=
           Finset.mem_union_left _ (hcs₀ hc)
-        rw [← hΓc] at h
-        exact (Finset.mem_filter.mp h).1
+        rwa [← hΓc] at h
       simp only [BC.Statement.subst] at htarget ⊢
       rw [← hΓc] at htarget
       have hτsym : ∀ τ ∈ τs.map (BC.Value.subst σ), τ.symbols = ∅ := by
@@ -727,11 +726,10 @@ private theorem source_statement_step
         change α ∈ Γc.toBC.frozen
         rw [hΓc]
         exact liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
-      have hcs : Γ₀.constraints ⊆ Γc.constraints := fun c hc => by
+      have hcs : Γ₀.constraints ⊆ Γc.toBC.constraints := fun c hc => by
         have h : c ∈ (liftContext Γ Ξ σ.applyLft).constraints :=
           Finset.mem_union_left _ (hcs₀ hc)
-        rw [← hΓc] at h
-        exact (Finset.mem_filter.mp h).1
+        rwa [← hΓc] at h
       simp only [BC.Statement.subst]
       obtain ⟨out, he, hi, hn, hframe⟩ :=
         callPtr_frozen_induction_step hcall

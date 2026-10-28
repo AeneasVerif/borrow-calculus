@@ -179,7 +179,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (∀ τ ∈ τs, τ.symbols = ∅) →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
-    Γ₀.constraints ⊆ Γ.constraints →
+    Γ₀.constraints ⊆ Γ.toBC.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν)
@@ -196,7 +196,8 @@ theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     fun hh => by
       have hm := Finset.mem_inter.mpr ⟨hh, hf hα⟩
       rw [Γ.hiddenFrozen] at hm
-      exact Finset.notMem_empty _ hm⟩) hc hi hsat hv hbc
+      exact Finset.notMem_empty _ hm⟩) (fun _ h => (Finset.mem_filter.mp (hc h)).1) hi hsat hv
+    hbc
 
 /-- The BC image of an environment satisfying the invariant has lifetimes valid in the
     view `toBC(Γ)`. -/

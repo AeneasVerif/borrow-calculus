@@ -32,7 +32,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Function.Injective ν →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
-    Γ₀.constraints ⊆ Γ.constraints →
+    Γ₀.constraints ⊆ Γ.toBC.constraints →
     Env.SimInvariant D Δ Γ [] Ω → HiddenSaturated Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
@@ -910,8 +910,11 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           have hfS : Γ₀.frozen ⊆ Γs.frozen := by
             rw [hext.2.1]
             exact hf
+          have hcSBC : Γ₀.constraints ⊆ Γs.toBC.constraints := fun c hc' => by
+            rw [hfb']
+            exact Finset.mem_union_left _ (hc hc')
           have hcS : ∀ c ∈ Γ₀.constraints, c ∈ Γs.constraints :=
-            fun c hc' => hext.2.2.2.1 (Finset.mem_union_left _ (hc hc'))
+            fun c hc' => (Finset.mem_filter.mp (hcSBC hc')).1
           have hvalidΩ := Env.SimInvariant.image_allValid_toBC hi ν
           have hopγ := callPtr_bc_op_transfer (γ := γ) (hstart ▸ hvalidΩ) hop
           obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes⟩ :=
@@ -986,7 +989,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           rw [← hfb'] at hbcCall
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
             hcall hLower (Γ := Γs) (protectedSymbols := protectedSymbols) hinj
-              hτsym hty hfS hcS hi₁ hs₁ hv₁ hbcCall
+              hτsym hty hfS hcSBC hi₁ hs₁ hv₁ hbcCall
           have hγlive : BC.LftLive Γs γ := by
             show γ ∈ Γs.live
             rw [hext.1]

@@ -403,7 +403,8 @@ theorem call_frozen_induction_step
               BC.EvalOp D Δ.toBC Γ.toBC (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbols_eq_self] using hops
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
-            arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
+            arguments_sim_framed_namespace hinj hf
+              (fun c hc' => .assum (Finset.mem_filter.mp (hc hc')).1)
               hty hstart hsteps hi hv hsat
           have hwf := hD.2 f f_d hdecl
           have hlenτraw : τs.length = f_d.typeVars.length := by
@@ -536,12 +537,7 @@ theorem call_frozen_induction_step
               have hm := Finset.mem_inter.mpr ⟨hh, hf hα⟩
               rw [Γ.hiddenFrozen] at hm
               exact Finset.notMem_empty _ hm⟩
-          have hcBC : Γ₀.constraints ⊆ Γ.toBC.constraints := by
-            -- TODO(exadt-w3): the constraints of the base context `Γ₀` mention no hidden
-            -- lifetime of `Γ` (with `hc`, they then survive the filter of `toBC(Γ)`); the
-            -- interface `CallFrozenInductionStep` only gives `Γ₀.frozen ⊆ Γ.frozen`, which
-            -- covers the endpoints only when they are frozen in `Γ₀`.
-            sorry
+          have hcBC : Γ₀.constraints ⊆ Γ.toBC.constraints := hc
           have hfreshBC : SubstFresh σ f_d (.ofBC Γ.toBC) αs τs (Ωls ops.length) :=
             ⟨hfresh.1, fun β hβ => ⟨fun hl => (hfresh.2 β hβ).1 (LftCtx.live_of_toBC_live hl),
               (hfresh.2 β hβ).2⟩⟩
