@@ -171,7 +171,9 @@ theorem Value.lifetimes_expand (gs : SymbolId) (gb : Bool) (τ : Value) :
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
     exact Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ₀, hτ₀, ih τ₀ hτ₀ x hxτ⟩)
   induction τ using Value.induct with
-  | lit | var | symbolic => intro x hx; simp [Value.expandFn, Value.lifetimes] at hx
+  | lit => intro x hx; simp [Value.expandFn, Value.lifetimes] at hx
+  | var => intro x hx; simp [Value.expandFn, Value.lifetimes] at hx
+  | symbolic => intro x hx; simp [Value.expandFn, Value.lifetimes] at hx
   | bot v _ => intro x hx; simpa only [Value.expandFn] using hx
   | tuple τs ih =>
       intro x hx; simp only [Value.expandFn, Value.lifetimes] at hx ⊢
@@ -873,6 +875,129 @@ theorem resBorrow_congr {α β : Option LftVar} {p f p' f' : Value}
       hp.wf hw.2.1, hf.wf hw.2.2⟩
 
 end ExpandRel
+
+/-! ### Field types at endpoints -/
+
+theorem ExtLftCtx.NoForbidden.fieldTypes {Γ : ExtLftCtx} {T_d : TypeDecl} {n : Nat}
+    {αs γs : List (Option Lifetime)} {τs : List Value}
+    (hα : ∀ a, some a ∈ αs → a ∉ Γ.forbidden) (hγ : ∀ a, some a ∈ γs → a ∉ Γ.forbidden)
+    (hτ : ∀ τ ∈ τs, Γ.NoForbidden τ) (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length) :
+    Γ.NoForbidden (T_d.fieldTypes n αs τs γs)[k] :=
+  ExtLftCtx.noForbidden_of_forall fun b hb => by
+    rcases TypeDecl.mem_lifetimes_fieldTypes hk hb with h | h | ⟨v, hv, hb'⟩
+    · exact hα b h
+    · exact hγ b h
+    · exact (hτ v hv).not_mem hb'
+
+theorem ExtLftCtx.NoForbidden.cons_of {Γ : ExtLftCtx} {T : String} {n : Nat}
+    {ts υs : List Value} (h : ∀ υ ∈ υs, Γ.NoForbidden υ) : Γ.NoForbidden (.cons T n ts υs) :=
+  ExtLftCtx.noForbidden_of_forall fun x hx => by
+    simp only [Value.lifetimes] at hx
+    obtain ⟨υ, hυ, hxυ⟩ := (Values.mem_foldl_lifetimes_iff.mp hx).resolve_left
+      (Finset.notMem_empty x)
+    exact (h υ hυ).not_mem hxυ
+
+theorem ExtLftCtx.not_mem_of_notForbidden {Γ : ExtLftCtx} {αs : List (Option Lifetime)}
+    (h : ∀ i (hi : i < αs.length), Γ.NotForbidden αs[i]) (a : Lifetime) (ha : some a ∈ αs) :
+    a ∉ Γ.forbidden := by
+  obtain ⟨i, hi, he⟩ := List.getElem_of_mem ha
+  exact h i hi a he
+
+/-- The lifetimes bound by a fold are not forbidden in the premise context when the bindable
+    lifetimes are not consumed. -/
+theorem ExtLftCtx.not_mem_forbidden_withExists_sdiff {Γ : ExtLftCtx}
+    (hX : Γ.exists ∩ Γ.consumed = ∅) {γs : List Lifetime} (hsub : γs.toFinset ⊆ Γ.exists)
+    {a : Lifetime} (ha : a ∈ γs) : a ∉ (Γ.withExists (Γ.exists \ γs.toFinset)).forbidden := by
+  intro hm
+  simp only [ExtLftCtx.forbidden, ExtLftCtx.withExists, Finset.mem_union, Finset.mem_sdiff,
+    List.mem_toFinset] at hm
+  rcases hm with ⟨-, hn⟩ | hm
+  · exact hn ha
+  · exact Finset.notMem_empty a
+      (hX ▸ Finset.mem_inter.mpr ⟨hsub (List.mem_toFinset.mpr ha), hm⟩)
+
+theorem ExtLftCtx.not_mem_forbidden_existsArgs {Γ : ExtLftCtx} {T_d : TypeDecl} {n : Nat}
+    {ρ : Option Lifetime} (hρ : Γ.NotForbidden ρ) (a : Lifetime)
+    (ha : some a ∈ T_d.existsArgs n ρ) : a ∉ Γ.forbidden :=
+  hρ a (List.eq_of_mem_replicate ha).symm
+
+section Fields
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} (gs : SymbolId) (gb : Bool)
+
+theorem ExpandRel.compat_self {a a' : Value} (h : ExpandRel D Δ Γ (a.expandFn gs gb) a')
+    (hw : a.WellFormedL D Δ) (hc : a.Closed) (hD : D.WellFormed) : Compat D a a' :=
+  (Value.compat_expandRec gs gb a hw (Value.ClosedIn.toLCv hc)).symm.trans
+    (h.compat (Value.WellFormedL.expandFn' gs gb hD hw hc) (Value.ClosedIn.expandFn gs gb hc))
+
+/-- The field types of a constructor at endpoints of the simplified type arguments are
+    endpoints of the simplified field types, in every premise context in which the arguments
+    are not forbidden. -/
+theorem ExpandRel.fieldTypes (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {n : Nat} (hn : n < T_d.constructors.length)
+    {αs γs : List (Option Lifetime)} {τs τs₁ : List Value}
+    (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ) (hc : ∀ τ ∈ τs, τ.Closed)
+    (hlen : τs₁.length = τs.length)
+    (h₁ : ∀ j (hj : j < τs₁.length) (hj' : j < τs.length),
+      ExpandRel D Δ Γ (τs[j].expandFn gs gb) τs₁[j])
+    (hnτ : ∀ τ ∈ τs, Γ.NoForbidden τ) {Γk : ExtLftCtx} (hFk : Γk.forbidden ⊆ Γ.forbidden)
+    (hnα : ∀ a, some a ∈ αs → a ∉ Γk.forbidden) (hnγ : ∀ a, some a ∈ γs → a ∉ Γk.forbidden)
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs γs).length)
+    (hk₁ : k < (T_d.fieldTypes n αs τs₁ γs).length) :
+    ExpandRel D Δ Γk ((T_d.fieldTypes n αs τs γs)[k].expandFn gs gb)
+      (T_d.fieldTypes n αs τs₁ γs)[k] := by
+  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hw
+  obtain rfl := hd.unique hu
+  have hwe : ∀ v ∈ τs.map (Value.expandFn gs gb), v.WellFormedL D Δ := by
+    intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    exact Value.WellFormedL.expandFn' gs gb hD (hargs u hu) (hc u hu)
+  have hce : ∀ v ∈ τs.map (Value.expandFn gs gb), v.Closed := by
+    intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    exact Value.ClosedIn.expandFn gs gb (hc u hu)
+  have hw₁ : ∀ v ∈ τs₁, v.WellFormedL D Δ := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    exact (h₁ j hj (by omega)).wf (Value.WellFormedL.expandFn' gs gb hD
+      (hargs _ (List.getElem_mem _)) (hc _ (List.getElem_mem _)))
+  have hc₁ : ∀ v ∈ τs₁, v.Closed := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    exact (h₁ j hj (by omega)).closed (Value.ClosedIn.expandFn gs gb (hc _ (List.getElem_mem _)))
+  have hn₁ : ∀ v ∈ τs₁, Γk.NoForbidden v := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    exact ((h₁ j hj (by omega)).noForbidden
+      ((hnτ _ (List.getElem_mem (by omega))).expandFn gs gb)).mono hFk
+  have hok₀ : SubstWfOk D T_d Δ τs (τs.map (Value.expandFn gs gb)) := by
+    refine ⟨hD, hlenτ, by simpa using hlenτ, hargs, hwe, ?_, hc, hce⟩
+    rw [List.map_map]
+    exact List.map_congr_left fun v hv =>
+      (Value.shape_expandFn' gs gb (hargs v hv) (hc v hv)).symm
+  have hok₁ : SubstWfOk D T_d Δ (τs.map (Value.expandFn gs gb)) τs₁ := by
+    refine ⟨hD, by simpa using hlenτ, by omega, hwe, hw₁, ?_, hce, hc₁⟩
+    refine List.ext_getElem (by simp [hlen]) fun i hi hi' => ?_
+    simp only [List.getElem_map]
+    exact (h₁ i (by simpa using hi') (by simpa using hi)).shape_eq
+  have hl : ∀ i (hi : i < (τs.map (Value.expandFn gs gb)).length) (hi' : i < τs₁.length),
+      Value.LayoutEquivalent D (τs.map (Value.expandFn gs gb))[i] τs₁[i] := by
+    intro i hi hi'
+    simp only [List.getElem_map]
+    exact (h₁ i hi' (by simpa using hi)).layout
+  have L₁ := TypeDecl.fieldTypes_expand_layoutEquivalent (αs := αs) (γs := γs) gs gb hok₀ hd hn
+    k hk
+  have L₂ := TypeDecl.fieldTypes_layoutEquivalent (αs := αs) (γs := γs) hok₁ hl hd hn k
+    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+  refine Or.inr ⟨L₁.trans L₂, ?_, ExtLftCtx.NoForbidden.fieldTypes hnα hnγ hn₁ k hk₁,
+    TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr hc₁) k hk₁,
+    TypeDecl.fieldTypes_wellFormedL hD hd
+      (Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, by omega⟩, hw₁⟩) k hk₁
+      (Values.LC_iff.mpr hc₁)⟩
+  exact (ExtLftCtx.NoForbidden.fieldTypes hnα hnγ
+    (fun v hv => (hnτ v hv).mono hFk) k hk).expandFn gs gb
+
+end Fields
 
 end BorrowCheck.BC
 

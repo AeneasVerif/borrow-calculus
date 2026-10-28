@@ -495,20 +495,177 @@ private theorem expandBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (g
         (hcv.2 _ (List.getElem_mem hk₀)) (hcw.2 _ (List.getElem_mem _)) _ _ (f₁.mono hF)
         (f₂.mono hF)
   case consAdt =>
-    -- TODO(exadt-w3): ExtSubtype-Cons-Adt with the endpoints `cons T n t⃗₁ υ⃗₁ ≤ adt T α⃗' τ⃗₂`: the field
-    -- premises by the IH at `fieldTypes(n, α⃗', τ⃗₂, γ⃗)[k]`, related to `fieldTypes(n, α⃗', τ⃗', γ⃗)[k].e` by
-    -- `ExpandRel` in `Γ_k` (`fieldTypes_expand_layoutEquivalent`, `fieldTypes_layoutEquivalent`; `γ⃗` not
-    -- forbidden in `Γ_k` since `exists(Γ) ∩ consumed(Γ) = ∅`).
-    sorry
+    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf γs Γs he₀ he₁ hd hlenα hlenτ hc hn hlenγ hsub
+      hnodup hnfα hnfτ hf hlenυ hsplit hlenΓ _ ih hX hwv hww hcv hcw v' w' hv' hw'
+    subst he₀ he₁ hf
+    have hwwA := hww
+    unfold_wfr hwv hww
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcv hcw
+    simp only [Value.expandFn] at hv' hw'
+    obtain ⟨ts₁, υs₁, rfl, ⟨hlt₁, ht₁⟩, hlen₁, h₁⟩ := hv'.inv_cons
+    obtain ⟨τs₂, rfl, hlen₂, h₂⟩ := hw'.inv_adt
+    simp only [List.length_map] at hlen₁ hlen₂
+    have e₂ : ∀ j (hj : j < τs₂.length) (hj' : j < τs'.length),
+        ExpandRel D Δ Γ (τs'[j].expandFn gs gb) τs₂[j] := fun j hj _ => by
+      simpa only [List.getElem_map] using h₂ j hj
+    have hnτ : ∀ τ ∈ τs', Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hnfτ j hj
+    have hX₁ := ExtLftCtx.disj_withExists hX
+      (Finset.sdiff_subset (s := Γ.exists) (t := γs.toFinset))
+    have hF : ∀ k (hk : k < Γs.length), Γs[k].forbidden ⊆ Γ.forbidden := fun k hk =>
+      (hsplit.forbidden_subset k hk).trans
+        (ExtLftCtx.forbidden_withExists_diff_subset Γ γs.toFinset)
+    have hFγ : ∀ k (hk : k < Γs.length), ∀ a, some a ∈ γs.map some → a ∉ Γs[k].forbidden := by
+      intro k hk a ha hm
+      obtain ⟨b, hb, he⟩ := List.mem_map.mp ha
+      cases he
+      exact ExtLftCtx.not_mem_forbidden_withExists_sdiff hX hsub hb
+        (hsplit.forbidden_subset k hk hm)
+    refine .consAdt rfl rfl hd hlenα (by omega) (fun j hj => ?_) hn hlenγ hsub hnodup hnfα
+      (fun j hj => ?_) rfl (by omega) hsplit (by omega) (fun k hk hk' => ?_)
+    · have hj₂ : j < τs'.length := by omega
+      exact (ht₁ j hj).symm.trans ((hc j (by omega)).trans
+        ((e₂ j (by omega) hj₂).compat_self gs gb (hww.2 _ (List.getElem_mem hj₂))
+          (hcw.2 _ (List.getElem_mem hj₂)) hD))
+    · exact (e₂ j hj (by omega)).noForbidden ((hnfτ j (by omega)).expandFn gs gb)
+    · have hk₀ : k < υs.length := by omega
+      have hkΓ : k < Γs.length := by omega
+      have hkf : k < (T_d.fieldTypes n αs' τs' (γs.map some)).length := by
+        simp only [TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+        exact hk'
+      have f₁ := h₁ k hk
+      simp only [List.getElem_map] at f₁
+      exact ih k hk₀ hkf (ExtLftCtx.disj_split hX₁ hsplit k hkΓ)
+        (hwv.2.2 _ (List.getElem_mem hk₀))
+        (TypeDecl.fieldTypes_wellFormedL hD hd hwwA k hkf (Values.LC_iff.mpr hcw.2))
+        (hcv.2 _ (List.getElem_mem hk₀))
+        (TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr hcw.2) k hkf)
+        _ _ (f₁.mono (hF k hkΓ))
+        (ExpandRel.fieldTypes gs gb hD hd hn hwwA hcw.2 (by omega) e₂ hnτ (hF k hkΓ)
+          (fun a ha hm => ExtLftCtx.not_mem_of_notForbidden hnfα a ha (hF k hkΓ hm))
+          (hFγ k hkΓ) k hkf hk')
   case adtStruct =>
-    -- TODO(exadt-w3): ExtSubtype-Adt-Struct, symmetric to Cons-Adt (field sources at
-    -- `fieldTypes(0, α⃗, τ⃗₁, γ⃗)[k]`).
-    sorry
+    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf γs Γs he₀ he₁ hd hlenα hctor hlenτ hc hlenγ hsub
+      hnodup hnfα hnfτ hf hlenυ hsplit hlenΓ _ ih hX hwv hww hcv hcw v' w' hv' hw'
+    subst he₀ he₁ hf
+    have hwvA := hwv
+    unfold_wfr hwv hww
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcv hcw
+    simp only [Value.expandFn] at hv' hw'
+    obtain ⟨τs₁, rfl, hlen₁, h₁⟩ := hv'.inv_adt
+    obtain ⟨ts₂, υs₂, rfl, ⟨hlt₂, ht₂⟩, hlen₂, h₂⟩ := hw'.inv_cons
+    simp only [List.length_map] at hlen₁ hlen₂
+    have e₁ : ∀ j (hj : j < τs₁.length) (hj' : j < τs.length),
+        ExpandRel D Δ Γ (τs[j].expandFn gs gb) τs₁[j] := fun j hj _ => by
+      simpa only [List.getElem_map] using h₁ j hj
+    have hnτ : ∀ τ ∈ τs, Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hnfτ j hj
+    have hX₁ := ExtLftCtx.disj_withExists hX
+      (Finset.sdiff_subset (s := Γ.exists) (t := γs.toFinset))
+    have hF : ∀ k (hk : k < Γs.length), Γs[k].forbidden ⊆ Γ.forbidden := fun k hk =>
+      (hsplit.forbidden_subset k hk).trans
+        (ExtLftCtx.forbidden_withExists_diff_subset Γ γs.toFinset)
+    have hFγ : ∀ k (hk : k < Γs.length), ∀ a, some a ∈ γs.map some → a ∉ Γs[k].forbidden := by
+      intro k hk a ha hm
+      obtain ⟨b, hb, he⟩ := List.mem_map.mp ha
+      cases he
+      exact ExtLftCtx.not_mem_forbidden_withExists_sdiff hX hsub hb
+        (hsplit.forbidden_subset k hk hm)
+    refine .adtStruct rfl rfl hd hlenα hctor (by omega) (fun j hj => ?_) hlenγ hsub hnodup hnfα
+      (fun j hj => ?_) rfl (by omega) hsplit (by omega) (fun k hk hk' => ?_)
+    · have hj₀ : j < τs.length := by omega
+      exact ((e₁ j hj hj₀).compat_self gs gb (hwv.2 _ (List.getElem_mem hj₀))
+        (hcv.2 _ (List.getElem_mem hj₀)) hD).symm.trans ((hc j hj₀).trans (ht₂ j (by omega)))
+    · exact (e₁ j hj (by omega)).noForbidden ((hnfτ j (by omega)).expandFn gs gb)
+    · have hk₀ : k < υs.length := by omega
+      have hkΓ : k < Γs.length := by omega
+      have hkf : k < (T_d.fieldTypes 0 αs τs (γs.map some)).length := by
+        simp only [TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+        exact hk'
+      have f₂ := h₂ k hk
+      simp only [List.getElem_map] at f₂
+      exact ih k hk₀ hkf (ExtLftCtx.disj_split hX₁ hsplit k hkΓ)
+        (TypeDecl.fieldTypes_wellFormedL hD hd hwvA k hkf (Values.LC_iff.mpr hcv.2))
+        (hww.2.2 _ (List.getElem_mem hk₀))
+        (TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr hcv.2) k hkf)
+        (hcw.2 _ (List.getElem_mem hk₀)) _ _
+        (ExpandRel.fieldTypes gs gb hD hd (by omega) hwvA hcv.2 (by omega) e₁ hnτ (hF k hkΓ)
+          (fun a ha hm => ExtLftCtx.not_mem_of_notForbidden hnfα a ha (hF k hkΓ hm))
+          (hFγ k hkΓ) k hkf hk')
+        (f₂.mono (hF k hkΓ))
   case fnPtr =>
-    -- TODO(exadt-w3): ExtSubtype-FnPtr: the rule at the simplified endpoints (IH at the opened bodies),
-    -- moved to `seal(Γ)` by `ExtSubtype.fnPtr_transfer` and composed with `ExtSubtype.of_layout`
-    -- when an endpoint is not the simplified type.
-    sorry
+    intro Γ Γ₁ Γ₂ Γ₃ Α m τ_fn τ'_fn γ δ n n' C C' τs τs' τ τ' βs ιs hnf₀ hnf₁ hγ hΓ₁ hv₀ hv₁ hlen
+      hfr hC' hΓ₂ hδ hΓ₃ hιlen hιlive hC hsat _ _ ihargs ihret hX hwv hww hcv hcw v' w' hv' hw'
+    subst hΓ₁ hΓ₂ hΓ₃
+    unfold Value.replaceDead at hv₀ hv₁
+    have hcm := (Value.closedIn_mapOptLifetimes_iff (Γ.ctx.substDead γ) τ_fn).mpr hcv
+    have hcm' := (Value.closedIn_mapOptLifetimes_iff (Γ.ctx.substDead γ) τ'_fn).mpr hcw
+    have hwm := (Value.WellFormedL.mapOptLifetimes_iff hD τ_fn (Γ.ctx.substDead γ) hcv).mpr hwv
+    have hwm' := (Value.WellFormedL.mapOptLifetimes_iff hD τ'_fn (Γ.ctx.substDead γ) hcw).mpr hww
+    rw [hv₀] at hcm hwm
+    rw [hv₁] at hcm' hwm'
+    have hβ : (βs.map some).length = n' := by rw [List.length_map]; exact hfr.1
+    have hι : (ιs.map some).length = n := by rw [List.length_map]; exact hιlen
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD ιs hιlen hcm).mp hwm
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hcm').mp hwm'
+    simp only [Value.ClosedIn, Values.LC_iff] at hcm hcm'
+    have hsub : ∀ X : Finset Lifetime, ∀ x, x ∈ X ∪ (τ_fn.expandFn gs gb).allLifetimes ∪
+        (τ'_fn.expandFn gs gb).allLifetimes → x ∈ X ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes := by
+      intro X x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+    have hX₃ : (((Γ.seal.freshBelow γ).extend βs
+        (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ).exists ∩
+        (((Γ.seal.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ).consumed = ∅ := by
+      simp [ExtLftCtx.freshBelow, ExtLftCtx.extend, ExtLftCtx.seal]
+    have hargs : ∀ k (hk : k < (τs.map (Value.expandFn gs gb)).length),
+        ExtSubtype D Δ (((Γ.seal.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ) ∅ .fnptr
+          (((τs'.map (Value.expandFn gs gb))[k]'(by simp only [List.length_map] at hk ⊢; omega)).openBody
+            (βs.map some))
+          ((τs.map (Value.expandFn gs gb))[k].openBody (ιs.map some)) := by
+      intro k hk
+      simp only [List.length_map] at hk
+      have hk' : k < τs'.length := by omega
+      simp only [List.getElem_map, Value.openBody, ← Value.openLft_expand]
+      exact ihargs k hk hX₃ (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
+        (Value.LC_openBody hβ (hcm'.2.1 _ (List.getElem_mem hk')))
+        (Value.LC_openBody hι (hcm.2.1 _ (List.getElem_mem hk))) _ _ (ExpandRel.self _)
+        (ExpandRel.self _)
+    have hret : ExtSubtype D Δ (((Γ.seal.freshBelow γ).extend βs
+          (LftVarConstraint.openFree (βs.map some) C')).freshBelow δ) ∅ .fnptr
+          ((τ.expandFn gs gb).openBody (ιs.map some)) ((τ'.expandFn gs gb).openBody (βs.map some)) := by
+      simp only [Value.openBody, ← Value.openLft_expand]
+      exact ihret hX₃ hw₀ hw₀' (Value.LC_openBody hι hcm.2.2) (Value.LC_openBody hβ hcm'.2.2) _ _
+        (ExpandRel.self _) (ExpandRel.self _)
+    have hrule : ∀ Γx : ExtLftCtx, Ctx.Le Γ.ctx Γx.ctx → Γx.forbidden ⊆ Γ.forbidden →
+        ExtSubtype D Δ Γx Α m (τ_fn.expandFn gs gb) (τ'_fn.expandFn gs gb) := fun Γx hle hF =>
+      ExtSubtype.fnPtr_transfer (hnf₀.expandFn gs gb) (hnf₁.expandFn gs gb)
+        (fun hx => hγ (hsub _ _ hx)) rfl
+        (by unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₀]
+            simp only [Value.expandFn])
+        (by unfold Value.replaceDead; rw [← Value.expandFn_mapOptLifetimes, hv₁]
+            simp only [Value.expandFn])
+        (by simpa only [List.length_map] using hlen) (hfr.mono (hsub _)) hC' rfl
+        (fun hx => hδ (hsub _ _ hx)) rfl hιlen hιlive hC hsat hargs hret hle hF Α m
+    have hwe₀ := Value.WellFormedL.expandFn' gs gb hD hwv hcv
+    have hwe₁ := Value.WellFormedL.expandFn' gs gb hD hww hcw
+    have hce₀ := Value.ClosedIn.expandFn gs gb hcv
+    have hce₁ := Value.ClosedIn.expandFn gs gb hcw
+    have hFs : Γ.seal.seal.forbidden ⊆ Γ.forbidden := by
+      rw [ExtLftCtx.seal_seal]
+      exact Γ.seal_forbidden_subset
+    exact .transRule
+      (hv'.layoutBoth hD (ExpandRel.self _) (hnf₀.expandFn gs gb) hwe₀ hce₀ rfl
+        Γ.seal_forbidden_subset Α m)
+      (.transRule (hrule _ (Ctx.Le.refl _) hFs)
+        ((ExpandRel.self _).layoutBoth hD hw' (hnf₁.expandFn gs gb) hwe₁ hce₁ rfl hFs Α m))
   case symbolicElim =>
     intro Γ Α m v₀ v₁ s τ_lit he₀ he₁ hne hX hwv hww hcv hcw v' w' hv' hw'
     subst he₀ he₁
@@ -670,13 +827,108 @@ private theorem expandBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (g
       (hp₁.compat_of gs gb hp₂ hcp hwv.2.1 hww.2.1 hcv.2.1 hcw.2.1 hD)
       (hf₁.compat_of gs gb hf₂ hcf hwv.2.2 hww.2.2 hcv.2.2.2 hcw.2.2.2 hD)
   case sharedAdtStructView =>
-    -- TODO(exadt-w3): ExtSubtype-Shared-Adt-Struct-View at `adt T α⃗ τ⃗₁`, then
-    -- `ExtSubtype.of_layout` to the target endpoint in `seal(Γ)`.
-    sorry
+    intro Γ Α m v₀ v₁ ρ T T_d αs τs τf he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hX hwv
+      hww hcv hcw v' w' hv' hw'
+    subst he₀ he₁ hf
+    have hwe := Value.WellFormedL.expandFn' gs gb hD hwv hcv
+    have hce := Value.ClosedIn.expandFn gs gb hcv
+    have hwX := Value.WellFormedL.expandFn' gs gb hD hww hcw
+    have hcX := Value.ClosedIn.expandFn gs gb hcw
+    have hwvA := hwv
+    simp only [Value.expandFn] at hv' hw' hwe hce hwX hcX
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcv
+    obtain ⟨τs₁, rfl, hlen₁, h₁⟩ := hv'.inv_adt
+    simp only [List.length_map] at hlen₁
+    have e₁ : ∀ j (hj : j < τs₁.length) (hj' : j < τs.length),
+        ExpandRel D Δ Γ (τs[j].expandFn gs gb) τs₁[j] := fun j hj _ => by
+      simpa only [List.getElem_map] using h₁ j hj
+    have hnτ : ∀ τ ∈ τs, Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hnfτ j hj
+    have hnα : ∀ a, some a ∈ αs → a ∉ Γ.forbidden := ExtLftCtx.not_mem_of_notForbidden hnfα
+    have hnγ : ∀ a, some a ∈ T_d.existsArgs 0 ρ → a ∉ Γ.forbidden :=
+      ExtLftCtx.not_mem_forbidden_existsArgs hnfρ
+    have hA : ExtSubtype D Δ Γ.seal Α m (.adt T (αs.map LftVar.ofOpt) τs₁)
+        (.cons T 0 τs₁ (T_d.fieldTypes 0 αs τs₁ (T_d.existsArgs 0 ρ))) :=
+      .sharedAdtStructView rfl rfl hmρ hd hctor hlenα (by omega)
+        (fun i hi => (hnfα i hi).mono Γ.seal_forbidden_subset)
+        (fun j hj => ((e₁ j hj (by omega)).noForbidden
+          ((hnfτ j (by omega)).expandFn gs gb)).mono Γ.seal_forbidden_subset)
+        (hnfρ.mono Γ.seal_forbidden_subset) rfl
+    have hw₁ := hv'.wf hwe
+    have hc₁ := hv'.closed hce
+    have hwb := (hA.wellFormedL_iff hD hc₁).mp hw₁
+    have hcb := (hA.closed_iff hD).mp hc₁
+    have hf : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)).length)
+        (hk₁ : k < (T_d.fieldTypes 0 αs τs₁ (T_d.existsArgs 0 ρ)).length),
+        ExpandRel D Δ Γ ((T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ))[k].expandFn gs gb)
+          (T_d.fieldTypes 0 αs τs₁ (T_d.existsArgs 0 ρ))[k] := fun k hk hk₁ =>
+      ExpandRel.fieldTypes gs gb hD hd (by omega) hwvA hcv.2 (by omega) e₁ hnτ subset_rfl hnα hnγ
+        k hk hk₁
+    have hnX : Γ.NoForbidden (.cons T 0 τs ((T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)).map
+        (Value.expandFn gs gb))) := by
+      refine ExtLftCtx.NoForbidden.cons_of fun υ hυ => ?_
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hυ
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hu
+      exact (ExtLftCtx.NoForbidden.fieldTypes hnα hnγ hnτ k hk).expandFn gs gb
+    have hn₁ : ∀ τ ∈ τs₁, Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact (e₁ j hj (by omega)).noForbidden ((hnfτ j (by omega)).expandFn gs gb)
+    have hXb : ExpandRel D Δ Γ (.cons T 0 τs ((T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)).map
+        (Value.expandFn gs gb))) (.cons T 0 τs₁ (T_d.fieldTypes 0 αs τs₁ (T_d.existsArgs 0 ρ))) := by
+      refine Or.inr ⟨.cons rfl rfl (by omega) (fun i hi => ?_) (by simp [TypeDecl.fieldTypes])
+        (fun k hk => ?_), hnX, ExtLftCtx.NoForbidden.cons_of fun υ hυ => ?_, hcb, hwb⟩
+      · exact (e₁ i (by omega) hi).compat_self gs gb
+          ((Value.WellFormedL.adt_iff.mp hwvA).2 _ (List.getElem_mem hi))
+          (hcv.2 _ (List.getElem_mem hi)) hD
+      · have hk' : k < (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)).length := by
+          simpa using hk
+        simp only [List.getElem_map]
+        exact (hf k hk' (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk')).layout
+      · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        exact ExtLftCtx.NoForbidden.fieldTypes hnα hnγ hn₁ k hk
+    exact .transRule hA (hXb.layoutBoth hD hw' hnX hwX hcX rfl Γ.seal_forbidden_subset Α m)
   case sharedConsAdtView =>
-    -- TODO(exadt-w3): ExtSubtype-Shared-Cons-Adt-View, as Cons-Adt with `ρ^?` for
-    -- the existential lifetimes.
-    sorry
+    intro Γ Α m v₀ v₁ ρ T T_d n αs' τs τs' υs τf Γs he₀ he₁ hmρ hd hn hlenα hlenτ hc hnfα hnfτ
+      hnfρ hf hlenυ hsplit hlenΓ _ ih hX hwv hww hcv hcw v' w' hv' hw'
+    subst he₀ he₁ hf
+    have hwwA := hww
+    unfold_wfr hwv hww
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcv hcw
+    simp only [Value.expandFn] at hv' hw'
+    obtain ⟨ts₁, υs₁, rfl, ⟨hlt₁, ht₁⟩, hlen₁, h₁⟩ := hv'.inv_cons
+    obtain ⟨τs₂, rfl, hlen₂, h₂⟩ := hw'.inv_adt
+    simp only [List.length_map] at hlen₁ hlen₂
+    have e₂ : ∀ j (hj : j < τs₂.length) (hj' : j < τs'.length),
+        ExpandRel D Δ Γ (τs'[j].expandFn gs gb) τs₂[j] := fun j hj _ => by
+      simpa only [List.getElem_map] using h₂ j hj
+    have hnτ : ∀ τ ∈ τs', Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hnfτ j hj
+    refine .sharedConsAdtView rfl rfl hmρ hd hn hlenα (by omega) (fun j hj => ?_) hnfα
+      (fun j hj => ?_) hnfρ rfl (by omega) hsplit (by omega) (fun k hk hk' => ?_)
+    · have hj₂ : j < τs'.length := by omega
+      exact (ht₁ j hj).symm.trans ((hc j (by omega)).trans
+        ((e₂ j (by omega) hj₂).compat_self gs gb (hww.2 _ (List.getElem_mem hj₂))
+          (hcw.2 _ (List.getElem_mem hj₂)) hD))
+    · exact (e₂ j hj (by omega)).noForbidden ((hnfτ j (by omega)).expandFn gs gb)
+    · have hk₀ : k < υs.length := by omega
+      have hkΓ : k < Γs.length := by omega
+      have hkf : k < (T_d.fieldTypes n αs' τs' (T_d.existsArgs n ρ)).length := by
+        simp only [TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+        exact hk'
+      have hF := hsplit.forbidden_subset k hkΓ
+      have f₁ := h₁ k hk
+      simp only [List.getElem_map] at f₁
+      exact ih k hk₀ hkf (ExtLftCtx.disj_split hX hsplit k hkΓ)
+        (hwv.2.2 _ (List.getElem_mem hk₀))
+        (TypeDecl.fieldTypes_wellFormedL hD hd hwwA k hkf (Values.LC_iff.mpr hcw.2))
+        (hcv.2 _ (List.getElem_mem hk₀))
+        (TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr hcw.2) k hkf)
+        _ _ (f₁.mono hF)
+        (ExpandRel.fieldTypes gs gb hD hd hn hwwA hcw.2 (by omega) e₂ hnτ hF
+          (fun a ha hm => ExtLftCtx.not_mem_of_notForbidden hnfα a ha (hF hm))
+          (fun a ha hm => ExtLftCtx.not_mem_forbidden_existsArgs hnfρ a ha (hF hm)) k hkf hk')
   case covariant =>
     intro Γ m τ τ' _ ih hX hwv hww hcv hcw v' w' hv' hw'
     exact .covariant (ih hX hwv hww hcv hcw v' w' hv' hw')
@@ -878,9 +1130,35 @@ private theorem expandBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} (g
     exact ih k hk₀ (ExtLftCtx.disj_split hX' hsplit k (by omega))
       (hw.2.2 _ (List.getElem_mem hk₀)) (hc.2 _ (List.getElem_mem hk₀)) _ (e₁.mono hF)
   case fStruct =>
-    -- TODO(exadt-w3): ExtForgettable-Struct: the IH at `fieldTypes(0, α⃗', τ⃗₁, [])[k]`, related to
-    -- `fieldTypes(0, α⃗', τ⃗, [])[k].e` by `ExpandRel` in `Γ_k`.
-    sorry
+    intro Γ α Α inside v T T_d αs' τs τf Γs hv hd hlenα hlenτ hone hnoex hnfα hnfτ hf hsplit
+      hlenΓ _ ih hX hw hc v' hv'
+    subst hv hf
+    have hwA := hw
+    unfold_wfr hw
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
+    simp only [Value.expandFn] at hv'
+    obtain ⟨τs₁, rfl, hlen₁, h₁⟩ := hv'.inv_adt
+    simp only [List.length_map] at hlen₁
+    have e₁ : ∀ j (hj : j < τs₁.length) (hj' : j < τs.length),
+        ExpandRel D Δ Γ (τs[j].expandFn gs gb) τs₁[j] := fun j hj _ => by
+      simpa only [List.getElem_map] using h₁ j hj
+    have hnτ : ∀ τ ∈ τs, Γ.NoForbidden τ := fun τ hτ => by
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hnfτ j hj
+    have hn₀ : 0 < T_d.constructors.length := by omega
+    refine .struct rfl hd hlenα (by omega) hone hnoex hnfα
+      (fun j hj => (e₁ j hj (by omega)).noForbidden ((hnfτ j (by omega)).expandFn gs gb)) rfl
+      hsplit hlenΓ (fun k hk hk' => ?_)
+    have hkf : k < (T_d.fieldTypes 0 αs' τs []).length := by
+      simp only [TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    have hF := hsplit.forbidden_subset k hk
+    exact ih k hk hkf (ExtLftCtx.disj_split hX hsplit k hk)
+      (TypeDecl.fieldTypes_wellFormedL hD hd hwA k hkf (Values.LC_iff.mpr hc.2))
+      (TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr hc.2) k hkf) _
+      (ExpandRel.fieldTypes gs gb hD hd hn₀ hwA hc.2 (by omega) e₁ hnτ hF
+        (fun a ha hm => ExtLftCtx.not_mem_of_notForbidden hnfα a ha (hF hm))
+        (fun a ha => absurd ha List.not_mem_nil) k hkf hk')
   case fSymbolic =>
     intro Γ α Α inside v s τ_lit hv hX hw hc v' hv'
     subst hv
