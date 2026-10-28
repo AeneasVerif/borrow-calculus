@@ -401,18 +401,11 @@ theorem assign_sim_realization_of_namespace
                   · exact HiddenWf.swap (Q := []) (EnvRead.base hlook_dest hread_dest.toRead)
                       (.base rfl rfl) (EnvWrite.base hlook_new hwrite_new rfl)
                       (hinv.evalRv_toBC_hiddenFree hrv hto_rv) hinv₁.hiddenWf
-                  · -- TODO(exadt-w3): `hidden_constraints_valid` preservation by Eval-Assign:
-                    -- the justifying shared loans of `hinv₁.hiddenConstraintsValid` are kept
-                    -- (moved with the rvalue or pushed with the old value).
-                    exact sorry
-                  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Eval-Assign: the
-                    -- cyclic pairs of the output are those of `hinv₁.cyclicSetsCovered` (the
-                    -- rvalue's value moved from the head anonymous binding into the written
-                    -- place, the old value pushed as an anonymous binding); the anchor walks
-                    -- relocate along that move, and a walk reaching the written place from above
-                    -- now crosses its ancestors (its set may change by the visible shared loans
-                    -- and `filter_{Γ,α₀}` of mutable borrows above the place).
-                    exact sorry
+                  · exact HiddenConstraintsValid.swap (Q := [])
+                      hlook_dest hread_dest (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩)
+                      (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.hiddenConstraintsValid
+                  · exact CyclicSetsCovered.swap hlook_dest hread_dest
+                      (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.cyclicSetsCovered
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

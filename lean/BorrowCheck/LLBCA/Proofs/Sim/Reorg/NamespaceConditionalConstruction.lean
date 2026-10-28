@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.NestedReadRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWriteWalk
 
 @[expose] public section
 
@@ -886,11 +887,27 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact HiddenConstraintsValid.writeMut hl (hm _ hl)
             (fun S vis ℓ ρ v_l hS => ⟨.ifThenElse :: S, Read.cons_iff.mpr ⟨v, rfl, hS⟩⟩) hw hcv₀
     simpa only [Env.consAnonList_nil] using hcv₁
-  · -- TODO(exadt-w3): `cyclic_sets_covered` preserved by Reorg-AddIfThenElse: the value `v`
-    -- at the cut is wrapped in a conditional; the pairs and the anchor walks through the cut
-    -- gain an `ifThenElse` step (OuterLoans-IfThenElse, the walk sets are unchanged) and the
-    -- others are untouched; needs the relocation of the walks along the wrapped place.
-    exact sorry
+  · have hcc₀ : CyclicSetsCovered Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
+    have hsh : WwShape Γ v (.ifThenElse s b v τ τ) [.ifThenElse] := by
+      refine .wrap (fun e c hc => ?_) rfl (fun h => .ifThenElse rfl h)
+      cases e with
+      | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
+      | deref => simp [Value.childAt] at hc
+      | loan => simp [Value.childAt] at hc
+      | bot => simp [Value.childAt] at hc
+      | var => simp [Value.childAt] at hc
+      | cycle => simp [Value.childAt] at hc
+      | field i => simp [Value.childAt] at hc
+    have hcc₁ : CyclicSetsCovered Γ Ω' := by
+      cases hr with
+      | base hl hi =>
+          cases hw with
+          | base hl' hwrite he =>
+              cases Option.some.inj (hl'.symm.trans hl)
+              subst he
+              exact CyclicSetsCovered.wrapWrite hl (hm _ hl) hwrite hsh rfl hcc₀
+    simpa only [Env.consAnonList_nil] using hcc₁
 
 theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}

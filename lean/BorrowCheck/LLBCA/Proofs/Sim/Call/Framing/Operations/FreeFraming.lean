@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWriteWalk
 
 @[expose] public section
 
@@ -144,11 +145,27 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
           HiddenConstraintsValid.moveOut (Q := [.deref]) hlr (hmut _ hlr)
             (.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ h => Read.box_shrLoan_prefix h)
             hwl hh
-  · -- TODO(exadt-w3): `cyclic_sets_covered` preservation by Eval-Free: the box payload `v`
-    -- moves from the freed place to a pushed anonymous binding (a `⊥` is written at the place);
-    -- its pairs and the walks inside it relocate, and a walk entering it from above must be
-    -- restarted at the new root (as for Op-Move).
-    exact sorry
+  · have hcc : CyclicSetsCovered Γ Ω := by
+      simpa [Env.consAnonList] using hinv₀.cyclicSetsCovered
+    cases place_envRead hpl with
+    | base hlr hrd =>
+        simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
+          CyclicSetsCovered.moveOutEnv (D := [.deref]) (W' := []) (y := v) hlr
+            ((hmut _ hlr).append (.derefBox rfl rfl (.base rfl rfl))) hrd hwl
+            (fun S w hS => by
+              cases S with
+              | nil => exact Or.inl List.nil_prefix
+              | cons e S =>
+                  obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hS
+                  cases e with
+                  | deref => exact Or.inr ⟨S, rfl⟩
+                  | var | loan | cycle | bot | field | ifThenElse =>
+                      simp [Value.childAt] at hc)
+            (.base rfl rfl) (fun _ _ _ _ => List.nil_prefix)
+            (fun _ _ hr => by
+              rw [Read.leaf_eq (fun _ => rfl) hr]
+              exact id)
+            hcc
   · simpa using hΩ₁
 
 /-- Pull back the access and bottom write of a namespaced free operation.
