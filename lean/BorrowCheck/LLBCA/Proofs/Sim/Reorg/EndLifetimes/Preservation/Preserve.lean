@@ -114,7 +114,7 @@ private theorem noForbidden_kill_withConsumed {Γe : BC.LftCtx} {C : Finset Life
 /-- The hidden lifetimes of a child are among those of its parent. -/
 theorem Value.hiddenSub_child {v c : Value} {e : PathElem} {H : Finset Lifetime}
     (h : v.hiddenOf.toFinset ⊆ H) (hc : v.childAt e = some c) : c.hiddenOf.toFinset ⊆ H :=
-  fun x hx => h (Multiset.mem_toFinset.mpr
+  fun _ hx => h (Multiset.mem_toFinset.mpr
     (Value.mem_hiddenOf_of_childAt hc (Multiset.mem_toFinset.mp hx)))
 
 /-- Inverse of `noForbidden_kill_withConsumed`. -/
