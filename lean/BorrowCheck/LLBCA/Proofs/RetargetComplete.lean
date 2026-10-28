@@ -34,7 +34,15 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →
       D.WellFormed →
-      Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
+      ∃ target : Value,
+        Subtype D Δ (.ext Γ) Α Λ v target ∧
+        target.toBC = τ' ∧
+        Value.AllValidLifetimes Γ target ∧
+        Value.WellFormed D Δ Γ Α target allowDead ∧
+        target.MutLoanLinked D Δ Γ ∧
+        target.MutBorrowLinked D Δ Γ Ω ∧
+        target.SharedBorrowLinked D Δ Γ Ω ∧
+        Value.CyclicContentsKept D Δ Γ v target := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
   have hseq : subtypeSequence D Δ (.ext Γ) Α τ [τ'] :=
     ⟨by rw [BC.ExtLftCtx.seal_ext]; exact hsub.toExt, trivial⟩
@@ -52,10 +60,16 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
+  have hkeep : Value.CyclicContentsKept D Δ Γ v w := by
+    -- TODO(exadt-w3): the transported value keeps the retained values of the cyclic families
+    -- (`Value.CyclicContentsKept v w`): `transportLiveSubtypeSequenceBackward` (via
+    -- `transportSubtypeBackwardCoreH`) mirrors Subtype-CyclicMutableBorrow /
+    -- -CyclicReservedLoan in place with an identity content step; it should record it.
+    exact sorry
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
-      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb⟩
+      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hkeep⟩
   | false =>
       have hislands := hsu.strictIslands hD hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
@@ -63,7 +77,13 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
-        hstrict, hstrict.mutLoanLinked, hmb, hsb⟩
+        hstrict, hstrict.mutLoanLinked, hmb, hsb, by
+          -- TODO(exadt-w3): `Value.strictView` leaves the cyclic values (and their retained
+          -- values) unchanged and only erases hidden shared loans of `∅` above them, so every
+          -- cyclic mutable borrow / cyclic reserved loan read in `w.strictView` is read in `w`
+          -- (a `Read` reflection for `strictView`, as `Read.dropDeadHidden_reflect`); compose
+          -- with `hkeep`.
+          exact sorry⟩
 
 end BorrowCheck.LLBCA
 

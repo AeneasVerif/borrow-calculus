@@ -694,8 +694,18 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmbNew
       have hsbOut : out.SharedBorrowLinked D Δ Γ Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsbNew
+      have hkeep : Value.CyclicContentsKept D Δ Γ root out := by
+        -- TODO(exadt-w3): the physical retarget keeps the retained values of the cyclic
+        -- families of the root (`Value.CyclicContentsKept root out`, P-SHV). Needs (i) the
+        -- written path not to enter a retained value (as for
+        -- `Write.freshSharedLoan_cyclicContentsKept` in SharedReloc: no cyclic head strictly
+        -- above the path), and (ii) the subtype
+        -- `old ≤ new` to keep the retained values of `old` (`Value.CyclicContentsKept old new`),
+        -- which callers (`EnvWrite.retarget_preserves` / `physicalRefine`: view updates at
+        -- folded ADTs) do not record.
+        exact sorry
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
-        hs halOut hwfOut hmbOut hsbOut
+        hs halOut hwfOut hmbOut hsbOut hkeep
 
 /-- Full preservation for the particular physical replacement selected below a
     named current-frame root, including every global linkage and counted

@@ -106,7 +106,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact hal.2.2.2 η hη)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
+            hwfTarget, -, hmutTarget, hsharedTarget, -⟩ :=
           BC.Subtype.retargetValue
             (by
               -- TODO(exadt-w3): the field typing `(htyped trivial).2.2 i …` is `has_type`

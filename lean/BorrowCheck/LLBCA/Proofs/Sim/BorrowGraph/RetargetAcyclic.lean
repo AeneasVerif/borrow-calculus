@@ -605,7 +605,7 @@ private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCt
     ∃ b, source[i]? = some b ∧ BindingRetargets D Δ Γ Ω b b' := by
   induction h generalizing i b' with
   | nil => simp at hget
-  | @cons Λ sourceHead targetHead sourceTail targetTail hhead hsub htail ih =>
+  | @cons Λ sourceHead targetHead sourceTail targetTail hhead _ hsub htail ih =>
       cases i with
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hget

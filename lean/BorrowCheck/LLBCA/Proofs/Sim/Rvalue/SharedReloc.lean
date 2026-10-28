@@ -1447,6 +1447,7 @@ private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       exact RetargetedBindings.cons
         (BindingRetargets.reflAt hwf hread hwfv)
+        (Value.CyclicContentsKept.refl v)
         (Subtype.refl rfl)
         (ih (pre ++ [(b, v)]) htailBindings
           (Λ ∪ v.loanSet))
@@ -1463,7 +1464,8 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep : Value.CyclicContentsKept D Δ Γ old out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
   let pre := Ω.bindings.take i
@@ -1490,7 +1492,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
   have hselected :
       RetargetedBindings D Δ Γ Ω Ω.loanSet
         ((b, old) :: tail) ((b, out) :: tail) :=
-    RetargetedBindings.cons htargetRel hsub htail
+    RetargetedBindings.cons htargetRel hkeep hsub htail
   have hprefix :
       ∀ (before front : List (Binder × Value)),
         Ω.bindings =
@@ -1535,6 +1537,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
           hwf.bindingsWf (b₀, v₀) (List.mem_of_getElem? hget₀)
         apply RetargetedBindings.cons
           (BindingRetargets.reflAt hwf hread₀ hwfv₀)
+          (Value.CyclicContentsKept.refl v₀)
           (Subtype.refl rfl)
         simpa [hctx] using hrest
   have hrelation :=
@@ -1565,13 +1568,107 @@ theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep : Value.CyclicContentsKept D Δ Γ old out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
-  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut
+  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut hkeep
   intro hAnon
   rw [hb] at hAnon
   cases hAnon
+
+/-- A node strictly above the end of an image-supported path is neither a cyclic mutable borrow
+    nor a cyclic reserved loan: an image path never enters a retained value. -/
+private theorem Value.ImageSupportedPath.cycleHead_prefix :
+    ∀ {R : PathElems} {r u : Value} {S : PathElems},
+      r.ImageSupportedPath (R ++ S) → Read r R u → S ≠ [] →
+      ∀ {n : Nat} {ℓ : LoanId} {β : Option Lifetime} {Α_c : BC.LftSet},
+        u.cycleHead = some (n, ℓ, β, Α_c) → n ≠ 1 ∧ n ≠ 3
+  | [], r, u, S, h, hr, hS, n, ℓ, β, Α_c, hc => by
+      have hu : u = r := hr.det (.base rfl rfl)
+      subst hu
+      obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hS
+      have hstep : u.ImageSupportedPath (e :: S') := by simpa using h
+      cases u with
+      | cyclicMutBorrow =>
+          have himg := hstep.imageStep (fun _ _ _ hne => by cases hne) (fun _ _ hne => by cases hne)
+          simp [Value.ImagePathStep] at himg
+      | cyclicResLoan =>
+          have himg := hstep.imageStep (fun _ _ _ hne => by cases hne) (fun _ _ hne => by cases hne)
+          simp [Value.ImagePathStep] at himg
+      | cyclicMutLoan =>
+          simp only [Value.cycleHead, Option.some.injEq, Prod.mk.injEq] at hc
+          omega
+      | cyclicResBorrow =>
+          simp only [Value.cycleHead, Option.some.injEq, Prod.mk.injEq] at hc
+          omega
+      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | virtualMutLoan | fakeMutLoan
+      | shrLoan | shrBorrow | deadShrBorrow | resLoan | resBorrow | activatedResLoan | ghost
+      | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+          simp [Value.cycleHead] at hc
+  | e :: R, r, u, S, h, hr, hS, n, ℓ, β, Α_c, hc => by
+      obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hr
+      exact Value.ImageSupportedPath.cycleHead_prefix (h.tail hce) hrc hS hc
+
+private theorem childAt_shrLoan_eq {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {v c : Value} {e : PathElem} (hc : (Value.shrLoan vis ℓ α v).childAt e = some c) :
+    e = .loan ∧ c = v := by
+  cases e with
+  | loan =>
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact ⟨rfl, hc.symm⟩
+  | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+
+/-- Wrapping (a value keeping the retained values of) the accessed value of an image-supported
+    path in a fresh shared loan keeps every retained value of the cyclic families: a cyclic
+    value of the result is either away from the path or inside the wrapped value, never on the
+    path itself. -/
+private theorem Write.freshSharedLoan_cyclicContentsKept {Δ : TyVarCtx} {Γ : LftCtx}
+    {old out v_a v_l : Value} {Pi : PathElems} {vis : Bool} {ℓ₀ : LoanId}
+    {α₀ : Option Lifetime}
+    (hreadA : Read old Pi v_a) (hsupport : old.ImageSupportedPath Pi)
+    (hkeep_l : Value.CyclicContentsKept D Δ Γ v_a v_l)
+    (hw : Write old Pi (.shrLoan vis ℓ₀ α₀ v_l) out) :
+    Value.CyclicContentsKept D Δ Γ old out := by
+  constructor
+  case left =>
+    intro R ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' hr
+    rcases hw.read_cases hr with ⟨-, hold⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hP, hS, u, hu, hwu⟩
+    case inl =>
+      exact ⟨R, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hold, id⟩
+    case inr.inl =>
+      cases S with
+      | nil =>
+          have heq := hnew.det (.base rfl rfl)
+          cases heq
+      | cons e S' =>
+          obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hnew
+          obtain ⟨-, rfl⟩ := childAt_shrLoan_eq hce
+          obtain ⟨R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀, hR₀, htr⟩ := hkeep_l.1 hrc
+          exact ⟨Pi ++ R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c₀, hreadA.append hR₀, htr⟩
+    case inr.inr =>
+      have hhead := hwu.cycleHead_eq hS
+      subst hP
+      exact absurd rfl (Value.ImageSupportedPath.cycleHead_prefix hsupport hu hS hhead).1
+  case right =>
+    intro R vis' ℓ Α_c β₀ β τ_f τs c' hr
+    rcases hw.read_cases hr with ⟨-, hold⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hP, hS, u, hu, hwu⟩
+    case inl =>
+      exact ⟨R, vis', β, τ_f, τs, c', hold, id⟩
+    case inr.inl =>
+      cases S with
+      | nil =>
+          have heq := hnew.det (.base rfl rfl)
+          cases heq
+      | cons e S' =>
+          obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hnew
+          obtain ⟨-, rfl⟩ := childAt_shrLoan_eq hce
+          obtain ⟨R₀, vis₀, β', σ_f, σs, c₀, hR₀, htr⟩ := hkeep_l.2 hrc
+          exact ⟨Pi ++ R₀, vis₀, β', σ_f, σs, c₀, hreadA.append hR₀, htr⟩
+    case inr.inr =>
+      have hhead := hwu.cycleHead_eq hS
+      subst hP
+      exact absurd rfl (Value.ImageSupportedPath.cycleHead_prefix hsupport hu hS hhead).2
 
 private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -1594,6 +1691,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hal_l : Value.AllValidLifetimes Γ v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ Γ Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep_l : Value.CyclicContentsKept D Δ Γ v_a v_l)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1664,8 +1762,11 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               hreadA
               (hwf.sharedBorrowLinked_of_envRead hrootRead)
               hshared_l
+          have hkeep : Value.CyclicContentsKept D Δ Γ old out :=
+            Write.freshSharedLoan_cyclicContentsKept hreadA.toRead (hsupport old hlook) hkeep_l
+              hwriteValue
           exact RetargetedBindings.updateNamed hwf hget hb
-            hrootSub halOut hwfOut hmutOut hsharedOut
+            hrootSub halOut hwfOut hmutOut hsharedOut hkeep
 
 theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -1688,6 +1789,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hal_l : Value.AllValidLifetimes Γ v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ Γ Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep_l : Value.CyclicContentsKept D Δ Γ v_a v_l)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1758,10 +1860,14 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               hreadA
               (hwf.sharedBorrowLinked_of_envRead hrootRead)
               hshared_l
+          have hkeep : Value.CyclicContentsKept D Δ Γ old out :=
+            Write.freshSharedLoan_cyclicContentsKept hreadA.toRead (hsupport old hlook) hkeep_l
+              hwriteValue
           have hbindings :=
             RetargetedBindings.updateNamed hwf hget hb
-              hrootSub halOut hwfOut hmutOut hsharedOut
-          exact hbindings.wellFormedAndLive hwf.declsWf hwf.mono_allowDead
+              hrootSub halOut hwfOut hmutOut hsharedOut hkeep
+          exact hbindings.wellFormedAndLive_of_kept hwf.declsWf hwf.mono_allowDead
+            hbindings.cyclicContentsKept
 
 /-- The `Env.OuterFramesFrozen` counterpart of
     `Env.AnonDroppable.write_place_shared`: a `.noShrDeref` place resolves its

@@ -32,11 +32,14 @@ inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω 
       RetargetedBindings D Δ Γ Ω Λ [] []
   /-- One retargeted binding, anonymous or named alike: the loan set threaded
       through the tail accumulates the *target*'s loans, which is what
-      `sharedLoanUnique` needs to tell an origin apart from a fresh loan. -/
+      `sharedLoanUnique` needs to tell an origin apart from a fresh loan. The retargeting
+      keeps the retained values of the cyclic families (`Value.CyclicContentsKept`), which
+      carries the content conjuncts of `Env.WellFormed` (P-SHV) over. -/
   | cons {Λ : Finset LoanId}
       {source target : Binder × Value}
       {sourceTail targetTail : List (Binder × Value)} :
       BindingRetargets D Δ Γ Ω source target →
+      Value.CyclicContentsKept D Δ Γ source.2 target.2 →
       Subtype D Δ (.ext Γ) ∅ Λ source.2 target.2 →
       RetargetedBindings D Δ Γ Ω (Λ ∪ target.2.loanSet)
         sourceTail targetTail →
