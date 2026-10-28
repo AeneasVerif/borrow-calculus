@@ -365,16 +365,12 @@ theorem ExtSubtype.addLiveConsumed_all {D : DeclCtx} {Δ : TyVarCtx} :
     rw [hE.filterLe_eq hτ.1.1.1.1 hΑ]
     exact ihc φ _ hE hE.filterLe_avoids (ExtSubtypeMode.avoid_strict m) hτ.1.1.2 hτ'.1.1.2
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf _ ihF φ Γ' hE _ _ hτ _
-    subst he₀
-    simp only [Value.allLifetimes, Finset.mem_union, not_or,
-      LftVar.monadLift_eq_ofOpt, LftVar.not_mem_freeLifetimes_ofOpt] at hτ
-    refine .resLoanActivate rfl he₁ hne (hE.lftDead hdead hτ.1.1.1.1)
-      (hE.notForbidden hnf hτ.1.2) hcf
-      (ihF φ _ hE (by simp) LftSet.avoid_empty ?_)
-    simp only [Value.allLifetimes, Finset.mem_union, not_or,
-      LftVar.monadLift_eq_ofOpt, LftVar.not_mem_freeLifetimes_ofOpt]
-    exact ⟨⟨hτ.1.1.1.1, hτ.1.1.1.2⟩, hτ.1.1.2⟩
+    -- TODO(exadt-w3): adapt to the owner-approved ExtSubtype-ReservedLoan-Activate (B) (target
+    -- `mutLoan(β', τ'_f)`, premises `β ≤ β'`, `β, β' ∉ forbidden`, sealed step `τ_f ≤ τ'_f`):
+    -- as before for the activation part, plus the induction hypothesis on the sealed step and
+    -- `hE.lftLe` / `hE.notForbidden` for the new lifetime premises.
+    intros
+    sorry
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf φ Γ' hE _ _ _ hτ'
     subst he₁
