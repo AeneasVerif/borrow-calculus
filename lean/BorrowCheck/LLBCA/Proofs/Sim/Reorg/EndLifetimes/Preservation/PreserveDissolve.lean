@@ -680,10 +680,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | ifThenElse hv => cases hv
       | cyclicResLoan hv hf =>
           cases hv
-          /- TODO(exadt-w3): the budget of the leaf moves from `Y` to `Y'`: `Y ≤ Y'` from the
-             shift `hsh`, i.e. `hidden(CRL) = hidden(current) ≤ η⃗ = hidden(GH(mutLoan, η⃗))`
-             (the ghost holder retains the hidden lifetimes of the returned content). -/
-          exact .ghost rfl (.mutLoan rfl (hf.mono_budget sorry))
+          exact .ghost rfl (.mutLoan rfl (hf.mono_budget (hsh.mono hgrowLoan.le)))
       | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
       | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
