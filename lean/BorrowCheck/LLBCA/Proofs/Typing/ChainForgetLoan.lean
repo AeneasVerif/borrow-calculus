@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBox
 public import BorrowCheck.BC.Proofs.ExtLiveLoan
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.ExtMonoMu
 
 @[expose] public section
 
@@ -431,6 +432,34 @@ theorem chainForget.shrLoan_side {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α 
   rcases shrLoan_bad_or_good Γ.ctx Α β with ⟨hl, hnb⟩ | hgood
   case inl => exact absurd (.shrLoanBad rfl hl hnb) h.not_falseBlock
   case inr => exact hgood
+
+/-! ### Changing `μ^? = ∅` into `μ^?` (the stop branches of the head decompositions) -/
+
+/-- **`chain_forget` at `μ^? = ∅` is `chain_forget` at `μ^?`** when no lifetime of the budget is
+    below `μ^?` (`BC.ExtForgettable.none_mu`: only ExtForgettable-Cons-Exists reads `μ^?`, and
+    its constraints `μ^? ≤ γ_l` then give the remaining bindable lifetimes no new upper bound). -/
+theorem chainForget.none_mu (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {τ : BC.Value}
+    (hw : τ.WellFormed D Δ.toBC) (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) μ)
+    (h : chainForget D Δ (.ext Γ₀) none Α Y inside τ) :
+    chainForget D Δ (.ext Γ₀) μ Α Y inside τ := by
+  obtain ⟨Y₁, X, τ', hY, hc, hch, hf⟩ := h
+  refine ⟨Y₁, X, τ', hY, hc, hch, BC.ExtForgettable.none_mu hD (hch.wf_fwd hD hw) ?_ hf⟩
+  intro x hx
+  simp only [BC.ExtLftCtx.withExists, BC.ExtLftCtx.ext, Finset.empty_union] at hx ⊢
+  exact hnb x (Multiset.mem_of_le hY (Multiset.mem_add.mpr (Or.inr (Finset.mem_val.mpr hx))))
+
+/-- **The `chain_forget` decomposition at a box head without residual**: `chainForget.box_inv`
+    with its stop branch (`μ^? = ∅`) moved to `μ^?` by `chainForget.none_mu`. -/
+theorem chainForget.box_inv_mu (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {σ : BC.Value}
+    (h : chainForget D Δ (.ext Γ₀) μ Α Y inside (.box σ))
+    (hlive : ∀ γ ∈ Y, ¬ BC.LftDead Γ₀ (some γ)) (hw : σ.WellFormed D Δ.toBC)
+    (hnb : ∀ x ∈ Y, ¬ BC.LftLe Γ₀ (some x) μ) :
+    chainForget D Δ (.ext Γ₀) μ Α Y true σ := by
+  rcases h.box_inv hlive with h | h
+  case inl => exact h
+  case inr => exact h.none_mu hD hw hnb
 
 end BorrowCheck.LLBCA
 
