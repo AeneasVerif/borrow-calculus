@@ -308,7 +308,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rename_i π τ_lit outs out_other
           obtain ⟨ty, rfl⟩ := Call.literal_type_exists hlit
           obtain ⟨q, ⟨transparent, lv⟩, π_v, hplace, htype⟩ :=
-            Call.source_literalPlace hinj hinv hacc
+            Call.source_literalPlace hinj hinv (hsat (fun _ h => by cases h)) hacc
           by_cases hbranch : lv ∈ branches
           · obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hbranch
             have hbsy : blockSymbols b = ∅ := by
@@ -346,7 +346,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
           rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
-            Call.source_symbolicPlace_tagged hinj hinv hacc
+            Call.source_symbolicPlace_tagged hinj hinv (hsat (fun _ h => by cases h)) hacc
           subst hguard
           have hselect : ∃ Out_c,
               BC.EvalBlock D Δ.toBC Γ.toBC
@@ -393,7 +393,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rename_i π T c τs υs b Out_b
           obtain ⟨b₀, hget₀, hb⟩ := BC.PartialMap.exists_of_getElem?_map hget
           obtain ⟨cons, αs, τs', vs, ηs, π_v, hplace⟩ :=
-            Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
+            Call.source_matchPlace_cons hinj hinv (hsat (fun _ h => by cases h)) hacc (.refl rfl)
           rw [← hb] at hbody
           have hbsymbols : blockSymbols b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr
@@ -414,7 +414,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rename_i π T αs ts T_d γs? Γs Ωs outs
           have hv := Call.var_payload_frozen_toBC hinv
           obtain ⟨c, cons, αs', τs', vs, ηs, π_v, hc, hplace, -⟩ :=
-            Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv hv hacc hdecl
+            Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv
+              (hsat (fun _ h => by cases h)) hv hacc hdecl
           have hcb : c ∈ branches := hcover c hc
           obtain ⟨b₀, hget₀⟩ := (BC.PartialMap.mem_dom_iff (m := branches)).mp hcb
           have hget : (branches.map (blockWithSymbols ν))[c]? = some (blockWithSymbols ν b₀) :=

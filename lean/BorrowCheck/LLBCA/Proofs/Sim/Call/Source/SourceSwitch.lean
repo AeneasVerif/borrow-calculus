@@ -144,9 +144,11 @@ theorem normalize_literal_place
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {ty : BC.Literal.Ty}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (ha : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut (.lit ty) π) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hi.hiddenWf.2.1.2.2)
   classical
   have haBC := ha
   replace ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut _ π :=
@@ -160,7 +162,7 @@ theorem source_literalPlace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id, BC.Value.substSymbols] at hrawBC
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs⟩, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
@@ -173,12 +175,12 @@ theorem source_literalPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {ty : BC.Literal.Ty}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (ha : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.lit ty)) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
   cases hl with
-  | refl he => subst τ; exact source_literalPlace hinj hi ha
+  | refl he => subst τ; exact source_literalPlace hinj hi hsat ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
   | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
@@ -204,12 +206,14 @@ theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
 theorem source_symbolicPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (ha : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
     ∃ s_r q transparent c π_v,
       ν s_r = s ∧
       BC.EnvAccess Γ.toBC E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit q ⟨transparent, .bool c⟩) π_v := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hi.hiddenWf.2.1.2.2)
   classical
   have haBC := ha
   replace ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut _ π :=
@@ -229,14 +233,9 @@ theorem source_symbolicPlace
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs⟩, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
-  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv (Γs := Γ)
-    (Value.sharedHiddenConstraints_hyp_cases hm.1 (fun ρ hρ => by
-      /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-         `shared_hidden_constraints(Γ, m, v)` (`m = shared-exists(ρ)`) of the accessed
-         scrutinee in `Γ`, which `access_shared` does not expose. -/
-      sorry)) hs
+  have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv (Γs := Γ) hprovS.shc hs
     (BC.ExtSubtype.symbolicElim (Α := ∅) rfl rfl (by
       rintro rfl
       rcases hm.1 with h | ⟨_, h⟩
@@ -379,12 +378,14 @@ theorem normalize_symbolic_place
 theorem source_symbolicPlace_tagged
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (ha : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
     ∃ s_r vis transparent c π_v,
       ν s_r = s ∧
       BC.EnvAccess Γ.toBC E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit (some (s_r, vis)) ⟨transparent, .bool c⟩) π_v := by
+  have hsatL : Env.LoansHiddenSat Γ _ :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hi.hiddenWf.2.1.2.2)
   classical
   have haBC := ha
   replace ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut _ π :=
@@ -404,7 +405,7 @@ theorem source_symbolicPlace_tagged
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs⟩, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
@@ -421,7 +422,7 @@ theorem source_symbolicPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {s : SymbolId}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (ha : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.symbolic s .bool)) :
     ∃ s_r q transparent c π_v,
@@ -429,7 +430,7 @@ theorem source_symbolicPlace_layout
       BC.EnvAccess Γ.toBC E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit q ⟨transparent, .bool c⟩) π_v := by
   cases hl with
-  | refl he => subst τ; exact source_symbolicPlace hinj hi ha
+  | refl he => subst τ; exact source_symbolicPlace hinj hi hsat ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
   | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'

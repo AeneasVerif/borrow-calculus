@@ -71,7 +71,7 @@ theorem source_matchPlace_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {T : String} {c : Nat} {τs υs : List BC.Value}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E)
     (haBC : BC.EnvAccess Γ.toBC (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.cons T c τs υs)) :
     ∃ (cons : Bool) (αs : Option (List (Option Lifetime)))
@@ -89,12 +89,12 @@ theorem source_matchPlace_cons
   | refl he =>
       subst τ
       simp only [BC.Value.substSymbols] at hraw
-      exact matchPlace_cons hi hi.borrowDepAcyclic hraw
+      exact matchPlace_cons hi hsat hi.borrowDepAcyclic hraw
   | cons he he' hlen hcompat hlenv hfields =>
       cases he'
       subst τ
       simp only [BC.Value.substSymbols] at hraw
-      exact matchPlace_cons hi hi.borrowDepAcyclic hraw
+      exact matchPlace_cons hi hsat hi.borrowDepAcyclic hraw
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
   | adt he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'

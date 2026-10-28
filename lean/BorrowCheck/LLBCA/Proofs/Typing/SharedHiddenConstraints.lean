@@ -596,6 +596,110 @@ theorem LftCtx.ctxLe_of_constraints_subset {Γ Γ' : LftCtx} (hlive : Γ'.live =
       rw [← hlive]
       exact h))⟩
 
+/-! ### Saturation of the hidden constraints inside a value (Lean-only)
+
+The provenance of a `shared-exists(ρ)` mode that `SharedSubtypeVT.trans` needs: every hidden
+constraint `λ ≤ η` justified inside the viewed value for a lifetime `λ` below `ρ` is entailed.
+It holds for the content of a shared loan `SL(ℓ, ρ_ℓ, v_l)` of a saturated environment and a
+mode lifetime `ρ ≤ ρ_ℓ` not hidden, and it is inherited by the components of the value (with
+the crossing lifetimes of mutable borrows and reserved loans). -/
+
+/-- Lean-only: every hidden constraint `λ ≤ η` justified inside `v` for a lifetime `λ` below
+    `ρ` (as in `hidden_constraints_valid`: `v` holds at `P` an ADT value whose hidden list
+    contains `η`, and `P` satisfies the path conditions for `λ`) is entailed by `Γ`. -/
+def Value.HiddenSatBelow (Γ : LftCtx) (ρ : Lifetime) (v : Value) : Prop :=
+  ∀ (lam η : Lifetime) (P : PathElems), BC.LftLe Γ (some lam) (some ρ) →
+    (∃ T n cons αs? τs vs ηs, Read v P (.adt T n cons αs? τs vs ηs) ∧ η ∈ ηs) →
+    ShcPath Γ lam v P → BC.LftLe Γ (some lam) (some η)
+
+/-- Lean-only: the provenance of the shared mode `m` for `v`: in `shared-exists(ρ)`, `v` is
+    saturated below `ρ`. -/
+def Value.ShcProv (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value) : Prop :=
+  ∀ ρ, m = .sharedExists (some ρ) → Value.HiddenSatBelow Γ ρ v
+
+/-- Lean-only: the contents of the shared loans of `Ω` are saturated below every lifetime
+    which is not hidden and is below the loan's lifetime. -/
+def Env.LoansHiddenSat (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {ρ_ℓ : Option Lifetime} {v_l : Value}
+    {ρ : Lifetime}, EnvRead Ω π_l (.shrLoan vis ℓ ρ_ℓ v_l) → BC.LftLe Γ (some ρ) ρ_ℓ →
+    ρ ∉ Γ.hidden → Value.HiddenSatBelow Γ ρ v_l
+
+theorem Value.ShcProv.sharedStrict {Γ : LftCtx} {v : Value} :
+    Value.ShcProv Γ .sharedStrict v :=
+  fun _ h => by cases h
+
+theorem Value.ShcProv.modeStrict {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value} :
+    Value.ShcProv Γ m.strict v := by
+  intro ρ h
+  cases m with
+  | sharedExists _ => simp [BC.ExtSubtypeMode.strict] at h
+  | regular => simp [BC.ExtSubtypeMode.strict] at h
+  | fnptr => simp [BC.ExtSubtypeMode.strict] at h
+  | sharedStrict => simp [BC.ExtSubtypeMode.strict] at h
+
+/-- **The hypothesis of `SharedSubtypeVT.trans` from the provenance of the mode.** -/
+theorem Value.ShcProv.shc {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v : Value}
+    (h : Value.ShcProv Γ m v) :
+    ∀ c ∈ Value.sharedHiddenConstraints Γ m v, BC.LftLe Γ (some c.shorter) (some c.longer) := by
+  intro c hc
+  obtain ⟨ρ, hm, hle, P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
+    Value.sharedHiddenConstraints_witness v m c hc
+  exact h ρ hm c.shorter c.longer P hle ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP
+
+theorem Value.HiddenSatBelow.mono {Γ : LftCtx} {ρ ρ' : Lifetime} {v : Value}
+    (hle : BC.LftLe Γ (some ρ') (some ρ)) (h : Value.HiddenSatBelow Γ ρ v) :
+    Value.HiddenSatBelow Γ ρ' v :=
+  fun lam η P hlam hadt hP => h lam η P (hlam.trans hle) hadt hP
+
+/-- A component of `v` reached without crossing a mutable borrow or a reserved loan. -/
+theorem Value.HiddenSatBelow.child {Γ : LftCtx} {ρ : Lifetime} {v w : Value} {e : PathElem}
+    (hc : v.childAt e = some w)
+    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
+      v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
+    (h : Value.HiddenSatBelow Γ ρ v) : Value.HiddenSatBelow Γ ρ w := by
+  intro lam η P hlam hadt hP
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
+  refine h lam η (e :: P) hlam ⟨T, n, cons, αs?, τs, vs, ηs, Read.cons_iff.mpr ⟨w, hc, hr⟩, hη⟩
+    (ShcPath.step hc ?_ ?_ hP)
+  · intro ℓ' α₀ α τ_p_0 τ_p v_c he hv
+    exact absurd hv (hmb ℓ' α₀ α τ_p_0 τ_p v_c he)
+  · intro res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs he hv
+    exact absurd hv (hrl res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs he)
+
+/-- The content of a mutable borrow or a reserved loan of initial lifetime `α₀`, below a
+    lifetime `ρ'` which is below both `ρ` and `α₀`. -/
+theorem Value.HiddenSatBelow.cross {Γ : LftCtx} {ρ ρ' α₀ : Lifetime} {v w : Value}
+    {e : PathElem} (hc : v.childAt e = some w)
+    (hmb : ∀ ℓ' α₀' α τ_p_0 τ_p v_c, e = .deref → v = .mutBorrow ℓ' α₀' α τ_p_0 τ_p v_c →
+      α₀' = α₀)
+    (hrl : ∀ res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
+      v = .resLoan res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs → α₀' = α₀)
+    (hρ : BC.LftLe Γ (some ρ') (some ρ)) (hα : BC.LftLe Γ (some ρ') (some α₀))
+    (h : Value.HiddenSatBelow Γ ρ v) : Value.HiddenSatBelow Γ ρ' w := by
+  intro lam η P hlam hadt hP
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
+  refine h lam η (e :: P) (hlam.trans hρ)
+    ⟨T, n, cons, αs?, τs, vs, ηs, Read.cons_iff.mpr ⟨w, hc, hr⟩, hη⟩
+    (ShcPath.step hc ?_ ?_ hP)
+  · intro ℓ' α₀' α τ_p_0 τ_p v_c he hv
+    rw [hmb ℓ' α₀' α τ_p_0 τ_p v_c he hv]
+    exact hlam.trans hα
+  · intro res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs he hv
+    rw [hrl res ℓ' α₀' α τ_p v_c vis' β₀ β τ_f τs he hv]
+    exact hlam.trans hα
+
+/-- The provenance of the mode is inherited by a component reached without crossing a mutable
+    borrow or a reserved loan. -/
+theorem Value.ShcProv.child {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v w : Value} {e : PathElem}
+    (hc : v.childAt e = some w)
+    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
+      v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
+    (h : Value.ShcProv Γ m v) : Value.ShcProv Γ m w :=
+  fun ρ hm => (h ρ hm).child hc hmb hrl
+
+
 end BorrowCheck.LLBCA
 
 end

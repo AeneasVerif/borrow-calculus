@@ -297,7 +297,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         fun hd => hmd.2 _ hmρ (BC.LftDead.leDead hd hle)
       rw [← htarget] at hshared
       exact (usableMutLoan_not_liveShrBorrow hmd hnotDead hshared hβlive).elim
-  | @cyclicMutLoan _ m₀ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan Γc m₀ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Of the shapes that can present a cyclic mutable loan as `shrBorrow (some β) τ`,
          only `MutableLoan-Dead-Left` is possible; it forces the
          `PlaceProj-CyclicMutableLoan` jump. -/
@@ -330,21 +330,19 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
             rfl rfl (Read.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have hprovC : Value.ShcProv Γc m₀ v_c := by
+          -- TODO(exadt-w3): S-ADT. The cyclic content `v_c` (the content of the matching cyclic
+          -- mutable borrow, reached by the jump of `PlaceProj-CyclicMutableLoan`) is seen in the
+          -- mode `m = shared-exists(ρ)` of the cyclic mutable loan: it must be saturated below
+          -- `ρ` (`Value.HiddenSatBelow Γ ρ v_c`); the lemma carries no provenance of `m₀`.
+          sorry
         have hviewC :=
-          HasType.sharedView hmd.1 hwf.declsWf Γ
-            (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-              /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-                 `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-                 the view context, which `SharedSubtypeVTAny` does not carry. -/
-              sorry))
+          HasType.sharedView hmd.1 hwf.declsWf _
+            hprovC.shc
             hwfC hcmlWf.2.2.1 hmem
             (hwf.toWellFormed.cmbContent_hasType hread_l hborrow)
-        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := Γ)
-          (Value.sharedHiddenConstraints_hyp_cases hmd.1 (fun ρ hρ => by
-            /- TODO(exadt-w3): S-ADT. The cyclic content `v_c` is seen in
-               `m = shared-exists(ρ)`; this needs `shared_hidden_constraints(Γ, m, v_c)` in
-               the view context, which `SharedSubtypeVTAny` does not carry. -/
-            sorry))
+        have hrelC := SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
+          hprovC.shc
           hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
