@@ -116,15 +116,34 @@ private theorem ExecutionState.extendC_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The constraints recorded by a shared borrow of a value read in `Ω` have hidden longer
     lifetimes. -/
-private theorem sharedHiddenConstraints_longer_hidden {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem sharedHiddenConstraints_longer_hidden {Γ Γ₁ : LftCtx} {Ω : Env} {π : Path}
     {v_a : Value} {m : BC.ExtSubtypeMode} (hr : EnvRead Ω π v_a)
     (hΩ : Ω.hiddenAdt ⊆ Γ.hidden) :
-    ∀ c ∈ Value.sharedHiddenConstraints Γ m v_a, c.longer ∈ Γ.hidden := by
+    ∀ c ∈ Value.sharedHiddenConstraints Γ₁ m v_a, c.longer ∈ Γ.hidden := by
   intro c hc
   obtain ⟨P, T, n, cons, αs?, τs, vs, ηs, hread, hη⟩ := Value.sharedHiddenConstraints_longer hc
   have hadt : c.longer ∈ (Value.adt T n cons αs? τs vs ηs).hiddenAdt :=
     Value.mem_hiddenAdt_adt.mpr (Or.inr hη)
   exact hΩ (hr.hiddenAdt_subset (hread.hiddenAdt_subset hadt))
+
+/-- The weak invariant in `Γ' = shc_close(Γ, Ω, β, v_a)`: every step adds constraints whose
+    longer lifetimes are hidden ADT lifetimes of `Ω`. -/
+private theorem ExecutionState.shcClose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Ω : Env} {π : Path} {β : Lifetime} {v v_a : Value}
+    (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hr : EnvRead Ω π v_a)
+    (h : Γ'.IsShcClose Γ Ω β v_a) : ExecutionState D Δ Γ' (Env.consAnon v Ω) := by
+  have hΩ : Ω.hiddenAdt ⊆ Γ.hidden := (Env.hiddenAdt_consAnon_subset.mp hs.2).2
+  refine (LftCtx.IsShcClose.induction (fun Γ₁ => ExecutionState D Δ Γ₁ (Env.consAnon v Ω))
+    ?hlong ?hstep hs h).1
+  case hlong =>
+    intro Γ₁ c _ hc
+    rcases hc with hc | ⟨π_b, ℓ, α_k, τ₀, α, τ, π_l, vis, ρ, v_k, -, -, hl, hc⟩
+    · exact sharedHiddenConstraints_longer_hidden hr hΩ c hc
+    · exact sharedHiddenConstraints_longer_hidden
+        (hl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hΩ c hc
+  case hstep =>
+    intro Γ₁ Γ₂ C hP _ hC hext
+    exact ExecutionState.extendC_hidden hext hC hP
 
 /-- The weak invariant after an rvalue, in the rvalue's output context `Γ'`. -/
 theorem EvalRv.held_executionState_out {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -142,18 +161,15 @@ theorem EvalRv.held_executionState_out {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   | binOpBoolCmp => exact h₀
   | new => exact h₀
   | fnPtr => exact h₀
-  | shrBorrowFresh hrv hp hβ hα hΓ' _ hview hvalid hfresh hw hv =>
-      -- TODO(exadt-w3): `Γ'.IsShcClose Γ Ω' β v_a` (shc_close): iterate
-      -- `ExecutionState.extendC_hidden` along the closure sequence; every recorded constraint's
-      -- longer lifetime is a hidden ADT lifetime of `Ω'` (`sharedHiddenConstraints_longer_hidden`,
-      -- with `Ω'.hiddenAdt ⊆ Γ.hidden` from `hw.hiddenAdt_subset`).
-      sorry
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
-      -- TODO(exadt-w3): as for `shrBorrowFresh` (closure sequence of `IsShcClose`).
-      sorry
-  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
-      -- TODO(exadt-w3): as for `shrBorrowFresh` (closure sequence of `IsShcClose`).
-      sorry
+  | shrBorrowFresh _ _ _ _ hΓ' _ _ _ _ hw _ =>
+      exact ExecutionState.shcClose h₀
+        (hw.read_written.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hΓ'
+  | shrBorrowBorrow _ _ _ _ _ _ _ hΓ' _ _ _ _ hw _ =>
+      exact ExecutionState.shcClose h₀
+        (hw.read_written.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hΓ'
+  | shrBorrowLoan _ _ _ _ _ _ hΓ' _ _ _ _ hw _ =>
+      exact ExecutionState.shcClose h₀
+        (hw.read_written.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hΓ'
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
