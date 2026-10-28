@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Hidden
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.DocGen.Attr
@@ -274,6 +275,84 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 
+/-! ### Shared hidden constraints -/
+
+/-- `shared_hidden_constraints(Γ, m, v)` (`doc/Proofs/llbca.typ`, § Rvalues): the hidden
+    constraints `ρ ≤ η` recorded when shared-borrowing `v` in mode `m`, for each hidden
+    lifetime `η` of a folded ADT value seen in mode `shared-exists(ρ)`. The mode propagates as in
+    BC extended subtyping, crossing mutable borrows and reserved loans with their initial
+    lifetime `α₀`. -/
+@[typst "pshc" [true, true, true] false]
+noncomputable def Value.sharedHiddenConstraints (Γ : LftCtx) :
+    BC.ExtSubtypeMode → Value → Finset BC.LftConstraint
+  | .sharedStrict, _ => ∅
+  | .sharedExists (some ρ), .adt _ _ _ _ _ vs ηs =>
+      (ηs.map (fun η => (⟨ρ, η⟩ : BC.LftConstraint))).toFinset ∪
+        vs.foldl (fun acc v =>
+          acc ∪ Value.sharedHiddenConstraints Γ (.sharedExists (some ρ)) v) ∅
+  | m, .mutBorrow _ α₀ _ _ _ v_c =>
+      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
+  | m, .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ =>
+      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
+  | m, .tuple vs =>
+      vs.foldl (fun acc v => acc ∪ Value.sharedHiddenConstraints Γ m v) ∅
+  | m, .box v => Value.sharedHiddenConstraints Γ m v
+  | m, .virtualMutLoan _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
+  | m, .fakeMutLoan _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .shrLoan _ _ _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .activatedResBorrow _ _ _ _ v => Value.sharedHiddenConstraints Γ m v
+  | m, .activatedResLoan _ _ _ _ _ v _ => Value.sharedHiddenConstraints Γ m v
+  | m, .ghost v _ => Value.sharedHiddenConstraints Γ m v
+  | m, .bot (some v) _ => Value.sharedHiddenConstraints Γ m v
+  | m, .ifThenElse _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
+  | _, _ => ∅
+
+/-- `shc_closed(Γ, Ω)`: the hidden constraints are *closed* in `Γ` and `Ω`
+    (`doc/Proofs/llbca.typ`, § Lifetime contexts): for every shared borrow
+    `SB(ℓ, α₀, τ₀, α^?, τ)` of `Ω` with `α₀ ∉ hidden(Γ)` and the shared loan
+    `SL(vis, ℓ, ρ, v_l)` of `Ω` with the same identifier, `Γ` entails every constraint of
+    `shared_hidden_constraints(Γ, shared-exists(α₀), v_l)`. The reads of `Ω` also enter the
+    content of a cyclic mutable borrow (`Read-CyclicMutableBorrow`), which covers the loans
+    reached through it. -/
+@[typst "pshcclosed" [true, true] false]
+def ShcClosed (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ₀ : BC.Value) (α : Option Lifetime)
+    (τ : BC.Value) (π_l : Path) (vis : Bool) (ρ : Option Lifetime) (v_l : Value),
+    EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
+    α₀ ∉ Γ.hidden →
+    EnvRead Ω π_l (.shrLoan vis ℓ ρ v_l) →
+    ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some α₀)) v_l,
+      BC.LftLe Γ (some c.shorter) (some c.longer)
+
+/-- `Γ' = shc_close(Γ, Ω, β, v)` (`doc/Proofs/llbca.typ`, § Rvalues): the closure of `Γ` for a
+    new shared borrow of initial lifetime `β` whose loan holds `v`. It is the first `Γ_n` such
+    that `Γ_(n+1) = Γ_n`, where `Γ_0 = Γ` and `Γ_(i+1) = Γ_i ∪ C_i`, `C_i` being the set of the
+    constraints `λ ≤ η` of `shared_hidden_constraints(Γ_i, shared-exists(β), v)` and of the
+    `shared_hidden_constraints(Γ_i, shared-exists(α_k), v_k)` that `Γ_i` does not entail, with
+    `(α_k, v_k)_k` the initial lifetimes `α_k ∉ hidden(Γ)` of the shared borrows of `Ω` and the
+    contents of their loans, as in `shc_closed(Γ, Ω)`. As `Γ_i ∪ C_i` is not total on
+    well-formed contexts, the sequence is stated with `LftCtx.IsExtendC`; the union over `k`
+    is the existential of the set-builder `C_i`. -/
+@[typst "lisshcclose" [true, true, true, true, true] false]
+def LftCtx.IsShcClose (Γ' Γ : LftCtx) (Ω : Env) (β : Lifetime) (v : Value) : Prop :=
+  ∃ (n : Nat) (Γs : List LftCtx) (Cs : List (Finset BC.LftConstraint))
+    (hΓs : Γs.length = n + 2) (hCs : Cs.length = n + 1),
+    Γs[0] = Γ ∧
+    (∀ i (hi : i < n + 1),
+      (↑Cs[i] : Set BC.LftConstraint) =
+        {c | (c ∈ Value.sharedHiddenConstraints Γs[i] (.sharedExists (some β)) v ∨
+            ∃ (π_b : Path) (ℓ : LoanId) (α_k : Lifetime) (τ₀ : BC.Value)
+              (α : Option Lifetime) (τ : BC.Value) (π_l : Path) (vis : Bool)
+              (ρ : Option Lifetime) (v_k : Value),
+              EnvRead Ω π_b (.shrBorrow ℓ α_k τ₀ α τ) ∧ α_k ∉ Γ.hidden ∧
+              EnvRead Ω π_l (.shrLoan vis ℓ ρ v_k) ∧
+              c ∈ Value.sharedHiddenConstraints Γs[i] (.sharedExists (some α_k)) v_k) ∧
+          ¬ BC.LftLe Γs[i] (some c.shorter) (some c.longer)} ∧
+      Γs[i + 1].IsExtendC Γs[i] Cs[i]) ∧
+    (∀ i (hi : i < n), Γs[i + 1] ≠ Γs[i]) ∧
+    Γs[n + 1] = Γs[n] ∧
+    Γ' = Γs[n]
+
 /-! ### Operand evaluation
 
 `Γ, Ω ⊢ op ⇓ (v, Ω')`. -/
@@ -289,11 +368,14 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       EnvWrite Ω π (.bot none τ_bot) Ω' →
       v' = v.unghost →
       EvalOp D Δ Γ Ω op v' Ω'
-  /-- Op-Copy (read capability) -/
+  /-- Op-Copy (read capability). The copy may create a shared borrow with a shorter
+      initial lifetime (`Copy-SharedBorrow`), whose hidden constraints must already hold:
+      `shc_closed(Γ, (_ ↦ v', Ω))`. -/
   | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
       Copy D Δ Γ v.unghost v' →
+      ShcClosed Γ (Env.consAnon v' Ω) →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Literal -/
@@ -372,36 +454,6 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
 
 `Γ, Ω ⊢ rv ⇓ (v, Γ', Ω')`. -/
 
-/-- `shared_hidden_constraints(Γ, m, v)` (`doc/Proofs/llbca.typ`, § Rvalues): the hidden
-    constraints `ρ ≤ η` recorded when shared-borrowing `v` in mode `m`, for each hidden
-    lifetime `η` of a folded ADT value seen in mode `shared-exists(ρ)`. The mode propagates as in
-    BC extended subtyping, crossing mutable borrows and reserved loans with their initial
-    lifetime `α₀`. -/
-@[typst "pshc" [true, true, true] false]
-noncomputable def Value.sharedHiddenConstraints (Γ : LftCtx) :
-    BC.ExtSubtypeMode → Value → Finset BC.LftConstraint
-  | .sharedStrict, _ => ∅
-  | .sharedExists (some ρ), .adt _ _ _ _ _ vs ηs =>
-      (ηs.map (fun η => (⟨ρ, η⟩ : BC.LftConstraint))).toFinset ∪
-        vs.foldl (fun acc v =>
-          acc ∪ Value.sharedHiddenConstraints Γ (.sharedExists (some ρ)) v) ∅
-  | m, .mutBorrow _ α₀ _ _ _ v_c =>
-      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
-  | m, .resLoan _ _ α₀ _ _ v_c _ _ _ _ _ =>
-      Value.sharedHiddenConstraints Γ (BC.ExtSubtypeMode.cross Γ m (some α₀)) v_c
-  | m, .tuple vs =>
-      vs.foldl (fun acc v => acc ∪ Value.sharedHiddenConstraints Γ m v) ∅
-  | m, .box v => Value.sharedHiddenConstraints Γ m v
-  | m, .virtualMutLoan _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
-  | m, .fakeMutLoan _ v => Value.sharedHiddenConstraints Γ m v
-  | m, .shrLoan _ _ _ v => Value.sharedHiddenConstraints Γ m v
-  | m, .activatedResBorrow _ _ _ _ v => Value.sharedHiddenConstraints Γ m v
-  | m, .activatedResLoan _ _ _ _ _ v _ => Value.sharedHiddenConstraints Γ m v
-  | m, .ghost v _ => Value.sharedHiddenConstraints Γ m v
-  | m, .bot (some v) _ => Value.sharedHiddenConstraints Γ m v
-  | m, .ifThenElse _ _ v _ _ => Value.sharedHiddenConstraints Γ m v
-  | _, _ => ∅
-
 @[rules "Rvalue evaluation rules", "Rv",
   typst "jevalg" [true, true, true, true, true, true, true, true]]
 inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → LftCtx → Env → Prop where
@@ -434,15 +486,17 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       strictly larger value, raise it at the place with `Reorg-Subtype` first. The new
       loan identifier is fresh for the whole environment (`ℓ ∉ Ω`); since `v_a` is read
       out of `Ω`, that already gives `ℓ ∉ v_a`. The resulting lifetime context `Γ'`
-      records the hidden constraints `shared_hidden_constraints(Γ, shared-exists(β), v_a)`,
-      and the shared view is checked in `Γ'` (as in the two other rules). -/
+      is the closure `shc_close(Γ, Ω', β, v_a)`, which records the hidden constraints of the
+      new borrow and of the shared borrows of `Ω'`, and the shared view is checked in `Γ'`
+      (as in the two other rules). -/
   | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       {Ω rv v Ω' p v_a τ_c π ℓ} {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      Γ'.IsShcClose Γ Ω' β v_a →
+      HiddenConstraintsValid Γ' Ω' →
       SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
@@ -464,7 +518,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α₀ β →
       PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      Γ'.IsShcClose Γ Ω' β v_a →
+      HiddenConstraintsValid Γ' Ω' →
       SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
@@ -482,7 +537,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a) →
+      Γ'.IsShcClose Γ Ω' β v_a →
+      HiddenConstraintsValid Γ' Ω' →
       SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →

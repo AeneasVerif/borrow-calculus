@@ -65,7 +65,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
       exact hs.refinement.write hp.read_at_output hw (.botNone ht')
         (by simp [Value.CyclicBaseShape]) hbot
-  | copy hop hp hc he =>
+  | copy hop hp hc hshc he =>
       subst Ω'
       exact hs.refinement
   | lit hop hv he | literalValue hop hv he =>
@@ -104,10 +104,10 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [hv']
         exact ⟨hmv.1.consAnon_unghost, hmv.2.consAnon_unghost⟩
       exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit hmv', hhid⟩
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       subst hop; subst hΩ
       obtain ⟨w, he, hv, hEnv'⟩ :=
-        EvalOp.copy_toLLBC hs.1 hEnv (EvalOp.copy rfl hp hc rfl)
+        EvalOp.copy_toLLBC hs.1 hEnv (EvalOp.copy rfl hp hc hshc rfl)
       rw [ToLLBC.cases_iff] at hv
       subst w
       exact ⟨Ω_l, he, hEnv', hs⟩

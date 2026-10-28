@@ -496,6 +496,58 @@ theorem Read.lit_not_cyclic {q : Option (SymbolId × Bool)} {lv : Literal} :
   rw [Read.lit_eq hr] at hc
   exact hc
 
+/-- Dropping a head anonymous binding keeps `shc_closed`: every shared borrow and shared loan
+    of `Ω` is one of `Env.consAnon v Ω`, one position further. -/
+theorem ShcClosed.of_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : ShcClosed Γ (Env.consAnon v Ω)) : ShcClosed Γ Ω :=
+  h.of_read_imp (fun {π _} hr => ⟨⟨π.pos + 1, π.projs⟩, consAnon_envRead_succ.mpr hr⟩)
+
+/-- Pushing an anonymous value that contains no shared borrow and no shared loan keeps
+    `shc_closed`: the shared borrows and loans are those of `Ω`, one position further. -/
+theorem ShcClosed.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
+    (hb : ∀ P ℓ α₀ τ₀ α τ, ¬ Read v P (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hl : ∀ P vis ℓ ρ v_l, ¬ Read v P (.shrLoan vis ℓ ρ v_l))
+    (h : ShcClosed Γ Ω) : ShcClosed Γ (Env.consAnon v Ω) := by
+  apply h.of_shared_read_imp
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨pos, P⟩ := π
+    cases pos with
+    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hb _ _ _ _ _ _)
+    | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hr⟩
+  · intro π vis ℓ ρ v_l hr
+    obtain ⟨pos, P⟩ := π
+    cases pos with
+    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hl _ _ _ _ _)
+    | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hr⟩
+
+/-- Pushing a literal keeps `shc_closed`. -/
+theorem ShcClosed.consAnon_lit {Γ : LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)}
+    {lv : Literal} (h : ShcClosed Γ Ω) : ShcClosed Γ (Env.consAnon (.lit q lv) Ω) :=
+  h.consAnon (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+    (fun _ _ _ _ _ hr => by cases Read.lit_eq hr)
+
+/-- Replacing a head binding by one (any binder) whose value contains no shared borrow and no
+    shared loan keeps `shc_closed`. -/
+theorem ShcClosed.replace_head {Γ : LftCtx} {b b' : Binder} {v v' : Value}
+    {es : List EnvElem}
+    (hb : ∀ P ℓ α₀ τ₀ α τ, ¬ Read v' P (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hl : ∀ P vis ℓ ρ v_l, ¬ Read v' P (.shrLoan vis ℓ ρ v_l))
+    (h : ShcClosed Γ ⟨.binding b v :: es⟩) : ShcClosed Γ ⟨.binding b' v' :: es⟩ :=
+  ((ShcClosed.of_consAnon (h.of_read_imp (fun hr => ⟨_, envRead_head_iff.mpr hr⟩))).consAnon
+    hb hl).of_read_imp (fun hr => ⟨_, envRead_head_iff.mp hr⟩)
+
+/-- Boxing the head anonymous value keeps `shc_closed`: its shared borrows and loans move one
+    `deref` deeper. -/
+theorem ShcClosed.consAnon_box {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : ShcClosed Γ (Env.consAnon v Ω)) : ShcClosed Γ (Env.consAnon (.box v) Ω) := by
+  apply h.of_shared_read_imp
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π₀, hr₀, -⟩ := consAnon_box_read_back (fun he => by cases he) hr
+    exact ⟨π₀, hr₀⟩
+  · intro π vis ℓ ρ v_l hr
+    obtain ⟨π₀, hr₀, -⟩ := consAnon_box_read_back (fun he => by cases he) hr
+    exact ⟨π₀, hr₀⟩
+
 end BorrowCheck.LLBCA
 
 end

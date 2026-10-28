@@ -87,6 +87,13 @@ theorem Env.ClosedCycles.consAnon_unghost {Ω : Env} {v : Value}
     · rw [← happ] at hp
       exact ⟨ρ, vis, β, τ_f, τs', v_c, hl', hpre.mp hp⟩
 
+/-- Replacing the head by its `unghost` keeps `shc_closed`: every read of the new environment
+    is one of the old. -/
+theorem ShcClosed.consAnon_unghost {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : ShcClosed Γ (Env.consAnon v Ω)) : ShcClosed Γ (Env.consAnon v.unghost Ω) := by
+  obtain ⟨f, -, -, -, up, -⟩ := consAnon_unghost_reads v Ω
+  exact h.of_read_imp (fun hr => ⟨_, up hr⟩)
+
 theorem Value.WeakWellFormed.unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.unghost.WeakWellFormed D Δ :=
   Value.unghost_ghost_rec (P := fun v => v.WeakWellFormed D Δ)

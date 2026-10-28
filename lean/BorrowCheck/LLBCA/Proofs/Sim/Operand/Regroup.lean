@@ -263,6 +263,24 @@ theorem HiddenWf.regroup {D : BC.DeclCtx} {Γ : LftCtx}
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hm
 
+include hW₂ in
+/-- **Regrouping preserves `shc_closed`** when the aggregate is neither a shared borrow nor a
+    shared loan: every other shared borrow or loan is read in the stack. -/
+theorem ShcClosed.regroup {Γ : LftCtx}
+    (hWb : ∀ ℓ α₀ τ₀ α τ, W ≠ .shrBorrow ℓ α₀ τ₀ α τ)
+    (hWl : ∀ vis ℓ ρ v_l, W ≠ .shrLoan vis ℓ ρ v_l)
+    (h : ShcClosed Γ (Env.consAnonList vals.reverse E)) :
+    ShcClosed Γ (Env.consAnon W E) := by
+  apply h.of_shared_read_imp
+  · intro π ℓ α₀ τ₀ α τ hr
+    rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+    case inl => exact absurd he.symm (hWb ℓ α₀ τ₀ α τ)
+    case inr => exact ⟨π₀, h₀⟩
+  · intro π vis ℓ ρ v_l hr
+    rcases Env.regroup_back hW₂ hr with ⟨-, he⟩ | ⟨π₀, h₀, -⟩
+    case inl => exact absurd he.symm (hWl vis ℓ ρ v_l)
+    case inr => exact ⟨π₀, h₀⟩
+
 end Regroup
 
 end BorrowCheck.LLBCA

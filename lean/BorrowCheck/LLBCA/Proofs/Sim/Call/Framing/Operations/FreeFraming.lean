@@ -131,7 +131,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
-      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, ?_, ?_, ?_⟩,
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, ?_, ?_, ?_, ?_⟩,
     ?_, hout, hv⟩
   · have hh : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hinv₀.hiddenWf
     simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
@@ -166,6 +166,16 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
               rw [Read.leaf_eq (fun _ => rfl) hr]
               exact id)
             hcc
+  · have hsc : ShcClosed Γ Ω := by
+      simpa [Env.consAnonList] using hinv₀.shcClosed
+    cases place_envRead hpl with
+    | base hlr _ =>
+        simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
+          ShcClosed.swap hlr (hmut _ hlr)
+            (fun R _ _ _ _ _ hr => ⟨.deref :: R, .derefBox rfl rfl hr⟩)
+            (fun R _ _ _ _ hr => ⟨.deref :: R, .derefBox rfl rfl hr⟩) hwl
+            (hsc.consAnon (fun _ _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr)
+              (fun _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr))
   · simpa using hΩ₁
 
 /-- Pull back the access and bottom write of a namespaced free operation.

@@ -404,7 +404,7 @@ theorem assign_sim_realization_of_namespace
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
-                      (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_⟩
+                      (EnvWrite.base hlook_new hwrite_new rfl), ?_, ?_, ?_, ?_⟩
                   · exact HiddenWf.swap (Q := []) (EnvRead.base hlook_dest hread_dest.toRead)
                       (.base rfl rfl) (EnvWrite.base hlook_new hwrite_new rfl)
                       (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁) hinv₁.hiddenWf
@@ -413,6 +413,9 @@ theorem assign_sim_realization_of_namespace
                       (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.hiddenConstraintsValid
                   · exact CyclicSetsCovered.swap hlook_dest hread_dest
                       (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.cyclicSetsCovered
+                  · exact ShcClosed.swap hlook_dest hread_dest
+                      (fun R _ _ _ _ _ hr => ⟨R, hr⟩) (fun R _ _ _ _ hr => ⟨R, hr⟩)
+                      (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.shcClosed
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

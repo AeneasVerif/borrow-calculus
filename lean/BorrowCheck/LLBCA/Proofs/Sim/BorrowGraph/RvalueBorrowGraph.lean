@@ -122,7 +122,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun _ _ _ _ => by simp only [Value.BorrowBound]),
         hb.write hw hp.read_at_output
           (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial⟩
-  | copy hop hp hc hout =>
+  | copy hop hp hc hshc hout =>
       subst hout
       exact Env.borrowBound_consAnon_iff.mpr ⟨hc.borrowBound, hb⟩
   | lit hop hv hout | literalValue hop hv hout =>

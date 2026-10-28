@@ -639,7 +639,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hop
       subst hv'
       exact (move_transfer h hEnv hp hm hc hw).unghost
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       intro Ω_l h hs hEnv
       subst hop; subst hΩ
       obtain ⟨π', hp'⟩ := Place.unghost hp
@@ -735,7 +735,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hop
       subst hv'
       exact (weak_move_transfer h hEnv hp hm hc hw).unghost
-  | copy hop hp₀ hc hΩ =>
+  | copy hop hp₀ hc hshc hΩ =>
       intro Ω_l h hEnv
       subst hop; subst hΩ
       obtain ⟨π', hp⟩ := Place.unghost hp₀

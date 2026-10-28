@@ -403,7 +403,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
             block_sim hD hbchk hbsymbols ν hinj hinv Out_b hbody
-          exact ⟨out, .match rfl hplace hget₀ (InstExists.self hplace.read_at_output) (.refl rfl)
+          exact ⟨out, .match rfl hplace hget₀ (InstExists.self hplace.read_at_output
+              (by simpa [Env.consAnonList] using hinv.shcClosed)
+              (by simpa [Env.consAnonList] using hinv.hiddenConstraintsValid)) (.refl rfl)
             hebody, hresult.mono hout⟩
       | matchAdt he hacc hdecl hbounds hcover hinst hwrites hbodies hout =>
           injection he with hp hbranches

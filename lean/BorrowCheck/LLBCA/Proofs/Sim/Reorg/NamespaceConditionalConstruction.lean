@@ -856,7 +856,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           hw (hu _ hl) hn hflag hcompat hlive hτ
   refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
     Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_,
-    ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -920,6 +920,30 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst he
               exact CyclicSetsCovered.wrapWrite hl (hm _ hl) hwrite hsh rfl hcc₀
     simpa only [Env.consAnonList_nil] using hcc₁
+  · have hsc₀ : ShcClosed Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.shcClosed
+    have hback : ∀ {R : PathElems} {x : Value}, Read (.ifThenElse s b v τ τ) R x →
+        x ≠ .ifThenElse s b v τ τ → ∃ Q, Read v Q x := by
+      intro R x hR hne
+      cases R with
+      | nil => exact absurd (hR.det (.base rfl rfl)) hne
+      | cons e R =>
+          obtain ⟨c, hc, hR'⟩ := Read.cons_iff.mp hR
+          cases e with
+          | ifThenElse =>
+              cases Option.some.inj hc
+              exact ⟨R, hR'⟩
+          | deref => simp [Value.childAt] at hc
+          | loan => simp [Value.childAt] at hc
+          | bot => simp [Value.childAt] at hc
+          | var => simp [Value.childAt] at hc
+          | cycle => simp [Value.childAt] at hc
+          | field i => simp [Value.childAt] at hc
+    cases hr with
+    | base hl hi =>
+        simpa only [Env.consAnonList_nil] using
+          ShcClosed.writeMut hl (hm _ hl) (fun _ _ _ _ _ _ hR => hback hR (fun he => by cases he))
+            (fun _ _ _ _ _ hR => hback hR (fun he => by cases he)) hw hsc₀
 
 theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}

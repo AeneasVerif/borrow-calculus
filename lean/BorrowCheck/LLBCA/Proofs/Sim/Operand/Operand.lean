@@ -339,7 +339,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = lv.toType := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := hinv
   refine ⟨Ω, .lit none ⟨false, lv⟩, EvalOp.lit rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Literal.Val.toType, BC.Value.substSymbols])⟩
@@ -347,7 +347,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
     hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
     hhcv.consAnon _,
-    hcsc.consAnon Read.lit_not_cyclic⟩
+    hcsc.consAnon Read.lit_not_cyclic, hshc.consAnon_lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
   · exact Env.ClosedCycles.consAnon (w := .lit none ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
@@ -369,7 +369,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = .lit (.val lv) := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := hinv
   refine ⟨Ω, .lit none ⟨true, lv⟩, EvalOp.literalValue rfl rfl rfl, ?_, rfl,
     (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
       BC.Value.substSymbols])⟩
@@ -379,7 +379,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
     hhwf.consAnon Read.lit_not_adt (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]),
     hhcv.consAnon _,
-    hcsc.consAnon Read.lit_not_cyclic⟩
+    hcsc.consAnon Read.lit_not_cyclic, hshc.consAnon_lit⟩
 
 theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val}
@@ -418,7 +418,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
         ((Ω_r'.substSymbols ρ).substSymbols ν) := by
       simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hwr₀.substSymbols ν
     exact hw.det hwr
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := hinv
   have hD := hwf.declsWf
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v₀, i_l, Pi_l₀, hpl_base₀, hto₀, hal₀, hup₀, hmut₀, hreal₀⟩ :=
@@ -471,7 +471,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       (hmut.consAnonList (held := held)) hnb,
       hanon.write_place hpl_base hclosed.tail_consAnonList hwl_base,
       hfrozen.write_place hpl_base hclosed.tail_consAnonList hwl_base⟩, ?_,
-      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl, ?_, ?_, ?_⟩
+      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl, ?_, ?_, ?_, ?_⟩
     · exact Env.ClosedCycles.movePlace hclosed hpl hwl
         (Value.ClosedCycles.bot (by simp))
     · simpa [Env.consAnonList] using HiddenWf.moveOut (place_envRead hpl) (.base rfl rfl) hwl hhwf
@@ -491,6 +491,10 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
                 rw [Read.leaf_eq (fun _ => rfl) hr]
                 exact id)
               hcsc
+    · cases place_envRead hpl with
+      | base hlr _ =>
+          simpa [Env.consAnonList] using
+            ShcClosed.moveOut hlr (hmut.consAnonList (held := held) _ hlr) hwl hshc
   · change Ω'.toBC.substSymbols ν = Ω_r'
     have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
       simpa using hto_env
@@ -2604,7 +2608,7 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
   · rw [he]
     exact h
   obtain ⟨hcl, hnm, hadt, hhid, hcyc⟩ := scalar_push_facts hs
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := h
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := h
   have hcons : ∀ (w : Value), Env.consAnonList (w :: held) Ω =
       Env.consAnon w (Env.consAnonList held Ω) := fun _ => rfl
   have hreadv : ∀ {P r}, Read v P r → ¬ r.IsCyclic ∧ ∀ vis ℓ ρ w, r ≠ .shrLoan vis ℓ ρ w := by
@@ -2614,8 +2618,8 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
     · refine ⟨hcyc [] _ (.base rfl rfl), fun vis ℓ ρ w h => ?_⟩
       rw [h] at hs
       exact hs
-  rw [hcons] at hwf hclosed hacyc hhwf hhcv hcsc
-  refine ⟨⟨wf_consAnon_unghost hwf, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
+  rw [hcons] at hwf hclosed hacyc hhwf hhcv hcsc hshc
+  refine ⟨⟨wf_consAnon_unghost hwf, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact Env.ClosedCycles.consAnon
       (Env.ClosedCycles.tail_consAnonList (held := [v]) hclosed) hcl
   · exact Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
@@ -2625,6 +2629,15 @@ theorem Env.SimInvariant.unghost_head {Δ : TyVarCtx} {Γ : LftCtx} {held : List
       (fun P vis ℓ ρ w hr => (hreadv hr).2 vis ℓ ρ w rfl) hhcv)
   · exact CyclicSetsCovered.consAnon hcyc
       (CyclicSetsCovered.of_consAnon (fun P r hr => (hreadv hr).1) hcsc)
+  · refine ShcClosed.consAnon ?_ ?_ (ShcClosed.of_consAnon hshc)
+    · intro P ℓ α₀ τ₀ α τ hr
+      have hs' := hs
+      rw [← Read.scalar_eq hs hr] at hs'
+      exact hs'
+    · intro P vis ℓ ρ v_l hr
+      have hs' := hs
+      rw [← Read.scalar_eq hs hr] at hs'
+      exact hs'
 
 /-- **Peeling a ghost value.** `Copy-Ghost` copies the content and keeps the ghost
     wrapper with its hidden lifetimes; the BC image and `Value.Frozen` are the content's. -/
@@ -4306,12 +4319,19 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     access_toBC_allLive hwf haccFull
   obtain ⟨target, hcopy, htoTarget, hwfTarget⟩ :=
     Value.sharedCopy hwf.declsWf hm hwf hclosed hacyc hread hal hrel halτ hcp
+  have hshcCopy : ShcClosed Γ (Env.consAnon target (Env.consAnonList held Ω)) := by
+    -- TODO(exadt-w3): the premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy. A copied shared
+    -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
+    -- constraints `shared_hidden_constraints(Γ, shared-exists(α'), v_l)` need not be entailed
+    -- by `Γ`; the simulation must first record them with Reorg-AddHiddenConstraint steps,
+    -- which this lemma (at a fixed `Γ`) cannot take.
+    exact sorry
   refine ⟨Ω, target,
-    EvalOp.copy rfl hpl (by rw [Value.unghost_of_not_ghost hng]; exact hcopy) rfl,
+    EvalOp.copy rfl hpl (by rw [Value.unghost_of_not_ghost hng]; exact hcopy) hshcCopy rfl,
     ?_, rfl, htoTarget⟩
   refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow, ?_, ?_,
-    hcsc.consAnon hcopy.noCyclic⟩
+    hcsc.consAnon hcopy.noCyclic, hshcCopy⟩
   · exact Env.ClosedCycles.consAnon (w := target) hclosed
       hcopy.closedCycles
   · simpa [Env.consAnonList] using
@@ -4537,7 +4557,7 @@ theorem operand_sim_held_realization_of_namespace
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
       obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack,
-        hcscStack⟩ := hinvFinal
+        hcscStack, hshcStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -4560,7 +4580,7 @@ theorem operand_sim_held_realization_of_namespace
       refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · exact hclosedTuple
         · exact Env.BorrowDepAcyclic.tuple_of_stack
@@ -4578,6 +4598,10 @@ theorem operand_sim_held_realization_of_namespace
         · rw [consAnonList_append] at hcscStack
           simpa using CyclicSetsCovered.regroup (W := Value.tuple vals) (fun _ _ h => h)
             (fun _ _ h => Value.childAt_tuple_inv h) (by simp [Value.IsCyclic]) hcscStack
+        · rw [consAnonList_append] at hshcStack
+          simpa using ShcClosed.regroup (W := Value.tuple vals)
+            (fun _ _ h => Value.childAt_tuple_inv h) (fun _ _ _ _ _ h => Value.noConfusion h)
+            (fun _ _ _ _ h => Value.noConfusion h) hshcStack
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -4742,7 +4766,7 @@ theorem operand_sim_held_realization_of_namespace
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
       obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwfStack, hhcvStack,
-        hcscStack⟩ := hinvFinal
+        hcscStack, hshcStack⟩ := hinvFinal
       have hD := hwfStack.declsWf
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
@@ -4795,7 +4819,7 @@ theorem operand_sim_held_realization_of_namespace
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt
         · exact Env.BorrowDepAcyclic.cons_of_stack
@@ -4817,6 +4841,10 @@ theorem operand_sim_held_realization_of_namespace
           simpa using CyclicSetsCovered.regroup (W := Value.adt T n true none τargs vals [])
             (fun _ _ h => h) (fun _ _ h => Value.childAt_adt_inv h) (by simp [Value.IsCyclic])
             hcscStack
+        · rw [consAnonList_append] at hshcStack
+          simpa using ShcClosed.regroup (W := Value.adt T n true none τargs vals [])
+            (fun _ _ h => Value.childAt_adt_inv h) (fun _ _ _ _ _ h => Value.noConfusion h)
+            (fun _ _ _ _ h => Value.noConfusion h) hshcStack
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ

@@ -138,7 +138,7 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨P', hv'⟩ := Read.of_unghost hv
         exact binding_var_frozen_iff.mp hvars (hr.append hv')
       · exact hΩ
-  | copy hop hp hc he => cases hop
+  | copy hop hp hc hshc he => cases hop
   | lit hop hv he => cases hop
   | literalValue hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop

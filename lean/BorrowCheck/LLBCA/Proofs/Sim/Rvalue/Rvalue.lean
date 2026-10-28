@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ShcClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
@@ -199,8 +200,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {q : Option (SymbolId × Bool)} {lv : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_, ?_⟩
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := h
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, ?_, ?_, ?_, ?_⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit q lv]) hclosed
@@ -211,6 +212,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       (by simpa [Env.consAnonList] using hhcv)
   · simpa [Env.consAnonList] using CyclicSetsCovered.of_consAnon (v := .lit q lv)
       Read.lit_not_cyclic (by simpa [Env.consAnonList] using hcsc)
+  · simpa [Env.consAnonList] using ShcClosed.of_consAnon (v := .lit q lv)
+      (by simpa [Env.consAnonList] using hshc)
 
 private theorem simInvariant_cons_opaque_lit {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (lv : BC.Literal.Val) (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -468,7 +471,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
       v.toBCWithSymbols ν = .box τ := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
     operand_sim_of_namespace hinj ho hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -, hhwf', hhcv', hcsc'⟩ := hinv'
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -, hhwf', hhcv', hcsc', hshc'⟩ := hinv'
   have hwfResult := wf_consAnon_box hwf
   have hcscBox : CyclicSetsCovered Γ (Env.consAnonList [.box v] Ω') := by
     have h : CyclicSetsCovered Γ (Env.consAnon v Ω') := by
@@ -477,7 +480,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   refine ⟨Γ, Ω', .box v, EvalRv.new rfl he rfl, rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwfResult, hanon, hfrozen⟩, ?_,
       EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
-        hwfResult.toWellFormed, ?_, ?_, hcscBox⟩,
+        hwfResult.toWellFormed, ?_, ?_, hcscBox, ?_⟩,
     hΩ, (by simpa only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] using
       congrArg BC.Value.box hto)⟩
   · exact Env.ClosedCycles.consAnon (w := Value.box v)
@@ -488,6 +491,9 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
     simpa [Env.consAnonList] using h.consAnon_box
   · have h : HiddenConstraintsValid Γ (Env.consAnon v Ω') := by
       simpa [Env.consAnonList] using hhcv'
+    simpa [Env.consAnonList] using h.consAnon_box
+  · have h : ShcClosed Γ (Env.consAnon v Ω') := by
+      simpa [Env.consAnonList] using hshc'
     simpa [Env.consAnonList] using h.consAnon_box
 
 theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
@@ -645,6 +651,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hhwfΩ := hinv.hiddenWf
   have hcvΩ := hinv.hiddenConstraintsValid
   have hccΩ := hinv.cyclicSetsCovered
+  have hshcΩ := hinv.shcClosed
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
@@ -686,7 +693,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         (Value.RealizesPath.env_bot_not_mem hreal hpl.read_at_output)
   refine ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
     hfrozen.write_place hpl hclosed hwrite⟩, ?_,
-    hacyc.borrow_mutable hpl.read_at_output hfresh hwrite hwfResult.toWellFormed, ?_, ?_, ?_⟩
+    hacyc.borrow_mutable hpl.read_at_output hfresh hwrite hwfResult.toWellFormed, ?_, ?_, ?_, ?_⟩
   · have hmove :
           Env.ClosedCycles (Env.consAnon v_c Ω') :=
         Env.ClosedCycles.movePlace hclosed hpl hwrite
@@ -751,6 +758,31 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
               rw [Read.leaf_eq (fun _ => rfl) hr']
               exact id)
             hcc₀
+  · have hshc₀ : ShcClosed Γ Ω := by simpa [Env.consAnonList] using hshcΩ
+    have hch : ∀ e' c, target.childAt e' = some c → e' = .deref ∧ c = v_c := by
+      intro e' c hc
+      cases e' with
+      | deref =>
+          simp only [target, Value.childAt, Option.some.injEq] at hc
+          exact ⟨rfl, hc.symm⟩
+      | var | loan | cycle | bot | field | ifThenElse => simp [target, Value.childAt] at hc
+    have hin : ∀ {R : PathElems} {x : Value}, Read target R x → x ≠ target →
+        ∃ Q, Read v_c Q x := by
+      intro R x hr hne
+      cases R with
+      | nil => exact absurd (hr.det (.base rfl rfl)) hne
+      | cons e R =>
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          obtain ⟨-, rfl⟩ := hch e c hc
+          exact ⟨R, hr'⟩
+    cases hpl.read_at_output with
+    | base hl hr =>
+        simpa [Env.consAnonList] using
+          ShcClosed.swap hl (hmut _ hl)
+            (fun _ _ _ _ _ _ hr' => hin hr' (fun he => by simp [target] at he))
+            (fun _ _ _ _ _ hr' => hin hr' (fun he => by simp [target] at he)) hwrite
+            (hshc₀.consAnon (fun _ _ _ _ _ _ hr' => by cases Read.leaf_eq (fun _ => rfl) hr')
+              (fun _ _ _ _ _ hr' => by cases Read.leaf_eq (fun _ => rfl) hr'))
 
 theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c τ_f : BC.Value} {π : BC.Path} {α β : Lifetime} {Ω_r' : BC.Env}
@@ -766,6 +798,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hhwfΩ := hinv.hiddenWf
   have hcvΩ := hinv.hiddenConstraintsValid
   have hccΩ := hinv.cyclicSetsCovered
+  have hshcΩ := hinv.shcClosed
   obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwfHeld
@@ -817,7 +850,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
       hfrozen.write_place hpl hclosed hwrite⟩,
       hclosed'.consAnon Value.ClosedCycles.resBorrow,
-      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩,
+      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_, ?_⟩,
     ?_, ?_⟩
   · have hhwf₀ : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hhwfΩ
     have hph : ∀ a ∈ τ_p.lifetimes, a ∉ Γ.hidden := fun a ha =>
@@ -889,6 +922,48 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       hcc₁.consAnon (fun _ _ hr => by
         rw [Read.leaf_eq htLeaf hr]
         simp [target, Value.IsCyclic])
+  · have hshc₀ : ShcClosed Γ Ω := by simpa [Env.consAnonList] using hshcΩ
+    have hloanBack : ∀ {R : PathElems} {x : Value}, Read loan R x → x ≠ loan →
+        ∃ Q, Read current Q x := by
+      intro R x hr hne
+      cases R with
+      | nil => exact absurd (hr.det (.base rfl rfl)) hne
+      | cons e R =>
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          cases e with
+          | loan =>
+              simp only [loan, Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ⟨R, hr'⟩
+          | var | deref | cycle | bot | field | ifThenElse => simp [loan, Value.childAt] at hc
+    cases hpl.read_at_output with
+    | base hl hr =>
+        have hpre : ShcClosed Γ (Env.consAnon loan Ω) := by
+          apply hshc₀.of_shared_read_imp
+          · intro q ℓ' α₀ τ₀ α' τ hq
+            obtain ⟨pos, R⟩ := q
+            cases pos with
+            | zero =>
+                obtain ⟨Q, hQ⟩ := hloanBack (consAnon_envRead_zero.mp hq)
+                  (fun he => by simp [loan] at he)
+                exact ⟨⟨i_l, Pi_l ++ Q⟩, EnvRead.base hl (hr.append hQ)⟩
+            | succ j => exact ⟨_, consAnon_envRead_succ.mp hq⟩
+          · intro q vis ℓ' ρ v_l hq
+            obtain ⟨pos, R⟩ := q
+            cases pos with
+            | zero =>
+                obtain ⟨Q, hQ⟩ := hloanBack (consAnon_envRead_zero.mp hq)
+                  (fun he => by simp [loan] at he)
+                exact ⟨⟨i_l, Pi_l ++ Q⟩, EnvRead.base hl (hr.append hQ)⟩
+            | succ j => exact ⟨_, consAnon_envRead_succ.mp hq⟩
+        simpa [Env.consAnonList] using
+          ShcClosed.swap hl (hmut _ hl)
+            (fun _ _ _ _ _ _ hr' => by
+              have he := Read.leaf_eq (fun _ => rfl) hr'
+              simp [target] at he)
+            (fun _ _ _ _ _ hr' => by
+              have he := Read.leaf_eq (fun _ => rfl) hr'
+              simp [target] at he) hwrite hpre
   · exact envWrite_toBC hpl hacc hwrite hwr
       (by simp only [loan, Value.toBC, latestFuture, hto]; rfl) hclosed hmut hup hreal
   · simp only [target, Value.toBC, latestFuture]
@@ -928,6 +1003,35 @@ theorem HiddenConstraintsValid.addSharedLoan {Γ Γ' : LftCtx} {Ω : Env} {π_l 
       fun P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb =>
         hle.lftLe (hP.2 P₁ P₂ res ℓ'' α₀ a τ_p v_c vis'' β₀ β τ_f τs' hP' hb)⟩
 
+/-- Pushing a new shared borrow of initial lifetime `β` keeps `shc_closed` when its loan is
+    unique in `Ω` and its content's recorded constraints are entailed. -/
+theorem ShcClosed.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env} {π_w : Path} {vis : Bool}
+    {ℓ : LoanId} {α : Option Lifetime} {β : Lifetime} {τ_c : BC.Value} {v_a : Value}
+    (h : ShcClosed Γ Ω) (hread : EnvRead Ω π_w (.shrLoan vis ℓ α v_a))
+    (huniq : ∀ {π π' : Path} {ℓ' : LoanId} {v v' : Value}, EnvRead Ω π v → EnvRead Ω π' v' →
+      v.loanId = some ℓ' → v'.loanId = some ℓ' → π' = π)
+    (hv : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a,
+      BC.LftLe Γ (some c.shorter) (some c.longer)) :
+    ShcClosed Γ (Env.consAnon (.shrBorrow ℓ β τ_c (some β) τ_c) Ω) := by
+  intro π_b ℓ' α₀ τ₀ α' τ π_l vis' ρ v_l hb hα hl c hc
+  obtain ⟨pos_l, P_l⟩ := π_l
+  cases pos_l with
+  | zero => cases Read.shrBorrow_inv (consAnon_envRead_zero.mp hl)
+  | succ j =>
+      have hl' := consAnon_envRead_succ.mp hl
+      obtain ⟨pos_b, P_b⟩ := π_b
+      cases pos_b with
+      | zero =>
+          cases Read.shrBorrow_inv (consAnon_envRead_zero.mp hb)
+          have hπ := huniq hread hl' rfl rfl
+          obtain ⟨pos_w, P_w⟩ := π_w
+          cases hπ
+          cases EnvRead.det hread hl'
+          exact hv c hc
+      | succ k =>
+          exact h ⟨k, P_b⟩ ℓ' α₀ τ₀ α' τ ⟨j, P_l⟩ vis' ρ v_l
+            (consAnon_envRead_succ.mp hb) hα hl' c hc
+
 theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
     {Ω_r' : BC.Env}
@@ -960,66 +1064,10 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hshared_a : v_a.SharedBorrowLinked D Δ Γ Ω :=
     hwf.sharedBorrowLinked_of_envRead hread_a
   /- `Rv-SharedBorrow-Fresh` writes the *accessed* value into the fresh shared loan, and
-     records `Γ' = Γ ∪ shared_hidden_constraints(Γ, shared-exists(β), v_a)`: the recorded
-     constraints `λ ≤ η` have hidden longer lifetimes (`hidden_wf`), so `toBC(Γ') = toBC(Γ)`. -/
+     records `Γ' = shc_close(Γ, Ω', β, v_a)`: the recorded constraints `λ ≤ η` have hidden
+     longer lifetimes (`hidden_wf`), so `toBC(Γ') = toBC(Γ)`. -/
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some β)
   have hhwf₀ : HiddenWf D Γ Ω := by simpa [Env.consAnonList] using hhwfΩ
-  have hC : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a,
-      c.longer ∈ Γ.hidden := by
-    intro c hc
-    obtain ⟨P, T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := Value.sharedHiddenConstraints_longer hc
-    have h1 := Value.mem_hiddenAdt_of_read_adt hr hη
-    have h2 : c.longer ∈ Ω.hiddenAdt :=
-      Env.mem_hiddenAdtM.mp
-        (Multiset.mem_of_le hread_a.hiddenAdtM_le ((Value.mem_hiddenAdtM _).mpr h1))
-    exact hhwf₀.2.1.2.2 (Env.hiddenAdt_subset_hiddenOf Ω h2)
-  obtain ⟨Γ', hΓ'ext, hhid', hlive', hfrozen', hcons'⟩ := LftCtx.exists_extendC_hidden hC
-  have hle : BC.Ctx.Le Γ Γ' :=
-    LftCtx.ctxLe_of_constraints_subset hlive' (fun c hc => (hcons' c).mpr (Or.inl hc))
-  have htoBC : Γ'.toBC = Γ.toBC :=
-    LftCtx.toBC_eq_of_hiddenConstraints hhid' hlive' hfrozen' (fun c =>
-      ⟨fun hc => ((hcons' c).mp hc).imp id (fun h => ⟨hC c h.1, hc⟩),
-        fun h => h.elim (fun hc => (hcons' c).mpr (Or.inl hc)) (fun h => h.2)⟩)
-  have hliveF : ∀ a, BC.LftLive Γ a → BC.LftLive Γ' a := fun a ha => by
-    show a ∈ Γ'.live
-    rw [hlive']
-    exact ha
-  have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
-    intro γ hdead
-    cases γ with
-    | none => exact BC.LftDead.empty
-    | some x =>
-        refine BC.LftDead.mem (fun hl => hdead.not_live ?_)
-        show x ∈ Γ'.live
-        rw [hlive']
-        exact hl
-  have hshc : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v_a,
-      BC.LftLe Γ' (some c.shorter) (some c.longer) := by
-    intro c hc
-    by_cases hs : c.shorter ∈ Γ.live
-    · exact BC.LftLe.assum ((hcons' c).mpr (Or.inr ⟨hc, hs⟩))
-    · exact BC.LftLe.deadLe (BC.LftDead.mem (fun h => hs (by rw [← hlive']; exact h)))
-  have hext : Γ.HiddenExt Γ' :=
-    ⟨hlive', hfrozen', hhid', fun c hc => (hcons' c).mpr (Or.inl hc), fun c hc hnot => by
-      rcases (hcons' c).mp hc with h | ⟨hc', -⟩
-      · exact absurd h hnot
-      · exact ⟨Value.sharedHiddenConstraints_shorter_not_hidden
-          (LftCtx.not_hidden_of_le hαβ hαh) hc', hC c hc'⟩⟩
-  have hwfΓ'Ω : Env.WellFormedAndLive D Δ Γ' Ω := by
-    simpa [Env.consAnonList] using
-      (Env.CoreSimInvariant.addHiddenConstraints hext hhwfΩ
-        ⟨hwfHeld, hanon, hfrozen⟩).wellFormedAndLive
-  obtain ⟨Α_a', hwf_a'⟩ := hwfΓ'Ω.wellTyped_of_envRead hread_a
-  have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
-    have hrefl : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_a := by
-      rw [← hto_a]
-      exact hwf_a'.shared_toBC Γ hm hD hshc
-    exact SharedSubtypeVT.trans hm hD hwf_a' hshc hrefl
-      ((BC.SharedSubtype.toExt hm hss).mono_ext hD hle (hto_a ▸ (hwf_a.weak hD).toBCWF))
-  have hwfτcL : BC.Value.WellFormedL D Δ.toBC τ_c :=
-    (hss.wellFormedL_iff hD).mp (hto_a ▸ hwf_a.toBC)
-  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
-    hss.wf_fwd hD (hto_a ▸ (hwf_a.weak hD).toBCWF)
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_a.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -1041,13 +1089,6 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       (Value.CyclicContentsKept.refl v_a) hα hfreshΩ hfreshValue hwrite hup
       (fun r hr => ⟨Pi, hreal r hr⟩)
       (hreal_root.bot_not_mem) (hreal_root.var_not_mem)
-  let target :=
-    Value.shrBorrow ℓ β τ_c (some β) τ_c
-  have hwfTarget : target.WellFormed D Δ Γ' ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext _, hwfτc, hwfτc⟩
-  have halTarget : target.AllValidLifetimes Γ :=
-    ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
-      hal_c⟩
   have hhwf' : HiddenWf D Γ Ω' := by
     obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
       cases place_noShrDeref_envRead hclosed hpl with
@@ -1057,6 +1098,49 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         obtain rfl := Option.some.inj (hlk.symm.trans hlk')
         subst hΩeq
         exact HiddenWf.hwrap hlk hcur hW (.inr (fun a ha => by cases ha; exact hαh)) hhwf₀
+  have hrw := hwrite.read_written
+  have hread_a' : EnvRead Ω' ⟨i_l, Pi_l ++ [PathElem.loan]⟩ v_a :=
+    hrw.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+  obtain ⟨Γ', hΓ'close, hle, htoBC, hext, hshc, hshcΩ', hprov⟩ :=
+    LftCtx.exists_shcClose β (LftCtx.not_hidden_of_le hαβ hαh) hhwf' hread_a'
+  have hhid' : Γ'.hidden = Γ.hidden := hext.2.2.1
+  have hlive' : Γ'.live = Γ.live := hext.1
+  have hfrozen' : Γ'.frozen = Γ.frozen := hext.2.1
+  have hliveF : ∀ a, BC.LftLive Γ a → BC.LftLive Γ' a := fun a ha => by
+    show a ∈ Γ'.live
+    rw [hlive']
+    exact ha
+  have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
+    intro γ hdead
+    cases γ with
+    | none => exact BC.LftDead.empty
+    | some x =>
+        refine BC.LftDead.mem (fun hl => hdead.not_live ?_)
+        show x ∈ Γ'.live
+        rw [hlive']
+        exact hl
+  have hwfΓ'Ω : Env.WellFormedAndLive D Δ Γ' Ω := by
+    simpa [Env.consAnonList] using
+      (Env.CoreSimInvariant.addHiddenConstraints hext hhwfΩ
+        ⟨hwfHeld, hanon, hfrozen⟩).wellFormedAndLive
+  obtain ⟨Α_a', hwf_a'⟩ := hwfΓ'Ω.wellTyped_of_envRead hread_a
+  have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
+    have hrefl : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_a := by
+      rw [← hto_a]
+      exact hwf_a'.shared_toBC Γ' hm hD hshc
+    exact SharedSubtypeVT.trans hm hD hwf_a' hshc hrefl
+      ((BC.SharedSubtype.toExt hm hss).mono_ext hD hle (hto_a ▸ (hwf_a.weak hD).toBCWF))
+  have hwfτcL : BC.Value.WellFormedL D Δ.toBC τ_c :=
+    (hss.wellFormedL_iff hD).mp (hto_a ▸ hwf_a.toBC)
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    hss.wf_fwd hD (hto_a ▸ (hwf_a.weak hD).toBCWF)
+  let target :=
+    Value.shrBorrow ℓ β τ_c (some β) τ_c
+  have hwfTarget : target.WellFormed D Δ Γ' ∅ :=
+    ⟨BC.LftLe.refl rfl, BC.ExtSubtype.refl_ext _, hwfτc, hwfτc⟩
+  have halTarget : target.AllValidLifetimes Γ :=
+    ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
+      hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
     (by simpa [Env.consAnonList] using hhwf')
     ⟨by simpa [Env.consAnonList] using hwf', hanon.write_place_shared hclosed hpl hwrite,
@@ -1070,9 +1154,24 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       hwfΓ' hwfTarget (Value.AllValidLifetimes.monoLive hliveF halTarget)
     exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
       hwrite.read_written, hle.lftLe hαβ, hrel_a⟩
+  have hhcv' : HiddenConstraintsValid Γ' Ω' := by
+    have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
+    have hhcvΩ' : HiddenConstraintsValid Γ Ω' := by
+      obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
+        cases place_noShrDeref_envRead hclosed hpl with
+        | base hl hr => exact ⟨_, hl, hr⟩
+      cases hwrite with
+      | base hlk' hW hΩeq =>
+          obtain rfl := Option.some.inj (hlk.symm.trans hlk')
+          subst hΩeq
+          exact HiddenConstraintsValid.hwrap hlk hcur hW hhcv₀
+    exact HiddenConstraintsValid.shcClose hhcvΩ' hle hhid' hrw (hle.lftLe hαβ)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow p) target Γ' Ω' :=
-    .shrBorrowFresh rfl hpl hβ hαβ hΓ'ext hrel_a hal_c hfreshΩ hwrite rfl
-  have hrw := hwrite.read_written
+    .shrBorrowFresh rfl hpl hβ hαβ hΓ'close hhcv' hrel_a hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', Ω', target, heval, htoBC,
     ?_,
     envWrite_toBC_noShrDeref
@@ -1084,7 +1183,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     hcoreΓ'.anonDroppable,
     Env.OuterFramesFrozen.mono (by rw [hfrozen']) (by rw [hhid'])
       (Env.OuterFramesFrozen.write_place_shared hfrozen hclosed hpl hwrite)⟩, ?_,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_, ?_⟩
   · have hreadPl : EnvRead Ω ⟨i_l, Pi_l⟩ v_a :=
       place_noShrDeref_envRead hclosed hpl
     have hccA : Value.ClosedCycles v_a :=
@@ -1110,18 +1209,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         unfold HiddenWf at hw ⊢
         rw [hhid']
         simpa [Env.consAnonList] using hw
-  · have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
-    obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
-      cases place_noShrDeref_envRead hclosed hpl with
-      | base hl hr => exact ⟨_, hl, hr⟩
-    cases hwrite with
-    | base hlk' hW hΩeq =>
-        obtain rfl := Option.some.inj (hlk.symm.trans hlk')
-        subst hΩeq
-        simpa [Env.consAnonList] using
-          HiddenConstraintsValid.consAnon target
-            ((HiddenConstraintsValid.hwrap hlk hcur hW hhcv₀).addSharedLoan hle hhid'
-              (fun c hc => ((hcons' c).mp hc).imp id (fun h => h.1)) hrw hαβ)
+  · simpa [Env.consAnonList] using HiddenConstraintsValid.consAnon target hhcv'
   · have hcsc₀ : CyclicSetsCovered Γ Ω := by simpa [Env.consAnonList] using hcscΩ
     obtain ⟨r, hlk, hcur⟩ : ∃ r, Ω.lookup i_l = some r ∧ Read r Pi_l v_a := by
       cases place_noShrDeref_envRead hclosed hpl with
@@ -1135,44 +1223,9 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
             (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
             (CyclicSetsCovered.hwrap hlk hcur hW hcsc₀)).mono hle hhid' hDeadBack hliveF
 
-/-- `Γ' = Γ ∪ shared_hidden_constraints(Γ, shared-exists(β), v)` for a value `v` read in an
-    environment with `hidden_wf`: the recorded longer lifetimes are hidden, so `Γ'` keeps the
-    live, frozen and hidden lifetimes of `Γ`, weakens `Γ`, has the same BC view, and satisfies
-    the recorded constraints. -/
-theorem LftCtx.exists_sharedHiddenExt {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (β : Lifetime) (hβh : β ∉ Γ.hidden) (hhwf : HiddenWf D Γ Ω) (hread : EnvRead Ω π v) :
-    ∃ Γ' : LftCtx,
-      Γ'.IsExtendC Γ (Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v) ∧
-      Γ'.hidden = Γ.hidden ∧ Γ'.live = Γ.live ∧ Γ'.frozen = Γ.frozen ∧
-      (∀ c, c ∈ Γ'.constraints ↔ c ∈ Γ.constraints ∨
-        (c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v ∧
-          c.shorter ∈ Γ.live)) ∧
-      BC.Ctx.Le Γ Γ' ∧ Γ'.toBC = Γ.toBC ∧
-      (∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v,
-        BC.LftLe Γ' (some c.shorter) (some c.longer)) ∧ Γ.HiddenExt Γ' := by
-  have hC : ∀ c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v,
-      c.longer ∈ Γ.hidden := by
-    intro c hc
-    obtain ⟨P, T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := Value.sharedHiddenConstraints_longer hc
-    have h1 := Value.mem_hiddenAdt_of_read_adt hr hη
-    have h2 : c.longer ∈ Ω.hiddenAdt :=
-      Env.mem_hiddenAdtM.mp
-        (Multiset.mem_of_le hread.hiddenAdtM_le ((Value.mem_hiddenAdtM _).mpr h1))
-    exact hhwf.2.1.2.2 (Env.hiddenAdt_subset_hiddenOf Ω h2)
-  obtain ⟨Γ', hΓ'ext, hhid', hlive', hfrozen', hcons'⟩ := LftCtx.exists_extendC_hidden hC
-  refine ⟨Γ', hΓ'ext, hhid', hlive', hfrozen', hcons',
-    LftCtx.ctxLe_of_constraints_subset hlive' (fun c hc => (hcons' c).mpr (Or.inl hc)),
-    LftCtx.toBC_eq_of_hiddenConstraints hhid' hlive' hfrozen' (fun c =>
-      ⟨fun hc => ((hcons' c).mp hc).imp id (fun h => ⟨hC c h.1, hc⟩),
-        fun h => h.elim (fun hc => (hcons' c).mpr (Or.inl hc)) (fun h => h.2)⟩), ?_, ?_⟩
-  · intro c hc
-    by_cases hs : c.shorter ∈ Γ.live
-    · exact BC.LftLe.assum ((hcons' c).mpr (Or.inr ⟨hc, hs⟩))
-    · exact BC.LftLe.deadLe (BC.LftDead.mem (fun h => hs (by rw [← hlive']; exact h)))
-  · refine ⟨hlive', hfrozen', hhid', fun c hc => (hcons' c).mpr (Or.inl hc), fun c hc hnot => ?_⟩
-    rcases (hcons' c).mp hc with h | ⟨hc', -⟩
-    · exact absurd h hnot
-    · exact ⟨Value.sharedHiddenConstraints_shorter_not_hidden hβh hc', hC c hc'⟩
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hrw
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -1251,8 +1304,16 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hD : D.WellFormed := hwf.declsWf
   have hhwf₁' : HiddenWf D Γ Ω₁ := by simpa [Env.consAnonList] using hhwf₁
   have hread_a : EnvRead Ω₁ π' v_a := EnvRead.base hlook hpath.read
-  obtain ⟨Γ', hΓ'ext, hhid', hlive', hfrz', hcons', hle, htoBC, hshc, hext⟩ :=
-    LftCtx.exists_sharedHiddenExt β hβh hhwf₁' hread_a
+  have hhwf'' : HiddenWf D Γ (Ω₁.update π'.pos out) :=
+    HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁'
+  have hread_a' : EnvRead (Ω₁.update π'.pos out) ⟨π'.pos, π'.projs ++ [PathElem.loan]⟩ v_a :=
+    (show EnvRead (Ω₁.update π'.pos out) ⟨π'.pos, π'.projs⟩ _ from hwrite.read_written).append
+      (Read.shrLoan rfl rfl (Read.base rfl rfl))
+  obtain ⟨Γ', hΓ'close, hle, htoBC, hext, hshc, hshcΩ', hprov⟩ :=
+    LftCtx.exists_shcClose β hβh hhwf'' hread_a'
+  have hhid' : Γ'.hidden = Γ.hidden := hext.2.2.1
+  have hlive' : Γ'.live = Γ.live := hext.1
+  have hfrz' : Γ'.frozen = Γ.frozen := hext.2.1
   have hliveF : ∀ a, BC.LftLive Γ a → BC.LftLive Γ' a := fun a ha => by
     show a ∈ Γ'.live
     rw [hlive']
@@ -1276,7 +1337,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
         (hrel_out.wellFormed hD hwf_out).toWF (hrel_out.closed hD hwf_out)
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
-      exact SharedSubtypeVT.trans hm hD hwf_a hshc (hstr.liftStrict Γ hm hshc)
+      exact SharedSubtypeVT.trans hm hD hwf_a hshc (hstr.liftStrict Γ' hm hshc)
         ((BC.SharedSubtype.toExt hm hss).mono_ext hD hle hwfτa)
     · /- TODO(exadt-w3): mode lowering. `placeEval_shared_subtype` only exposes some live
          shared mode `shared-exists(ρ)` for the place reached through `deref β`; it must also
@@ -1301,15 +1362,23 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
       ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
+  have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
+    have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+      hle hhid' hwrite.read_written (BC.LftLe.refl rfl)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target Γ' (Ω₁.update π'.pos out) :=
-    .shrBorrowBorrow rfl henl hpl₁ hx hβ hα₀β hpe₁ hΓ'ext hrel_c₁ hal_c hfreshΩ hwrite rfl
+    .shrBorrowBorrow rfl henl hpl₁ hx hβ hα₀β hpe₁ hΓ'close hhcv' hrel_c₁ hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', _, target, heval, htoBC, ?_, hto.trans hΩ₁.toBC.symm,
     (by simp only [target, Value.toBC]; rfl)⟩
   refine ⟨⟨by simpa [Env.consAnonList, target] using hwfResult,
       hcoreΓ'.anonDroppable,
       Env.OuterFramesFrozen.mono (by rw [hfrz']) (by rw [hhid']) hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_, ?_⟩
   · have hw' := HiddenWf.consAnon (v := target)
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
         (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained])
@@ -1317,17 +1386,15 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     unfold HiddenWf at hw' ⊢
     rw [hhid']
     simpa [Env.consAnonList] using hw'
-  · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
-    simpa [Env.consAnonList] using
-      HiddenConstraintsValid.consAnon target
-        ((HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁').addSharedLoan hle hhid'
-          (fun c hc => ((hcons' c).mp hc).imp id (fun h => h.1)) hwrite.read_written
-          (BC.LftLe.refl rfl))
+  · simpa [Env.consAnonList] using HiddenConstraintsValid.consAnon target hhcv'
   · have hcsc₁' : CyclicSetsCovered Γ Ω₁ := by simpa [Env.consAnonList] using hcsc₁
     simpa [Env.consAnonList] using
       (CyclicSetsCovered.consAnon (v := target)
         (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
         (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')).mono hle hhid' hDeadBack hliveF
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hwrite.read_written
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -1417,8 +1484,16 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hD : D.WellFormed := hwf.declsWf
   have hhwf₁' : HiddenWf D Γ Ω₁ := by simpa [Env.consAnonList] using hhwf₁
   have hread_a : EnvRead Ω₁ π' v_a := EnvRead.base hlook hpath.read
-  obtain ⟨Γ', hΓ'ext, hhid', hlive', hfrz', hcons', hle, htoBC, hshc, hext⟩ :=
-    LftCtx.exists_sharedHiddenExt β hβh hhwf₁' hread_a
+  have hhwf'' : HiddenWf D Γ (Ω₁.update π'.pos out) :=
+    HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁'
+  have hread_a' : EnvRead (Ω₁.update π'.pos out) ⟨π'.pos, π'.projs ++ [PathElem.loan]⟩ v_a :=
+    (show EnvRead (Ω₁.update π'.pos out) ⟨π'.pos, π'.projs⟩ _ from hwrite.read_written).append
+      (Read.shrLoan rfl rfl (Read.base rfl rfl))
+  obtain ⟨Γ', hΓ'close, hle, htoBC, hext, hshc, hshcΩ', hprov⟩ :=
+    LftCtx.exists_shcClose β hβh hhwf'' hread_a'
+  have hhid' : Γ'.hidden = Γ.hidden := hext.2.2.1
+  have hlive' : Γ'.live = Γ.live := hext.1
+  have hfrz' : Γ'.frozen = Γ.frozen := hext.2.1
   have hliveF : ∀ a, BC.LftLive Γ a → BC.LftLive Γ' a := fun a ha => by
     show a ∈ Γ'.live
     rw [hlive']
@@ -1442,7 +1517,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         (hrel_out.wellFormed hD hwf_out).toWF (hrel_out.closed hD hwf_out)
       have hstr : SharedSubtypeVT D Δ Γ' .sharedStrict v_a τ_a :=
         (SharedSubtypeVT.of_eraseCyclicSets hrel_out herase.symm).mono_of_wf hD hwf_a hle
-      exact SharedSubtypeVT.trans hm hD hwf_a hshc (hstr.liftStrict Γ hm hshc)
+      exact SharedSubtypeVT.trans hm hD hwf_a hshc (hstr.liftStrict Γ' hm hshc)
         ((BC.SharedSubtype.toExt hm hss).mono_ext hD hle hwfτa)
     · /- TODO(exadt-w3): mode lowering. `placeEval_shared_subtype` only exposes some live
          shared mode `shared-exists(ρ)` for the place reached through `deref β`; it must also
@@ -1467,15 +1542,23 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
       ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
+  have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
+    have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
+    exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
+      hle hhid' hwrite.read_written (BC.LftLe.refl rfl)
+      (fun hb => by
+        obtain ⟨π_l, vis, ρ, v_l, hr, hl, -⟩ := hwfΓ'.sbToSl hb
+        exact ⟨π_l, vis, ρ, v_l, hr, hl⟩)
+      (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hprov
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target Γ' (Ω₁.update π'.pos out) :=
-    .shrBorrowLoan rfl henl hpl₁ hβ hαβ hpe₁ hΓ'ext hrel_c₁ hal_c hfreshΩ hwrite rfl
+    .shrBorrowLoan rfl henl hpl₁ hβ hαβ hpe₁ hΓ'close hhcv' hrel_c₁ hal_c hfreshΩ hwrite rfl
   refine ⟨Γ', _, target, heval, htoBC, ?_, hto'.trans hΩ₁.toBC.symm,
     (by simp only [target, Value.toBC]; rfl)⟩
   refine ⟨⟨by simpa [Env.consAnonList, target] using hwfResult,
       hcoreΓ'.anonDroppable,
       Env.OuterFramesFrozen.mono (by rw [hfrz']) (by rw [hhid']) hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
-    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_⟩
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed, ?_, ?_, ?_, ?_⟩
   · have hw' := HiddenWf.consAnon (v := target)
         (fun _ _ _ _ _ _ _ _ hr => by cases Read.shrBorrow_inv hr)
         (by simp [target, Value.hiddenOf, Value.hiddenAdt, Value.retained])
@@ -1483,17 +1566,15 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     unfold HiddenWf at hw' ⊢
     rw [hhid']
     simpa [Env.consAnonList] using hw'
-  · have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
-    simpa [Env.consAnonList] using
-      HiddenConstraintsValid.consAnon target
-        ((HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁').addSharedLoan hle hhid'
-          (fun c hc => ((hcons' c).mp hc).imp id (fun h => h.1)) hwrite.read_written
-          (BC.LftLe.refl rfl))
+  · simpa [Env.consAnonList] using HiddenConstraintsValid.consAnon target hhcv'
   · have hcsc₁' : CyclicSetsCovered Γ Ω₁ := by simpa [Env.consAnonList] using hcsc₁
     simpa [Env.consAnonList] using
       (CyclicSetsCovered.consAnon (v := target)
         (fun _ _ hr => by rw [Read.shrBorrow_inv hr]; simp [Value.IsCyclic])
         (CyclicSetsCovered.hwrap hlook hpath.read hw hcsc₁')).mono hle hhid' hDeadBack hliveF
+  · simpa [Env.consAnonList, target] using
+      ShcClosed.consAnon_shrBorrow hshcΩ' hwrite.read_written
+        (fun h₁ h₂ h₃ h₄ => hwfΓ'.loanUnique h₁ h₂ h₃ h₄) hshc
 
 theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {τ_p τ_c : BC.Value} {π : BC.Path}
@@ -2022,7 +2103,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
       Env.SimInvariant D Δ Γ' [v] Ω' ∧
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = τ_fn := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhwf, hhcv, hcsc, hshc⟩ := hinv
   have hwf₀ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hwf
   obtain ⟨hwt, hal⟩ := Value.WellFormed.of_rvFnPtr hwf₀.declsWf hf hlκ hlτ hfresh hsig hshape
@@ -2049,7 +2130,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
   refine ⟨Γ, Ω, _, EvalRv.fnPtr rfl hf hlκ hlτ hfresh hsig hshape hκ hΓ' hτl hτw hmove hforget
     hτsym rfl rfl, rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwf', hanon, hfrozen⟩, hclosed.consAnon hcc,
-      hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_, ?_⟩, rfl, ?_⟩
+      hacyc.consAnon_noMutOrCyclicBorrow hnb, ?_, ?_, ?_, ?_⟩, rfl, ?_⟩
   · simpa [Env.consAnonList] using
       HiddenWf.consAnon (fun _ _ _ _ _ _ _ _ hr => absurd (leaf hr) (by simp))
         (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) (by simpa [Env.consAnonList] using hhwf)
@@ -2060,6 +2141,11 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC
       CyclicSetsCovered.consAnon (v := Value.fnPtr f τs τ_fn τ_fn)
         (fun _ _ hr hc => by rw [leaf hr] at hc; exact hc)
         (by simpa [Env.consAnonList] using hcsc)
+  · simpa [Env.consAnonList] using
+      ShcClosed.consAnon (v := Value.fnPtr f τs τ_fn τ_fn)
+        (fun _ _ _ _ _ _ hr => absurd (leaf hr) (by simp))
+        (fun _ _ _ _ _ hr => absurd (leaf hr) (by simp))
+        (by simpa [Env.consAnonList] using hshc)
   · simpa only [Value.toBCWithSymbols, Value.toBC] using hsigSymb
 
 /-- An outlives judgement of `toBC(Γ)` whose shorter lifetime is not dead there

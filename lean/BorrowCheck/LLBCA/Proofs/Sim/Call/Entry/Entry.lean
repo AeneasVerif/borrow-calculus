@@ -133,7 +133,17 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     cases hd with
     | mem hn => exact .mem hn
     | empty => exact .empty
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', ?_, ?_, by rw [Env.consAnonList_nil]; exact hcyc⟩
+  have hshc : ShcClosed Γ.freeze target := by
+    have hsrc : ShcClosed Γ source := hinv.shcClosed
+    refine (hsrc.congr (fun _ _ => ⟨hΓ.lftLe, hΓback.lftLe⟩) rfl).of_shared_read_imp ?_ ?_
+    · intro π ℓ α₀ τ₀ α τ hr
+      obtain ⟨π₀, h₀, -⟩ := hback (by simp [Value.loans]) hr
+      exact ⟨π₀, h₀⟩
+    · intro π vis ℓ ρ v_l hr
+      obtain ⟨π₀, h₀, -⟩ := hback (by simp [Value.loans]) hr
+      exact ⟨π₀, h₀⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', ?_, ?_, by rw [Env.consAnonList_nil]; exact hcyc,
+    by rw [Env.consAnonList_nil]; exact hshc⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb

@@ -5436,7 +5436,8 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
       h.core.anonDroppable,
     Env.OuterFramesFrozen.mono hfrozen hhidden.symm.subset h.core.outerFrozen⟩, h.closedCycles,
     h.borrowDepAcyclic, ?_, hhcv,
-    h.cyclicSetsCovered.mono hΓΓ' hhidden hDeadBack hlive⟩
+    h.cyclicSetsCovered.mono hΓΓ' hhidden hDeadBack hlive,
+    h.shcClosed.congr (fun _ _ => ⟨hΓΓ'.lftLe, hΓ'Γ.lftLe⟩) hhidden⟩
   have hw := h.hiddenWf
   unfold HiddenWf at hw ⊢
   rw [hhidden]
@@ -5692,10 +5693,11 @@ theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftC
     Env.OuterFramesFrozen.mono (by rw [hext.2.1]) (by rw [hext.2.2.1]) h.outerFrozen⟩
 
 /-- Adding hidden constraints (`LftCtx.HiddenExt`) preserves the simulation invariant, given
-    the validity of the hidden constraints of the extended context. -/
+    the validity and the closure of the hidden constraints of the extended context. -/
 theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : List Value}
     {Ω : Env} (hext : Γ.HiddenExt Γ')
     (hhcv : HiddenConstraintsValid Γ' (Env.consAnonList held Ω))
+    (hshc : ShcClosed Γ' (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimInvariant D Δ Γ' held Ω := by
   have hle := hext.ctxLe
   have hlive : Γ'.live = Γ.live := hext.1
@@ -5715,7 +5717,7 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     rw [hlive]
     exact hα
   refine ⟨h.core.addHiddenConstraints hext h.hiddenWf, h.closedCycles, h.borrowDepAcyclic, ?_,
-    hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF⟩
+    hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF, hshc⟩
   have hw := h.hiddenWf
   unfold HiddenWf at hw ⊢
   rw [hhidden]
@@ -6152,7 +6154,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     Env.AnonDroppable.substLifetimes σ hT hinv.core.anonDroppable,
     hfrozen⟩,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
-    hbound.acyclic_of_origin hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
+    hbound.acyclic_of_origin hinv.borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · -- `hidden_wf`: the reads of `σ(Ω)` are the renamed reads of `Ω` and the hidden lists are
     -- renamed with them; `σ` is injective, so lengths, `Nodup`, disjointness and the
     -- disjointness of the named images from the hidden lifetimes are kept.
@@ -6323,6 +6325,10 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       case inr.inr =>
         exact Or.inr (Or.inr ⟨σ δ, hfsub (Finset.mem_image_of_mem (Option.map σ) hδ),
           hle' hγδ, hvis' hδv⟩)
+  · -- TODO(exadt-w3): `shc_closed(Γ', σ(Ω))` from `shc_closed(Γ, Ω)`: the shared borrows and loans of
+    -- `σ(Ω)` are the renamed ones of `Ω`, and `shared_hidden_constraints` commutes with the
+    -- injective renaming `σ` (entailment is renamed with `Γ`).
+    exact sorry
 
 
 theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :

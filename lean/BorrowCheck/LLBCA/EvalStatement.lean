@@ -124,7 +124,8 @@ def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
     Either the hidden lifetimes of the value are revealed (they keep their names,
     and their hidden constraints are replaced by constraints `C` that entail them),
     or the value is seen through a shared borrow and hidden constraints `C_H` are
-    recorded. The contexts written as records or as extensions in the reference
+    recorded. Both may record further hidden constraints so that the result satisfies
+    `shc_closed(Γ', Ω')`. The contexts written as records or as extensions in the reference
     are stated with `LftCtx.IsRecord` and `LftCtx.IsExtendC`. -/
 @[rules "LLBCα instantiation of the existential lifetimes", "InstExists",
   typst "jinstexistsv" [true, true, true, true, true]]
@@ -132,24 +133,33 @@ inductive InstExists (Γ : LftCtx) (Ω : Env) (π : Path) (Γ' : LftCtx) (Ω' : 
   /-- InstExists-Reveal -/
   | reveal : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
       {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
-      {C : Finset BC.LftConstraint} {Ω₁ : Env},
+      {C C_H : Finset BC.LftConstraint} {Ω₁ : Env},
       EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
       (↑C : Set BC.LftConstraint) ⊆
         {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
+      (↑C_H : Set BC.LftConstraint) ⊆
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ η ∈ Γ.hidden \ ηs.toFinset, c = ⟨«λ», η⟩} →
       Γ'.IsRecord Γ.live Γ.frozen
-        (Γ.constraints.filter (fun c => c.longer ∉ ηs.toFinset) ∪ C) (Γ.hidden \ ηs.toFinset) →
+        (Γ.constraints.filter (fun c => c.longer ∉ ηs.toFinset) ∪ C ∪ C_H)
+        (Γ.hidden \ ηs.toFinset) →
       (∀ c ∈ Γ.constraints, c.longer ∈ ηs → BC.LftLe Γ' (some c.shorter) (some c.longer)) →
       EnvWrite Ω π (.adt T n cons αs? τs υs []) Ω₁ →
       Ω' = Ω₁.stripRetained ηs.toFinset →
+      ShcClosed Γ' Ω' →
+      HiddenConstraintsValid Γ' Ω' →
       InstExists Γ Ω π Γ' Ω'
   /-- InstExists-View -/
   | view : ∀ {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
       {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
-      {C_H : Finset BC.LftConstraint},
+      {C_H C'_H : Finset BC.LftConstraint},
       EnvRead Ω π (.adt T n cons αs? τs υs ηs) →
       (↑C_H : Set BC.LftConstraint) ⊆
         {c | ∃ «λ» ∈ Γ.toBC.live, ∃ l, ∃ hl : l < ηs.length, c = ⟨«λ», ηs[l]⟩} →
-      Γ'.IsExtendC Γ C_H →
+      (↑C'_H : Set BC.LftConstraint) ⊆
+        {c | ∃ «λ» ∈ Γ.toBC.live, ∃ η ∈ Γ.hidden, c = ⟨«λ», η⟩} →
+      Γ'.IsExtendC Γ (C_H ∪ C'_H) →
+      ShcClosed Γ' Ω →
+      HiddenConstraintsValid Γ' Ω →
       Ω' = Ω →
       InstExists Γ Ω π Γ' Ω'
 

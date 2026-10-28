@@ -251,7 +251,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, ?_, ?_, ?_⟩
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, ?_, ?_, ?_, ?_⟩
     · exact Env.ClosedCycles.movePlace hclosed hpl hwr
         (Value.ClosedCycles.bot (by simp))
     · have hh : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
@@ -307,6 +307,31 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 | base hl hrd =>
                     exact .base (by rw [Env.lookup_update_ne (Ne.symm hk)] at hl; exact hl) hrd
       simpa [Env.consAnonList] using hcsc'
+    · have hshc : ShcClosed Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.shcClosed
+      have hback : ∀ {π : Path} {w : Value},
+          EnvRead (Env.consAnon out (Ω.update i (.bot none τ))) π w → w ≠ .bot none τ →
+            ∃ π', EnvRead Ω π' w := by
+        intro π w hr hne
+        obtain ⟨pos, P⟩ := π
+        cases pos with
+        | zero => exact ⟨⟨i, P⟩, .base hlook (consAnon_envRead_zero.mp hr)⟩
+        | succ k =>
+            have hr' := consAnon_envRead_succ.mp hr
+            by_cases hk : k = i
+            · subst hk
+              cases hr' with
+              | base hl hrd =>
+                  rw [Env.lookup_update_self hlook] at hl
+                  cases hl
+                  exact absurd (Read.leaf_eq (fun _ => rfl) hrd) hne
+            · cases hr' with
+              | base hl hrd =>
+                  exact ⟨⟨k, P⟩,
+                    .base (by rw [Env.lookup_update_ne (Ne.symm hk)] at hl; exact hl) hrd⟩
+      simpa [Env.consAnonList] using hshc.of_shared_read_imp
+        (fun hr => hback hr (fun he => by cases he))
+        (fun hr => hback hr (fun he => by cases he))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
       (fun _ _ => .nil rfl rfl)
 

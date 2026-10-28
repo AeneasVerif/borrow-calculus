@@ -653,7 +653,7 @@ theorem EvalOp.hiddenAdt_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rw [Env.hiddenAdt_consAnon_subset]
       exact ⟨(Value.hiddenAdt_unghost_subset _).trans (hp.read_at_output.hiddenAdt_subset_of hΩ),
         hw.hiddenAdt_subset hΩ (by simp [Value.hiddenAdt])⟩
-  | copy hop hp hc hΩ' =>
+  | copy hop hp hc _ hΩ' =>
       subst hΩ'
       rw [Env.hiddenAdt_consAnon_subset, hc.hiddenAdt_eq_empty]
       exact ⟨Finset.empty_subset _, hΩ⟩
@@ -705,17 +705,17 @@ theorem EvalRv.hiddenAdt_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
       subst hv
       exact ⟨by simp [Value.hiddenAdt], hw.hiddenAdt_subset hΩ
         (by simpa only [Value.hiddenAdt] using hp.read_at_output.hiddenAdt_subset_of hΩ)⟩
-  | shrBorrowFresh hrv hp hβ hα hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' _ hview hvalid hfresh hw hv =>
       subst hv
       exact ⟨by simp [Value.hiddenAdt], hw.hiddenAdt_subset hΩ
         (by simpa only [Value.hiddenAdt] using hp.read_at_output.hiddenAdt_subset_of hΩ)⟩
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
       subst hv
       have hΩ₁ := he.hiddenAdt_subset hΩ
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       exact ⟨by simp [Value.hiddenAdt], hw.hiddenAdt_subset hΩ₁
         (by simpa only [Value.hiddenAdt] using hread.hiddenAdt_subset_of hΩ₁)⟩
-  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
       subst hv
       have hΩ₁ := he.hiddenAdt_subset hΩ
       have hread := hproj.read_at_output

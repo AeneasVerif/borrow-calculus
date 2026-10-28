@@ -260,7 +260,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
-    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_, ?_, ?_, ?_⟩
+    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -281,6 +281,8 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.hiddenConstraintsValid
   · exact CyclicSetsCovered.replace_head Read.lit_not_cyclic Read.lit_not_cyclic
       hinv.cyclicSetsCovered
+  · exact ShcClosed.replace_head (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+      (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hinv.shcClosed
 
 /-- A genuine FreshSymbolic reorganization, exact in the requested namespace,
     with the full result invariant and an arbitrary hidden tail. -/
@@ -724,7 +726,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨out, hw, hm', hb⟩ := (hm root hl).replace (new := .lit (some (t, true)) lv)
       have hew : EnvWrite Ω π (.lit (some (t, true)) lv) (Ω.update π.pos out) :=
         .base hl hw rfl
-      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩⟩
+      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
           (hm root hl) hw hm' hb htag (hu root hl) hn ht
       · intro b v hmem hbanon
@@ -780,6 +782,11 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
             (WwShape.leaf (fun _ => rfl) rfl (fun _ => rfl))
             rfl hcc₀
         simpa only [Env.consAnonList_nil] using hcc₁
+      · have hsc₀ : ShcClosed Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.shcClosed
+        simpa only [Env.consAnonList_nil] using
+          ShcClosed.writeMut hl (hm root hl) (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+            (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hew hsc₀
 
 /-- The BC image of a mutable LLBCα write, read through an injective symbol
     namespace: transported from `envWrite_toBC` along a left inverse of the
@@ -1093,7 +1100,7 @@ private theorem namespaceRegression_invariant :
     · cases he
     · cases he
     · cases he
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   rotate_left 4
   · unfold HiddenWf
     refine ⟨fun π T n c αs τs vs ηs hr => (noAdt hr).elim,
@@ -1118,6 +1125,12 @@ private theorem namespaceRegression_invariant :
       · cases he
       · cases he
       · cases he
+  · intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb
+    rcases namespaceRegression_read hb with he | he | he | he
+    · cases he
+    · cases he
+    · cases he
+    · cases he
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,

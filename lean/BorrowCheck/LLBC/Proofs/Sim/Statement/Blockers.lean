@@ -26,13 +26,13 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw
           hv).resBorrow_weak_preserves hs).1
-  | shrBorrowFresh hrv hp hβ hα hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hhcv hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hhcv hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
@@ -40,7 +40,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hhcv hview hvalid hfresh hw hv =>
       subst hv
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hr := hp.read_at_output
@@ -142,18 +142,18 @@ theorem EvalRv.held_executionState_out {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   | binOpBoolCmp => exact h₀
   | new => exact h₀
   | fnPtr => exact h₀
-  | shrBorrowFresh hrv hp hβ hα hΓ' hview hvalid hfresh hw hv =>
-      exact ExecutionState.extendC_hidden hΓ'
-        (sharedHiddenConstraints_longer_hidden hp.read_at_output hs.2) h₀
-  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
-      have hΩ₁ := he.hiddenAdt_subset hs.2
-      have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
-      exact ExecutionState.extendC_hidden hΓ' (sharedHiddenConstraints_longer_hidden hread hΩ₁) h₀
-  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' hview hvalid hfresh hw hv =>
-      have hΩ₁ := he.hiddenAdt_subset hs.2
-      have hread := hproj.read_at_output
-        (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
-      exact ExecutionState.extendC_hidden hΓ' (sharedHiddenConstraints_longer_hidden hread hΩ₁) h₀
+  | shrBorrowFresh hrv hp hβ hα hΓ' _ hview hvalid hfresh hw hv =>
+      -- TODO(exadt-w3): `Γ'.IsShcClose Γ Ω' β v_a` (shc_close): iterate
+      -- `ExecutionState.extendC_hidden` along the closure sequence; every recorded constraint's
+      -- longer lifetime is a hidden ADT lifetime of `Ω'` (`sharedHiddenConstraints_longer_hidden`,
+      -- with `Ω'.hiddenAdt ⊆ Γ.hidden` from `hw.hiddenAdt_subset`).
+      sorry
+  | shrBorrowBorrow hrv he hp hr hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
+      -- TODO(exadt-w3): as for `shrBorrowFresh` (closure sequence of `IsShcClose`).
+      sorry
+  | shrBorrowLoan hrv he hp hβ hα hproj hΓ' _ hview hvalid hfresh hw hv =>
+      -- TODO(exadt-w3): as for `shrBorrowFresh` (closure sequence of `IsShcClose`).
+      sorry
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}

@@ -71,13 +71,16 @@ theorem _root_.BorrowCheck.LLBCA.LftCtx.extendC_empty (Γ : LftCtx) :
   simp [LftCtx.extendC, BC.LftCtx.extend, BC.LftCtx.killSet]
 
 /-- `InstExists` without instantiation: the view of the existential lifetimes, with no
-    added constraint, keeps the context and the environment. -/
+    added constraint, keeps the context and the environment (whose hidden constraints are
+    closed and valid). -/
 theorem _root_.BorrowCheck.LLBCA.InstExists.self {Γ : LftCtx} {Ω : Env} {π : Path} {T : String}
     {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
     {υs : List Value} {ηs : List Lifetime}
-    (hr : EnvRead Ω π (.adt T n cons αs? τs υs ηs)) : InstExists Γ Ω π Γ Ω :=
-  .view (C_H := ∅) hr (by simp) ⟨(LftCtx.extendC_empty Γ).symm,
-    (Finset.inter_eq_left.mpr Γ.hiddenLive).symm⟩ rfl
+    (hr : EnvRead Ω π (.adt T n cons αs? τs υs ηs)) (hshc : ShcClosed Γ Ω)
+    (hhcv : HiddenConstraintsValid Γ Ω) : InstExists Γ Ω π Γ Ω :=
+  .view (C_H := ∅) (C'_H := ∅) hr (by simp) (by simp)
+    ⟨by rw [Finset.empty_union]; exact (LftCtx.extendC_empty Γ).symm,
+      (Finset.inter_eq_left.mpr Γ.hiddenLive).symm⟩ hshc hhcv rfl
 
 /-- The LLBCα context of a loop: the BC loop context `Ξf` of `toBC(Γ)`, with the hidden
     lifetimes of `Γ`. -/
@@ -528,7 +531,9 @@ private theorem source_statement_step
               hsig hw hinv hΓc hb hv hsaved hbody
           refine ⟨out, .match
             (branches := branches.map (BC.Block.subst σ))
-            ?_ hplace ?_ (InstExists.self hplace.read_at_output) (.refl rfl) hebody,
+            ?_ hplace ?_ (InstExists.self hplace.read_at_output
+              (by simpa [Env.consAnonList] using hinv.shcClosed)
+              (by simpa [Env.consAnonList] using hinv.hiddenConstraintsValid)) (.refl rfl) hebody,
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
           · exact BC.PartialMap.getElem?_map_of_getElem? hget

@@ -2216,7 +2216,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
     (fun h₁ h₂ h₃ h₄ => hwf'.borrowUnique h₁ h₂ h₃ h₄)).2
   have hclosed' : Env.ClosedCycles Ω := hclosed
   have hacyc' : Ω.BorrowDepAcyclic := hacyc
-  refine ⟨⟨⟨?_, hanon.of_cyclicSetsEq heq h.cyclicSetsGrow, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_, ?_, ?_, ?_⟩,
+  refine ⟨⟨⟨?_, hanon.of_cyclicSetsEq heq h.cyclicSetsGrow, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
     heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree
@@ -2226,6 +2226,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
   case refine_4 => exact hhwf.of_cyclicSetsEq heq
   case refine_5 => exact hhcv.of_cyclicSetsEq heq
   case refine_6 => exact hcsc.enlarge h hwf' hcov
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after enlarging cyclic sets: the shared borrows and loans are
+    -- those of `Ω` up to the sets `Α_c` of cyclic values, which `shared_hidden_constraints` ignores.
+    exact sorry
 
 /-- The direct-step form of `EnlargeCyclicSets.preserves_simInvariant`. -/
 theorem DirectEnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}

@@ -12,6 +12,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ShcClosed
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Compatibility
@@ -539,12 +540,12 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Full simulation invariant: the core invariant, WF-CYCLE
     (`Env.ClosedCycles`), counted borrow-dependency acyclicity, and the
-    well-formedness of the hidden lifetimes, validity of the hidden
+    well-formedness of the hidden lifetimes, validity and closure of the hidden
     constraints and coverage of the cyclic sets, over the environment together
     with its held intermediate values. With no held values, this is the
     reference's `sim_inv` (`doc/Proofs/llbca.typ`, § Simulation of BC), which
     the reference names without stating, apart from its conjuncts
-    `hidden_wf(Γ, Ω)`, `hidden_constraints_valid(Γ, Ω)` and
+    `hidden_wf(Γ, Ω)`, `hidden_constraints_valid(Γ, Ω)`, `shc_closed(Γ, Ω)` and
     `cyclic_sets_covered(Γ, Ω)`. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
@@ -563,6 +564,11 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The sets of the cyclic pairs are covered: `cyclic_sets_covered(Γ, Ω)`
       (`doc/Proofs/llbca.typ`, § Lifetime contexts). -/
   cyclicSetsCovered : CyclicSetsCovered Γ (Env.consAnonList held Ω)
+  /-- The hidden constraints are closed: `shc_closed(Γ, Ω)`
+      (`doc/Proofs/llbca.typ`, § Lifetime contexts). The reference lists it before
+      `cyclic_sets_covered(Γ, Ω)`; it comes last here so that the positional patterns of the
+      other fields are unchanged. -/
+  shcClosed : ShcClosed Γ (Env.consAnonList held Ω)
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**
