@@ -208,17 +208,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hforget, hfresh, hpin, hw0, -⟩ := hwf
     exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hsig,
       hs.wf_fwd hD hwfτ, hwfs, hsym, hvalid, hmove, hforget, hfresh,
-      (by
-        -- TODO(exadt-w3): the well-formedness pin `Γ' ⊢ τ_fn_0 ≤^& τ'_fn` is PLAIN BC shared
-        -- subtyping, the premise of `Subtype-FnPtr` is EXTENDED regular subtyping
-        -- `ext(Γ) ⊢ τ_fn ≤ τ'_fn`. Needs either the metatheory "extended regular subtyping in
-        -- `ext(Γ)` between function-pointer-shaped types is plain shared subtyping" (a derivation
-        -- may cross loans: `-MutableLoan-Right` / `-Dead-Left`, `-ReservedLoan-Dead-Right` /
-        -- `-Activate`, so it is mutual with `ExtForgettable` → `BC.Forgettable` on such types),
-        -- or the pin stated with extended subtyping (`ext(Γ) ⊢ τ_fn_0 ≤_shared-strict τ_fn`, as
-        -- `SharedSubtype-FnPtr` reads it; then `regular_to_shared`, `mono_ext`, `trans_ext`):
-        -- a well-formedness change, decision D-FNPIN (exadt-par-w2.md, session 12).
-        sorry),
+      BC.ExtSubtype.trans_ext hpin
+        ((hs.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict).equiv_ext hΓΓ' hΓ'Γ),
       hw0, _, _, _, _, hshape⟩
   case ifThenElse =>
     intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hinner ht ih hΓx Αw hret hwf
