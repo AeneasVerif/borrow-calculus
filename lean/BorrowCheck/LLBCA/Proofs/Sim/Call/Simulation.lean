@@ -49,17 +49,37 @@ theorem _root_.BorrowCheck.LLBCA.TyVarCtx.WellFormed.toBC {D : BC.DeclCtx} {Δ :
   rw [heq]
   exact hfg
 
-/-- The `var` payloads of a simulated environment are frozen in `toBC(Γ)`, the base of
-    the call framing. -/
-theorem var_payload_frozen_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+/-- The `var` payloads of a simulated environment are frozen up to the hidden lifetimes
+    (`frozen_value(Γ, w)`, `doc/Proofs/llbca.typ`, § Environments): frozen in the context
+    `Γ.hiddenAsFrozen`.
+
+    They are *not* frozen in `toBC(Γ)` in general: a payload may contain a folded ADT whose
+    fields mention its hidden lifetimes (counterexample: `reports/exadt-par-w2.md`,
+    session 3). -/
+theorem var_payload_frozenValue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hi : Env.SimInvariant D Δ Γ [] Ω) :
+    ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ.hiddenAsFrozen := by
+  intro q hq P name w hr
+  have hw := hi.core.wellFormedAndLive
+  simp only [Env.consAnonList_nil] at hw
+  exact var_payload_frozen_of_wf (hw.bindingsWf q hq) hr hw.declsWf
+
+/-- **The `var` payloads in `toBC(Γ)`, the base of the call framing.** What
+    `var_payload_frozenValue` gives is frozenness in `Γ.hiddenAsFrozen` only. -/
+private theorem var_payload_frozen_callBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω) :
     ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ.toBC := by
   intro q hq P name w hr
-  -- TODO(exadt-w3): `var_payload_frozen_of_wf` gives `FrozenValue Γ` (frozen or hidden
-  -- lifetimes, `Γ.hiddenAsFrozen`); the call framing needs the payload frozen in
-  -- `toBC(Γ)`. By `hidden_wf`, named bindings mention no hidden lifetime, so the
-  -- hidden alternative is excluded for the `var` payloads of named bindings; anonymous
-  -- bindings need the same fact from the values they hold.
+  -- TODO(exadt-w3): FALSE as stated (counterexample: `reports/exadt-par-w2.md`, session 3):
+  -- a payload may mention hidden lifetimes (inside the fields of a folded ADT), which are
+  -- not frozen in `toBC(Γ)`. The call framing (`CallFrozenInductionStep`,
+  -- `CallPtrFrozenInductionStep`, `SourceBlockAt`, `OutcomeFrame`) uses the BC base
+  -- `Γ₀ = toBC(Γ)` both for the payload provenance (`w.Frozen Γ₀`) and as the base of the
+  -- lifted callee contexts (`Γ₀.frozen ⊆ Γ.frozen`, `Γ₀.constraints ⊆ toBC(Γ).constraints`).
+  -- Needed (proof-side redesign, no rule change): carry the payload provenance relative to
+  -- `Γ₀` extended by the caller's hidden lifetimes `H` (frozen set `Γ₀.frozen ∪ H`, as
+  -- `frozen_value` and the outer-frames invariant `frozen_or_hidden` already do), with the
+  -- callee contexts keeping `H` hidden and never ending or revealing it.
   exact sorry
 
 theorem call_simulation
@@ -73,7 +93,7 @@ theorem call_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi hsat Out hbc
   subst s
-  have hv := var_payload_frozen_toBC hi
+  have hv := var_payload_frozen_callBase hi
   obtain ⟨out, he, ho, -⟩ :=
     call_frozen_induction_step (Γ₀ := Γ.toBC) hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
@@ -92,7 +112,7 @@ theorem callPtr_simulation
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi hsat Out hbc
   subst s
-  have hv := var_payload_frozen_toBC hi
+  have hv := var_payload_frozen_callBase hi
   have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
   simp only [statementWithSymbols, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=
