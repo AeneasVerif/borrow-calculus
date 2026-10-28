@@ -304,14 +304,17 @@ inductive ExtSubtype :
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-ReservedLoan-Activate -/
   | resLoanActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
-      {m : ExtSubtypeMode} {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      {m : ExtSubtypeMode} {v₀ v₁ : Value} {α β β' : Option Lifetime}
+      {τ_p τ_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
-      v₁ = .mutLoan β τ_f →
+      v₁ = .mutLoan β' τ'_f →
       m ≠ .fnptr →
       LftDead Γ.ctx α →
-      Γ.NotForbidden β →
+      LftLe Γ.ctx β β' →
+      Γ.NotForbidden β ∧ Γ.NotForbidden β' →
       Compat D τ_c τ_f →
       ExtForgettable D Δ Γ none ∅ false (.mutBorrow α τ_p τ_c) →
+      ExtSubtype D Δ Γ.seal Α m.strict τ_f τ'_f →
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-ReservedLoan-Dead-Right -/
   | resLoanDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
