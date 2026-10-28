@@ -66,6 +66,23 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             (by simp only [ReservedShell.wrap, Value.retained]) h.hiddenGrows
       | activatedLoan => exact Value.HiddenGrows.activatedResLoan h.hiddenGrows
     sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    shcRev := by
+      cases s with
+      | loan res ℓ α₀ α p vis β₀ β f ts =>
+          exact h.shcRev.resLoan res ℓ α₀ α p vis β₀ β f ts res ℓ α p vis β₀ β f ts
+      | cyclicLoan vis ℓ Α_c β₀ β f ts =>
+          exact Value.ShcRev.of_empty (fun _ m => by
+            cases m with
+            | sharedStrict | sharedExists | regular | fnptr =>
+                simp [ReservedShell.wrap, Value.sharedHiddenConstraints])
+      | activatedLoan α p c β f ηs =>
+          exact h.shcRev.transparent
+            (fun _ _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)
+            (fun _ _ => Value.sharedHiddenConstraints_activatedResLoan _ _ _ _ _ _)
+      | activatedBorrow α p β f =>
+          exact h.shcRev.transparent
+            (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
+            (fun _ _ => Value.sharedHiddenConstraints_activatedResBorrow _ _ _ _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

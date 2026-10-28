@@ -142,6 +142,8 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.shrLoan_sharedView hD vis ℓ α
+    shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
+      (fun _ _ => Value.sharedHiddenConstraints_shrLoan _ _ _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

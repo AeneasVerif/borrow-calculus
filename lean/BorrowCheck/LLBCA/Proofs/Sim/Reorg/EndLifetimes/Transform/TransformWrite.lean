@@ -116,6 +116,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.box_sharedView hD
+    shcRev := h.shcRev.box
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -408,6 +409,8 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.fakeMutLoan_sharedView hD α
+    shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
+      (fun _ _ => Value.sharedHiddenConstraints_fakeMutLoan _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -634,6 +637,8 @@ private theorem Value.EndTransform.ghost {Δ : TyVarCtx}
       simpa only [Value.toBC] using h.subtypeBack
     hiddenGrows := Value.HiddenGrows.ghost h.hiddenGrows
     sharedView := h.ghost_sharedView ηs
+    shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_ghost _)
+      (fun _ _ => Value.sharedHiddenConstraints_ghost _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -916,6 +921,9 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.virtualMutLoan_sharedView α₀ α τ_f τs
+    shcRev := h.shcRev.transparent
+      (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
+      (fun _ _ => Value.sharedHiddenConstraints_virtualMutLoan _ _ _ _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1184,6 +1192,8 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := h.bot_sharedView τ
+    shcRev := h.shcRev.transparent (fun _ _ => Value.sharedHiddenConstraints_botSome _)
+      (fun _ _ => Value.sharedHiddenConstraints_botSome _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1380,6 +1390,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    shcRev := Value.ShcRev.of_empty (fun _ _ => Value.sharedHiddenConstraints_var _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1645,6 +1656,8 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := fun hm _ _ hview =>
       Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hm hview
+    shcRev := Value.ShcRev.of_empty
+      (fun _ _ => Value.sharedHiddenConstraints_cyclicMutBorrow _ _ _ _ _ _ _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1868,6 +1881,9 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     hiddenGrows := .wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
       (by simp only [Value.retained]) (by simp only [Value.retained]) h.hiddenGrows
     sharedView := fun hm hΓ _ hview => hshared.sharedView hm hΓ hview
+    shcRev := h.shcRev.transparent
+      (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
+      (fun _ _ => Value.sharedHiddenConstraints_ifThenElse _ _ _ _)
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

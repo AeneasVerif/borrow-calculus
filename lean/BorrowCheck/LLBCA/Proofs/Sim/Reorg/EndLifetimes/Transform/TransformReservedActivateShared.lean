@@ -15,32 +15,6 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 /-- A value without ADT value below its wrappers records no hidden constraint. -/
-theorem Value.sharedHiddenConstraints_ghost (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value)
-    (ηs : List Lifetime) :
-    Value.sharedHiddenConstraints Γ m (.ghost v ηs) = Value.sharedHiddenConstraints Γ m v := by
-  cases m with
-  | regular => simp only [Value.sharedHiddenConstraints]
-  | fnptr => simp only [Value.sharedHiddenConstraints]
-  | sharedStrict => simp only [Value.sharedHiddenConstraints]
-  | sharedExists ρ =>
-      cases ρ with
-      | none => simp only [Value.sharedHiddenConstraints]
-      | some ρ => simp only [Value.sharedHiddenConstraints]
-
-theorem Value.sharedHiddenConstraints_activatedResLoan (Γ : LftCtx) (m : BC.ExtSubtypeMode)
-    {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
-    (v : Value) (ηs : List Lifetime) :
-    Value.sharedHiddenConstraints Γ m (.activatedResLoan α τ_p τ_c β τ_f v ηs) =
-      Value.sharedHiddenConstraints Γ m v := by
-  cases m with
-  | regular => simp only [Value.sharedHiddenConstraints]
-  | fnptr => simp only [Value.sharedHiddenConstraints]
-  | sharedStrict => simp only [Value.sharedHiddenConstraints]
-  | sharedExists ρ =>
-      cases ρ with
-      | none => simp only [Value.sharedHiddenConstraints]
-      | some ρ => simp only [Value.sharedHiddenConstraints]
-
 theorem Value.sharedHiddenConstraints_reservedFutureView (Γ : LftCtx) (m : BC.ExtSubtypeMode)
     (vis : Bool) (β : Option Lifetime) (v : Value) :
     Value.sharedHiddenConstraints Γ m (v.reservedFutureView vis β) =
