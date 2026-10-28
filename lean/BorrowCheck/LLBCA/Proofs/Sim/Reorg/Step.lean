@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstruction
@@ -1538,7 +1539,7 @@ theorem Env.SimInvariant.equiv_of_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : B
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hbc : BC.DirectReorg D Δ.toBC Γ.toBC (Ω.toBCWithSymbols σ) Γ'_bc Ω_r')
     (hD : D.WellFormed) :
     ∃ Γ' Ω',
@@ -1555,12 +1556,12 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LftCtx} {Γ'_bc : BC.LftCt
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective true hinv
+      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective true hinv hsat
         hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective false hinv
+      obtain ⟨Ω', hr, hi, hσ'⟩ := addIfThenElse_simWithSymbols hinjective false hinv hsat
         hflag hplace hcompat hlive hwf hwrite
       exact ⟨Γ, Ω', rfl, hr, hi, hσ'⟩
   | subtype hΓ hsub hall =>
@@ -1675,8 +1676,12 @@ private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     | single hr =>
         intro Γ Ω ν hi hs hΓ he
         rw [← hΓ, ← he] at hr
-        obtain ⟨Γ', Ω', hΓ', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
-        exact ⟨Γ', Ω', ν', hΓ', hr', hs', hi', he'⟩
+        -- Saturate the hidden constraints before the step (Reorg-AddHiddenConstraint steps,
+        -- `toBC(Γ)` unchanged).
+        obtain ⟨Γs, hrs, -, htoBCs, hss, hsat⟩ := hs.saturate
+        rw [← htoBCs] at hr
+        obtain ⟨Γ', Ω', hΓ', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hss hsat hr hD
+        exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr', hs', hi', he'⟩
     | trans h₀ h₁ ih₀ ih₁ =>
         intro Γ Ω ν hi hs hΓ he
         obtain ⟨Γ₁, Ω₁, ν₁, hΓ₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs hΓ he

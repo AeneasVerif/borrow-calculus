@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementMap
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
@@ -139,12 +140,12 @@ theorem runtime_subtype_framed
   rw [hout]
   exact .refl _
 
-theorem runtime_conditional_framed
+private theorem runtime_conditional_framed_sat
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (S : Finset SymbolId) (b : Bool)
-    (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
+    (hi : Env.SimInvariant D Δ Γ [] E) (hsat : HiddenSaturated Γ E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hgBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p .immut (.symbolic s (.val (.bool b))) π)
     (haBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p' .mut τ π')
@@ -167,7 +168,7 @@ theorem runtime_conditional_framed
   rw [toBCWithSymbols_perm_pullback] at hg₀ ha₀ hw₀
   simp only [BC.Value.substSymbols] at hg₀
   obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ :=
-    access_symbolic_singleton_place hi hg₀
+    access_symbolic_singleton_place hi hsat hg₀
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, Pi_l, hp, hto, hal, hu, hm, hreal⟩ :=
     access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
@@ -209,6 +210,27 @@ theorem runtime_conditional_framed
     | true => exact .single (.addIfThenElseTrue hpflag rfl hp hc₀ hl₀ ht₀ hwrite rfl)
   · rw [hout]
     exact .refl _
+
+theorem runtime_conditional_framed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}
+    {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env}
+    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
+    (S : Finset SymbolId) (b : Bool)
+    (hi : Env.SimInvariant D Δ Γ [] E) (hΓb : Γ.toBC = Γb) (hν : Function.Injective ν)
+    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hgBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p .immut (.symbolic s (.val (.bool b))) π)
+    (haBC : BC.EnvAccess Γb (E.toBCWithSymbols ν) p' .mut τ π')
+    (hc : BC.Compat D τ τ') (hlBC : τ'.AllValidLifetimes Γb)
+    (ht : τ'.WellFormed D Δ.toBC)
+    (hw : BC.EnvWrite (E.toBCWithSymbols ν) π'
+      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) E_r) :
+    PreparedReorgFrameResult D Δ Γ₀ Γ E Γb E_r ν S := by
+  -- Saturate the hidden constraints first (Reorg-AddHiddenConstraint steps, `toBC(Γ)` and the
+  -- environment unchanged): the shared access to the flag needs the saturation.
+  obtain ⟨Γs, hrs, -, htoBCs, his, hsat⟩ := hi.saturate
+  obtain ⟨Γ', Ω', ν', hΓ', hr, hrest⟩ :=
+    runtime_conditional_framed_sat S b his hsat (htoBCs.trans hΓb) hν hv hgBC haBC hc hlBC ht hw
+  exact ⟨Γ', Ω', ν', hΓ', Reorg.trans hrs hr, hrest⟩
 
 theorem runtime_freshLifetime_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}

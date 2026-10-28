@@ -548,17 +548,20 @@ theorem Env.WellFormedAndLive.accessCoherent
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hprovs : Value.ShcProv Γ m v ∧ Env.LoansHiddenSat Γ Ω := by
+  have hprovs : Value.ShcProv Γ m v ∧ Env.LoansHiddenSat Γ Ω ∧ σ.AllValidLifetimes Γ.toBC := by
     /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` and the shared access need the provenance
-       of the mode (`m = shared-exists(ρ)`: `v` saturated below `ρ`, `Value.HiddenSatBelow`) and
+       of the mode (`m = shared-exists(ρ)`: `v` saturated below `ρ`, `Value.HiddenSatBelow`),
        the saturation of the shared loans of `Ω` (`Env.LoansHiddenSat`, from `HiddenSaturated`
-       and `hidden(Ω) ⊆ hidden(Γ)`), which the access coherence (a well-formedness fact) does
-       not carry. -/
+       and `hidden(Ω) ⊆ hidden(Γ)`), and the validity of the view `σ` in `toBC(Γ)` (the shared
+       access continues below a dereferenced shared borrow in `shared-exists(β)`, saturated only
+       for `β ∉ hidden(Γ)`); `BC.AccessCoherent` quantifies over every `σ` valid in `Γ`, and the
+       access coherence (a well-formedness fact) carries none of the three. -/
     sorry
   have hs' := SharedSubtypeVT.trans hm.1 hwf.declsWf hv (Γs := Γ) hprovs.1.shc
     hs (BC.SharedSubtype.toExt hm.1 hview)
-  obtain ⟨out, π, hp, ⟨m', hm', ht, -⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2 hacyc ha
-    (.immut rfl rfl) v ⟨m, hm, hs', hprovs.1⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
+  obtain ⟨out, π, hp, ⟨m', hm', ht, -⟩, hout⟩ := placeEval_shared_subtype hwf hprovs.2.1 hacyc ha
+    (.immut rfl rfl) v ⟨m, hm, hs', hprovs.1⟩ P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr)
+    hprovs.2.2 hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
   exact hwf.no_live_reserved_empty_future hacyc hr' hα hm' ht
 

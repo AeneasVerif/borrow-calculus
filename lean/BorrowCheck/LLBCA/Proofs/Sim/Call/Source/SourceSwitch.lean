@@ -162,7 +162,8 @@ theorem source_literalPlace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id, BC.Value.substSymbols] at hrawBC
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL
+    (by simpa [Env.consAnonList] using hi.hiddenWf.2.2) hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
@@ -233,7 +234,8 @@ theorem source_symbolicPlace
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL
+    (by simpa [Env.consAnonList] using hi.hiddenWf.2.2) hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
   have hscalar := SharedSubtypeVT.trans hm.1 hwf.declsWf hwv (Γs := Γ) hprovS.shc hs
     (BC.ExtSubtype.symbolicElim (Α := ∅) rfl rfl (by
@@ -405,7 +407,8 @@ theorem source_symbolicPlace_tagged
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL hi.borrowDepAcyclic hraw
+  obtain ⟨v, π_v, ρ, hp, ⟨m, hm, hs, hprovS⟩, hr, hl⟩ := access_shared hwf hsatL
+    (by simpa [Env.consAnonList] using hi.hiddenWf.2.2) hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
