@@ -1414,7 +1414,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     fun h => hwf.tyVarsWf.symbols h
   have hrd := fun {π : Path} {v : Value} (h : EnvRead Ω π v) =>
     Env.wellFormed_read_at hwf.bindingsWf h
-  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -1583,6 +1583,31 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     obtain ⟨v₀, τ₀_i_0, τ₀, rfl, -, -, -, -⟩ := Value.expand_eq_ifThenElse hx.symm hy
     obtain ⟨v₀', τ₀'_i_0, τ₀', rfl, -, -, -, -⟩ := Value.expand_eq_ifThenElse hx'.symm hy'
     exact hwf.conditionalAgreement hry hry'
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀_0, τ_p₀, τ_c₀_0, τ_c₀, v₀, rfl, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.expand_eq_cyclicMutBorrow hx.symm hy
+    obtain ⟨π_l, vis, α, τ_f, τs, hrl, hty⟩ := hwf.cmbContent hry
+    have hwb := hrd hry
+    simp only [Value.WellFormed] at hwb
+    refine ⟨Env.trPath s Ω π_l, vis, α, τ_f.expandFn s c,
+      τs.map (BC.Value.expandFn s c), ?_, ?_⟩
+    · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
+    · exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD)
+        ((hvr hry).read ((Read.cons_iff (e := .cycle)).mpr ⟨_, rfl, .base rfl rfl⟩))
+        (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
+  · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_f₀, τs₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, hty⟩ := hwf.crlContent hry
+    have hwl := hrd hry
+    simp only [Value.WellFormed] at hwl
+    refine ⟨Env.trPath s Ω π_b, β_b, τ_f_b_0.expandFn s c, τ_f_b.expandFn s c, τ_p.expandFn s c,
+      τ_s_b.map (BC.Value.expandFn s c), ?_, ?_⟩
+    · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
+    · exact HasType.expandFn hD s c (hwl.2.2.2.1.weak hD)
+        ((hvr hry).read ((Read.cons_iff (e := .loan)).mpr ⟨_, rfl, .base rfl rfl⟩))
+        (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
 
 theorem Value.trProjs_derefCount (s : SymbolId) :
     ∀ (v : Value) (P : PathElems),

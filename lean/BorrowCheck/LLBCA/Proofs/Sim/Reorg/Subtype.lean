@@ -2605,11 +2605,15 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
   | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
       cases ha
 
-theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
+/-- `RetargetedBindings.wellFormedAndLive` for a retargeting that keeps the retained values of
+    the cyclic families (`Env.CyclicContentsKept`): the content conjuncts (P-SHV) are carried
+    over, since the loans keep their base future types and the borrows their promised types. -/
+theorem RetargetedBindings.wellFormedAndLive_of_kept (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings) :
+      Ω.bindings Ω'.bindings)
+    (hkeep : Env.CyclicContentsKept D Δ Γ Ω Ω') :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2676,7 +2680,39 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨π₁, v₁, τ₁_i_0, τ₁, hr₁⟩ := BindingRetargets.conditionalOrigin hpointwise hr'
       exact hwf.conditionalAgreement hr₀ hr₁
     allLive := BindingRetargets.allValidLifetimes hpointwise
+    cmbContent := by
+      intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' hb
+      obtain ⟨π₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c, hb₀, htr⟩ := hkeep.1 hb
+      obtain ⟨π_l, vis, α, τ_f, τs, hl, hty⟩ := hwf.cmbContent hb₀
+      obtain ⟨π_l', vis', α', τs', hl', -, -⟩ :=
+        BindingRetargets.envRead_cyclicMutLoan_target hpointwise hl
+      exact ⟨π_l', vis', α', τ_f, τs', hl', htr hty⟩
+    crlContent := by
+      intro π_l vis ℓ Α_c b₀ β f ts c' hl
+      obtain ⟨π₀, vis₀, β', σ_f, σs, c, hl₀, htr⟩ := hkeep.2 hl
+      obtain ⟨ρ_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hl₀
+      obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', -, -, -⟩ :=
+        hr.cyclicResBorrow_target hb
+      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', htr ht⟩
   }
+
+theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
+      Ω.bindings Ω'.bindings) :
+    Env.WellFormedAndLive D Δ Γ Ω' := by
+  refine hbindings.wellFormedAndLive_of_kept hD hwf ?_
+  -- TODO(exadt-w3): the retargeting keeps the retained values of the cyclic families up to
+  -- typing (`Env.CyclicContentsKept Ω Ω'`), so that the content conjuncts of `Env.WellFormed`
+  -- (P-SHV) carry over. Not implied by `RetargetedBindings`: Subtype-CyclicMutableBorrow /
+  -- -CyclicReservedLoan may subtype a retained value below the loan's base future type
+  -- (counterexample in `reports/exadt-par-w2.md`, session 2). The Reorg-Subtype construction
+  -- (`BC.Subtype.retargetValue`, via `transportSubtypeBackwardCoreH`) mirrors those rules in
+  -- place with an identity content step, and `Value.strictView` leaves cyclic values unchanged,
+  -- so its retargetings keep the retained values; `RetargetedBindings` (and the other callers'
+  -- retargetings: `sharedLoan_write_preserves`, `simInvariant_of_permissive`) should record it.
+  sorry
 
 /-- **The simulation invariant is re-established across an arbitrary
     retargeting, from a permissive source.**

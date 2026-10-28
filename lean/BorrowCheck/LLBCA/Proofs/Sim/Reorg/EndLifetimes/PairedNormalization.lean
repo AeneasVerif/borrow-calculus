@@ -86,8 +86,16 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
   have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
   have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+  have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
+    -- reserved pair (two writes, at the loan and at the borrow): a retained value (of a cyclic
+    -- mutable borrow / cyclic reserved loan) containing either endpoint is rewritten, and its
+    -- typing at the loan's base future type / borrow's promised type needs a typing transport
+    -- along the activation writes (`HasType.write_congr`, keeping the hidden lifetimes).
+    sorry
   have hwf := Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
     hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf hdead hcurrent hfuture hs hw hto hnosb
+    hcontents
   have hLoanImage :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).toBC =

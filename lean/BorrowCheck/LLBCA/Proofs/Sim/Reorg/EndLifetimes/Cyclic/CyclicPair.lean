@@ -1666,6 +1666,62 @@ private theorem Env.cyclicPair_cmbToCml
         hwrite hcml
     exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml', htype⟩
 
+/-- `Env.WellFormed.cmbContent` (P-SHV) for `Ω₁`: the new pair's retained value is typed at
+    `τ_f` by `hfuture`; every other retained value moves down BC subtyping. -/
+private theorem Env.cyclicPair_cmbContent
+    (hD : D.WellFormed)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
+    (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
+    (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hdataInner : EndWriteData D Δ Γ Alpha
+      (.mutLoan vis ℓ α₀ α_l τ_f τs)
+      (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) allowDead)
+    (hdataOuter : EndWriteData D Δ Γ Alpha
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
+      (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) allowDead) :
+    ∀ {π : Path} {ℓ' : LoanId} {Α' : BC.LftSet} {δ : Option Lifetime}
+      {θ_p_0 θ_p θ_c_0 θ_c : BC.Value} {w : Value},
+      EnvRead Ω₁ π (.cyclicMutBorrow ℓ' Α' δ θ_p_0 θ_p θ_c_0 θ_c w) →
+      ∃ (π' : Path) (vis' : Bool) (γ : Option Lifetime)
+        (σ_f : BC.Value) (σs : List BC.Value),
+        EnvRead Ω₁ π' (.cyclicMutLoan vis' ℓ' Α' γ σ_f σs) ∧
+        HasType D Δ (Γ.killSet Alpha) ∅ w σ_f := by
+  intro π ℓ' Α' δ θ_p_0 θ_p θ_c_0 θ_c w hread
+  rcases Env.cyclicPair_cyclicMutBorrowOrigin hborrow hwriteInner hwrite
+      hread with
+    ⟨_, hval⟩ | ⟨π₀, w₀, hsource, _⟩
+  · injection hval with hℓ hA _ _ _ _ _ hw
+    subst hℓ
+    subst hA
+    subst hw
+    exact ⟨π_b ++ (PathElem.cycle :: P_l), vis, α'_l, τ_f, τs,
+      hwrite.read_written.append
+        (.cyclicMutBorrow rfl rfl (Write.readback hwriteInner)),
+      hfuture⟩
+  · obtain ⟨π_l₀, vis₀, γ₀, σ_f, σs, hcml, htype⟩ := hwf.cmbContent hsource
+    obtain ⟨π_l', hcml', _⟩ :=
+      Env.cyclicPair_cyclicMutLoanTarget hborrow hreadInner hwriteInner
+        hwrite hcml
+    have hne_b : π₀ ≠ π_b := by
+      intro heq
+      subst π₀
+      exact absurd (EnvRead.det hborrow hsource) (by simp)
+    obtain ⟨π', w', hcmb', hsub, _, hhid⟩ :=
+      Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
+        hreadInner hwriteInner hwrite hdataInner hdataOuter hsource hne_b
+    have hpath : π' = π :=
+      Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
+        hread hcmb' rfl rfl
+    subst hpath
+    have hvalue := EnvRead.det hread hcmb'
+    injection hvalue with _ _ _ _ _ _ _ hv
+    subst hv
+    exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml',
+      Value.hasType_of_subtype_toBC_cyc hsub hhid htype⟩
+
 /-! ### `ReorgEnd-MutableBorrow-Cyclic` preserves `Env.WellFormed` -/
 
 /-- **`ReorgEnd-MutableBorrow-Cyclic` preserves `Env.WellFormed`** — the
@@ -1819,6 +1875,26 @@ theorem Env.cyclicPairCreated
         hwriteInner hwrite hcompat hdataInner hdataOuter
     cmbToCml :=
       Env.cyclicPair_cmbToCml hwf hborrow hreadInner hwriteInner hwrite hcompat
+    cmbContent :=
+      Env.cyclicPair_cmbContent hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hfuture
+        hdataInner hdataOuter
+    crlContent := by
+      intro π vis_r k A b₀ b f ts current hr
+      obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
+        (s := .cyclicLoan vis_r k A b₀ b f ts) hborrow hwriteInner hwrite hr
+      obtain ⟨π_rb, b_b, f_b₀, f_b, p_b, ts_b, hb, htype⟩ := hwf.crlContent hr₀
+      obtain ⟨π_rb', hb'⟩ := Env.cyclicPair_reservedLeafTarget
+        hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
+          cases e with
+          | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
+      obtain ⟨π_rl', c', hl', hsub, hhid⟩ := Env.cyclicPair_cyclicResLoanTarget
+        hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hr₀
+      have hπ := Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan
+        hwriteInner hwrite hr hl' rfl rfl
+      subst π_rl'
+      have he := hr.det hl'
+      cases he
+      exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb', HasType.ofSubtypeBack_at hsub hhid htype⟩
     loanUnique :=
       Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan hwriteInner hwrite
     borrowUnique :=

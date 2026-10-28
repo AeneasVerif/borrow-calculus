@@ -87,9 +87,12 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
+    (hcontents : Ω'.CyclicContents D Δ Γ) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
+    cmbContent := hcontents.1
+    crlContent := hcontents.2
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings
@@ -198,9 +201,10 @@ theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
+    (hcontents : Ω'.CyclicContents D Δ Γ) :
     Env.WellFormed D Δ Γ Ω' := by
-  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
+  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs hcontents
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/

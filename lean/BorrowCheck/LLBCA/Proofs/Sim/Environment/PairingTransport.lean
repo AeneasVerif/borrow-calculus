@@ -35,10 +35,15 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω :
     ∃ π_l vis β_l f_l ts_l v_c,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
       (∃ τ_c, HasType D Δ Γ ∅ v_c τ_c ∧ BC.Compat D τ_c p) ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular f_b f_l
+  crlContent : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
+      {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
+    ∃ π_b β_b f_b₀ f_b p ts_b,
+      EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧ HasType D Δ Γ ∅ v_c p
 
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
-  ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
+  ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl, h.crlContent⟩
 
 theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)
@@ -68,6 +73,11 @@ theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hlr, hp, hff⟩ := h.crbToCrl hr₀
     obtain ⟨π_l', hlr'⟩ := hf (by simp [Value.loanId]) hlr
     exact ⟨π_l', vis, β_l, f_l, ts_l, c, hlr', hp, hff⟩
+  · intro π vis ℓ Α_c β₀ β f ts c hr
+    obtain ⟨π₀, hr₀⟩ := hb (by simp [Value.loanId]) hr
+    obtain ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hbr, hp⟩ := h.crlContent hr₀
+    obtain ⟨π_b', hbr'⟩ := hf (by simp [Value.mutBorrowId]) hbr
+    exact ⟨π_b', β_b, f_b₀, f_b, p, ts_b, hbr', hp⟩
 
 end BorrowCheck.LLBCA
 

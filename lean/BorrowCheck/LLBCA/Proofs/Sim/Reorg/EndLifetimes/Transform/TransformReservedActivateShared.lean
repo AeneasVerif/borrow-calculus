@@ -442,7 +442,8 @@ theorem Env.activateReserved_wellFormed
     (hwReturned : returned.WellFormed D Δ Γ
       (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b)) true)
     (hto : returned.toBC = latestFuture p_b ts_b)
-    (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω₂ true := by
+    (hnosb : Ω.NoHardShrBorrow Γ)
+    (hcontents : Ω₂.CyclicContents D Δ Γ) : Env.WellFormed D Δ Γ Ω₂ true := by
   have hD := hwf.declsWf
   have hwL := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwB := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
@@ -496,7 +497,7 @@ theorem Env.activateReserved_wellFormed
     exact (hreturnedViews t hm).mono_of_wf hD hwReturned hΓ
   have hlocalBorrow := Value.SharedTransform.activate_resBorrow hD hwB hnB @hborrowViews
   have hreserved :=
-    Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf
+    Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf hcontents
   have hshared : current.SharedLoanUnique := by
     intro P Q visible visible' k a a' value value' hp hq
     have he := hwf.loanUnique (hloan.append (.resLoan rfl rfl hp))
@@ -566,6 +567,8 @@ theorem Env.activateReserved_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    cmbContent := hcontents.1
+    crlContent := hcontents.2
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf

@@ -395,31 +395,23 @@ private theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : 
   exact htail
 
 /-- A route below the retained value of a cyclic mutable borrow crosses no indirection when
-    the base future type of its loan is relaxed-copyable. The pairing clause links the
-    borrow's current type to that future type by compatibility only
-    (`Env.WellFormed.cmlToCmb`, Re-review 10). -/
+    the base future type of its loan is relaxed-copyable: the content conjunct
+    `Env.WellFormed.cmbContent` (P-SHV) types the retained value at that future type, which
+    moves `CopyableD` back to the retained value's own BC image. -/
 private theorem cyclicContent_noIndirection {Δ : TyVarCtx} {Γ : LftCtx} {v_c w : Value}
-    {Q : PathElems} {τ_c τ_f : BC.Value}
+    {Q : PathElems} {τ_f : BC.Value}
     (hfroz : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ)
     (hcopyCtx : ∀ {name : String}, TyVarCopy Δ name →
       ∃ τ, Δ.types name = some τ ∧ BC.Copyable BC.TyVarCtx.empty τ)
     (hread : Read v_c Q w)
     (hwf : ∃ Α : BC.LftSet, v_c.WellFormed D Δ Γ Α true) (hal : v_c.AllValidLifetimes Γ)
-    (hty : HasType D Δ Γ ∅ v_c τ_c) (hcompat : BC.Compat D τ_c τ_f)
+    (hty : HasType D Δ Γ ∅ v_c τ_f)
     (hcp : τ_f.CopyableD Γ Δ.toBC) : PathElems.derefCount Q = 0 := by
-  -- TODO(exadt-w3): the old pairing clause typed `v_c` at `τ_f`, so `HasType.copyableD`
-  -- moved `CopyableD` back to `v_c.toBC` and `noIndirection_of_copyableD` applied. FALSE as
-  -- stated with `HasType v_c τ_c ∧ Compat τ_c τ_f` only: `Compat` makes loans transparent, so
-  -- `v_c` may be a LIVE cyclic reserved loan `crl(true, k, Α, β₀, β, int, [], box(1))`
-  -- (`τ_c = v_c.toBC = mutLoan β int`, `τ_f = int`): its retained value is not in its image and
-  -- its local WF does not relate it to `int`, so the route `[loan, deref]` counts one deref.
-  -- (`CopyableD` of a loan demands a dead lifetime, which is what excluded this before.)
-  -- Needs either proposal P-SHV (retained value below `τ_f`, restoring the old proof) or a
-  -- hypothesis relating every reserved loan's retained value on the route to its future type
-  -- (env-level, from `crlToCrb` and the CRB clause), with a shape-level
-  -- `noIndirection_of_copyableD` (`BC.Compat.toShape`).
-  exact (fun _ _ _ _ _ _ _ _ => sorry) @hfroz @hcopyCtx hread hwf hal hty hcompat hcp
+  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a →
+      BC.LftCtx.kill Γ.toLftCtx a = Γ.toLftCtx :=
+    fun _ hd => BC.LftCtx.kill_eq_of_dead hd
+  exact noIndirection_of_copyableD hfroz hcopyCtx hread (hty.copyableD hkill hcp) hwf hal
 
 /-! ## The two replacement obligations
 
@@ -452,7 +444,7 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hcpD : (latestFuture τ_f τs).CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable
   -- the partner borrow, and the route from its retained value to the loan
-  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty, hcompat⟩ :=
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, -, -⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   -- transport it down to the base future type
   obtain ⟨Α_l, hwfLoan⟩ := hwfLoan
@@ -470,7 +462,8 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hzero : PathElems.derefCount Q = 0 :=
     cyclicContent_noIndirection
       (fun h => hwf.tyVarsWf.frozen h) (fun h => hwf.tyVarsWf.copy h)
-      hinside (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC) hty hcompat
+      hinside (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC)
+      (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       (hsubτ.copyableD (fun _ => nofun) hkill hcpD)
   -- but the counted invariant forces at least one
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])
@@ -503,7 +496,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     copyableD_of_copyable_live halτ hcopyable
   have hviewD : τ_view.CopyableD Γ Δ.toBC :=
     (hshared.copyableD_live hmlive hkill hcpD).2
-  obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, hty, hcompat⟩ :=
+  obtain ⟨π_b, β_b, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, hinside, -, -⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread
   simp only [Value.WellFormed] at hwfLoan
@@ -516,7 +509,8 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hzero : PathElems.derefCount Q = 0 :=
     cyclicContent_noIndirection
       (fun h => hwf.tyVarsWf.frozen h) (fun h => hwf.tyVarsWf.copy h)
-      hinside (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC) hty hcompat
+      hinside (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC)
+      (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       (hsubτ.copyableD (fun _ => nofun) hkill hviewD)
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])
 

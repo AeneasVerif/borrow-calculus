@@ -753,6 +753,26 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
+        obtain ⟨π, c, hr₀, hrel⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite rfl hr
+        obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbContent hr₀
+        obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
+          (fun e => by cases e with | _ => rfl)
+        refine ⟨ρ, vis, α, τ_f, τs, hl'', ?_⟩
+        rcases hrel with rfl | ⟨S', hrS', hwS'⟩
+        · exact hty
+        · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty
+      crlContent := by
+        intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+        obtain ⟨π, c, hr₀, hrel⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite rfl hr
+        obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty⟩ := hwf.crlContent hr₀
+        obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
+          (fun e => by cases e with | _ => rfl)
+        refine ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', ?_⟩
+        rcases hrel with rfl | ⟨S', hrS', hwS'⟩
+        · exact hty
+        · exact HasType.of_hiddenWrap hrS'.hiddenWrapPath hwS' hty
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

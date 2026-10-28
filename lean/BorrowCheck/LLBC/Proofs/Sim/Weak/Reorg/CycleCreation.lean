@@ -29,7 +29,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     | true => simp [Value.toBC, BC.Value.shape]
   have hlCompat := BC.Compat.ofShapeRec hlwf.toBC hnLoan.toBC
     hlwf.toBC_closed hnLoan.toBC_closed hlShape
-  have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
+  have hv' := hinner.weakWellFormed hs.declsWf hbwf.2.1 hnLoan hr hlCompat
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
   have hnBorrow :
@@ -43,7 +43,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
   have hbCompat := BC.Compat.ofShapeRec hbwf.toBC hnBorrow.toBC
     hbwf.toBC_closed hnBorrow.toBC_closed hbShape
-  have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnBorrow hb hbCompat
+  have hbindings := hw.weak_bindings hs.declsWf hs.bindingsWf hnBorrow hb hbCompat
   have hpair : BC.Compat D tf tp := by
     obtain ⟨π, vis₀, γ₀, γ, tf₀, ts₀, hr₀, hc⟩ := hs.mbToMl hb
     have hp := hs.loanUnique hl hr₀ rfl rfl

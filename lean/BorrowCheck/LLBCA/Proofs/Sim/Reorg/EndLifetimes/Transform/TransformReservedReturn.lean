@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.ReservedReturn
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
+public import BorrowCheck.LLBCA.Proofs.WriteWeakWellFormed
 
 @[expose] public section
 
@@ -605,17 +606,42 @@ private theorem return_root_hiddenGrows {vis : Bool} {ℓ : LoanId} {Α_c : BC.L
         (by simp only [if_true, Value.hiddenAdt]) (by simp only [Value.retained])
         (by simp only [if_true, Value.retained]) h
 
+include hloan hborrow hcut hbackCut in
+/-- The cut of a reserved return (the loan's retained value with the returned borrow replaced
+    by a dead mutable borrow) is weakly well formed. -/
+private theorem returnReserved_cut_weak (hwf : Env.WellFormed D Δ Γ Ω true) :
+    cut.WeakWellFormed D Δ := by
+  have hD := hwf.declsWf
+  have hcurW : current.WeakWellFormed D Δ :=
+    (Env.wellFormed_read_at hwf.bindingsWf hloan hD).2.2.2.1.weak hD
+  have hbW := hcurW.read hborrow
+  simp only [Value.WeakWellFormed] at hbW
+  obtain ⟨hfp, hwf_f, hff₀, hwf_f₀, hwf_p, hts⟩ := hbW
+  have hlat : BC.Compat D p (latestFuture p ts_b) ∧ (latestFuture p ts_b).WellFormed D Δ.toBC := by
+    rcases List.mem_cons.mp (latestFuture_mem p ts_b) with heq | hmem
+    · rw [heq]
+      exact ⟨.refl rfl, hwf_p⟩
+    · exact ⟨(hts _ hmem).2, (hts _ hmem).1⟩
+  have hnW : (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) []).WeakWellFormed D Δ :=
+    ⟨hfp.trans hlat.1, hwf_f, hlat.2, hff₀, hwf_f₀, hlat.1, hwf_p⟩
+  have holdW := (hcurW.read hborrow).toBCWF
+  have hc : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC
+      (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) []).toBC :=
+    (BC.Subtype.toCompat_target hD hbackCut holdW).symm
+  exact hcut.weakWellFormed hD hcurW hnW hborrow hc
+
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
 theorem Env.returnReserved_cmb_origin
     {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
     {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value))
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) :
     ∃ π₀ b promise'₀ promise' currentType'₀ currentType' value₀,
       EnvRead Ω π₀ (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value₀) ∧
       π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace ∧
       (Value.HasTypeTransport D Δ Γ value₀ value ∨
-        ∃ mid, Value.HasTypeTransport D Δ Γ value₀ mid ∧ Value.ContentRel D Δ mid value) := by
+        ∃ mid, mid.WeakWellFormed D Δ ∧ Value.HasTypeTransport D Δ Γ value₀ mid ∧
+          Value.ContentRel D Δ mid value) := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨π, a, promise₀, promise, currentType₀, currentType, value, hs, rfl, rfl,
       .inl fun ht => ht⟩
@@ -633,7 +659,9 @@ theorem Env.returnReserved_cmb_origin
       change (π_l.projs ++ (.loan :: Q₀)).borrowTrace = (π_l.projs ++ Q).borrowTrace
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, PathElems.borrowTrace_loan,
         htrace₀, htrace]
-    · exact .inr ⟨value₁, htypes, hrel⟩
+    · have hmW := hcutW.read hroot
+      simp only [Value.WeakWellFormed] at hmW
+      exact .inr ⟨value₁, hmW.2.2.1, htypes, hrel⟩
   · obtain ⟨R, before, rfl, rfl, hinner⟩ := hw.cyclicMutBorrow_ancestor hn
     have hrOld : Read before R (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) := by
       rw [hπ] at hloan
@@ -653,12 +681,13 @@ theorem Env.returnReserved_cmb_target
     {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
     {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value))
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) :
     ∃ π' b promise'₀ promise' currentType'₀ currentType' value',
       EnvRead Ω' π' (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
       (Value.HasTypeTransport D Δ Γ value value' ∨
-        ∃ mid, Value.HasTypeTransport D Δ Γ value mid ∧ Value.ContentRel D Δ mid value') := by
+        ∃ mid, mid.WeakWellFormed D Δ ∧ Value.HasTypeTransport D Δ Γ value mid ∧
+          Value.ContentRel D Δ mid value') := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := hloan.below_cyclicResLoan hr hp (by intro he; cases he)
     have hn := hborrow.leaf_not_prefix
@@ -677,7 +706,9 @@ theorem Env.returnReserved_cmb_target
       change (π_l.projs ++ returnPath vis R).borrowTrace = (π_l.projs ++ (.loan :: Q)).borrowTrace
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, returnPath_trace,
         PathElems.borrowTrace_loan, htrace]
-    · exact .inr ⟨cutCurrent, htypes, hrel⟩
+    · have hmW := hcutW.read hcutRead
+      simp only [Value.WeakWellFormed] at hmW
+      exact .inr ⟨cutCurrent, hmW.2.2.1, htypes, hrel⟩
   · obtain ⟨next, ht, htypes⟩ := hwrite.cmb_target_typed_outside hbackRoot hloan hr hp
       (hΩa hr).cyclicMutBorrow_child (return_root_hiddenGrows hgrowRoot)
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, .inl htypes⟩
@@ -694,15 +725,16 @@ private theorem returnReserved_cmb_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hwb' : (Value.cyclicMutBorrow ℓ' Α'_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c value').WellFormed
       D Δ Γ Α' true)
     (htypes : Value.HasTypeTransport D Δ Γ value value' ∨
-      ∃ mid, Value.HasTypeTransport D Δ Γ value mid ∧ Value.ContentRel D Δ mid value') :
+      ∃ mid, mid.WeakWellFormed D Δ ∧ Value.HasTypeTransport D Δ Γ value mid ∧
+        Value.ContentRel D Δ mid value') :
     BC.Compat D τ_c τ'_c := by
-  rcases htypes with htypes | ⟨mid, htypes, hrel⟩
+  rcases htypes with htypes | ⟨mid, hmW, htypes, hrel⟩
   · exact Value.cyclicMutBorrow_compat_of_hasType hD hwb' (htypes hwb.2.2.1)
-  · -- TODO(exadt-w3): weak well-formedness of `mid`, the retained value of the cyclic mutable
-    -- borrow inside the cut (`Write current P (dead_mut_borrow …) cut`), which
-    -- `Value.ContentRel.weak_compat` needs to relate `mid` to `value'`; with it,
-    -- `HasType mid τ_c` (from `htypes`) and `HasType value' τ'_c` give `Compat τ_c τ'_c`.
-    exact (fun _ _ _ _ _ => sorry) hD hwb hwb' @htypes hrel
+  · have hmτ : BC.Compat D mid.toBC τ_c := (htypes hwb.2.2.1).wf_compat hD hmW.toBCWF
+    have hcc : BC.Compat D mid.toBC value'.toBC := (hrel.weak_compat hD hmW).2
+    have h' : BC.Compat D value'.toBC τ'_c :=
+      Value.cyclicMutBorrow_compat_of_hasType hD hwb' (HasType.refl (Γ := Γ) (Α := ∅) value')
+    exact hmτ.symm.trans (hcc.trans h')
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
 theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
@@ -721,6 +753,7 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true)
   obtain ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', -, -, htypes⟩ :=
     Env.returnReserved_cmb_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hb
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+      (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf)
   have hcur := returnReserved_cmb_compat hD (Env.wellFormed_read_at hwf.bindingsWf hb)
     (Env.wellFormed_read_at hbindings' hb') htypes
   exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb',
@@ -740,6 +773,7 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
   obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+      (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf)
   obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=
     Env.returnReserved_cml_target hloan hborrow hcut hlinks hwrite hl
@@ -750,7 +784,7 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
 theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧
       π₀ ≠ π_l ∧ π₀ ≠ π_l ++ (.loan :: P) := by
@@ -768,12 +802,8 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
     obtain ⟨v₀, d₀, hs, hd₀, hcutRel⟩ := hcut.clear_reserved_origin hbackCut (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hborrow hroot hd₁
       (hΩa hloan).cyclicResLoan_child
     have hseqRel : ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d :=
-      -- TODO(exadt-w3): `ContentSteps v w → CompatTransport v w` holds for a weakly well-formed
-      -- `v` (`ReservedDescriptor.RelR.of_steps_weak`, D-CRL); `v` is here a retained value of
-      -- the cut (`Write current P (dead_mut_borrow …) cut`), whose weak well-formedness needs
-      -- the weak-WF write lemma `Write.weakWellFormed` (LLBC/Proofs/Sim/Weak/Preservation, not
-      -- importable here), as `returnReserved_cmb_compat`.
-      ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel
+      ReservedDescriptor.RelR.of_steps_weak hD
+        (fun hc => (hcutW.read hroot).reservedCurrent hd₁ hc) hrel
     refine ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hloan.append (.cyclicResLoan rfl rfl hs), hd₀,
       hcutRel.trans_types hseqRel, ?_, ?_⟩
     · intro he
@@ -820,7 +850,7 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
 theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω π v) (hv : v.reservedDescriptor = some d) (hk : d.loan ≠ ℓ)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ π' v' d', EnvRead Ω' π' v' ∧ v'.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hp : Path.IsPrefix π_l π
@@ -838,9 +868,8 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
     obtain ⟨R, v', d', ht, hd', hrel, htrace⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hcutRead hd₁
     exact ⟨π_l ++ returnPath vis R, v', d', hwrite.read_written.append ht.returnWrap, hd',
-      -- TODO(exadt-w3): `ContentSteps v w → CompatTransport v w` for a retained value `v` of the
-      -- cut; needs its weak well-formedness, as in `Env.returnReserved_reserved_origin`.
-      hcutRel.trans_types (ReservedDescriptor.RelR.of_rel (fun _ => sorry) hrel)⟩
+      hcutRel.trans_types (ReservedDescriptor.RelR.of_steps_weak hD
+        (fun hc => (hcutW.read hcutRead).reservedCurrent hd₁ hc) hrel)⟩
   · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot (return_root_hiddenGrows hgrowRoot) hloan hr hv hp hΩa
     exact ⟨π, v', d', ht, hd', hrel⟩
 
@@ -852,6 +881,7 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel, hnl, hnb⟩ :=
     Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hv
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+      (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
   have hkey : d₀.loan = ℓ := hrel.loan.trans he
   rcases Value.reservedDescriptor_owner hd₀ with hl | hb
   · rw [hkey] at hl
@@ -860,17 +890,20 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
     exact hnb (hwf.borrowUnique (hloan.append (.cyclicResLoan rfl rfl hborrow)) hr₀ rfl hb)
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
-theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcontents : Ω'.CyclicContents D Δ Γ) :
     Env.ReservedPairs D Δ Γ Ω' := by
-  apply hwf.reservedPairs.transport_except (consumed := ℓ)
+  apply hwf.reservedPairs.transport_except (consumed := ℓ) (hcontent := hcontents.2)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=
       Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hd
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+      (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
     exact Env.returnReserved_reserved_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hd hn
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
+      (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
   · intro π v d hr hd
     exact Env.returnReserved_reserved_absent hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hwf hr hd
 

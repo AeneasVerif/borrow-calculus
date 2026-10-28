@@ -4648,6 +4648,45 @@ theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
   obtain ⟨π_l, vis', β_l', ts_l', c', hl', hcur, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
   exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl', ht.imp fun _ hp => ⟨hcur.hasType hp.1, hp.2⟩, BC.ExtSubtype.trans_ext hf₀ hf⟩
 
+/-- The content conjunct `Env.WellFormed.cmbContent` (P-SHV) under a root end-transform: the
+    retained value changes by a `Value.RetainedTransform`, which transports typing. -/
+theorem Env.RootEndTransform.cmbContent {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+      changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
+    ∀ {π_b' : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
+        (τ_f : BC.Value) (τs' : List BC.Value),
+        EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
+        HasType D Δ Γ ∅ v_c τ_f := by
+  intro π_b' ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow'
+  obtain ⟨π_b, β₀, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c, hborrow, hrel, _, _⟩ :=
+    h.cyclicMutBorrowOrigin hborrow'
+  obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbContent hborrow
+  obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ := h.cyclicMutLoanTarget hloan
+  exact ⟨π_l', vis', α', τ_f, τs', hloan', hrel.hasType htype⟩
+
+/-- The content conjunct `Env.WellFormed.crlContent` (P-SHV) under a root end-transform. -/
+theorem Env.RootEndTransform.crlContent {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
+    {f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hl : EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
+    ∃ π_b β_b f_b₀ f_b p ts_b,
+      EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b₀ f_b p ts_b) ∧
+      HasType D Δ Γ ∅ c p := by
+  have hr := h.reservedRecordsRel
+  obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hcur, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
+  obtain ⟨ρ_b, β_b, f_b₀, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hl₀
+  obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ := hr.cyclicResBorrow_target hb
+  exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', hcur.hasType ht⟩
+
 /-- Which of the three loan constructors a value is, or `0`. -/
 private def Value.loanKindIdx : Value → Nat
   | .mutLoan .. => 1

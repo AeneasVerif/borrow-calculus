@@ -39,7 +39,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts) ηr₁).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwnew hr hcomp
+  have hb := hw.weak_bindings hs.declsWf hs.bindingsWf hwnew hr hcomp
   have hback : ∀ {ρ u}, EnvRead Ω' ρ u → (u.loanId ≠ none ∨ u.mutBorrowId ≠ none) →
       ∃ before, EnvRead Ω ρ before ∧ WeakHeads.loan before = WeakHeads.loan u ∧
         WeakHeads.borrow before = WeakHeads.borrow u := by
@@ -136,7 +136,7 @@ theorem EnvWrite.unwrap_loan_weak
       | .mutLoan .. | .cyclicMutLoan .. | .mutBorrow .. | .cyclicMutBorrow .. => False
       | _ => True)) :
     Ω'.WeakWellFormed D Δ Γ := by
-  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hcurrent hr hc
+  have hb := hw.weak_bindings hs.declsWf hs.bindingsWf hcurrent hr hc
   let R : Path → Path → Prop := fun π ρ =>
     (ρ = π ∧ ¬ π_l.IsPrefix π) ∨
       ∃ Q : PathElems, π = π_l ++ (PathElem.loan :: Q) ∧ ρ = π_l ++ Q

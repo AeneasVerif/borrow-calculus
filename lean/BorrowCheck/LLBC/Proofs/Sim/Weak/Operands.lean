@@ -255,7 +255,7 @@ theorem store_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have htail := bindings_tail (vs := [v]) hs.1.bindingsWf
   have hv := bindings_head hs.1.bindingsWf
   have hold := hr.weak_value htail
-  exact bindings_cons (hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf htail hv hr hc.symm) hold
+  exact bindings_cons (hw.weak_bindings hs.1.declsWf htail hv hr hc.symm) hold
 
 end WeakOperands
 
@@ -356,7 +356,6 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hD : D.WellFormed)
-    (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
   induction h with
@@ -368,7 +367,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hcomp : BC.Compat D v.toBC (Value.bot none τBot).toBC := by
         simp only [Value.toBC]
         exact hcompat.trans (BC.Compat.bot rfl (.refl rfl)).symm
-      exact WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hbot hp.read_at_output hcomp)
+      exact WeakOperands.bindings_cons (hw.weak_bindings hD hb hbot hp.read_at_output hcomp)
         hold.unghost
   | copy hop hp hc he =>
       subst he

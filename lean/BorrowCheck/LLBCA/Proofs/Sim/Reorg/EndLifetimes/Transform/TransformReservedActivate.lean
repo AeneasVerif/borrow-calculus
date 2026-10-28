@@ -682,9 +682,10 @@ theorem Env.activateReserved_reserved_target
     exact ⟨π, last, d', ht, hd', hrel₁.trans_types hrel⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcontents : Ω₂.CyclicContents D Δ Γ) :
     Ω₂.ReservedPairs D Δ Γ := by
-  apply hwf.reservedPairs.transport_except (consumed := ℓ)
+  apply hwf.reservedPairs.transport_except (consumed := ℓ) (hcontent := hcontents.2)
   · intro π value d hr hd
     obtain ⟨π₀, before, d₀, ho, hd₀, hrel, hn⟩ :=
       Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow

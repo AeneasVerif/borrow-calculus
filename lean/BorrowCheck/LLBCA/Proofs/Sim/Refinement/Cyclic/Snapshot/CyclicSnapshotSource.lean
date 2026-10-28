@@ -114,11 +114,9 @@ theorem Env.WellFormed.snapshot_table
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
         -- TODO(exadt-w3): the snapshot base (the retained value's image) must lie below the
-        -- latest future view in plain BC subtyping. The pairing clause only links the
-        -- borrow's current type to `τ_f` by compatibility (`ht`, Re-review 10), so the
-        -- retained value below `τ_f` is not available (same question as
-        -- `cyclicContent_sharedView`); the retained value's own typing is moreover extended
-        -- (option (A′)).
+        -- latest future view in plain BC subtyping. `Env.WellFormed.cmbContent` (P-SHV) types
+        -- the retained value at `τ_f`, but that typing is extended (option (A′)), and plain
+        -- subtyping does not follow from extended subtyping.
         exact sorry
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
@@ -216,9 +214,8 @@ theorem Env.WellFormed.snapshot_bounds_read
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         refine ⟨(hcw.2.2.2.1.weak hΩ.declsWf).toBCWF, ?_⟩
         -- TODO(exadt-w3): the snapshot table's `cml` certificate (retained value's image
-        -- below `τ_f`, plain BC subtyping): the pairing clause only gives `Compat τ_c τ_f`
-        -- (`ht`, Re-review 10), and the retained value's typing at `τ_c` is extended (option
-        -- (A′)); same question as `cyclicContent_sharedView`.
+        -- below `τ_f`, plain BC subtyping): `Env.WellFormed.cmbContent` (P-SHV) types the
+        -- retained value at `τ_f`, but that typing is extended (option (A′)).
         exact sorry
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by

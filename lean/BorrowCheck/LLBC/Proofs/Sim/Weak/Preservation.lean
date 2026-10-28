@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Values
+public import BorrowCheck.LLBCA.Proofs.WriteWeakWellFormed
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Place
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.RawRelocation
@@ -12,113 +13,9 @@ import all BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 
 namespace BorrowCheck.LLBCA
 
-private theorem replace_compatible {D : BC.DeclCtx}
-    {v v' : Value} {τ : BC.Value} (h : CompatType D v τ)
-    (hc : BC.Compat D v.toBC v'.toBC) :
-    CompatType D v' τ := hc.symm.trans h
-
-theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v out new old : Value} {P : PathElems}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (h : Write v P new out) (hv : v.WeakWellFormed D Δ)
-    (hn : new.WeakWellFormed D Δ) (hr : Read v P old)
-    (hc : BC.Compat D old.toBC new.toBC) : out.WeakWellFormed D Δ := by
-  induction h generalizing old with
-  | base hP hout =>
-      subst hout
-      exact hn
-  | ifThenElse he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.1) hc
-      exact ⟨hchild', hv.2.1, replace_compatible hv.2.2.1 hcomp, hv.2.2.2⟩
-  | var he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      obtain ⟨τ, hl, ht, hcompat, hchild⟩ := hv
-      have hread := hr.after_child rfl
-      have hchild' := ih hchild hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      exact ⟨τ, hl, ht, replace_compatible hcompat hcomp, hchild'⟩
-  | derefBox he hP hout hw ih | fakeMutLoan he hP hout hw ih
-  | shrLoan he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      simp only [Value.WeakWellFormed] at hv ⊢
-      exact ih hv hn (hr.after_child rfl) hc
-  | derefMutBorrow he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.2.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
-      exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
-  | cyclicMutBorrow he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.2.2.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.2.1) hc
-      exact ⟨hv.1, replace_compatible hv.2.1 hcomp, hchild', hv.2.2.2⟩
-  | bot he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.2.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
-      exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
-  | virtualMutLoan he hP hout hw ih | resLoan he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.1) hc
-      exact ⟨hchild', replace_compatible hv.2.1 hcomp, hv.2.2⟩
-  | cyclicResLoan he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      exact ⟨ih hv.1 hn (hr.after_child rfl) hc, hv.2⟩
-  | activatedResBorrow he hP hout hw ih | activatedResLoan he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      have hread := hr.after_child rfl
-      have hchild' := ih hv.2.1 hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
-      exact ⟨hv.1, hchild', replace_compatible hv.2.2 hcomp⟩
-  | ghost he hP hout hw ih =>
-      subst he; subst hP; subst hout
-      exact ih hv hn (hr.after_child rfl) hc
-  | fieldTuple he hg hP hout hw ih =>
-      subst he; subst hP; subst hout
-      simp only [Value.WeakWellFormed] at hv ⊢
-      exact hv.set (ih (hv.get hg) hn (hr.after_child (by simp [Value.childAt, hg])) hc)
-  | @fieldAdt v new out vi vi' T tag cons αs ts vs ηs i P Q he hg hP hout hw ih =>
-      subst he; subst hP; subst hout
-      obtain ⟨hheader, hvs, htype⟩ := hv
-      have hchild := hvs.get hg
-      have hread : Read vi Q old := hr.after_child (by simp [Value.childAt, hg])
-      have hchild' := ih hchild hn hread hc
-      have hcomp := OperandPreservation.write_toBC_compat hw hread
-        (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      obtain ⟨Td, hd, hshape, hα, ht, hindex, hfields⟩ := hheader
-      refine ⟨⟨Td, hd, hshape, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
-      dsimp only
-      intro τf he
-      obtain ⟨hlen, hf⟩ := hfields τf he
-      refine ⟨by simpa only [List.length_set] using hlen, ?_⟩
-      intro j hj hjf
-      have hjv : j < vs.length := by simpa only [List.length_set] using hj
-      by_cases hji : j = i
-      · subst j
-        obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
-        have hbefore := hf i hi hjf
-        rw [hget] at hbefore
-        simpa only [List.getElem_set_self] using replace_compatible hbefore hcomp
-      · simpa only [List.getElem_set, if_neg (Ne.symm hji)] using hf j hjv hjf
-
-theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} {π : Path} {new old : Value}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hD : D.WellFormed)
     (h : EnvWrite Ω π new Ω') (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hn : new.WeakWellFormed D Δ) (hr : EnvRead Ω π old)
     (hc : BC.Compat D old.toBC new.toBC) :
@@ -132,7 +29,7 @@ theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           subst root'
           have hroot : root.WeakWellFormed D Δ :=
             (EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl)).weak_value hw
-          have hout := hwrite.weakWellFormed hD hΔ hroot hn hread hc
+          have hout := hwrite.weakWellFormed hD hroot hn hread hc
           intro p hp
           rcases Env.mem_bindings_update Ω π.pos out p hp with hp | ⟨he, rest⟩
           · exact hw p hp
@@ -150,7 +47,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
-  have hb := hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf hs.1.bindingsWf
+  have hb := hw.weak_bindings hs.1.declsWf hs.1.bindingsWf
     hbot hp.read_at_output hcomp
   have hb' : ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
     intro p he

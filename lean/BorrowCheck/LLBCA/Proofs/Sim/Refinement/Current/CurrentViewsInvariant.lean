@@ -49,7 +49,25 @@ theorem Env.CurrentViews.wellFormed
       rw [hrel.symm.invert] at ho
       rw [hrel'.symm.invert] at ho'
       exact hwf.conditionalAgreement ho ho'
-    sbToSl := ?_ }
+    sbToSl := ?_
+    cmbContent := by
+      intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
+      obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
+      have heq := hrel.symm.invert
+      rw [heq] at hb₀
+      obtain ⟨π_l, vis, α, τ_f, τs, hl, ht⟩ := hwf.cmbContent hb₀
+      obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+      have heq := hloan.invert
+      subst loan
+      exact ⟨π_l, vis, α, τ_f, τs, hl', ht⟩
+    crlContent := by
+      intro π vis ℓ Α_c b₀ β f ts c hl
+      obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
+      rw [hrel.symm.invert] at hl₀
+      obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hl₀
+      obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+      rw [hborrow.invert] at hb'
+      exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', ht⟩ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.symm.invert
