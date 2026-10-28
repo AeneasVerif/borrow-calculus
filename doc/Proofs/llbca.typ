@@ -2122,7 +2122,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $Gamma tack.r alpha^? >= beta^?
         quad #xs($#lxseal($Gamma$)$, $emptyset$, $#mregular$, $tau'_p$, $tau_p$)
         quad #xs($Gamma$, $emptyset$, $#mregular$, $tau_c$, $tau'_c$)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
           $Lambda union {ell}$, $v_c$, $v'_c$)
         quad #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -2303,7 +2303,7 @@ value is composed with BC shared subtyping, which needs closed types).
         quad #pprefix($tau_s$, $tau'_s$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$,
         $Lambda union {ell}$, $v_c$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
