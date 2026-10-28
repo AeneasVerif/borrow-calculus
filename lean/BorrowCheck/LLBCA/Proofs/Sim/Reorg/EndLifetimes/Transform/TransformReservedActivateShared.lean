@@ -14,6 +14,80 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
   ReturnObservation.symbolic_at ReturnObservation.conditional_at
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
+/-- A value without ADT value below its wrappers records no hidden constraint. -/
+theorem Value.sharedHiddenConstraints_ghost (Γ : LftCtx) (m : BC.ExtSubtypeMode) (v : Value)
+    (ηs : List Lifetime) :
+    Value.sharedHiddenConstraints Γ m (.ghost v ηs) = Value.sharedHiddenConstraints Γ m v := by
+  cases m with
+  | regular => simp only [Value.sharedHiddenConstraints]
+  | fnptr => simp only [Value.sharedHiddenConstraints]
+  | sharedStrict => simp only [Value.sharedHiddenConstraints]
+  | sharedExists ρ =>
+      cases ρ with
+      | none => simp only [Value.sharedHiddenConstraints]
+      | some ρ => simp only [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_activatedResLoan (Γ : LftCtx) (m : BC.ExtSubtypeMode)
+    {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
+    (v : Value) (ηs : List Lifetime) :
+    Value.sharedHiddenConstraints Γ m (.activatedResLoan α τ_p τ_c β τ_f v ηs) =
+      Value.sharedHiddenConstraints Γ m v := by
+  cases m with
+  | regular => simp only [Value.sharedHiddenConstraints]
+  | fnptr => simp only [Value.sharedHiddenConstraints]
+  | sharedStrict => simp only [Value.sharedHiddenConstraints]
+  | sharedExists ρ =>
+      cases ρ with
+      | none => simp only [Value.sharedHiddenConstraints]
+      | some ρ => simp only [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_reservedFutureView (Γ : LftCtx) (m : BC.ExtSubtypeMode)
+    (vis : Bool) (β : Option Lifetime) (v : Value) :
+    Value.sharedHiddenConstraints Γ m (v.reservedFutureView vis β) =
+      Value.sharedHiddenConstraints Γ m v := by
+  unfold Value.reservedFutureView
+  split
+  case isFalse => rfl
+  case isTrue =>
+    cases m with
+    | regular => simp only [Value.sharedHiddenConstraints]
+    | fnptr => simp only [Value.sharedHiddenConstraints]
+    | sharedStrict => simp only [Value.sharedHiddenConstraints]
+    | sharedExists ρ =>
+        cases ρ with
+        | none => simp only [Value.sharedHiddenConstraints]
+        | some ρ => simp only [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_activationMutLoan (Γ : LftCtx) (m : BC.ExtSubtypeMode)
+    (vis : Bool) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
+    (τs : List BC.Value) :
+    Value.sharedHiddenConstraints Γ m (.activationMutLoan vis ℓ β₀ β τ_f τs) = ∅ := by
+  unfold Value.activationMutLoan
+  rw [Value.sharedHiddenConstraints_reservedFutureView]
+  cases m with
+  | regular => simp only [Value.sharedHiddenConstraints]
+  | fnptr => simp only [Value.sharedHiddenConstraints]
+  | sharedStrict => simp only [Value.sharedHiddenConstraints]
+  | sharedExists ρ =>
+      cases ρ with
+      | none => simp only [Value.sharedHiddenConstraints]
+      | some ρ => simp only [Value.sharedHiddenConstraints]
+
+theorem Value.sharedHiddenConstraints_activationCyclicResLoan (Γ : LftCtx)
+    (m : BC.ExtSubtypeMode) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime)
+    (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v_c : Value) :
+    Value.sharedHiddenConstraints Γ m (.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) = ∅ := by
+  unfold Value.activationCyclicResLoan
+  rw [Value.sharedHiddenConstraints_reservedFutureView]
+  cases m with
+  | regular => simp only [Value.sharedHiddenConstraints]
+  | fnptr => simp only [Value.sharedHiddenConstraints]
+  | sharedStrict => simp only [Value.sharedHiddenConstraints]
+  | sharedExists ρ =>
+      cases ρ with
+      | none => simp only [Value.sharedHiddenConstraints]
+      | some ρ => simp only [Value.sharedHiddenConstraints]
+
 private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {m : BC.ExtSubtypeMode}
     {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
@@ -23,6 +97,8 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
     (hn : target.WellFormed D Δ Γ₀ Α true)
     (hto : target.toBC = (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).toBC)
     (hdead : BC.LftDead Γ₀ (some α₀))
+    (hshcT : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ' m target = ∅)
     (hviews : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {b t}, m.IsShared → BC.Ctx.Le Γ₀ Γ' →
       (BC.LftLe Γ' (some β₀) b ∨ ∃ ρ, m = .sharedExists ρ ∧ BC.LftLe Γ' ρ b) →
       t ∈ f :: ts → SharedSubtypeVT D Δ Γ' m target (.mutLoan b t))
@@ -46,11 +122,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
       refine SharedSubtypeVT.trans hmI hD hn (Γs := Γ)
-        (Value.sharedHiddenConstraints_hyp_cases hmI (fun ρ hρ => by
-          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-             `shared_hidden_constraints(Γ, m, ·)` (`m = shared-exists(ρ)`) in the view
-             context, which the activation does not carry. -/
-          sorry)) ?_ hs
+        (fun c hc => by simp [hshcT] at hc) ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1)
         (hviews hmI hΓ (Or.inl hβ) hm)
   | resLoanExists hv hρ hα hβ hpc hcur hm hs =>
@@ -63,11 +135,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormedWF hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
       refine SharedSubtypeVT.trans hmI hD hn (Γs := Γ)
-        (Value.sharedHiddenConstraints_hyp_cases hmI (fun ρ hρ => by
-          /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` needs the recorded constraints
-             `shared_hidden_constraints(Γ, m, ·)` (`m = shared-exists(ρ)`) in the view
-             context, which the activation does not carry. -/
-          sorry)) ?_ hs
+        (fun c hc => by simp [hshcT] at hc) ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1)
         (hviews hmI hΓ (Or.inr ⟨_, hρ, hβ⟩) hm)
   | mutLoanRight ht hs ih =>
@@ -115,6 +183,8 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hn : target.WellFormed D Δ Γ Α true)
     (hto : target.toBC = (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).toBC)
     (hdead : BC.LftDead Γ (some α₀))
+    (hshcT : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ' m target = ∅)
     (hviews : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {b t}, m.IsShared → BC.Ctx.Le Γ Γ' →
       (BC.LftLe Γ' (some β₀) b ∨ ∃ ρ, m = .sharedExists ρ ∧ BC.LftLe Γ' ρ b) →
       t ∈ f :: ts → SharedSubtypeVT D Δ Γ' m target (.mutLoan b t)) :
@@ -123,7 +193,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
     shape := congrArg BC.Value.shape hto
-    sharedView := fun hm hΓ hs => hs.activate_loan_view hD hw hn hto hdead @hviews hm rfl hΓ
+    sharedView := fun hm hΓ hs => hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl hΓ
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
@@ -132,7 +202,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ho
       exact ⟨target, π, .base hQ rfl,
         fun _ => ⟨⟨Α, hn⟩, fun hm hs =>
-          hs.activate_loan_view hD hw hn hto hdead @hviews hm rfl (.refl Γ)⟩⟩
+          hs.activate_loan_view hD hw hn hto hdead hshcT @hviews hm rfl (.refl Γ)⟩⟩
   | enterReservedLoan hv hcap hi =>
       cases hv
       rcases hcap with he | he | he | ⟨γ, he, hle⟩
@@ -499,7 +569,21 @@ theorem Env.activateReserved_wellFormed
     cases res with
     | false => exact .ghost rfl hbase
     | true => exact .activatedResLoanSkip rfl hbase
-  have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
+  have hshcL : ∀ (Γ' : LftCtx) (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ' m
+        (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+          (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+        else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) = ∅ := by
+    intro Γ' m
+    cases res with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Value.sharedHiddenConstraints_ghost,
+          Value.sharedHiddenConstraints_activationMutLoan]
+    | true =>
+        simp only [↓reduceIte, Value.sharedHiddenConstraints_activatedResLoan,
+          Value.sharedHiddenConstraints_activationMutLoan]
+  have hlocalLoan :=
+    Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead hshcL @hloanViews
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ .sharedStrict returned t := by
     intro t hm
     have hsm := BC.ExtSubtypeMode.isShared_sharedStrict

@@ -248,6 +248,14 @@ theorem Env.activateCyclic_wellFormed
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) current.hiddenOf.toList
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
     apply Value.SharedTransform.activate_resLoan hD hwLoan hnRoot hrootImage hdead
+    · intro Γ' m
+      cases res with
+      | false =>
+          simp only [Bool.false_eq_true, ↓reduceIte,
+            Value.sharedHiddenConstraints_activationCyclicResLoan]
+      | true =>
+          simp only [↓reduceIte, Value.sharedHiddenConstraints_activatedResLoan,
+            Value.sharedHiddenConstraints_activationCyclicResLoan]
     intro Γ' m b t hmI hΓ hle hm
     have hbase : SharedSubtypeVT D Δ Γ' m
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) (.mutLoan b t) := by
