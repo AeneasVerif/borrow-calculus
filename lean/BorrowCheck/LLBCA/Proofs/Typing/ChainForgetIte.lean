@@ -278,15 +278,15 @@ theorem ofSeal_after {ρ₁ : BC.Value} (hs : BoxBaseSeg D Δ Γ.ctx Α ρ ρ₁
 end IteStop
 
 /-- The enclosing shared-loan lifetimes are not forbidden in the sealed context. -/
-private theorem nfA_seal {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+theorem nfA_seal {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
     (h : ∀ γ ∈ Α, Γ.NotForbidden γ) : ∀ γ ∈ Α, Γ.seal.NotForbidden γ :=
   fun γ hγ => (h γ hγ).mono (by rw [BC.ExtLftCtx.forbidden_seal])
 
-private theorem nfA_restrict {Γ : BC.ExtLftCtx} {Α : BC.LftSet} (α : Option Lifetime)
+theorem nfA_restrict {Γ : BC.ExtLftCtx} {Α : BC.LftSet} (α : Option Lifetime)
     (h : ∀ γ ∈ Α, Γ.NotForbidden γ) : ∀ γ ∈ Α, (Γ.restrict α).NotForbidden γ :=
   fun γ hγ => (h γ hγ).mono (by rw [BC.ExtLftCtx.forbidden_restrict])
 
-private theorem nfA_insert {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lifetime}
+theorem nfA_insert {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lifetime}
     (h : ∀ γ ∈ Α, Γ.NotForbidden γ) (hβ : Γ.NotForbidden β) :
     ∀ γ ∈ insert β Α, Γ.NotForbidden γ := by
   intro γ hγ
@@ -294,7 +294,7 @@ private theorem nfA_insert {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lif
   case inl => exact hβ
   case inr => exact h γ hγ
 
-private theorem live_seal {Γ : BC.ExtLftCtx} :
+theorem live_seal {Γ : BC.ExtLftCtx} :
     ∀ γ ∈ Γ.seal.exists, ¬ BC.LftDead Γ.seal.ctx (some γ) := by
   intro γ hγ
   exact absurd hγ (by simp)
@@ -305,7 +305,7 @@ private theorem live_seal {Γ : BC.ExtLftCtx} :
     lifetime `α`. Outside a mutable borrow, either the result blocks (`β` below no lifetime of
     `Α`), or `β` is dead or below a non-forbidden lifetime of `Α`, which then witnesses the side
     condition of the rewrap. -/
-private theorem rewrap_first {Γ : BC.ExtLftCtx} {Α Αin : BC.LftSet} {α β : Option Lifetime}
+theorem rewrap_first {Γ : BC.ExtLftCtx} {Α Αin : BC.LftSet} {α β : Option Lifetime}
     {X : Finset Lifetime} {i : Bool} {ρ_in b b_in : BC.Value}
     (hnfα : ∀ a, α = some a → a ∉ X) (hX : X ⊆ (Γ.restrict α).exists)
     (hx : BC.ExtForgettable D Δ ⟨Γ.ctx, X, ∅⟩ none Αin i ρ_in)
@@ -340,7 +340,7 @@ private theorem rewrap_first {Γ : BC.ExtLftCtx} {Α Αin : BC.LftSet} {α β : 
 
 /-- The side condition of a shared loan of lifetime `β` at `Α`: it holds (dead, or below a
     lifetime of `Α`, all of which are non-forbidden) or the loan blocks. -/
-private theorem shr_side {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lifetime}
+theorem shr_side {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lifetime}
     (hnfΑ : ∀ γ ∈ Α, Γ.NotForbidden γ) {τ : BC.Value} :
     (BC.LftDead Γ.ctx β ∨ ∃ γ ∈ Α, Γ.NotForbidden γ ∧ BC.LftLe Γ.ctx β γ) ∨
       FalseBlock Γ.ctx Α (.shrLoan β τ) := by
@@ -353,7 +353,7 @@ private theorem shr_side {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {β : Option Lifet
 
 /-- A second-form stop (one step binding nothing, then forgetting binding nothing) rewrapped in
     a shared loan of lifetime `β`, in `ext(Γ₀)` (where nothing is forbidden). -/
-private theorem rewrap_ext {Γ₀ : BC.LftCtx} {Α Αin : BC.LftSet} {β : Option Lifetime}
+theorem rewrap_ext {Γ₀ : BC.LftCtx} {Α Αin : BC.LftSet} {β : Option Lifetime}
     {i : Bool} {ρ' b b_in : BC.Value}
     (hx : BC.ExtForgettable D Δ (.ext Γ₀) none (insert β Α) i ρ')
     (hβ : (BC.LftDead Γ₀ β ∨ ∃ γ ∈ Α, BC.LftLe Γ₀ β γ) ∨ FalseBlock Γ₀ Α b)
@@ -378,7 +378,7 @@ private theorem rewrap_ext {Γ₀ : BC.LftCtx} {Α Αin : BC.LftSet} {β : Optio
       case inl => exact Or.inr (Or.inl hd)
       case inr => exact Or.inr (Or.inr ⟨γ, hγ, nf _, hβγ⟩)
 
-private theorem shr_side_ext {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {β : Option Lifetime}
+theorem shr_side_ext {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {β : Option Lifetime}
     {τ : BC.Value} :
     (BC.LftDead Γ₀ β ∨ ∃ γ ∈ Α, BC.LftLe Γ₀ β γ) ∨ FalseBlock Γ₀ Α (.shrLoan β τ) := by
   rcases shrLoan_bad_or_good Γ₀ Α β with ⟨hl, hnb⟩ | hgood
