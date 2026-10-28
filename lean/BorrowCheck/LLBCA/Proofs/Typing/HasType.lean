@@ -1652,7 +1652,8 @@ theorem Forgettable.adtY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifeti
     (hnconsY : cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
       Ys[k] = vs[k].hiddenOf)
     (hall : ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
-      Forgettable D Δ (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) μ Α
+      Forgettable D Δ (Γ'.withConsumed
+        (if cons then Γ'.consumed ∪ (lftBudgetSumExcept Ys k).toFinset else ∅)) μ Α
         Ys[k] inside vs[k]) :
     Forgettable D Δ Γ μ Α Y inside v :=
   .adt hv hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenY

@@ -917,6 +917,7 @@ inductive ForgettableU :
       Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ (Γ.kill α) Y₁ ∅ .regular v_c.toBC τ_p →
+      (Γ.kill α).NoForbidden v_c.toBC →
       ForgettableU D Δ Γ α (BC.LftSet.filterLe Γ.ctx (some α₀) Α) Y U true v_c →
       chainForget D Δ Γ μ Α U inside
         (.mutLoan β (latestFuture τ_f τs)) →
@@ -981,6 +982,7 @@ inductive ForgettableU :
       Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ (Γ.kill β) Y₁ ∅ .regular v_c.toBC τ_p →
+      (Γ.kill β).NoForbidden v_c.toBC →
       ForgettableU D Δ Γ β (BC.LftSet.filterLe Γ.ctx (some β₀) Α) Y U true v_c →
       ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Adt -/
@@ -1018,7 +1020,8 @@ inductive ForgettableU :
         Ys[k] = vs[k].hiddenOf) →
       (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
       (∀ k (hk : k < vs.length) (hk' : k < Ys.length) (hk'' : k < Us.length),
-        ForgettableU D Δ (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) μ Α
+        ForgettableU D Δ (Γ'.withConsumed
+          (if cons then Γ'.consumed ∪ (lftBudgetSumExcept Us k).toFinset else ∅)) μ Α
           Ys[k] Us[k] inside vs[k]) →
       ForgettableU D Δ Γ μ Α Y U inside v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}

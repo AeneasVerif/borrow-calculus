@@ -274,8 +274,8 @@ theorem ForgettableU.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
     exact .tuple hv hlenY hsumY hfund hlenU hsumU hUY (fun i hi hi' hi'' => ih i hi hi' hi'' hμ)
   case mutBorrow =>
     intros
-    rename_i hv hY hcs hch hfv _ _
-    exact .mutBorrow hv hY hcs hch hfv
+    rename_i hv hY hcs hch hnf hfv _ _
+    exact .mutBorrow hv hY hcs hch hnf hfv
   case deadMutBorrow =>
     intros
     rename_i hv hnf _
@@ -336,8 +336,8 @@ theorem ForgettableU.mu_dead_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
     exact .bot hv
   case resLoan =>
     intros
-    rename_i hv hY hcs hsub hc hf _ hμ
-    exact .resLoan hv hY hcs hsub hc (chainForget.mu_dead_none hμ hf)
+    rename_i hv hY hcs hsub hnf hc hf _ hμ
+    exact .resLoan hv hY hcs hsub hnf hc (chainForget.mu_dead_none hμ hf)
   case resBorrow =>
     intros
     rename_i hv hfT hfF hμ
@@ -399,8 +399,8 @@ theorem ForgettableU.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
       (fun i hi hi' hi'' => ih i hi hi' hi'' h0 hμ)
   case mutBorrow =>
     intros
-    rename_i hv hY hcs hch hfv _ _ _
-    exact .mutBorrow hv hY hcs hch hfv
+    rename_i hv hY hcs hch hnf hfv _ _ _
+    exact .mutBorrow hv hY hcs hch hnf hfv
   case deadMutBorrow =>
     intros
     rename_i hv hnf _ _
@@ -464,9 +464,9 @@ theorem ForgettableU.none_mu_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtL
     exact .bot hv
   case resLoan =>
     intros
-    rename_i hv hY hcs hsub hc hf _ h0 hμ
+    rename_i hv hY hcs hsub hnf hc hf _ h0 hμ
     subst h0
-    exact .resLoan hv hY hcs hsub hc (chainForget.none_mu_dead hμ hf)
+    exact .resLoan hv hY hcs hsub hnf hc (chainForget.none_mu_dead hμ hf)
   case resBorrow =>
     intros
     rename_i hv hfT hfF h0 hμ
