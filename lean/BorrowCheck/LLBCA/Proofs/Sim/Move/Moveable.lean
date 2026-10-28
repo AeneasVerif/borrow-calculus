@@ -104,24 +104,10 @@ theorem LftCtxWellFormed.kill_eq_self {Γ : BC.LftCtx}
 `Value.StructMoveable` is the structural reading of `Moveable`: it holds exactly
 when every loan reachable *inside the value* sits behind a borrow or a box, or
 carries the empty lifetime. It is the structural analogue of BC's
-`Value.isMoveable`, plus the
-certificate a cyclic mutable loan needs to justify the environment jump of
-`Moveable-CyclicMutableLoan`: its lifetime is empty, and its base future type —
-to which `Env.WellFormed.cmlToCmb` links (by compatibility) the current type of
-the matching cyclic mutable borrow — sits below a moveable BC type. -/
-
-/-- The certificate a cyclic mutable loan's base future type must carry: it is
-    below some moveable BC type, by extended subtyping in `ext(Γ)` (the stored
-    future views are related by extended subtyping).
-    Extended forgettability in `ext(Γ)` implies it, at `ρ = ⊥⟨τ⟩`. -/
-def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
-    (τ : BC.Value) : Prop :=
-  ∃ ρ, BC.ExtSubtype D Δ (.ext Γ) ∅ .regular τ ρ ∧ ρ.isMoveable D Δ
-
-private theorem BC.Value.SubMoveable.of_extForgettable {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ : BC.Value} (h : BC.ExtForgettable D Δ (.ext Γ) none ∅ false τ) :
-    BC.Value.SubMoveable D Δ Γ τ :=
-  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl) nofun, .bot rfl⟩
+`Value.isMoveable`. A cyclic mutable loan only has to carry the empty lifetime:
+outside the cycle contents of an environment with closed cycles such a loan does
+not occur (`Value.StructMoveable.moveable`), so no certificate for the
+environment jump of `Moveable-CyclicMutableLoan` is needed. -/
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -147,12 +133,9 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   -- moveability additionally checks borrower absence in the environment.
   | .mutLoan .. => False
   | .virtualMutLoan .. => False
-  -- A cyclic mutable loan stores no value, so beyond its lifetime being empty the
-  -- structural predicate can only record what the *type* of the value parked in
-  -- the matching borrow has to satisfy. Under `Env.ClosedCycles` such a loan
-  -- never occurs outside a cycle content, where the bridge applies.
-  | .cyclicMutLoan _ _ _ α τ_f _ =>
-      α = none ∧ BC.Value.SubMoveable D Δ.toBC Γ τ_f
+  -- A cyclic mutable loan stores no value; under `Env.ClosedCycles` it never
+  -- occurs outside a cycle content, so only its lifetime is recorded.
+  | .cyclicMutLoan _ _ _ α _ _ => α = none
   | .fakeMutLoan α v => α = none ∧ v.StructMoveable D Δ Γ
   | .shrLoan _ _ α v => α = none ∧ v.StructMoveable D Δ Γ
   -- An LLBCα ADT is moveable when all its field values are.
@@ -288,21 +271,10 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | cyclicMutLoan hv hbc =>
             /- `Forgettable-CyclicMutableLoan` mirrors `Forgettable-MutableLoan`,
                but a cyclic loan's lifetime is *optional*, so it cannot be
-               refuted: it is dead and valid, hence empty. The certificate on
-               the base future type comes from the loan's subtype sequence:
-               `τ_f` is below the latest future, which the BC premise makes
-               forgettable. -/
+               refuted: it is dead and valid, hence empty. -/
             subst hv
-            have hdead := chainForget.mutLoan_dead hbc
             simp only [Value.StructMoveable]
-            refine ⟨lft_eq_none_of_dead hdead hal.1, ?_⟩
-            /- TODO(exadt-w3): the base future type `τ_f` is moveable (`SubMoveable`). The
-               leaf premise is now `chain_forget` of `mutLoan α latest(τ_f, τ⃗)`: the BC
-               forgettability is of the chain's target, not of `latest(τ_f, τ⃗)`. Needs the
-               inversion of `chain_forget` at a mutable-loan head giving the forgettability (or
-               moveability) of the future type, as `chainForget.mutLoan_dead` gives the
-               deadness. -/
-            sorry
+            exact lft_eq_none_of_dead (chainForget.mutLoan_dead hbc) hal.1
         | fakeMutLoan hv hd hinner =>
             subst hv
             simp only [Value.StructMoveable]
@@ -726,16 +698,11 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rename_i hv hτ
             /- `toBC`'s visible-CML case: as for a concrete mutable loan the BC
                inversion applies, but a cyclic loan's lifetime is optional, so
-               instead of a contradiction it yields the empty lifetime, and the
-               inversion's own certificate — transported from the latest future
-               to the base future type — is exactly what the loan must carry. -/
+               instead of a contradiction it yields the empty lifetime. -/
             subst hv; subst hτ
-            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, -⟩
             · exact hescape hf
-            · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
-              simp only [Value.StructMoveable]
-              refine ⟨?_, ρ, BC.ExtSubtype.trans_ext
-                (subtypeSequence.baseToLatest hwf.2.2.1) hsubρ.toExt, hmvρ⟩
+            · simp only [Value.StructMoveable]
               rcases hβ with hnone | hdead
               · exact hnone
               · exact lft_eq_none_of_dead hdead hal.1
@@ -745,11 +712,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             /- `toBC`'s hidden-CML case: unlike a hidden concrete mutable loan
                this cannot be refuted — a cyclic loan's lifetime is optional and
                `LftLiveOpt Γ none` is vacuous — so hiding merely forces the
-               lifetime to be empty, and the target type serves as certificate. -/
+               lifetime to be empty. -/
             subst hv; subst hτ
             simp only [Value.StructMoveable]
-            exact ⟨lft_eq_none_of_dead (hwf.1 rfl) hal.1,
-              τ, BC.ExtSubtype.trans_ext (subtypeSequence.baseToLatest hwf.2.2.1) hsub.toExt, hmv⟩
+            exact lft_eq_none_of_dead (hwf.1 rfl) hal.1
         case var =>
             intros
             rename_i hv hτ

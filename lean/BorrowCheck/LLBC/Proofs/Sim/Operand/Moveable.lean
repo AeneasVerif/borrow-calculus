@@ -349,7 +349,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
-      refine ⟨hsm.1, ?_⟩
+      refine ⟨hsm, ?_⟩
       /- TODO(exadt-w3): the BC forgettability of the base future type `τ_f`. The leaf premise
          is now `chain_forget` of `mutLoan β latest(τ_f, τ⃗)`: the BC forgettability is of the
          chain's target, not of `latest(τ_f, τ⃗)`. Needs the inversion of `chain_forget` at a
