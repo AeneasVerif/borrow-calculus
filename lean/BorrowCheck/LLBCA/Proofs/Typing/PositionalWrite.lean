@@ -539,6 +539,654 @@ theorem HasType.write_congr
 
 end WriteCongr
 
+/-! ### Positional write-back: the image goes down along the write path -/
+
+section WriteBack
+
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Ok : Value → PathElems → Prop} {old new : Value}
+
+/-- At the end of the path, the transport is the leaf hypothesis; otherwise it is the
+    transport below the root. -/
+private theorem HasTypeY.write_back_leafOr
+    (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
+      Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {c : Value} {τ : BC.Value}
+    (hc : HasTypeY D Δ Γ Α Y c τ) (hΓ : Γ.exists = ∅)
+    (ih : ∀ {Q : PathElems} {out : Value}, Γ.exists = ∅ → Ok c Q → Read c Q old →
+      Write c Q new out → Q ≠ [] → HasTypeY D Δ Γ Α Y out τ)
+    {Q : PathElems} {out : Value} (hok : Ok c Q) (hr : Read c Q old)
+    (hw : Write c Q new out) : HasTypeY D Δ Γ Α Y out τ := by
+  rcases Q with _ | ⟨e, Q⟩
+  · have h1 : old = c := hr.det (.base rfl rfl)
+    have h2 : out = new := hw.det (.base rfl rfl)
+    subst h1 h2
+    exact hleaf hΓ hc
+  · exact ih hΓ hok hr hw (List.cons_ne_nil _ _)
+
+private theorem HasTypeY.write_back_aux
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
+    (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
+      Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
+    (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
+      u.childAt e = some c → Ok c Q)
+    (hstep : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      Γ.NoForbidden u.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
+    (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      HasTypeY D Δ Γ Α Y u' (.bot τ_b))
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) :
+    ∀ {P : PathElems} {out : Value}, Γ.exists = ∅ → Ok v P → Read v P old →
+      Write v P new out → P ≠ [] → HasTypeY D Δ Γ Α Y out τ := by
+  induction h with
+  | @exact _ _ Yn _ _ htgt hY hnf =>
+    intro P out hΓ hok hr hw hP
+    subst htgt
+    obtain ⟨hst, hnf'⟩ := hstep hok hr hw hP hΓ hnf
+    have hY' : out.hiddenOf - (out.own : Multiset Lifetime) ≤ Yn := by
+      rw [hw.hiddenOf_congr hr hadt hret, hw.own_eq_of_ne_nil hP]
+      exact hY
+    refine .tail (Y₂ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp) (by simp) hnf
+  | tail _ hch hY hcons hnf ih =>
+    intro P out hΓ hok hr hw hP
+    exact .tail (ih hΓ hok hr hw hP) hch hY hcons hnf
+  | @tuple Γ Α Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum hfund hcomp ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨i, c, c', rfl, hc, rfl, hwc⟩ := Write.inv_tuple hw
+    have hch : (Value.tuple vs).childAt (.field i) = some c := hc
+    have hrc := hr.after_child hch
+    obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hc
+    subst hvi
+    have hhid : c'.hiddenOf = vs[i].hiddenOf := hwc.hiddenOf_congr hrc hadt hret
+    refine .tuple rfl htgt (by simpa using hlen) (by simpa using hlenY) hsum
+      (fun j hj hj' => ?_) (fun j hj hj' hj'' => ?_)
+    · refine getElem_set_cases hj (fun w => w.hiddenOf ≤ Ys[j]) (fun hij => ?_)
+        (fun _ => hfund j (by simpa using hj) hj')
+      subst hij
+      rw [hhid]
+      exact hfund i hi hj'
+    · refine getElem_set_cases hj
+        (fun w => HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys j).toFinset))
+          Α Ys[j] w τs[j]) (fun hij => ?_) (fun _ => hcomp j (by simpa using hj) hj' hj'')
+      subst hij
+      exact HasTypeY.write_back_leafOr hleaf (hcomp i hi hj' hj'') hΓ
+        (fun hΓ' hok' hr' hw' hQ' => ih i hi hj' hj'' hΓ' hok' hr' hw' hQ') (hstepOk hok hch) hrc hwc
+  | @cons Γ Α Y _ _ T n αs? τs υs ηs τs' Ys hsrc htgt hlen hlenY hsum hfund hcomp ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨i, c, c', rfl, hc, rfl, hwc⟩ := Write.inv_adt hw
+    have hch : (Value.adt T n true αs? τs υs ηs).childAt (.field i) = some c := hc
+    have hrc := hr.after_child hch
+    obtain ⟨hi, hvi⟩ := List.getElem?_eq_some_iff.mp hc
+    subst hvi
+    have hhid : c'.hiddenOf = υs[i].hiddenOf := hwc.hiddenOf_congr hrc hadt hret
+    refine .cons rfl htgt (by simpa using hlen) (by simpa using hlenY) hsum
+      (fun j hj hj' => ?_) (fun j hj hj' hj'' => ?_)
+    · refine getElem_set_cases hj (fun w => w.hiddenOf ≤ Ys[j]) (fun hij => ?_)
+        (fun _ => hfund j (by simpa using hj) hj')
+      subst hij
+      rw [hhid]
+      exact hfund i hi hj'
+    · refine getElem_set_cases hj
+        (fun w => HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys j).toFinset))
+          Α Ys[j] w τs'[j]) (fun hij => ?_) (fun _ => hcomp j (by simpa using hj) hj' hj'')
+      subst hij
+      exact HasTypeY.write_back_leafOr hleaf (hcomp i hi hj' hj'') hΓ
+        (fun hΓ' hok' hr' hw' hQ' => ih i hi hj' hj'' hΓ' hok' hr' hw' hQ') (hstepOk hok hch) hrc hwc
+  | @mutBorrow _ _ _ _ _ _ ℓ α₀ α _ τ_p_0 τ_p _ _ v_c hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj
+      hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_mutBorrow hw
+    have hch : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).childAt .deref = some v_c := rfl
+    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hdisj
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | @resLoan _ _ _ _ _ _ ℓ α₀ β₀ α _ β _ vis τ_p _ _ τ_f _ τ_s v_c hsrc htgt hge hle hnf hp hf
+      hnfp hnfp' hnff hnff' hYc hdisj hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_resLoan hw
+    have hch : (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s).childAt .loan = some v_c :=
+      rfl
+    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | @shrLoanHidden _ _ _ _ v_c _ ℓ α hsrc hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_shrLoan hw
+    have hch : (Value.shrLoan false ℓ α v_c).childAt .loan = some v_c := rfl
+    exact .shrLoanHidden rfl
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | @ghost _ _ _ _ v_c _ ηs hsrc hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ghost hw
+    have hch : (Value.ghost v_c ηs).childAt .loan = some v_c := rfl
+    exact .ghost rfl
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | @box _ _ _ _ v_c _ _ hsrc htgt hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_box hw
+    have hch : (Value.box v_c).childAt .deref = some v_c := rfl
+    exact .box rfl htgt
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | bot htgt hX hXc hxf hf hct hnf =>
+    intro P out hΓ hok hr hw hP
+    subst htgt
+    exact hbot hok hr hw hP hΓ hX hXc hxf hf hct hnf
+  | @ifThenElseTrue _ _ _ _ _ v_c _ τ_i_0 τ _ s hsrc htgt hYv hdisj hnf hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ifThenElse hw
+    have hch : (Value.ifThenElse s true v_c τ_i_0 τ).childAt .ifThenElse = some v_c := rfl
+    exact .ifThenElseTrue rfl htgt hYv hdisj hnf
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+  | @ifThenElseFalse _ _ _ _ _ v_c _ τ_i_0 τ _ s hsrc htgt hYv hdisj hnf hcont ih =>
+    intro P out hΓ hok hr hw hP
+    subst hsrc
+    obtain ⟨e, Q, rfl⟩ := List.exists_cons_of_ne_nil hP
+    obtain ⟨c', rfl, rfl, hwc⟩ := Write.inv_ifThenElse hw
+    have hch : (Value.ifThenElse s false v_c τ_i_0 τ).childAt .ifThenElse = some v_c := rfl
+    exact .ifThenElseFalse rfl htgt hYv hdisj hnf
+      (HasTypeY.write_back_leafOr hleaf hcont hΓ ih (hstepOk hok hch) (hr.after_child hch) hwc)
+
+/-- **Positional write-back along a write path** (J1 / L1). A write of `new` over `old` at
+    the end of a path satisfying `Ok` (closed under stepping into the child) keeps the
+    positional typing when `new` has the hidden lifetimes of `old` and:
+    - every typing of `old` is one of `new` (the leaf, `hleaf`);
+    - at every node `u` strictly above the leaf, rewritten to `u'`, the image goes down by an
+      extended step binding nothing in the node's context (`hstep`): a node typed by
+      HasType-Exact is re-typed by HasType-Tail over HasType-Exact of `u'` with this one step;
+    - every node strictly above the leaf typed by HasType-Bot is re-typed (`hbot`).
+    The structural rules descend into the child on the path; the siblings keep their typings
+    (the hidden lifetimes, hence the budgets, are unchanged). The contexts of a positional
+    typing of `has_type` bind nothing (`Γ.exists = ∅`): every rule but the chains of
+    HasType-Tail and the forgettability of HasType-Bot keeps `Γ.exists`. -/
+theorem HasTypeY.write_back
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
+    (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
+      Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
+    (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
+      u.childAt e = some c → Ok c Q)
+    (hstep : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      Γ.NoForbidden u.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
+    (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      HasTypeY D Δ Γ Α Y u' (.bot τ_b))
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y v τ) (hΓ : Γ.exists = ∅) {P : PathElems} {out : Value}
+    (hok : Ok v P) (hr : Read v P old) (hw : Write v P new out) :
+    HasTypeY D Δ Γ Α Y out τ :=
+  HasTypeY.write_back_leafOr hleaf h hΓ
+    (fun hΓ' hok' hr' hw' hP' =>
+      HasTypeY.write_back_aux hadt hret hleaf hstepOk hstep hbot h hΓ' hok' hr' hw' hP')
+    hok hr hw
+
+/-- `HasTypeY.write_back` for `has_type` (the root budget `hidden(·)` is unchanged). -/
+theorem HasType.write_back
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
+    (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
+      Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
+    (hstepOk : ∀ {u c : Value} {e : PathElem} {Q : PathElems}, Ok u (e :: Q) →
+      u.childAt e = some c → Ok c Q)
+    (hstep : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      Γ.NoForbidden u.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular u'.toBC u.toBC ∧ Γ.NoForbidden u'.toBC)
+    (hbot : ∀ {u u' : Value} {Q : PathElems} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {τ_b : BC.Value} {X : Finset Lifetime},
+      Ok u Q → Read u Q old → Write u Q new u' → Q ≠ [] → Γ.exists = ∅ →
+      X.val ≤ Y → X ∩ Γ.consumed = ∅ →
+      BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC →
+      Forgettable D Δ Γ none Α Y false u → CompatType D u τ_b → Γ.NoForbidden u.toBC →
+      HasTypeY D Δ Γ Α Y u' (.bot τ_b))
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value} (hok : Ok v P)
+    (hr : Read v P old) (hw : Write v P new out) : HasType D Δ Γ Α out τ := by
+  unfold HasType at h ⊢
+  rw [hw.hiddenOf_congr hr hadt hret]
+  exact HasTypeY.write_back hadt hret hleaf hstepOk hstep hbot h rfl hok hr hw
+
+end WriteBack
+
+/-! ### The extended step along a write path
+
+The image of a node above the written position goes down by a step built structurally from
+the step at the leaf (L1): the congruence rules of extended subtyping (Tuple / Cons with the
+trivial split of a context binding nothing, MutableBorrow / ReservedLoan / MutableLoan with
+reflexive promises and futures, SharedLoan, Box, IfThenElse), and reflexivity at the nodes whose
+image does not depend on the child (folded ADTs, cyclic, virtual and activated nodes, ⊥). -/
+
+private theorem noForbidden_of_lifetimes_subset {Γ : BC.ExtLftCtx} {τ τ' : BC.Value}
+    (hsub : ∀ γ ∈ τ'.lifetimes, γ ∈ τ.lifetimes) (h : Γ.NoForbidden τ) : Γ.NoForbidden τ' :=
+  BC.ExtLftCtx.noForbidden_iff.mpr fun γ hγ => BC.ExtLftCtx.noForbidden_iff.mp h γ (hsub γ hγ)
+
+private theorem notForbidden_of_noForbidden {Γ : BC.ExtLftCtx} {α : Option Lifetime}
+    {τ : BC.Value} (hmem : ∀ a, α = some a → a ∈ τ.lifetimes) (h : Γ.NoForbidden τ) :
+    Γ.NotForbidden α :=
+  fun a ha => BC.ExtLftCtx.noForbidden_iff.mp h a (hmem a ha)
+
+private theorem noForbidden_of_mem_list {Γ : BC.ExtLftCtx} {τs : List BC.Value} {τ : BC.Value}
+    (hτ : τ ∈ τs)
+    (h : ∀ γ ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, γ ∉ Γ.forbidden) :
+    Γ.NoForbidden τ :=
+  BC.ExtLftCtx.noForbidden_iff.mpr fun γ hγ =>
+    h γ (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, hγ⟩))
+
+/-- A step between equal images. -/
+private theorem extStep_of_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {a b : BC.Value} (h : a = b) (hnf : Γ.NoForbidden b) :
+    BC.ExtSubtype D Δ.toBC Γ Α .regular a b ∧ Γ.NoForbidden a :=
+  ⟨.refl h rfl hnf, h ▸ hnf⟩
+
+/-- The components of a list written at `i`: the written component steps down by `hi`, the
+    others are unchanged. -/
+private theorem extStep_set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {vs : List Value} {i : Nat} {c c' : Value} (hc : vs[i]? = some c)
+    (hnf : ∀ τ ∈ vs.map Value.toBC, Γ.NoForbidden τ)
+    (hi : BC.ExtSubtype D Δ.toBC Γ Α .regular c'.toBC c.toBC ∧ Γ.NoForbidden c'.toBC) :
+    ((vs.set i c').map Value.toBC).length = (vs.map Value.toBC).length ∧
+    (∀ j (hj : j < ((vs.set i c').map Value.toBC).length),
+      BC.ExtSubtype D Δ.toBC Γ Α .regular ((vs.set i c').map Value.toBC)[j]
+        ((vs.map Value.toBC)[j]'(by simpa using hj))) ∧
+    ∀ τ ∈ (vs.set i c').map Value.toBC, Γ.NoForbidden τ := by
+  obtain ⟨hlt, hvi⟩ := List.getElem?_eq_some_iff.mp hc
+  refine ⟨by simp, fun j hj => ?_, fun τ hτ => ?_⟩
+  · by_cases hji : i = j
+    · subst hji
+      simp only [List.getElem_map, List.getElem_set_self]
+      rw [hvi]
+      exact hi.1
+    · simp only [List.getElem_map, List.getElem_set_ne hji]
+      exact .refl rfl rfl (hnf _ (List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩))
+  · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+    rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+    · exact hnf _ (List.mem_map.mpr ⟨w, hw, rfl⟩)
+    · exact hi.2
+
+/-- **The extended step along a write path** (L1): a step `toBC(new) ≤ toBC(old)` binding
+    nothing at the leaf, in every context binding nothing in which `toBC(old)` avoids the
+    forbidden lifetimes, lifts to the written value. -/
+theorem Write.extSubtype_back {D : BC.DeclCtx} {Δ : TyVarCtx} {v new out : Value}
+    {P : PathElems} (hw : Write v P new out) :
+    ∀ {old : Value},
+      (∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
+        BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC) →
+      Read v P old →
+      ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ → Γ.NoForbidden v.toBC →
+        BC.ExtSubtype D Δ.toBC Γ Α .regular out.toBC v.toBC ∧ Γ.NoForbidden out.toBC := by
+  induction hw with
+  | base hP hout =>
+    subst hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    have hold : old = _ := hr.det (.base rfl rfl)
+    subst hold
+    exact hleaf hΓ hnf
+  | var hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | @derefBox _ _ _ c c' _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    have hnf' : Γ.NoForbidden c.toBC := by simpa only [Value.toBC, BC.ExtLftCtx.NoForbidden,
+      BC.Value.lifetimes] using hnf
+    obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl) (Α := Α) hΓ hnf'
+    exact ⟨.box (by simp only [Value.toBC]) (by simp only [Value.toBC]) hs, by simpa only [Value.toBC, BC.ExtLftCtx.NoForbidden,
+      BC.Value.lifetimes] using hnfo⟩
+  | @derefMutBorrow _ _ _ ℓ α₀ α τ_p_0 τ_p c c' _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    simp only [Value.toBC] at hnf ⊢
+    have hα : Γ.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+      subst ha
+      simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+    have hp : Γ.NoForbidden τ_p := noForbidden_of_lifetimes_subset (fun γ hγ => by
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inl (Or.inr hγ)) hnf
+    have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr hγ) hnf
+    obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl)
+      (Α := BC.LftSet.filterLe Γ.ctx α Α) hΓ hc
+    exact ⟨.mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩
+      (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hp)) hs, noForbidden_mutBorrow hα hp hnfo⟩
+  | cyclicMutBorrow hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | virtualMutLoan hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | @fakeMutLoan _ _ _ c c' α _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    simp only [Value.toBC] at hnf ⊢
+    have hα : Γ.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+      subst ha
+      simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+    have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+      simp only [BC.Value.lifetimes, Finset.mem_union]
+      exact Or.inr hγ) hnf
+    obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl) (Γ := Γ.seal) (Α := Α) rfl
+      (BC.ExtLftCtx.noForbidden_seal hc)
+    have hnfo' : Γ.NoForbidden c'.toBC :=
+      BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_seal Γ).ge hnfo
+    refine ⟨.mutLoan rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩ hs, ?_⟩
+    rw [BC.ExtLftCtx.noForbidden_iff] at hnfo' ⊢
+    intro γ hγ
+    simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+    rcases hγ with hγ | hγ
+    · exact hα.not_mem hγ
+    · exact hnfo' γ hγ
+  | bot hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | @shrLoan _ _ _ c c' vis ℓ α _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    cases vis with
+    | false =>
+      simp only [Value.toBC] at hnf ⊢
+      exact ih hleaf (hr.after_child rfl) hΓ hnf
+    | true =>
+      simp only [Value.toBC] at hnf ⊢
+      have hα : Γ.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+        subst ha
+        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+      have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr hγ) hnf
+      have hΓr : (Γ.restrict α).exists = ∅ := by simp [BC.ExtLftCtx.restrict, hΓ]
+      obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl) (Γ := Γ.restrict α)
+        (Α := insert α Α) hΓr
+        (BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_restrict Γ α).le hc)
+      have hnfo' : Γ.NoForbidden c'.toBC :=
+        BC.ExtLftCtx.noForbidden_mono (BC.ExtLftCtx.forbidden_restrict Γ α).ge hnfo
+      refine ⟨.shrLoan rfl rfl (BC.LftLe.refl rfl) ⟨hα, hα⟩ hs, ?_⟩
+      rw [BC.ExtLftCtx.noForbidden_iff] at hnfo' ⊢
+      intro γ hγ
+      simp only [BC.Value.lifetimes, Finset.mem_union] at hγ
+      rcases hγ with hγ | hγ
+      · exact hα.not_mem hγ
+      · exact hnfo' γ hγ
+  | activatedResBorrow hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | @resLoan _ _ _ c c' res vis ℓ α₀ β₀ α β τ_p τ_f τs _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    cases res with
+    | false =>
+      cases vis with
+      | false => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+      | true => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+    | true =>
+      simp only [Value.toBC] at hnf ⊢
+      have hα : Γ.NotForbidden α := notForbidden_of_noForbidden (fun a ha => by
+        subst ha
+        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+      have hβ : Γ.NotForbidden β := notForbidden_of_noForbidden (fun a ha => by
+        subst ha
+        simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]) hnf
+      have hp : Γ.NoForbidden τ_p := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl (Or.inl (Or.inr hγ)))) hnf
+      have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inl (Or.inl (Or.inr hγ))) hnf
+      have hf : Γ.NoForbidden (latestFuture τ_f τs) := noForbidden_of_lifetimes_subset
+        (fun γ hγ => by
+          simp only [BC.Value.lifetimes, Finset.mem_union]
+          exact Or.inr hγ) hnf
+      obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl)
+        (Α := BC.LftSet.filterLe Γ.ctx α Α) hΓ hc
+      exact ⟨.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) ⟨hα, hα, hβ, hβ⟩
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hp)) hs
+        (.refl rfl rfl (BC.ExtLftCtx.noForbidden_seal hf)),
+        noForbidden_resLoan hα hβ hp hnfo hf⟩
+  | activatedResLoan hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | ghost hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    simp only [Value.toBC] at hnf ⊢
+    exact ih hleaf (hr.after_child rfl) hΓ hnf
+  | @cyclicResLoan _ _ _ _ _ vis _ _ _ _ _ _ _ _ hv hP hout _ _ =>
+    subst hv hP hout
+    intro _ _ _ Γ Α _ hnf
+    cases vis with
+    | false => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+    | true => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+  | @fieldTuple _ _ _ c c' vs i _ _ hv hget hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    simp only [Value.toBC] at hnf ⊢
+    have hnfs : ∀ τ ∈ vs.map Value.toBC, Γ.NoForbidden τ := fun τ hτ =>
+      noForbidden_of_mem_list hτ (by
+        simpa only [BC.Value.lifetimes] using BC.ExtLftCtx.noForbidden_iff.mp hnf)
+    obtain ⟨hlt, hvi⟩ := List.getElem?_eq_some_iff.mp hget
+    have hc : Γ.NoForbidden c.toBC := hnfs _ (List.mem_map.mpr ⟨c, hvi ▸ List.getElem_mem _, rfl⟩)
+    have hrc := hr.after_child (by simpa [Value.childAt] using hget)
+    obtain ⟨hlen, hcomp, hnfo⟩ := extStep_set hget hnfs (ih hleaf hrc (Α := Α) hΓ hc)
+    refine ⟨.tuple rfl rfl hlen (BC.ExtLftCtx.split_replicate hΓ _) List.length_replicate
+      (fun j hj => ?_), noForbidden_tuple hnfo⟩
+    rw [List.getElem_replicate]
+    exact hcomp j hj
+  | @fieldAdt _ _ _ c c' T n cons αs? τs υs ηs f _ _ hv hget hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    cases cons with
+    | false =>
+      cases αs? with
+      | none => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+      | some αs => exact extStep_of_eq (by simp only [Value.toBC]) hnf
+    | true =>
+      simp only [Value.toBC] at hnf ⊢
+      have hnfs : ∀ τ ∈ υs.map Value.toBC, Γ.NoForbidden τ := fun τ hτ =>
+        noForbidden_of_mem_list hτ (by
+          have h := BC.ExtLftCtx.noForbidden_iff.mp hnf
+          simpa only [BC.Value.lifetimes] using h)
+      obtain ⟨hlt, hvi⟩ := List.getElem?_eq_some_iff.mp hget
+      have hc : Γ.NoForbidden c.toBC :=
+        hnfs _ (List.mem_map.mpr ⟨c, hvi ▸ List.getElem_mem _, rfl⟩)
+      have hrc := hr.after_child (by simpa [Value.childAt] using hget)
+      obtain ⟨hlen, hcomp, hnfo⟩ := extStep_set hget hnfs (ih hleaf hrc (Α := Α) hΓ hc)
+      refine ⟨.cons rfl rfl rfl (fun j _ => BC.Compat.refl rfl) hlen
+        (BC.ExtLftCtx.split_replicate hΓ _) List.length_replicate (fun j hj => ?_),
+        noForbidden_cons hnfo⟩
+      rw [List.getElem_replicate]
+      exact hcomp j hj
+  | @ifThenElse _ _ _ c c' s b τ_i_0 τ _ _ hv hP hout _ ih =>
+    subst hv hP hout
+    intro old hleaf hr Γ Α hΓ hnf
+    cases b with
+    | true =>
+      simp only [Value.toBC, if_true] at hnf ⊢
+      have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inl hγ) hnf
+      have hτ : Γ.NoForbidden τ := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr hγ) hnf
+      obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl) (Α := Α) hΓ hc
+      exact ⟨.ifThenElse rfl rfl hs (.refl rfl rfl hτ), noForbidden_ifThenElse hnfo hτ⟩
+    | false =>
+      simp only [Value.toBC, Bool.false_eq_true, if_false] at hnf ⊢
+      have hc : Γ.NoForbidden c.toBC := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inr hγ) hnf
+      have hτ : Γ.NoForbidden τ := noForbidden_of_lifetimes_subset (fun γ hγ => by
+        simp only [BC.Value.lifetimes, Finset.mem_union]
+        exact Or.inl hγ) hnf
+      obtain ⟨hs, hnfo⟩ := ih hleaf (hr.after_child rfl) (Α := Α) hΓ hc
+      exact ⟨.ifThenElse rfl rfl (.refl rfl rfl hτ) hs, noForbidden_ifThenElse hτ hnfo⟩
+
+/-! ### Re-typing the nodes typed by HasType-Bot, the leaf, and the assembled write-back -/
+
+/-- **A node typed by HasType-Bot above (or at) a write whose image goes down** is re-typed by
+    HasType-Bot: the image steps down by `Write.extSubtype_back`, which also gives
+    `no_forbidden` of the new image. -/
+theorem HasTypeY.bot_write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
+      Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new)
+    {u u' : Value} {Q : PathElems} (hr : Read u Q old) (hw : Write u Q new u')
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ_b : BC.Value}
+    {X : Finset Lifetime} (hΓ : Γ.exists = ∅) (hX : X.val ≤ Y) (hXc : X ∩ Γ.consumed = ∅)
+    (hxf : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u.toBC)
+    (hf : Forgettable D Δ Γ none Α Y false u) (hct : CompatType D u τ_b)
+    (hnf : Γ.NoForbidden u.toBC) :
+    HasTypeY D Δ Γ Α Y u' (.bot τ_b) := by
+  obtain ⟨hstep, hnf'⟩ := Write.extSubtype_back hw hleafStep hr (Α := Α) hΓ hnf
+  have hxf' : BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false u'.toBC := by
+    -- TODO(exadt-w3): BC extended forgettability is closed under a step binding nothing on the
+    -- left: from `hstep : Γ ⊢^∃ toBC(u') ≤ toBC(u)` (in `Γ`, which binds nothing) and `hxf`
+    -- (in `Γ[exists := X]`), `toBC(u')` is forgettable in `Γ[exists := X]` at `Α`. This is the
+    -- split-context form of `BC.ExtForgettable.of_extSubtype` (open); through a mutable borrow
+    -- of the image it needs a cut `toBC(v'_c) ≤ toBC(v_c) ≤ τ_p` with a binding right premise
+    -- (ExtForgettable-MutableBorrow). Not needed if HasType-Bot's BC premise becomes
+    -- `chain_forget` (proposal, reports/exadt-par-w3.md Session 4): `hstep` is then prepended
+    -- to the chain (`chainForget.cons`).
+    sorry
+  have hf' : Forgettable D Δ Γ none Α Y false u' := by
+    -- TODO(exadt-w3): LLBCα forgettability along the write path with the image going down
+    -- (counterpart of `Forgettable.write_congr`): the leaf by `hleafForget` (whose
+    -- `no_forbidden` premise for the leaf image must be propagated along the path); the chains of
+    -- Forgettable-MutableBorrow / -ReservedLoan (in `kill(Γ, β)`) and the `chain_forget` of the
+    -- leaf rules get the step `toBC(c') ≤ toBC(c)` of the child prepended (`Chain.cons`,
+    -- `chainForget.cons`, the step from `Write.extSubtype_back` in `kill(Γ, β)`, which binds
+    -- nothing); the hidden lifetimes, hence the budgets, are unchanged.
+    sorry
+  have hct' : CompatType D u' τ_b := by
+    -- TODO(exadt-w3): `toBC(u') ~ τ_b` from `toBC(u) ~ τ_b` and the step `hstep`
+    -- (`BC.ExtSubtype.toCompatRec`, which needs `D.WellFormed` and the well-formedness of
+    -- `toBC(u')`, not available at this level of generality).
+    sorry
+  exact .bot rfl hX hXc hxf' hf' hct' hnf'
+
+/-- The values typed only by HasType-Exact, -Tail and -Bot: no structural rule of the positional
+    typing has them as source. Proof-side. -/
+def Value.NoStructuralTyping : Value → Prop
+  | .tuple _ => False
+  | .adt _ _ true _ _ _ _ => False
+  | .mutBorrow .. => False
+  | .resLoan true .. => False
+  | .shrLoan false .. => False
+  | .ghost .. => False
+  | .box _ => False
+  | .ifThenElse .. => False
+  | _ => True
+
+/-- **The leaf of a write-back** whose old value has no structural typing rule: HasType-Exact
+    becomes HasType-Tail over HasType-Exact of `new` with the leaf step, HasType-Bot is
+    re-typed by `HasTypeY.bot_write_back`. -/
+theorem HasTypeY.leaf_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
+    (hown : new.own = old.own) (hns : old.NoStructuralTyping)
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
+      Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new)
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value}
+    (hΓ : Γ.exists = ∅) (h : HasTypeY D Δ Γ Α Y old τ) : HasTypeY D Δ Γ Α Y new τ := by
+  generalize hv : old = v at h
+  induction h with
+  | @exact _ _ Yn _ _ htgt hY hnf =>
+    subst hv htgt
+    obtain ⟨hst, hnf'⟩ := hleafStep hΓ hnf
+    have hY' : new.hiddenOf - (new.own : Multiset Lifetime) ≤ Yn := by
+      simp only [Value.hiddenOf, hadt, hret, hown]
+      exact hY
+    exact .tail (Y₂ := 0) (.exact rfl hY' hnf') (Chain.of_ext hst) (by simp) (by simp) hnf
+  | tail _ hch hY hcons hnf ih => exact .tail (ih hΓ hv) hch hY hcons hnf
+  | tuple hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | cons hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | mutBorrow hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | resLoan hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | shrLoanHidden hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ghost hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | box hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | bot htgt hX hXc hxf hf hct hnf =>
+    subst hv htgt
+    exact HasTypeY.bot_write_back hleafStep hleafForget (.base rfl rfl) (.base rfl rfl) hΓ hX
+      hXc hxf hf hct hnf
+  | ifThenElseTrue hsrc =>
+    subst hv hsrc
+    exact hns.elim
+  | ifThenElseFalse hsrc =>
+    subst hv hsrc
+    exact hns.elim
+
+/-- **Positional write-back from the leaf step** (J1 / L1): `HasType.write_back` with the
+    extended steps of the nodes built along the path from the step at the leaf
+    (`Write.extSubtype_back`) and the nodes typed by HasType-Bot re-typed by
+    `HasTypeY.bot_write_back`. -/
+theorem HasType.write_back_of_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (hadt : new.hiddenAdt = old.hiddenAdt) (hret : new.retained = old.retained)
+    (hleaf : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {τ : BC.Value},
+      Γ.exists = ∅ → HasTypeY D Δ Γ Α Y old τ → HasTypeY D Δ Γ Α Y new τ)
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hleafForget : ∀ {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+      {Y : Multiset Lifetime} {inside : Bool}, Γ.exists = ∅ → Γ.NoForbidden old.toBC →
+      Forgettable D Δ Γ μ Α Y inside old → Forgettable D Δ Γ μ Α Y inside new)
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    (h : HasType D Δ Γ Α v τ) {P : PathElems} {out : Value}
+    (hr : Read v P old) (hw : Write v P new out) : HasType D Δ Γ Α out τ :=
+  HasType.write_back (Ok := fun _ _ => True) hadt hret hleaf (fun _ _ => trivial)
+    (fun _ hr' hw' _ hΓ hnf => Write.extSubtype_back hw' hleafStep hr' hΓ hnf)
+    (fun _ hr' hw' _ hΓ hX hXc hxf hf hct hnf =>
+      HasTypeY.bot_write_back hleafStep hleafForget hr' hw' hΓ hX hXc hxf hf hct hnf)
+    h trivial hr hw
+
 /-! ### Forgettability along a write keeping the image and the hidden lifetimes -/
 
 /-- **LLBCα forgettability along a write keeping images and hidden lifetimes.** A write of

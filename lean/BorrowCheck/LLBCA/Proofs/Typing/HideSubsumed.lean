@@ -229,18 +229,6 @@ theorem Write.hide_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ (Γ : LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC :=
   hwrite.subtype_back hread (fun _ _ => Value.toBC_hidden_subtype_visible) hsw
 
-/-- Hiding a shared loan at a path preserves typing: the BC image goes down and the
-    hidden lifetimes are unchanged. -/
-theorem Write.hide_hasType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
-    (hread : Read source P (.shrLoan true ℓ α u))
-    (hwrite : Write source P (.shrLoan false ℓ α u) target)
-    (hsw : source.WeakWellFormed D Δ) {Γ : LftCtx} {Α : BC.LftSet} {τ : BC.Value}
-    (h : HasType D Δ Γ Α source τ) : HasType D Δ Γ Α target τ :=
-  HasType.ofSubtypeBack_at (hwrite.hide_image hread hsw Γ Α)
-    (hwrite.hiddenOf_congr hread (by simp only [Value.hiddenAdt])
-      (by simp only [Value.retained])).symm.le h
-
 /-- Hiding a shared loan at a path preserves frozenness. -/
 theorem Write.hide_frozen {Γ : BC.LftCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
