@@ -78,7 +78,8 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
     acyclic_relocate id hi.borrowDepAcyclic hback, ?_, ?_,
     hi.cyclicSetsCovered.relocate (rootPath id) (fun _ _ => rfl) hfwd
-      (fun hc hr => hback hc.loans_ne hr)⟩
+      (fun hc hr => hback hc.loans_ne hr),
+    hi.shcClosed.of_read_imp (fun hr => ⟨_, read_lookup_eq (fun i => (he i).symm) hr⟩)⟩
   case refine_2 =>
     exact BorrowCheck.LLBCA.HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hvh) hi.hiddenWf
   case refine_3 =>

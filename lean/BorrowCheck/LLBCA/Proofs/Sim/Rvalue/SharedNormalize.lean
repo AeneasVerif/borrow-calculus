@@ -486,10 +486,10 @@ theorem EvalOp.unghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env} {op : BC.
       subst hv'
       rw [Value.unghost_unghost]
       exact .move hop hp hm hc hw rfl
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       obtain ⟨π', hp'⟩ := Place.unghost hp
       obtain ⟨y₁, π₁, hp₁, hc₁⟩ := hc.place_unghost hp'
-      exact .copy hop hp₁ hc₁ hΩ
+      exact .copy hop hp₁ hc₁ hshc.consAnon_unghost hΩ
   | lit hop hv hΩ =>
       subst hv
       exact .lit hop rfl hΩ

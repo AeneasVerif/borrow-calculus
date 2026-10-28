@@ -71,7 +71,7 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     LLBCA.Env.SimInvariant D LLBCA.TyVarCtx.empty (LLBCA.LftCtx.ofBC BC.LftCtx.empty) []
       wrapperLLBCAEnv := by
   refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
-    wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_⟩
+    wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
@@ -94,6 +94,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       cases wrapperLLBCAEnv_read hb
     · intro π_l vis ℓ Α_c β₀ β τ_f τs v_c π_b β_b τ_b_0 τ_b τ_p τs' hl hb
       cases wrapperLLBCAEnv_read hl
+  · intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb
+    cases wrapperLLBCAEnv_read hb
 
 /-- The LLBCα wrapper environment satisfies the LLBCα → LLBC simulation
     invariant and converts to the LLBC wrapper environment. -/

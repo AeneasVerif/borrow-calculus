@@ -115,12 +115,14 @@ theorem store_held_result
                       hclosed.tail_consAnon hwrite) hforget,
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
                     hclosed.tail_consAnon hwrite) _⟩,
-                  hclosedOut, hacyc, ?_, ?_, ?_⟩
+                  hclosedOut, hacyc, ?_, ?_, ?_, ?_⟩
                 · exact HiddenWf.swap (Q := []) (EnvRead.base hlook hread.toRead) (.base rfl rfl)
                     hwrite hvh hinv.hiddenWf
                 · exact HiddenConstraintsValid.swap (Q := []) hlook hread (.base rfl rfl)
                     (fun S _ _ _ _ _ => ⟨S, rfl⟩) hwrite hinv.hiddenConstraintsValid
                 · exact CyclicSetsCovered.swap hlook hread hwrite hinv.cyclicSetsCovered
+                · exact ShcClosed.swap hlook hread (fun R _ _ _ _ _ hr => ⟨R, hr⟩)
+                    (fun R _ _ _ _ hr => ⟨R, hr⟩) hwrite hinv.shcClosed
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩

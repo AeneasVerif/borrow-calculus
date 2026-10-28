@@ -259,7 +259,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ hΓ'
       h.core.anonDroppable, houter⟩, h.closedCycles,
-    h.borrowDepAcyclic, ?_, ?_, ?_⟩
+    h.borrowDepAcyclic, ?_, ?_, ?_, h.shcClosed.congr (fun _ _ => ⟨hΓ.lftLe, hΓ'.lftLe⟩) hhid⟩
   · have hw := h.hiddenWf
     unfold HiddenWf at hw ⊢
     rw [hhid]

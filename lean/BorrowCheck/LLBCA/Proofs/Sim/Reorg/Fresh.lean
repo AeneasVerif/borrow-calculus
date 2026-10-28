@@ -2570,7 +2570,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
        alone and only grows `Γ`). -/
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) (fun _ hα => hα)
       h.core.outerFrozen⟩,
-    h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, ?_, ?cyclic⟩
+    h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, ?_, ?cyclic, ?_⟩
   case cyclic =>
     exact CyclicSetsCovered.addLive hfresh
       (fun hr => h.core.wellFormedAndLive.allLive_read hr) h.cyclicSetsCovered
@@ -2586,6 +2586,9 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       BC.LftLe.addLive_of_ne hfresh hne (hmb P₁ P₂ ℓ' α₀ a τ_p_0 τ_p v_c hP hb),
     fun P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb =>
       BC.LftLe.addLive_of_ne hfresh hne (hrl P₁ P₂ res ℓ' α₀ a τ_p v_c vis' β₀ β τ_f τs hP hb)⟩
+  · -- TODO(exadt-w3): `shc_closed(Γ.addLive α, Ω)` from `shc_closed(Γ, Ω)`: a fresh live lifetime changes no
+    -- entailment between the lifetimes of `Ω`, hence neither the crossings of the recorded sets.
+    exact sorry
 
 theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)

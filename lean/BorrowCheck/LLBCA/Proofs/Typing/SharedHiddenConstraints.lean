@@ -269,6 +269,110 @@ theorem Value.sharedHiddenConstraints_witness {Γ : LftCtx} :
   intro v m c hc
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m c hc
 
+/-- `cross` only depends on the entailment of the context. -/
+theorem BC.ExtSubtypeMode.cross_congr {Γ Γ' : BC.LftCtx}
+    (h : ∀ a b, BC.LftLe Γ a b ↔ BC.LftLe Γ' a b) (m : BC.ExtSubtypeMode)
+    (β : Option Lifetime) : BC.ExtSubtypeMode.cross Γ m β = BC.ExtSubtypeMode.cross Γ' m β := by
+  cases m with
+  | sharedExists ρ =>
+      simp only [BC.ExtSubtypeMode.cross]
+      by_cases h₁ : BC.LftLe Γ ρ β
+      · rw [if_pos h₁, if_pos ((h ρ β).mp h₁)]
+      · rw [if_neg h₁, if_neg (fun h' => h₁ ((h ρ β).mpr h'))]
+        by_cases h₂ : BC.LftLe Γ β ρ
+        · rw [if_pos h₂, if_pos ((h β ρ).mp h₂)]
+        · rw [if_neg h₂, if_neg (fun h' => h₂ ((h β ρ).mpr h'))]
+  | regular => rfl
+  | fnptr => rfl
+  | sharedStrict => rfl
+
+/-- `shared_hidden_constraints(Γ, m, v)` only depends on the entailment of `Γ`. -/
+theorem Value.sharedHiddenConstraints_congr {Γ Γ' : LftCtx}
+    (h : ∀ a b, BC.LftLe Γ a b ↔ BC.LftLe Γ' a b) :
+    ∀ (m : BC.ExtSubtypeMode) (v : Value),
+      Value.sharedHiddenConstraints Γ m v = Value.sharedHiddenConstraints Γ' m v := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → ∀ (m : BC.ExtSubtypeMode),
+      Value.sharedHiddenConstraints Γ m v = Value.sharedHiddenConstraints Γ' m v := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv m
+        by_cases hm : m = .sharedStrict
+        · subst hm
+          simp [Value.sharedHiddenConstraints]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), sizeOf vs < sizeOf v →
+            vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ =
+              vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m' w) ∅ := by
+          intro m' vs hvs
+          apply List.foldl_ext
+          intro acc w hw
+          have := List.sizeOf_lt_of_mem hw
+          rw [ih w (by omega) m']
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.sharedHiddenConstraints]
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.sharedHiddenConstraints]
+            | some w =>
+                simp only [Value.sharedHiddenConstraints]
+                exact ih w (by simp at hv; omega) m
+        | box w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | fakeMutLoan α w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | shrLoan vis ℓ α w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ghost w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | ifThenElse s b w τ_i_0 τ =>
+            simp only [Value.sharedHiddenConstraints]
+            exact ih w (by simp at hv; omega) m
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.sharedHiddenConstraints]
+            rw [BC.ExtSubtypeMode.cross_congr h]
+            exact ih w (by simp at hv; omega) _
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.sharedHiddenConstraints]
+            rw [BC.ExtSubtypeMode.cross_congr h]
+            exact ih w (by simp at hv; omega) _
+        | tuple vs =>
+            simp only [Value.sharedHiddenConstraints]
+            exact hfold m vs (by simp)
+        | adt T n cons αs? τs vs ηs =>
+            match m, hm with
+            | .sharedExists (some ρ), _ =>
+                simp only [Value.sharedHiddenConstraints]
+                rw [hfold _ vs (by simp; omega)]
+            | .sharedExists none, _ => simp [Value.sharedHiddenConstraints]
+            | .regular, _ => simp [Value.sharedHiddenConstraints]
+            | .fnptr, _ => simp [Value.sharedHiddenConstraints]
+  intro m v
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m
+
+/-- `shc_closed(Γ, Ω)` only depends on the entailment and the hidden lifetimes of `Γ`. -/
+theorem ShcClosed.congr {Γ Γ' : LftCtx} {Ω : Env}
+    (h : ∀ a b, BC.LftLe Γ a b ↔ BC.LftLe Γ' a b) (hh : Γ'.hidden = Γ.hidden)
+    (hs : ShcClosed Γ Ω) : ShcClosed Γ' Ω := by
+  intro π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb hα hl c hc
+  rw [← Value.sharedHiddenConstraints_congr h] at hc
+  exact (h _ _).mp (hs π_b ℓ α₀ τ₀ α τ π_l vis ρ v_l hb (hh ▸ hα) hl c hc)
+
 /-- In the mode `shared-exists(∅)` nothing is recorded. -/
 theorem Value.sharedHiddenConstraints_none {Γ : LftCtx} (v : Value) :
     Value.sharedHiddenConstraints Γ (.sharedExists none) v = ∅ := by

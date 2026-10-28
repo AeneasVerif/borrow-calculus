@@ -23,12 +23,12 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [.lit none lv'] Ω := by
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc⟩ := h
+  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhwf, hhcv, hcsc, hshc⟩ := h
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using wf_tail_loanFree hw (by simp [Value.loans])
   refine ⟨⟨?_, hanon, houter⟩, ?_,
     Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
-      ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit, ?_, ?_, ?_⟩
+      ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit, ?_, ?_, ?_, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar (head := Value.lit none lv') hwBase (Or.inl ⟨lv', rfl⟩)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
@@ -46,6 +46,9 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       CyclicSetsCovered.consAnon (v := .lit none lv') Read.lit_not_cyclic
         (CyclicSetsCovered.of_consAnon (v := .lit q lv) Read.lit_not_cyclic
           (by simpa [Env.consAnonList] using hcsc))
+  · simpa [Env.consAnonList] using
+      (ShcClosed.of_consAnon (v := .lit q lv)
+        (by simpa [Env.consAnonList] using hshc)).consAnon_lit (q := none) (lv := lv')
 
 theorem rvOp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
@@ -289,7 +292,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [operandWithSymbols_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho' hinv hvars
-  obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhwf, hhcv, hcsc⟩ := hi
+  obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhwf, hhcv, hcsc, hshc⟩ := hi
   have hcscBox : CyclicSetsCovered Γ (Env.consAnonList [.box v] Ω') := by
     have h : CyclicSetsCovered Γ (Env.consAnon v Ω') := by
       simpa [Env.consAnonList] using hcsc
@@ -297,7 +300,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨Ω', .box v, .new rfl he rfl,
     ⟨⟨?_, hanon, houter⟩, ?_,
       EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
-        (wf_consAnon_box hw).toWellFormed, ?_, ?_, hcscBox⟩,
+        (wf_consAnon_box hw).toWellFormed, ?_, ?_, hcscBox, ?_⟩,
     hb, ?_, hout, ?_⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hw
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList
@@ -307,6 +310,9 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa [Env.consAnonList] using h.consAnon_box
   · have h : HiddenConstraintsValid Γ (Env.consAnon v Ω') := by
       simpa [Env.consAnonList] using hhcv
+    simpa [Env.consAnonList] using h.consAnon_box
+  · have h : ShcClosed Γ (Env.consAnon v Ω') := by
+      simpa [Env.consAnonList] using hshc
     simpa [Env.consAnonList] using h.consAnon_box
   · simpa only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] using
       congrArg BC.Value.box ht

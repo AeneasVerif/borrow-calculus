@@ -38,7 +38,7 @@ theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω_l := by
   cases he with
   | move hop => cases hop
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       cases hop
       subst hΩ
       obtain ⟨π_l, w₀, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv

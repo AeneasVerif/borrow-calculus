@@ -928,6 +928,100 @@ theorem HiddenWf.wrapHead {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v w : Value
   intro x r hx
   simp [Env.bindings_consAnon] at hx
 
+/-- A write below the root never produces a shared borrow, and produces a shared loan only
+    from a shared loan with the same header. -/
+theorem Write.out_shared_of_cons {old new out : Value} {e : PathElem} {S : PathElems}
+    (h : Write old (e :: S) new out) :
+    (∀ ℓ α₀ τ₀ α τ, out ≠ .shrBorrow ℓ α₀ τ₀ α τ) ∧
+    (∀ vis ℓ ρ v', out = .shrLoan vis ℓ ρ v' → ∃ v₀, old = .shrLoan vis ℓ ρ v₀) := by
+  cases h with
+  | base hP _ => cases hP
+  | var _ _ hout _ | derefBox _ _ hout _ | derefMutBorrow _ _ hout _
+  | cyclicMutBorrow _ _ hout _ | virtualMutLoan _ _ hout _ | fakeMutLoan _ _ hout _
+  | bot _ _ hout _ | activatedResBorrow _ _ hout _
+  | resLoan _ _ hout _ | activatedResLoan _ _ hout _ | ghost _ _ hout _
+  | cyclicResLoan _ _ hout _ | ifThenElse _ _ hout _ | fieldTuple _ _ _ hout _
+  | fieldAdt _ _ _ hout _ =>
+      subst hout
+      exact ⟨fun _ _ _ _ _ he => (by cases he), fun _ _ _ _ he => (by cases he)⟩
+  | shrLoan hv _ hout _ =>
+      subst hout
+      subst hv
+      refine ⟨fun _ _ _ _ _ he => (by cases he), fun _ _ _ _ he => ?_⟩
+      cases he
+      exact ⟨_, rfl⟩
+
+/-- **Swapping the value at a mutable place keeps `shc_closed`** (Op-Move, assignment, the
+    borrow rvalues): `w` is written at `π` and a value `u` is pushed whose shared borrows and
+    loans are read in the replaced value `old`. A mutable read crosses no shared loan, so every
+    other shared borrow and loan of the new environment is one of the old. -/
+theorem ShcClosed.swap {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {root old u w : Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
+    (hub : ∀ R ℓ α₀ τ₀ α τ, Read u R (.shrBorrow ℓ α₀ τ₀ α τ) →
+      ∃ Q, Read old Q (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hul : ∀ R vis ℓ ρ v_l, Read u R (.shrLoan vis ℓ ρ v_l) →
+      ∃ Q, Read old Q (.shrLoan vis ℓ ρ v_l))
+    (hw : EnvWrite Ω π w Ω')
+    (h : ShcClosed Γ (Env.consAnon w Ω)) :
+    ShcClosed Γ (Env.consAnon u Ω') := by
+  have hro : Read root π.projs old := hmr.toRead
+  have hold : ∀ {Q x}, Read old Q x → EnvRead (Env.consAnon w Ω) ⟨π.pos + 1, π.projs ++ Q⟩ x :=
+    fun hr => consAnon_envRead_succ.mpr (EnvRead.base hl (hro.append hr))
+  have hback : ∀ {q : Path} {x : Value}, EnvRead Ω' q x →
+      (∀ S, S ≠ [] → π = q ++ S → ∀ old', EnvRead Ω q old' → Write old' S w x → False) →
+      ∃ π', EnvRead (Env.consAnon w Ω) π' x := by
+    intro q x hq hno
+    rcases hw.read_cases hq with ⟨-, hΩ⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hS, hSne, old', hold', hwr⟩
+    case inl => exact ⟨⟨q.pos + 1, q.projs⟩, consAnon_envRead_succ.mpr hΩ⟩
+    case inr.inl => exact ⟨⟨0, S⟩, consAnon_envRead_zero.mpr hnew⟩
+    case inr.inr => exact (hno S hSne hS old' hold' hwr).elim
+  apply h.of_shared_read_imp
+  · intro q ℓ α₀ τ₀ α τ hr
+    obtain ⟨pos, R⟩ := q
+    cases pos with
+    | zero =>
+        obtain ⟨Q, hQ⟩ := hub R ℓ α₀ τ₀ α τ (consAnon_envRead_zero.mp hr)
+        exact ⟨_, hold hQ⟩
+    | succ j =>
+        refine hback (consAnon_envRead_succ.mp hr) ?_
+        intro S hSne _ old' _ hwr
+        cases S with
+        | nil => exact hSne rfl
+        | cons e S => exact (Write.out_shared_of_cons hwr).1 ℓ α₀ τ₀ α τ rfl
+  · intro q vis ℓ ρ v_l hr
+    obtain ⟨pos, R⟩ := q
+    cases pos with
+    | zero =>
+        obtain ⟨Q, hQ⟩ := hul R vis ℓ ρ v_l (consAnon_envRead_zero.mp hr)
+        exact ⟨_, hold hQ⟩
+    | succ j =>
+        refine hback (consAnon_envRead_succ.mp hr) ?_
+        intro S hSne hπ old' hold' hwr
+        cases S with
+        | nil => exact hSne rfl
+        | cons e S =>
+            obtain ⟨v₀, rfl⟩ := (Write.out_shared_of_cons hwr).2 vis ℓ ρ v_l rfl
+            obtain ⟨pos₀, P₀⟩ := π
+            have hπ' : pos₀ = j ∧ P₀ = R ++ e :: S := by
+              simp only [HAppend.hAppend, Path.mk.injEq] at hπ
+              exact hπ
+            obtain ⟨rfl, rfl⟩ := hπ'
+            cases hold' with
+            | base hl' hrd =>
+                obtain rfl := Option.some.inj (hl.symm.trans hl')
+                exact hmr.not_shrLoan_above rfl (List.cons_ne_nil e S) hrd vis ℓ ρ v₀ rfl
+
+/-- `shc_closed` after moving a value out of a mutable place (Op-Move, Eval-Free): an empty
+    bottom is written at `π` and the moved value is pushed. -/
+theorem ShcClosed.moveOut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {root old : Value}
+    {τ : BC.Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
+    (hw : EnvWrite Ω π (.bot none τ) Ω') (h : ShcClosed Γ Ω) :
+    ShcClosed Γ (Env.consAnon old Ω') :=
+  ShcClosed.swap hl hmr (fun R _ _ _ _ _ hr => ⟨R, hr⟩) (fun R _ _ _ _ hr => ⟨R, hr⟩) hw
+    (h.consAnon (fun _ _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr)
+      (fun _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr))
+
 end BorrowCheck.LLBCA
 
 end

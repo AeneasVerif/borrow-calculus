@@ -2785,7 +2785,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hconsΩ']
     exact hbindings.wellFormedAndLive hD hwf
   · rw [hconsΩ']
@@ -2804,6 +2804,9 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
   · -- TODO(exadt-w3): `cyclic_sets_covered(Γ, Ω')` of the retargeted environment; needs
     -- `cyclic_sets_covered(Γ, Ω)` as a hypothesis of this helper, then as in
     -- `RetargetedBindings.simInvariant`.
+    exact sorry
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` of the retargeted environment; needs `shc_closed(Γ, Ω)` as a
+    -- hypothesis of this helper, then as in `RetargetedBindings.simInvariant`.
     exact sorry
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -2824,7 +2827,7 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     BindingRetargets.anonDroppable
       hpointwise hinv.core.anonDroppable, hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
-      hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
+      hinv.borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
     have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
     have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles
@@ -2842,6 +2845,10 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     -- one (a visible shared loan made invisible is replaced by its justifier, an enlarged one
     -- by the larger lifetime). Needs every such replacement to be kept or in `toBC(Γ).live`
     -- (`reports/exadt-cyclic-pair.md` §4.2–4.3: the tracked-witness invariant).
+    exact sorry
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` of the retargeted environment (Reorg-Subtype): retargeting
+    -- rewrites values by BC subtypes; the recorded sets of the new shared-loan contents must be
+    -- entailed (covered by the old ones, or their ADTs fresh).
     exact sorry
 
 private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LftCtx}

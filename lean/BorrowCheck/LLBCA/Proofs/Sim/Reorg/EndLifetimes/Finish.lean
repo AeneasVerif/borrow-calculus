@@ -4812,7 +4812,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
       (fun α _ ha => (hfrozen α ha).elim (Finset.mem_union_left _)
         (Finset.mem_union_right _)) hnone (subset_refl _) hend
   refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, ?_⟩,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
   · intro p hp
@@ -4837,6 +4837,9 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     -- keeps the cyclic sets, the places of the pairs and the visible shared loans of the
     -- anchor walks).
     sorry
+  · -- TODO(exadt-w3): `shc_closed(kill(Γ, Α), Ω')` after Reorg-EndLifetimes: killing changes the crossings
+    -- of the recorded sets; the simulation appends Reorg-AddHiddenConstraint steps to close it.
+    exact sorry
 
 /-- Ending preserves a payload's original frozen context whenever those
 frozen lifetimes stay live in the actual ending context. -/

@@ -230,7 +230,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rcases hu with rfl | ⟨P, hwr⟩
       · exact ⟨u', hm, ErasedValidTransport.refl _⟩
       · exact ⟨u, hm, ErasedValidTransport.write_bot hwr⟩
-  | copy _ _ _ hΩ =>
+  | copy _ _ _ hshc hΩ =>
       subst hΩ
       exact CallerTransport.refl _
   | lit _ _ hΩ =>

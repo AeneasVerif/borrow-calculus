@@ -182,8 +182,8 @@ theorem scope_stripRetained (Ω : Env) (X : Finset Lifetime) :
 theorem scope_instExists {Γ Γ' : LftCtx} {π : Path} (h : InstExists Γ Ω π Γ' Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
-  | reveal _ _ _ _ hw hΩ => rw [hΩ, scope_stripRetained]; exact scope_write hw
-  | view _ _ _ hΩ => rw [hΩ]
+  | reveal _ _ _ _ _ hw hΩ => rw [hΩ, scope_stripRetained]; exact scope_write hw
+  | view _ _ _ _ _ _ hΩ => rw [hΩ]
 
 theorem scope_enlargeCyclicSets (h : EnlargeCyclicSets Γ Ω Ω') :
     envScope Ω' = envScope Ω :=
@@ -363,7 +363,7 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
 theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
   | move hop hp hm hc hw => exact scope_write hw
-  | copy hop hp hc he => exact congrArg envScope he
+  | copy hop hp hc hshc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
   | literalValue hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
@@ -391,10 +391,10 @@ theorem scope_rv {Γ' : LftCtx} (h : EvalRv D Δ Γ Ω rv v Γ' Ω') : envScope 
   | op he hop => exact scope_op hop
   | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
   | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
-  | shrBorrowFresh he hp hb hg hΓ' hs hv hf hw ho => exact scope_write hw
-  | shrBorrowBorrow he hc hp hr hl hg hpe hΓ' hs hv hf hw ho =>
+  | shrBorrowFresh he hp hb hg hΓ' hhcv hs hv hf hw ho => exact scope_write hw
+  | shrBorrowBorrow he hc hp hr hl hg hpe hΓ' hhcv hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
-  | shrBorrowLoan he hc hp hl hg hpe hΓ' hs hv hf hw ho =>
+  | shrBorrowLoan he hc hp hl hg hpe hΓ' hhcv hs hv hf hw ho =>
       exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
   | boolNot he hop ht hv => exact scope_op hop
   | binOpArith he h₁ ht₁ h₂ ht₂ hab hv => exact (scope_op h₂).trans (scope_op h₁)

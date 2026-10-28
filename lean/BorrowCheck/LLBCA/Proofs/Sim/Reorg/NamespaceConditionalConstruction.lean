@@ -856,7 +856,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           hw (hu _ hl) hn hflag hcompat hlive hτ
   refine ⟨⟨hwf, Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw,
     Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hp hinv.closedCycles hw⟩, ?_, ?_,
-    ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -920,6 +920,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst he
               exact CyclicSetsCovered.wrapWrite hl (hm _ hl) hwrite hsh rfl hcc₀
     simpa only [Env.consAnonList_nil] using hcc₁
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after wrapping the value at a mutable place in a conditional: every
+    -- shared borrow and loan of `Ω'` is read in `Ω` (the wrapped value is kept whole, as for
+    -- `CyclicSetsCovered.wrapWrite`).
+    exact sorry
 
 theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}

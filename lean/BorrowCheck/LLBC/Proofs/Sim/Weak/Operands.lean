@@ -292,7 +292,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | move hop hp hm hcompat hw hv' =>
       subst hv'
       exact (hc.move_operand hp hw).consAnon_unghost
-  | copy hop hp hcopy henv =>
+  | copy hop hp hcopy hshc henv =>
       subst henv
       exact Env.ClosedCycles.consAnon hc hcopy.closedCycles
   | lit hop hv henv | literalValue hop hv henv =>
@@ -369,7 +369,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         exact hcompat.trans (BC.Compat.bot rfl (.refl rfl)).symm
       exact WeakOperands.bindings_cons (hw.weak_bindings hD hb hbot hp.read_at_output hcomp)
         hold.unghost
-  | copy hop hp hc he =>
+  | copy hop hp hc hshc he =>
       subst he
       exact WeakOperands.bindings_cons hb
         (hc.weak_preserves_value hD (hp.read_at_output.weak_value hb).unghost).1
@@ -407,7 +407,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | move hop hp hm hc hw hv' =>
       subst hv'
       exact (EnvWrite.weak_move hs hp hc hw).1.consAnon_unghost
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       subst hΩ
       obtain ⟨π', hr'⟩ := EnvRead.unghost hp.read_at_output
       exact hs.1.copy hr' hc
@@ -456,7 +456,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hD := hs.1.declsWf
       have hτ := hc.wf_fwd hD (hs.1.read hp.read_at_output).toBCWF
       exact (h.move hp hc hτ hw).consAnon_unghost
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hshc hΩ =>
       intro h hs
       subst hΩ
       obtain ⟨π', hr'⟩ := EnvRead.unghost hp.read_at_output

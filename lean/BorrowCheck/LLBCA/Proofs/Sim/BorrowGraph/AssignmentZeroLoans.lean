@@ -253,7 +253,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv'
       exact (Value.unghost_rec (P := Moveable D Δ _) hm (fun _ _ => .lit rfl)
         (fun _ _ _ _ => .fnPtr rfl)).zeroLoans hwf hal hc
-  | copy hop hp hcopy hout => exact hcopy.zeroLoans
+  | copy hop hp hcopy hshc hout => exact hcopy.zeroLoans
   | lit hop hv hout | literalValue hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
       subst hv
@@ -286,9 +286,9 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resBorrow hr hp ha hb hc hf hl hw hv hf' hwrite hout => subst hout; rfl
   | op hrv hop => exact hop.zeroLoans hwf hal hc
   | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
-  | shrBorrowFresh hrv hp hlive hge hΓ' hshared hvalid hfresh hw hv
-  | shrBorrowBorrow hrv hc hp hl hlive hge hpe hΓ' hshared hvalid hfresh hw hv
-  | shrBorrowLoan hrv hc hp hlive hge hpe hΓ' hshared hvalid hfresh hw hv
+  | shrBorrowFresh hrv hp hlive hge hΓ' hhcv hshared hvalid hfresh hw hv
+  | shrBorrowBorrow hrv hc hp hl hlive hge hpe hΓ' hhcv hshared hvalid hfresh hw hv
+  | shrBorrowLoan hrv hc hp hlive hge hpe hΓ' hhcv hshared hvalid hfresh hw hv
   | boolNot hrv hop hview hv
   | binOpArith hrv hop₁ hview₁ hop₂ hview₂ hab hv
   | binOpCmp hrv hop₁ hview₁ hop₂ hview₂ hv

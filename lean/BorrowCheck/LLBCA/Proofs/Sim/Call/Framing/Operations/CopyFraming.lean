@@ -241,16 +241,22 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
     shared_copy_framed hf hcs hty hw hc ha hvars hr hm hrel halτ hcopy
+  have hshcCopy : ShcClosed Γ (Env.consAnon out (Env.consAnonList held Ω)) := by
+    -- TODO(exadt-w3): the premise `shc_closed(Γ, (_ ↦ v', Ω))` of Op-Copy. A copied shared
+    -- borrow (Copy-SharedBorrow) may get a shorter initial lifetime, whose recorded hidden
+    -- constraints need not be entailed by `Γ`; the simulation must first record them with
+    -- Reorg-AddHiddenConstraint steps, which this lemma (at a fixed `Γ`) cannot take.
+    exact sorry
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := by
     refine ⟨⟨by simpa [Env.consAnonList] using hout, hanon, houter⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow, ?_, hhcv.consAnon out,
-      hcsc.consAnon hcopied.noCyclic⟩
+      hcsc.consAnon hcopied.noCyclic, hshcCopy⟩
     simpa [Env.consAnonList] using
       HiddenWf.consAnon hcopied.noAdt
         (hcopied.hiddenOf_subset.trans ((hr.hiddenOf_subset).trans hhwf.2.1.2.2))
         (by simpa [Env.consAnonList] using hhwf)
-  exact ⟨out, .copy rfl hp (by rw [Value.unghost_of_not_ghost hng]; exact hcopied) rfl,
+  exact ⟨out, .copy rfl hp (by rw [Value.unghost_of_not_ghost hng]; exact hcopied) hshcCopy rfl,
     houtInv, hto, houtVars⟩
 
 end BorrowCheck.LLBCA.Call

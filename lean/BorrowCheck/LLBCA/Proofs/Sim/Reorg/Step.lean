@@ -247,12 +247,16 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
 
 /-- `Reorg-AddHiddenConstraint` preserves the simulation invariant: adding `λ ≤ η` with `η`
     hidden only adds orderings, never kills a lifetime, and the rule's premise is the new
-    `hidden_constraints_valid`. BC takes no step (`LftCtx.toBC_addHiddenConstraint`). -/
+    `hidden_constraints_valid`. BC takes no step (`LftCtx.toBC_addHiddenConstraint`). A single
+    step may create new obligations of `shc_closed`, which the simulation discharges with further
+    steps: the closure of the last one is a hypothesis. -/
 theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {«λ» η : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlive : BC.LftLive Γ.toBC «λ») (hη : η ∈ Γ.hidden)
     (hhcv : HiddenConstraintsValid (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω)
+    (hshc : ShcClosed (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) [] Ω := by
@@ -265,6 +269,7 @@ theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
     · exact ⟨(Finset.mem_sdiff.mp hlive).2, hη⟩
     · exact absurd hc' hnot
   exact hinv.addHidden hext (by simpa [Env.consAnonList] using hhcv)
+    (by simpa [Env.consAnonList] using hshc)
 
 /-- Adding a constraint whose longer lifetime is hidden leaves BC's view unchanged. -/
 theorem LftCtx.toBC_addHiddenConstraint {Γ : LftCtx} {«λ» η : Lifetime}

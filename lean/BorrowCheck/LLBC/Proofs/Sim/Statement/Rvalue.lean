@@ -99,7 +99,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .mutBorrow rfl hrel rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowFresh hrv hp hβ hα hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p v_a τ_c π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_a, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
@@ -114,7 +114,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
       have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
@@ -146,7 +146,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hc hp hβ hle hpe hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hβ hle hpe hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
       have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
@@ -269,7 +269,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .mutBorrow rfl hrel rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowFresh hrv hp hβ hα hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowFresh hrv hp hβ hα hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p v_a τ_c π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_a, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
@@ -285,7 +285,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
       have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
@@ -317,7 +317,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hc hp hβ hle hpe hΓ' hs hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hβ hle hpe hΓ' hhcv hs hvalid hfresh hw hv =>
       rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
       have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv

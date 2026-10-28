@@ -277,7 +277,8 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
     acyclic_relocate id h.borrowDepAcyclic hbw, hiddenWf_of_values_eq hv hnamed h.hiddenWf,
     hiddenConstraintsValid_of_values_eq hv h.hiddenConstraintsValid,
-    h.cyclicSetsCovered.of_envRead_iff (read_of_values_eq hv)⟩
+    h.cyclicSetsCovered.of_envRead_iff (read_of_values_eq hv),
+    h.shcClosed.of_read_imp (fun hr => ⟨_, (read_of_values_eq hv).mp hr⟩)⟩
   intro p hp
   exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
 

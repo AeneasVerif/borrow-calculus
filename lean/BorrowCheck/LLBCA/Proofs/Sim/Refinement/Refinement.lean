@@ -157,7 +157,7 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -172,6 +172,10 @@ theorem DirectRefine.initial_preserves
   · have hcsc : CyclicSetsCovered Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
     simpa only [Env.consAnonList_nil] using hcsc.initialViews henv
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after a checked root refinement: the refinement changes the views of
+    -- the refined borrows only (initial lifetimes, loans and their contents are kept), so the shared
+    -- borrows and loans of `Ω'` match those of `Ω`.
+    exact sorry
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -221,7 +225,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -238,6 +242,10 @@ theorem DirectRefine.current_preserves
   · have hcsc : CyclicSetsCovered Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
     simpa only [Env.consAnonList_nil] using hcsc.currentViews henv
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after a checked root refinement: the refinement changes the views of
+    -- the refined borrows only (initial lifetimes, loans and their contents are kept), so the shared
+    -- borrows and loans of `Ω'` match those of `Ω`.
+    exact sorry
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -279,7 +287,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, ?_, ?_, ?_, ?_⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -301,6 +309,10 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     -- loses its lifetime: a member kept or used as a cover through it must be re-covered by
     -- a BC-visible lifetime (`reports/exadt-cyclic-pair.md` §4.2, tracked witnesses).
     sorry
+  · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after a checked root refinement: the refinement changes the views of
+    -- the refined borrows only (initial lifetimes, loans and their contents are kept), so the shared
+    -- borrows and loans of `Ω'` match those of `Ω`.
+    exact sorry
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

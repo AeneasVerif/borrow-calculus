@@ -81,7 +81,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst op_l
       simpa only [CodeOpTransfer, OpTransfer, BC.Operand.subst] using
         (weak_move_transfer hs hEnv hp hm hc hw).unghost
-  | copy hop hp₀ hc hΩ =>
+  | copy hop hp₀ hc hshc hΩ =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hΩ
       rw [BC.Operand.subst] at hcode
