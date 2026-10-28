@@ -2117,11 +2117,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               subst hC
               exact Chain.cons_kill_subtype hsub hty
             case neg =>
-              /- TODO(exadt-w3): K1 (a) and `hpath` at a reserved loan below a tuple / ADT
-                 component: the plain step `toBC(out) ≤ toBC(current)` (in `Γ`, at `∅`) must be
-                 prepended to the chain in `kill(⟨Γ, ∅, C⟩, α)`, i.e. lifted to an extended step
-                 in a context consuming `C ≠ ∅`; this needs `toBC(out)`, `toBC(current)` (and the
-                 step's intermediate types) free of `C`. -/
+              /- TODO(exadt-w3): K1 (a) at a reserved loan below a tuple / ADT component:
+                 the step `toBC(out) ≤ toBC(current)` must be prepended to the chain in
+                 `kill(⟨Γ, ∅, C⟩, α)`, `C ≠ ∅` the siblings' binding budgets. The plain step in
+                 `Γ.killSet Alpha` (`hpres.subtype`) does not suffice: K1 (a) is false
+                 (reports/exadt-par-w3.md, Session 10: an ADT whose `adt_lft_forgettable`
+                 witness can only be a lifetime of `C`). Needed: the step valid in a context
+                 `Γ₀` without the lifetimes of `C`, from which `kill(Γ.killSet Alpha, α)` is
+                 reached by `LftCtx.AddLiveChain` (then `ExtSubtype.of_subtype_addLiveChain`),
+                 i.e. a BC-origin `subtype` field of `Value.EndWritePreserves`, built from a
+                 BC-origin leaf step supplied by the callers. -/
               exact sorry
         | _ => simp only [reduceCtorEq] at *
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hw ih =>
@@ -2267,13 +2272,15 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       · intro μ Α' Y Y' inside hside hsh hcov hf
         exact hnewForget hside hsh hcov hf
       · intro C μ Α' Y Y' U inside hside hsh hcov hf
-        /- TODO(exadt-w3): K1 (a) at the leaf: the replacement's forgettability at the
-           unchanged binding budget `U`, in a context `⟨Γ, ∅, C⟩`. The callers supply the leaf
-           transport in `ext(Γ)` and at `U = Y` only (`Y ↦ Y'`, with `U` raised to `Y'`); the
-           form `(Y, U) ↦ (Y', U)` says that the replacement binds nothing the replaced value
-           did not, and in `⟨Γ, ∅, C⟩` it needs the leaf step `toBC(new) ≤ toBC(old)` lifted
-           to an extended step consuming `C` (and the backward forgettability transport in
-           `⟨Γ, ∅, C⟩` at a binding budget `U`). -/
+        /- TODO(exadt-w3): the leaf of `forgettableU`: the replacement's forgettability at
+           the unchanged binding budget `U`, in a context `⟨Γ, ∅, C⟩`. The callers supply the
+           leaf transport in `ext(Γ)` and at `U = Y` only (`Y ↦ Y'`, with `U` raised to `Y'`);
+           the form `(Y, U) ↦ (Y', U)` says that the replacement binds nothing the replaced
+           value did not. Needed from the callers: the backward forgettability transport in
+           `⟨Γ, ∅, C⟩` at a binding budget `U`, whose MB / RL heads prepend the leaf step
+           `toBC(new) ≤ toBC(old)` in `⟨Γ, ∅, C⟩`: by K1 (a)′ (`ExtSubtype.of_subtype_addLiveChain`)
+           from the leaf step valid in a context without the lifetimes of `C` (the plain step
+           in `Γ.killSet Alpha` does not suffice: reports/exadt-par-w3.md, Session 10). -/
         exact sorry
   | @var source new target inner out name P Q
       hsource hP htarget hinner ih =>
@@ -2425,11 +2432,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               subst hC
               exact Chain.cons_kill_subtype hsub0 hsub_cf
             case neg =>
-              /- TODO(exadt-w3): K1 (a) and `hpath` at a mutable borrow below a tuple / ADT
-                 component: the plain step `toBC(out) ≤ toBC(current)` (in `Γ`, at `∅`) must be
-                 prepended to the chain in `kill(⟨Γ, ∅, C⟩, α)`, i.e. lifted to an extended step
-                 in a context consuming `C ≠ ∅`; this needs `toBC(out)`, `toBC(current)` (and the
-                 step's intermediate types) free of `C`. -/
+              /- TODO(exadt-w3): K1 (a) at a mutable borrow below a tuple / ADT component:
+                 the step `toBC(out) ≤ toBC(current)` must be prepended to the chain in
+                 `kill(⟨Γ, ∅, C⟩, α)`, `C ≠ ∅` the siblings' binding budgets. The plain step in
+                 `Γ.killSet Alpha` (`hpres.subtype`) does not suffice: K1 (a) is false
+                 (reports/exadt-par-w3.md, Session 10: an ADT whose `adt_lft_forgettable`
+                 witness can only be a lifetime of `C`). Needed: the step valid in a context
+                 `Γ₀` without the lifetimes of `C`, from which `kill(Γ.killSet Alpha, α)` is
+                 reached by `LftCtx.AddLiveChain` (then `ExtSubtype.of_subtype_addLiveChain`),
+                 i.e. a BC-origin `subtype` field of `Value.EndWritePreserves`, built from a
+                 BC-origin leaf step supplied by the callers. -/
               exact sorry
         | _ => simp only [reduceCtorEq] at *
   | @cyclicMutBorrow source new target inner out ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
@@ -2966,7 +2978,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
            is `Γ.ctx.extend [] (leEach μ η⃗)` (constraints `μ ≤ η` added, `μ` killed when some
            `η` is dead), not `Γ`; so `EndWritePreserves.forgettableU`, stated over
            `⟨Γ, ∅, C⟩`, does not apply to the written field. Needs the transport (and its
-           leaf, `ForgetSide` and the BC steps) over contexts `⟨Γ ∪ C', ∅, C⟩`; the budget
+           leaf, `ForgetSide` and the BC steps) over contexts `⟨Γ ∪ C', ∅, C⟩`. Generalizing the
+           field to every `Γ_e` with `Ctx.Le (Γ.killSet Alpha) Γ_e` is not enough by itself (tried
+           in Session 10): Forgettable-MutableBorrow / -ReservedLoan filter the forgettability
+           index in `Γ_e` (`filterLe(Γ_e, α, Α')`), while `ForgetSide` relates the indices in
+           `Γ.killSet Alpha`; `ForgetSide` must be restated relative to `Γ_e` too. The budget
            split is then as for tuples (`LftMultiset.ShiftLe.split`; for a folded ADT the
            split keeps `Ys[k] = hidden(vs[k])`, since `hidden(c) ⊎ (hidden(c') ∖ hidden(c)) =
            hidden(c')`). -/
