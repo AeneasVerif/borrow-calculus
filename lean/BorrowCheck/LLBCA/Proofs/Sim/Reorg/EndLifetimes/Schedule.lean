@@ -2886,9 +2886,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     -- returned value has no retained lifetime outside `hidden(current)` (needs
                     -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the
                     -- cyclic-set coverage and (3) the transport hidden-freeness of the moved,
-                    -- subtyped current value (Subtype-MutableLoan appends stored views of the pairs
-                    -- inside it), and of the new mutable pair (from clauses 4 and 7 of
-                    -- `Env.TransportHiddenFree`).
+                    -- subtyped current value (interior: `Env.HeadReadsBackFree` given the BC side
+                    -- `Value.HeadReadsBackFree … returned … current`), of the new mutable pair (from
+                    -- clauses 4 and 7 of `Env.TransportHiddenFree`), and of the pairs whose content
+                    -- encloses `π_b ++ [deref]` (they gain `hidden_adt(current)`; no invariant
+                    -- makes their views / content image avoid it).
                     exact sorry
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
@@ -3129,13 +3131,21 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
               hiddenInv := (by
                 have hrest : v_f.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
-                    Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧ Ω'.TransportHiddenFree := by
+                    Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
+                      (Ω.alphaAt (Γ.killSet Alpha) π_l) v_f Α_c current := by
                   -- TODO(exadt-w3): after returning a nested cyclic reservation (the loan's current
                   -- value, cut at the borrow and subtyped twice, replaces the loan): (1) no retained
                   -- lifetime of the result outside `hidden(current)` (needs
-                  -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the
-                  -- cyclic-set coverage and (3) the transport hidden-freeness of the pairs read
-                  -- inside the subtyped value (new heads; paths moved from below the loan).
+                  -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the BC
+                  -- side of the two subtyping sequences, in `toBC(Γ)`: `v_f` reads back to
+                  -- `current` (the cut only replaces the borrow by a headless dead borrow) with the
+                  -- stored views of its pairs extended only by views free of `Γ.hidden`, content
+                  -- images gaining only non-hidden lifetimes, and anchor indices covered from the
+                  -- stored `Α_c` to the loan's place (`Value.HeadReadsBackFree`). Needs the transport
+                  -- to conclude it for target types valid in `toBC(Γ)`, the targets `p :: ts_b` and
+                  -- `f_l :: ts_l` valid in `toBC(Γ)` (stored views; no invariant records it), and,
+                  -- at a Subtype-SharedLoan visible → hidden flip, a cover live in `toBC(Γ)` (WF
+                  -- gives a live one, not a non-hidden one; see `end_virtualMutLoan_dead_checked`).
                   exact sorry
                 have hfM : v_f.hiddenAdtM = current.hiddenAdtM :=
                   (hseqF.hiddenAdtM_eq.trans hseqP.hiddenAdtM_eq).trans hcutM
@@ -3159,7 +3169,47 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   refine houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct ?_
                   rw [hnew.2, hfM]
                   simp only [Value.hiddenAdtM, le_refl]
-                exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
+                have hnewM : (if vis then Value.fakeMutLoan β'_l v_f else v_f).hiddenAdtM ≤
+                    (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).hiddenAdtM := by
+                  rw [hnew.2, hfM]
+                  simp only [Value.hiddenAdtM, le_refl]
+                have hV : Value.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden
+                    (Ω.alphaAt (Γ.killSet Alpha) π_l) (if vis then Value.fakeMutLoan β'_l v_f else v_f)
+                    (Ω.alphaAt (Γ.killSet Alpha) π_l)
+                    (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) := by
+                  cases vis with
+                  | false =>
+                      exact Value.HeadReadsBackFree.wrapOld (e := .loan) rfl hrest.2
+                  | true =>
+                      refine Value.HeadReadsBackFree.wrapNew (e := .loan) rfl rfl ?_
+                        (Value.HeadReadsBackFree.wrapOld (e := .loan) rfl hrest.2)
+                      intro e₁ c₁ h
+                      cases e₁ with
+                      | loan => rfl
+                      | deref | bot | var | cycle | field | ifThenElse =>
+                          simp [Value.childAt] at h
+                have hBC : ∀ x ∈ (if vis then Value.fakeMutLoan β'_l v_f else v_f).toBC.lifetimes,
+                    x ∈ (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC.lifetimes ∨
+                      x ∉ Γ.hidden := by
+                  intro x hx
+                  left
+                  cases vis with
+                  | false => simpa [Value.toBC, htoF] using hx
+                  | true =>
+                      simp only [↓reduceIte, Value.toBC, htoF, BC.Value.lifetimes] at hx ⊢
+                      rw [hβ] at hx
+                      split at hx
+                      · simp_all
+                      · simp_all
+                have hreadsBack : Env.HeadReadsBackFree (Γ.killSet Alpha) Γ.hidden Ω' Ω :=
+                  houterWrite.headReadsBackFree hloan hV
+                    (fun x hx => by
+                      rw [← Value.mem_hiddenAdtM] at hx ⊢
+                      exact Multiset.subset_of_le hnewM hx)
+                    hBC
+                exact ⟨hsub, hdistinct, hinv.hiddenInv.cyclicCover.of_headReadsBackFree hreadsBack,
+                  hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
+                    ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1

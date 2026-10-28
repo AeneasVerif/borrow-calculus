@@ -240,12 +240,11 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
             -- transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` from
             -- `transportSubtypeBackwardCoreH`); (2) the cyclic-set coverage and (3) the transport
             -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
-            -- subtyped to the promised views, so the pairs read inside it have new paths and
-            -- subtyped heads (Subtype-MutableLoan appends stored views, which must avoid the hidden
-            -- lifetimes of the partner's content, wherever it is); the new mutable pair's transport
-            -- clause follows from clauses 4 and 7 of `Env.TransportHiddenFree`. The move itself is
-            -- handled by `Env.HeadReadsBackExcept` (HiddenInvMove) once the interior pairs are
-            -- exempted.
+            -- subtyped to the promised views (interior: `Env.HeadReadsBackFree`, HiddenInvSubtype,
+            -- given the BC side `Value.HeadReadsBackFree … returned … current`); the new mutable
+            -- pair's transport clause follows from clauses 4 and 7 of `Env.TransportHiddenFree`.
+            -- Not handled by any invariant: the pairs whose content encloses `π_b ++ [deref]` gain
+            -- `hidden_adt(current)`, which their views / content image must avoid.
             exact sorry
           obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan hborrow
             hdisj hs.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
