@@ -295,7 +295,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hnv : borrowNew.AllValidLifetimes Γv := Value.resBorrow_cyclic_lifetimes (hval.read hr)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr borrowNew
   refine ⟨cut, hwrite, Value.endWrite_preserves_transport_side hD hw (fun h => by cases h)
-    hr hwrite ?_ ?_ he hf hsub hval hnv
+    hr hwrite ?_ ?_ he hf hsub (BCOriginStep.refl hto) hval hnv
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (Value.fresh_of_hiddenAdt_eq_empty (by
       cases res_b with
@@ -552,7 +552,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hn)
     (fun _ hsh _ hf => hforget hsh hf) he (fun h => (hnoHard h.hardHeadLive).elim)
     (fun h _ => (hnoHard h).elim)
-    (fun hf => (hnotFrozen hf).elim) (.refl hto)
+    (fun hf => (hnotFrozen hf).elim) (.refl hto) (BCOriginStep.refl hto)
     hval hnewVal hnewHidden hnewFresh
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -181,6 +181,13 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     simp only [Value.toBC]
     rw [htoCurrent]
     exact .mutBorrow rfl rfl (.deadLe hαPending) (.refl rfl) (.refl rfl)
+  have hborrowOrigin :
+      BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂).toBC
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC := by
+    simp only [Value.toBC]
+    rw [htoCurrent]
+    exact BCOriginStep.mutBorrow_ge (.deadLe hαPending) (BCOriginStep.refl rfl)
   have hbval := hinv.allValid.read hborrow
   have hcurVal : current.AllValidLifetimes Γ := hbval.2.2.2.2
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₂).AllValidLifetimes Γ :=
@@ -200,7 +207,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         intro hfrozen
         simp only [Value.FrozenValue, Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim)
-      hborrowBack hinv.allValid hdeadVal
+      hborrowBack hborrowOrigin hinv.allValid hdeadVal
       (.of_retained (by simp only [Value.hiddenAdt])
         (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret))
       (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
@@ -253,6 +260,21 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         simp only [Value.toBC]
         rw [htoRestored]
         exact .refl rfl
+  have hloanOrigin :
+      BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+        (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
+    cases vis with
+    | true =>
+        show BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ (Value.fakeMutLoan α'_l restored).toBC _
+        simp only [Value.toBC]
+        rw [htoRestored]
+        exact BCOriginStep.mutLoan_le hα_l
+    | false =>
+        show BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ restored.toBC _
+        simp only [Value.toBC]
+        rw [htoRestored]
+        exact BCOriginStep.refl rfl
   have hloanFrozen :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).FrozenValue (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α'_l restored else restored).FrozenValue
@@ -349,7 +371,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         subst hmt
         exact hfakeWf) hloanForget hfakeEnd
       (fun h => absurd h.1 hα₀.not_live) (fun h _ => absurd h.1 hα₀.not_live) hloanFrozen
-      hloanBack hvalid₁ hnewVal
+      hloanBack hloanOrigin hvalid₁ hnewVal
       (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
       (fun x hx hΩ => by
         cases vis with
