@@ -103,7 +103,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hm : ExtModeLive Γ m) (hprov : Value.ShcProv Γ m w)
+    (hm : ExtModeLive Γ m) (hprov : Value.ShcProv Γ Ω₁ m w)
     (hs : SharedSubtypeVT D Δ Γ m w η) (hcf : BC.ConstructorRefines D τ₀ η) :
     ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
       SharedSubtypeVT D Δ Γ m root η := by

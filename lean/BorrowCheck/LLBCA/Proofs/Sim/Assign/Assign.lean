@@ -410,6 +410,7 @@ theorem assign_sim_realization_of_namespace
                       (hinv.evalRv_toBC_hiddenFree_of_toBC hrv hto_rv hΓ₁) hinv₁.hiddenWf
                   · exact HiddenConstraintsValid.swap (Q := [])
                       hlook_dest hread_dest (.base rfl rfl) (fun S _ _ _ _ _ => ⟨S, rfl⟩)
+                      (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩) (fun S _ _ _ _ _ _ _ _ _ => ⟨S, rfl⟩)
                       (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.hiddenConstraintsValid
                   · exact CyclicSetsCovered.swap hlook_dest hread_dest
                       (EnvWrite.base hlook_new hwrite_new rfl) hinv₁.cyclicSetsCovered

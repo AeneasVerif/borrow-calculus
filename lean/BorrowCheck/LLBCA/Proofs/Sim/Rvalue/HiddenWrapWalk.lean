@@ -580,57 +580,65 @@ theorem HiddenWf.hwrap {D : BC.DeclCtx} {Γ : LftCtx}
 theorem HiddenConstraintsValid.hwrap {Γ : LftCtx} (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ (Ω.update i out) := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, Pc, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-    hmb, hrl⟩ := h c hc
-  obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
-  rcases hc' with rfl | ⟨S, hS, hW⟩
-  case inl =>
-    exact ⟨ρ', vis, ℓ, ρ, c', Pc, _, hr', hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-      hmb, hrl⟩
-  case inr =>
-    obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hS hW hread
-    have hadt : ∃ vs', w' = .adt T n cons αs? τs vs' ηs := by
-      rcases hw' with rfl | ⟨S', hS', -, hW'⟩
-      case inl => exact ⟨vs, rfl⟩
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
+  cases hlog with
+  | cml _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
+      -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through the hidden wrap, as the physical segment.
+      sorry
+  | crb _ _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
+      -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through the hidden wrap, as the physical segment.
+      sorry
+  | @read _ _ Pc hread hP =>
+      obtain ⟨hmb, hrl⟩ := hP
+      obtain ⟨ρ', c', hr', hc'⟩ := Env.hwrap_shrLoan_forward hl hcur hwrite hr
+      rcases hc' with rfl | ⟨S, hS, hW⟩
+      case inl =>
+        exact ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, .read (hread) ⟨hmb, hrl⟩⟩
       case inr =>
-        cases hW' with
-        | fieldAdt h1 _ _ h4 _ =>
-            cases h1
-            subst h4
-            exact ⟨_, rfl⟩
-        | base h1 _ => exact (hS' h1).elim
-        | _ => simp only [reduceCtorEq] at *
-    obtain ⟨vs', rfl⟩ := hadt
-    refine ⟨ρ', vis, ℓ, ρ, c', R, _, hr', hle, hreadR,
-      ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, ?_, ?_⟩
-    case refine_1 =>
-      intro P₁ P₂ ℓ'' α₀ α τ_p_0 τ_p v_c hP hb
-      rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
-      case inl => cases hx
-      case inr =>
-        have hb₀' : ∃ v_c₀, Read v_l Q₁ (.mutBorrow ℓ'' α₀ α τ_p_0 τ_p v_c₀) := by
-          rcases hrel with rfl | ⟨S', hS', -, hW'⟩
-          case inl => exact ⟨v_c, hb₀⟩
+        obtain ⟨R, w', hR, hreadR, hw'⟩ := Write.hwrap_forward hS hW hread
+        have hadt : ∃ vs', w' = .adt T n cons αs? τs vs' ηs := by
+          rcases hw' with rfl | ⟨S', hS', -, hW'⟩
+          case inl => exact ⟨vs, rfl⟩
           case inr =>
-            obtain ⟨c₀, rfl⟩ := hW'.hwrap_mutBorrow_target hS'
-            exact ⟨c₀, hb₀⟩
-        obtain ⟨v_c₀, hb₀⟩ := hb₀'
-        obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
-        exact hmb Q₁ P₂' ℓ'' α₀ α τ_p_0 τ_p v_c₀ hP' hb₀
-    case refine_2 =>
-      intro P₁ P₂ res ℓ'' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-      rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
-      case inl => cases hx
-      case inr =>
-        have hb₀' : ∃ v_c₀, Read v_l Q₁ (.resLoan res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs') := by
-          rcases hrel with rfl | ⟨S', hS', -, hW'⟩
-          case inl => exact ⟨v_c, hb₀⟩
+            cases hW' with
+            | fieldAdt h1 _ _ h4 _ =>
+                cases h1
+                subst h4
+                exact ⟨_, rfl⟩
+            | base h1 _ => exact (hS' h1).elim
+            | _ => simp only [reduceCtorEq] at *
+        obtain ⟨vs', rfl⟩ := hadt
+        refine ⟨ρ', vis, ℓ, ρ, c', _, hr', hle, ⟨T, n, cons, αs?, τs, vs', ηs, rfl, hη⟩, .read (hreadR) ⟨?_, ?_⟩⟩
+        case refine_1 =>
+          intro P₁ P₂ ℓ'' α₀ α τ_p_0 τ_p v_c hP hb
+          rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+          case inl => cases hx
           case inr =>
-            obtain ⟨c₀, rfl⟩ := hW'.hwrap_resLoan_target hS'
-            exact ⟨c₀, hb₀⟩
-        obtain ⟨v_c₀, hb₀⟩ := hb₀'
-        obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
-        exact hrl Q₁ P₂' res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs' hP' hb₀
+            have hb₀' : ∃ v_c₀, Read v_l Q₁ (.mutBorrow ℓ'' α₀ α τ_p_0 τ_p v_c₀) := by
+              rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+              case inl => exact ⟨v_c, hb₀⟩
+              case inr =>
+                obtain ⟨c₀, rfl⟩ := hW'.hwrap_mutBorrow_target hS'
+                exact ⟨c₀, hb₀⟩
+            obtain ⟨v_c₀, hb₀⟩ := hb₀'
+            obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+            exact hmb Q₁ P₂' ℓ'' α₀ α τ_p_0 τ_p v_c₀ hP' hb₀
+        case refine_2 =>
+          intro P₁ P₂ res ℓ'' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+          rcases Write.hwrap_origin hS hW hb with ⟨-, hx⟩ | ⟨Q₁, w₀, hQ₁, hb₀, hrel⟩
+          case inl => cases hx
+          case inr =>
+            have hb₀' : ∃ v_c₀, Read v_l Q₁ (.resLoan res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs') := by
+              rcases hrel with rfl | ⟨S', hS', -, hW'⟩
+              case inl => exact ⟨v_c, hb₀⟩
+              case inr =>
+                obtain ⟨c₀, rfl⟩ := hW'.hwrap_resLoan_target hS'
+                exact ⟨c₀, hb₀⟩
+            obtain ⟨v_c₀, hb₀⟩ := hb₀'
+            obtain ⟨P₂', hP'⟩ := NestedPath.step_back hR hQ₁ hP
+            exact hrl Q₁ P₂' res ℓ'' α₀ α τ_p v_c₀ vis' β₀ β τ_f τs' hP' hb₀
 
 end HwOuterWalk
 

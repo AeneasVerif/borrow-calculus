@@ -144,6 +144,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
         simpa only [Env.consAnonList, Env.pushAnon, Env.consAnon] using
           HiddenConstraintsValid.moveOut (Q := [.deref]) hlr (hmut _ hlr)
             (.derefBox rfl rfl (.base rfl rfl)) (fun _ _ _ _ _ h => Read.box_shrLoan_prefix h)
+            (fun _ _ _ _ _ _ _ _ _ h => Read.box_prefix h (fun he => by cases he))
+            (fun _ _ _ _ _ _ _ _ _ h => Read.box_prefix h (fun he => by cases he))
             hwl hh
   · have hcc : CyclicSetsCovered Γ Ω := by
       simpa [Env.consAnonList] using hinv₀.cyclicSetsCovered

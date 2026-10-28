@@ -3,6 +3,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedHiddenConstraints
 
 @[expose] public section
 
@@ -41,13 +42,28 @@ theorem Env.hiddenOf_toFinset_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).hiddenOf.toFinset = v.hiddenOf.toFinset ∪ Ω.hiddenOf.toFinset := by
   rw [Env.hiddenOf_consAnon, Multiset.toFinset_add]
 
-/-- Pushing an anonymous value keeps every hidden constraint justified: the
-    justifying shared loan is still read, one position further. -/
-theorem HiddenConstraintsValid.consAnon {Γ : LftCtx} {Ω : Env} (v : Value)
-    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ (Env.consAnon v Ω) := by
+/-- The hidden constraints stay justified in an environment holding the shared loans and the
+    jump targets of `Ω` (with their contents). -/
+theorem HiddenConstraintsValid.of_reads {Γ : LftCtx} {Ω Ω' : Env}
+    (hsl : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {ρ : Option Lifetime} {v_l : Value},
+      EnvRead Ω π (.shrLoan vis ℓ ρ v_l) → ∃ π', EnvRead Ω' π' (.shrLoan vis ℓ ρ v_l))
+    (hj : Env.JumpsIn Ω Ω') (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨⟨i, P_l⟩, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h c hc
-  exact ⟨⟨i + 1, P_l⟩, vis, ℓ, ρ, v_l, P, w, consAnon_envRead_succ.mpr hr, hrest⟩
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := h c hc
+  obtain ⟨π', hr'⟩ := hsl hr
+  exact ⟨π', vis, ℓ, ρ, v_l, w, hr', hle, hadt, hlog.of_jumpsIn hj⟩
+
+/-- The hidden constraints stay justified in an environment holding every value of `Ω`. -/
+theorem HiddenConstraintsValid.of_allReads {Γ : LftCtx} {Ω Ω' : Env}
+    (hall : ∀ {π : Path} {w : Value}, EnvRead Ω π w → ∃ π', EnvRead Ω' π' w)
+    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ Ω' :=
+  h.of_reads (fun hr => hall hr) ⟨fun hr => hall hr, fun hr => hall hr⟩
+
+/-- Pushing an anonymous value keeps every hidden constraint justified: the
+    justifying shared loan and jump targets are still read, one position further. -/
+theorem HiddenConstraintsValid.consAnon {Γ : LftCtx} {Ω : Env} (v : Value)
+    (h : HiddenConstraintsValid Γ Ω) : HiddenConstraintsValid Γ (Env.consAnon v Ω) :=
+  h.of_allReads (fun {π _} hr => ⟨⟨π.pos + 1, π.projs⟩, consAnon_envRead_succ.mpr hr⟩)
 
 /-- Pushing an anonymous value that contains no ADT value and whose hidden lifetimes are
     hidden keeps `hidden_wf`. -/
@@ -112,16 +128,30 @@ theorem HiddenWf.of_consAnon {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Valu
     rw [Env.bindings_consAnon]
     exact List.mem_cons_of_mem _ hm
 
-/-- Popping an anonymous value containing no shared loan keeps every hidden
-    constraint justified. -/
+/-- Popping an anonymous value containing no shared loan and no jump target keeps every
+    hidden constraint justified. -/
 theorem HiddenConstraintsValid.of_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (hno : ∀ P vis ℓ ρ w, ¬ Read v P (.shrLoan vis ℓ ρ w))
+    (hnb : ∀ P ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w,
+      ¬ Read v P (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w))
+    (hnr : ∀ P vis ℓ Α β₀ β τ_f τs w, ¬ Read v P (.cyclicResLoan vis ℓ Α β₀ β τ_f τs w))
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) : HiddenConstraintsValid Γ Ω := by
-  intro c hc
-  obtain ⟨⟨i, P_l⟩, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h c hc
-  cases i with
-  | zero => exact absurd (consAnon_envRead_zero.mp hr) (hno _ _ _ _ _)
-  | succ i => exact ⟨⟨i, P_l⟩, vis, ℓ, ρ, v_l, P, w, consAnon_envRead_succ.mp hr, hrest⟩
+  refine h.of_reads ?_ ⟨?_, ?_⟩
+  · intro π vis ℓ ρ v_l hr
+    obtain ⟨i, P_l⟩ := π
+    cases i with
+    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hno _ _ _ _ _)
+    | succ i => exact ⟨⟨i, P_l⟩, consAnon_envRead_succ.mp hr⟩
+  · intro π ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w hr
+    obtain ⟨i, P_l⟩ := π
+    cases i with
+    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hnb _ _ _ _ _ _ _ _ _)
+    | succ i => exact ⟨⟨i, P_l⟩, consAnon_envRead_succ.mp hr⟩
+  · intro π vis ℓ Α β₀ β τ_f τs w hr
+    obtain ⟨i, P_l⟩ := π
+    cases i with
+    | zero => exact absurd (consAnon_envRead_zero.mp hr) (hnr _ _ _ _ _ _ _ _ _)
+    | succ i => exact ⟨⟨i, P_l⟩, consAnon_envRead_succ.mp hr⟩
 
 /-- A literal only reads itself. -/
 theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal} {P : PathElems}
@@ -374,16 +404,15 @@ theorem HiddenWf.replace_head {D : BC.DeclCtx} {Γ : LftCtx} {b b' : Binder} {v 
     constraint justified. -/
 theorem HiddenConstraintsValid.replace_head {Γ : LftCtx} {b b' : Binder} {v v' : Value}
     {es : List EnvElem} (hno : ∀ P vis ℓ ρ w, ¬ Read v P (.shrLoan vis ℓ ρ w))
+    (hnb : ∀ P ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w,
+      ¬ Read v P (.cyclicMutBorrow ℓ Α β τ_p_0 τ_p τ_c_0 τ_c w))
+    (hnr : ∀ P vis ℓ Α β₀ β τ_f τs w, ¬ Read v P (.cyclicResLoan vis ℓ Α β₀ β τ_f τs w))
     (h : HiddenConstraintsValid Γ ⟨.binding b v :: es⟩) :
     HiddenConstraintsValid Γ ⟨.binding b' v' :: es⟩ := by
-  have h₁ : HiddenConstraintsValid Γ (Env.consAnon v ⟨es⟩) := by
-    intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h c hc
-    exact ⟨π_l, vis, ℓ, ρ, v_l, P, w, envRead_head_iff.mp hr, hrest⟩
-  have h₂ := (HiddenConstraintsValid.of_consAnon hno h₁).consAnon v'
-  intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h₂ c hc
-  exact ⟨π_l, vis, ℓ, ρ, v_l, P, w, envRead_head_iff.mpr hr, hrest⟩
+  have h₁ : HiddenConstraintsValid Γ (Env.consAnon v ⟨es⟩) :=
+    h.of_allReads (fun {π _} hr => ⟨π, envRead_head_iff.mp hr⟩)
+  have h₂ := (HiddenConstraintsValid.of_consAnon hno hnb hnr h₁).consAnon v'
+  exact h₂.of_allReads (fun {π _} hr => ⟨π, envRead_head_iff.mpr hr⟩)
 
 /-- Boxing the head anonymous value keeps `cyclic_sets_covered`: its pairs and anchor walks
     move one `deref` deeper. -/
@@ -479,15 +508,13 @@ theorem HiddenWf.consAnon_box {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {v : Val
 theorem HiddenConstraintsValid.consAnon_box {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : HiddenConstraintsValid Γ (Env.consAnon v Ω)) :
     HiddenConstraintsValid Γ (Env.consAnon (.box v) Ω) := by
-  intro c hc
-  obtain ⟨⟨pos, P_l⟩, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := h c hc
+  refine h.of_allReads (fun {π w} hr => ?_)
+  obtain ⟨pos, P_l⟩ := π
   cases pos with
   | zero =>
-      exact ⟨⟨0, .deref :: P_l⟩, vis, ℓ, ρ, v_l, P, w,
-        consAnon_envRead_zero.mpr (Read.derefBox rfl rfl (consAnon_envRead_zero.mp hr)), hrest⟩
-  | succ i =>
-      exact ⟨⟨i + 1, P_l⟩, vis, ℓ, ρ, v_l, P, w,
-        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), hrest⟩
+      exact ⟨⟨0, .deref :: P_l⟩,
+        consAnon_envRead_zero.mpr (Read.derefBox rfl rfl (consAnon_envRead_zero.mp hr))⟩
+  | succ i => exact ⟨⟨i + 1, P_l⟩, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)⟩
 
 /-- A literal contains no cyclic value. -/
 theorem Read.lit_not_cyclic {q : Option (SymbolId × Bool)} {lv : Literal} :

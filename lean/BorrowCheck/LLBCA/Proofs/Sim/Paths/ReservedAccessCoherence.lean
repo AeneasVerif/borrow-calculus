@@ -548,7 +548,7 @@ theorem Env.WellFormedAndLive.accessCoherent
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hprovs : Value.ShcProv Γ m v ∧ Env.LoansHiddenSat Γ Ω ∧ σ.AllValidLifetimes Γ.toBC := by
+  have hprovs : Value.ShcProv Γ Ω m v ∧ Env.LoansHiddenSat Γ Ω ∧ σ.AllValidLifetimes Γ.toBC := by
     /- TODO(exadt-w3): S-ADT. `SharedSubtypeVT.trans` and the shared access need the provenance
        of the mode (`m = shared-exists(ρ)`: `v` saturated below `ρ`, `Value.HiddenSatBelow`),
        the saturation of the shared loans of `Ω` (`Env.LoansHiddenSat`, from `HiddenSaturated`

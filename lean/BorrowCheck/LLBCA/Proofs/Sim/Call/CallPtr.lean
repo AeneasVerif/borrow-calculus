@@ -71,7 +71,9 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
   · exact HiddenWf.of_consAnon (by simpa [Env.consAnonList] using hhwf)
   · exact HiddenConstraintsValid.of_consAnon (v := .fnPtr f τs τ_fn τ_fn_0)
-      (fun _ _ _ _ _ hr => by cases Read.fnPtr_eq hr) (by simpa [Env.consAnonList] using hhcv)
+      (fun _ _ _ _ _ hr => by cases Read.fnPtr_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.fnPtr_eq hr)
+      (fun _ _ _ _ _ _ _ _ _ hr => by cases Read.fnPtr_eq hr) (by simpa [Env.consAnonList] using hhcv)
   · exact CyclicSetsCovered.of_consAnon (v := .fnPtr f τs τ_fn τ_fn_0)
       (fun _ _ hr hc => by rw [Read.fnPtr_eq hr] at hc; exact hc)
       (by simpa [Env.consAnonList] using hcsc)

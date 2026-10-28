@@ -1918,27 +1918,37 @@ theorem HiddenConstraintsValid.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     (h : HiddenConstraintsValid Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-    hmb, hrl⟩ := h c hc
-  obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
-  simp only [Value.eraseCyclicSets] at he
-  obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets he.symm
-  obtain ⟨r, hr', hre⟩ := hread.cyclicSetsEq hu.symm
-  simp only [Value.eraseCyclicSets] at hre
-  obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hre.symm
-  refine ⟨π_l, vis, ℓ, ρ, u, P, _, hw, hle, hr', ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, ?_, ?_⟩
-  case refine_1 =>
-    intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-    obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
-    simp only [Value.eraseCyclicSets] at hre₁
-    obtain ⟨u₁, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hre₁.symm
-    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p u₁ hP hr₁
-  case refine_2 =>
-    intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-    obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
-    simp only [Value.eraseCyclicSets] at hre₁
-    obtain ⟨u₁, rfl, -⟩ := Value.eq_resLoan_of_eraseCyclicSets hre₁.symm
-    exact hrl P₁ P₂ res ℓ' α₀ α τ_p u₁ vis' β₀ β τ_f τs' hP hr₁
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
+  cases hlog with
+  | cml _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
+      -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through the cyclic-sets equality, as the physical segment.
+      sorry
+  | crb _ _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
+      -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through the cyclic-sets equality, as the physical segment.
+      sorry
+  | @read _ _ P hread hP =>
+      obtain ⟨hmb, hrl⟩ := hP
+      obtain ⟨w, hw, he⟩ := hr.cyclicSetsEq heq
+      simp only [Value.eraseCyclicSets] at he
+      obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets he.symm
+      obtain ⟨r, hr', hre⟩ := hread.cyclicSetsEq hu.symm
+      simp only [Value.eraseCyclicSets] at hre
+      obtain ⟨us, rfl, -⟩ := Value.eq_adt_of_eraseCyclicSets hre.symm
+      refine ⟨π_l, vis, ℓ, ρ, u, _, hw, hle, ⟨T, n, cons, αs?, τs, us, ηs, rfl, hη⟩, .read (hr') ⟨?_, ?_⟩⟩
+      case refine_1 =>
+        intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+        obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
+        simp only [Value.eraseCyclicSets] at hre₁
+        obtain ⟨u₁, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hre₁.symm
+        exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p u₁ hP hr₁
+      case refine_2 =>
+        intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+        obtain ⟨r₁, hr₁, hre₁⟩ := hb.cyclicSetsEq hu
+        simp only [Value.eraseCyclicSets] at hre₁
+        obtain ⟨u₁, rfl, -⟩ := Value.eq_resLoan_of_eraseCyclicSets hre₁.symm
+        exact hrl P₁ P₂ res ℓ' α₀ α τ_p u₁ vis' β₀ β τ_f τs' hP hr₁
 
 /-! ### Transporting `OuterSharedLoans` walks along an enlargement -/
 

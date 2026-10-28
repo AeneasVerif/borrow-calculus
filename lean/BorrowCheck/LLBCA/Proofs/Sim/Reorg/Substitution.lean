@@ -5683,7 +5683,7 @@ private theorem Env.WellFormedAndLive.mono_cone {Δ : TyVarCtx} {Γ Γ' : LftCtx
     have hsat : Value.SatBelowMode Γ' Γ.hidden (.sharedExists (some α₀)) v_l := by
       intro ρ hρ «λ» hlam hlamρ
       cases hρ
-      have hsb : Value.HiddenSatBelow Γ' «λ» v_l :=
+      have hsb : Value.HiddenSatBelow Γ' Ω «λ» v_l :=
         hlsat hloan (hlamρ.trans (hΓΓ'.lftLe hle)) (by rw [hhidEq]; exact hlam)
       exact Value.ShcProv.shc (m := .sharedExists (some «λ»)) (fun _ h' => by
         cases h'
@@ -6283,32 +6283,39 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       rw [hH] at hlong
       obtain ⟨y, hy, hyσ⟩ := Finset.mem_image.mp hlong
       exact hinj hyσ ▸ hy
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-      hmb, hrl⟩ := hinv.hiddenConstraintsValid c₀ (Finset.mem_filter.mpr ⟨hc₀, hlong₀⟩)
-    have hr' : EnvRead (Ω.substLifetimes σ) π_l (.shrLoan vis ℓ (ρ.map σ) (v_l.substLifetimes σ)) := by
-      have h := EnvRead.substLifetimes σ (Ω := Ω) hr
-      simp only [Value.substLifetimes] at h
-      exact h
-    refine ⟨π_l, vis, ℓ, ρ.map σ, v_l.substLifetimes σ, P,
-      (Value.adt T n cons αs? τs vs ηs).substLifetimes σ, hr', hle' hle,
-      Read.substLifetimes σ hread,
-      ⟨T, n, cons, αs?.map (fun αs => αs.map (fun α => α.map σ)),
-        τs.map (BC.Value.substLifetimes σ), vs.map (Value.substLifetimes σ), ηs.map σ,
-        by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩,
-      ?_, ?_⟩
-    case refine_1 =>
-      intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-      obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
-      obtain ⟨α₀', α', τ_p_0', τ_p', v_c', rfl, hα₀, -⟩ := Value.substLifetimes_eq_mutBorrow hw₀
-      rw [← hα₀]
-      exact hle' (hmb P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' v_c' hP hb₀)
-    case refine_2 =>
-      intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-      obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
-      obtain ⟨α₀', α', τ_p', w₀', β₀', β', τ_f', τs'', rfl, hα₀, -⟩ :=
-        Value.substLifetimes_eq_resLoan hw₀
-      rw [← hα₀]
-      exact hle' (hrl P₁ P₂ res ℓ' α₀' α' τ_p' w₀' vis' β₀' β' τ_f' τs'' hP hb₀)
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := hinv.hiddenConstraintsValid c₀ (Finset.mem_filter.mpr ⟨hc₀, hlong₀⟩)
+    cases hlog with
+    | cml _ _ _ _ =>
+        -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
+        -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through `substLifetimes σ`, as the physical segment.
+        sorry
+    | crb _ _ _ _ _ =>
+        -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
+        -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through `substLifetimes σ`, as the physical segment.
+        sorry
+    | @read _ _ P hread hP =>
+        obtain ⟨hmb, hrl⟩ := hP
+        have hr' : EnvRead (Ω.substLifetimes σ) π_l (.shrLoan vis ℓ (ρ.map σ) (v_l.substLifetimes σ)) := by
+          have h := EnvRead.substLifetimes σ (Ω := Ω) hr
+          simp only [Value.substLifetimes] at h
+          exact h
+        refine ⟨π_l, vis, ℓ, ρ.map σ, v_l.substLifetimes σ, (Value.adt T n cons αs? τs vs ηs).substLifetimes σ, hr', hle' hle, ⟨T, n, cons, αs?.map (fun αs => αs.map (fun α => α.map σ)),
+            τs.map (BC.Value.substLifetimes σ), vs.map (Value.substLifetimes σ), ηs.map σ,
+            by simp only [Value.substLifetimes], List.mem_map_of_mem hη⟩,
+          .read (Read.substLifetimes σ hread) ⟨?_, ?_⟩⟩
+        case refine_1 =>
+          intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+          obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+          obtain ⟨α₀', α', τ_p_0', τ_p', v_c', rfl, hα₀, -⟩ := Value.substLifetimes_eq_mutBorrow hw₀
+          rw [← hα₀]
+          exact hle' (hmb P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' v_c' hP hb₀)
+        case refine_2 =>
+          intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+          obtain ⟨w₀, hb₀, hw₀⟩ := Read.substLifetimes_inv σ P₁ hb
+          obtain ⟨α₀', α', τ_p', w₀', β₀', β', τ_f', τs'', rfl, hα₀, -⟩ :=
+            Value.substLifetimes_eq_resLoan hw₀
+          rw [← hα₀]
+          exact hle' (hrl P₁ P₂ res ℓ' α₀' α' τ_p' w₀' vis' β₀' β' τ_f' τs'' hP hb₀)
   · -- `cyclic_sets_covered`: a cyclic pair of `σ(Ω)` is the image of one of `Ω` (`σ` injective
     -- identifies the two stored sets), its anchor walk renames with it
     -- (`OuterSharedLoans.substLifetimes`), and so does the cover: dead lifetimes stay dead,

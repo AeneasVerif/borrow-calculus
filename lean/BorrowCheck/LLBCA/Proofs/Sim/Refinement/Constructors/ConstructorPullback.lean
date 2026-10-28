@@ -1370,7 +1370,7 @@ theorem SharedSubtypeVT.constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode} {Ω : Env} {pre : Path}
     {v : Value} {initial base target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v) (hm : ExtModeLive Γ m)
-    (hprov : Value.ShcProv Γ m v)
+    (hprov : Value.ShcProv Γ Ω m v)
     (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial base)

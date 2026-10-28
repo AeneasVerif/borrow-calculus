@@ -299,7 +299,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v : Value} {τ₀ η : BC.Value}
-    (hD : D.WellFormed) (hm : ExtModeLive Γ m) (hprov : Value.ShcProv Γ m v)
+    (hD : D.WellFormed) {Ω : Env} (hm : ExtModeLive Γ m) (hprov : Value.ShcProv Γ Ω m v)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (hl : τ₀.AllValidLifetimes Γ) (hlc : τ₀.Closed) (hb : v.SnapshotBounds D Δ Γ Α bases)
     (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
@@ -613,7 +613,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hpromise := himage.mutBorrow_promise (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hl.unfoldStep.1))
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .mutBorrow (β := some α) rfl rfl (by simpa only [BC.LftVar.toFree?_monadLift, toFree?_some_free] using hparts.1) hpromise
-            (Value.cyclicSnapshot_constructor_reflection hD hm.strict Value.ShcProv.modeStrict hw.2.2.2.1 hv.2.2.2.2
+            (Value.cyclicSnapshot_constructor_reflection hD (Ω := ⟨[]⟩) hm.strict Value.ShcProv.modeStrict hw.2.2.2.1 hv.2.2.2.2
               hl.unfoldStep.2.2 hlc.2.2 (hb.subread hread) hparts.2.2 hc hcf).of_empty_alpha
       | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>

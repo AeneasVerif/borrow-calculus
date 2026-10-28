@@ -43,13 +43,14 @@ theorem SharedSubtypeVTAny.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 
 /-- `SharedSubtypeVTAny` with the provenance of the mode (Lean-only): in `shared-exists(ρ)`, the
     value is saturated below `ρ` (`Value.ShcProv`), as `SharedSubtypeVT.trans` needs. -/
-def SharedSubtypeVTSat (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value)
+def SharedSubtypeVTSat (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (v : Value)
     (τ : BC.Value) : Prop :=
-  ∃ m : BC.ExtSubtypeMode, ExtModeLive Γ m ∧ SharedSubtypeVT D Δ Γ m v τ ∧ Value.ShcProv Γ m v
+  ∃ m : BC.ExtSubtypeMode, ExtModeLive Γ m ∧ SharedSubtypeVT D Δ Γ m v τ ∧ Value.ShcProv Γ Ω m v
 
-theorem SharedSubtypeVTSat.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+theorem SharedSubtypeVTSat.of_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {v : Value}
     {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ .sharedStrict v τ) :
-    SharedSubtypeVTSat D Δ Γ v τ :=
+    SharedSubtypeVTSat D Δ Γ Ω v τ :=
   ⟨_, ExtModeLive.sharedStrict Γ, h, Value.ShcProv.sharedStrict⟩
 
 set_option maxHeartbeats 3000000 in
@@ -72,14 +73,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     Env.WellFormedAndLive D Δ Γ Ω → Env.LoansHiddenSat Γ Ω →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     AccessFuel Γ n σ P k τ Pi → Capa.Sim k k' → ∀ (v : Value),
-    SharedSubtypeVTSat D Δ Γ v σ →
+    SharedSubtypeVTSat D Δ Γ Ω v σ →
     ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Value), σ = σ₀ →
     ∀ (pre ρ : Path),
       Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ.toBC σ → EnvRead Ω ρ v →
       Env.ZeroReach Ω V v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVTSat D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
+      SharedSubtypeVTSat D Δ Γ Ω v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro n
   induction n using Nat.strong_induction_on with
   | h n decr => {
@@ -398,7 +399,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun _ h hd => by
               cases h
               exact hd.not_live (LftCtx.live_of_toBC_live (BC.LftLiveOptV_free.mp (by simpa using halσ.unfoldStep.1)))⟩
-          have hprovL : Value.ShcProv Γs (.sharedExists (some lifetime)) v_l := by
+          have hprovL : Value.ShcProv Γs Ω (.sharedExists (some lifetime)) v_l := by
             intro ρ' hρ'
             cases hρ'
             exact hsatL hloan (BC.LftLe.trans hge hα₀γ)
@@ -610,14 +611,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
-      have hprovC : Value.ShcProv Γc mc v_c := by
-        -- TODO(exadt-w3): S-ADT. The cyclic content `v_c` (the content of the matching cyclic
-        -- mutable borrow, reached by the jump of `PlaceProj-CyclicMutableLoan`) is seen in the
-        -- mode `md = shared-exists(ρ)` of the cyclic mutable loan: it must be saturated below
-        -- `ρ` (`Value.HiddenSatBelow Γ ρ v_c`), which needs the provenance of `md` to extend
-        -- from the loan to the content of its borrow (the content is not a component of the
-        -- loan).
-        sorry
+      have hprovC : Value.ShcProv Γc Ω mc v_c := hprov.cml_content hborrow
       have hviewC :=
         HasType.sharedView hmd.1 hwf.declsWf _
           hprovC.shc
@@ -736,7 +730,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
            `ℓ` from being one of them (`Env.ZeroReach.not_mem`); adding it to `V`
            strictly shrinks `|Ω.loanSet| - |V|`. The hypothesis is
            re-established at the jump target by `Env.ZeroReach.jump`. -/
-        have hrelC : SharedSubtypeVTSat D Δ _ v_c _ :=
+        have hrelC : SharedSubtypeVTSat D Δ _ _ v_c _ :=
           ⟨_, hmd, SharedSubtypeVT.trans hmd.1 hwf.declsWf hwfC (Γs := _)
             hprovC.shc
             hviewC hsub, hprovC⟩
@@ -1232,14 +1226,14 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
-    (hrel : SharedSubtypeVTSat D Δ Γ v σ)
+    (hrel : SharedSubtypeVTSat D Δ Γ Ω v σ)
     (P₀ : BC.Projs) (hP₀ : P = P₀)
     (σ₀ : BC.Value) (hσ₀ : σ = σ₀) :
     ∀ (pre ρ : Path),
       Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ.toBC σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVTSat D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
+      SharedSubtypeVTSat D Δ Γ Ω v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro pre ρ hal halσ hread
   obtain ⟨n, hn⟩ := hacc.fuel
   exact placeEval_shared_subtype_aux n Ω.loanSet.card (V := ∅) hwf hsatL hacyc
@@ -1255,7 +1249,7 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       Value.AllValidLifetimes Γ v → v.toBC.AllValidLifetimes Γ.toBC → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
-      SharedSubtypeVTSat D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
+      SharedSubtypeVTSat D Δ Γ Ω v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro hk pre ρ hto hal halB hread
   subst k
   exact placeEval_shared_subtype hwf hsatL hacyc hacc (.immut rfl rfl) v
@@ -1270,7 +1264,7 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSat D Δ Γ v τ ∧
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVTSat D Δ Γ Ω v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>

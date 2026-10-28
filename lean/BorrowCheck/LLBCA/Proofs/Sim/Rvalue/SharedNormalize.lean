@@ -330,7 +330,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
             rfl rfl (Read.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
-        have hprovC : Value.ShcProv Γc m₀ v_c := by
+        have hprovC : Value.ShcProv Γc Ω m₀ v_c := by
           -- TODO(exadt-w3): S-ADT. The cyclic content `v_c` (the content of the matching cyclic
           -- mutable borrow, reached by the jump of `PlaceProj-CyclicMutableLoan`) is seen in the
           -- mode `m = shared-exists(ρ)` of the cyclic mutable loan: it must be saturated below

@@ -257,8 +257,9 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · have hh : HiddenWf D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
       simpa [Env.consAnonList] using HiddenWf.moveOut hr (.base rfl rfl) hwr hh
     · intro c hc
-      obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := hinv.hiddenConstraintsValid c hc
-      exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hrest⟩
+      obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := hinv.hiddenConstraintsValid c hc
+      exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hle, hadt,
+        hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
     · have hcsc : CyclicSetsCovered Γ Ω := by
         simpa only [Env.consAnonList_nil] using hinv.cyclicSetsCovered
       have hcsc' : CyclicSetsCovered Γ (Env.consAnon out (Ω.update i (.bot none τ))) := by

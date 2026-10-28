@@ -84,8 +84,9 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact BorrowCheck.LLBCA.HiddenWf.swap_binder (b := .anon) (fun _ _ => Or.inr hvh) hi.hiddenWf
   case refine_3 =>
     intro c hc
-    obtain ⟨π_l, vis, ℓ, ρ, v_l, P, w, hr, hrest⟩ := hi.hiddenConstraintsValid c hc
-    exact ⟨_, vis, ℓ, ρ, v_l, P, w, hfwd hr, hrest⟩
+    obtain ⟨π_l, vis, ℓ, ρ, v_l, w, hr, hle, hadt, hlog⟩ := hi.hiddenConstraintsValid c hc
+    exact ⟨_, vis, ℓ, ρ, v_l, w, hfwd hr, hle, hadt,
+      hlog.of_jumpsIn ⟨fun hb => ⟨_, hfwd hb⟩, fun hb => ⟨_, hfwd hb⟩⟩⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
   rcases List.mem_cons.mp hm with heq | hm

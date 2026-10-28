@@ -331,23 +331,32 @@ theorem HiddenConstraintsValid.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx} 
     {Ω Ω' : Env} (henv : Env.CurrentViews D Γ_s Ω Ω') (h : HiddenConstraintsValid Γ Ω) :
     HiddenConstraintsValid Γ Ω' := by
   intro c hc
-  obtain ⟨π_l, vis, ℓ, ρ, v_l, P, v, hr, hle, hread, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩,
-    hmb, hrl⟩ := h c hc
-  obtain ⟨w, hw, hrel⟩ := henv.read hr
-  obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
-  obtain ⟨u, hu, hrel_u⟩ := hrel_l.read hread
-  obtain ⟨ws, rfl, -⟩ := hrel_u.adt
-  refine ⟨π_l, vis, ℓ, ρ, w_l, P, _, hw, hle, hu, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩,
-    ?_, ?_⟩
-  · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
-    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
-    obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
-    exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
-  · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
-    obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
-    have he := hrel_b.symm.invert
-    rw [he] at hb₀
-    exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
+  obtain ⟨π_l, vis, ℓ, ρ, v_l, v, hr, hle, ⟨T, n, cons, αs?, τs, vs, ηs, rfl, hη⟩, hlog⟩ := h c hc
+  cases hlog with
+  | cml _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic mutable loan to the content of its
+      -- cyclic mutable borrow (`HiddenLogicalRead.cml`): transport the jump target and the segments below it through the view relation, as the physical segment.
+      sorry
+  | crb _ _ _ _ _ =>
+      -- TODO(exadt-w3): the justification jumps from a cyclic reserved borrow to the content of
+      -- its cyclic reserved loan (`HiddenLogicalRead.crb`): transport the jump target and the segments below it through the view relation, as the physical segment.
+      sorry
+  | @read _ _ P hread hP =>
+      obtain ⟨hmb, hrl⟩ := hP
+      obtain ⟨w, hw, hrel⟩ := henv.read hr
+      obtain ⟨w_l, rfl, hrel_l⟩ := hrel.invert
+      obtain ⟨u, hu, hrel_u⟩ := hrel_l.read hread
+      obtain ⟨ws, rfl, -⟩ := hrel_u.adt
+      refine ⟨π_l, vis, ℓ, ρ, w_l, _, hw, hle, ⟨T, n, cons, αs?, τs, ws, ηs, rfl, hη⟩, .read (hu) ⟨?_, ?_⟩⟩
+      · intro P₁ P₂ ℓ' α₀ α τ_p_0 τ_p v_c hP hb
+        obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
+        obtain ⟨c', rfl, -⟩ := hrel_b.symm.invert
+        exact hmb P₁ P₂ ℓ' α₀ α τ_p_0 τ_p c' hP hb₀
+      · intro P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb
+        obtain ⟨b, hb₀, hrel_b⟩ := hrel_l.read_back hb
+        have he := hrel_b.symm.invert
+        rw [he] at hb₀
+        exact hrl P₁ P₂ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' hP hb₀
 
 end BorrowCheck.LLBCA
 
