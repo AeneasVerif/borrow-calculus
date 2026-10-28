@@ -645,10 +645,20 @@ inductive SharedSubtypeVT :
       SharedSubtypeVT D Δ Γ m v τ₁ →
       BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.mutLoan α τ') →
       SharedSubtypeVT D Δ Γ m v τ
+  /-- SharedSubtype-ReservedBorrow-Right-Exists -/
+  | resBorrowRightExists : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value} {ρ : Option Lifetime}
+      {α β : Option Lifetime} {τ₁ τ_p τ_f : BC.Value},
+      τ = .resBorrow α τ_p β τ_f →
+      m = .sharedExists ρ →
+      SharedSubtypeVT D Δ Γ m v τ₁ →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m τ₁ (.resBorrow α τ_p β τ_f) →
+      SharedSubtypeVT D Δ Γ m v τ
   /-- SharedSubtype-Adt: every field value must be below the declared field
       type instantiated at the *target* arguments, the existential lifetimes of
       the constructor being instantiated with the hidden lifetimes `η⃗` of the
-      value, and the two argument vectors must be compatible.
+      value, and the two argument vectors must be compatible. In the mode
+      `shared-exists(ρ^?)`, every hidden lifetime `η_l` must outlive `ρ^?`.
 
       The compatibility premise replaces a subtyping header: it is exactly
       "the arguments have the same shape" (`BC.Compat_iff_shape`), which is what
@@ -670,6 +680,7 @@ inductive SharedSubtypeVT :
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hn : n < T_d.constructors.length) →
       ηs.length = (T_d.ctorExists n).length →
+      (∀ ρ, m = .sharedExists ρ → ∀ l (hl : l < ηs.length), LftGe Γ (some ηs[l]) ρ) →
       T_d.fieldTypes n αs' τs' (ηs.map some) = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
@@ -1732,6 +1743,7 @@ attribute [docRule "SharedLoan-Left"] SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
 attribute [docRule "MutableLoan-Right-Exists"] SharedSubtypeVT.mutLoanRightExists
+attribute [docRule "ReservedBorrow-Right-Exists"] SharedSubtypeVT.resBorrowRightExists
 attribute [docRule "Adt"] SharedSubtypeVT.adt
 attribute [docRule "Adt-View"] SharedSubtypeVT.adtView
 attribute [docRule "Cons"] SharedSubtypeVT.cons
