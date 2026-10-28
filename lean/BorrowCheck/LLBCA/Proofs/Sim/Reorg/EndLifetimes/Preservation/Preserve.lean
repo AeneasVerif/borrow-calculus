@@ -2933,8 +2933,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                      write (`Value.write_origin_back`, K1(a)′) at a mutable borrow / reserved
                      loan inside the component. Not derivable today: the budgets of a
                      `ForgettableU` derivation are arbitrary multisets (only `U_k ≤ Y_k` and
-                     `⊎ Y_k ≤ Y`), and no invariant says that a sibling's binders do not occur
-                     in the other components' images. -/
+                     `⊎ Y_k ≤ Y`). A scoping invariant does not give it either
+                     (`reports/exadt-par-w3.md`, Session 12): Forgettable-Ghost passes its
+                     retained lifetimes, which its content mentions, into `U`, so a sibling may
+                     bind a lifetime the written component mentions (then no target derivation
+                     exists at the same split). -/
                   sorry
                 exact hpres.forgettableU hΓe (C := C ∪ (lftBudgetSumExcept Us index).toFinset)
                   (Finset.union_subset hCH hsib.1)
@@ -3145,7 +3148,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                    checked, are hidden lifetimes of `Γ.killSet Alpha` that no BC image inside
                    the field (before and after the write) mentions (needed by the BC-origin
                    step of the write at a mutable borrow / reserved loan inside the field; no
-                   invariant gives it). -/
+                   invariant gives it: see the tuple case and `reports/exadt-par-w3.md`,
+                   Session 12). -/
                 sorry
               rw [hΓfC] at hc ⊢
               exact hpres.forgettableU (hΓe.trans hΓe') (Finset.union_subset hCH hsib.1)

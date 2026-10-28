@@ -193,11 +193,12 @@ theorem LftCtx.HiddenRanked.addLiveChain {Γ : LftCtx} (h : Γ.HiddenRanked) :
 
 /-- Lean-only (the conclusion of K1(a)′): `τ ≤ τ'` is a BC-origin step of `Γ` at `Α`: in every
     weakening `Γ_e` of `Γ`, it is an extended step binding nothing and consuming any set `C` of
-    hidden lifetimes of `Γ` which neither endpoint mentions. Proof-only. -/
+    hidden lifetimes of `Γ` which neither endpoint mentions outside layout annotations
+    (`lifetimes_nl`, which the forbidden checks read). Proof-only. -/
 def BCOriginStep (D : BC.DeclCtx) (δ : BC.TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ τ' : BC.Value) : Prop :=
   ∀ (Γe : BC.LftCtx) (C : Finset BC.Lifetime), BC.Ctx.Le Γ.toLftCtx Γe → C ⊆ Γ.hidden →
-    (∀ c ∈ C, c ∉ τ.allLifetimes ∧ c ∉ τ'.allLifetimes) →
+    (∀ c ∈ C, c ∉ τ.lifetimes ∧ c ∉ τ'.lifetimes) →
     BC.ExtSubtype D δ ⟨Γe, ∅, C⟩ Α .regular τ τ'
 
 namespace BCOriginStep
@@ -206,13 +207,13 @@ variable {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : LftCtx}
 
 /-- In `⟨Γ_e, ∅, C⟩`, a type avoiding `C` has no forbidden lifetime. -/
 theorem noForbidden {Γe : BC.LftCtx} {C : Finset BC.Lifetime} {τ : BC.Value}
-    (h : ∀ c ∈ C, c ∉ τ.allLifetimes) :
+    (h : ∀ c ∈ C, c ∉ τ.lifetimes) :
     (⟨Γe, ∅, C⟩ : BC.ExtLftCtx).NoForbidden τ := by
   simp only [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, Finset.empty_union]
   apply Finset.eq_empty_of_forall_notMem
   intro x hx
   obtain ⟨hxτ, hxC⟩ := Finset.mem_inter.mp hx
-  exact h x hxC (BC.Value.lifetimes_subset_allLifetimes _ hxτ)
+  exact h x hxC hxτ
 
 /-- In `⟨Γ_e, ∅, C⟩`, an optional lifetime outside `C` is not forbidden. -/
 theorem notForbidden {Γe : BC.LftCtx} {C : Finset BC.Lifetime} {a : Option BC.Lifetime}
@@ -241,7 +242,7 @@ theorem mutLoan_le {Α : BC.LftSet} {α β : Option BC.Lifetime} {τ : BC.Value}
     BCOriginStep D δ Γ Α (.mutLoan α τ) (.mutLoan β τ) := by
   intro Γe C hΓe _ hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .mutLoan rfl rfl (hΓe.lftLe hle)
     ⟨notForbidden fun c hc => (h c hc).1.1, notForbidden fun c hc => (h c hc).2.1⟩ ?_
@@ -255,7 +256,7 @@ theorem mutBorrow_ge {Α : BC.LftSet} {α β : Option BC.Lifetime} {τ_p τ_c τ
     BCOriginStep D δ Γ Α (.mutBorrow α τ_p τ_c) (.mutBorrow β τ_p τ'_c) := by
   intro Γe C hΓe hCH hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .mutBorrow rfl rfl (hΓe.lftLe hge)
     ⟨notForbidden fun c hc => (h c hc).1.1.1, notForbidden fun c hc => (h c hc).2.1.1⟩ ?_
@@ -270,7 +271,7 @@ theorem shrBorrow_ge {Α : BC.LftSet} {α β : Option BC.Lifetime} {τ : BC.Valu
     BCOriginStep D δ Γ Α (.shrBorrow α τ) (.shrBorrow β τ) := by
   intro Γe C hΓe _ hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .shrBorrow rfl rfl (hΓe.lftLe hge)
     ⟨notForbidden fun c hc => (h c hc).1.1, notForbidden fun c hc => (h c hc).2.1⟩ ?_
@@ -283,7 +284,7 @@ theorem shrLoan_le {Α : BC.LftSet} {α β : Option BC.Lifetime} {τ : BC.Value}
     BCOriginStep D δ Γ Α (.shrLoan α τ) (.shrLoan β τ) := by
   intro Γe C hΓe _ hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .shrLoan rfl rfl (hΓe.lftLe hle)
     ⟨notForbidden fun c hc => (h c hc).1.1, notForbidden fun c hc => (h c hc).2.1⟩ ?_
@@ -296,7 +297,7 @@ theorem resLoan_lft {Α : BC.LftSet} {α α' β β' : Option BC.Lifetime} {τ_p 
     BCOriginStep D δ Γ Α (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ_p τ_c β' τ_f) := by
   intro Γe C hΓe _ hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .resLoan rfl rfl (hΓe.lftLe hge) (hΓe.lftLe hle)
     ⟨notForbidden fun c hc => (h c hc).1.1.1.1.1, notForbidden fun c hc => (h c hc).2.1.1.1.1,
@@ -313,7 +314,7 @@ theorem resBorrow_lft {Α : BC.LftSet} {α α' β β' : Option BC.Lifetime} {τ_
     BCOriginStep D δ Γ Α (.resBorrow α τ_p β τ_f) (.resBorrow α' τ_p β' τ_f) := by
   intro Γe C hΓe _ hav
   have h := fun c hc => hav c hc
-  simp only [BC.Value.allLifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or, BC.LftVar.monadLift_eq_ofOpt,
     BC.LftVar.not_mem_freeLifetimes_ofOpt] at h
   refine .resBorrow rfl rfl (hΓe.lftLe hle) (hΓe.lftLe hge)
     ⟨notForbidden fun c hc => (h c hc).1.1.1.1, notForbidden fun c hc => (h c hc).2.1.1.1,
@@ -334,13 +335,40 @@ theorem of_empty_alpha {Α : BC.LftSet} {τ τ' : BC.Value} (h : BCOriginStep D 
     -ReservedLoan prepend to their chains. -/
 theorem kill {Α : BC.LftSet} {τ τ' : BC.Value} (h : BCOriginStep D δ Γ Α τ τ')
     {Γe : BC.LftCtx} {C : Finset BC.Lifetime} (hle : BC.Ctx.Le Γ.toLftCtx Γe) (hCH : C ⊆ Γ.hidden)
-    (hav : ∀ c ∈ C, c ∉ τ.allLifetimes ∧ c ∉ τ'.allLifetimes) (β : Option BC.Lifetime) :
+    (hav : ∀ c ∈ C, c ∉ τ.lifetimes ∧ c ∉ τ'.lifetimes) (β : Option BC.Lifetime) :
     BC.ExtSubtype D δ (((BC.ExtLftCtx.ext Γe).withConsumed C).kill β) Α .regular τ τ' := by
   have hk : ((BC.ExtLftCtx.ext Γe).withConsumed C).kill β = ⟨Γe.kill β, ∅, C⟩ := by
     simp only [BC.ExtLftCtx.kill, BC.ExtLftCtx.ext, BC.ExtLftCtx.withConsumed,
       Finset.empty_inter]
   rw [hk]
   exact h _ C (hle.trans (BC.Ctx.Le.kill_self Γe β)) hCH hav
+
+/-- **The leaf step of the growth write-backs** (`ForgettableU.write_back_grow`,
+    `HasType.write_back_grow_of_step`, whose leaf hypotheses range over the contexts `LeafCtx`
+    reached from the root): in a context binding nothing, weakening `Γ` and consuming only
+    lifetimes of `K ⊆ hidden(Γ)`, a BC-origin step whose smaller endpoint avoids `K` is an
+    extended step, and that endpoint has no forbidden lifetime (the larger one has none by
+    hypothesis). -/
+theorem leafStep {τ τ' : BC.Value} {K : Finset BC.Lifetime} (h : BCOriginStep D δ Γ ∅ τ τ')
+    (hK : K ⊆ Γ.hidden) (hτK : ∀ c ∈ K, c ∉ τ.lifetimes) {Γx : BC.ExtLftCtx} {Α : BC.LftSet}
+    (hΓ : Γx.exists = ∅) (hle : BC.Ctx.Le Γ.toLftCtx Γx.ctx) (hΓK : Γx.consumed ⊆ K)
+    (hnf : Γx.NoForbidden τ') :
+    BC.ExtSubtype D δ Γx Α .regular τ τ' ∧ Γx.NoForbidden τ := by
+  obtain ⟨ctx, ex, co⟩ := Γx
+  simp only at hΓ hle hΓK
+  subst hΓ
+  have hforb : ∀ x, x ∈ co → x ∈ (⟨ctx, ∅, co⟩ : BC.ExtLftCtx).forbidden := by
+    intro x hx
+    simp only [BC.ExtLftCtx.forbidden, Finset.empty_union]
+    exact hx
+  have hτ' : ∀ c ∈ co, c ∉ τ'.lifetimes := by
+    intro c hc hm
+    have hi := Finset.mem_inter.mpr ⟨hm, hforb c hc⟩
+    simp only [BC.ExtLftCtx.NoForbidden] at hnf
+    rw [hnf] at hi
+    exact Finset.notMem_empty c hi
+  exact ⟨(h ctx co hle (hΓK.trans hK) fun c hc => ⟨hτK c (hΓK hc), hτ' c hc⟩).retarget_alpha
+    (fun β hβ => absurd hβ (Finset.notMem_empty β)), noForbidden fun c hc => hτK c (hΓK hc)⟩
 
 /-- **BC-origin steps from `toBC(Γ)`** (K1(a)′ through the ranking bridge): a plain step valid
     in `toBC(Γ)` whose endpoints and enclosing shared-loan set avoid the hidden lifetimes is a
