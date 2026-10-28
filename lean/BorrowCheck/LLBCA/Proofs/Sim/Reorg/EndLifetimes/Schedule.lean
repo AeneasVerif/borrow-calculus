@@ -2055,7 +2055,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget _ _ hsub hforgetInner =>
+            | mutBorrow htarget _ _ hsub _ hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
@@ -2916,7 +2916,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
-          hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl
+          /- TODO(exadt-w3): PROTOTYPE (a′): the root budget `hidden(current)` among the live
+             hidden lifetimes (`hinv.hiddenInv.hiddenSub` gives `⊆ hidden(Γ)`). -/
+          hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl sorry
             hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow

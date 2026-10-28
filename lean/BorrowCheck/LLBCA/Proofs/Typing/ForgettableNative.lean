@@ -38,8 +38,8 @@ theorem ForgettableU.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .tuple hv hlenY hsumY hfund hlenU hsumU hUs ih
   case mutBorrow =>
     intros
-    rename_i hv hY hcs hch hc _
-    exact .mutBorrow hv hY hcs hch hc
+    rename_i hv hY hcs hch hnf hc _
+    exact .mutBorrow hv hY hcs hch hnf hc
   case deadMutBorrow =>
     intros
     rename_i hv hnf
@@ -78,8 +78,8 @@ theorem ForgettableU.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLf
     exact .deadShrBorrow hv
   case resLoan =>
     intros
-    rename_i hv hY hcs hch hc hbc _
-    exact .resLoan hv hY hcs hch hc hbc.inside_true
+    rename_i hv hY hcs hch hnf hc hbc _
+    exact .resLoan hv hY hcs hch hnf hc hbc.inside_true
   case resBorrow =>
     intros
     rename_i hv hbcT hbcF
@@ -204,11 +204,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
       cases hf with
-      | mutBorrow hv' hY₁ hcs hch hc =>
+      | mutBorrow hv' hY₁ hcs hch hnf hc =>
           cases hv'
-          refine .mutBorrow rfl hY₁ hcs ?_ (ih hr himg hadt hret hsub hc)
-          rw [hbc]
-          exact hch
+          refine .mutBorrow rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hc)
+          · rw [hbc]
+            exact hch
+          · rw [hbc]
+            exact hnf
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'
@@ -294,11 +296,13 @@ theorem ForgettableU.write {D : BC.DeclCtx} {Δ : TyVarCtx} {source target old n
       have hr := hread.after_child rfl
       have hbc := hinner.toBC_congr hr himg
       cases hf with
-      | resLoan hv' hY₁ hcs hch hc hfut =>
+      | resLoan hv' hY₁ hcs hch hnf hc hfut =>
           cases hv'
-          refine .resLoan rfl hY₁ hcs ?_ (ih hr himg hadt hret hsub hc) hfut
-          rw [hbc]
-          exact hch
+          refine .resLoan rfl hY₁ hcs ?_ ?_ (ih hr himg hadt hret hsub hc) hfut
+          · rw [hbc]
+            exact hch
+          · rw [hbc]
+            exact hnf
       | lit hv' | var hv' | deadMutBorrow hv' | mutLoan hv' | cyclicMutLoan hv'
       | cyclicMutBorrow hv' | virtualMutLoan hv' | fakeMutLoan hv' | shrLoan hv'
       | shrBorrow hv' | deadShrBorrow hv' | resBorrow hv' | activatedResBorrow hv'

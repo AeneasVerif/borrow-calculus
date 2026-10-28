@@ -241,6 +241,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           simp only [Value.toBC] at hf
           obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv hf
           exact .mutBorrow rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub)
+            (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
             (ih (by simp only [Value.mutBorrow.sizeOf_spec] at hs; omega) hwf.2.2.2.1
               (hret.filterLe (some α₀)) hS (budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
               (hdist.read (.derefMutBorrow rfl rfl (.base rfl rfl))) hc.change_alpha_inside)
@@ -388,6 +389,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               have hYc : v_c.hiddenOf ≤ Y :=
                 budget_of_hiddenOf_le (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY
               exact .resLoan rfl hYc (by simp [BC.ExtLftCtx.ext]) hchain
+                (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
                 ((Forgettable.none_mu_dead hdead hfc.of_empty_alpha).mono_budget hYc)
                 (chainForget_ext hfuture)
           | true =>
@@ -395,6 +397,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
               obtain ⟨hborrow, hfuture⟩ := xf_resLoan_inv hf
               obtain ⟨hsub, hc⟩ := xf_mutBorrow_inv hborrow
               exact .resLoan rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub)
+                (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
                 (ih hlt hwf.2.2.2.1 (hret.filterLe (some α₀)) hS (budget_of_hiddenOf_le
                   (by simp [Value.hiddenOf, Value.hiddenAdt, Value.retained]) hY)
                   (hdist.read (.resLoan rfl rfl (.base rfl rfl))) hc.change_alpha_inside)

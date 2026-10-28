@@ -775,7 +775,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.1 hw.1
           (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))
           (hs.mono (Value.sizeOf_childAt (e := .ifThenElse) rfl)) hfr.1 hc) ht
-  | resLoan he hY hcs hsub hf hfuture =>
+  | resLoan he hY hcs hsub hnf₀ hf hfuture =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       rename_i c res vis ℓ α₀ β₀ α β p f ts _
@@ -784,7 +784,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (e := .loan) rfl
       have hrel := c.cyclicSnapshot_repr_of hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc (hs.mono hlt)
       have hob := (hs c _ hidden hlt (hv.2.2.2.1.to_allowDead hD) hbc).1
-      refine .resLoan rfl hY hcs ?_
+      refine .resLoan rfl hY hcs ?_ (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
             hbc (hs.mono hlt) hfr.2.2.2.2.1 hf) hfuture
       exact Chain.cons_kill_subtype (hrel.toBC_subtype_empty hob (hv.2.2.2.1.weak hD)) hsub
@@ -925,14 +925,14 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       -- (`Value.cyclicSnapshot_frozen_forgettable`) is stated in; the snapshot prepends chain
       -- steps, which must be lifted to a context consuming lifetimes.
       sorry
-  | @mutBorrow _ _ Α_f _ _ inside v c ℓ β₀ β τ_p_0 τ_p Y₁ heq hY hcs hsub hf =>
+  | @mutBorrow _ _ Α_f _ _ inside v c ℓ β₀ β τ_p_0 τ_p Y₁ heq hY hcs hsub _ hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hbc := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .mutBorrow ℓ β₀ β τ_p_0 τ_p c) (e := .deref) rfl
       have hrel := c.cyclicSnapshot_repr_of hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc (hs.mono hlt)
       have hob := (hs c _ hidden hlt (hv.2.2.2.1.to_allowDead hD) hbc).1
-      refine .mutBorrow rfl hY hcs ?_
+      refine .mutBorrow rfl hY hcs ?_ (by rw [BC.ExtLftCtx.kill_ext]; exact BC.ExtLftCtx.noForbidden_ext _ _)
         (Value.cyclicSnapshot_frozen_forgettable hidden hD
           hv.2.2.2.1 hw.2.2.2.1 hbc (hs.mono hlt) hfr.2.2.2.2 hf)
       exact Chain.cons_kill_subtype (hrel.toBC_subtype_empty hob (hv.2.2.2.1.weak hD)) hsub

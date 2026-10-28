@@ -471,11 +471,13 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
           subst hp
           subst hout
           cases hf with
-          | mutBorrow he hY hcs hsub hin =>
+          | mutBorrow he hY hcs hsub hnf hin =>
               cases he
-              refine .mutBorrow rfl hY hcs ?_ (ih hw hin)
-              rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
-              exact hsub
+              refine .mutBorrow rfl hY hcs ?_ ?_ (ih hw hin)
+              · rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
+                exact hsub
+              · rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
+                exact hnf
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | fakeMutLoan hinner ih =>
@@ -512,11 +514,13 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Ext
           subst hp
           subst hout
           cases hf with
-          | resLoan he hY hcs hsub hin hbc =>
+          | resLoan he hY hcs hsub hnf hin hbc =>
               cases he
-              refine .resLoan rfl hY hcs ?_ (ih hw hin) hbc
-              rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
-              exact hsub
+              refine .resLoan rfl hY hcs ?_ ?_ (ih hw hin) hbc
+              · rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
+                exact hsub
+              · rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
+                exact hnf
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hinner ih =>

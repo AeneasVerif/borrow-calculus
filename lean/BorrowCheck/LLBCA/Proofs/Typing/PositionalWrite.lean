@@ -1230,6 +1230,19 @@ private theorem prepend_step {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c c' : Va
   exact (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
     (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
 
+/-- The premise `no_forbidden(kill(Γ, β^?), toBC(c'))` of Forgettable-MutableBorrow /
+    -ReservedLoan after a write binding nothing (`Write.extSubtype_back`). -/
+private theorem write_noForbidden {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c c' : Value}
+    {Q : PathElems} (hw : Write c Q new c')
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, Γ.exists = ∅ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hr : Read c Q old) {Γ : BC.ExtLftCtx} {K : Finset Lifetime} (hΓ : Γ.exists = ∅)
+    (hΓK : Γ.consumed ⊆ K) (hcnf : c.toBC.lifetimes ∩ K = ∅) (β : Option Lifetime) :
+    (Γ.kill β).NoForbidden c'.toBC := by
+  have hk : (Γ.kill β).exists = ∅ := by simp [BC.ExtLftCtx.kill, hΓ]
+  exact (Write.extSubtype_back hw hleafStep hr (Α := ∅) hk (noForbidden_of_avoid hk hΓK hcnf)).2
+
 /-- Lean-only: a context reached by the growth write-backs from a root lifetime context `Γ₀`:
     it binds nothing, weakens `Γ₀` (Forgettable-MutableBorrow / -ReservedLoan kill, the fields
     of a folded ADT extend it) and consumes only lifetimes of `K` (the siblings' binding
@@ -1277,6 +1290,20 @@ private theorem prepend_step_in {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c c' :
     (noForbidden_of_avoid hk.1 hk.2.2 hcnf)
   exact (Chain.of_ext (Y := ((0 : Multiset Lifetime) : LftMultiset)) hstep).append hch
     (fun γ => by simp only [LftMultiset.count_ofMultiset, Multiset.count_zero, zero_add, le_refl])
+
+/-- `write_noForbidden` with the leaf step needed only in the contexts reached (`LeafCtx`). -/
+private theorem write_noForbidden_in {D : BC.DeclCtx} {Δ : TyVarCtx} {old new c c' : Value}
+    {Q : PathElems} {Γ₀ : BC.LftCtx} {K : Finset Lifetime} (hw : Write c Q new c')
+    (hleafStep : ∀ {Γ : BC.ExtLftCtx} {Α : BC.LftSet}, LeafCtx Γ₀ K Γ →
+      Γ.NoForbidden old.toBC →
+      BC.ExtSubtype D Δ.toBC Γ Α .regular new.toBC old.toBC ∧ Γ.NoForbidden new.toBC)
+    (hr : Read c Q old) {Γ : BC.ExtLftCtx} (hΓ : LeafCtx Γ₀ K Γ)
+    (hcnf : c.toBC.lifetimes ∩ K = ∅) (β : Option Lifetime) :
+    (Γ.kill β).NoForbidden c'.toBC := by
+  have hk := LeafCtx.killCtx hΓ β
+  exact (Write.extSubtype_back_in (R := LeafCtx Γ₀ K) (fun h => h.1)
+    (fun h => LeafCtx.sealCtx h) (fun h => LeafCtx.restrictCtx h _) hw hleafStep hr (Α := ∅) hk
+    (noForbidden_of_avoid hk.1 hk.2.2 hcnf)).2
 
 private theorem mem_list_sum_multiset {γ : Lifetime} :
     ∀ {l : List (Multiset Lifetime)}, γ ∈ l.sum → ∃ Z ∈ l, γ ∈ Z
@@ -1364,9 +1391,10 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
     obtain ⟨hpc, hcK, hcnf⟩ := write_back_child rfl hpath hvK
     have hrc := hr.after_child rfl
     cases h with
-    | mutBorrow he hY hcs hch hin =>
+    | mutBorrow he hY hcs hch _ hin =>
       cases he
       refine .mutBorrow rfl hY hcs (prepend_step hinner hleafStep hrc hΓ hΓK hcnf hch)
+        (write_noForbidden hinner hleafStep hrc hΓ hΓK hcnf _)
         (ih hadt hret hleafStep hleafForget hrc hpc hcK hΓ hΓK hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin)
     | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hv hP hout hinner ih =>
@@ -1422,9 +1450,10 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
     obtain ⟨hpc, hcK, hcnf⟩ := write_back_child rfl hpath hvK
     have hrc := hr.after_child rfl
     cases h with
-    | resLoan he hY hcs hch hin hbc' =>
+    | resLoan he hY hcs hch _ hin hbc' =>
       cases he
       exact .resLoan rfl hY hcs (prepend_step hinner hleafStep hrc hΓ hΓK hcnf hch)
+        (write_noForbidden hinner hleafStep hrc hΓ hΓK hcnf _)
         (ih hadt hret hleafStep hleafForget hrc hpc hcK hΓ hΓK hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin) hbc'
     | _ => simp only [reduceCtorEq] at *
   | activatedResLoan hv hP hout hinner ih =>
@@ -1551,8 +1580,12 @@ theorem ForgettableU.write_back {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Valu
           simp only [List.getElem_set_self]
           have hc := hall i hi hj' hj''
           rw [hvi] at hc
-          have hΓK' : (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed
-              ⊆ K := Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed ∪
+              (lftBudgetSumExcept Us i).toFinset else ∅)).consumed ⊆ K := by
+            simp only [BC.ExtLftCtx.withConsumed]
+            split
+            case isTrue => exact Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+            case isFalse => exact Finset.empty_subset _
           exact ih hadt hret hleafStep hleafForget hrc hpc hcK hΓ'e hΓK' (hYsK i hj')
             (hUsK i hj'') (noForbidden_of_avoid hΓ'e hΓK' hcnf) hc
         · simp only [List.getElem_set_ne (fun h => hji h.symm)]
@@ -1761,11 +1794,13 @@ theorem ForgettableU.write_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Val
     subst hv hP hout
     have hrc := hr.after_child rfl
     cases h with
-    | mutBorrow he hY hcs hch hin =>
+    | mutBorrow he hY hcs hch hnf hin =>
       cases he
-      refine .mutBorrow rfl hY hcs ?_ (ih hbc hadt hret hleaf hrc hin)
-      rw [hinner.toBC_congr hrc hbc]
-      exact hch
+      refine .mutBorrow rfl hY hcs ?_ ?_ (ih hbc hadt hret hleaf hrc hin)
+      · rw [hinner.toBC_congr hrc hbc]
+        exact hch
+      · rw [hinner.toBC_congr hrc hbc]
+        exact hnf
     | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hv hP hout hinner ih =>
     subst hv hP hout
@@ -1811,11 +1846,13 @@ theorem ForgettableU.write_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {old new : Val
     subst hv hP hout
     have hrc := hr.after_child rfl
     cases h with
-    | resLoan he hY hcs hch hin hbc' =>
+    | resLoan he hY hcs hch hnf hin hbc' =>
       cases he
-      refine .resLoan rfl hY hcs ?_ (ih hbc hadt hret hleaf hrc hin) hbc'
-      rw [hinner.toBC_congr hrc hbc]
-      exact hch
+      refine .resLoan rfl hY hcs ?_ ?_ (ih hbc hadt hret hleaf hrc hin) hbc'
+      · rw [hinner.toBC_congr hrc hbc]
+        exact hch
+      · rw [hinner.toBC_congr hrc hbc]
+        exact hnf
     | _ => simp only [reduceCtorEq] at *
   | activatedResLoan hv hP hout hinner ih =>
     subst hv hP hout
@@ -2267,9 +2304,10 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
     obtain ⟨hpc, hcK, hcnf⟩ := write_back_child rfl hpath hvK
     have hrc := hr.after_child rfl
     cases h with
-    | mutBorrow he hY hcs hch hin =>
+    | mutBorrow he hY hcs hch _ hin =>
       cases he
       refine .mutBorrow rfl hY hcs (prepend_step_in hinner hleafStep hrc ⟨hΓ, hle, hΓK⟩ hcnf hch)
+        (write_noForbidden_in hinner hleafStep hrc ⟨hΓ, hle, hΓK⟩ hcnf _)
         (ih hleafStep hleafForget hrc (grow_child rfl hgrow) hpc hcK hΓ hle hΓK hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin)
     | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hv hP hout hinner ih =>
@@ -2325,9 +2363,10 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
     obtain ⟨hpc, hcK, hcnf⟩ := write_back_child rfl hpath hvK
     have hrc := hr.after_child rfl
     cases h with
-    | resLoan he hY hcs hch hin hbc' =>
+    | resLoan he hY hcs hch _ hin hbc' =>
       cases he
       exact .resLoan rfl hY hcs (prepend_step_in hinner hleafStep hrc ⟨hΓ, hle, hΓK⟩ hcnf hch)
+        (write_noForbidden_in hinner hleafStep hrc ⟨hΓ, hle, hΓK⟩ hcnf _)
         (ih hleafStep hleafForget hrc (grow_child rfl hgrow) hpc hcK hΓ hle hΓK hYK hUK (noForbidden_of_avoid hΓ hΓK hcnf) hin) hbc'
     | _ => simp only [reduceCtorEq] at *
   | activatedResLoan hv hP hout hinner ih =>
@@ -2448,8 +2487,12 @@ theorem ForgettableU.write_back_grow {D : BC.DeclCtx} {Δ : TyVarCtx} {old new :
       · by_cases hij : i = j
         · subst hij
           simp only [List.getElem_set_self]
-          have hΓK' : (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Us i).toFinset)).consumed
-              ⊆ K := Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+          have hΓK' : (Γ'.withConsumed (if cons then Γ'.consumed ∪
+              (lftBudgetSumExcept Us i).toFinset else ∅)).consumed ⊆ K := by
+            simp only [BC.ExtLftCtx.withConsumed]
+            split
+            case isTrue => exact Finset.union_subset (hΓ'c ▸ hΓK) (budgetSumExcept_subset_of_all hUsK i)
+            case isFalse => exact Finset.empty_subset _
           exact ih hleafStep hleafForget hrc (grow_child hch hgrow) hpc hcK hΓ'e hle' hΓK' (hYsK i hiY) (hUsK i hiU)
             (noForbidden_of_avoid hΓ'e hΓK' hcnf) (hall i hi hiY hiU)
         · simp only [List.getElem_set_ne hij]

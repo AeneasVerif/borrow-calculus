@@ -1279,7 +1279,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
     intro _ _ _ Y U inside v f τs τ_fn τ_fn_0 hv _ _ _ _ _ _ _ _ _
     exact .fnPtr hv
   case resLoan =>
-    intro Γx μ Α Y U inside source c res vis ℓ a₀ b₀ γ b p f ts Y₁ hv hY₁ hcs ht hc hf ih C hΓx hC
+    intro Γx μ Α Y U inside source c res vis ℓ a₀ b₀ γ b p f ts Y₁ hv hY₁ hcs ht hnf hc hf ih C hΓx hC
       hμ hΑ hal hw hret hYα
     subst hΓx
     subst hv
@@ -1302,7 +1302,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (BC.Value.WellFormed.iff_closed_L.mpr ⟨hw.2.2.2.1.toBC_closed, hw.2.2.2.1.toBC⟩)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hcLive)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1) ht
-    exact .resLoan rfl hY₁ hcs ht'
+    exact .resLoan rfl hY₁ hcs ht' (by simpa only [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.kill, Finset.empty_inter, Finset.empty_union] using hnf)
       ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2.1
         ⟨_, hw.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_wc (filterLe_addLive_kept hfresh)) hf'
   case resBorrow =>
@@ -1425,7 +1425,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       -- (ExtForgettable metatheory for `Γ ∪ {μ^? ≤ η⃗}`).
       sorry
   case mutBorrow =>
-    intro Γx μ _ Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner ih C hΓx hC hμ _ hal hwf
+    intro Γx μ _ Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hnf hinner ih C hΓx hC hμ _ hal hwf
       hret hYα
     subst hΓx
     subst hv
@@ -1445,7 +1445,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (BC.Value.WellFormed.iff_closed_L.mpr ⟨hwf.2.2.2.1.toBC_closed, hwf.2.2.2.1.toBC⟩)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτ_c)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1) hsub
-    exact .mutBorrow rfl hY₁ hcs hsub'
+    exact .mutBorrow rfl hY₁ hcs hsub' (by simpa only [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, BC.ExtLftCtx.kill, Finset.empty_inter, Finset.empty_union] using hnf)
       ((ih C rfl hC hne (BC.LftSet.filterLe_ne_fresh hfresh) hal.2.2.2.2
         ⟨_, hwf.2.2.2.1⟩ (by simpa only [Value.retained] using hret) hYα).change_alpha_wc (filterLe_addLive_kept hfresh))
   case deadMutBorrow =>

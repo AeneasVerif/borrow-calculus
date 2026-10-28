@@ -227,6 +227,11 @@ private theorem extLike_kill {Γ : BC.ExtLftCtx} (hΓ : Γ.exists = ∅ ∧ Γ.c
     (α : Option Lifetime) : (Γ.kill α).exists = ∅ ∧ (Γ.kill α).consumed = ∅ := by
   simp [BC.ExtLftCtx.kill, hΓ.1, hΓ.2]
 
+/-- No forbidden lifetime in a context binding and consuming nothing. -/
+private theorem noForbidden_of_extLike {Γ : BC.ExtLftCtx} (hΓ : Γ.exists = ∅ ∧ Γ.consumed = ∅)
+    (τ : BC.Value) : Γ.NoForbidden τ := by
+  simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden, hΓ.1, hΓ.2]
+
 /-- Plain subtyping is extended subtyping in a context binding and consuming nothing. -/
 private theorem subtype_toExt_of_extLike {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {a b : BC.Value}
@@ -306,12 +311,13 @@ theorem Write.rebase_cyclicBase_forgettable
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | mutBorrow hv hY hcs ht hi =>
+      | mutBorrow hv hY hcs ht _ hi =>
           cases hv
           have hr := hread.after_child rfl
           exact .mutBorrow rfl hY hcs
             (Chain.cons (subtype_toExt_of_extLike (extLike_kill hΓ _)
               ((hw.rebase_cyclicBase_image hr hs hsw.2.1 ∅).kill_mono _)) ht)
+            (noForbidden_of_extLike (extLike_kill hΓ _) _)
             (ih hr hs hi hsw.2.1 hΓ rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
@@ -321,12 +327,13 @@ theorem Write.rebase_cyclicBase_forgettable
   | resLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | resLoan hv hY hcs ht hi hf =>
+      | resLoan hv hY hcs ht _ hi hf =>
           cases hv
           have hr := hread.after_child rfl
           exact .resLoan rfl hY hcs
             (Chain.cons (subtype_toExt_of_extLike (extLike_kill hΓ _)
               ((hw.rebase_cyclicBase_image hr hs hsw.1 ∅).kill_mono _)) ht)
+            (noForbidden_of_extLike (extLike_kill hΓ _) _)
             (ih hr hs hi hsw.1 hΓ rfl) hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv

@@ -512,10 +512,11 @@ theorem ForgettableU.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Op
   | .resBorrow .., _, _, _, _, h | .cyclicResBorrow .., _, _, _, _, h => h
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, Y, U, inside, h => by
       cases h with
-      | resLoan hv hY hcs ht hc hf =>
+      | resLoan hv hY hcs ht hnf hc hf =>
           cases hv
           exact .resLoan rfl hY hcs
             (by simpa only [Value.toBC_dropDeadHidden] using ht)
+            (by simpa only [Value.toBC_dropDeadHidden] using hnf)
             (ForgettableU.dropDeadHidden c hc) hf
       | _ => simp only [reduceCtorEq] at *
   | .activatedResLoan _ _ _ _ _ c _, Α, Y, U, inside, h => by
@@ -566,10 +567,11 @@ theorem ForgettableU.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Op
       | _ => simp only [reduceCtorEq] at *
   | .mutBorrow _ _ _ _ _ c, Α, Y, U, inside, h => by
       cases h with
-      | mutBorrow hv hY hcs hsub hinner =>
+      | mutBorrow hv hY hcs hsub hnf hinner =>
           cases hv
           exact .mutBorrow rfl hY hcs
             (by simpa only [Value.toBC_dropDeadHidden] using hsub)
+            (by simpa only [Value.toBC_dropDeadHidden] using hnf)
             (ForgettableU.dropDeadHidden c hinner)
       | _ => simp only [reduceCtorEq] at *
   | .virtualMutLoan _ _ w _ _, Α, Y, U, inside, h => by

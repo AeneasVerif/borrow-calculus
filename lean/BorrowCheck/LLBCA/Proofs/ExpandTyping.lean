@@ -457,7 +457,7 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .cyclicResBorrow rfl hbc'
-      | resLoan he hY hcs hsub hin hbc =>
+      | resLoan he hY hcs hsub hnf hin hbc =>
           subst he
           rename_i w res vis ℓ α₀ β₀ α β p f ts _
           simp only [Value.WeakWellFormed] at hw
@@ -477,6 +477,7 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           rw [← latestFuture_map (BC.Value.expandFn s c)] at hbc'
           simp only [Value.expandFn]
           exact .resLoan rfl hY hcs hsub'
+            (by rw [Value.toBC_expand s c w hgw]; exact hnf.expandFn s c)
             (ih (by simp at hsz; omega) hin hw.1 hv.2.2.2.2.1 hgw hX) hbc'
       | activatedResLoan he hnf hloan hin =>
           subst he
@@ -549,7 +550,7 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           simpa only [List.getElem_map] using
             ih (by simp only [Value.tuple.sizeOf_spec] at hsz; omega) (hin i hi hi' hi'') hwi hvi
               (hg.child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi])) hX
-      | mutBorrow he hY hcs hsub hin =>
+      | mutBorrow he hY hcs hsub hnf hin =>
           subst he
           rename_i w ℓ β₀ β p₀ p _
           simp only [Value.WeakWellFormed] at hw
@@ -560,6 +561,7 @@ theorem ForgettableU.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           rw [← Value.toBC_expand s c w hgw] at hsub'
           simp only [Value.expandFn]
           exact .mutBorrow rfl hY hcs hsub'
+            (by rw [Value.toBC_expand s c w hgw]; exact hnf.expandFn s c)
             (ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw hX)
       | adt he hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenU hconsY hnconsY hUs hin =>
           subst he

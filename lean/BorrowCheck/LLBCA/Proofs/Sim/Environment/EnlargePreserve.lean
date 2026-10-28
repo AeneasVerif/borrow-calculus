@@ -339,11 +339,11 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets he
       exact .cyclicResBorrow rfl hf
   case resLoan =>
-      intro Γ μ Α Y U inside v v_c res vis ℓ α₀ β₀ α β τ_p τ_f τs Y₁ hv hY hcs hs hc hf ih v' he hg
+      intro Γ μ Α Y U inside v v_c res vis ℓ α₀ β₀ α β τ_p τ_f τs Y₁ hv hY hcs hs hnf hc hf ih v' he hg
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_resLoan_of_eraseCyclicSets he
-      rw [← Value.toBC_eq_of_eraseCyclicSets hu] at hs
-      exact .resLoan rfl hY hcs hs (ih _ hu (hg.child (e := .loan) rfl rfl)) hf
+      rw [← Value.toBC_eq_of_eraseCyclicSets hu] at hs hnf
+      exact .resLoan rfl hY hcs hs hnf (ih _ hu (hg.child (e := .loan) rfl rfl)) hf
   case activatedResLoan =>
       intro Γ μ Α Y U inside v v_l α β τ_p τ_c τ_f ηs hv hnf hloan hc ih v' he hg
       subst hv
@@ -379,11 +379,11 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
             (by simp [Value.childAt, List.getElem?_eq_getElem (show i < vs.length by omega)])
             (by simp [Value.childAt, List.getElem?_eq_getElem hi])))
   case mutBorrow =>
-      intro Γ μ Α Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY hcs hs hc ih v' he hg
+      intro Γ μ Α Y U inside v v_c ℓ β₀ β τ_p_0 τ_p Y₁ hv hY hcs hs hnf hc ih v' he hg
       subst hv
       obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he
-      rw [← Value.toBC_eq_of_eraseCyclicSets hu] at hs
-      exact .mutBorrow rfl hY hcs hs (ih _ hu (hg.child (e := .deref) rfl rfl))
+      rw [← Value.toBC_eq_of_eraseCyclicSets hu] at hs hnf
+      exact .mutBorrow rfl hY hcs hs hnf (ih _ hu (hg.child (e := .deref) rfl rfl))
   case adt =>
       intro Γ μ Α Y U inside v T T_d n cons αs τs vs ηs Γ' Ys Us hv hd hcons hlenτ hn hlenvs hfold
         hΓ' hlenY hlenU hconsY hnconsY hUs hc ih v' he hg
