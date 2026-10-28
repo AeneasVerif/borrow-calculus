@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ReservedActivation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PairedNormalization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivateShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedCyclicActivateShared
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvMove
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
@@ -2885,8 +2886,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     -- returned value has no retained lifetime outside `hidden(current)` (needs
                     -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the
                     -- cyclic-set coverage and (3) the transport hidden-freeness of the moved,
-                    -- subtyped current value, and of the new mutable pair (needs the loan's future
-                    -- views free of `hidden_adt(current)`).
+                    -- subtyped current value (Subtype-MutableLoan appends stored views of the pairs
+                    -- inside it), and of the new mutable pair (from clauses 4 and 7 of
+                    -- `Env.TransportHiddenFree`).
                     exact sorry
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
@@ -3032,17 +3034,14 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                 have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
                   have h := hloan.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
                   simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+                have hadtCutEq : cut.hiddenAdt = current.hiddenAdt := Finset.ext fun x => by
+                  rw [← Value.mem_hiddenAdtM, ← Value.mem_hiddenAdtM, hcutM]
                 have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧
-                    Ω'.TransportHiddenFree := by
-                  -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
-                  -- cutting a cyclic reservation inside its loan. The created cyclic reserved pair
-                  -- has `Α_c = ∅` (covered trivially) and its borrow-side transport clause comes
-                  -- from the reserved pair's (`cut.toBC = current.toBC`, same promised views); its
-                  -- loan-side clause (6) needs the loan's future views `f_l :: ts_l` free of
-                  -- `hidden_adt(current)`, which `Env.TransportHiddenFree` does not record for
-                  -- (non-cyclic) reserved loans; the other pairs inside `cut` are now read through
-                  -- the cyclic loan (anchor reset to `∅`) and need a read-back.
-                  exact sorry
+                    Ω'.TransportHiddenFree :=
+                  Env.cyclicCut_coveredAndTransportFree hinv.hiddenInv.cyclicCover
+                    hinv.hiddenInv.transportFree hinv.wellFormed.loanUnique
+                    hinv.wellFormed.borrowUnique hloan hinner hdead hwrite hto hadtCutEq
+                    houterWrite
                 exact ⟨houterWrite.hiddenOf_toFinset_subset hloan hinv.hiddenInv.hiddenSub
                     (hnew.1.trans hcurSub),
                   houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct

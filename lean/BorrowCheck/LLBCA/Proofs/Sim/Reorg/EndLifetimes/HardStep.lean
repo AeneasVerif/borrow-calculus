@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Resto
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.LocalCleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.CyclicPair
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenInvMove
 
 @[expose] public section
 
@@ -1307,14 +1308,12 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
                   (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h))
             case inr =>
               simp [Value.hiddenOf, Value.hiddenAdt, Value.retained] at h
-          have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₁ ∧ Ω₁.TransportHiddenFree := by
-            -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
-            -- ReorgEnd-MutableBorrow-Cyclic. The created pair is covered trivially (`Α_c = ∅`) and
-            -- its transport clause comes from the mutable pair's (same retained value up to the
-            -- loan conversion, same future views); the other pairs keep their heads but are now
-            -- read through `cycle` instead of `deref` at `π_b` (anchor reset to `∅`, below the
-            -- dead `α₀`): needs a read-back relating the two paths.
-            exact sorry
+          have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₁ ∧ Ω₁.TransportHiddenFree :=
+            Env.mbCyclic_coveredAndTransportFree hinv.hiddenInv.cyclicCover
+              hinv.hiddenInv.transportFree hinv.wellFormed.loanUnique
+              hinv.wellFormed.borrowUnique hborrow hreadInner hα₀ hα'opt hwriteInner
+              (Finset.ext fun x => by rw [← Value.mem_hiddenAdtM, ← Value.mem_hiddenAdtM, hM])
+              hwrite_b
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
             (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2⟩)⟩,
       hnosb₁⟩
