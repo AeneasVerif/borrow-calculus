@@ -256,44 +256,15 @@ theorem Env.SimInvariant.addHiddenConstraint {Δ : TyVarCtx}
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) Ω) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
       (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) [] Ω := by
-  let Γ' := Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
-      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2
-  have hctx : BC.Ctx.Le Γ Γ' :=
-    BC.Ctx.Le.addConstraint (Γ := Γ.toLftCtx) ⟨«λ», η⟩
-      (Finset.mem_sdiff.mp hlive).1 (Γ.hiddenLive hη)
-  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
-    constructor
-    · intro c hc
-      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
-      exact BC.LftLe.assum
-        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
-          ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
-    · intro γ hnot
-      exact BC.LftDead.mem (fun hl => hnot (by
-        simpa [Γ', LftCtx.addConstraint, BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
-          BC.LftLive] using hl))
-  have hDeadBack : ∀ γ : Option Lifetime,
-      BC.LftDead Γ' γ → BC.LftDead Γ γ := by
-    intro γ hdead
-    cases γ with
-    | none => exact BC.LftDead.empty
-    | some x =>
-        refine BC.LftDead.mem (fun hl => ?_)
-        exact hdead.not_live
-          (by simpa [Γ', LftCtx.addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hl)
-  /- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ`, i.e. `λ ≤ η` already derivable in `Γ`
-     (FALSE in general: the rule adds it because it is not). It transports the well-formedness
-     to `Γ'` (`Env.SimInvariant.mono`); needs a one-way weakening for constraints whose longer
-     lifetime is hidden (as for `rvShrBorrowFresh_sim` and `Env.SimInvariant.addConstraint`). -/
-  exact hinv.mono hctx sorry (fun _ hγ => hγ) rfl hhcv hDeadBack
-    (fun _ hγ => hγ)
-    (fun hlookup =>
-      BC.Value.AllFrozen.mono (Γ := Γ.toLftCtx) (Γ' := Γ'.toLftCtx) (fun _ hγ => hγ)
-        (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
-    (fun hconstraint => by
-      obtain ⟨τ, hlookup, hforget⟩ :=
-        hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+  have hext : Γ.HiddenExt (Γ.addConstraint ⟨«λ», η⟩ (Finset.mem_sdiff.mp hlive).1
+      (Γ.hiddenLive hη) (Finset.mem_sdiff.mp hlive).2) := by
+    refine ⟨rfl, rfl, rfl, fun _ hc => Finset.mem_insert_of_mem hc, ?_⟩
+    intro c hc hnot
+    simp only [LftCtx.addConstraint, BC.LftCtx.addConstraint] at hc
+    rcases Finset.mem_insert.mp hc with rfl | hc'
+    · exact ⟨(Finset.mem_sdiff.mp hlive).2, hη⟩
+    · exact absurd hc' hnot
+  exact hinv.addHidden hext (by simpa [Env.consAnonList] using hhcv)
 
 /-- Adding a constraint whose longer lifetime is hidden leaves BC's view unchanged. -/
 theorem LftCtx.toBC_addHiddenConstraint {Γ : LftCtx} {«λ» η : Lifetime}
