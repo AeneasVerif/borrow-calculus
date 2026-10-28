@@ -39,7 +39,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
-      OutcomeFrame Γ₀ Ω out
+      OutcomeFrame Γ₀ Γ.hidden Ω out
 
 /-- A function pointer reads only itself. -/
 private theorem Read.fnPtr_eq {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
@@ -858,7 +858,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_r : LftCtx} {Γ�
     ∃ Γ'' Ω_fin, Reorg D Δ Γ_r Ω'' Γ'' Ω_fin ∧ Γ''.toBC = Γ.toBC ∧
       Env.SimInvariant D Δ Γ'' [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
-      FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
+      HFrameTransport Γ_r.hidden Γ''.hidden Ω''.outFrames Ω_fin.outFrames ∧
       ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
         w.Frozen (payloadBase Γ₀ Γ''.hidden) := by
   -- TODO(exadt-w3): the proof of the former `callPtr_return` (git `HEAD`, kept in
@@ -1166,7 +1166,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 ⟨η, η.injective, fun s hs => (hηagree s hs).trans (hagree' s hs), hmemOut⟩,
                 ⟨?_, hvarsfin⟩⟩
               rw [← hframes₁]
-              exact hframeR.trans hframefin
+              exact (HFrameTransport.of_plain (FrameTransport.refl _)
+                hext.2.2.1.symm.subset).trans (hframeR.trans hframefin)
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
           | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
           | loopExit hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs

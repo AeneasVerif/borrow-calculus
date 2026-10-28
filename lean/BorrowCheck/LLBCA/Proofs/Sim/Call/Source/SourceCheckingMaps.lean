@@ -293,11 +293,11 @@ theorem SourceResult.recheck
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
     {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
-    {Out : Set BC.Outcome} {out : Outcome}
+    {Out : Set BC.Outcome} {out : Outcome} {H : Finset Lifetime}
     (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
     (hρ' : PreparedCheckingMap (imported.image ν₀) S' ρ')
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E Out out) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' E Out out := by
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S H E Out out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' H E Out out := by
   obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
   unfold SourceResult
   simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
@@ -364,13 +364,13 @@ theorem SourceResult.of_checkingFamily
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
     {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
-    {Out C : Set BC.Outcome} {out : Outcome}
+    {Out C : Set BC.Outcome} {out : Outcome} {H : Finset Lifetime}
     (hD : D.WellFormed) (hσc : ∀ x, (σ.ty x).ClosedIn [])
     (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
     (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
       (fun Ω => Ω.substSymbols ρ₀) Out o)
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E C out) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ E Out out := by
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S H E C out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ H E Out out := by
   obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
   have hcomp : PreparedCheckingMap (imported.image ν₀) ∅ (ρ ∘ ρ₀) := by
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
@@ -425,10 +425,11 @@ theorem SourceResult.sequence_exit
     {f_d : BC.FunDecl} {σ : BC.Subst} {E : Env}
     {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
     {Out : Set BC.Outcome} {cont : BC.Outcome → Set BC.Outcome} {out : Outcome}
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E Out out)
+    {H : Finset Lifetime}
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S H E Out out)
     (hn : ¬ out.isUnit)
     (hc : ∀ o ∈ Out, (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o = {o}) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S H E
       {q | ∃ p ∈ Out, q ∈ cont p} out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)

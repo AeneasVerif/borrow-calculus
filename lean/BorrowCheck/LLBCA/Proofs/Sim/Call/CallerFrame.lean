@@ -12,6 +12,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenFrameTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.EvalStatement
@@ -25,6 +26,14 @@ namespace BorrowCheck.LLBCA.Call
 def ErasedValidTransport (u u' : Value) : Prop :=
   ∀ Ξ : BC.LftCtx, u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
     u'.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ
+
+/-- Proof-only: `ErasedValidTransport` relative to hidden sets: validity of the erased view
+    carries over from contexts where the hidden lifetimes `H` are live to contexts where the
+    hidden lifetimes `H'` are (as `HFrameTransport`). -/
+def ErasedValidTransportH (H H' : Finset Lifetime) (u u' : Value) : Prop :=
+  ∀ Ξ : BC.LftCtx,
+    u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H) →
+    u'.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (liveWith Ξ H')
 
 private theorem ErasedValidTransport.refl (u : Value) : ErasedValidTransport u u :=
   fun _ h => h
@@ -56,13 +65,14 @@ private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
     binding after the call comes from a named binding before it, by
     `ErasedValidTransport`, possibly followed by the write of a value satisfying
     `Pv` (the call's output, written at the destination). -/
-def OutcomeCallerFrame (Pv : Value → Prop) (Ω : Env) (out : Outcome) : Prop :=
+def OutcomeCallerFrame (Pv : Value → Prop) (H : Finset Lifetime) (Ω : Env) (out : Outcome) :
+    Prop :=
   match out with
   | .outOfFuel | .abort => True
-  | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
+  | .state _ Γ' Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
       ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-        (ErasedValidTransport u u' ∨
-          ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u')
+        (ErasedValidTransportH H Γ'.hidden u u' ∨
+          ∃ u_mid P v, ErasedValidTransportH H Γ'.hidden u u_mid ∧ Pv v ∧ Write u_mid P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
     destination — well formed and valid in the caller's context after the call
@@ -422,20 +432,22 @@ theorem CallerTransport.of_chain {Ωs : Nat → Env} {held : Nat → List Value}
     caller's frame was transported to the arguments' environment, then by the
     callee to the frame below the callee's, and the output was written at the
     destination; the overwritten value is pushed as an anonymous binding. -/
-theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_dest : Env}
-    {π : Path} {v v_dest : Value}
-    (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
+theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {H H' : Finset Lifetime}
+    {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
+    (hargs : CallerTransport Ω Ω_m) (hcallee : HFrameTransport H H' Ω_m Ω_r.outFrames)
     (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : Pv v) {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
     ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧
-      (ErasedValidTransport u u' ∨
-        ∃ u_mid P v, ErasedValidTransport u u_mid ∧ Pv v ∧ Write u_mid P v u') := by
+      (ErasedValidTransportH H H' u u' ∨
+        ∃ u_mid P v, ErasedValidTransportH H H' u u_mid ∧ Pv v ∧ Write u_mid P v u') := by
   obtain ⟨u_mid, hmid, hu⟩ := EnvWrite.named_mem hw (Env.pushAnon_named_mem.mp hmem)
-  have htr : CallerTransport Ω Ω_r.popFrame := by
-    intro y w hw'
-    exact CallerTransport.trans hargs (FrameTransport.callerTransport hcallee)
-      (Env.popFrame_named_mem hw')
-  obtain ⟨u, hm, ht⟩ := htr hmid
+  obtain ⟨⟨b, u₁⟩, hm₁, hb, -, ht₁⟩ :=
+    forall₂_mem_right (related_curFrame hcallee.frames hcallee.bindings)
+      (Env.popFrame_named_mem hmid)
+  change b = .named x at hb
+  subst hb
+  obtain ⟨u, hm, ht₀⟩ := hargs hm₁
+  have ht : ErasedValidTransportH H H' u u_mid := fun Ξ hv₀ => ht₁ Ξ (ht₀ _ hv₀)
   refine ⟨u, hm, ?_⟩
   rcases hu with rfl | ⟨P, hwr⟩
   · exact Or.inl ht

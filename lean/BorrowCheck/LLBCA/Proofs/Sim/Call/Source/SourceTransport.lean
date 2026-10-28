@@ -88,7 +88,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- Runtime realization is needed only for symbol-free declaration syntax;
       fixed physical caller identities remain in the finite imported support. -/
   reorg : ∀ (ν₀ ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ξ' Ω_s Ω_s' E (Γc : LftCtx),
+      Ξ Ξ' Ω_s Ω_s' E (Γc : LftCtx) (Hs : Finset Lifetime),
     Function.Injective ν₀ →
     Function.Injective ν →
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
@@ -101,7 +101,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) →
       w.Frozen (payloadBase Γ₀ Γc.hidden)) →
-    FrameTransport saved E.outFrames →
+    HFrameTransport Hs Γc.hidden saved E.outFrames →
     BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s' →
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap (imported.image ν₀) (Ω_s.symbols ∪ protectedSymbols.image ν₀) ρ ∧
@@ -608,7 +608,7 @@ theorem callee_sourceTransport
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)
-  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E Γc hν₀ hν hagree himport
+  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E Γc Hs hν₀ hν hagree himport
       hprepared hprotectedEmpty hs hwΩ hi hΓc hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
