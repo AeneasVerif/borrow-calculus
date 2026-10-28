@@ -95,6 +95,35 @@ theorem Value.SatBelowMode.chain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' : LftCtx}
   | zero => simpa [hfirst] using hsat
   | succ i ih => exact (ih (Nat.le_of_succ_le hi)).subtype (hsubs i (Nat.lt_of_succ_le hi))
 
+/-- The hypothesis of the view transports holds along a chain of subtyping steps when it
+    holds for its last value (subtyping keeps the recorded hidden constraints exactly). -/
+theorem Value.SatBelowMode.chain_rev {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' : LftCtx}
+    {H : Finset Lifetime} {m : BC.ExtSubtypeMode} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {views : List BC.Value} {vl : List Value} {v_f : Value}
+    (hlen : vl.length = views.length + 1)
+    (hlast : vl[views.length] = v_f)
+    (hsubs : ∀ i, (hi : i < views.length) →
+      Subtype D Δ (.ext Γ) Α (accumulatedLoanSet Λ vl i)
+        (vl.get ⟨i, by rw [hlen]; omega⟩)
+        (vl.get ⟨i + 1, by rw [hlen]; omega⟩))
+    (hsat : Value.SatBelowMode Γ' H m v_f) :
+    ∀ i, (hi : i ≤ views.length) →
+      Value.SatBelowMode Γ' H m (vl.get ⟨i, by rw [hlen]; omega⟩) := by
+  have key : ∀ k i, (hi : i ≤ views.length) → i + k = views.length →
+      Value.SatBelowMode Γ' H m (vl.get ⟨i, by rw [hlen]; omega⟩) := by
+    intro k
+    induction k with
+    | zero =>
+        intro i hi hk
+        have hi' : i = views.length := by omega
+        subst hi'
+        simpa [hlast] using hsat
+    | succ k ih =>
+        intro i hi hk
+        exact (ih (i + 1) (by omega) (by omega)).subtype_rev (hsubs i (by omega))
+  intro i hi
+  exact key (views.length - i) i hi (by omega)
+
 /-- `SharedSubtypeVT.chain_from_stored_view_retarget`, the anchor also knowing that the
     anchored chain value records (`shared_hidden_constraints`, in every mode and at the view
     context) no constraint that the first one does not (subtyping records no new one). -/
