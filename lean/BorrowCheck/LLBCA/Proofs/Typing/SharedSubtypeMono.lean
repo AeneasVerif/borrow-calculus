@@ -15,16 +15,11 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-/-- Lean-only: every ordering entailed by `Γ'` but not by `Γ` relates a lifetime which is not
-    hidden (in `Γ`) to a hidden one. Proof-only. -/
-def LftCtx.NewHiddenFacts (Γ Γ' : LftCtx) : Prop :=
-  ∀ a b : Option Lifetime, BC.LftLe Γ' a b → BC.LftLe Γ a b ∨
-    ((∃ x, a = some x ∧ x ∉ Γ.hidden) ∧ ∃ y, b = some y ∧ y ∈ Γ.hidden)
 
 /-- A hidden lifetime is only below hidden lifetimes (`LftCtx.hiddenConstraints`; a hidden
     lifetime is live, so `Lft-Dead-Le` does not apply). -/
@@ -51,15 +46,6 @@ theorem LftCtx.hidden_le_hidden {Γ : LftCtx} {a : Lifetime} {b : Option Lifetim
         cases hd with
         | mem hn => exact absurd (Γ.hiddenLive ha) hn
   exact key h a rfl ha
-
-/-- Lean-only: the hidden constraints of `v` recorded in `shared-exists(λ)` hold in `Γ'`, for
-    every lifetime `λ` not in `H` and below the lifetime of the mode `m`. Proof-only. -/
-def Value.SatBelowMode (Γ' : LftCtx) (H : Finset Lifetime) (m : BC.ExtSubtypeMode)
-    (v : Value) : Prop :=
-  ∀ ρ, m = .sharedExists (some ρ) → ∀ «λ» : Lifetime, «λ» ∉ H →
-    BC.LftLe Γ' (some «λ») (some ρ) →
-    ∀ c ∈ Value.sharedHiddenConstraints Γ' (.sharedExists (some «λ»)) v,
-      BC.LftLe Γ' (some c.shorter) (some c.longer)
 
 namespace Value.SatBelowMode
 
@@ -779,6 +765,14 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
       exact .cons hv hτ hlenτ hcompat hlen
         (fun k hk => ih k hk hsh hΓΓ' hnew (hw.2.2 _ (List.getElem_mem _))
           (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk)))
+
+
+/-- A shared view in `Γ` holds up to the saturation of the hidden constraints
+    (`SharedSubtypeVT.mono`). -/
+theorem SharedSubtypeVT.UpToSat.ofStrict {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
+    {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hsh : m.IsShared)
+    (h : SharedSubtypeVT D Δ Γ m v τ) : SharedSubtypeVT.UpToSat D Δ Γ m v τ :=
+  fun hw _ hle hnew hsat => h.mono hD hsh hle hnew hw hsat
 
 end BorrowCheck.LLBCA
 
