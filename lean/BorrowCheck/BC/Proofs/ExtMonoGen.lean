@@ -12,7 +12,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.ExtCollapse
+public import BorrowCheck.BC.Proofs.ExtEquivTypes
 
 @[expose] public section
 
@@ -898,7 +898,7 @@ theorem ExtSubtype.mono_gen {D : DeclCtx} {Δ : TyVarCtx} :
         hle.notForbidden hnf.2.2.2.1, hle.notForbidden hnf.2.2.2.2⟩ hcp hcf
   case sharedAdtStructView =>
     intro _ _ _ _ _ ρ T T_d αs τs _ he₀ he₁ hmρ hd hctor hlenα hlenτ hnfα hnfτ hnfρ hf hD hw _
-      Γ' Α' m' hle _ _ hrel _
+      Γ' Α' m' hle _ _ hrel hok
     subst hmρ
     obtain ⟨ρ', rfl, heq⟩ := hrel.of_sharedExists
     by_cases hρ : ρ' = ρ
@@ -906,19 +906,33 @@ theorem ExtSubtype.mono_gen {D : DeclCtx} {Δ : TyVarCtx} :
       exact .sharedAdtStructView he₀ he₁ rfl hd hctor hlenα hlenτ
         (fun i hi => hle.notForbidden (hnfα i hi)) (fun j hj => hle.noForbidden (hnfτ j hj))
         (hle.notForbidden hnfρ) hf
-    · -- TODO(exadt-w3): ExtSubtype-Shared-Adt-Struct-View at a relaxed mode
-      -- `shared-exists(ρ')`, `Γ' ⊢ ρ ≡ ρ'`, in a context `Γ'` with forbidden lifetimes: the
-      -- view at `ρ'` composed (ExtSubtype-Trans in `Γ'°`) with the field-wise step
-      -- `ExtSubtype D Δ ⟨Γ'.ctx, ∅, Γ'.forbidden⟩ Α' (shared-exists ρ') τf_ρ'[k] τf_ρ[k]`
-      -- (`τf_ρ = T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ)`). Missing: that step natively in
-      -- the sealed context. `TypeDecl.fieldTypes_extSubtype_equiv` gives it only in
-      -- `ext(Γ'.ctx)`, through plain subtyping, and cannot be transported: the forbidden
-      -- lifetimes are lifetimes of `Γ'.ctx` (no collapse moves them away), and a plain
-      -- derivation may use them in intermediate types. Needs a structural lemma: two types
-      -- equal up to pointwise `Γ'.ctx`-equivalent free lifetimes, none forbidden, are related
-      -- in every mode in `⟨Γ'.ctx, ∅, F⟩` (by induction on the size of the type; the
-      -- function-pointer case instantiates the source binders with the target's fresh ones).
-      exact sorry
+    · -- relaxed mode: the view at `ρ'^?`, then the field types re-anchored at `ρ^?`
+      -- (`TypeDecl.fieldTypes_extSubtype_reanchor`), composed in the sealed context
+      subst he₀ he₁ hf
+      have hFs : Γ'.seal.forbidden ⊆ Γ'.forbidden := (ExtLftCtx.forbidden_seal Γ').le
+      have hnfτ' : ∀ j (hj : j < τs.length), Γ'.seal.NoForbidden τs[j] := by
+        intro j hj
+        unfold ExtLftCtx.NoForbidden
+        rw [ExtLftCtx.forbidden_seal]
+        exact hle.noForbidden (hnfτ j hj)
+      refine .transRule (v₁ := .cons T 0 τs (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ'))) ?_ ?_
+      · exact .sharedAdtStructView rfl rfl rfl hd hctor hlenα hlenτ
+          (fun i hi => (hle.notForbidden (hnfα i hi)).mono hFs) hnfτ'
+          ((hok ρ' rfl).mono hFs) rfl
+      · refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+          (by simp only [TypeDecl.fieldTypes, List.length_map])
+          (ExtLftCtx.split_replicate (Γ := Γ'.seal) rfl
+            (T_d.fieldTypes 0 αs τs (T_d.existsArgs 0 ρ')).length) (by simp) (fun k hk => ?_)
+        simp only [List.getElem_replicate]
+        exact TypeDecl.fieldTypes_extSubtype_reanchor (Γ := Γ'.seal) hD rfl Α' _ hd 0 hlenα hw
+          ⟨heq.2, heq.1⟩
+          (fun a ha => by
+            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+            exact (hle.notForbidden (hnfα i hi)).mono hFs)
+          (fun v hv => by
+            obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+            exact hnfτ' j hj)
+          ((hle.notForbidden hnfρ).mono hFs) ((hok ρ' rfl).mono hFs) k hk
   case sharedConsAdtView =>
     intro _ _ _ _ _ ρ _ T_d n αs' _ τs' _ τf Γs he₀ he₁ hmρ hd hn hlenα hlenτ hcp hnfα hnfτ hnfρ
       hf hlenυ hsplit hlenΓ _ ih hD hw hw' Γ' Α' m' hle _ hA hrel hok
@@ -942,14 +956,19 @@ theorem ExtSubtype.mono_gen {D : DeclCtx} {Δ : TyVarCtx} :
         (hok.mono (hsplit'.forbidden_subset k
           (by simp only [ExtLftCtx.splitTarget_length]; omega)))
     · -- TODO(exadt-w3): ExtSubtype-Shared-Cons-Adt-View at a relaxed mode
-      -- `shared-exists(ρ')`, `Γ' ⊢ ρ ≡ ρ'`, in a context `Γ'` with forbidden lifetimes: each
-      -- field `υ_k ≤ τf_ρ[k]` (induction hypothesis, in the split component
-      -- `(Γ'.splitTarget Γs)[k]`, which may bind lifetimes) must be re-targeted to
-      -- `υ_k ≤ τf_ρ'[k]`. ExtSubtype-Trans seals its premises, so the right composition with
-      -- the field-wise equivalence step cannot be taken in the binding component. Missing: a
-      -- re-instantiation lemma `ExtSubtype Γₖ Α m υ τ → ExtSubtype Γₖ Α m υ τ'` for `τ`, `τ'`
-      -- equal up to pointwise `Γₖ.ctx`-equivalent free lifetimes (by induction on the
-      -- derivation, with the structural lemma of the Struct-View case above at the leaves).
+      -- `shared-exists(ρ')`, `Γ' ⊢ ρ ≡ ρ'`. Each field `υ_k ≤ τf_ρ[k]` (induction hypothesis, in
+      -- the split component `(Γ'.splitTarget Γs)[k]`, which may bind lifetimes) must be
+      -- re-targeted to `υ_k ≤ τf_ρ'[k]`. The two targets are images of one template
+      -- (`TypeDecl.fieldTypes_extSubtype_reanchor` relates them in any context binding nothing,
+      -- through `ExtSubtype.of_mapOpt_equiv`), but ExtSubtype-Trans seals its premises, so the
+      -- right composition is unavailable in the binding component. Missing: a re-targeting
+      -- lemma `ExtSubtype Γₖ Α m υ (τ.mapOptLifetimes g₁) → ExtSubtype Γₖ Α m υ
+      -- (τ.mapOptLifetimes g₂)` (`Γₖ.EquivOn τ.lifetimes g₁ g₂`, shared modes), by induction on
+      -- the derivation: the rules with sealed premises re-derive in `Γₖ°` and compose with
+      -- `ExtSubtype.of_mapOpt_equiv`; ExtSubtype-SharedLoan / -SharedLoan-Right put the target
+      -- lifetime in the enclosing set (`insert β Α`), so the induction must also re-target `Α`
+      -- up to equivalent lifetimes (not a `LftSet.Retarget`), i.e. carry `mono_gen`'s
+      -- generality: the natural statement is `mono_gen` with a re-targeted target.
       exact sorry
   case covariant =>
     intro _ _ _ _ _ ih hD hw hw' Γ' m' hle hc hrel hok

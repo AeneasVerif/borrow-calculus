@@ -1039,6 +1039,64 @@ theorem Value.trProjs_append {s : SymbolId} {v y : Value} {P : PathElems}
       · rfl
       · rfl
 
+/-- **Reflection of translated prefixes.** If the translation of a path `Q` reading a
+    non-conditional `y` is a prefix of the translation of a path `P` reading a
+    non-conditional, then `Q` is a prefix of `P`, the rest translating from `y`. -/
+theorem Value.trProjs_prefix_reflect {s : SymbolId} :
+    ∀ {Q : PathElems} {v y x : Value} {P R : PathElems},
+      Read v Q y → (∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) →
+      Read v P x → (∀ b w τ_i_0 τ, x ≠ .ifThenElse s b w τ_i_0 τ) →
+      Value.trProjs s v Q ++ R = Value.trProjs s v P →
+      ∃ P₂, P = Q ++ P₂ ∧ Value.trProjs s y P₂ = R := by
+  intro Q
+  induction Q with
+  | nil =>
+      intro v y x P R hq _ _ _ htr
+      have he := hq.det (.base rfl rfl)
+      subst he
+      simp only [Value.trProjs, List.nil_append] at htr
+      exact ⟨P, rfl, htr.symm⟩
+  | cons e Q ih =>
+      intro v y x P R hq hy hp hx htr
+      obtain ⟨w, hw, hq'⟩ := Read.cons_iff.mp hq
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
+        cases e with
+        | ifThenElse =>
+            simp only [Value.childAt, Option.some.injEq] at hw
+            subst hw
+            rw [Value.trProjs_cons_guard] at htr
+            cases P with
+            | nil =>
+                have he := hp.det (.base rfl rfl)
+                exact absurd he (hx b _ τ_i_0 τ)
+            | cons e' P' =>
+                obtain ⟨w', hw', hp'⟩ := Read.cons_iff.mp hp
+                cases e' with
+                | ifThenElse =>
+                    simp only [Value.childAt, Option.some.injEq] at hw'
+                    subst hw'
+                    rw [Value.trProjs_cons_guard] at htr
+                    obtain ⟨P₂, rfl, hP₂⟩ := ih hq' hy hp' hx htr
+                    exact ⟨P₂, rfl, hP₂⟩
+                | var | deref | loan | cycle | bot | field i =>
+                    simp only [Value.childAt, reduceCtorEq] at hw'
+        | var | deref | loan | cycle | bot | field i =>
+            simp only [Value.childAt, reduceCtorEq] at hw
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
+        rw [Value.trProjs_cons_of_ne hne hw] at htr
+        cases P with
+        | nil => simp only [Value.trProjs, List.cons_append, reduceCtorEq] at htr
+        | cons e' P' =>
+            obtain ⟨w', hw', hp'⟩ := Read.cons_iff.mp hp
+            rw [Value.trProjs_cons_of_ne hne hw', List.cons_append, List.cons.injEq] at htr
+            obtain ⟨rfl, htr⟩ := htr
+            rw [hw, Option.some.injEq] at hw'
+            subst hw'
+            obtain ⟨P₂, rfl, hP₂⟩ := ih hq' hy hp' hx htr
+            exact ⟨P₂, rfl, hP₂⟩
+
 end BorrowCheck.LLBCA
 
 end
