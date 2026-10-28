@@ -73,10 +73,10 @@ theorem ExtSubtype.borrowRooted_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftC
       intro hσ
       subst hv hw
       exact ihf hσ
-  | resLoanActivate hv hw _ _ _ _ _ =>
+  | resLoanActivate hv hw _ _ _ _ _ _ _ ihf =>
       intro hσ
       subst hv hw
-      exact hσ
+      exact ihf hσ
   | resLoanDeadRight hv hw _ _ _ _ _ _ _ =>
       intro hσ
       subst hv hw

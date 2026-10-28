@@ -477,8 +477,8 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
       (by rwa [ExtLftCtx.seal_ext]) (ExtSubtype.endFilterLe hctx hsc)
       (by rwa [ExtLftCtx.seal_ext])
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ hm hd _ hcf _ ih hP hw hwT hlS hlT Ξ Γ' σ₀ σ₁
-      hctx h₀ h₁
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ hm hd hle _ hcf _ _ ih ihf hP hw hwT hlS
+      hlT Ξ Γ' σ₀ σ₁ hctx h₀ h₁
     subst he₀ he₁
     obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
     obtain ⟨bf, ho₁, hef₁⟩ := h₁.mutLoan_inv
@@ -487,16 +487,12 @@ private theorem ExtSubtype.endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : 
     have hfg := ih hP (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
       (by lcv_close) none hctx (Value.EndLifetimes.mutBorrow_normalize hep₀ hec₀)
     rw [Finset.image_empty] at hfg
-    -- The activation at the ended endpoints, then a sealed MutableLoan step on the future
-    -- type (the step a decoupled future type would take as a premise).
-    have hfut : ExtSubtype D Δ (.ext Γ') (Α.image (LftCtx.endLft Ξ)) (m.endLft Ξ).strict af bf :=
-      hef₀.extRelated hD hef₁ hr.2.2.2.2 (by lcv_close) Γ' _ _
-    exact ExtSubtype.trans_ext
-      (.resLoanActivate rfl rfl (ExtSubtypeMode.endLft_ne_fnptr hm) (hctx.lftDead hd)
-        (nfE) (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀) hfg)
-      (.mutLoan rfl rfl (.refl rfl)
-        ⟨nfE, nfE⟩
-        (by rwa [ExtLftCtx.seal_ext]))
+    have hfut := ihf hP.sealed hr.2.2.2.2 (Value.WellFormedL.mutLoan_iff.mp hwT) (by lcv_close)
+      (by lcv_close) hctx hef₀ hef₁
+    rw [← ExtSubtypeMode.endLft_strict] at hfut
+    exact .resLoanActivate rfl rfl (ExtSubtypeMode.endLft_ne_fnptr hm) (hctx.lftDead hd)
+      (hctx.lftLe hle) ⟨nfE, nfE⟩ (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀) hfg
+      (by rwa [ExtLftCtx.seal_ext])
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ hm hd _ _ _ hpc hcf hP hw hwT hlS hlT Ξ Γ' σ₀
       σ₁ hctx h₀ h₁

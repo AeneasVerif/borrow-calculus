@@ -144,8 +144,9 @@ theorem ExtSubtype.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLf
     exact .resLoan he₀ he₁ hge hle hnf hp (ihc (ExtSubtypeMode.IsShared.strict_isShared hm₀) (LftSet.filterLe Γ.ctx α Α'))
       (ihf (ExtSubtypeMode.IsShared.strict_isShared hm₀) Α')
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf hforget _ _
-    exact .resLoanActivate he₀ he₁ hne hdead hnf hcf hforget
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf hforget _ ihf hm₀ Α'
+    exact .resLoanActivate he₀ he₁ hne hdead hle hnf hcf hforget
+      (ihf (ExtSubtypeMode.IsShared.strict_isShared hm₀) Α')
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf _ _
     exact .resLoanDeadRight he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf
@@ -334,9 +335,11 @@ private theorem ExtSubtype.resBorrowObs_backward {D : DeclCtx} {Δ : TyVarCtx} {
     exact ⟨hobs.1.leDead hle, ihf (hm.strict_eq ▸ ExtSubtypeMode.isShared_sharedStrict)
       (fun ρ h => by rw [hm.strict_eq] at h; cases h) hobs.2⟩
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ hobs
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hle _ _ _ _ ih hm _ hobs
     subst he₀ he₁
-    exact hobs
+    simp only [ResBorrowObs, toFree?_lift] at hobs ⊢
+    exact ⟨hobs.1.leDead hle, ih (hm.strict_eq ▸ ExtSubtypeMode.isShared_sharedStrict)
+      (fun ρ h => by rw [hm.strict_eq] at h; cases h) hobs.2⟩
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ _ hobs
     subst he₀ he₁
@@ -596,11 +599,13 @@ theorem ExtSubtype.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     unfold_closed
     exact and_congr ihp.symm (and_congr ihc ihf)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ hcf _ ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ hcf _ _ ih ihf
     subst he₀ he₁
     have hcf' := Compat.closed_iff hD hcf
     unfold_closed
-    exact ⟨fun hw => hw.2.2, fun hw => ⟨ih.mp (hcf'.mpr hw), hcf'.mpr hw, hw⟩⟩
+    refine ⟨fun hw => ihf.mp hw.2.2, fun hw => ?_⟩
+    have hf := ihf.mpr hw
+    exact ⟨ih.mp (hcf'.mpr hf), hcf'.mpr hf, hf⟩
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ hpc hcf
     subst he₀ he₁
@@ -1067,21 +1072,23 @@ theorem ExtSubtype.wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
     exact resLoan_wellFormedL_compat
       ⟨ihp.1.symm, fun hw => (ihp.2 (ihp.1.mpr hw)).symm⟩ ihc ihf
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ hcf _ ih hc₀ hc₁
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ hcf _ _ ih ihf hc₀ hc₁
     subst he₀ he₁
     have ih := ih (by lcv_close) (by lcv_close)
+    have ihf := ihf (by lcv_close) (by lcv_close)
     refine ⟨⟨?_, ?_⟩, ?_⟩
     · intro hw
-      exact Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2
+      exact Value.WellFormedL.mutLoan_iff.mpr
+        (ihf.1.mp (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2)
     · intro hw
-      have hwf := Value.WellFormedL.mutLoan_iff.mp hw
+      have hwf := ihf.1.mpr (Value.WellFormedL.mutLoan_iff.mp hw)
       have hwc := (Compat.wellFormedL_iff hD hcf (by lcv_close)).mpr hwf
       have hpc := (ih.2 hwc).symm
       exact Value.WellFormedL.resLoan_iff.mpr ⟨hpc, hpc.trans hcf, ih.1.mp hwc, hwc, hwf⟩
     · intro hw
       have hr := Value.WellFormedL.resLoan_iff.mp hw
       exact .resLoan rfl hr.1 hcf (.trans (hr.1.symm.trans hr.2.1)
-        (.symm (.mutLoan rfl (.refl rfl))))
+        (.trans (ihf.2 hr.2.2.2.2) (.symm (.mutLoan rfl (.refl rfl)))))
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ hpc hcf hc₀ _
     subst he₀ he₁
@@ -1506,8 +1513,9 @@ theorem ExtSubtype.strict_to_shared {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCt
     subst hm₀
     exact .resLoan he₀ he₁ hge hle hnf (hS hp) (hS hc) (hS hf)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hnf hcf hforget _
-    exact .resLoanActivate he₀ he₁ hne hdead hnf hcf hforget
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hle hnf hcf hforget hf _ hm₀
+    subst hm₀
+    exact .resLoanActivate he₀ he₁ hne hdead hle hnf hcf hforget (hS hf)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hnf hnfp hnfc hpc hcf _
     exact .resLoanDeadRight he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf
@@ -1790,12 +1798,14 @@ theorem subtypeBlock_toExt {D : DeclCtx} {Δ : TyVarCtx} :
     · rw [ExtLftCtx.seal_ext, SubtypeMode.toExt_strict]
       exact ihf
   case resLoanActivate =>
-    intro Γ _ m _ _ _ β _ _ _ he₀ he₁ hne hdead hcf _ ihf
-    refine .resLoanActivate he₀ he₁ ?_ hdead (nf Γ β) hcf (ihf none)
-    cases m with
-    | regular => simp [SubtypeMode.toExt]
-    | shared => simp [SubtypeMode.toExt]
-    | fnptr => exact absurd rfl hne
+    intro Γ _ m _ _ _ β _ _ τ_f he₀ he₁ hne hdead hcf _ ihf
+    refine .resLoanActivate he₀ he₁ ?_ hdead (LftLe.refl rfl) ⟨nf Γ β, nf Γ β⟩ hcf (ihf none) ?_
+    · cases m with
+      | regular => simp [SubtypeMode.toExt]
+      | shared => simp [SubtypeMode.toExt]
+      | fnptr => exact absurd rfl hne
+    · rw [ExtLftCtx.seal_ext]
+      exact ExtSubtype.refl_ext τ_f
   case resLoanDeadRight =>
     intro Γ _ m _ _ _ β τ_p τ_c _ he₀ he₁ hne hdead hpc hcf
     refine .resLoanDeadRight he₀ he₁ ?_ hdead (nf Γ β) (nF Γ τ_p) (nF Γ τ_c) hpc hcf
@@ -2450,8 +2460,8 @@ theorem ExtSubtype.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx}
     intro Γ _ _ _ _ α _ _ _ _ _ _ _ _ _ he₀ he₁ hge hle hnf hp _ _ _ ihc ihf Α' hΑ
     exact .resLoan he₀ he₁ hge hle hnf hp (ihc _ (hΑ.filterLe α)) (ihf Α' hΑ.seal)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hcf hforget _ _
-    exact .resLoanActivate he₀ he₁ hne hdead hnf hcf hforget
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hle hnf hcf hforget _ ihf Α' hΑ
+    exact .resLoanActivate he₀ he₁ hne hdead hle hnf hcf hforget (ihf Α' hΑ.seal)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf _ _
     exact .resLoanDeadRight he₀ he₁ hne hdead hnf hnfp hnfc hpc hcf
@@ -2657,9 +2667,9 @@ theorem ExtSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : 
     subst he₀ he₁
     simpa only [Value.shape] using ihc
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ hcf _
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ hcf _ _ ihf
     subst he₀ he₁
-    simpa only [Value.shape] using hcf.toShape
+    simpa only [Value.shape] using hcf.toShape.trans ihf
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ hcf
     subst he₀ he₁
@@ -2872,8 +2882,10 @@ theorem ExtSubtype.regular_to_shared {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftC
     exact .resLoan he₀ he₁ hge hle hnf (toStrict hm' (ihp rfl _ hSS))
       (toStrict hm' (ihc rfl _ hSS)) (toStrict hm' (ihf rfl _ hSS))
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hnf hcf hforget _ _ hm'
-    exact .resLoanActivate he₀ he₁ hm'.ne_fnptr hdead hnf hcf hforget
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hle hnf hcf hforget _ ihf hm₀ m' hm'
+    subst hm₀
+    exact .resLoanActivate he₀ he₁ hm'.ne_fnptr hdead hle hnf hcf hforget
+      (toStrict hm' (ihf rfl _ hSS))
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hdead hnf hnfp hnfc hpc hcf _ _ hm'
     exact .resLoanDeadRight he₀ he₁ hm'.ne_fnptr hdead hnf hnfp hnfc hpc hcf

@@ -207,12 +207,13 @@ private theorem ExtLiveReservedRoot.backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       rcases ht.2 with hlive | hf
       · exact Or.inl (fun hd => hlive (hd.leDead hge))
       · exact Or.inr (ihf (hseal rfl) hm.strict hf)
-  | resLoanActivate hv hw _ hd _ _ _ =>
-      intro _ ht
+  | resLoanActivate hv hw _ _ hle _ _ _ _ ihf =>
+      intro hm ht
       subst hv
       subst hw
+      subst hΓx
       simp only [ExtLiveReservedRoot, BC.LftVar.toFree?_monadLift] at ht ⊢
-      exact ⟨ht.1, Or.inr ht.2⟩
+      exact ⟨ht.1.leDead hle, Or.inr (ihf (hseal rfl) hm.strict ht.2)⟩
   | resLoanDeadRight hv hw _ hd _ _ _ _ _ =>
       intro _ ht
       subst hv

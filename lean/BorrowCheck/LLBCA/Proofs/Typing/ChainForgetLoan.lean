@@ -331,11 +331,11 @@ theorem _root_.BorrowCheck.BC.ExtSubtype.falseBlock {Δ : BC.TyVarCtx} {Γ : BC.
     case inl => exact .resLoanLive rfl (fun hd => hl (hd.leDead hle))
     case inr => exact .resLoanInner rfl (ihf (not_isShared_strict hm) hi)
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ hB
+    intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hle _ _ _ _ _ ihf hm hB
     subst he₀ he₁
     rcases hB.resLoan_inv with hl | hi
-    case inl => exact .mutLoanLive rfl hl
-    case inr => exact .mutLoanInner rfl hi
+    case inl => exact .mutLoanLive rfl (fun hd => hl (hd.leDead hle))
+    case inr => exact .mutLoanInner rfl (ihf (not_isShared_strict hm) hi)
   case resLoanDeadRight =>
     intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ _ _ hB
     subst he₀ he₁

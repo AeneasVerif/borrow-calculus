@@ -312,11 +312,15 @@ theorem FutW.step {Γ₀ : BC.LftCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
       case inl => exact Or.inl ⟨f', Or.inr (FutW.resLoan' hR'), (BoxSeg.ofSeal hs).toSeg⟩
       case inr => exact Or.inr (hst.mapB (fun hB => .resLoanInner rfl hB)).ofSeal
   case resLoanActivate =>
-    intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ _ f hR
-    subst he₀ he₁
-    rcases hR.resLoan_inv with rfl | hW
-    case inl => exact Or.inl ⟨_, Or.inl rfl, Or.inl rfl⟩
-    case inr => exact Or.inl ⟨f, Or.inr (FutW.mutLoan' hW), Or.inl rfl⟩
+    intro Γ Α m v₀ v₁ α β β' τ_p τ_c τ_f τ'_f he₀ he₁ _ _ hle hnf _ _ hsub _ ihf hm _ hnfΑ f hR
+    subst he₀ he₁ hm
+    rcases hR.resLoan_inv with rfl | rfl | hW
+    case inl => exact Or.inl ⟨_, Or.inl rfl, Or.inr (Or.inl (.mutLoan rfl rfl hle hnf hsub))⟩
+    case inr.inl => exact Or.inl ⟨τ'_f, Or.inr (.mutLoan₀ rfl), Or.inr (Or.inr hsub.unseal)⟩
+    case inr.inr =>
+      rcases ihf rfl live_seal (nfA_seal hnfΑ) f hW with ⟨f', hR', hs⟩ | hst
+      case inl => exact Or.inl ⟨f', Or.inr (FutW.mutLoan' hR'), (BoxSeg.ofSeal hs).toSeg⟩
+      case inr => exact Or.inr (hst.mapB (fun hB => .mutLoanInner rfl hB)).ofSeal
   case resLoanDeadRight =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ _ _ f hR
     subst he₀ he₁
