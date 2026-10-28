@@ -40,7 +40,8 @@ private theorem snapshot_source_bound
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
     (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
-  Value.cyclicSnapshot_constructor_reflection hD (ExtModeLive.sharedStrict _) hw hv
+  Value.cyclicSnapshot_constructor_reflection hD (ExtModeLive.sharedStrict _)
+    Value.ShcProv.sharedStrict hw hv
     (toBC_allLive (hw.weak hD) hv rfl) hw.toBC_V.1 hb (.refl rfl)
     (hw.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
       Value.sharedHiddenConstraints_sharedStrict_hyp) (.refl D _)

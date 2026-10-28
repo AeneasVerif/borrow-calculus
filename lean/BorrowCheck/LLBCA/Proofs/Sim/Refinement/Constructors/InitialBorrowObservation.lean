@@ -8,6 +8,20 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.LLBCA
 
+/-- The provenance of the mode is inherited along a one-step read that crosses no mutable
+    borrow and no reserved loan. -/
+theorem Value.ShcProv.ofRead1 {Γ : LftCtx} {m : BC.ExtSubtypeMode} {v w : Value}
+    {e : PathElem} (hr : Read v [e] w)
+    (hmb : ∀ ℓ' α₀ α τ_p_0 τ_p v_c, e = .deref → v ≠ .mutBorrow ℓ' α₀ α τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs, e = .loan →
+      v ≠ .resLoan res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs)
+    (h : Value.ShcProv Γ m v) : Value.ShcProv Γ m w := by
+  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+  have hcw : w = c := hrc.det (.base rfl rfl)
+  subst hcw
+  exact h.child hc hmb hrl
+
+
 
 
 private theorem resBorrow_observer_inj {α : Option BC.LftVar} {p f q g : BC.Value}
