@@ -207,6 +207,48 @@ private theorem cmlCreate_step {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α�
     · exact hα'n.not_mem hγ
     · exact hL γ hγ
 
+/-- A `chain_forget` of `mutl(α, τ)` gives one of `mutl(∅, τ)` (the dead loan lifetime of the
+    cyclic-loan creation replaced by `∅`). -/
+private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool} {α : Lifetime} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α U inside (.mutLoan (some α) τ)) :
+    chainForget D Δ Γ μ Α U inside (.mutLoan none τ) := by
+  obtain ⟨Y₁, X, τ', hY, hc, ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩, hf⟩ := h
+  cases n with
+  | zero =>
+    have hτ' : τ' = .mutLoan (some α) τ := by
+      rw [← hlast, ← h0]
+      rfl
+    subst hτ'
+    cases hf with
+    | mutLoan hv _ hcont _ =>
+      injection hv with _ hτ
+      subst hτ
+      exact ⟨Y₁, X, .mutLoan none τ, hY, hc, Chain.refl _,
+        .mutLoan (β := none) rfl (fun _ ha => by cases ha) hcont (Or.inr .empty)⟩
+    | _ => simp only [reduceCtorEq] at *
+  | succ n =>
+    /- TODO(exadt-w3): a non-empty chain from `mutl(α, τ)`: prepend the step
+       `mutl(∅, τ) ≤ mutl(α, τ)` (ExtSubtype-MutableLoan, `cmlCreate_step`), which needs
+       `no_forbidden(Γ, mutl(α, τ))`. The first step of the chain is an ExtSubtype step from
+       `mutl(α, τ)` in `Γ[exists := Γ.exists ∪ X₀]`; that every ExtSubtype rule checks
+       `no_forbidden` of its source (ExtSubtype-Refl, -MutableLoan, … do; Session 13) is a
+       Lean-only induction over ExtSubtype not proved yet (`BC.ExtSubtype.noForbidden_left`). -/
+    sorry
+
+/-- `cmlCreate_forget` without an avoidance hypothesis (the leaf transport of
+    `HasType.write_back_of_step_nf`). -/
+private theorem cmlCreate_forget_nf {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
+    {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hα' : α'_l = some α_l ∨ α'_l = none) {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+    (h : ForgettableU D Δ Γ μ Α Y U inside (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
+    ForgettableU D Δ Γ μ Α Y U inside (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
+  have hcf := Forgettable.mutLoan_inv h
+  rcases hα' with rfl | rfl
+  · exact .cyclicMutLoan rfl hcf
+  · exact .cyclicMutLoan rfl hcf.mutLoan_none
+
 /-- LLBCα forgettability of the created cyclic loan from that of the loan, in a context binding
     nothing in which the loan's image avoids the forbidden lifetimes: the leaf `chain_forget` of
     Forgettable-MutableLoan gets the step `mutl(α'_l, τ) ≤ mutl(α_l, τ)` prepended. -/
@@ -226,13 +268,7 @@ private theorem cmlCreate_forget {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α
         (α_l := α_l) (α'_l := none) (τ_f := τ_f) (τs := τs) (Or.inr rfl) (Α := Α) hnf).1
       simp only [Value.toBC] at hs
       exact .cyclicMutLoan rfl (hcf.cons hs)
-    | false =>
-      -- TODO(exadt-w3): a hidden loan (`vis = false`) whose dead current lifetime `α_l` is
-      -- replaced by `∅`: its image `latestFuture(τ_f, τs)` does not mention `α_l`, so the step
-      -- `mutl(∅, τ) ≤ mutl(α_l, τ)` prepended to the leaf chain needs `Γ.NotForbidden α_l`
-      -- separately (`α_l` is BC-visible, the consumed sets of the positional typing hold hidden
-      -- lifetimes; not recorded at this level).
-      sorry
+    | false => exact .cyclicMutLoan rfl hcf.mutLoan_none
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -1328,7 +1364,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
         hα₀ rfl
-        (HasType.write_back_of_step hD (by simp only [Value.hiddenAdt])
+        (HasType.write_back_of_step_nf hD (by simp only [Value.hiddenAdt])
           (by simp only [Value.retained])
           (fun hΓ ht => HasTypeY.leaf_of_step hD (hvWeak.read hreadInner)
             (by simp only [Value.hiddenAdt])
@@ -1336,16 +1372,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             (fun _ hnf => cmlCreate_step hα'opt hnf)
             (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf) hΓ ht)
           (fun _ hnf => cmlCreate_step hα'opt hnf)
-          (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf)
-          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner
-          (fun _ _ _ => by
-            -- TODO(exadt-w3): the images of the nodes strictly inside `v` on the path to the
-            -- loan avoid the hidden lifetimes of `v` (`HasType.write_back_of_step`'s path
-            -- hypothesis, needed to write back the LLBCα forgettability of the nodes typed by
-            -- HasType-Bot). Not derivable from `hidden_wf`, which only covers the images of
-            -- named bindings: below a constructor application or a folded ADT on the path, the
-            -- fields are typed at the ADT's own hidden lifetimes.
-            sorry))
+          (fun _ hf => cmlCreate_forget_nf hα'opt hf)
+          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner)
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
