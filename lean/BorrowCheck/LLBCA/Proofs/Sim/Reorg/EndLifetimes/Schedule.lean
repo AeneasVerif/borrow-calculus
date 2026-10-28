@@ -2833,7 +2833,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             hinv.resBorrow_activation_step hloan hborrow hdead hdisj hcurrent
           have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
             Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
-          have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
+          have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl
             hwLoan hwBorrow hseq.hiddenAdtM_eq
           refine ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
             ?_, hnosb₂, hstrict, htarget⟩
@@ -2900,7 +2900,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
                   exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
-          have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+          have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
             -- reserved pair (two writes, at the loan and at the borrow): a retained value (of a cyclic
@@ -2912,13 +2912,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
             hdead hcurrent hfuture hseq hw hto hnosb hcontents
       · obtain ⟨Ω', cut, hwrite, hlocal, hto, houterWrite, hstep, hstrict, htarget⟩ :=
-          hinv.resBorrow_cyclic_step hloan hinner hdead
+          hinv.resBorrow_cyclic_step hhid hloan hinner hdead
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hforgetCut : Forgettable₀ D Δ (.ext (Γ.killSet Alpha)) ∅ true cut :=
-          /- TODO(exadt-w3): PROTOTYPE (a′): the root budget `hidden(current)` among the live
-             hidden lifetimes (`hinv.hiddenInv.hiddenSub` gives `⊆ hidden(Γ)`). -/
-          hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl sorry
+          hlocal.forgettable ForgetSide.tied (.root _ _) le_rfl
+            (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
             hforgetCurrent
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow
@@ -2930,7 +2929,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           · cases res_b with
             | false => simp [Value.hiddenAdt] at h
             | true => simp [Value.hiddenAdt] at h
-        have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hlocal.wellFormed hto
+        have hlocal' := hinv.resBorrow_cyclic_local hhid hloan hdead hlocal.wellFormed hto
           hforgetCut hlCut hadtCut houterWrite
           (hwrite.hiddenGrows hinner
             (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])))
@@ -3079,7 +3078,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         subst w
         obtain ⟨cut, v_p, v_f, hwrite, hcut, hseqP, hseqF, htoP, htoF,
             hwF, hlF, hlinksP, hlinksF, hmass, hcutMass, hretF⟩ :=
-          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent hfuture hdead hreturn
+          hinv.prepare_cyclicResBorrow_return hhid hloan hinner hcurrent hfuture hdead hreturn
         obtain ⟨Ω', β'_l, hβ, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.cyclicResBorrow_return_step hloan hinner hdead hwrite hseqP hseqF htoF
             (lt_of_le_of_lt hmass hcutMass)
@@ -3094,7 +3093,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             (subtypedValSequence.hiddenGrows hseqF)
         have hcutM : cut.hiddenAdtM = current.hiddenAdtM := by
           simpa only [Value.hiddenAdtM, add_zero] using Write.hiddenAdtM_add hwrite hinner
-        have hlocal := hinv.preserve_cyclicResBorrow_return_local hloan hdead hβ htoF hwF hlF
+        have hlocal := hinv.preserve_cyclicResBorrow_return_local hhid hloan hdead hβ htoF hwF hlF
           houterWrite hgrowF ((hseqF.hiddenAdtM_eq.trans hseqP.hiddenAdtM_eq).trans hcutM)
         have hlLoan := hinv.allValid.read hloan
         have hβValid : BC.LftLiveOpt Γ β'_l := by
@@ -3353,7 +3352,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         hread.write_exists (new := .cyclicMutLoan vis ℓ Α_c none τ_f τs)
       have hstep : DirectSimpleEnd (Γ.killSet Alpha) Ω Ω' :=
         .cyclicMutLoan hread hmem hdead hwrite
-      obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
+      obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hhid hnosb hstep
       obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
       rw [← hto] at hend
       refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep.toDirect,

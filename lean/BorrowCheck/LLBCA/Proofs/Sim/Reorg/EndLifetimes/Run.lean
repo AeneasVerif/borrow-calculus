@@ -80,21 +80,21 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     Env.simpleEndRun hreorgInvHard.allValid hnoHard
       (hnoHard.pendingFuturesValid hreorgInvHard.wellFormed)
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
-    hsimpleSteps.preserve hreorgInvHard hhardNoShr
+    hsimpleSteps.preserve hreorgInvHard hhid hhardNoShr
   have hpayloadEnd : ∀ {π name payload}, EnvRead Ω_e π (.var name payload) → payload.ClosedCycles :=
-    ((hsimpleSteps.checked hreorgInvHard hhardNoShr).var_payload_property hpayloadHard hpayloadHard
+    ((hsimpleSteps.checked hreorgInvHard hhid hhardNoShr).var_payload_property hpayloadHard hpayloadHard
       Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc)).1
   /- **Phase 3a** — dissolve every broken cycle. -/
   obtain ⟨Ω_c, hdissolve, hreorgInvCyc,
       hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=
-    Env.dissolveRun hreorgInvEnd hsimpleNoShr hnoHardEnd hpayloadEnd
+    Env.dissolveRun hreorgInvEnd hhid hsimpleNoShr hnoHardEnd hpayloadEnd
   /- **Phase 3b** — one more simple-end run. -/
   obtain ⟨Ω_f, hsimpleSteps₂, -,
       -, hnoneFin⟩ :=
     Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc
       (hnoHardCyc.pendingFuturesValid hreorgInvCyc.wellFormed)
   obtain ⟨hreorgInvFin, _⟩ :=
-    hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
+    hsimpleSteps₂.preserve hreorgInvCyc hhid hnoShrCyc
   have hclosedFin : Ω_f.ClosedCycles :=
     SimpleReorgEnd.closedCycles hclosedCyc hsimpleSteps₂
   have hendingSteps :

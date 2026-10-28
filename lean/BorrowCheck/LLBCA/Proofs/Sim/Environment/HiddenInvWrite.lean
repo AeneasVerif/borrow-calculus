@@ -44,6 +44,14 @@ theorem EnvWrite.hiddenOf_toFinset_subset {Ω Ω' : Env} {π : Path} {old new : 
     rw [Env.lookup_update_ne (Ne.symm hi)] at hl
     exact Env.hiddenOf_toFinset_subset_iff.mp hΩ _ _ hl
 
+/-- A write whose replacement has (as a set) only hidden lifetimes of the value it replaces keeps
+    the hidden lifetimes of the environment within `H`. -/
+theorem EnvWrite.hiddenOf_subset_of_le {Ω Ω' : Env} {π : Path} {old new : Value}
+    {H : Finset Lifetime} (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
+    (hΩ : Ω.hiddenOf.toFinset ⊆ H) (hnew : new.hiddenOf.toFinset ⊆ old.hiddenOf.toFinset) :
+    Ω'.hiddenOf.toFinset ⊆ H :=
+  hw.hiddenOf_toFinset_subset hr hΩ (hnew.trans (hr.hiddenOf_subset.trans hΩ))
+
 /-- Two distinct path elements select children of `v` only at a tuple or an ADT value, and
     only as two fields. -/
 theorem Value.childAt_ne_fields {v c c' : Value} {e e' : PathElem}

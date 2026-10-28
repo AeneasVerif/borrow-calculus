@@ -117,7 +117,7 @@ private theorem extSubtype_withExists_mono {Δ : BC.TyVarCtx} {Γ : BC.ExtLftCtx
 private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α_l β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -141,6 +141,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hret : v_c.hiddenOf ≤ (ηr₁ : Multiset Lifetime))
+    (hretSub : (ηr₁ : Multiset Lifetime).toFinset ⊆ v_c.hiddenOf.toFinset)
     (hrestoredM : restored.hiddenAdtM = v_c.hiddenAdtM) :
     (∀ p ∈ Ω₁.bindings,
       p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
@@ -205,6 +206,14 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (.of_retained (by simp only [Value.hiddenAdt])
         (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret))
       (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+      (Value.newBC_of_subset (by
+        intro x hx
+        simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+        rcases hx with (hx | hx) | hx
+        · simp at hx
+        · exact Or.inl (Or.inr hx)
+        · exact Or.inr hx))
+      (hinv.hiddenOf_live hhid)
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -370,6 +379,17 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
               (by simpa only [↓reduceIte, Value.hiddenAdt] using hx))
         | false =>
             exact absurd hΩ (hrestoredHid.2 x (by simpa only [Bool.false_eq_true, ↓reduceIte] using hx)))
+      (Value.newBC_of_subset (by
+        cases vis with
+        | false =>
+            simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, htoRestored]
+            exact subset_rfl
+        | true =>
+            simp only [↓reduceIte, Value.toBC, htoRestored]
+            exact subset_rfl))
+      (hwrite_b.hiddenOf_subset_of_le hborrow (hinv.hiddenOf_live hhid) (by
+        simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
+          zero_add] using hretSub))
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩,
     hborrowBack, hloanBack⟩
@@ -377,7 +397,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α_l β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -398,6 +418,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hret : v_c.hiddenOf ≤ (ηr₃ : Multiset Lifetime))
+    (hretSub : (ηr₃ : Multiset Lifetime).toFinset ⊆ v_c.hiddenOf.toFinset)
     (hrestoredM : restored.hiddenAdtM = v_c.hiddenAdtM) :
     (∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
@@ -411,15 +432,16 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     rcases hβPending with rfl | ⟨b, hb, rfl⟩
     · exact .empty
     · exact BC.LftCtx.dead_killSet hb
-  exact hinv.preserve_dissolve_local_dead hborrow hloan hdisj hdead
-    hwrite_b htoRestored hrestoredWf hrestoredEndable hrestoredNoHard hwrite_l hvalid₂ hret hrestoredM
+  exact hinv.preserve_dissolve_local_dead hhid hborrow hloan hdisj hdead
+    hwrite_b htoRestored hrestoredWf hrestoredEndable hrestoredNoHard hwrite_l hvalid₂ hret hretSub
+    hrestoredM
 
 /-- **W6** — `Env.ReorgInvariant` and `NoHardShrBorrow` survive one
     `ReorgEnd-CyclicMutableBorrow` step. -/
 theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α_l β : Option Lifetime}
@@ -469,9 +491,10 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
-    hinv.preserve_dissolve_local_dead hborrow hloan hdisj hβPending
+    hinv.preserve_dissolve_local_dead hhid hborrow hloan hdisj hβPending
       hwrite_b htoRestored hrestoredWf hrestoredEndable hrestoredNoHard hwrite_l hvalid₂
-      (Multiset.coe_toList _).symm.le hsequence.hiddenAdtM_eq
+      (Multiset.coe_toList _).symm.le (by rw [Multiset.coe_toList])
+      hsequence.hiddenAdtM_eq
   have hnewVal₂ := hvalid₂.read hwrite_l.read_written
   have hrestoredVal₂ : restored.AllValidLifetimes Γ := by
     cases vis with
@@ -687,7 +710,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     Closed source payloads rule out a disjoint resolution beneath a Var. -/
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
@@ -722,6 +745,15 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     refine EnvWrite.endWrite_preserves_transport_side hD hinv.wellFormed.bindingsWf
       hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid
       hlNewLoan hgrowLoan (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+      (Value.newBC_of_subset (by
+        cases vis with
+        | false =>
+            simp only [Value.toBC]
+            exact subset_rfl
+        | true =>
+            simp only [Value.toBC]
+            exact subset_rfl))
+      (hinv.hiddenOf_live hhid)
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
     · intro μ Α Y Y' inside hside hsh _ hf
@@ -766,6 +798,14 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (fun x hx hΩ => absurd hΩ (houtHid.2 x (by simpa only [Value.hiddenAdt] using hx)))
+    (Value.newBC_of_subset (by
+      simp only [Value.toBC, hto]
+      exact subset_rfl))
+    (hwLoan.hiddenOf_subset_of_le hloan (hinv.hiddenOf_live hhid) (by
+      intro x hx
+      simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val, zero_add,
+        Multiset.coe_toList, Multiset.mem_toFinset] at hx ⊢
+      exact hx))
   · intro mode hm hw
     obtain rfl := hm rfl
     refine ⟨hw.1, ?_, hw.2.2.2.1, ?_, hw.2.2.2.2.2.1⟩

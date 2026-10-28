@@ -207,6 +207,50 @@ private theorem cmlCreate_step {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α�
     · exact hα'n.not_mem hγ
     · exact hL γ hγ
 
+/-- A `chain_forget` of `mutl(α, τ)` gives one of `mutl(∅, τ)` (the dead loan lifetime of the
+    cyclic-loan creation replaced by `∅`). -/
+private theorem chainForget.mutLoan_none {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {U : Multiset Lifetime} {inside : Bool} {α : Lifetime} {τ : BC.Value}
+    (h : chainForget D Δ Γ μ Α U inside (.mutLoan (some α) τ)) :
+    chainForget D Δ Γ μ Α U inside (.mutLoan none τ) := by
+  obtain ⟨Y₁, X, τ', hY, hc, ⟨n, τs, Xs, h0, hlast, hcount, hsteps⟩, hf⟩ := h
+  cases n with
+  | zero =>
+    have hτ' : τ' = .mutLoan (some α) τ := by
+      rw [← hlast, ← h0]
+      rfl
+    subst hτ'
+    cases hf with
+    | mutLoan hv _ hcont _ =>
+      injection hv with _ hτ
+      subst hτ
+      exact ⟨Y₁, X, .mutLoan none τ, hY, hc, Chain.refl _,
+        .mutLoan (β := none) rfl (fun _ ha => by cases ha) hcont (Or.inr .empty)⟩
+    | _ => simp only [reduceCtorEq] at *
+  | succ n =>
+    /- TODO(exadt-w3): a non-empty chain from `mutl(α, τ)`: its first step is an ExtSubtype
+       step from `mutl(α, τ)` in `Γ[exists := Γ.exists ∪ X₀]`; replace its source by
+       `mutl(∅, τ)` (Lean-only lowering lemma, by recursion on the step: ExtSubtype-Refl and
+       -MutableLoan become ExtSubtype-MutableLoan with `∅ ≤ β`, -MutableLoan-Dead-Left keeps its
+       premise as `∅` is dead, -Trans / -MutableLoan-Right / -MutableLoan-Same /
+       -SharedLoan-Right / -Bot recurse on their source premise, the forgettability premises
+       through ExtForgettable-MutableLoan). Prepending `mutl(∅, τ) ≤ mutl(α, τ)` instead needs
+       `no_forbidden(Γ, mutl(α, τ))`, which ExtSubtype-MutableLoan-Dead-Left does not check. -/
+    sorry
+
+/-- `cmlCreate_forget` without an avoidance hypothesis (the leaf transport of
+    `HasType.write_back_of_step_nf`). -/
+private theorem cmlCreate_forget_nf {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
+    {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hα' : α'_l = some α_l ∨ α'_l = none) {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+    (h : ForgettableU D Δ Γ μ Α Y U inside (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
+    ForgettableU D Δ Γ μ Α Y U inside (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
+  have hcf := Forgettable.mutLoan_inv h
+  rcases hα' with rfl | rfl
+  · exact .cyclicMutLoan rfl hcf
+  · exact .cyclicMutLoan rfl hcf.mutLoan_none
+
 /-- LLBCα forgettability of the created cyclic loan from that of the loan, in a context binding
     nothing in which the loan's image avoids the forbidden lifetimes: the leaf `chain_forget` of
     Forgettable-MutableLoan gets the step `mutl(α'_l, τ) ≤ mutl(α_l, τ)` prepended. -/
@@ -226,13 +270,7 @@ private theorem cmlCreate_forget {Δ : TyVarCtx} {vis : Bool} {ℓ : LoanId} {α
         (α_l := α_l) (α'_l := none) (τ_f := τ_f) (τs := τs) (Or.inr rfl) (Α := Α) hnf).1
       simp only [Value.toBC] at hs
       exact .cyclicMutLoan rfl (hcf.cons hs)
-    | false =>
-      -- TODO(exadt-w3): a hidden loan (`vis = false`) whose dead current lifetime `α_l` is
-      -- replaced by `∅`: its image `latestFuture(τ_f, τs)` does not mention `α_l`, so the step
-      -- `mutl(∅, τ) ≤ mutl(α_l, τ)` prepended to the leaf chain needs `Γ.NotForbidden α_l`
-      -- separately (`α_l` is BC-visible, the consumed sets of the positional typing hold hidden
-      -- lifetimes; not recorded at this level).
-      sorry
+    | false => exact .cyclicMutLoan rfl hcf.mutLoan_none
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -599,7 +637,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact BCOriginStep.mutLoan_le (β := some α) (BC.LftLe.deadLe .empty)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite hstep
+      hinv.preserve_end_write hhid hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback horigin hendable_r
         (fun h => absurd h.1 hα₀.not_live)
         (fun h _ => absurd h.1 hα₀.not_live) (by
@@ -622,10 +660,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inl rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
-      hcleanEnv.preserve hinv₁ hnosb₁
+      hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
-        (hcleanEnv.checked hinv₁ hnosb₁),
+        (hcleanEnv.checked hinv₁ hhid hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨trivial, hnone_c⟩, by
@@ -728,7 +766,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact BCOriginStep.mutLoan_le (BC.LftLe.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite hstep
+      hinv.preserve_end_write hhid hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback horigin (fun hold => by
           simpa only [Value.Endable] using
             hendable_r hold) (fun h => absurd h.1 hα₀.not_live)
@@ -752,10 +790,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inr rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
-      hcleanEnv.preserve hinv₁ hnosb₁
+      hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
-        (hcleanEnv.checked hinv₁ hnosb₁),
+        (hcleanEnv.checked hinv₁ hhid hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨hα'valid, hnone_c⟩, by
@@ -1066,6 +1104,23 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcmlHidden : Value.HiddenGrows (Value.mutLoan vis ℓ α₀ α_l τ_f τs)
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) :=
       .of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
+    have hcmlLfts : (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).toBC.lifetimes ⊆
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.lifetimes := by
+      intro x hx
+      cases vis with
+      | false => simpa only [Value.toBC] using hx
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rcases hx with hx | hx
+          · refine Or.inl ?_
+            rcases hα'opt with h | h
+            · rw [h] at hx
+              simpa using hx
+            · rw [h] at hx
+              simp at hx
+          · exact Or.inr hx
+    have hvHidden : v.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+      Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hborrow) (e := .deref) rfl
     have hloanValid := hinv.allValid.read hloan
     have hα'Live : BC.LftLiveOpt Γ α'_l := by
       rcases hsplit with ⟨_, rfl⟩ | ⟨_, rfl⟩
@@ -1080,6 +1135,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
         hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
         hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+        (Value.newBC_of_subset hcmlLfts) hvHidden
     have hv'Wf : v'_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
       hpres.wellFormed
     have hv'Valid : v'_c.AllValidLifetimes Γ :=
@@ -1166,6 +1222,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
           hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
           hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+          (Value.newBC_of_subset hcmlLfts) hvHidden
       exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).FrozenValue (Γ.killSet Alpha) →
@@ -1216,6 +1273,17 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             h | h
           · exact h
           · simp only [Value.hiddenAdt, Finset.notMem_empty] at h))
+        (Value.newBC_of_subset (by
+          intro x hx
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rcases hx with (hx | hx) | hx
+          · simp at hx
+          · exact Or.inl (Or.inr hx)
+          · have h := Write.toBC_lifetimes_subset_union (X := ∅) hwriteInner hreadInner
+              (by rw [Finset.union_empty]; exact hcmlLfts) hx
+            rw [Finset.union_empty] at h
+            exact Or.inr h))
+        (hinv.hiddenOf_live hhid)
     /- Lifetime validity. -/
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid
@@ -1298,7 +1366,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
         hα₀ rfl
-        (HasType.write_back_of_step hD (by simp only [Value.hiddenAdt])
+        (HasType.write_back_of_step_nf hD (by simp only [Value.hiddenAdt])
           (by simp only [Value.retained])
           (fun hΓ ht => HasTypeY.leaf_of_step hD (hvWeak.read hreadInner)
             (by simp only [Value.hiddenAdt])
@@ -1306,16 +1374,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             (fun _ hnf => cmlCreate_step hα'opt hnf)
             (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf) hΓ ht)
           (fun _ hnf => cmlCreate_step hα'opt hnf)
-          (fun _ hnf hf => cmlCreate_forget hα'opt hnf hf)
-          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner
-          (fun _ _ _ => by
-            -- TODO(exadt-w3): the images of the nodes strictly inside `v` on the path to the
-            -- loan avoid the hidden lifetimes of `v` (`HasType.write_back_of_step`'s path
-            -- hypothesis, needed to write back the LLBCα forgettability of the nodes typed by
-            -- HasType-Bot). Not derivable from `hidden_wf`, which only covers the images of
-            -- named bindings: below a constructor application or a folded ADT on the path, the
-            -- fields are typed at the ADT's own hidden lifetimes.
-            sorry))
+          (fun _ hf => cmlCreate_forget_nf hα'opt hf)
+          hvWeak (hcyclicFuture hdisj) hreadInner hwriteInner)
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
@@ -1493,7 +1553,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
-        (BC.LftLe.deadLe .empty) hwrite_l
+        (BC.LftLe.deadLe .empty) (Or.inr rfl) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
         (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,
@@ -1596,7 +1656,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
-        (BC.LftLe.refl rfl) hwrite_l
+        (BC.LftLe.refl rfl) (Or.inl rfl) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
         (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,

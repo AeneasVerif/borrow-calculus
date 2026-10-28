@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
@@ -79,7 +79,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.anonDroppable
       hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered
       hnewFrozen hback hnewOrigin
-      hinv.allValid hnewVal hnewHidden hnewFresh
+      hinv.allValid hnewVal hnewHidden hnewFresh (Value.newBC_killSet hnewBC)
+      (hinv.hiddenOf_live hhid)
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -108,7 +109,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hnewForget hnewEndable hnewFrozen
       hback hnewOrigin (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
       hnewHidden (fun x hx hr => hnewFresh x hx
-        (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))).wellFormed
+        (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))
+      (Value.newBC_killSet hnewBC)
+      (hinv.read_hiddenOf_live hhid (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)))).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb

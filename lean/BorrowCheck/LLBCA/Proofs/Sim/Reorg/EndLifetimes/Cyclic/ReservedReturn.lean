@@ -156,7 +156,8 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hr : Read current P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    {Γv : LftCtx} (hval : current.AllValidLifetimes Γv) :
+    {Γv : LftCtx} (hval : current.AllValidLifetimes Γv)
+    (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts) []) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true := by
   have hb := hw.read_at hr
@@ -198,7 +199,15 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     he hf hs ho hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
-    (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))⟩
+    (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+    (Value.newBC_of_subset (by
+      intro x hx
+      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · simp at hx
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr hx))
+    hsrcHidden⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
     uses the empty observer, then the owner's future sequence uses its ambient
@@ -206,7 +215,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     loans while both resulting judgements retain the original loan set. -/
 theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
@@ -247,7 +256,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         · exact hd.2
         · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
-    hlLoan.2.2.2.1
+    hlLoan.2.2.2.1 (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
   have hlCut : cut.AllValidLifetimes Γ :=
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
@@ -487,7 +496,7 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
 
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hAlphaHidden : Alpha ∩ Γ.hidden = ∅)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β'_l : Option Lifetime} {f_l : BC.Value} {ts_l : List BC.Value} {current v_f : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
@@ -632,6 +641,22 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       simp only [Value.hiddenAdt]
       rw [← Value.mem_hiddenAdtM, ← hvfM, Value.mem_hiddenAdtM]
       exact hx')
+    (Value.newBC_of_subset (by
+      intro x hx
+      cases vis with
+      | false =>
+          simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] at hx ⊢
+          exact hx
+      | true =>
+          simp only [↓reduceIte, Value.toBC, hto, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rcases hx with hx | hx
+          · refine Or.inl ?_
+            rw [hβ] at hx
+            split at hx
+            · simp at hx
+            · exact hx
+          · exact Or.inr hx))
+    (hinv.hiddenOf_live hAlphaHidden)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

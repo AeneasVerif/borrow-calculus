@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA.Call
 from the preserved ReorgInvariant rather than assuming a typed trace. -/
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -30,14 +30,14 @@ theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hv' := binding_var_frozen_iff.mpr
         (hlast.var_payload_property hi.wellFormed Value.Frozen.hiddenShrLoanEnd
           (binding_var_frozen_iff.mp hv))
-      obtain ⟨hi', hn'⟩ := hi.preserve_simple hn hlast
+      obtain ⟨hi', hn'⟩ := hi.preserve_simple hhid hn hlast
       exact ⟨hi', hn', hv'⟩
 
 /-- The actual pending-count scheduler returns a cleanup witness with full
 original opaque provenance, target invariants and no remaining dead anchors. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hnoHard : Ω.AllNoHard (Γ.killSet Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -50,7 +50,7 @@ theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard
     (hnoHard.pendingFuturesValid hinv.wellFormed)
-  obtain ⟨hi, hs, hv⟩ := simpleReorgEnd_var_frozen hinv hnoShr hvars hsteps
+  obtain ⟨hi, hs, hv⟩ := simpleReorgEnd_var_frozen hinv hhid hnoShr hvars hsteps
   exact ⟨Ω', hsteps, hi, hs, hh, hn, hv⟩
 
 private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
