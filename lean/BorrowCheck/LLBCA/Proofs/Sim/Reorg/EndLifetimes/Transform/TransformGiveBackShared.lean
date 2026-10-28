@@ -37,10 +37,19 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
   sourceWf := ⟨Α, h.sourceWf⟩
   targetWf := ⟨Α, h.targetWf⟩
   shape := (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed).toShape
-  sharedView := h.sharedView
+  sharedView := fun hm hΓ hview => h.sharedView hm hΓ
+    (by
+      /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m source` (and, below, for the
+         place-evaluation results): the view transports of `Value.EndTransform` need the hidden
+         constraints recorded below the mode (`SharedSubtypeVT.subtype`), and
+         `Value.SharedTransform` does not carry them (its consumers, the shared-loan targets of
+         the environment-level transforms, would need `Env.LoanViewsSat`). -/
+      exact sorry) hview
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
-    exact h.placeEval hpe (Or.inr ⟨δ, rfl⟩)
+    obtain ⟨out', π', hpe', hpres⟩ := h.placeEval hpe (Or.inr ⟨δ, rfl⟩)
+    exact ⟨out', π', hpe', fun hwf =>
+      ⟨(hpres hwf).1, fun hm hview => (hpres hwf).2 hm (by exact sorry) hview⟩⟩
 }
 
 theorem Value.SharedTransform.refl {Δ : TyVarCtx}
@@ -120,7 +129,13 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     sharedView := by
       intro Γ' m τ hm hΓΓ' hview
       exact hsteps.sharedSubtype_of_le hD hm hΓΓ'
-        (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨Α, hsourceWf⟩ hview
+        (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨Α, hsourceWf⟩
+        (by
+          /- TODO(exadt-w3): `Value.SatBelowMode Γ' ∅ m source` at the view context, in an
+             arbitrary mode `m` (hypothesis of `SubtypeSteps.sharedSubtype_of_le`): to be carried
+             by the view-transport field `Value.SharedTransform.sharedView`. -/
+          exact sorry)
+        hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
@@ -444,11 +459,13 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
             hΓΓ'' hwf
             (by
-              /- TODO(exadt-w3): `Value.HidBelowMode` of the subtyped value at the view context: in
-                 `shared-exists(ρ)`, `ρ` is below its ADT hidden lifetimes (hypothesis of
-                 `SharedSubtypeVT.subtype_of_le`, S-ADT: the retained value of a dead virtual loan is
-                 seen through its stored view in the loan's mode). The mode is arbitrary here and no
-                 invariant records the hypothesis. -/
+              /- TODO(exadt-w3): `Value.SatBelowMode Γ'' ∅ m'' w` for the values `w` of the chain
+                 from the content of the ended mutable borrow (hypothesis of
+                 `SharedSubtypeVT.subtype_of_le`; it follows along the chain from the first value,
+                 `Value.SatBelowMode.chain`). The view transport of the give-back only knows the
+                 mutable loan, which holds nothing: the borrow's content is moved below the loan's
+                 position (ReorgEnd-MutableBorrow-Kill), and its recorded constraints in the loan's
+                 mode are not entailed until they are added (Reorg-AddHiddenConstraint). -/
               exact sorry)
             (hsubs i hi))
         (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hcurrentWf hmem

@@ -111,7 +111,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
         (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.wellFormed hnosb hread
+      hinv.wellFormed hnosb
+      (by
+        /- TODO(exadt-w3): `Env.LoanViewsSat (Γ.killSet Alpha) Ω`: the hypothesis of the view
+           transports (`Value.SatBelowMode`) for the shared-loan contents, in the modes of their
+           live shared borrows. It follows from the per-step saturation for a non-hidden `α₀`
+           (`HiddenSaturated.loansHiddenSat`), which is established before the BC step but is
+           neither threaded to the ReorgEnd steps nor kept by them (a give-back moves values
+           below shared loans, Reorg-AddHiddenConstraint). -/
+        exact sorry)
+      hread
       htransform htargetRootWf
       hstep.symbolicOrigin hstep.conditionalOrigin
   exact ⟨⟨hinv.group, hlocalPres.endable,

@@ -8,214 +8,6 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 
 namespace BorrowCheck.LLBCA
 
-private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {changed : Nat}
-    {binder : Binder} {source target : Value}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (htransform : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
-      changed binder source target)
-    {π π_out ρ : Path} {v out : Value}
-    {P : Projs} {capa : Capa}
-    (hpe : PlaceEval (Γ.killSet Alpha) Ω
-      π v P capa out π_out)
-    (hroot : EnvRead Ω ρ v)
-    (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
-    (pre' : Path) :
-    ∃ out' π',
-      PlaceEval (Γ.killSet Alpha) Ω'
-        pre' v P capa out' π' ∧
-      (∀ {Α₀ : BC.LftSet},
-        out.WellFormed D Δ (Γ.killSet Alpha) Α₀ true →
-        (∃ Α' : BC.LftSet,
-          out'.WellFormed D Δ (Γ.killSet Alpha) Α' true) ∧
-        ∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) m out τ →
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) m out' τ) := by
-  induction hpe generalizing ρ pre' with
-  | ifThenElse hv hi ih =>
-      subst hv
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl))) hcap
-        (pre' ++ [PathElem.ifThenElse])
-      exact ⟨out', π', .ifThenElse rfl he, ht⟩
-  | enterReservedLoan hv hk hi ih =>
-      subst hv
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hroot.append (.resLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterReservedLoan rfl hk he, ht⟩
-  | enterActivatedResLoan hv hi ih =>
-      subst hv
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterActivatedResLoan rfl he, ht⟩
-  | enterGhost hv hi ih =>
-      subst hv
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hroot.append (.ghost rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterGhost rfl he, ht⟩
-  | enterActivatedResBorrow hv hi ih =>
-      subst hv
-      obtain ⟨out', π', he, ht⟩ := ih
-        (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterActivatedResBorrow rfl he, ht⟩
-  | cyclicResBorrow hv hp hk hl hi ih =>
-      obtain ⟨π_l, vis, β_l, ts, c, hl', hcur, hpos, htrace⟩ :=
-        htransform.reservedRecordsRel.cyclicResLoan_target hl
-      obtain ⟨mid, π_mid, hmid, ht₀⟩ := ih
-        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hcap (π_l ++ [PathElem.loan])
-      obtain ⟨out', π', he, ht₁⟩ := hcur.placeEval hmid hcap
-      refine ⟨out', π', .cyclicResBorrow hv hp hk hl' he, ?_⟩
-      intro Α hw
-      obtain ⟨⟨Α_m, hw_m⟩, hs₀⟩ := ht₀ hw
-      obtain ⟨hw_out, hs₁⟩ := ht₁ hw_m
-      exact ⟨hw_out, fun hm hs => hs₁ hm (hs₀ hm hs)⟩
-  | base hP hout =>
-      exact ⟨_, pre', .base hP hout,
-        fun hwf => ⟨⟨_, hwf⟩, fun _ hview => hview⟩⟩
-  | derefBox hv hP hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.derefBox rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.deref])
-      exact ⟨out', π', .derefBox rfl hP hpe', hview⟩
-  | derefMutBorrow hv hP hallow hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.deref])
-      exact ⟨out', π',
-        .derefMutBorrow rfl hP hallow hpe', hview⟩
-  | derefMutBorrowDerefCapa hv hP hk hle hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.deref])
-      exact ⟨out', π',
-        .derefMutBorrowDerefCapa rfl hP hk hle hpe',
-        hview⟩
-  | @derefShrBorrow π π_out π_inner v v_l out
-      ℓ α₀ τ₀ α β τ vis_b P' capa
-      hv hloan hallow hinner ih =>
-      subst hv
-      obtain ⟨π_l, vis_l, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
-        hwf.sbToSl hroot
-      have hloan₀' : EnvRead Ω π_l
-          (.shrLoan vis_l ℓ β₀ v_l₀) := hloan₀
-      have hloanPath : π_out = π_l :=
-        hwf.slUnique hloan₀ hloan
-      subst π_out
-      have hloanValue := EnvRead.det hloan₀' hloan
-      injection hloanValue
-      subst_vars
-      have hα₀Live :
-          BC.LftLive (Γ.killSet Alpha) α₀ :=
-        hnosb hroot
-      have husable :
-          UsableSharedLifetime (Γ.killSet Alpha) β₀ :=
-        ⟨α₀, hα₀Live, hα₀β₀⟩
-      obtain ⟨π_l', vis_l', γ, v_l', hloan',
-          hposLoan, hbranchesLoan, hβγ,
-          hloanView, hloanPlace⟩ :=
-        htransform.sharedLoanTarget hloan₀ husable
-      have hrootLoan := hloan₀'.append
-        (Read.shrLoan rfl rfl (Read.base rfl rfl))
-      obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-        ih hrootLoan hcap
-          (π_l' ++ [PathElem.loan])
-      obtain ⟨out', π', hout, hview₁⟩ :=
-        hloanPlace hmid hcap
-      exact ⟨out', π',
-        .derefShrBorrow rfl hloan' hallow hout,
-        fun hwfOut => by
-          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
-          obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hm hview =>
-            hviews₁ hm (hviews₀ hm hview)⟩⟩
-  | enterSharedLoan hv hk hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.shrLoan rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π',
-        .enterSharedLoan rfl hk hpe', hview⟩
-  | enterVirtualMutLoan hv hallow hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π',
-        .enterVirtualMutLoan rfl hallow hpe', hview⟩
-  | enterFakeMutLoan hv hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π',
-        .enterFakeMutLoan rfl hpe', hview⟩
-  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ Α_c α β
-      τ_p_0 τ_p τ_bc_0 τ_bc τ_f τ_seq P capa
-      hv hborrow hinner ih =>
-      /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
-         borrow, exactly like `PlaceProj-Deref-SharedBorrow` jumps to the
-         matching shared loan. The borrow is pushed forward by
-         `cyclicMutBorrowTarget`; its retained value may itself have moved — a
-         reorganization write can reach inside a cyclic mutable borrow — so the
-         inner place evaluation is first replayed in `Ω'` at the *old* retained
-         value and then transported by `Value.RetainedTransform.placeEval`. -/
-      subst hv
-      obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_bc_0, τ'_bc, v'_c, hborrow', hvalueTransform, _, _⟩ :=
-        htransform.cyclicMutBorrowTarget hborrow
-      have hrootBorrow := hborrow.append
-        (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-        ih hrootBorrow hcap (π_b' ++ [PathElem.cycle])
-      obtain ⟨out', π', hout, hview₁⟩ :=
-        hvalueTransform.placeEval hmid hcap
-      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hout,
-        fun hwfOut => by
-          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
-          obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hm hview =>
-            hviews₁ hm (hviews₀ hm hview)⟩⟩
-  | enterVirtualBottom hv hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.bot rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.bot])
-      exact ⟨out', π',
-        .enterVirtualBottom rfl hpe', hview⟩
-  | fieldTuple hv hlookup hP hinner ih =>
-      rename_i innerPre innerOut root component output vs index
-        projs rest capa'
-      subst hv
-      have hroot' := hroot.append
-        (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.field _])
-      exact ⟨out', π',
-        .fieldTuple rfl hlookup hP hpe', hview⟩
-
-  | fieldAdt hv hlookup hP hinner ih =>
-      rename_i innerPre innerOut root component output vs index
-        projs rest capa'
-      subst hv
-      have hroot' := hroot.append
-        (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.field _])
-      exact ⟨out', π',
-        .fieldAdt rfl hlookup hP hpe', hview⟩
-
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
@@ -224,7 +16,8 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hsatL : Env.LoanViewsSat (Γ.killSet Alpha) Ω) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -249,7 +42,8 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
   exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ,
-    hloanView (BC.ExtSubtypeMode.isShared_sharedExists _) hshared⟩
+    hloanView (BC.ExtSubtypeMode.isShared_sharedExists _)
+      (hsatL hborrow hα₀Live hloan) hshared⟩
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.
@@ -265,6 +59,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hsatL : Env.LoanViewsSat (Γ.killSet Alpha) Ω)
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
@@ -286,7 +81,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     crlContent := h.crlContent hwf
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
-    sbToSl := h.sbToSl hwf hnosb
+    sbToSl := h.sbToSl hwf hnosb hsatL
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_ }
