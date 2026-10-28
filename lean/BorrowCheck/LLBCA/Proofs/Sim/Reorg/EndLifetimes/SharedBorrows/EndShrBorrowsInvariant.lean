@@ -761,10 +761,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · have hfixed := hdead α₀ hmem
           have hcurrent : BC.LftDead Γ α :=
-            .leDead hfixed hwf.1
+            .leDead hfixed hwf.2.1
           have htargetWf :
               (Value.deadShrBorrow none τ₀ τ).WellFormed D Δ Γ Α allowDead :=
-            ⟨.empty, hwf.2.2.2, ExtSubtype.sharedExists_dead_none hD hcurrent hwf.2.1 hwf.2.2.1,
+            ⟨hwf.1.shrBorrow_reanchor (.deadLe hfixed) (.deadLe .empty), .empty, hwf.2.2.2,
               hwf.2.2.1⟩
           exact ⟨by
               simpa [Value.endHardShrBorrows, hmem] using htargetWf,

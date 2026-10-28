@@ -1443,6 +1443,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → F
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (vis' = false → LftDead Γ.ctx (some β')) →
       Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
+      Forgettable D Δ Γ none ∅ v'_c.hiddenOf true v'_c →
       Subtype D Δ Γ Α Λ v v'
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l v'_l : Value}

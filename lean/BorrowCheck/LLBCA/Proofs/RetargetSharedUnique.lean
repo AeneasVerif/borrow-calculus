@@ -113,9 +113,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     exact .resBorrow hs ht ha hb hpre
       (hseq.mono_alpha (BC.LftSet.filterLe_mono hΑ)) hf hd
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hsub _ih
-      Α' hΑ
-    exact .cyclicResLoan hs ht hb hpre (hseq.mono_alpha hΑ) hd hsub
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hsub hforget
+      _ih Α' hΑ
+    exact .cyclicResLoan hs ht hb hpre (hseq.mono_alpha hΑ) hd hsub hforget
   case cyclicResBorrow =>
     intro Α Λ source target ℓ Α_c β₀ β β' f₀ f f' p ts ts' hs ht hb hpre hf hseq Α' hΑ
     exact .cyclicResBorrow hs ht hb hpre hf
@@ -857,7 +857,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         simp [Value.childAt] at hc
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub ih hΓx
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub _ ih hΓx
       Αw hret hwfS
     subst hΓx
     subst hs; subst ht
@@ -1636,7 +1636,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         simp [Value.childAt] at hc
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub ih
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub _ ih
       hΓx
     subst hΓx
     have ihc : c.SharedLoanTargets D Δ Γ c' := ih rfl
@@ -2452,7 +2452,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
     | ifThenElse hv | enterGhost hv => cases hv
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub ih
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub hforget ih
       hΓx
     subst hΓx
     try simp only [eq_self, true_implies] at *
@@ -2463,7 +2463,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | base hP ho =>
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl,
-          .step (.cyclicResLoan (Α := Α) (Λ := Λ) rfl rfl hb hp hseq hd hsub)⟩
+          .step (.cyclicResLoan (Α := Α) (Λ := Λ) rfl rfl hb hp hseq hd hsub hforget)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
@@ -3559,7 +3559,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         simp [Value.childAt] at hc
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub ih hu
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hp hseq hd hsub _ ih hu
       hΓx
     clear hΓx
     try simp only [eq_self, true_implies] at *

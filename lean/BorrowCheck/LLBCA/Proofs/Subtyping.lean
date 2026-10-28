@@ -207,9 +207,9 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicResLoan =>
     intro Α Λ' v v' v_c v'_c vis vis' ℓ Α_c β₀ β β' τ_f τs τs' hv hv' hle hpre hseq hvis _
-      ih Λ hΛ
+      hforget ih Λ hΛ
     exact .cyclicResLoan hv hv' hle hpre hseq hvis
-      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hforget
   case cyclicResBorrow =>
     intros
     exact .cyclicResBorrow (by assumption) (by assumption) (by assumption) (by assumption)

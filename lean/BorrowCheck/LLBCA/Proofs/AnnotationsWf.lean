@@ -133,7 +133,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       exact ⟨h.2.2.1, h.2.2.2⟩
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.AnnotationsWf]
-      exact (h.2.1)
+      exact (h.2.2.1)
   | box v =>
       simp only [Value.WellFormed] at h
       simp only [Value.AnnotationsWf]

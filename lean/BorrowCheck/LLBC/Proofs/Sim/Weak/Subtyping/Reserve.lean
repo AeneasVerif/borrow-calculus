@@ -100,10 +100,11 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftC
     · exact ht
     · exact hvis
   case cyclicResLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub ih
+    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub hf ih
     subst v; subst v'
     apply Subtype.cyclicResLoan rfl rfl hβ hpre hseq hd
-    simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
+    · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
+    · exact hf
   case activatedResLoan =>
     intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' ηs hv hv' hmeta hd hsub ht ih
     subst v; subst v'

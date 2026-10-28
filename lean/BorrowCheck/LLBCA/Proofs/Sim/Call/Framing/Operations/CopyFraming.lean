@@ -156,8 +156,11 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       subst hs hs'
       exact .ghost rfl rfl (ih ⟨_, _, _, hw⟩)
   | fnPtr hs ht hshape hsub hvalid =>
-      intro _
-      exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
+      intro hwf
+      obtain ⟨_, _, _, hw⟩ := hwf
+      subst hs
+      exact .fnPtr rfl ht hshape (hsub.mono_ext hD hΓ hw.fnPtr_pin_wf)
+        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
 
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its

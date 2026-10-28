@@ -398,7 +398,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   case activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; assumption
   case cyclicResLoan =>
-    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hc ih h
+    intro Α Λ source target c c' vis vis' ℓ Α_c β₀ β β' f ts ts' hs ht hb hpre hseq hd hc _ ih h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩
     intro id hm

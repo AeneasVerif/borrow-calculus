@@ -201,13 +201,17 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx} {m
       subst_vars
       have hs := hshared.toShape
       simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at hs
-      simpa [Value.toBC, BC.Value.shape] using hwf.2.1.toShape.symm.trans hs
+      have h₀ := hwf.1.toShape
+      simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at h₀
+      simpa [Value.toBC, BC.Value.shape] using h₀.symm.trans hs
   | deadShrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
       have hs := hshared.toShape
       simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at hs
-      simpa [Value.toBC, BC.Value.shape] using hwf.2.2.1.toShape.symm.trans hs
+      have h₀ := hwf.1.toShape
+      simp only [BC.Value.shape, BC.Shape.shrBorrow.injEq] at h₀
+      simpa [Value.toBC, BC.Value.shape] using h₀.symm.trans hs
   | mutLoan hv hα hmem hshared =>
       rename_i Γ₀ m₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
       intro hwf

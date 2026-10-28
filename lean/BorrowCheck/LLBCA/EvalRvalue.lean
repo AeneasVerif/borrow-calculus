@@ -261,7 +261,8 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
   /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
-      above its pinned initial visible type by shared subtyping (BC may copy a
+      above its pinned initial visible type by extended subtyping in `shared-strict`
+      mode, as in its well-formedness (BC may copy a
       function pointer through a shared borrow, at the type given by the shared
       view, which is anchored on the pinned type). The copy keeps the pinned
       initial visible type. -/
@@ -271,7 +272,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       τ'_fn = .fnPtr n C' τs' τ' →
-      BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .sharedStrict τ_fn_0 τ'_fn →
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 

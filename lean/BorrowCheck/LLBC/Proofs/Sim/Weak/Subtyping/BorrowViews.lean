@@ -233,7 +233,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case cyclicResLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub ih
+    intro Α Λ v v' vc vc' vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd hsub _ ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
   case activatedResLoan =>

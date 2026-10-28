@@ -413,9 +413,15 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   have hγΓ : γ ∉ Γ.live := hfresh.1
   rw [hΓw] at hvalidv
   obtain ⟨f_d, hdecl, hlenτ, n₀, C₀, τs_fn, τ₀', hτ0, ⟨βs, κs, hβfr, hκlen, hpin0, -⟩,
-    hwτfn, hwτs, hsym, hvτs, hmove, -, hstar, hpin1, hwτ0, -⟩ := hwfv
-  simp only [LftCtx.lifetimes, hΓw] at hβfr hpin0 hpin1 hstar hvτs hmove
+    hwτfn, hwτs, hsym, hvτs, hmove, -, hstar, hpin1ext, hwτ0, hshapefn⟩ := hwfv
+  simp only [LftCtx.lifetimes, hΓw] at hβfr hpin0 hpin1ext hstar hvτs hmove
   simp only [Bool.false_eq_true, ↓reduceIte] at hvτs hstar
+  -- the visible type is a `shared-strict` view of the pinned type, i.e. a shared subtype
+  have hpin1 : BC.SharedSubtype D Δ.toBC (Γ.freshBelow γ) τ_fn_0 τ_fn := by
+    obtain ⟨nf, Cf, τsf, τf, hτf⟩ := hshapefn
+    rw [hτ0, hτf] at hpin1ext ⊢
+    exact BC.ExtSubtype.fnPtr_toShared BC.ExtSubtypeMode.isShared_sharedStrict
+      (fun _ h => by cases h) hpin1ext
   have hwf := hD.2 f f_d hdecl
   -- validity of the BC environments, in `Γ`
   have hvalid0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=

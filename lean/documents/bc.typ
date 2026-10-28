@@ -5454,7 +5454,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-CyclicReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $beta$, $beta'$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$) quad not ("vis"') arrow.r.double #jlftdead($#lxctximplicit($Gamma$)$, $beta'$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($#lxctximplicit($Gamma$)$, $beta$, $beta'$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$) quad not ("vis"') arrow.r.double #jlftdead($#lxctximplicit($Gamma$)$, $beta'$)$, $#jsubv($D$, $Delta$, $Gamma$, $Α_(c)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v'_(c)$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $(#avcrl($"vis"'$, $ell$, $Α_(c)$, $beta_(0)$, $beta'$, $tau_(f)$, $tau s'$, $v'_(c)$))$)$,
     ) $)
   #v(1.4em)
@@ -6035,7 +6035,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Copy-FnPtr],
-      $#jssubtype($D$, $#tobc($Delta$)$, $#lxctximplicit($Gamma$)$, $tau_("fn",0)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jxsubtype($D$, $#tobc($Delta$)$, $#lxext($#lxctximplicit($Gamma$)$)$, $emptyset$, $#msharedstrict$, $tau_("fn",0)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #jallvalid($#lxctximplicit($Gamma$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$, $#avfnptr($f$, $tau s$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$, $tau_("fn",0)$)$)$,
     ) $)
 ],

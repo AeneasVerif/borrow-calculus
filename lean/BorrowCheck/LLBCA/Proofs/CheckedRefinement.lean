@@ -59,7 +59,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ (.sharedExists α) τ'₀ τ →
+      BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular (.shrBorrow (some α₀) τ'₀) (.shrBorrow α τ) →
       Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →

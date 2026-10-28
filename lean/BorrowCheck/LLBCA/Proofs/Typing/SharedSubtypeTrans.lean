@@ -1882,9 +1882,6 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         have hstrict : m.strict.IsShared := by
           rw [hm.strict_eq]
           exact Or.inl rfl
-        have hshare : ∀ β, m.share β = .sharedExists β := by
-          intro β
-          simp [BC.ExtSubtypeMode.share, hne]
         cases v with
         | fnPtr f τs τ_fn =>
             simpa only [Value.toBC] using hwf.fnPtr_selfView hm
@@ -2074,16 +2071,11 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
                       omega))
         | shrBorrow ℓ α₀ τ₀ α τ =>
-            refine .shrBorrow (τ' := τ) rfl (by simp only [Value.toBC]) hwf.1 ?_
-            exact .shrBorrow rfl rfl hwf.1
-              ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
-              (by rw [BC.ExtLftCtx.seal_ext, hshare]; exact hwf.2.1)
+            exact .shrBorrow (τ' := τ) rfl (by simp only [Value.toBC]) hwf.2.1
+              (BC.ExtSubtype.regular_to_shared hm hwf.1)
         | deadShrBorrow α τ₀ τ =>
-            refine .deadShrBorrow (τ' := τ) rfl (by simp only [Value.toBC])
-              (BC.LftLe.refl rfl) ?_
-            exact .shrBorrow rfl rfl (BC.LftLe.refl rfl)
-              ⟨BC.ExtLftCtx.notForbidden_ext _ _, BC.ExtLftCtx.notForbidden_ext _ _⟩
-              (by rw [BC.ExtLftCtx.seal_ext, hshare]; exact hwf.2.2.1)
+            exact .deadShrBorrow (τ' := τ) rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl) (BC.ExtSubtype.regular_to_shared hm hwf.1)
         | box v =>
             exact .box rfl (by simp only [Value.toBC]) (ih hm hwf (hsub (fun _ => by simp [Value.sharedHiddenConstraints])) (by
               simp only [Value.box.sizeOf_spec] at hsize

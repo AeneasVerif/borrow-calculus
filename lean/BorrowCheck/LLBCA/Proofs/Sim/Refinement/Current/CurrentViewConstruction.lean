@@ -142,8 +142,12 @@ theorem EnvWrite.currentRefine
   have hwtype := hwtype'.toL
   have hc := hcurrent.toCompatRec hwf.declsWf hwtype hwtype'.closed
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
-    ⟨hwold.1, BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hinitial,
-      hwold.2.2.1, hwtype'⟩
+    ⟨.shrBorrow rfl rfl hwold.2.1
+        ⟨BC.ExtLftCtx.notForbidden_ext Γ _, BC.ExtLftCtx.notForbidden_ext Γ _⟩
+        (by
+          rw [BC.ExtLftCtx.seal_ext]
+          exact BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists α) hinitial),
+      hwold.2.1, hwold.2.2.1, hwtype'⟩
   have halold := hwf.allLive_of_envRead hborrow
   have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
     ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
