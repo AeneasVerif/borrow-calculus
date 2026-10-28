@@ -782,9 +782,11 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
             (WwShape.leaf (fun _ => rfl) rfl (fun _ => rfl))
             rfl hcc₀
         simpa only [Env.consAnonList_nil] using hcc₁
-      · -- TODO(exadt-w3): `shc_closed(Γ, Ω')` after writing a literal over a literal at a mutable place: the
-        -- shared borrows and loans are unchanged (a mutable place crosses no shared loan).
-        exact sorry
+      · have hsc₀ : ShcClosed Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.shcClosed
+        simpa only [Env.consAnonList_nil] using
+          ShcClosed.writeMut hl (hm root hl) (fun _ _ _ _ _ _ hr => by cases Read.lit_eq hr)
+            (fun _ _ _ _ _ hr => by cases Read.lit_eq hr) hew hsc₀
 
 /-- The BC image of a mutable LLBCα write, read through an injective symbol
     namespace: transported from `envWrite_toBC` along a left inverse of the

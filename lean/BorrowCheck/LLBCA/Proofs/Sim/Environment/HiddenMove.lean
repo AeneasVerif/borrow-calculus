@@ -1022,6 +1022,34 @@ theorem ShcClosed.moveOut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {root old : V
     (h.consAnon (fun _ _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr)
       (fun _ _ _ _ _ hr => by cases Read.leaf_eq (fun _ => rfl) hr))
 
+/-- **Writing at a mutable place keeps `shc_closed`** when every shared borrow and shared loan
+    of the written value is read in the replaced value `old`. -/
+theorem ShcClosed.writeMut {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {root old w : Value}
+    (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs old)
+    (hwb : ∀ R ℓ α₀ τ₀ α τ, Read w R (.shrBorrow ℓ α₀ τ₀ α τ) →
+      ∃ Q, Read old Q (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hwl : ∀ R vis ℓ ρ v_l, Read w R (.shrLoan vis ℓ ρ v_l) →
+      ∃ Q, Read old Q (.shrLoan vis ℓ ρ v_l))
+    (hw : EnvWrite Ω π w Ω') (h : ShcClosed Γ Ω) : ShcClosed Γ Ω' := by
+  have hro : Read root π.projs old := hmr.toRead
+  have h' : ShcClosed Γ (Env.consAnon w Ω) := by
+    apply h.of_shared_read_imp
+    · intro q ℓ α₀ τ₀ α τ hq
+      obtain ⟨pos, R⟩ := q
+      cases pos with
+      | zero =>
+          obtain ⟨Q, hQ⟩ := hwb R ℓ α₀ τ₀ α τ (consAnon_envRead_zero.mp hq)
+          exact ⟨⟨π.pos, π.projs ++ Q⟩, EnvRead.base hl (hro.append hQ)⟩
+      | succ j => exact ⟨_, consAnon_envRead_succ.mp hq⟩
+    · intro q vis ℓ ρ v_l hq
+      obtain ⟨pos, R⟩ := q
+      cases pos with
+      | zero =>
+          obtain ⟨Q, hQ⟩ := hwl R vis ℓ ρ v_l (consAnon_envRead_zero.mp hq)
+          exact ⟨⟨π.pos, π.projs ++ Q⟩, EnvRead.base hl (hro.append hQ)⟩
+      | succ j => exact ⟨_, consAnon_envRead_succ.mp hq⟩
+  exact ShcClosed.of_consAnon (ShcClosed.swap hl hmr hwb hwl hw h')
+
 end BorrowCheck.LLBCA
 
 end
