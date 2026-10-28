@@ -170,6 +170,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hborrowWf.2.1) (.refl rfl) (.refl rfl)
+  have hborrowOrigin :
+      BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁).toBC
+        (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := by
+    simp only [Value.toBC]
+    exact BCOriginStep.mutBorrow_ge (.deadLe hborrowWf.2.1) (BCOriginStep.refl rfl)
   have hborrowFrozen :
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).FrozenValue (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c ηr₁).FrozenValue (Γ.killSet Alpha) := by
@@ -194,6 +200,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       hborrow hdeadWf (fun _ => Forgettable.deadMutBorrow_of_ext)
       hdeadEnd (fun _ => trivial)
       (fun _ _ => Value.NoHardPendingIn.hardCovered trivial) hborrowFrozen hborrowBack
+      hborrowOrigin
       hinv.allValid hdeadVal
       (.of_retained (by simp only [Value.hiddenAdt])
         (by simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hret))
@@ -302,6 +309,21 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         simp only [Value.toBC]
         rw [htoRestored]
         exact .refl rfl
+  have hloanOrigin :
+      BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+        (if vis then Value.fakeMutLoan α_l restored else restored).toBC
+        (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).toBC := by
+    cases vis with
+    | true =>
+        show BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ (Value.fakeMutLoan α_l restored).toBC _
+        simp only [Value.toBC]
+        rw [htoRestored]
+        exact BCOriginStep.refl rfl
+    | false =>
+        show BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ restored.toBC _
+        simp only [Value.toBC]
+        rw [htoRestored]
+        exact BCOriginStep.refl rfl
   have hloanFrozen :
       (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).FrozenValue (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α_l restored else restored).FrozenValue
@@ -338,6 +360,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         have hmt : mode = true := hm rfl
         subst hmt
         exact hfakeWf) hloanForget hfakeEnd hfakeNoHard hfakeCovered hloanFrozen hloanBack
+        hloanOrigin
       hvalid₁ hnewVal
       (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
       (fun x hx hΩ => by
@@ -697,7 +720,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   have hl₁ : Env.AllValidLifetimes Γ Ω₁ := hwLoan.allValid hinv.allValid hloan hlNewLoan
   have hlocal₁ : Env.EndWritePreserves D Δ Γ Alpha Ω₁ true := by
     refine EnvWrite.endWrite_preserves_transport_side hD hinv.wellFormed.bindingsWf
-      hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid
+      hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid
       hlNewLoan hgrowLoan (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
@@ -723,6 +746,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · cases vis with
       | false => exact .refl (by simp only [Value.toBC])
       | true => exact .refl (by simp only [Value.toBC]; rfl)
+    · cases vis with
+      | false => exact BCOriginStep.refl (by simp only [Value.toBC])
+      | true => exact BCOriginStep.refl (by simp only [Value.toBC]; rfl)
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
   have houtHid : out.HiddenDistinct ∧ ∀ x ∈ out.hiddenAdt, x ∉ Ω₁.hiddenAdt := by
     have hcur : current.HiddenDistinct :=
@@ -737,7 +763,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     exact hwLoan.notMem_hiddenAdt_of_replaced hinv.hiddenInv.hiddenDistinct hloan
       (by simpa only [Value.hiddenAdt] using hxc) (by simp only [Value.hiddenAdt]; simp)
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
-    hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
+    hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (fun x hx hΩ => absurd hΩ (houtHid.2 x (by simpa only [Value.hiddenAdt] using hx)))
   · intro mode hm hw
@@ -779,6 +805,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
   · intro hvar hf
     exact (hnoVar hvar).elim
   · exact .refl (by simp only [Value.toBC, hto])
+  · exact BCOriginStep.refl (by simp only [Value.toBC, hto])
 
 end BorrowCheck.LLBCA
 

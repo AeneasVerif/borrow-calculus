@@ -34,6 +34,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α Y' inside new)
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
@@ -77,7 +78,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.endable
       hinv.anonDroppable
       hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered
-      hnewFrozen hback
+      hnewFrozen hback hnewOrigin
       hinv.allValid hnewVal hnewHidden hnewFresh
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -105,7 +106,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
             exact hreadValue)
       hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl))
       hnewForget hnewEndable hnewFrozen
-      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      hback hnewOrigin (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
       hnewHidden (fun x hx hr => hnewFresh x hx
         (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr))).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=

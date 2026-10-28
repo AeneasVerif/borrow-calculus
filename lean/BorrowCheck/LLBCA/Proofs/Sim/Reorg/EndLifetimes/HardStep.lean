@@ -591,9 +591,16 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto_r]
       exact .mutLoan (β := some α) rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
+    have horigin :
+        BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+          (Value.fakeMutLoan α' v_r).toBC
+          (Value.virtualMutLoan α₀ α v τ_f τs).toBC := by
+      simp only [Value.toBC]
+      rw [hto_r]
+      exact BCOriginStep.mutLoan_le (β := some α) (BC.LftLe.deadLe .empty)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
-        (fun _ => hlocalTransform) hnewForget hback hendable_r
+        (fun _ => hlocalTransform) hnewForget hback horigin hendable_r
         (fun h => absurd h.1 hα₀.not_live)
         (fun h _ => absurd h.1 hα₀.not_live) (by
           intro hfrozen
@@ -713,9 +720,16 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto_r]
       exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+    have horigin :
+        BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+          (Value.fakeMutLoan α' v_r).toBC
+          (Value.virtualMutLoan α₀ α v τ_f τs).toBC := by
+      simp only [Value.toBC]
+      rw [hto_r]
+      exact BCOriginStep.mutLoan_le (BC.LftLe.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
-        (fun _ => hlocalTransform) hnewForget hback (fun hold => by
+        (fun _ => hlocalTransform) hnewForget hback horigin (fun hold => by
           simpa only [Value.Endable] using
             hendable_r hold) (fun h => absurd h.1 hα₀.not_live)
         (fun h _ => absurd h.1 hα₀.not_live) (by
@@ -1038,6 +1052,17 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       | false =>
           simp only [Value.toBC]
           exact .refl rfl
+    have hcmlOrigin :
+        BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+          (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).toBC
+          (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
+      cases vis with
+      | true =>
+          simp only [Value.toBC]
+          exact BCOriginStep.mutLoan_le hα'le
+      | false =>
+          simp only [Value.toBC]
+          exact BCOriginStep.refl rfl
     have hcmlHidden : Value.HiddenGrows (Value.mutLoan vis ℓ α₀ α_l τ_f τs)
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) :=
       .of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
@@ -1052,7 +1077,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub
+        exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
         hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
         hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
     have hv'Wf : v'_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
@@ -1075,6 +1100,13 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hαPending) (.refl rfl)
         (hpres.subtype.mono_alpha (Finset.empty_subset _))
+    have hcmbOrigin :
+        BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+          (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).toBC
+          (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC := by
+      simp only [Value.toBC]
+      exact BCOriginStep.mutBorrow_ge (.deadLe hαPending)
+        (Value.write_origin_back hreadInner hwriteInner hcmlOrigin hvWf.annotationsWf)
     have hcurrentCompat : BC.Compat D v.toBC τ_p := hborrowWf.2.1
     have hretainedCompat : BC.Compat D v'_c.toBC τ_p :=
       BC.Compat.trans (hpres.subtype.toCompatRec hD hv'Wf.toBC hv'Wf.toBC_closed) hcurrentCompat
@@ -1131,7 +1163,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub
+        exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
           hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
           hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
       exact (hpresEnd.endable rfl).toBC hv'Wf
@@ -1174,7 +1206,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed.bindingsWf hinv.endable
         hinv.anonDroppable hborrow
         hcmbWf hcmbForget (fun hold => hcmbEnd hold) (fun h => absurd h.1 hα₀.not_live)
-        (fun h _ => absurd h hα₀.not_live) hcmbFrozen hcmbSub hinv.allValid hcmbValid
+        (fun h _ => absurd h hα₀.not_live) hcmbFrozen hcmbSub hcmbOrigin hinv.allValid hcmbValid
         (.wrap (by simp only [Value.hiddenAdt]) (by simp only [Value.hiddenAdt])
           (by simp only [Value.retained]) (by simp only [Value.retained])
           (hwriteInner.hiddenGrows hreadInner hcmlHidden))

@@ -186,11 +186,16 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hβ) (.refl rfl) (.refl rfl)
+  have ho : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts) []).toBC
+      (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
+    simp only [Value.toBC]
+    exact BCOriginStep.mutBorrow_ge (.deadLe hβ) (BCOriginStep.refl rfl)
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) [])
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn (fun _ => Forgettable.deadMutBorrow_of_ext)
-    he hf hs hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
+    he hf hs ho hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩
     (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained]))
     (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))⟩
@@ -577,6 +582,21 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     | true =>
         simp only [↓reduceIte, Value.toBC, hto]
         exact .mutLoan rfl rfl hle (.refl rfl)
+  have horigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅
+      (if vis then Value.fakeMutLoan β'_l v_f else v_f).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
+    have hle : BC.LftLe (Γ.killSet Alpha) β'_l (some β_l) := by
+      rw [hβ]
+      split
+      · exact .deadLe .empty
+      · exact .refl rfl
+    cases vis with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
+        exact BCOriginStep.refl rfl
+    | true =>
+        simp only [↓reduceIte, Value.toBC, hto]
+        exact BCOriginStep.mutLoan_le hle
   have hlLoan := hinv.allValid.read hloan
   have hlNew : (if vis then Value.fakeMutLoan β'_l v_f else v_f).AllValidLifetimes Γ := by
     cases vis with
@@ -594,7 +614,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       subst mode
       exact hnewWf)
     hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
-    hfrozen hback hinv.allValid hlNew (by
+    hfrozen hback horigin hinv.allValid hlNew (by
       cases vis with
       | false =>
           exact .wrap (by simp only [Value.hiddenAdt]) (by simp only [Bool.false_eq_true,
