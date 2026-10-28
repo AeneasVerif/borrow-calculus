@@ -5081,6 +5081,38 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
         | activatedResLoan | activatedResBorrow | resBorrow | cyclicResLoan | ifThenElse | fnPtr | ghost =>
             simp [Value.substLifetimes] at hv
+      cmbContent := by
+        intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨v₀, hread₀, hv₀⟩ := EnvRead.substLifetimes_inv σ hread
+        obtain ⟨A', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v_c', rfl, rfl, hβ, hτ_p_0, hτ_p, hτ_c_0,
+          hτ_c, hv_c⟩ := Value.substLifetimes_eq_cyclicMutBorrow hv₀
+        obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbContent hread₀
+        have hloan' := EnvRead.substLifetimes σ hloan
+        simp only [Value.substLifetimes] at hloan'
+        refine ⟨π_l, vis, α.map σ, τ_f.substLifetimes σ,
+          τs.map (BC.Value.substLifetimes σ), hloan', ?_⟩
+        simpa only [hv_c, Finset.image_empty] using HasType.substLifetimes σ htype
+      crlContent := by
+        intro π vis ℓ A b₀ b f ts c hr
+        obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+        cases v₀ with
+        | cyclicResLoan vis₀ ℓ₀ Α_c b₀₀ b₁ f₀ ts₀ c₀ =>
+            simp only [Value.substLifetimes, Value.cyclicResLoan.injEq] at hv
+            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+            obtain ⟨ρ, bb, fb₀, fb, p, tsb, hb, ht⟩ := h.crlContent hr₀
+            refine ⟨ρ, bb.map σ, fb₀.substLifetimes σ, fb.substLifetimes σ, p.substLifetimes σ,
+              tsb.map (BC.Value.substLifetimes σ), ?_, ?_⟩
+            · simpa only [Value.substLifetimes] using EnvRead.substLifetimes σ hb
+            · simpa only [Finset.image_empty] using HasType.substLifetimes σ ht
+        | deadMutBorrow | deadShrBorrow => simp [Value.substLifetimes] at hv
+        | bot opt _ =>
+            cases opt with
+            | none => simp [Value.substLifetimes] at hv
+            | some => simp [Value.substLifetimes] at hv
+        | lit | var | tuple | box | adt | mutLoan | mutBorrow | shrLoan | shrBorrow
+        | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
+        | activatedResLoan | activatedResBorrow | resBorrow | cyclicResBorrow | ifThenElse | fnPtr | ghost =>
+            simp [Value.substLifetimes] at hv
       loanUnique := ?_
       borrowUnique := ?_
       symbolicAgreement := fun hr hr' => by
@@ -5251,6 +5283,14 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨ρ, vis, b, f', ts', c, hl, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
+      crlContent := by
+        intro π vis ℓ A b₀ b f ts c hr
+        obtain ⟨ρ, β, f₀', f', p, ts', hb, ht⟩ := h.crlContent hr
+        exact ⟨ρ, β, f₀', f', p, ts', hb, ht.mono hΓΓ' hΓ'Γ⟩
+      cmbContent := by
+        intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbContent hread
+        exact ⟨π_l, vis, α, τ_f, τs, hloan, htype.mono hΓΓ' hΓ'Γ⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'

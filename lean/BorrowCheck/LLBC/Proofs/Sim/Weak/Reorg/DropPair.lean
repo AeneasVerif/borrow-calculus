@@ -134,8 +134,8 @@ theorem Env.WeakWellFormed.clear_pair
     (hnol : ∀ {P r}, Read l' P r → r.loanId = none ∧ r.mutBorrowId = none) :
     Ω₂.WeakWellFormed D Δ Γ := by
   have hl₁ := (EnvWrite.read_disjoint hwrite_b hdisj).mpr hl
-  have hbindings₁ := hwrite_b.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwb hb hcb
-  have hbindings₂ := hwrite_l.weak_bindings hs.declsWf hs.tyVarsWf hbindings₁ hwl hl₁ hcl
+  have hbindings₁ := hwrite_b.weak_bindings hs.declsWf hs.bindingsWf hwb hb hcb
+  have hbindings₂ := hwrite_l.weak_bindings hs.declsWf hbindings₁ hwl hl₁ hcl
   have hback : ∀ {π v}, EnvRead Ω₂ π v → (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
       ∃ u, EnvRead Ω π u ∧ WeakHeads.loan u = WeakHeads.loan v ∧
         WeakHeads.borrow u = WeakHeads.borrow v := by

@@ -55,6 +55,8 @@ theorem wrapperLLBCAEnv_wellFormedAndLive {D : BC.DeclCtx} (hD : D.WellFormed) :
   rbToRl := fun h => by cases wrapperLLBCAEnv_read h
   crlToCrb := fun h => by cases wrapperLLBCAEnv_read h
   crbToCrl := fun h => by cases wrapperLLBCAEnv_read h
+  cmbContent := fun h => by cases wrapperLLBCAEnv_read h
+  crlContent := fun h => by cases wrapperLLBCAEnv_read h
   loanUnique := fun h _ hl _ => by
     rw [wrapperLLBCAEnv_read h] at hl
     simp [Value.loanId] at hl

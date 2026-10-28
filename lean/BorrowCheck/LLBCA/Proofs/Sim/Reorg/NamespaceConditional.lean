@@ -113,6 +113,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       symbolicAgreement := fun hr hr' => (symbolRaw hr).trans (symbolRaw hr').symm
       symbolicConditionalAgreement := fun hr hr' => (conditionBit hr') ▸ symbolRaw hr
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
+      cmbContent := fun hr => by simpa [Value.loans] using noLoans hr
+      crlContent := fun hr => by simpa [Value.loans] using noLoans hr
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
     · intro p hp

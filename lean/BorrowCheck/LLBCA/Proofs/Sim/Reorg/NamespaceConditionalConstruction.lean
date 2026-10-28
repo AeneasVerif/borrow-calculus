@@ -723,6 +723,18 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cmbContent := by
+      intro π ℓ A b p₀ p c₀ c v hr
+      obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+      obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbContent hr₀
+      obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+      exact ⟨ρ, vis, a, f, fs, hr'', hty⟩
+    crlContent := by
+      intro π vis ℓ A b₀ b f fs c hr
+      obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+      obtain ⟨π', b', f₀', f', p, fs', hr', hty⟩ := hwf.crlContent hr₀
+      obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+      exact ⟨ρ, b', f₀', f', p, fs', hr'', hty⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

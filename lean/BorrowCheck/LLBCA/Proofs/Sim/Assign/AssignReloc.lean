@@ -232,6 +232,16 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlContent := hreserved.crlContent
+    cmbContent := by
+      intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
+      obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
+        envRead_swap_heads hborrow
+      obtain ⟨source_l, vis, α, τ_f, τs, hloanSource, htype⟩ :=
+        hwf.cmbContent hborrowSource
+      obtain ⟨π_l, hcorr_l, hloan⟩ :=
+        envRead_swap_heads hloanSource
+      exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -413,6 +423,13 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlContent := hreserved.crlContent
+    cmbContent := by
+      intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
+      obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
+        hwf.cmbContent hborrow.pushAnon_to_consAnon
+      exact ⟨π_l, vis, α, τ_f, τs,
+        hloan.consAnon_to_pushAnon, htype⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1340,6 +1357,23 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ', vis, bl, fl, tsl, c, hl', ht, hf⟩ := hwf.crbToCrl hr'
       obtain ⟨ρ, hρ, hl⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl'
       exact ⟨ρ, vis, bl, fl, tsl, c, hl, ht, hf⟩
+    crlContent := by
+      intro π vis k A b₀ b f ts c hr
+      obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨ρ', bb, fb₀, fb, p, tsb, hb', ht⟩ := hwf.crlContent hr'
+      obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
+      exact ⟨ρ, bb, fb₀, fb, p, tsb, hb, ht⟩
+    cmbContent := by
+      intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
+      obtain ⟨π_b', hrel_b, hborrow'⟩ :=
+        reloc_out_simple hlook hread_v hwr'
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrow
+      obtain ⟨π_l', vis, α, τ_f, τs, hloan', htype⟩ :=
+        hwf.cmbContent hborrow'
+      obtain ⟨π_l, hrel_l, hloan⟩ :=
+        reloc_in_simple hlook hread_v hwrite
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan'
+      exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

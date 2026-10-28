@@ -2883,9 +2883,16 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   -- pairs (`Env.TransportHiddenFree`).
                   exact sorry) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+          have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
+            -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
+            -- reserved pair (two writes, at the loan and at the borrow): a retained value (of a cyclic
+            -- mutable borrow / cyclic reserved loan) containing either endpoint is rewritten, and its
+            -- typing at the loan's base future type / borrow's promised type needs a typing transport
+            -- along the activation writes (`HasType.write_congr`, keeping the hidden lifetimes).
+            sorry
           exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
             hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
-            hdead hcurrent hfuture hseq hw hto hnosb
+            hdead hcurrent hfuture hseq hw hto hnosb hcontents
       · obtain ⟨Ω', cut, hwrite, hlocal, hto, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.resBorrow_cyclic_step hloan hinner hdead
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
@@ -3061,7 +3068,15 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           | true =>
               simp only [↓reduceIte, Value.toBC, htoF]
               exact .mutLoan rfl rfl hle (.refl rfl)
+        have hcontents : Ω'.CyclicContents D Δ (Γ.killSet Alpha) := by
+          -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after returning a
+          -- cyclic reserved borrow (the cut of its loan's retained value is written back): a
+          -- retained value containing the written place is rewritten, and its typing at the
+          -- loan's base future type / borrow's promised type needs a typing transport along the
+          -- write (`Value.RetainedTransform`-like, keeping the hidden lifetimes).
+          sorry
         have hreserved := Env.returnReserved_reservedPairs hloan hinner hwrite hlinks houterWrite
+          (hcontents := hcontents)
           hbackCut hbackRoot hgrowF hinv.wellFormed
         have hcutShared : cut.SharedLoanUnique :=
           Env.returnReserved_cut_sharedLoanUnique hloan hwrite hinv.wellFormed
@@ -3128,6 +3143,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb
             crbToCrl := hreserved.crbToCrl
+            cmbContent := hcontents.1
+            crlContent := hcontents.2
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed

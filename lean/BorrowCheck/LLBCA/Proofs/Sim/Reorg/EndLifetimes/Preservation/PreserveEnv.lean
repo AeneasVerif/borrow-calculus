@@ -282,6 +282,8 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     rbToRl := h.rbToRl hwf
     crlToCrb := h.crlToCrb hwf
     crbToCrl := h.crbToCrl hwf
+    cmbContent := h.cmbContent hwf
+    crlContent := h.crlContent hwf
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
     sbToSl := h.sbToSl hwf hnosb

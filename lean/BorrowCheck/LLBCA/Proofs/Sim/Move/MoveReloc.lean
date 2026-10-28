@@ -1758,6 +1758,29 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             rbToRl := ?_
             crlToCrb := ?_
             crbToCrl := ?_
+            cmbContent := by
+              intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
+              obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
+                reloc_in_simple hlook hreadV hwrite
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
+              obtain ⟨source_l, vis, α, τ_f, τs,
+                  hloanSource, htype⟩ :=
+                hwf.cmbContent hborrowSource
+              obtain ⟨π_l, hrel_l, hloan⟩ :=
+                reloc_out_simple hlook hreadV
+                  (EnvWrite.base hlook hwrite rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
+                  hloanSource
+              exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
+            crlContent := by
+              intro π vis ℓ Α_c β₀ β f ts c hr
+              obtain ⟨π₀, hrel, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
+                ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
+              obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht⟩ := hwf.crlContent hr₀
+              obtain ⟨π_b', hrel_b, hb'⟩ := reloc_out_simple hlook hreadV
+                (EnvWrite.base hlook hwrite rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
+              exact ⟨π_b', β_b, f_b_0, f_b, p, ts_b, hb', ht⟩
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

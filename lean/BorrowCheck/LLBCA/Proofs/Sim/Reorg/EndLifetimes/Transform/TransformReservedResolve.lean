@@ -1018,9 +1018,10 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hηs : current.hiddenOf ≤ (ηs : Multiset Lifetime))
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
-    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hcontents : Ω₂.CyclicContents D Δ Γ) :
     Ω₂.ReservedPairs D Δ Γ := by
-  apply hwf.reservedPairs.transport_except (consumed := ℓ)
+  apply hwf.reservedPairs.transport_except (consumed := ℓ) (hcontent := hcontents.2)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
       Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hηs hwb hto hlinks hr hd

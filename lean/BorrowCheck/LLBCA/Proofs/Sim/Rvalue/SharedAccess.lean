@@ -558,15 +558,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       subst σ₀
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread
-      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
+      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, -⟩ := hwf.cmlToCmb hread
       have hreadC := hborrow.append
         (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
-      obtain ⟨_, hwfB⟩ := hwf.wellFormed_of_envRead hborrow
       have hviewC :=
-        cyclicContent_sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem hwfB.2.2.1 hty
+        HasType.sharedView hmd.1 hwf.declsWf hwfC hcmlWf.2.2.1 hmem
+          (hwf.toWellFormed.cmbContent_hasType hread hborrow)
       rcases hshared.mutLoan_source_inv hmd with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |

@@ -156,8 +156,15 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
   have hlocal := hinv.preserve_cyclicResBorrow_local
     hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard hlout hgrowLoan
     hsequence.hiddenAdtM_eq
+  have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after resolving a
+    -- cyclic reserved pair (the loan becomes a ghost mutable loan, the borrow a mutable borrow
+    -- holding `out`): a retained value (of a cyclic mutable borrow / cyclic reserved loan)
+    -- containing either endpoint is rewritten, and its typing at the loan's base future type /
+    -- borrow's promised type needs a typing transport along the two writes.
+    sorry
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
-    hloan hborrow hdisj hwLoan (Multiset.coe_toList _).ge hwBorrow hto hlinks
+    hloan hborrow hdisj hwLoan (Multiset.coe_toList _).ge hwBorrow hto hlinks hcontents
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
       ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
     apply EnvWrite.returnObservation_origin hwLoan (fun hr ha => ⟨_, _, hr, ha⟩)
@@ -210,6 +217,8 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb
       crbToCrl := hreserved.crbToCrl
+      cmbContent := hcontents.1
+      crlContent := hcontents.2
       loanUnique := Env.resolveReserved_loanUnique hinv.wellFormed.loanUnique
         hloan hdisj hwLoan hwBorrow hsequence hlinks
       borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique

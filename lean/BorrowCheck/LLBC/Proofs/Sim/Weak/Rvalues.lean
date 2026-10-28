@@ -87,7 +87,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   have hΔ := hs.tyVarsWf
   have hb := hs.bindingsWf
   cases h with
-  | op hrv hop => exact hop.weak_bindings_preserves hD hΔ hb
+  | op hrv hop => exact hop.weak_bindings_preserves hD hb
   | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
       rename_i p vc tp π ℓ α β
       subst hv
@@ -98,7 +98,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hcomp : BC.Compat D vc.toBC (Value.mutLoan true ℓ α α tp []).toBC := by
         simp only [Value.toBC, latestFuture]
         exact (BC.Compat.mutLoan (α := some α) rfl hcompat).symm
-      apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
+      apply WeakOperands.bindings_cons (hw.weak_bindings hD hb hnew hp.read_at_output hcomp)
       exact ⟨hcompat.symm, hvc, htp, .refl rfl, htp⟩
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       rename_i p vc tp tf π ℓ α β
@@ -111,7 +111,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hcomp : BC.Compat D vc.toBC (Value.resLoan true ℓ α (some α) tp vc true β β tf []).toBC := by
         simp only [Value.toBC, latestFuture]
         exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
-      apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
+      apply WeakOperands.bindings_cons (hw.weak_bindings hD hb hnew hp.read_at_output hcomp)
       exact ⟨hpf, htp, htf, .refl rfl, htf, by simp⟩
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       rename_i p va τ π ℓ α β
@@ -122,7 +122,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         simp only [Value.toBC]
         exact (BC.Compat.shrLoan rfl (.refl rfl)).symm
       exact WeakOperands.bindings_cons
-        (hw.weak_bindings hD hΔ hb hva hp.read_at_output hcomp) ⟨.refl rfl, hτ, hτ⟩
+        (hw.weak_bindings hD hb hva hp.read_at_output hcomp) ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hb := (Env.WeakWellFormed.enlargeCyclicSets he hs).bindingsWf
@@ -134,7 +134,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         simp only [Value.toBC]
         exact .refl rfl
       exact WeakOperands.bindings_cons
-        (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
+        (hw.weak_bindings hD hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
       subst hv
       have hb := (Env.WeakWellFormed.enlargeCyclicSets he hs).bindingsWf
@@ -147,32 +147,32 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         simp only [Value.toBC]
         exact .refl rfl
       exact WeakOperands.bindings_cons
-        (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
+        (hw.weak_bindings hD hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
   | boolNot hrv hop hscalar hv =>
       subst hv
-      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      have hheld := hop.weak_bindings_preserves hD hb
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
   | binOpArith hrv hop₁ hscalar₁ hop₂ hscalar₂ hab hv =>
       subst hv
-      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₁ := hop₁.weak_bindings_preserves hD hb
       have hheld₂ :=
-        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+        hop₂.weak_bindings_preserves hD (WeakOperands.bindings_tail (vs := [_]) hheld₁)
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
   | binOpCmp hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
-      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₁ := hop₁.weak_bindings_preserves hD hb
       have hheld₂ :=
-        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+        hop₂.weak_bindings_preserves hD (WeakOperands.bindings_tail (vs := [_]) hheld₁)
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
   | binOpBoolCmp hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
-      have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
+      have hheld₁ := hop₁.weak_bindings_preserves hD hb
       have hheld₂ :=
-        hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)
+        hop₂.weak_bindings_preserves hD (WeakOperands.bindings_tail (vs := [_]) hheld₁)
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld₂) trivial
   | new hrv hop hv =>
       subst hv
-      have hheld := hop.weak_bindings_preserves hD hΔ hb
+      have hheld := hop.weak_bindings_preserves hD hb
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
   | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _

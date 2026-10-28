@@ -270,7 +270,7 @@ theorem EnvWrite.weak_extract
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
-  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hτ hr hcompat
+  have hb := hw.weak_bindings hs.declsWf hs.bindingsWf hτ hr hcompat
   cases π with
   | mk i Pi =>
       cases hw with
@@ -303,7 +303,7 @@ theorem Env.WeakWellFormed.restore_read
   have hcompat : BC.Compat D (Value.bot none τ).toBC v.toBC := by
     simp only [Value.toBC]
     exact .bot rfl hc.symm
-  have hb := (hw.reverse hr).weak_bindings hs.declsWf hs.tyVarsWf htail hv hw.readback hcompat
+  have hb := (hw.reverse hr).weak_bindings hs.declsWf htail hv hw.readback hcompat
   cases π with
   | mk i Pi =>
       cases hw with

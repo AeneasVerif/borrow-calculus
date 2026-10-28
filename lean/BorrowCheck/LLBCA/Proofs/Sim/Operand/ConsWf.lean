@@ -291,6 +291,14 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨σs, hcorr, hread_s⟩ :=
+          envRead_cons_to_stack' hread (by simp)
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbContent hread_s
+        obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
+        exact ⟨π_l', vis, α, τ_f, τs, hEl', htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

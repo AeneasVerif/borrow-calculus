@@ -95,7 +95,7 @@ theorem Env.activateReserved_identity_weak
         | false => exact .refl (by simp [Value.toBC])
         | true => exact .refl (by simp [Value.toBC])
     | true => exact .refl (by simp [Value.toBC])
-  have hb₁ := hwLoan.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hroot hloan hrootCompat
+  have hb₁ := hwLoan.weak_bindings hs.declsWf hs.bindingsWf hroot hloan hrootCompat
   have hnewBorrow :
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -121,7 +121,7 @@ theorem Env.activateReserved_identity_weak
         exact .mutBorrow rfl rfl (.refl rfl) hcurrent.symm
     | true => exact .refl (by simp only [↓reduceIte, Value.toBC]; rfl)
   have hborrow₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
-  have hb₂ := hwBorrow.weak_bindings hs.declsWf hs.tyVarsWf hb₁ hnewBorrow hborrow₁
+  have hb₂ := hwBorrow.weak_bindings hs.declsWf hb₁ hnewBorrow hborrow₁
     hborrowCompat
   have hshared : current.SharedLoanUnique := by
     intro P Q vis₀ vis₁ k a b u u' hp hq

@@ -658,8 +658,8 @@ theorem Env.WeakWellFormed.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
     | true => exact .refl (by simp only [Value.toBC])
-  have hbs₁ := hwb.weak_bindings hD hΔ hs.bindingsWf hnb hb hcb
-  have hbs' := hwl.weak_bindings hD hΔ hbs₁ hnl hl₁ hcl
+  have hbs₁ := hwb.weak_bindings hD hs.bindingsWf hnb hb hcb
+  have hbs' := hwl.weak_bindings hD hbs₁ hnl hl₁ hcl
   have hchl := leaf_children (v := .cyclicMutLoan vis ℓ Α_c α τ_f τ_s)
     (w := .cyclicMutLoan vis ℓ Α'_c α τ_f τ_s)
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -748,8 +748,8 @@ theorem Env.WeakWellFormed.enlargeRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hcb : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s).toBC
       (Value.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s).toBC :=
     .refl (by simp only [Value.toBC])
-  have hbs₁ := hwl.weak_bindings hD hΔ hs.bindingsWf hnl hl hcl
-  have hbs' := hwb.weak_bindings hD hΔ hbs₁ hnb hb₁ hcb
+  have hbs₁ := hwl.weak_bindings hD hs.bindingsWf hnl hl hcl
+  have hbs' := hwb.weak_bindings hD hbs₁ hnb hb₁ hcb
   have hchb := leaf_children (v := .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s)
     (w := .cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s)
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)

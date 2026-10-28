@@ -521,7 +521,13 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (Env.AnnotationsWf.of_wellFormed hbindings₁)
     (fun q hq => (hinv.wellFormed.bindingsWf q hq).weak hinv.wellFormed.declsWf)
     hinv.wellFormed.declsWf
-  have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
+  have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
+    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after dissolving a cyclic mutable pair (its loan is replaced by the restored value):
+    -- a retained value (of a cyclic mutable borrow / cyclic reserved loan) containing a written
+    -- place is rewritten, and its typing at the loan's base future type / borrow's promised type
+    -- needs a typing transport along the writes (as `Env.RootEndTransform.cmbContent`).
+    sorry
+  have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs hcontents.2
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
       ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
     apply EnvWrite.returnObservation_origin hwrite_b (fun hr ha => ⟨_, _, hr, ha⟩)
@@ -568,6 +574,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
+    cmbContent := hcontents.1
+    crlContent := hcontents.2
     mlToMb := Env.dissolve_mlToMb hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     mbToMl := Env.dissolve_mbToMl hinv.wellFormed

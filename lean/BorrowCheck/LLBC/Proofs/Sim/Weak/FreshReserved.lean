@@ -50,7 +50,7 @@ theorem Env.freshReserved_weak
   have hc : BC.Compat D v.toBC loan.toBC := by
     simp only [loan, Value.toBC, latestFuture]
     exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
-  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hloan hr hc
+  have hb := hw.weak_bindings hs.declsWf hs.bindingsWf hloan hr hc
   have hbindings : ∀ q ∈ (Env.consAnon borrow Ω').bindings, q.2.WeakWellFormed D Δ :=
     WeakOperands.bindings_cons hb hborrow
   have hforward : ∀ {ρ u}, EnvRead Ω ρ u →

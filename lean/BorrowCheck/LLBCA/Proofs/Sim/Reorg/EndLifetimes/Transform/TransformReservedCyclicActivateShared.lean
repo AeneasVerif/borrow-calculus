@@ -259,8 +259,17 @@ theorem Env.activateCyclic_wellFormed
     cases res with
     | false => exact hbase
     | true => exact .activatedResLoanSkip rfl hbase
+  have hcontents : Ω'.CyclicContents D Δ Γ := by
+    -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
+    -- cyclic reserved borrow: the activated pair's retained value `cut` is typed at `p_b`
+    -- (`HasType.write_congr`, as in `Env.activateCyclic_reservedPairs`); every other retained
+    -- value (cyclic mutable borrow / cyclic reserved loan) is rewritten by
+    -- `Value.activationEndpoint` only up to its image (`c'.toBC = c.toBC`), so its typing at the
+    -- loan's base future type / borrow's promised type needs a transport keeping the hidden
+    -- lifetimes (`c.hiddenOf ≤ c'.hiddenOf`, `HasType.ofSubtypeBack_at`).
+    sorry
   have hreserved :=
-    Env.activateCyclic_reservedPairs hloan hborrow hcut hto hwrite hwf hcurrent hfuture
+    Env.activateCyclic_reservedPairs hloan hborrow hcut hto hwrite hwf hcurrent hfuture hcontents
   have hcutOrigin {Q w} {a : ReturnObservation} (hr : Read cut Q w) (ha : a.At w) :
       ∃ R u, Read current R u ∧ a.At u := by
     rcases hcut.read_cases hr with ⟨hd, hs⟩ | ⟨R, he, hi⟩ |
@@ -321,6 +330,8 @@ theorem Env.activateCyclic_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    cmbContent := hcontents.1
+    crlContent := hcontents.2
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }

@@ -162,6 +162,15 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cmbContent := by
+      intro π ℓ Α_c β p₀ p c₀ c v hr
+      obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hwf.cmbContent (back (by simp) hr)
+      exact ⟨π', vis, α, f, fs, forward (by simp) hr', hty⟩
+    crlContent := by
+      intro π vis ℓ Α_c β₀ β f fs v hr
+      obtain ⟨π', β', f₀', f', p, fs', hr', hty⟩ :=
+        hwf.crlContent (back (by simp) hr)
+      exact ⟨π', β', f₀', f', p, fs', forward (by simp) hr', hty⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -619,6 +628,15 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cmbContent := by
+      intro π ℓ Α_c b p₀ p c₀ c v hr
+      obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbContent (back (by simp) (by simp) hr)
+      exact ⟨π', vis, a, f, fs, forward (by simp) (by simp) hr', hty⟩
+    crlContent := by
+      intro π vis ℓ Α_c b₀ b f fs c hr
+      obtain ⟨π', b', f₀', f', p, fs', hr', hty⟩ :=
+        hwf.crlContent (back (by simp) (by simp) hr)
+      exact ⟨π', b', f₀', f', p, fs', forward (by simp) (by simp) hr', hty⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1024,6 +1042,8 @@ private theorem namespaceRegression_invariant :
       symbolicAgreement := ?_
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
+      cmbContent := fun hr => by simpa [Value.loans] using noLoans hr
+      crlContent := fun hr => by simpa [Value.loans] using noLoans hr
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
     · intro π vis ℓ a₀ a f fs hr

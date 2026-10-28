@@ -175,6 +175,15 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        rintro ⟨ib, ppb⟩ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨i, rfl, hread'⟩ :=
+          consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbContent hread'
+        obtain ⟨il, ppl⟩ := π_l
+        exact ⟨⟨il + 1, ppl⟩, vis, α, τ_f, τs,
+          (consAnon_envRead_succ (v := v0)).mpr hEl, htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -351,6 +360,15 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ :=
+          hwf.cmbContent ((consAnon_envRead_succ (v := v0)).mpr hread)
+        obtain ⟨il, ppl⟩ := π_l
+        obtain ⟨j, rfl, hEl'⟩ :=
+          consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+        exact ⟨⟨j, ppl⟩, vis, α, τ_f, τs, hEl', htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -545,6 +563,14 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨π_b', hπb, hread'⟩ :=
+          boxShift_read_input hread (by intro w hw; simp at hw)
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbContent hread'
+        exact ⟨boxShift π_l, vis, α, τ_f, τs,
+          boxShift_read_output hEl, htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -766,6 +792,14 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ :=
+          hwf.cmbContent (boxShift_read_output hread)
+        obtain ⟨π_l', hπl, hEl'⟩ :=
+          boxShift_read_input hEl (by intro w hw; simp at hw)
+        exact ⟨π_l', vis, α, τ_f, τs, hEl', htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -967,6 +1001,14 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlContent := hpairs.crlContent
+      cmbContent := by
+        intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+        obtain ⟨π_b', hπb, hread'⟩ :=
+          varShift_read_input hread (by intro name inner hw; simp at hw)
+        obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbContent hread'
+        exact ⟨varShift π_l, vis, α, τ_f, τs,
+          varShift_read_output hEl, htype⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

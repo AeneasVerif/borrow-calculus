@@ -4277,6 +4277,50 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | fakeMutLoan hs | shrLoan hs | shrBorrow hs | deadShrBorrow hs
       | resBorrow hs | resLoan hs | activatedResLoan hs | activatedResBorrow hs
       | cyclicResBorrow hs | box hs | adt hs | cons hs | botNone hs | botSome hs | fnPtr hs | ghost hs => cases hs
+    crlContent := by
+      intro π vis ℓ A b₀ β f ts current hr
+      obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
+      obtain ⟨A₀, f₀, ts₀, c₀, rfl, rfl, hf, hts, hc⟩ := hm.cyclicResLoan_right_inv
+      obtain ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, htype⟩ := hwf.crlContent hr₀
+      obtain ⟨borrow', hb', hm_b⟩ := hend.read hb
+      cases hm_b with
+      | ifThenElse hs => cases hs
+      | cyclicResBorrow hs ht hp hn hts_b hf₀ hf_b =>
+          cases hs
+          subst borrow'
+          have hlw := Env.wellFormed_read_at hwf.bindingsWf hr₀
+          have hnl := Env.noLifetimeFor_read hnone hr₀
+          simp only [Value.noLifetimeFor] at hnl
+          exact ⟨π_b, b_b, _, _, _, _, hb',
+            htype.endLifetimesCtx hwf.declsWf hctx (fun _ h => by cases h)
+              hlw.2.2.2.1.bcWellFormed hnl.2.2 hc hp⟩
+      | var hs | lit hs | tuple hs | mutLoan hs | mutBorrow hs | deadMutBorrow hs
+      | cyclicMutLoan hs | cyclicMutBorrow hs | virtualMutLoan hs
+      | fakeMutLoan hs | shrLoan hs | shrBorrow hs | deadShrBorrow hs
+      | resBorrow hs | resLoan hs | activatedResLoan hs | activatedResBorrow hs
+      | cyclicResLoan hs | box hs | adt hs | cons hs | botNone hs | botSome hs | fnPtr hs | ghost hs => cases hs
+    cmbContent := by
+      intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c current hborrow'
+      obtain ⟨borrow, hborrow, hendBorrow⟩ :=
+        hend.read_right hborrow'
+      obtain ⟨A₀, σ_p_0, σ_p, σ_c_0, σ_c, source, rfl, rfl, hp₀, hp, hc₀, hc, hcurrent⟩ :=
+        hendBorrow.cyclicMutBorrow_right_inv
+      obtain ⟨π_l, vis, α, σ_f, σs, hloan, htype⟩ :=
+        hwf.cmbContent hborrow
+      obtain ⟨loan', hloan', hendLoan⟩ :=
+        hend.read hloan
+      cases hendLoan with
+      | cyclicMutLoan hsource htarget hf hlen hs =>
+          cases hsource
+          subst_vars
+          have hborrowNone := Env.noLifetimeFor_read hnone hborrow
+          simp only [Value.noLifetimeFor] at hborrowNone
+          refine ⟨π_l, vis, α, _, _, hloan', ?_⟩
+          exact htype.endLifetimesCtx hwf.declsWf hctx
+            (fun _ hβ => absurd hβ (by simp))
+            (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.2.1.bcWellFormed
+            hborrowNone.2 hcurrent hf
+      | _ => simp only [reduceCtorEq] at *
     mlToMb := ?_
     mbToMl := ?_
     cmlToCmb := ?_

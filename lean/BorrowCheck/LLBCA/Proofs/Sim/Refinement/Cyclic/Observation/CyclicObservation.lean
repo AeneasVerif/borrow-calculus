@@ -89,9 +89,8 @@ theorem Env.WellFormed.cml_payload_view
   cases heq
   have hplain : BC.SharedSubtype D Δ.toBC Γ v.toBC τ_f := by
     -- TODO(exadt-w3): the retained value below the base future view `τ_f` (plain shared
-    -- subtyping). The pairing clause only gives `Compat τ_c τ_f` (`ht`, Re-review 10), and the
-    -- retained value's typing at `τ_c` is extended (option (A′)); same question as
-    -- `cyclicContent_sharedView`.
+    -- subtyping). `Env.WellFormed.cmbContent` (P-SHV) types it at `τ_f`, but that typing is
+    -- extended (option (A′)), and plain subtyping does not follow from extended subtyping.
     exact sorry
   exact BC.SubtypeM.transRule hplain
     ((storedView_plain (hlw.2.2.1.mem_subtype hm)).toSharedRec)
