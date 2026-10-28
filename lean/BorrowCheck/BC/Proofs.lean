@@ -72,6 +72,7 @@ public import BorrowCheck.BC.Proofs.ExtEquivCtx
 public import BorrowCheck.BC.Proofs.ExtLftCtx
 public import BorrowCheck.BC.Proofs.ExtEndLifetimes
 public import BorrowCheck.BC.Proofs.ExtExpand
+public import BorrowCheck.BC.Proofs.ExtLayout
 public import BorrowCheck.BC.Proofs.ExtCopy
 public import BorrowCheck.BC.Proofs.ExtModes
 public import BorrowCheck.BC.Proofs.ExtScalarView
@@ -81,6 +82,7 @@ public import BorrowCheck.BC.Proofs.ExtFieldTypes
 public import BorrowCheck.BC.Proofs.ExtCollapse
 public import BorrowCheck.BC.Proofs.ExtEquivTypes
 public import BorrowCheck.BC.Proofs.ExtMonoGen
+public import BorrowCheck.BC.Proofs.ExtBorrowRooted
 public import BorrowCheck.BC.Proofs.ExtMonoMu
 public import BorrowCheck.BC.Proofs.ExtRename
 public import BorrowCheck.BC.Proofs.ExtAddLive

@@ -722,7 +722,7 @@ theorem RetargetedBindings.forall₂ {Δ : TyVarCtx}
     List.Forall₂ (BindingRetargets D Δ Γ Ω) source target := by
   induction h with
   | nil => exact .nil
-  | cons hhead _ _ ih => exact .cons hhead ih
+  | cons hhead _ _ _ ih => exact .cons hhead ih
 
 def BindingsSharedLoanUnique
     (bindings : List (Binder × Value)) : Prop :=
@@ -754,7 +754,7 @@ private theorem RetargetedBindings.sharedLoanOriginOrFresh {Δ : TyVarCtx}
   | nil =>
       simp at hget
   | @cons Λ sourceHead targetHead sourceTail targetTail
-      hhead hsub htail ih =>
+      hhead _ hsub htail ih =>
       cases i with
       | zero =>
           simp only [List.getElem?_cons_zero,
@@ -795,7 +795,7 @@ private theorem RetargetedBindings.getElem?_source {Δ : TyVarCtx}
   | nil =>
       simp at hget
   | @cons Λ sourceHead targetHead sourceTail targetTail
-      hhead hsub htail ih =>
+      hhead _ hsub htail ih =>
       cases i with
       | zero =>
           simp only [List.getElem?_cons_zero,
@@ -825,7 +825,7 @@ private theorem RetargetedBindings.sharedLoanUnique {Δ : TyVarCtx}
         Q Q' visQ visQ' ℓ α α' v v' hget
       simp at hget
   | @cons Λ sourceHead targetHead sourceTail targetTail
-      hhead hsub htail ih =>
+      hhead _ hsub htail ih =>
       have hsourceHeadUnique : sourceHead.2.SharedLoanUnique := by
         intro Q Q' visQ visQ' ℓ α α' v v' hread hread'
         exact (hsource
@@ -1066,7 +1066,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           exact ⟨(b, v) :: out,
             .cons
               ⟨hb.symm, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
-                hmut_v, hborrow_v, hshared_v⟩ (.refl rfl) hout,
+                hmut_v, hborrow_v, hshared_v⟩ (.refl v) (.refl rfl) hout,
             by simpa [bindingsToBC, hb] using hto⟩
       | named x =>
           simp only [bindingsToBC, List.filterMap_cons, hb] at hbc
@@ -1083,7 +1083,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               have hal_target : BC.Value.AllValidLifetimes Γ τ' :=
                 hall (x, τ') (by simp)
               obtain ⟨out, hsub_out, hto_out, hal_out,
-                  hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
+                  hwt_out, hmut_out, hborrow_out, hshared_out, hkeep_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   hsub hwf
                   rfl hal_v hwt_v hborrow_v hshared_v
@@ -1108,7 +1108,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                 .cons
                   ⟨hb.symm, (by simp), hsub_base, hal_out, hwt_out,
                     hmut_out, hborrow_out, hshared_out⟩
-                  hsub_out hout_tail,
+                  hkeep_out hsub_out hout_tail,
                 by
                   simp only [bindingsToBC, List.filterMap_cons, hb]
                   change (x, out.toBC) :: bindingsToBC out_tail =
@@ -1156,7 +1156,7 @@ private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       exact .cons
         ⟨rfl, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
           hmut_v, hborrow_v, hshared_v⟩
-        (.refl rfl) (ih (pre ++ [(b, v)]) hbindings_tail _)
+        (.refl v) (.refl rfl) (ih (pre ++ [(b, v)]) hbindings_tail _)
 
 /-- Concatenating two retargetings. The loan set threaded through the second one
     is the set accumulated by the first, which is why it is required at every
@@ -1170,7 +1170,7 @@ private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : LftCtx}
     RetargetedBindings D Δ Γ Ω Λ (source ++ source') (target ++ target') := by
   induction h with
   | nil => exact h' _
-  | cons hhead hsub _ ih => exact .cons hhead hsub ih
+  | cons hhead hkeep hsub _ ih => exact .cons hhead hkeep hsub ih
 
 private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -1269,7 +1269,7 @@ private theorem RetargetedBindings.envSubtypeAux {Δ : TyVarCtx} {Γ : LftCtx}
                   rw [Env.bindings_cons_binding,
                     Env.bindings_cons_binding] at h
                   cases h with
-                  | cons hhead hsub htail =>
+                  | cons hhead _ hsub htail =>
                       exact ⟨hhead.1, hsub, ih rest' (Λ ∪ v'.loanSet)
                         hframes htail⟩
 
@@ -2605,6 +2605,59 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
   | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
       cases ha
 
+/-- The content keeping a retargeting records for each binding, by position. -/
+private theorem RetargetedBindings.keep_getElem? {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {source target : List (Binder × Value)}
+    (h : RetargetedBindings D Δ Γ Ω Λ source target) :
+    ∀ {i : Nat} {b' : Binder × Value}, target[i]? = some b' →
+      ∃ b, source[i]? = some b ∧ Value.CyclicContentsKept D Δ Γ b.2 b'.2 := by
+  induction h with
+  | nil =>
+      intro i b' hget
+      simp at hget
+  | cons _ hkeep _ _ ih =>
+      intro i b' hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst hget
+          exact ⟨_, rfl, hkeep⟩
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget ⊢
+          exact ih hget
+
+/-- A retargeting keeps the retained values of the cyclic families of the environment. -/
+theorem RetargetedBindings.cyclicContentsKept {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    {Λ : Finset LoanId}
+    (h : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings) :
+    Env.CyclicContentsKept D Δ Γ Ω Ω' := by
+  have hkeepAt : ∀ {pos : Nat} {root' : Value}, Ω'.lookup pos = some root' →
+      ∃ root, Ω.lookup pos = some root ∧ Value.CyclicContentsKept D Δ Γ root root' := by
+    intro pos root' hlook
+    obtain ⟨⟨b', v'⟩, hget, hv⟩ := Option.map_eq_some_iff.mp hlook
+    simp only at hv
+    subst hv
+    obtain ⟨⟨b, v⟩, hget₀, hkeep⟩ := h.keep_getElem? hget
+    refine ⟨v, ?_, hkeep⟩
+    unfold Env.lookup
+    rw [hget₀]
+    rfl
+  constructor
+  case left =>
+    intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' hr
+    cases hr with
+    | base hlook hread =>
+        obtain ⟨root, hlook₀, hkeep⟩ := hkeepAt hlook
+        obtain ⟨R₀, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c, hR₀, htr⟩ := hkeep.1 hread
+        exact ⟨⟨π.pos, R₀⟩, β₀, σ_p_0, σ_p, σ_c_0, σ_c, c, EnvRead.base hlook₀ hR₀, htr⟩
+  case right =>
+    intro π vis ℓ Α_c β₀ β τ_f τs c' hr
+    cases hr with
+    | base hlook hread =>
+        obtain ⟨root, hlook₀, hkeep⟩ := hkeepAt hlook
+        obtain ⟨R₀, vis₀, β', σ_f, σs, c, hR₀, htr⟩ := hkeep.2 hread
+        exact ⟨⟨π.pos, R₀⟩, vis₀, β', σ_f, σs, c, EnvRead.base hlook₀ hR₀, htr⟩
+
 /-- `RetargetedBindings.wellFormedAndLive` for a retargeting that keeps the retained values of
     the cyclic families (`Env.CyclicContentsKept`): the content conjuncts (P-SHV) are carried
     over, since the loans keep their base future types and the borrows their promised types. -/
@@ -2702,17 +2755,7 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
-  refine hbindings.wellFormedAndLive_of_kept hD hwf ?_
-  -- TODO(exadt-w3): the retargeting keeps the retained values of the cyclic families up to
-  -- typing (`Env.CyclicContentsKept Ω Ω'`), so that the content conjuncts of `Env.WellFormed`
-  -- (P-SHV) carry over. Not implied by `RetargetedBindings`: Subtype-CyclicMutableBorrow /
-  -- -CyclicReservedLoan may subtype a retained value below the loan's base future type
-  -- (counterexample in `reports/exadt-par-w2.md`, session 2). The Reorg-Subtype construction
-  -- (`BC.Subtype.retargetValue`, via `transportSubtypeBackwardCoreH`) mirrors those rules in
-  -- place with an identity content step, and `Value.strictView` leaves cyclic values unchanged,
-  -- so its retargetings keep the retained values; `RetargetedBindings` (and the other callers'
-  -- retargetings: `sharedLoan_write_preserves`, `simInvariant_of_permissive`) should record it.
-  sorry
+  exact hbindings.wellFormedAndLive_of_kept hD hwf hbindings.cyclicContentsKept
 
 /-- **The simulation invariant is re-established across an arbitrary
     retargeting, from a permissive source.**

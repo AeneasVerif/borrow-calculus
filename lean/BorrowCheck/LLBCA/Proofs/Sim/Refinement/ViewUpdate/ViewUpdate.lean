@@ -1415,7 +1415,8 @@ def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     w.AllValidLifetimes Γ ∧ w.WellFormed D Δ Γ (Ω.alphaAt Γ π_w) ∧
     w.MutLoanLinked D Δ Γ ∧ w.MutBorrowLinked D Δ Γ Ω ∧
     w.SharedBorrowLinked D Δ Γ Ω ∧
-    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c
+    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c ∧
+    Value.CyclicContentsKept D Δ Γ v w
 
 private theorem coeLfts_inj {as bs : List (Option Lifetime)}
     (h : (do let a ← as; pure (BC.LftVar.ofOpt a) : List (Option BC.LftVar)) =
@@ -1478,7 +1479,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               cases hshape.mpr rfl
           | some as => exact ⟨as, rfl⟩
         obtain ⟨as, rfl⟩ := hsome
-        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb⟩ :=
+        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb, hkeep⟩ :=
           Value.retargetFoldedAdt hD hΩ hT hr hwf
         have hto' : w'.toBC =
             .cons T c τs (T_d.fieldTypes c ((some as).getD []) τs γs) := by
@@ -1492,7 +1493,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             sorry
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto'
         exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.getD_some],
-          hsub, hto', hal', hwf', hml, hmb, hsb, hwrite, hbc⟩
+          hsub, hto', hal', hwf', hml, hmb, hsb, hwrite, hbc, hkeep⟩
     case mutLoanHidden =>
         intros
         rename_i hv hτ
@@ -1567,7 +1568,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hkeep⟩ := h
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwfΩ.declsWf
@@ -1598,8 +1599,8 @@ theorem PhysicalViewUpdatePlaceResult.refines
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
       hc hex rfl rfl (fun i hi => .refl rfl)
   have hinv' :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb hkeep
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb hkeep
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 /-- The legacy physical update retains its invariant-preservation contract. -/

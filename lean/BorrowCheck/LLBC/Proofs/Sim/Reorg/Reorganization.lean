@@ -1178,6 +1178,85 @@ theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ρ ρ' u u' hR hR' hu hu' hbot hbot'
     exact (ConditionalPath.functional hR hR').symm
 
+private def GhostPath (cut source target : Path) : Prop :=
+  (¬ cut.IsPrefix source ∧ target = source) ∨
+    ∃ Q : PathElems, source = cut ++ (.loan :: Q) ∧ target = cut ++ Q
+
+private theorem GhostPath.functional {cut source target target' : Path}
+    (h : GhostPath cut source target) (h' : GhostPath cut source target') :
+    target = target' := by
+  rcases h with ⟨hn, he⟩ | ⟨Q, hs, ht⟩
+  · rcases h' with ⟨hn', he'⟩ | ⟨Q, hs, ht⟩
+    · exact he.trans he'.symm
+    · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
+  · rcases h' with ⟨hn, he⟩ | ⟨Q', hs', ht'⟩
+    · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
+    · have he := congrArg Path.projs (hs.symm.trans hs')
+      have hQ : Q = Q' := List.cons_injective (List.append_cancel_left he)
+      subst Q'
+      exact ht.trans ht'.symm
+
+/-- Reorg-UnwrapGhost keeps weak well-formedness: the content of the ghost holder replaces it,
+    every loan or borrow head moves from `cut ++ (loan :: Q)` to `cut ++ Q`. -/
+theorem ghost_unwrap_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {cut : Path} {v : Value} {ηs : List Lifetime}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω cut (.ghost v ηs))
+    (hw : EnvWrite Ω cut v Ω') :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hg : (Value.ghost v ηs).WeakWellFormed D Δ := hs.read hr
+  have hnew : v.WeakWellFormed D Δ := hg
+  have hcompat : BC.Compat D (Value.ghost v ηs).toBC v.toBC := by
+    simp only [Value.toBC]
+    exact .refl rfl
+  have hbindings := hw.weak_bindings hs.declsWf hs.bindingsWf hnew hr hcompat
+  apply hs.relocate_heads hbindings (GhostPath cut)
+  · intro π u hu hhead
+    by_cases hunder : cut.IsPrefix π
+    · obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hunder.2
+      have hπ : π = cut ++ Q := congrArg₂ Path.mk hunder.1.symm hQ
+      subst π
+      obtain ⟨mid, hmid, hchild⟩ := hu.split
+      have he := hmid.det hr
+      subst mid
+      cases Q with
+      | nil =>
+          have he := hchild.det (.base rfl rfl)
+          subst u
+          simp [Value.loanId, Value.mutBorrowId] at hhead
+      | cons e Q =>
+          obtain ⟨child, hc, hrest⟩ := Read.cons_iff.mp hchild
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst child
+              exact ⟨cut ++ Q, u, hw.readback.append hrest, .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+          | var | deref | ifThenElse | bot | cycle | field =>
+              simp [Value.childAt] at hc
+    · obtain ⟨u', hu', hloan, hborrow⟩ :=
+        hw.weak_heads_outside hs.declsWf hs.tyVarsWf hbindings hr hcompat hu hunder
+      exact ⟨π, u', hu', .inl ⟨hunder, rfl⟩, hloan, hborrow⟩
+  · intro ρ u hu hhead
+    rcases hw.read_cases hu with ⟨hd, hold⟩ | ⟨Q, he, hread⟩ |
+      ⟨Q, he, hn, old, hold, hwrite⟩
+    · exact ⟨ρ, u, hold, .inl ⟨hd.1, rfl⟩, rfl, rfl⟩
+    · subst ρ
+      exact ⟨cut ++ (.loan :: Q), u, hr.append (Read.cons_iff.mpr ⟨v, rfl, hread⟩),
+        .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+    · have hinner := EnvRead.inside_from_prefix hold hr he
+      have hheads := hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf
+        hinner hn (hs.read hold) hcompat
+      have houtside : ¬ cut.IsPrefix ρ := by
+        intro hp
+        have hlen := List.IsPrefix.length_le hp.2
+        have heq := congrArg (fun p : Path => p.projs.length) he
+        change cut.projs.length = (ρ.projs ++ Q).length at heq
+        simp only [List.length_append] at heq
+        have hnon := List.length_pos_iff.mpr hn
+        omega
+      exact ⟨ρ, old, hold, .inl ⟨houtside, rfl⟩, hheads⟩
+  · intro π ρ ρ' u u' hR hR' hu hu' hbot hbot'
+    exact (GhostPath.functional hR hR').symm
+
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ' Ω' := by
@@ -1242,12 +1321,13 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Env.ClosedCycles.enlargeCyclicSets he hs
   | unwrapGhost hΓ hr hdisj hw _ =>
       subst hΓ
-      -- TODO(exadt-w3): Reorg-UnwrapGhost preserves the LLBC simulation invariant: weak
-      -- well-formedness of `Ω[π ← v]` (`Ω(π) = GH(v, η⃗)`; the inverse of
-      -- `conditional_write_weak_preservation`: `relocate_heads` along the path relation
-      -- `π ++ (loan :: Q) ↦ π ++ Q`, the holder itself having no loan or borrow head) and
-      -- closed cycles (`Env.ClosedCycles.envWrite` with the content's closed cycles and the
-      -- cycle safety of the path).
+      refine ⟨ghost_unwrap_weak_preservation hs.1 hr hw, ?_⟩
+      -- TODO(exadt-w3): Reorg-UnwrapGhost keeps closed cycles: the reads of `Ω[π ← v]`
+      -- (`Ω(π) = GH(v, η⃗)`) are those of `Ω` with `π ++ (loan :: Q) ↦ π ++ Q` (the holder has
+      -- no cyclic head; the cyclic borrows strictly above `π` keep their identity,
+      -- `Write`-ancestor heads), and this map preserves the prefix relations
+      -- `π_b ++ [cycle] ≤ π_l` / `π_l ++ [loan] ≤ π_b` of `Env.ClosedCycles`.
+      -- (`Env.ClosedCycles.envWrite` does not apply: no `CycleFreePath` for `π`.)
       sorry
   | renameHidden hη hη' hσ hΓ hΩ =>
       -- TODO(exadt-w3): Reorg-RenameHidden preserves the LLBC simulation invariant:

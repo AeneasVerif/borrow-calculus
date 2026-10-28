@@ -286,6 +286,46 @@ theorem Value.sharedHiddenConstraints_longer {Γ : LftCtx} {m : BC.ExtSubtypeMod
     Value.sharedHiddenConstraints_witness v m c hc
   exact ⟨P, T, n, cons, αs?, τs, vs, ηs, hr, hη⟩
 
+/-- Hidden lifetimes are only below hidden lifetimes (`LftCtx.hiddenConstraints`; a hidden
+    lifetime is live, so `Lft-Dead-Le` does not apply): a lifetime below one which is not hidden
+    is not hidden. -/
+theorem LftCtx.not_hidden_of_le {Γ : LftCtx} {a b : Lifetime}
+    (h : BC.LftLe Γ (some a) (some b)) (hb : b ∉ Γ.hidden) : a ∉ Γ.hidden := by
+  have key : ∀ {x y : Option Lifetime}, BC.LftLe Γ x y → ∀ a, x = some a → a ∈ Γ.hidden →
+      ∃ b, y = some b ∧ b ∈ Γ.hidden := by
+    intro x y hxy
+    induction hxy with
+    | refl heq =>
+        intro a hx ha
+        exact ⟨a, heq ▸ hx, ha⟩
+    | assum hc =>
+        intro a hx ha
+        cases hx
+        exact ⟨_, rfl, Γ.hiddenConstraints _ hc ha⟩
+    | trans _ _ ih₁ ih₂ =>
+        intro a hx ha
+        obtain ⟨b, hb, hbh⟩ := ih₁ a hx ha
+        exact ih₂ b hb hbh
+    | deadLe hd =>
+        intro a hx ha
+        subst hx
+        cases hd with
+        | mem hn => exact absurd (Γ.hiddenLive ha) hn
+  intro ha
+  obtain ⟨b', hb', hbh⟩ := key h a rfl ha
+  cases hb'
+  exact hb hbh
+
+/-- The shorter lifetime of a constraint recorded in `shared-exists(β)` is below `β`, hence not
+    hidden when `β` is not. -/
+theorem Value.sharedHiddenConstraints_shorter_not_hidden {Γ : LftCtx} {β : Lifetime}
+    {v : Value} {c : BC.LftConstraint} (hβ : β ∉ Γ.hidden)
+    (hc : c ∈ Value.sharedHiddenConstraints Γ (.sharedExists (some β)) v) :
+    c.shorter ∉ Γ.hidden := by
+  obtain ⟨ρ, hm, hle, -⟩ := Value.sharedHiddenConstraints_witness v _ c hc
+  cases hm
+  exact LftCtx.not_hidden_of_le hle hβ
+
 /-- A child read in the same mode records no more than its parent. -/
 theorem Value.sharedHiddenConstraints_child_subset {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {v w : Value}

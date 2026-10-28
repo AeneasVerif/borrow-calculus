@@ -78,7 +78,8 @@ theorem DirectRefine.physical_preserves
     (hlook : Ω.lookup i = some v)
     (hsub : Subtype D Δ (.ext Γ) ∅ Ω.loanSet v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
-    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hkeep : Value.CyclicContentsKept D Δ Γ v v') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -92,7 +93,7 @@ theorem DirectRefine.physical_preserves
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
   subst old
   have hbindings :=
-    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
+    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb hkeep
   have hΩ := hwrite.root_eq hlook
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
@@ -321,7 +322,16 @@ theorem DirectRefine.preserves
     Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
   | physical hlook hs hc hw =>
-      exact DirectRefine.physical_preserves hinv hlook hs hc hw
+      refine DirectRefine.physical_preserves hinv hlook hs hc hw ?_
+      -- TODO(exadt-w3): `Value.CyclicContentsKept D Δ Γ v v'` for the checked physical step
+      -- (P-SHV). `DirectRefine.physical` does not record it, and it does not follow from the
+      -- root subtype (Subtype-CyclicMutableBorrow / -CyclicReservedLoan may subtype a retained
+      -- value below the loan's base future type; counterexample in `reports/exadt-par-w2.md`,
+      -- session 2). Its only producer, `EnvWrite.physicalRefine`, has it
+      -- (`Write.cyclicContentsKept_of_writeRead` from `hkeepNew`). DECISION: add the premise
+      -- `Value.CyclicContentsKept D Δ Γ v v'` to `DirectRefine.physical` (proof-side judgement,
+      -- `doc/Proofs/llbca.typ`, checked refinement).
+      exact sorry
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
@@ -361,10 +371,11 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hkeepNew : Value.CyclicContentsKept D Δ Γ old new) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
-    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew hkeepNew
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'

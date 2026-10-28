@@ -330,6 +330,10 @@
 #let lsubstnl(sigma, x) = $#sigma _#kw("nl") (#x)$
 /// hidden_constraints_valid(Γ, Ω): validity of the hidden constraints
 #let phcvalid(g, o) = $#box[#raw("hidden_constraints_valid")$(#g, #o)$]$
+/// shc_closed(Γ, Ω): the shared hidden constraints of the shared borrows of Ω are entailed by Γ
+#let pshcclosed(g, o) = $#box[#raw("shc_closed")$(#g, #o)$]$
+/// shc_close(Γ, Ω, β, v): Γ closed under the shared hidden constraints of Ω and of a new shared borrow of v at β
+#let lshcclose(g, o, b, v) = $#box[#raw("shc_close")$(#g, #o, #b, #v)$]$
 /// Ω ≈_hidden Ω': equality up to the hidden lists of ADT values
 #let jrehide(..args) = {
   let a = args.pos()
