@@ -210,11 +210,11 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           exact .var rfl (xf_var_inv hf)
       | tuple vs =>
           simp only [Value.toBC] at hf
-          refine .tuple rfl (Ys := vs.map Value.hiddenOf)
+          refine .tupleY rfl (Ys := vs.map Value.hiddenOf)
             (by simp) (by unfold lftBudgetSum; rw [← hdist.hiddenOf_tuple]; exact hY)
             (fun i hi hi' => by simp only [List.getElem_map]; exact le_refl _) (fun i hi _ => ?_)
           /- TODO(exadt-w3): Forgettable-Tuple now checks the component `vs[i]` in the context
-             consuming its siblings' budgets, `⟨Γ, ∅, ⊎_{j≠i} hidden(vs[j])⟩`, while the
+             consuming its siblings' binding budgets (here, at `U = Y`, their budgets), `⟨Γ, ∅, ⊎_{j≠i} hidden(vs[j])⟩`, while the
              induction (and the BC forgettability `xf_tuple_inv hf i`) is in `ext(Γ)`. Needs the
              induction generalized to contexts with consumed lifetimes, i.e. that the leaf
              premises built from `ext(Γ)` (empty chains, BC forgettability of sub-images) stay
@@ -448,7 +448,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
             | true =>
                 simp only [Value.toBC] at hf
                 have hfields := xf_cons_inv hf
-                refine .adt rfl hd hshape hlenτ.symm hm hlenvs (fun h => by cases h) rfl
+                refine .adtY rfl hd hshape hlenτ.symm hm hlenvs (fun h => by cases h) rfl
                   (Ys := vs.map Value.hiddenOf)
                   (by simp) (fun _ => ⟨?_, fun k hk hk' => by
                     simp only [List.getElem_map]; exact le_refl _⟩)
@@ -469,7 +469,7 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                 simp only [Option.getD_some] at hrest
                 simp only [Value.toBC] at hf
                 have hwhole := hf
-                refine .adt rfl hd hshape hlenτ.symm hm hlenvs
+                refine .adtY rfl hd hshape hlenτ.symm hm hlenvs
                   (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm,
                     chainForget_ext (coeLft_eq_map lfts ▸ hwhole)⟩) rfl
                   (Ys := vs.map Value.hiddenOf) (by simp)

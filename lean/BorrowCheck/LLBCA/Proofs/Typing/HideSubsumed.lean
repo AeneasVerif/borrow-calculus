@@ -201,7 +201,7 @@ theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
   cases h with
   | shrLoan hv _ hi =>
       cases hv
-      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha (fun _ => hcov))
+      exact .shrLoan rfl (fun hf => by cases hf) (Forgettable.of_shrLoan_alpha hi (fun _ => hcov))
   | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv

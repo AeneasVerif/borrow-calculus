@@ -1210,7 +1210,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     Forgettable D Δ (.ext Γ) μ Α Y' inside (Value.dissolveAt ℓ₀ v_f v) := by
   have hYY : Y ≤ Y' := hsh.mono (Value.HiddenGrows.dissolveAt ℓ₀ v_f v).le
   cases hf with
-  | @ifThenElse _ _ Α _ inside source inner s b τ_i_0 τ hv hc ht =>
+  | @ifThenElse _ _ Α _ _ inside source inner s b τ_i_0 τ hv hc ht =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
           (Value.dissolveAt ℓ₀ v_f inner).hiddenOf := by dshift_unwrap
@@ -1219,7 +1219,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (fun hr => hunique (.ifThenElse rfl rfl hr))
           (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hshc
           (hdist.read (.ifThenElse rfl rfl (.base rfl rfl))) hc hval.1) (ht.mono_budget hYY)
-  | @resLoan _ _ Α _ inside source current res vis ℓ a₀ b₀ α β p f ss Y₁ hv hY₁ hcs hty hc
+  | @resLoan _ _ Α _ _ inside source current res vis ℓ a₀ b₀ α β p f ss Y₁ hv hY₁ hcs hty hc
       hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
@@ -1241,7 +1241,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       exact .resBorrow rfl (fun h => (hfT h).mono_budget hYY) (fun h => (hfF h).mono_budget hYY)
   | cyclicResBorrow hv hf => subst hv; exact .cyclicResBorrow rfl (hf.mono_budget hYY)
   | cyclicResLoan hv hf => subst hv; exact .cyclicResLoan rfl (hf.mono_budget hYY)
-  | @ghost _ _ Α _ inside source current ηs hv hc =>
+  | @ghost _ _ Α _ _ inside source current ηs hv hc =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' current.hiddenOf
           (Value.dissolveAt ℓ₀ v_f current).hiddenOf :=
@@ -1253,7 +1253,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (fun hr => hunique (.ghost rfl rfl hr))
           (hside.step (fun _ _ hr => ⟨_, .ghost rfl rfl hr⟩)) rfl hshc
           (hdist.read (.ghost rfl rfl (.base rfl rfl))) hc hval)
-  | @activatedResLoan _ _ Α _ inside source current α β p c f ηs hv hnf hloan hc =>
+  | @activatedResLoan _ _ Α _ _ inside source current α β p c f ηs hv hnf hloan hc =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' current.hiddenOf
           (Value.dissolveAt ℓ₀ v_f current).hiddenOf :=
@@ -1266,7 +1266,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (hside.step (fun _ _ hr => ⟨_, .activatedResLoan rfl rfl hr⟩)) rfl
           hshc
           (hdist.read (.activatedResLoan rfl rfl (.base rfl rfl))) hc hval.2.2.1)
-  | @activatedResBorrow _ _ Α _ inside source current α β p f hv ht hc =>
+  | @activatedResBorrow _ _ Α _ _ inside source current α β p f hv ht hc =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' current.hiddenOf
           (Value.dissolveAt ℓ₀ v_f current).hiddenOf := by dshift_unwrap
@@ -1276,7 +1276,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (hside.step (fun _ _ hr => ⟨_, .activatedResBorrow rfl rfl hr⟩)) rfl
           hshc
           (hdist.read (.activatedResBorrow rfl rfl (.base rfl rfl))) hc hval.2.2.1)
-  | @var _ _ _ _ _ _ inner name hv hconstraint =>
+  | @var _ _ _ _ _ _ _ inner name hv hconstraint =>
       subst hv
       simp only [Value.dissolveAt]
       exact .var rfl hconstraint
@@ -1288,7 +1288,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       subst hv
       simp only [Value.dissolveAt]
       exact .fnPtr rfl
-  | @tuple _ _ _ _ _ _ vs Ys hv hlenY hsum hfund hcomponents =>
+  | @tuple _ _ _ _ _ _ _ vs Ys Us hv hlenY hsum hfund hlenU hsumU hUs hcomponents =>
       subst hv
       -- TODO(exadt-w3): Forgettable-Tuple across `dissolveAt`: each component is checked with
       -- its siblings' budgets consumed. Shifting the budgets pointwise
@@ -1297,7 +1297,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       -- `ihf` must be stated over contexts `⟨Γ, ∅, C⟩` and the split chosen so that the
       -- consumed sets of the components only shrink.
       sorry
-  | @mutBorrow _ _ _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner =>
+  | @mutBorrow _ _ _ _ _ _ _ inner ℓ β₀ β τ_p_0 τ_p Y₁ hv hY₁ hcs hsub hinner =>
       subst hv
       have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
           (BC.LftSet.filterLe Γ (some β₀) Α_w) inner :=
@@ -1326,7 +1326,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       subst hv
       simp only [Value.dissolveAt]
       exact .mutLoan rfl (hbc.mono_budget hYY)
-  | @cyclicMutLoan _ _ _ _ _ _ vis ℓ Α_c β τ'_f τ's hv hbc =>
+  | @cyclicMutLoan _ _ _ _ _ _ _ vis ℓ Α_c β τ'_f τ's hv hbc =>
       subst hv
       by_cases hℓ : ℓ = ℓ₀
       · obtain ⟨rfl, rfl, hkept⟩ :=
@@ -1345,7 +1345,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         sorry
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         exact .cyclicMutLoan rfl (hbc.mono_budget hYY)
-  | @cyclicMutBorrow _ _ _ _ _ _ inner ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin =>
+  | @cyclicMutBorrow _ _ _ _ _ _ _ inner ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c Y₁ hv hY₁ hcs hsub hin =>
       subst hv
       by_cases hℓ : ℓ = ℓ₀
       · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
@@ -1365,7 +1365,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         exact .cyclicMutBorrow rfl (le_trans hY₁ hYY) hcs hsub
           (ihfT (sizeOf inner) (by simp at hsize ⊢; omega) hwf.2.2.2.1 hocc .tied rfl
             hshc hdistc hin hval.2.2.2.2.2.2)
-  | @virtualMutLoan _ _ _ _ _ _ inner β₀ β τ'_f τ's hv hbc hinner =>
+  | @virtualMutLoan _ _ _ _ _ _ _ inner β₀ β τ'_f τ's hv hbc hinner =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
           (Value.dissolveAt ℓ₀ v_f inner).hiddenOf := by dshift_unwrap
@@ -1384,7 +1384,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.virtualMutLoan rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .virtualMutLoan rfl rfl hread⟩))
         rfl hshc hdistc hinner hval.2.2.1
-  | @fakeMutLoan _ _ _ _ _ _ inner β hv hallow hinner =>
+  | @fakeMutLoan _ _ _ _ _ _ _ inner β hv hallow hinner =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
           (Value.dissolveAt ℓ₀ v_f inner).hiddenOf := by dshift_unwrap
@@ -1400,7 +1400,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.fakeMutLoan rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .fakeMutLoan rfl rfl hread⟩))
         rfl hshc hdistc hinner hval.2
-  | @shrLoan _ _ _ _ _ _ inner vis ℓ β hv hallow hinner =>
+  | @shrLoan _ _ _ _ _ _ _ inner vis ℓ β hv hallow hinner =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
           (Value.dissolveAt ℓ₀ v_f inner).hiddenOf := by dshift_unwrap
@@ -1423,7 +1423,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
   | deadShrBorrow hv =>
       subst hv
       exact .deadShrBorrow rfl
-  | @box _ _ _ _ _ _ inner hv hinner =>
+  | @box _ _ _ _ _ _ _ inner hv hinner =>
       subst hv
       have hshc : LftMultiset.ShiftLe Y Y' inner.hiddenOf
           (Value.dissolveAt ℓ₀ v_f inner).hiddenOf := by dshift_unwrap
@@ -1439,8 +1439,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.derefBox rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .derefBox rfl rfl hread⟩))
         rfl hshc hdistc hinner hval
-  | @adt _ _ _ _ _ _ T T_d n cons αs σs vs ηs Γ' Ys hv hd hlenα hlenτ hm
-      hlenvs hclause hΓ' hlenY hsum hroot hfields =>
+  | @adt _ _ _ _ _ _ _ T T_d n cons αs σs vs ηs Γ' Ys Us hv hd hlenα hlenτ hm
+      hlenvs hclause hΓ' hlenY hlenU hsum hroot hUs hfields =>
       subst hv
       -- TODO(exadt-w3): Forgettable-Adt across `dissolveAt`: (1) the field transport in
       -- `Γ ∪ {μ ≤ η⃗}` (the fields are forgettable in the extended context `Γ'`, while the
@@ -1450,7 +1450,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       -- `Value.HiddenDistinct.hiddenOf_adt`); for a folded ADT, re-choose the field roots
       -- `Ys[k] = hidden(dissolveAt ℓ₀ v_f vs[k])`.
       sorry
-  | @bot _ _ _ _ _ _ inner τ hv =>
+  | @bot _ _ _ _ _ _ _ inner τ hv =>
       subst hv
       cases inner with
       | none => exact .bot rfl

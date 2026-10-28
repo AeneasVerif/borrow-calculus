@@ -183,22 +183,22 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
-    (hal : Value.AllValidLifetimes Γ v) {Y : Multiset Lifetime}
-    (h : Forgettable D Δ (.ext Γ) none ∅ Y false v) :
+    (hal : Value.AllValidLifetimes Γ v) {Y U : Multiset Lifetime}
+    (h : ForgettableU D Δ (.ext Γ) none ∅ Y U false v) :
     v.StructMoveable D Δ Γ := by
   /- The recursion runs in the permissive mode: a *visible* shared loan of a
      dead lifetime has to give its payload's index back to `∅`, and
      `Value.WellFormed.to_empty_alpha` only holds there. The mode of the
      hypothesis is irrelevant, since the permissive one is implied by both. -/
   have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
-  have key : ∀ n, ∀ {v : Value} {Y : Multiset Lifetime}, sizeOf v < n →
+  have key : ∀ n, ∀ {v : Value} {Y U : Multiset Lifetime}, sizeOf v < n →
       v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
-      Forgettable D Δ (.ext Γ) none ∅ Y false v → v.StructMoveable D Δ Γ := by
+      ForgettableU D Δ (.ext Γ) none ∅ Y U false v → v.StructMoveable D Δ Γ := by
     intro n
     induction n with
-    | zero => intro v Y hsize; omega
+    | zero => intro v Y U hsize; omega
     | succ n ih =>
-        intro v Y hsize hwf hal h
+        intro v Y U hsize hwf hal h
         cases h with
         | fnPtr hv =>
             subst hv
@@ -238,7 +238,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         | lit hv =>
             subst hv
             simp only [Value.StructMoveable]
-        | tuple hv hlenY _ _ hfields =>
+        | tuple hv hlenY _ _ hlenU _ _ hfields =>
             subst hv
             simp only [Value.StructMoveable]
             intro w hw
@@ -246,7 +246,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.tuple.sizeOf_spec] at hsize
             exact ih (by omega) (Values.WellFormed.get hwf i hi)
-              (Values.AllValidLifetimes.get hal i hi) ((hfields i hi (hlenY ▸ hi)).equiv
+              (Values.AllValidLifetimes.get hal i hi) ((hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)).equiv
                 ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
         | mutBorrow hv _ _ _ _ =>
             subst hv
@@ -340,9 +340,12 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
                   · simp at hγ
               | false => simp at hγ
-            have hinner' : Forgettable D Δ (.ext Γ) none ∅ Y false v_inner := by
-              refine hinner.change_alpha_core (.of_kept fun γ hγ => Or.inl ?_)
-                Forgettable.witnessCover_forbidden Forgettable.witnessCover_budget
+            have hinner' : ForgettableU D Δ (.ext Γ) none ∅ Y U false v_inner := by
+              refine hinner.change_alpha_core (S := Forgettable.witnessCover _ (Y + U) v_inner)
+                (.of_kept fun γ hγ => Or.inl ?_)
+                Forgettable.witnessCover_forbidden
+                (fun a ha => Forgettable.witnessCover_budget a (Multiset.mem_add.mpr (Or.inl ha)))
+                (fun a ha => Forgettable.witnessCover_budget a (Multiset.mem_add.mpr (Or.inr ha)))
                 Forgettable.witnessCover_hidden
               cases vis with
               | true =>
@@ -352,7 +355,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
               ih (by omega) hwfInner hal.2 hinner'⟩
-        | adt hv _ _ _ _ _ _ hΓ' hlenY _ _ hfields =>
+        | adt hv _ _ _ _ _ _ hΓ' hlenY hlenU _ _ _ hfields =>
             subst hv hΓ'
             rw [BC.ExtLftCtx.ext_extendC_leEach_none] at hfields
             simp only [Value.StructMoveable]
@@ -362,7 +365,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.adt.sizeOf_spec] at hsize
             exact ih (by omega) (Values.WellFormed.get hwf.2.1 i hi)
               (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi)
-              ((hfields i hi (hlenY ▸ hi)).equiv
+              ((hfields i hi (hlenY ▸ hi) (hlenU ▸ hi)).equiv
                 ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal h
 
@@ -418,12 +421,20 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 
 /-- Forgettable values have the structural moveability certificate, independently
     of where their cyclic partners are stored. -/
+theorem ForgettableU.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
+    {allowDead : Bool} {v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
+    (hal : Value.AllValidLifetimes Γ v) {Y U : Multiset Lifetime}
+    (h : ForgettableU D Δ (.ext Γ) none ∅ Y U false v) : v.StructMoveable D Δ Γ :=
+  Forgettable.structMoveable hD hwf hal h
+
+/-- `ForgettableU.structMoveable_of_wellFormed` at `U = Y`. -/
 theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ ∅ allowDead)
     (hal : Value.AllValidLifetimes Γ v) {Y : Multiset Lifetime}
     (h : Forgettable D Δ (.ext Γ) none ∅ Y false v) : v.StructMoveable D Δ Γ :=
-  h.structMoveable hD hwf hal
+  Forgettable.structMoveable hD hwf hal h
 
 private theorem option_sizeOf_pos {β : Type} [SizeOf β] (o : Option β) : 0 < sizeOf o := by
   cases o with

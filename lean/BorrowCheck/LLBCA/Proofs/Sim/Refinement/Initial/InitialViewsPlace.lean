@@ -607,11 +607,11 @@ theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
 theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s : LftCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
-    {inside : Bool}
+    {Γ_s : LftCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    {Y U : Multiset Lifetime} {inside : Bool}
     {v w : Value}
-    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ μ Α Y inside v) :
-    Forgettable D Δ Γ μ Α Y inside w := by
+    (h : InitialViews D Δ Γ_s v w) (hf : ForgettableU D Δ Γ μ Α Y U inside v) :
+    ForgettableU D Δ Γ μ Α Y U inside w := by
   cases hf with
   | resLoan hv hY hcs ht hc hf =>
       subst v
@@ -654,19 +654,19 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .fnPtr rfl
-  | @tuple _ _ Α _ inside v vs Ys hv hlenY hsumY hfund hf =>
+  | @tuple _ _ Α _ _ inside v vs Ys Us hv hlenY hsumY hfund hlenU hsumU hUs hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
-      refine .tuple rfl (by omega) hsumY ?_ ?_
+      refine .tuple rfl (by omega) hsumY ?_ (by omega) hsumU hUs ?_
       · intro i hi hi'
         have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
         simp only [List.get_eq_getElem] at hh
         rw [hh]
         exact hfund i (by omega) hi'
-      intro i hi hi'
+      intro i hi hi' hi''
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
-      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi')
+      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi' hi'')
   | mutBorrow hv hY hcs hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -704,7 +704,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       exact .shrBorrow rfl
-  | @deadShrBorrow _ _ Α _ inside v β τ c hv =>
+  | @deadShrBorrow _ _ Α _ _ inside v β τ c hv =>
       subst v
       rw [h.invert]
       exact .deadShrBorrow rfl
@@ -712,27 +712,28 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt _ _ Α _ inside v T T_d n cons αs τs vs ηs Γ' Ys hv hT hα hτ hc hlen hfold hΓ' hlenY
-      hconsY hnconsY hf =>
+  | @adt _ _ Α _ _ inside v T T_d n cons αs τs vs ηs Γ' Ys Us hv hT hα hτ hc hlen hfold hΓ' hlenY
+      hlenU hconsY hnconsY hUs hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓ' (Ys := Ys) (by omega) ?_ ?_ ?_
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold hΓ' (Ys := Ys) (Us := Us)
+        (by omega) (by omega) ?_ ?_ hUs ?_
       · intro hcn
-        refine ⟨(hconsY hcn).1, fun i hi hi' => ?_⟩
+        refine ⟨(hconsY hcn).1, (hconsY hcn).2.1, fun i hi hi' => ?_⟩
         have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
         simp only [List.get_eq_getElem] at hh
         rw [hh]
-        exact (hconsY hcn).2 i (by omega) hi'
+        exact (hconsY hcn).2.2 i (by omega) hi'
       · intro hcn i hi hi'
         rw [hnconsY hcn i (by omega) hi']
         have hh := (hr.forall₂.get (by omega) hi).hiddenOf_eq
         simp only [List.get_eq_getElem] at hh
         rw [hh]
-      intro i hi hi'
+      intro i hi hi' hi''
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
-      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi')
-  | @bot _ _ Α _ inside v c τ hv =>
+      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega) hi' hi'')
+  | @bot _ _ Α _ _ inside v c τ hv =>
       subst v
       cases c with
       | none =>
@@ -783,19 +784,19 @@ private theorem InitialViewsList.get_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     the hidden lifetimes and the list `own(·)` of every node; HasType-Bot by
     `InitialViews.forgettable`. -/
 theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx}
-    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
-    (ht : HasTypeY D Δ Γ Α Y v τ) :
-    ∀ w : Value, InitialViews D Δ Γ_s v w → HasTypeY D Δ Γ Α Y w τ := by
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (ht : HasTypeY D Δ Γ Α Y U v τ) :
+    ∀ w : Value, InitialViews D Δ Γ_s v w → HasTypeY D Δ Γ Α Y U w τ := by
   induction ht with
   | exact htgt hY hnf =>
     intro w h
     refine .exact (htgt.trans h.toBC_eq.symm) ?_ (h.toBC_eq ▸ hnf)
     rw [h.hiddenOf_eq, h.own_eq]
     exact hY
-  | tail _ hch hY hcons hnf ih =>
+  | tail _ hch hY hU hU₁ hcons hnf ih =>
     intro w h
-    exact .tail (ih w h) hch hY hcons hnf
-  | tuple hsrc htgt hlen hlenY hsum hfund _ ih =>
+    exact .tail (ih w h) hch hY hU hU₁ hcons hnf
+  | tuple hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     intro w h
     subst hsrc
     obtain ⟨ws, rfl, hws⟩ := h.invert
@@ -804,8 +805,9 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
       (fun i hi hi' => by
         rw [(hget i (by omega) hi).hiddenOf_eq]
         exact hfund i (by omega) hi')
-      (fun i hi hi' hi'' => ih i (by omega) hi' hi'' _ (hget i (by omega) hi))
-  | cons hsrc htgt hlen hlenY hsum hfund _ ih =>
+      (by omega) hsumU hUs
+      (fun i hi hi' hi'' hi''' => ih i (by omega) hi' hi'' hi''' _ (hget i (by omega) hi))
+  | cons hsrc htgt hlen hlenY hsum hfund hlenU hsumU hUs _ ih =>
     intro w h
     subst hsrc
     obtain ⟨ws, rfl, hws⟩ := h.invert
@@ -814,17 +816,18 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
       (fun k hk hk' => by
         rw [(hget k (by omega) hk).hiddenOf_eq]
         exact hfund k (by omega) hk')
-      (fun k hk hk' hk'' => ih k (by omega) hk' hk'' _ (hget k (by omega) hk))
-  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hdisj _ ih =>
+      (by omega) hsumU hUs
+      (fun k hk hk' hk'' hk''' => ih k (by omega) hk' hk'' hk''' _ (hget k (by omega) hk))
+  | mutBorrow hsrc htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hdisj (ih d hd)
-  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+    exact .mutBorrow rfl htgt hge hnf hp hnfp hnfp' hYc hUc hUcY hdisj (ih d hd)
+  | resLoan hsrc htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj (ih d hd)
+    exact .resLoan rfl htgt hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hUc hUcY hdisj (ih d hd)
   | shrLoanHidden hsrc _ ih =>
     intro w h
     subst hsrc
@@ -844,16 +847,16 @@ theorem HasTypeY.of_initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LftCtx
     intro w h
     exact .bot htgt hY hc (h.toBC_eq ▸ hch) hxf hcompat (h.forgettable hf)
       (h.compatType_exact hct) (h.toBC_eq ▸ hnf)
-  | ifThenElseTrue hsrc htgt hYv hdisj hnf _ ih =>
+  | ifThenElseTrue hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact .ifThenElseTrue rfl htgt hYv hdisj hnf (ih d hd)
-  | ifThenElseFalse hsrc htgt hYv hdisj hnf _ ih =>
+    exact .ifThenElseTrue rfl htgt hYv hUv hUvY hdisj hnf (ih d hd)
+  | ifThenElseFalse hsrc htgt hYv hUv hUvY hdisj hnf _ ih =>
     intro w h
     subst hsrc
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact .ifThenElseFalse rfl htgt hYv hdisj hnf (ih d hd)
+    exact .ifThenElseFalse rfl htgt hYv hUv hUvY hdisj hnf (ih d hd)
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/

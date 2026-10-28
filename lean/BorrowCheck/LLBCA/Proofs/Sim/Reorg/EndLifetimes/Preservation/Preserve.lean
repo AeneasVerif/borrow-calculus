@@ -77,10 +77,12 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : Option
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv | ghost hv => cases hv
-  | tuple htarget hlenY hsumY hfund hcomponents =>
+  | tuple htarget hlenY hsumY hfund hlenU _ hUs hcomponents =>
       injection htarget with hvs
       subst hvs
-      exact ⟨_, hlenY, hsumY, hfund, fun i hi hi' => (hcomponents i hi hi').equiv
+      exact ⟨_, hlenY, hsumY, hfund, fun i hi hi' =>
+        (ForgettableU.mono_budget (hcomponents i hi hi' (hlenU ▸ hi)) le_rfl
+          (hUs i (hlenU ▸ hi) hi')).equiv
         ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩⟩
   | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
@@ -317,58 +319,6 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : Option L
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
-  | bot htarget => simp at htarget
-  | fnPtr htarget => simp at htarget
-
-private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : LftCtx} {μ : Option Lifetime}
-    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {T : String} {n : Nat}
-    {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {ηs : List Lifetime}
-    (h : Forgettable D Δ (.ext Γ) μ Α Y inside (.adt T n cons αs τs vs ηs)) :
-    ∃ T_d, D.HasTypeDecl T T_d ∧
-      (cons = true ↔ αs = none) ∧
-      T_d.typeVars.length = τs.length ∧
-      n < T_d.constructors.length ∧
-      vs.length = (T_d.ctor n).fields.length ∧
-      (cons = false →
-        ∃ lfts, αs = some lfts ∧ T_d.lifetimes.length = lfts.length ∧
-          chainForget D Δ (.ext Γ) μ Α Y inside (.adt T (lfts.map BC.LftVar.ofOpt) τs)) ∧
-      ∃ Ys : List (Multiset Lifetime), Ys.length = vs.length ∧ (cons = true → lftBudgetSum Ys ≤ Y ∧
-        ∀ k (hk : k < vs.length) (hk' : k < Ys.length), vs[k].hiddenOf ≤ Ys[k]) ∧
-      (cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
-        Ys[k] = vs[k].hiddenOf) ∧
-      (∀ k (hk : k < vs.length) (hk' : k < Ys.length), Forgettable D Δ
-        (((BC.ExtLftCtx.ext Γ).extendC (BC.LftOptConstraint.leEach μ ηs)).withConsumed
-          (((BC.ExtLftCtx.ext Γ).extendC (BC.LftOptConstraint.leEach μ ηs)).consumed ∪
-            (lftBudgetSumExcept Ys k).toFinset)) μ Α Ys[k] inside vs[k]) := by
-  cases h with
-  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv | ghost hv => cases hv
-  | adt htarget hd hlenα hlenτ hm hlenvs hclause hΓ' hlenY hconsY hnconsY hfields =>
-      injection htarget with hT hn hc hαs hτs hvs hηs
-      subst hT
-      subst hn
-      subst hc
-      subst hαs
-      subst hτs
-      subst hvs
-      subst hηs
-      subst hΓ'
-      exact ⟨_, hd, hlenα, hlenτ, hm, hlenvs, hclause, _, hlenY, hconsY, hnconsY, hfields⟩
-  | var htarget hconstraint => simp at htarget
-  | lit htarget => simp at htarget
-  | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hsub hinner => simp at htarget
-  | deadMutBorrow htarget hnf => simp at htarget
-  | mutLoan htarget hbc => simp at htarget
-  | cyclicMutLoan htarget hbc => simp at htarget
-  | cyclicMutBorrow htarget hsub hin => simp at htarget
-  | virtualMutLoan htarget hbc hinner => simp at htarget
-  | fakeMutLoan htarget hallow hinner => simp at htarget
-  | shrLoan htarget hallow hinner => simp at htarget
-  | shrBorrow htarget => simp at htarget
-  | deadShrBorrow htarget => simp at htarget
-  | box htarget hinner => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
 

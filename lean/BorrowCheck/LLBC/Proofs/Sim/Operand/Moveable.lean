@@ -314,8 +314,8 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) {Y : Multiset Lifetime}
-    (hf : Forgettable D Δ (.ext Γ) none ∅ Y false v) : moveShape D Δ Γ v := by
+    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) {Y U : Multiset Lifetime}
+    (hf : ForgettableU D Δ (.ext Γ) none ∅ Y U false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
   | ifThenElse hv hi ho =>
@@ -330,13 +330,13 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact forgotten_shape hD hwv hal (hfc hc)
   | lit hv => subst hv; simp only [moveShape]
   | fnPtr hv => subst hv; simp only [moveShape]
-  | tuple hv hlenY _ _ hs =>
+  | tuple hv hlenY _ _ hlenU _ _ hs =>
       subst hv
       simp only [moveShape]
       intro w hwmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
       exact forgotten_shape hD (Values.WellFormed.get hw i hi)
-        (Values.AllValidLifetimes.get hal i hi) ((hs i hi (hlenY ▸ hi)).equiv
+        (Values.AllValidLifetimes.get hal i hi) ((hs i hi (hlenY ▸ hi) (hlenU ▸ hi)).equiv
           ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   | mutBorrow hv => subst hv; simp only [moveShape]
   | deadMutBorrow hv hbc =>
@@ -401,7 +401,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hv
       simp only [moveShape]
   | box hv hi => subst hv; simp only [moveShape]
-  | adt hv hd hα hτ hm hlen hc hΓ' hlenY _ _ hs =>
+  | adt hv hd hα hτ hm hlen hc hΓ' hlenY hlenU _ _ _ hs =>
       subst hv
       rw [hΓ', BC.ExtLftCtx.ext_extendC_leEach_none] at hs
       simp only [moveShape]
@@ -409,7 +409,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
       exact forgotten_shape hD (Values.WellFormed.get hw.2.1 i hi)
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-        ((hs i hi (hlenY ▸ hi)).equiv
+        ((hs i hi (hlenY ▸ hi) (hlenU ▸ hi)).equiv
           ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, rfl, Finset.empty_subset _⟩)
   | bot hv =>
       rename_i ov τ

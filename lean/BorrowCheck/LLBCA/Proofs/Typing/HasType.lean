@@ -1028,6 +1028,25 @@ theorem lftBudgetSum_ge {Ys : List (Multiset Lifetime)} {i : Nat} (hi : i < Ys.l
     · rw [List.sum_cons]
       exact (ih h).trans (Multiset.le_add_left _ _)
 
+/-- Pointwise smaller parts have a smaller sum. -/
+theorem lftBudgetSum_le_of_le {Us Ys : List (Multiset Lifetime)} (hlen : Us.length = Ys.length)
+    (h : ∀ i (hi : i < Us.length) (hi' : i < Ys.length), Us[i] ≤ Ys[i]) :
+    lftBudgetSum Us ≤ lftBudgetSum Ys := by
+  unfold lftBudgetSum
+  induction Us generalizing Ys with
+  | nil =>
+    cases Ys with
+    | nil => simp
+    | cons y ys => simp at hlen
+  | cons u us ih =>
+    cases Ys with
+    | nil => simp at hlen
+    | cons y ys =>
+      simp only [List.sum_cons]
+      exact add_le_add (h 0 (by simp) (by simp))
+        (ih (by simpa using hlen) (fun i hi hi' => h (i + 1) (by simpa using hi)
+          (by simpa using hi')))
+
 /-- The sum of the parts other than `i` is below the sum of all parts. -/
 theorem lftBudgetSumExcept_le_sum (Ys : List (Multiset Lifetime)) (i : Nat) :
     lftBudgetSumExcept Ys i ≤ lftBudgetSum Ys := by
@@ -1213,60 +1232,60 @@ theorem noForbidden_of_empty {Γ : BC.ExtLftCtx} (hΓ : Γ.exists = ∅) (hC : �
     the forbidden lifetimes (so that a sibling, which sees the budget of the value as consumed,
     may stay put while the value moves). -/
 private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
-    (h : HasTypeY D Δ Γ Α Y v τ) :
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y U v τ) :
     Γ.exists = ∅ →
-      Chain D Δ Γ Y Α .regular v.toBC τ ∧ Γ.NoForbidden v.toBC ∧ Γ.NoForbidden τ := by
+      Chain D Δ Γ U Α .regular v.toBC τ ∧ Γ.NoForbidden v.toBC ∧ Γ.NoForbidden τ := by
   induction h with
   | exact htgt _ hnf =>
     intro _
     subst htgt
     exact ⟨Chain.refl _, hnf, hnf⟩
-  | @tail Γ _ _ _ _ _ _ _ _ hch hY _ hnf ih =>
+  | @tail Γ _ _ _ _ _ _ _ _ _ _ hch _ hU _ _ hnf ih =>
     intro hΓ
     obtain ⟨hc, hv, _⟩ := ih hΓ
     refine ⟨hc.append hch (fun γ => ?_), hv, hnf⟩
     simp only [LftMultiset.count_ofMultiset]
     rw [← Multiset.count_add]
-    exact Multiset.count_le_of_le γ hY
-  | @tuple Γ Α Y _ _ vs τs Ys hsrc htgt hlen hlenY hsum _ _ ih =>
+    exact Multiset.count_le_of_le γ hU
+  | @tuple Γ Α Y U _ _ vs τs Ys Us hsrc htgt hlen hlenY _ _ hlenU hsumU _ _ ih =>
     intro hΓ
     subst hsrc htgt
-    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := Y) BC.Value.tuple
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := U) BC.Value.tuple
       (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
         Chain.tuple_one hΓ hk hctx hex hcons hch hsib)
-      hΓ (vs.map Value.toBC) τs Ys (by simp [hlen]) (by simp [hlenY]) hsum
+      hΓ (vs.map Value.toBC) τs Us (by simp [hlen]) (by simp [hlenU]) hsumU
       (fun i hi => by
         have hi' : i < vs.length := by simpa using hi
-        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) hΓ)
+        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) (by omega) hΓ)
     refine ⟨?_, ?_, noForbidden_tuple hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_tuple hres.2.1
-  | @cons Γ Α Y _ _ T n _ τs υs _ τs' Ys hsrc htgt hlen hlenY hsum _ _ ih =>
+  | @cons Γ Α Y U _ _ T n _ τs υs _ τs' Ys Us hsrc htgt hlen hlenY _ _ hlenU hsumU _ _ ih =>
     intro hΓ
     subst hsrc htgt
-    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := Y)
+    have hres := Chain.of_split (D := D) (Δ := Δ) (Γ := Γ) (Α := Α) (Y := U)
       (BC.Value.cons T n τs)
       (fun _ _ _ _ _ _ hk hctx hex hcons hch hsib =>
         Chain.cons_one hΓ hk hctx hex hcons hch hsib)
-      hΓ (υs.map Value.toBC) τs' Ys (by simp [hlen]) (by simp [hlenY]) hsum
+      hΓ (υs.map Value.toBC) τs' Us (by simp [hlen]) (by simp [hlenU]) hsumU
       (fun i hi => by
         have hi' : i < υs.length := by simpa using hi
-        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) hΓ)
+        simpa only [List.getElem_map] using ih i hi' (by omega) (by omega) (by omega) hΓ)
     refine ⟨?_, ?_, noForbidden_cons hres.2.2⟩
     · simpa only [Value.toBC] using hres.1
     · simpa only [Value.toBC] using noForbidden_cons (T := T) (n := n) (τs := τs) hres.2.1
-  | @mutBorrow Γ Α Y Y_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
-      hYc hdisj _ ih =>
+  | @mutBorrow Γ Α Y U Y_c U_c _ _ _ _ α β _ τ_p τ'_p τ'_c v_c hsrc htgt hge hnf hp hnfp hnfp'
+      _ hUc _ hdisj _ ih =>
     intro hΓ
     subst hsrc htgt
     obtain ⟨hc, hvc, hτc⟩ := ih hΓ
     have hO2 : Γ.NoForbidden τ_p ∧ Γ.NoForbidden τ'_p := ⟨hnfp, hnfp'⟩
-    have hXα : ∀ X, (LftMultiset.ofMultiset Y_c).Bounds X →
+    have hXα : ∀ X, (LftMultiset.ofMultiset U_c).Bounds X →
         (Γ.withExists (Γ.exists ∪ X)).NotForbidden α :=
       fun X hX => notForbidden_step hnf.1 (fun a ha haX => notMem_of_bounds hdisj hX haX
         (by simp [optLftSet, ha]))
-    have hcont : Chain D Δ Γ Y_c Α .regular (.mutBorrow α τ_p v_c.toBC)
+    have hcont : Chain D Δ Γ U_c Α .regular (.mutBorrow α τ_p v_c.toBC)
         (.mutBorrow α τ_p τ'_c) :=
       hc.mapGen (fun c => .mutBorrow α τ_p c) (fun _ => le_rfl) (fun X hX _ _ hab =>
         .mutBorrow rfl rfl (BC.LftLe.refl rfl) ⟨hXα X hX, hXα X hX⟩
@@ -1277,16 +1296,16 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
       .mutBorrow rfl rfl hge hnf hp (.refl rfl rfl hτc)
     refine ⟨?_, ?_, noForbidden_mutBorrow hnf.2 hO2.2 hτc⟩
     · simpa only [Value.toBC] using
-        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hYc)
+        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hUc)
     · simpa only [Value.toBC] using noForbidden_mutBorrow hnf.1 hO2.1 hvc
-  | @resLoan Γ Α Y Y_c _ _ _ _ _ α α' β β' _ τ_p τ'_p τ'_c τ_f τ'_f τ_s v_c hsrc htgt
-      hge hle hnf hp hf hnfp hnfp' hnff hnff' hYc hdisj _ ih =>
+  | @resLoan Γ Α Y U Y_c U_c _ _ _ _ _ α α' β β' _ τ_p τ'_p τ'_c τ_f τ'_f τ_s v_c hsrc htgt
+      hge hle hnf hp hf hnfp hnfp' hnff hnff' _ hUc _ hdisj _ ih =>
     intro hΓ
     subst hsrc htgt
     obtain ⟨hc, hvc, hτc⟩ := ih hΓ
     have hO2 : Γ.NoForbidden τ_p ∧ Γ.NoForbidden τ'_p ∧
         Γ.NoForbidden (latestFuture τ_f τ_s) ∧ Γ.NoForbidden τ'_f := ⟨hnfp, hnfp', hnff, hnff'⟩
-    have hXo : ∀ X, (LftMultiset.ofMultiset Y_c).Bounds X → ∀ {o : Option Lifetime},
+    have hXo : ∀ X, (LftMultiset.ofMultiset U_c).Bounds X → ∀ {o : Option Lifetime},
         Γ.NotForbidden o → o ∈ [α, α', β, β'] → (Γ.withExists (Γ.exists ∪ X)).NotForbidden o :=
       fun X hX o ho hmem => notForbidden_step ho (fun a ha haX => notMem_of_bounds hdisj hX haX
         (by
@@ -1295,7 +1314,7 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
           simp only [optLftSet, Finset.mem_union, List.mem_toFinset, List.mem_filterMap,
             List.mem_cons, List.not_mem_nil, or_false, id_eq]
           exact Or.inl (Or.inl (Or.inl (Or.inl ⟨some a, hmem, rfl⟩)))))
-    have hcont : Chain D Δ Γ Y_c Α .regular (.resLoan α τ_p v_c.toBC β (latestFuture τ_f τ_s))
+    have hcont : Chain D Δ Γ U_c Α .regular (.resLoan α τ_p v_c.toBC β (latestFuture τ_f τ_s))
         (.resLoan α τ_p τ'_c β (latestFuture τ_f τ_s)) :=
       hc.mapGen (fun c => .resLoan α τ_p c β (latestFuture τ_f τ_s)) (fun _ => le_rfl)
         (fun X hX _ _ hab =>
@@ -1311,7 +1330,7 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
       .resLoan rfl rfl hge hle hnf hp (.refl rfl rfl hτc) hf
     refine ⟨?_, ?_, noForbidden_resLoan hnf.2.1 hnf.2.2.2 hO2.2.1 hτc hO2.2.2.2⟩
     · simpa only [Value.toBC] using
-        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hYc)
+        (hcont.snoc hlast).mono_budget (LftMultiset.count_le_of_le hUc)
     · simpa only [Value.toBC] using noForbidden_resLoan hnf.1 hnf.2.2.1 hO2.1 hvc hO2.2.2.1
   | shrLoanHidden hsrc _ ih =>
     intro hΓ
@@ -1330,7 +1349,7 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
         hc.mapGen BC.Value.box (fun _ => le_rfl) (fun _ _ _ _ hab => .box rfl rfl hab)
     · simpa only [BC.ExtLftCtx.NoForbidden, Value.toBC, BC.Value.lifetimes] using hv
     · simpa only [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes] using hτ
-  | @bot Γ Α Y Y₁ v _ τ_b τ' X htgt hY _ hch hxf hcompat _ _ hnf =>
+  | @bot Γ Α Y U Y₁ v _ τ_b τ' X htgt hY _ hch hxf hcompat _ _ hnf =>
     intro _
     subst htgt
     refine ⟨hch.snoc_bind (X := X)
@@ -1339,43 +1358,43 @@ private theorem HasTypeY.toChain_aux {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : B
       rw [Multiset.count_add, Multiset.count_eq_of_nodup X.nodup] at hle
       simpa only [LftMultiset.count_ofMultiset, Finset.mem_val] using hle
     · simp [BC.ExtLftCtx.NoForbidden, BC.Value.lifetimes]
-  | @ifThenElseTrue Γ Α Y Y_v _ v _ _ τ τ' s hsrc htgt hYv hdisj hnf _ ih =>
+  | @ifThenElseTrue Γ Α Y U Y_v U_v _ v _ _ τ τ' s hsrc htgt _ hUv _ hdisj hnf _ ih =>
     intro hΓ
     subst hsrc htgt
     obtain ⟨hc, hv, hτ'⟩ := ih hΓ
-    have hcont : Chain D Δ Γ Y_v Α .regular (.ifThenElse s v.toBC τ) (.ifThenElse s τ' τ) :=
+    have hcont : Chain D Δ Γ U_v Α .regular (.ifThenElse s v.toBC τ) (.ifThenElse s τ' τ) :=
       hc.mapGen (fun c => .ifThenElse s c τ) (fun _ => le_rfl) (fun X hX _ _ hab =>
         .ifThenElse rfl rfl hab (.refl rfl rfl (noForbidden_step hnf (fun γ hγ hγX =>
           notMem_of_bounds hdisj hX hγX hγ)).1))
     refine ⟨?_, ?_, noForbidden_ifThenElse hτ' hnf⟩
     · simpa only [Value.toBC, if_true] using
-        hcont.mono_budget (LftMultiset.count_le_of_le hYv)
+        hcont.mono_budget (LftMultiset.count_le_of_le hUv)
     · simpa only [Value.toBC, if_true] using noForbidden_ifThenElse (s := s) hv hnf
-  | @ifThenElseFalse Γ Α Y Y_v _ v _ _ τ τ' s hsrc htgt hYv hdisj hnf _ ih =>
+  | @ifThenElseFalse Γ Α Y U Y_v U_v _ v _ _ τ τ' s hsrc htgt _ hUv _ hdisj hnf _ ih =>
     intro hΓ
     subst hsrc htgt
     obtain ⟨hc, hv, hτ'⟩ := ih hΓ
-    have hcont : Chain D Δ Γ Y_v Α .regular (.ifThenElse s τ v.toBC) (.ifThenElse s τ τ') :=
+    have hcont : Chain D Δ Γ U_v Α .regular (.ifThenElse s τ v.toBC) (.ifThenElse s τ τ') :=
       hc.mapGen (fun c => .ifThenElse s τ c) (fun _ => le_rfl) (fun X hX _ _ hab =>
         .ifThenElse rfl rfl (.refl rfl rfl (noForbidden_step hnf (fun γ hγ hγX =>
           notMem_of_bounds hdisj hX hγX hγ)).1) hab)
     refine ⟨?_, ?_, noForbidden_ifThenElse hnf hτ'⟩
     · simpa only [Value.toBC, Bool.false_eq_true, if_false] using
-        hcont.mono_budget (LftMultiset.count_le_of_le hYv)
+        hcont.mono_budget (LftMultiset.count_le_of_le hUv)
     · simpa only [Value.toBC, Bool.false_eq_true, if_false] using
         noForbidden_ifThenElse (s := s) hnf hv
 
 /-- **A positional typing is a chain** (`doc/Proofs/llbca.typ`, § Basic: the positional typing
-    `𝒟, Δ, Γ, Α, Y ⊢ v ≤ τ` lifts to `chain(𝒟, Δ, Γ, Y, Α, regular, toBC(v), τ)` when
+    `𝒟, Δ, Γ, Α, Y, U ⊢ v ≤ τ` lifts to `chain(𝒟, Δ, Γ, U, Α, regular, toBC(v), τ)` when
     `Γ.exists = ∅`): the per-component chains of HasType-Tuple / -Cons are run one component
     after the other (a component binding `X` sees its siblings at their images or at their
     types, which avoid `X` since `X` is consumed for them), the chain of the content of
     HasType-MutableBorrow / -ReservedLoan is lifted with the outer node unchanged, and
     HasType-Bot is one ExtSubtype-Bot step. -/
 theorem HasTypeY.toChain {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {Y : Multiset Lifetime} {v : Value} {τ : BC.Value}
-    (h : HasTypeY D Δ Γ Α Y v τ) (hΓ : Γ.exists = ∅) :
-    Chain D Δ Γ Y Α .regular v.toBC τ :=
+    {Y U : Multiset Lifetime} {v : Value} {τ : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y U v τ) (hΓ : Γ.exists = ∅) :
+    Chain D Δ Γ U Α .regular v.toBC τ :=
   (HasTypeY.toChain_aux h hΓ).1
 
 /-- `has_type(𝒟, Δ, Γ, Α, v, τ)` gives a chain over `ext(Γ)` with budget `hidden(v)`
@@ -1387,10 +1406,10 @@ theorem HasType.toChain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : V
 
 /-- HasType-Tail along one extended subtyping step binding nothing. -/
 theorem HasTypeY.tail_ext {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-    {Y : Multiset Lifetime} {v : Value} {τ τ' : BC.Value} (h : HasTypeY D Δ Γ Α Y v τ)
-    (h' : BC.ExtSubtype D Δ.toBC Γ Α .regular τ τ') (hnf : Γ.NoForbidden τ') :
-    HasTypeY D Δ Γ Α Y v τ' :=
-  .tail (Y₂ := 0) h (Chain.of_ext h') (by simp) (by simp) hnf
+    {Y U : Multiset Lifetime} {v : Value} {τ τ' : BC.Value} (h : HasTypeY D Δ Γ Α Y U v τ)
+    (hUY : U ≤ Y) (h' : BC.ExtSubtype D Δ.toBC Γ Α .regular τ τ') (hnf : Γ.NoForbidden τ') :
+    HasTypeY D Δ Γ Α Y U v τ' :=
+  .tail (Y₂ := 0) h (Chain.of_ext h') (by simp) (by simp) hUY (by simp) hnf
 
 /-- Typing of a value at its own BC image (HasType-Exact in `ext(Γ)`). -/
 theorem HasType.refl {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} (v : Value) :
@@ -1409,15 +1428,17 @@ theorem HasType.of_tail_own {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v
     {τ : BC.Value} (hown : (v.own : Multiset Lifetime) ≤ v.hiddenOf)
     (h : Chain D Δ (.ext Γ) (v.own : Multiset Lifetime) Α .regular v.toBC τ) :
     HasType D Δ Γ Α v τ :=
-  .tail (Y₁ := v.hiddenOf - v.own) (.exact rfl le_rfl (BC.ExtLftCtx.noForbidden_ext _ _)) h
-    (by rw [Multiset.sub_add_cancel hown]) (by simp [BC.ExtLftCtx.ext])
+  .tail (Y₁ := v.hiddenOf - v.own) (U₁ := v.hiddenOf - v.own)
+    (.exact rfl le_rfl (BC.ExtLftCtx.noForbidden_ext _ _)) h
+    (by rw [Multiset.sub_add_cancel hown]) (by rw [Multiset.sub_add_cancel hown]) le_rfl
+    (by simp [BC.ExtLftCtx.ext])
     (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- Typing from an extended subtyping derivation in `ext(Γ)` (no lifetime bound). -/
 theorem HasType.of_ext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value} (h : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular v.toBC τ) :
     HasType D Δ Γ Α v τ :=
-  (HasType.refl v).tail_ext h (BC.ExtLftCtx.noForbidden_ext _ _)
+  (HasType.refl v).tail_ext le_rfl h (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- Typing from a plain BC subtyping derivation (`plain ⇒ extended`, `X = ∅`). -/
 theorem HasType.of_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -1431,7 +1452,7 @@ theorem HasType.trans_ext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v :
     {τ τ' : BC.Value} (h : HasType D Δ Γ Α v τ)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) Α .regular τ τ') :
     HasType D Δ Γ Α v τ' :=
-  HasTypeY.tail_ext h h' (BC.ExtLftCtx.noForbidden_ext _ _)
+  HasTypeY.tail_ext h le_rfl h' (BC.ExtLftCtx.noForbidden_ext _ _)
 
 /-- `HasType.trans_ext` along a plain BC subtyping step. -/
 theorem HasType.trans_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
@@ -1555,6 +1576,88 @@ theorem pinned_wf_fwd {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
     (h : Pin D Δ Γ Α m a b) (hD : D.WellFormed)
     (hw : a.WellFormed D Δ.toBC) : b.WellFormed D Δ.toBC :=
   h.wf_fwd hD hw
+
+/-! ### The rules at `U = Y`
+
+The structural rules of the positional typing and of forgettability with the binding budget of
+every node equal to its budget (`U = Y`, `U_i = Y_i`): every derivation of the one-budget forms
+is one of these. -/
+
+/-- HasType-Tail at `U = Y`. -/
+theorem HasTypeY.tailY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y Y₁ Y₂ : Multiset Lifetime} {v : Value} {τ τ' : BC.Value}
+    (h : HasTypeY D Δ Γ Α Y₁ Y₁ v τ) (hch : Chain D Δ Γ Y₂ Α .regular τ τ')
+    (hY : Y₁ + Y₂ ≤ Y) (hcons : Y₂.toFinset ∩ Γ.consumed = ∅) (hnf : Γ.NoForbidden τ') :
+    HasTypeY D Δ Γ Α Y Y v τ' :=
+  .tail h hch hY hY le_rfl hcons hnf
+
+/-- HasType-Tuple at `U = Y`. -/
+theorem HasTypeY.tupleY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {source : Value} {target : BC.Value} {vs : List Value}
+    {τs : List BC.Value} {Ys : List (Multiset Lifetime)}
+    (hsrc : source = .tuple vs) (htgt : target = .tuple τs) (hlen : τs.length = vs.length)
+    (hlenY : Ys.length = vs.length) (hsum : lftBudgetSum Ys ≤ Y)
+    (hfund : ∀ i (hi : i < vs.length) (hi' : i < Ys.length), vs[i].hiddenOf ≤ Ys[i])
+    (hall : ∀ i (hi : i < vs.length) (hi' : i < τs.length) (hi'' : i < Ys.length),
+      HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)) Α
+        Ys[i] Ys[i] vs[i] τs[i]) :
+    HasTypeY D Δ Γ Α Y Y source target :=
+  .tuple hsrc htgt hlen hlenY hsum hfund hlenY hsum (fun _ _ _ => le_rfl)
+    (fun i hi hi' hi'' _ => hall i hi hi' hi'')
+
+/-- HasType-Cons at `U = Y`. -/
+theorem HasTypeY.consY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
+    {Y : Multiset Lifetime} {source : Value} {target : BC.Value} {T : String} {n : Nat}
+    {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
+    {ηs : List Lifetime} {τs' : List BC.Value} {Ys : List (Multiset Lifetime)}
+    (hsrc : source = .adt T n true αs? τs υs ηs) (htgt : target = .cons T n τs τs')
+    (hlen : τs'.length = υs.length) (hlenY : Ys.length = υs.length)
+    (hsum : lftBudgetSum Ys ≤ Y)
+    (hfund : ∀ k (hk : k < υs.length) (hk' : k < Ys.length), υs[k].hiddenOf ≤ Ys[k])
+    (hall : ∀ k (hk : k < υs.length) (hk' : k < τs'.length) (hk'' : k < Ys.length),
+      HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) Α
+        Ys[k] Ys[k] υs[k] τs'[k]) :
+    HasTypeY D Δ Γ Α Y Y source target :=
+  .cons hsrc htgt hlen hlenY hsum hfund hlenY hsum (fun _ _ _ => le_rfl)
+    (fun k hk hk' hk'' _ => hall k hk hk' hk'')
+
+/-- Forgettable-Tuple at `U = Y`. -/
+theorem Forgettable.tupleY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value} {vs : List Value}
+    {Ys : List (Multiset Lifetime)} (hv : v = .tuple vs) (hlenY : Ys.length = vs.length)
+    (hsum : lftBudgetSum Ys ≤ Y)
+    (hfund : ∀ i (hi : i < vs.length) (hi' : i < Ys.length), vs[i].hiddenOf ≤ Ys[i])
+    (hall : ∀ i (hi : i < vs.length) (hi' : i < Ys.length),
+      Forgettable D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)) μ Α
+        Ys[i] inside vs[i]) :
+    Forgettable D Δ Γ μ Α Y inside v :=
+  .tuple hv hlenY hsum hfund hlenY hsum (fun _ _ _ => le_rfl) (fun i hi hi' _ => hall i hi hi')
+
+/-- Forgettable-Adt at `U = Y`. -/
+theorem Forgettable.adtY {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value} {T : String}
+    {T_d : BC.TypeDecl} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {Γ' : BC.ExtLftCtx}
+    {Ys : List (Multiset Lifetime)}
+    (hv : v = .adt T n cons αs? τs vs ηs) (hd : D.HasTypeDecl T T_d)
+    (hshape : cons = true ↔ αs? = none) (hlenτ : T_d.typeVars.length = τs.length)
+    (hn : n < T_d.constructors.length) (hlenvs : vs.length = (T_d.ctor n).fields.length)
+    (hfold : cons = false →
+      ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+        chainForget D Δ Γ μ Α Y inside (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hΓ' : Γ' = Γ.extendC (BC.LftOptConstraint.leEach μ ηs))
+    (hlenY : Ys.length = vs.length)
+    (hconsY : cons = true → lftBudgetSum Ys ≤ Y ∧
+      ∀ k (hk : k < vs.length) (hk' : k < Ys.length), vs[k].hiddenOf ≤ Ys[k])
+    (hnconsY : cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
+      Ys[k] = vs[k].hiddenOf)
+    (hall : ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
+      Forgettable D Δ (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) μ Α
+        Ys[k] inside vs[k]) :
+    Forgettable D Δ Γ μ Α Y inside v :=
+  .adt hv hd hshape hlenτ hn hlenvs hfold hΓ' hlenY hlenY
+    (fun hc => ⟨(hconsY hc).1, (hconsY hc).1, (hconsY hc).2⟩) hnconsY (fun _ _ _ => le_rfl)
+    (fun k hk hk' _ => hall k hk hk')
 
 end BorrowCheck.LLBCA
 
