@@ -5441,31 +5441,53 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
   rw [hhidden]
   exact hw
 
-/-- Adding hidden constraints `λ ≤ η` (`η` hidden: `Rv-SharedBorrow`'s
-    `shared_hidden_constraints`, Reorg-AddHiddenConstraint) to `Γ`, keeping its live, frozen
-    and hidden lifetimes, preserves the simulation invariant, given the validity of the
-    hidden constraints of the extended context. As `Env.SimInvariant.mono`, it takes the
-    reverse weakening `hrev`, which the callers do not have (see their TODOs). -/
+/-- `Γ'` extends `Γ` with hidden constraints (`Rv-SharedBorrow`'s
+    `shared_hidden_constraints`, Reorg-AddHiddenConstraint): the same live, frozen and hidden
+    lifetimes, the constraints of `Γ`, and new constraints `λ ≤ η` with `λ` not hidden and `η`
+    hidden. Proof-only. -/
+def LftCtx.HiddenExt (Γ Γ' : LftCtx) : Prop :=
+  Γ'.live = Γ.live ∧ Γ'.frozen = Γ.frozen ∧ Γ'.hidden = Γ.hidden ∧
+    Γ.constraints ⊆ Γ'.constraints ∧
+    ∀ c ∈ Γ'.constraints, c ∉ Γ.constraints → c.shorter ∉ Γ.hidden ∧ c.longer ∈ Γ.hidden
+
+theorem LftCtx.HiddenExt.ctxLe {Γ Γ' : LftCtx} (h : Γ.HiddenExt Γ') : BC.Ctx.Le Γ Γ' :=
+  ⟨fun _ hc => BC.LftLe.assum (h.2.2.2.1 hc),
+    fun x hx => BC.LftDead.mem (fun hl => hx (by
+      show x ∈ Γ.live
+      rw [← h.1]
+      exact hl))⟩
+
+/-- **One-way transport of the core invariant along added hidden constraints** (approved
+    Lean-only lemma; it replaces the reverse weakening `Ctx.Le Γ' Γ`, which is false: the
+    added constraints are recorded because `Γ` does not derive them). -/
+theorem Env.CoreSimInvariant.addHiddenConstraints {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {held : List Value} {Ω : Env}
+    (hext : Γ.HiddenExt Γ') (hhwf : HiddenWf D Γ (Env.consAnonList held Ω))
+    (h : Env.CoreSimInvariant D Δ Γ held Ω) : Env.CoreSimInvariant D Δ Γ' held Ω := by
+  obtain ⟨hwf, hanon⟩ : Env.WellFormedAndLive D Δ Γ' (Env.consAnonList held Ω) ∧
+      Env.AnonDroppable D Δ Γ' Ω := by
+    /- TODO(exadt-w3): the one-way transport itself. `Γ'` kills no lifetime and gives no new
+       upper bound to a hidden lifetime (`LftCtx.not_hidden_of_le`: the new constraints start
+       below a lifetime which is not hidden), so the lifetimes bound by the hidden-payload
+       typings, forgettability premises and pinned views (hidden lifetimes of the environment,
+       `hhwf`) satisfy the cone condition `BC.ExtLftCtx.Cone`. Needs one-way versions of
+       `HasTypeY.equiv`, `Forgettable.equiv` and `Pin.ext_equiv` for such extensions (step by
+       step with `BC.ExtSubtype.mono_gen`, `LftSet.filterLe` only growing), then
+       `Env.WellFormedAndLive.mono` / `Env.AnonDroppable.mono` with them in place of the
+       reverse weakening. -/
+    sorry
+  exact ⟨hwf, hanon,
+    Env.OuterFramesFrozen.mono (by rw [hext.2.1]) (by rw [hext.2.2.1]) h.outerFrozen⟩
+
+/-- Adding hidden constraints (`LftCtx.HiddenExt`) preserves the simulation invariant, given
+    the validity of the hidden constraints of the extended context. -/
 theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : List Value}
-    {Ω : Env} (hle : BC.Ctx.Le Γ Γ') (hlive : Γ'.live = Γ.live)
-    (hfrozen : Γ'.frozen = Γ.frozen) (hhidden : Γ'.hidden = Γ.hidden)
+    {Ω : Env} (hext : Γ.HiddenExt Γ')
     (hhcv : HiddenConstraintsValid Γ' (Env.consAnonList held Ω))
-    (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
-      Δ.types name = some τ → τ.AllFrozen Γ')
-    (hrev : BC.Ctx.Le Γ' Γ)
     (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimInvariant D Δ Γ' held Ω := by
-  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
-    constructor
-    · intro c hc
-      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
-      exact BC.LftLe.assum
-        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
-          ⟨by rw [hfrozen]; exact hc.1, by rw [hfrozen]; exact hc.2.1, hle.lftLe hc.2.2⟩)
-    · intro γ hnot
-      exact BC.LftDead.mem (fun hl => hnot (by
-        simp only [BC.LftCtx.frozenOnly, BC.LftLive] at hl ⊢
-        rw [hfrozen] at hl
-        exact hl))
+  have hle := hext.ctxLe
+  have hlive : Γ'.live = Γ.live := hext.1
+  have hhidden : Γ'.hidden = Γ.hidden := hext.2.2.1
   have hDeadBack : ∀ γ : Option Lifetime, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
     intro γ hdead
     cases γ with
@@ -5480,57 +5502,12 @@ theorem Env.SimInvariant.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {held : Lis
     show α ∈ Γ'.live
     rw [hlive]
     exact hα
-  refine ⟨⟨h.core.wellFormedAndLive.mono hle hrev (by rw [hfrozen]) (by rw [hhidden])
-      hDeadBack hliveF htyVarsFrozen
-      (fun hconstraint => by
-        obtain ⟨τ, hlookup, hforget⟩ :=
-          h.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-        exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩),
-    Env.AnonDroppable.mono hle hrev h.core.anonDroppable,
-    Env.OuterFramesFrozen.mono (by rw [hfrozen]) (by rw [hhidden]) h.core.outerFrozen⟩,
-    h.closedCycles, h.borrowDepAcyclic, ?_, hhcv,
-    h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF⟩
+  refine ⟨h.core.addHiddenConstraints hext h.hiddenWf, h.closedCycles, h.borrowDepAcyclic, ?_,
+    hhcv, h.cyclicSetsCovered.mono hle hhidden hDeadBack hliveF⟩
   have hw := h.hiddenWf
   unfold HiddenWf at hw ⊢
   rw [hhidden]
   exact hw
-
-/-- The well-formedness part of `Env.SimInvariant.addHidden`. -/
-theorem Env.WellFormedAndLive.addHidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
-    (hle : BC.Ctx.Le Γ Γ') (hlive : Γ'.live = Γ.live)
-    (hfrozen : Γ'.frozen = Γ.frozen) (hhidden : Γ'.hidden = Γ.hidden)
-    (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
-      Δ.types name = some τ → τ.AllFrozen Γ')
-    (hrev : BC.Ctx.Le Γ' Γ)
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : Env.WellFormedAndLive D Δ Γ' Ω := by
-  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
-    constructor
-    · intro c hc
-      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
-      exact BC.LftLe.assum
-        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
-          ⟨by rw [hfrozen]; exact hc.1, by rw [hfrozen]; exact hc.2.1, hle.lftLe hc.2.2⟩)
-    · intro γ hnot
-      exact BC.LftDead.mem (fun hl => hnot (by
-        simp only [BC.LftCtx.frozenOnly, BC.LftLive] at hl ⊢
-        rw [hfrozen] at hl
-        exact hl))
-  refine h.mono hle hrev (by rw [hfrozen]) (by rw [hhidden]) ?_ ?_ htyVarsFrozen ?_
-  · intro γ hdead
-    cases γ with
-    | none => exact BC.LftDead.empty
-    | some x =>
-        refine BC.LftDead.mem (fun hl => hdead.not_live ?_)
-        show x ∈ Γ'.live
-        rw [hlive]
-        exact hl
-  · intro α hα
-    show α ∈ Γ'.live
-    rw [hlive]
-    exact hα
-  · intro name hconstraint
-    obtain ⟨τ, hlookup, hforget⟩ := h.tyVarsWf.forget hconstraint
-    exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
