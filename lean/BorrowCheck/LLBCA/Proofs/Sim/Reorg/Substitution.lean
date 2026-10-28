@@ -6163,10 +6163,177 @@ private theorem Env.mem_hiddenOf_substLifetimes {σ : Lifetime → Lifetime} {Ω
     rw [mem_foldl_add_iff]
     exact Or.inr ⟨(b, w), hb, hy⟩
 
-/-- The simulation invariant is preserved by a lifetime substitution. Both
-    `Reorg-SubstLifetimes` and `Reorg-CollapseLifetimes` go through this: the
-    only thing they need of `σ` is `LftSubstCompat`, and the tight image of `Γ`
-    agrees with `LftCtx.substLifetimes σ Γ` under exactly that hypothesis. -/
+/-- `cross` commutes with an injective renaming that preserves and reflects the orderings. -/
+private theorem ExtSubtypeMode.cross_rename {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx}
+    (hiff : ∀ a b : Lifetime, BC.LftLe Γ' (some (σ a)) (some (σ b)) ↔ BC.LftLe Γ (some a) (some b))
+    (m : BC.ExtSubtypeMode) (α₀ : Lifetime) :
+    BC.ExtSubtypeMode.cross Γ' (ExtSubtypeMode.rename σ m) (some (σ α₀)) =
+      ExtSubtypeMode.rename σ (BC.ExtSubtypeMode.cross Γ m (some α₀)) := by
+  cases m with
+  | regular => rfl
+  | fnptr => rfl
+  | sharedStrict => rfl
+  | sharedExists ρ =>
+      cases ρ with
+      | none =>
+          simp only [ExtSubtypeMode.rename, Option.map_none, BC.ExtSubtypeMode.cross,
+            if_pos (BC.LftLe.deadLe BC.LftDead.empty)]
+      | some ρ =>
+          simp only [ExtSubtypeMode.rename, Option.map_some, BC.ExtSubtypeMode.cross]
+          by_cases h₁ : BC.LftLe Γ (some ρ) (some α₀)
+          · rw [if_pos ((hiff ρ α₀).mpr h₁), if_pos h₁]
+            rfl
+          · rw [if_neg (fun h => h₁ ((hiff ρ α₀).mp h)), if_neg h₁]
+            by_cases h₂ : BC.LftLe Γ (some α₀) (some ρ)
+            · rw [if_pos ((hiff α₀ ρ).mpr h₂), if_pos h₂]
+              rfl
+            · rw [if_neg (fun h => h₂ ((hiff α₀ ρ).mp h)), if_neg h₂]
+
+/-- A constraint recorded for the renamed value in the renamed mode is the renaming of a
+    constraint recorded for the value. -/
+private theorem Value.sharedHiddenConstraints_substLifetimes {σ : Lifetime → Lifetime}
+    {Γ Γ' : LftCtx}
+    (hiff : ∀ a b : Lifetime, BC.LftLe Γ' (some (σ a)) (some (σ b)) ↔ BC.LftLe Γ (some a) (some b)) :
+    ∀ (m : BC.ExtSubtypeMode) (v : Value) (c' : BC.LftConstraint),
+      c' ∈ Value.sharedHiddenConstraints Γ' (ExtSubtypeMode.rename σ m) (v.substLifetimes σ) →
+      ∃ c ∈ Value.sharedHiddenConstraints Γ m v, c' = c.substLifetimes σ := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → ∀ (m : BC.ExtSubtypeMode)
+      (c' : BC.LftConstraint),
+      c' ∈ Value.sharedHiddenConstraints Γ' (ExtSubtypeMode.rename σ m) (v.substLifetimes σ) →
+      ∃ c ∈ Value.sharedHiddenConstraints Γ m v, c' = c.substLifetimes σ := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv m c' hc
+        by_cases hm : m = .sharedStrict
+        · subst hm
+          simp [ExtSubtypeMode.rename, Value.sharedHiddenConstraints] at hc
+        have hm' : ExtSubtypeMode.rename σ m ≠ .sharedStrict := by
+          cases m with
+          | sharedStrict => exact absurd rfl hm
+          | regular => simp [ExtSubtypeMode.rename]
+          | fnptr => simp [ExtSubtypeMode.rename]
+          | sharedExists ρ => simp [ExtSubtypeMode.rename]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), sizeOf vs < sizeOf v →
+            c' ∈ (vs.map (Value.substLifetimes σ)).foldl
+                (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' (ExtSubtypeMode.rename σ m') w) ∅ →
+            ∃ c ∈ vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅,
+              c' = c.substLifetimes σ := by
+          intro m' vs hvs h
+          rw [List.foldl_map] at h
+          rcases (mem_foldl_union _ vs ∅ c').mp h with h | ⟨w, hw, hcw⟩
+          · exact absurd h (Finset.notMem_empty c')
+          · have := List.sizeOf_lt_of_mem hw
+            obtain ⟨c, hcm, rfl⟩ := ih w (by omega) m' c' hcw
+            exact ⟨c, (mem_foldl_union _ vs ∅ c).mpr (Or.inr ⟨w, hw, hcm⟩), rfl⟩
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            | some w =>
+                simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+                obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+                refine ⟨c, ?_, rfl⟩
+                simp only [Value.sharedHiddenConstraints]
+                exact hcw
+        | box w =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | fakeMutLoan α w =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | shrLoan vis ℓ α w =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | ghost w ηs =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | ifThenElse s' b w τ_i_0 τ =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) m c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            rw [ExtSubtypeMode.cross_rename hiff] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) _ c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            rw [ExtSubtypeMode.cross_rename hiff] at hc
+            obtain ⟨c, hcw, rfl⟩ := ih w (by simp at hv; omega) _ c' hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | tuple vs =>
+            simp only [Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            obtain ⟨c, hcw, rfl⟩ := hfold m vs (by simp) hc
+            refine ⟨c, ?_, rfl⟩
+            simp only [Value.sharedHiddenConstraints]
+            exact hcw
+        | adt T n cons αs? τs vs ηs =>
+            match m, hm with
+            | .sharedExists (some ρ), _ =>
+                simp only [ExtSubtypeMode.rename, Option.map_some, Value.substLifetimes,
+                  Value.sharedHiddenConstraints, Finset.mem_union] at hc
+                rcases hc with hc | hc
+                · simp only [List.map_map, List.mem_toFinset, List.mem_map, Function.comp_apply]
+                    at hc
+                  obtain ⟨η, hη, rfl⟩ := hc
+                  refine ⟨⟨ρ, η⟩, ?_, rfl⟩
+                  simp only [Value.sharedHiddenConstraints, Finset.mem_union, List.mem_toFinset,
+                    List.mem_map]
+                  exact Or.inl ⟨η, hη, rfl⟩
+                · obtain ⟨c, hcw, rfl⟩ := hfold (.sharedExists (some ρ)) vs (by simp; omega) hc
+                  refine ⟨c, ?_, rfl⟩
+                  simp only [Value.sharedHiddenConstraints, Finset.mem_union]
+                  exact Or.inr hcw
+            | .sharedExists none, _ =>
+                simp [ExtSubtypeMode.rename, Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            | .regular, _ =>
+                simp [ExtSubtypeMode.rename, Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+            | .fnptr, _ =>
+                simp [ExtSubtypeMode.rename, Value.substLifetimes, Value.sharedHiddenConstraints] at hc
+  intro m v c' hc
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m c' hc
+
 theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env} (σ : Lifetime → Lifetime) (hinj : Function.Injective σ)
     (hcompat : LftSubstCompat σ Γ)
@@ -6434,10 +6601,34 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       case inr.inr =>
         exact Or.inr (Or.inr ⟨σ δ, hfsub (Finset.mem_image_of_mem (Option.map σ) hδ),
           hle' hγδ, hvis' hδv⟩)
-  · -- TODO(exadt-w3): `shc_closed(Γ', σ(Ω))` from `shc_closed(Γ, Ω)`: the shared borrows and loans of
-    -- `σ(Ω)` are the renamed ones of `Ω`, and `shared_hidden_constraints` commutes with the
-    -- injective renaming `σ` (entailment is renamed with `Γ`).
-    exact sorry
+  · -- `shc_closed`: the shared borrows and loans of `σ(Ω)` are the renamed ones of `Ω`, and a
+    -- constraint recorded in `σ(Ω)` is the renaming of one recorded in `Ω` (`σ` preserves and
+    -- reflects the orderings, `LftSubstCompat`).
+    have hle' : ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → BC.LftLe Γ' (a.map σ) (b.map σ) := by
+      intro a b h
+      have h' := BC.LftLe.substLifetimesTight σ h
+      rw [← hT] at h'
+      exact h'
+    have hiff : ∀ a b : Lifetime,
+        BC.LftLe Γ' (some (σ a)) (some (σ b)) ↔ BC.LftLe Γ (some a) (some b) := by
+      intro a b
+      constructor
+      · intro h
+        rw [hT] at h
+        have := hcompat
+        exact BC.LftLe.substLifetimesTight_inv h
+      · intro h
+        exact hle' h
+    intro π_b ℓ α₀' τ₀ α τ π_l vis ρ' v_l' hb hh hl c' hc'
+    obtain ⟨w_b, hb₀, hw_b⟩ := EnvRead.substLifetimes_inv σ hb
+    obtain ⟨α₀, τ₀₀, α₁, τ₁, rfl, rfl, -, -, -⟩ := Value.substLifetimes_eq_shrBorrow hw_b
+    obtain ⟨w_l, hl₀, hw_l⟩ := EnvRead.substLifetimes_inv σ hl
+    obtain ⟨ρ, u, rfl, rfl, rfl⟩ := Value.substLifetimes_eq_shrLoan hw_l
+    have hh₀ : α₀ ∉ Γ.hidden := fun hm => hh (by rw [hH]; exact Finset.mem_image_of_mem σ hm)
+    have hc'' : c' ∈ Value.sharedHiddenConstraints Γ'
+        (ExtSubtypeMode.rename σ (.sharedExists (some α₀))) (u.substLifetimes σ) := hc'
+    obtain ⟨c, hc, rfl⟩ := Value.sharedHiddenConstraints_substLifetimes hiff _ u c' hc''
+    exact hle' (hinv.shcClosed π_b ℓ α₀ τ₀₀ α₁ τ₁ π_l vis ρ u hb₀ hh₀ hl₀ c hc)
 
 
 theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :
