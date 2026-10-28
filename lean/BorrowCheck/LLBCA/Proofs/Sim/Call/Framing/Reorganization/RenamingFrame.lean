@@ -50,6 +50,25 @@ theorem rename_env_var_frozen {Γ₀ : BC.LftCtx} {σ : Lifetime → Lifetime} {
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb
   exact Value.renameLifetimes_var_frozen hfixed (hvars p hp) hr
 
+/-- The payload provenance along a lifetime renaming: the base `Γ₀` is fixed and the hidden
+    lifetimes are mapped to the hidden lifetimes `H'` of the renamed context. -/
+theorem rename_env_var_frozen_hidden {Γ₀ : BC.LftCtx} {H H' : Finset Lifetime}
+    {σ : Lifetime → Lifetime} {Ω : Env}
+    (hfixed : ∀ α ∈ Γ₀.frozen, σ α = α) (hH : ∀ α ∈ H, σ α ∈ H')
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ H)) :
+    ∀ b ∈ (Ω.substLifetimes σ).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen (payloadBase Γ₀ H') := by
+  intro b hb P name w hr
+  rw [rename_bindings] at hb
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb
+  refine Value.renameLifetimes_var_frozen₂ (Γ₀ := payloadBase Γ₀ H) ?_ (hvars p hp) hr
+  intro α hα
+  rcases Finset.mem_union.mp hα with h | h
+  · rw [hfixed α h]
+    exact Finset.mem_union_left _ h
+  · exact Finset.mem_union_right _ (hH α h)
+
 private theorem fixed_types_of_related {σ : Lifetime → Lifetime}
     {xs ys : List (Binder × Value)}
     (h : List.Forall₂ (fun p q : Binder × Value =>

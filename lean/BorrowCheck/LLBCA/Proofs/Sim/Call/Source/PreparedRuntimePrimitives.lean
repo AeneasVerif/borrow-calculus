@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementMap
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Saturate
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
@@ -302,13 +303,25 @@ theorem runtime_lifetime_framed
     PreparedReorgFrameResult D Δ Γ₀ Γ E (Γb.substLifetimes ρ)
       ((E.toBCWithSymbols ν).substLifetimes ρ) ν S := by
   subst hΓb
-  -- TODO(exadt-w3): Reorg-SubstLifetimes / Reorg-CollapseLifetimes with hidden lifetimes (as
-  -- in `reorganization_step_sim`): build the LLBCα context `Γ'` with `LftCtx.IsSubst ρ Γ Γ'`
-  -- and `toBC(Γ') = ρ(toBC(Γ))`, take the LLBCα step `hstep` lifts to, then as before the
-  -- migration: `Env.SimInvariant.substLifetimes` (`LftSubstCompat ρ Γ`, `hfixed`), the BC image by
-  -- `Env.toBC_substLifetimes`, payloads by `rename_env_var_frozen`, caller frames by
-  -- `rename_caller_frameTransport`.
-  sorry
+  by_cases hinj : Function.Injective ρ
+  · -- Reorg-SubstLifetimes, as in `reorganization_step_sim`: the hidden lifetimes are renamed
+    -- with the others (`LftCtx.substInj`).
+    have hsub := LftCtx.isSubst_substInj ρ hinj Γ
+    refine ⟨Γ.substInj ρ hinj, E.substLifetimes ρ, ν, LftCtx.toBC_substInj ρ hinj Γ,
+      Reorg.single (DirectReorg.substLifetimes hinj hfixed hsub rfl),
+      Env.SimInvariant.substLifetimes ρ hinj (LftSubstCompat.of_injective hinj) hfixed hsub hi,
+      hν, fun _ _ => rfl, ?_, ?_, rename_caller_frameTransport hi hfixed hsaved hretained⟩
+    · unfold Env.toBCWithSymbols
+      rw [Env.toBC_substLifetimes, env_symbols_lifetimes_commute]
+    · exact rename_env_var_frozen_hidden (fun α hα => hfixed α (hf hα))
+        (fun α hα => Finset.mem_image_of_mem ρ hα) hv
+  · -- TODO(exadt-w3): Reorg-CollapseLifetimes with hidden lifetimes (`ρ` not injective, so
+    -- `hstep` is a collapse): build the LLBCα context `Γ'` with `LftCtx.IsSubst ρ Γ Γ'` and
+    -- `toBC(Γ') = ρ(toBC(Γ))` (the open collapse case of `reorganization_step_sim`), then
+    -- `Env.SimInvariant.substLifetimes` (`LftSubstCompat.of_collapse`), the BC image by
+    -- `Env.toBC_substLifetimes`, payloads by `rename_env_var_frozen_hidden`, caller frames by
+    -- `rename_caller_frameTransport`.
+    sorry
 
 theorem runtime_end_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LftCtx} {Γb : BC.LftCtx}

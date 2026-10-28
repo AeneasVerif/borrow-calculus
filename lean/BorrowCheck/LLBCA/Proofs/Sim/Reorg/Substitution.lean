@@ -6684,6 +6684,42 @@ theorem Value.renameLifetimes_var_frozen
       | none => simp only [Value.substLifetimes, reduceCtorEq] at he
       | some v => simp only [Value.substLifetimes, reduceCtorEq] at he
 
+/-- `Value.renameLifetimes_var_frozen` along a map sending the frozen lifetimes of `Γ₀` to
+    frozen lifetimes of `Γ₂`. -/
+theorem Value.renameLifetimes_var_frozen₂
+    {Γ₀ Γ₂ : BC.LftCtx} {σ : Lifetime → Lifetime} {v : Value}
+    (hmaps : ∀ α ∈ Γ₀.frozen, σ α ∈ Γ₂.frozen)
+    (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀) :
+    ∀ {P name w}, Read (v.substLifetimes σ) P (.var name w) → w.Frozen Γ₂ := by
+  intro P name w hr
+  obtain ⟨root, hroot, he⟩ := Read.substLifetimes_inv σ P hr
+  cases root with
+  | ifThenElse => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+  | cyclicResBorrow | fnPtr | ghost => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | var name' payload =>
+      simp only [Value.substLifetimes, Value.var.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact Value.Frozen.substLifetimes₂ hmaps (hvars hroot)
+  | lit l => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | tuple vs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | mutLoan vis ℓ α₀ α τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | mutBorrow ℓ α₀ α τp_0 τp v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | deadMutBorrow α τ_p_0 τp τ_c_0 τc => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | cyclicMutLoan vis ℓ Α_c α τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | virtualMutLoan α₀ α v τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | fakeMutLoan α v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | shrLoan vis ℓ α v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | shrBorrow ℓ α₀ τ₀ α τ => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | deadShrBorrow α τ₀ τ => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | box v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | adt T n cons αs τs vs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | bot v τ =>
+      cases v with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at he
+      | some v => simp only [Value.substLifetimes, reduceCtorEq] at he
+
 theorem TyVarCtx.WellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} (h : TyVarCtx.WellFormed D Δ Γ) (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ) (hfixes : ∀ α ∈ Γ.frozen, σ α = α) :
