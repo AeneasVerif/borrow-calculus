@@ -2934,10 +2934,16 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                      loan inside the component. Not derivable today: the budgets of a
                      `ForgettableU` derivation are arbitrary multisets (only `U_k ≤ Y_k` and
                      `⊎ Y_k ≤ Y`). A scoping invariant does not give it either
-                     (`reports/exadt-par-w3.md`, Session 12): Forgettable-Ghost passes its
+                     (`reports/exadt-par-w3.md`, Sessions 12–13): Forgettable-Ghost passes its
                      retained lifetimes, which its content mentions, into `U`, so a sibling may
                      bind a lifetime the written component mentions (then no target derivation
-                     exists at the same split). -/
+                     exists at any split). Root cause (Session 13): the chain of
+                     Forgettable-MutableBorrow / -ReservedLoan may have zero steps, which skips
+                     the forbidden check that BC's ExtForgettable-MutableBorrow (one ExtSubtype
+                     step) and HasType-MutableBorrow (`no_forbidden(Γ, τ_p)`) make. Proposal
+                     (owner decision): the premise `no_forbidden(kill(Γ, β^?), toBC(v_c))` in
+                     both rules (or a derivation invariant carrying it); with it and the
+                     callers' `hnewBC`, the avoidance holds along the write path. -/
                   sorry
                 exact hpres.forgettableU hΓe (C := C ∪ (lftBudgetSumExcept Us index).toFinset)
                   (Finset.union_subset hCH hsib.1)
@@ -3149,7 +3155,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                    the field (before and after the write) mentions (needed by the BC-origin
                    step of the write at a mutable borrow / reserved loan inside the field; no
                    invariant gives it: see the tuple case and `reports/exadt-par-w3.md`,
-                   Session 12). -/
+                   Sessions 12–13; same proposal). -/
                 sorry
               rw [hΓfC] at hc ⊢
               exact hpres.forgettableU (hΓe.trans hΓe') (Finset.union_subset hCH hsib.1)
