@@ -68,10 +68,14 @@ theorem reorganization_freshLifetime_frameTransport
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.toBC.addLive α) Ω.toBC := by
   by_cases hα : α ∈ Γ.hidden ∨ α ∈ Ω.lifetimesNL
   · -- TODO(exadt-w3): the BC-fresh lifetime `α` is hidden in `Γ` or occurs outside the
-    -- layout annotations of `Ω` (Reorg-FreshLifetime needs `α ∉ lifetimes_nl(Ω)`): rename it
-    -- first as in `reorganization_step_sim` (`freshLifetime_prepare` /
-    -- `freshLifetime_prepareNL`), keeping the frozen-payload and frame-transport conclusions
-    -- for the renamed `Ω`, then add it as below.
+    -- layout annotations of `Ω`: rename it first with Reorg-RenameHidden as in
+    -- `freshLifetime_prepareNL` (`α ↔ α'`, `α'` fresh), then add it as below. The payloads
+    -- follow by a `substLifetimesNL` version of `rename_env_var_frozen_hidden` (missing:
+    -- `Value.Frozen` and the `var` reads under `substLifetimesNL`). The caller frames follow
+    -- by `rename_hframeTransport` for `substLifetimesNL`, once `HFrameTransport` compares the
+    -- BC images of the *named* bindings only (`Env.toBC` reads only those; an anonymous
+    -- caller binding may mention the hidden `α` in its BC image, which the renaming changes;
+    -- named ones may mention it only in layout annotations, which `substLifetimesNL` keeps).
     sorry
   · obtain ⟨hαh, hαΩ⟩ := not_or.mp hα
     have hfresh' := LftCtx.fresh_of_toBC hfresh hαh
@@ -131,7 +135,7 @@ theorem reorganization_collapse_frameTransport
   -- `reorganization_step_sim`): the LLBCα context `Γ'` with `LftCtx.IsSubst σ Γ Γ'` and
   -- `toBC(Γ') = σ(toBC(Γ))`; the invariant by `Env.SimInvariant.substLifetimes`
   -- (`LftSubstCompat.of_collapse`), the payload provenance by `rename_env_var_frozen`, the
-  -- caller frames by `rename_caller_frameTransport`.
+  -- caller frames by `rename_caller_hframeTransport`.
   sorry
 
 end BorrowCheck.LLBCA.Call

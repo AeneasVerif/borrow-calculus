@@ -146,29 +146,6 @@ theorem rename_frameTransport {Γ : LftCtx} {σ : Lifetime → Lifetime} {Ω : E
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
   exact key Ω.bindings hv ht
 
-/-- Apply an actual frozen-fixing rename after any accumulated caller
-transport. Layout preservation comes from the SAVED caller's actual fixed
-representation, not an invalid claim about arbitrary current caller layouts. -/
-theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
-    (hsaved : FrameTransport saved Ω.outFrames)
-    (hsavedFixed : saved.substLifetimes σ = saved) :
-    FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames := by
-  rw [rename_outFrames]
-  have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimes Γ p.2 :=
-    hinv.core.outerFrozen
-  have hfixedH : ∀ α ∈ Γ.hidden, σ α = α := by
-    -- TODO(exadt-w3): the renaming of a frozen-fixing reorganization also fixes the hidden
-    -- lifetimes of the caller context (the outer frames' frozen check now covers
-    -- `frozen ∪ hidden`, `Value.FrozenLifetimes`); `Reorg-SubstLifetimes` only fixes the frozen
-    -- ones, so either its caller-side use must exclude hidden lifetimes (`Reorg-RenameHidden`
-    -- renames them) or the frame transport must follow the hidden renaming.
-    exact sorry
-  exact rename_frameTransport hfixed hfixedH hv
-    (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))
-
 /-- The BC images of a hidden-relative transport target are fixed by `σ` when those of its
     source are. -/
 theorem HFrameTransport.fixed_types {H H' : Finset Lifetime} {σ : Lifetime → Lifetime}
