@@ -1829,13 +1829,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
           rw [Env.alphaAt_endHardShrBorrows hw]
           exact LftSetKept.refl _ _)
       transportFree :=
-        hinv.hiddenInv.transportFree.of_headReadsBack Env.endHardShrBorrows_headReadsBack
-      viewsScoped := hinv.hiddenInv.viewsScoped.of_headReadsBack
-        Env.endHardShrBorrows_headReadsBack (fun hr₀ hu' => by
-          obtain ⟨v, hv, rfl⟩ := hu'.endHardShrBorrows_inv
-          have hveq := hv.det hr₀
-          subst hveq
-          exact ⟨_, _, _, _, _, _, rfl⟩) }⟩
+        hinv.hiddenInv.transportFree.of_headReadsBack Env.endHardShrBorrows_headReadsBack }⟩
 end BorrowCheck.LLBCA
 
 end

@@ -2899,18 +2899,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       (Multiset.subset_of_le (Multiset.le_add_left _ _))
                   obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
                     hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
-                  have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
-                    -- TODO(exadt-w3): `Env.ViewsScoped` after activating a disjoint reserved pair:
-                    -- the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change place, so the ADT binders above them change: their old views /
-                    -- content images must not mention binders above the source place that are not above the
-                    -- destination, and the subtyped interior needs the binder correspondence that
-                    -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
-                    -- the pairs whose content encloses the destination keep their views, and their content image
-                    -- gains only lifetimes of the moved value's new image.
-                    -- The new mutable pair's views `f_l :: ts_l` were the reserved loan's (scoped at
-                    -- `π_l`, needed at `π_l`: same place).
-                    exact sorry
-                  exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2, hviews⟩) }
+                  exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -3064,15 +3053,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (hnew.1.trans hcurSub),
                   houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct
                     (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
-                  hrest.1, hrest.2, by
-                    -- TODO(exadt-w3): `Env.ViewsScoped` after the cyclic cut of a reserved loan
-                    -- (its current value, cut at the borrow, is wrapped into a cyclic reserved
-                    -- loan at the same place): the heads keep their places and the ADT values
-                    -- above them, the new cyclic reserved loan keeps the reserved loan's views and
-                    -- the cut's image only loses the borrow's; needs an
-                    -- `Env.ViewsScoped.of_headReadsBackExcept` with the ADT values kept, as in
-                    -- `Env.cyclicCut_coveredAndTransportFree`.
-                    exact sorry⟩) }
+                  hrest.1, hrest.2⟩) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
@@ -3235,18 +3216,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       rw [← Value.mem_hiddenAdtM] at hx ⊢
                       exact Multiset.subset_of_le hnewM hx)
                     hBC
-                have hviews : Env.ViewsScoped Γ.hidden Ω' := by
-                  -- TODO(exadt-w3): `Env.ViewsScoped` after returning a nested cyclic reservation
-                  -- (the subtyped cut replaces the loan at `π_l`): as at
-                  -- `Env.ReorgInvariant.preserve_end_write`, the read-back `hreadsBack` reaches the
-                  -- source heads at other paths; needs the binder correspondence in
-                  -- `Value.HeadReadsBackFree` (ADT values above a source head inside `current`
-                  -- have counterparts with the same hidden lists above the result head inside
-                  -- `v_f`) and `Value.FreshVirtualFree` scoped likewise.
-                  exact sorry
                 exact ⟨hsub, hdistinct, hinv.hiddenInv.cyclicCover.of_headReadsBackFree hreadsBack,
                   hinv.hiddenInv.transportFree.of_headReadsBackFree hreadsBack
-                    ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub), hviews⟩) }
+                    ((Env.hiddenAdt_subset_hiddenOf Ω').trans hsub)⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1

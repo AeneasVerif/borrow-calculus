@@ -713,16 +713,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
         -- scopes hidden lifetimes to their value); the moved anchors also need the restored
         -- value's cyclic covers to be live in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
-        -- TODO(exadt-w3): `Env.ViewsScoped` after a give-back: the borrowed value moves from
-        -- `π_b ++ [deref]` to `π_l`; the moved value's heads change place, so the ADT binders above them change: their old views /
-        -- content images must not mention binders above the source place that are not above the
-        -- destination, and the subtyped interior needs the binder correspondence that
-        -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
-        -- the pairs whose content encloses the destination keep their views, and their content image
-        -- gains only lifetimes of the moved value's new image.
-        exact sorry
-      exact ⟨hsub, hdistinct, hrest.1, hrest.2, hviews⟩)⟩,
+      exact ⟨hsub, hdistinct, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry

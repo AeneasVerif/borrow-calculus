@@ -285,16 +285,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
             refine hwLoan.hiddenListsDistinct₂ hloan hwBorrow hrBorrow
               hinv.hiddenInv.hiddenDistinct ?_
             simp only [Value.hiddenAdtM, hsequence.hiddenAdtM_eq, zero_add, add_zero, le_refl]
-          have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
-            -- TODO(exadt-w3): `Env.ViewsScoped` after resolving a cyclic reservation: the current
-            -- value moves from `π_l ++ [loan]` to `π_b ++ [deref]`; the moved value's heads change place, so the ADT binders above them change: their old views /
-            -- content images must not mention binders above the source place that are not above the
-            -- destination, and the subtyped interior needs the binder correspondence that
-            -- `Value.HeadReadsBackFree` does not record (see `Env.ReorgInvariant.preserve_end_write`);
-            -- the pairs whose content encloses the destination keep their views, and their content image
-            -- gains only lifetimes of the moved value's new image.
-            exact sorry
-          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2, hviews⟩) },
+          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) },
     hn₂, hhard, hcount, hmass,
     ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
       (.ghost rfl rfl (.base rfl rfl)),

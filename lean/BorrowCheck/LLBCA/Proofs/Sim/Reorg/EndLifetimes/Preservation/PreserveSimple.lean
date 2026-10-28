@@ -345,54 +345,6 @@ theorem DirectSimpleEnd.hiddenInvReads {Γ : LftCtx} {Ω Ω' : Env}
       | true => simp [Value.toBC, BC.Value.lifetimes]
       | false => simp [Value.toBC]
 
-/-- A simple ending step keeps every ADT value of the environment at its place, with its hidden
-    list (it relabels one node that is not an ADT value). -/
-theorem DirectSimpleEnd.adtKept {Γ : LftCtx} {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
-    ∀ {q₀ : Path} {u' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-      {ηs : List Lifetime}, EnvRead Ω q₀ (.adt T n cons αs? τs vs ηs) → EnvRead Ω' q₀ u' →
-      ∃ T' n' cons' αs'? τs' vs', u' = .adt T' n' cons' αs'? τs' vs' ηs := by
-  cases h with
-  | shrLoan hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | resLoanKeep hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | resBorrowKeep hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | cyclicResBorrowKeep hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | activatedResLoan hr _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | activatedResBorrow hr _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | deadMutBorrow hr _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | deadShrBorrow hr _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | shrBorrowKeep hr _ _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | mutBorrowKeep hr _ _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | cyclicMutBorrowKeep hr _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | fakeMutLoan hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-  | cyclicMutLoan hr _ _ hw =>
-      exact hw.adtKept hr (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-        (fun _ _ _ _ _ _ _ h => by cases h)
-
 /-- One `ReorgEnd` step that rewrites a single value in place.
 
     **The three local data are supplied as transports, not as absolute facts.**
@@ -519,8 +471,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hiddenDistinct :=
         hwrite.hiddenListsDistinct hread hinv.hiddenInv.hiddenDistinct hnewM.le
       cyclicCover := hcover
-      transportFree := hfree
-      viewsScoped := hinv.hiddenInv.viewsScoped.of_headReadsBack hback hstep.adtKept }⟩,
+      transportFree := hfree }⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

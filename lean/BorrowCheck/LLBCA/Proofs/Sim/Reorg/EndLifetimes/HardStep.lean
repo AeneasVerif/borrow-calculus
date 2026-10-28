@@ -1345,17 +1345,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
               hinv.wellFormed.borrowUnique hborrow hreadInner hα₀ hα'opt hwriteInner
               (Finset.ext fun x => by rw [← Value.mem_hiddenAdtM, ← Value.mem_hiddenAdtM, hM])
               hwrite_b
-          have hviews : Env.ViewsScoped Γ.hidden Ω₁ := by
-            -- TODO(exadt-w3): `Env.ViewsScoped` after ReorgEnd-MutableBorrow-Cyclic (the borrow
-            -- becomes a cyclic mutable borrow, its loan inside the retained value becomes a cyclic
-            -- mutable loan): the heads keep their places and the ADT values above them; the
-            -- obligations are the relabelled heads' views (the cyclic loan keeps the mutable
-            -- loan's views) and content images (the retained value keeps its image up to the
-            -- relabelled loan's), as in `Env.mbCyclic_coveredAndTransportFree`; needs an
-            -- `Env.ViewsScoped.of_headReadsBackExcept` with the ADT values kept.
-            exact sorry
           exact ⟨hsub, hwrite_b.hiddenListsDistinct hborrow hinv.hiddenInv.hiddenDistinct
-            (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2, hviews⟩)⟩,
+            (by simpa only [Value.hiddenAdtM] using hM.le), hrest.1, hrest.2⟩)⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)

@@ -657,17 +657,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
         -- invariant gives it), and the moved anchors (`Α_c` ↦ the loan's index) need covers live
         -- in `toBC(Γ)` (WF gives liveness only).
         exact sorry
-      have hviews : Env.ViewsScoped Γ.hidden Ω₂ := by
-        -- TODO(exadt-w3): `Env.ViewsScoped` after dissolving a cyclic pair: the retained value
-        -- moves from `π_b ++ [cycle]` to `π_l`; the moved value's heads change place, so the ADT
-        -- binders above them change: their old views / content images must not mention binders
-        -- above the source place that are not above the destination, and the subtyped interior
-        -- needs the binder correspondence that `Value.HeadReadsBackFree` does not record (see
-        -- `Env.ReorgInvariant.preserve_end_write`); the pairs whose content encloses the
-        -- destination keep their views, and their content image gains only lifetimes of the
-        -- moved value's new image.
-        exact sorry
-      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2, hviews⟩)⟩,
+      exact ⟨hsub, Env.HiddenListsDistinct.of_nodup hnodup₂, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.

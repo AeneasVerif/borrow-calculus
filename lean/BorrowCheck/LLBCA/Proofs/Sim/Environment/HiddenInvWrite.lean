@@ -331,6 +331,22 @@ theorem EnvWrite.hiddenListsDistinct {Ω Ω' : Env} {π : Path} {old new : Value
     (hle : new.hiddenAdtM ≤ old.hiddenAdtM) : Ω'.HiddenListsDistinct :=
   h.of_hiddenAdtM_le (hw.hiddenAdtM_le hr hle)
 
+/-- The fields of a value that the cyclic pairs and the restoration pairs of
+    `Env.ReorgHiddenInv` read at its head: a kind tag, the identifier, the stored cyclic set, the
+    fixed lifetime `β₀` of a cyclic reservation, and the stored BC views the transports use. -/
+def Value.hiddenInvHead :
+    Value → Option (Nat × Option LoanId × BC.LftSet × Option Lifetime × List BC.Value)
+  | .mutBorrow ℓ _ _ _ _ _ => some (0, some ℓ, ∅, none, [])
+  | .mutLoan _ ℓ _ _ τ_f τs => some (1, some ℓ, ∅, none, τ_f :: τs)
+  | .virtualMutLoan _ _ _ τ_f τs => some (2, none, ∅, none, τ_f :: τs)
+  | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ _ => some (3, some ℓ, Α_c, none, [])
+  | .cyclicMutLoan _ ℓ Α_c _ τ_f τs => some (4, some ℓ, Α_c, none, τ_f :: τs)
+  | .resLoan _ ℓ _ _ _ _ _ _ _ τ_f τs => some (5, some ℓ, ∅, none, τ_f :: τs)
+  | .resBorrow _ ℓ _ _ p ts _ _ _ _ => some (6, some ℓ, ∅, none, p :: ts)
+  | .cyclicResLoan _ ℓ Α_c β₀ _ τ_f τs _ => some (7, some ℓ, Α_c, some β₀, τ_f :: τs)
+  | .cyclicResBorrow ℓ Α_c β₀ _ _ _ p ts => some (8, some ℓ, Α_c, some β₀, p :: ts)
+  | _ => none
+
 theorem Value.hiddenInvHead_eq_mutBorrow {v : Value} {ℓ : LoanId}
     (h : v.hiddenInvHead = some (0, some ℓ, ∅, none, [])) :
     ∃ α₀ α τ_p_0 τ_p c, v = .mutBorrow ℓ α₀ α τ_p_0 τ_p c := by
@@ -901,120 +917,6 @@ theorem EnvWrite.hiddenListsDistinct₂ {Ω Ω₁ Ω₂ : Env} {π₁ π₂ : Pa
     (hle : new₁.hiddenAdtM + new₂.hiddenAdtM ≤ old₁.hiddenAdtM + old₂.hiddenAdtM) :
     Ω₂.HiddenListsDistinct :=
   h.of_hiddenAdtM_le (EnvWrite.hiddenAdtM_le₂ hw₁ hr₁ hw₂ hr₂ hle)
-
-/-- A write strictly below an ADT value keeps its header and hidden list. -/
-theorem Write.adt_source_inv {new out : Value} {S : PathElems} {T : String} {n : Nat}
-    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-    {vs : List Value} {ηs : List Lifetime}
-    (h : Write (.adt T n cons αs? τs vs ηs) S new out) (hS : S ≠ []) :
-    ∃ vs', out = .adt T n cons αs? τs vs' ηs := by
-  cases h with
-  | base hP _ => exact (hS hP).elim
-  | var hv _ _ _ => cases hv
-  | derefBox hv _ _ _ => cases hv
-  | derefMutBorrow hv _ _ _ => cases hv
-  | cyclicMutBorrow hv _ _ _ => cases hv
-  | virtualMutLoan hv _ _ _ => cases hv
-  | fakeMutLoan hv _ _ _ => cases hv
-  | bot hv _ _ _ => cases hv
-  | shrLoan hv _ _ _ => cases hv
-  | activatedResBorrow hv _ _ _ => cases hv
-  | resLoan hv _ _ _ => cases hv
-  | activatedResLoan hv _ _ _ => cases hv
-  | ghost hv _ _ _ => cases hv
-  | cyclicResLoan hv _ _ _ => cases hv
-  | fieldTuple hv _ _ _ _ => cases hv
-  | fieldAdt hv _ _ hout _ =>
-      cases hv
-      exact ⟨_, hout⟩
-  | ifThenElse hv _ _ _ => cases hv
-
-/-- A relabelling write (same children, the replaced value is not an ADT value) keeps every ADT
-    value of the environment at its place, with its hidden list. -/
-theorem EnvWrite.adtKept {Ω Ω' : Env} {π : Path} {old new : Value}
-    (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
-    (hc : ∀ e, old.childAt e = new.childAt e)
-    (hnotAdt : ∀ T n cons αs? τs vs ηs, old ≠ .adt T n cons αs? τs vs ηs) :
-    ∀ {q₀ : Path} {u' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-      {ηs : List Lifetime}, EnvRead Ω q₀ (.adt T n cons αs? τs vs ηs) → EnvRead Ω' q₀ u' →
-      ∃ T' n' cons' αs'? τs' vs', u' = .adt T' n' cons' αs'? τs' vs' ηs := by
-  intro q₀ u' T n cons αs? τs vs ηs hr₀ hu'
-  rcases hw.read_cases hu' with ⟨-, hold⟩ | ⟨S, rfl, hnew⟩ | ⟨S, hS', hS, w, hwq, hwrite⟩
-  case inl => exact ⟨T, n, cons, αs?, τs, vs, hold.det hr₀⟩
-  case inr.inl =>
-    cases S with
-    | nil =>
-        rw [path_append_nil'] at hr₀
-        exact (hnotAdt _ _ _ _ _ _ _ (hr.det hr₀)).elim
-    | cons e S =>
-        obtain ⟨ch, hce, hrc⟩ := Read.cons_iff.mp hnew
-        have hold : Read old (e :: S) u' := Read.cons_iff.mpr ⟨ch, (hc e).trans hce, hrc⟩
-        exact ⟨T, n, cons, αs?, τs, vs, (hr.append hold).det hr₀⟩
-  case inr.inr =>
-    subst hS'
-    have hweq := hwq.det hr₀
-    subst hweq
-    obtain ⟨vs', hout⟩ := Write.adt_source_inv hwrite hS
-    exact ⟨T, n, cons, αs?, τs, vs', hout⟩
-
-/-- **Scoped views read back** along a same-path read-back that keeps the ADT values above the
-    reads (same hidden lists). -/
-theorem Env.ViewsScoped.of_headReadsBack {Hid : Finset Lifetime} {Ω Ω' : Env}
-    (h : Env.ViewsScoped Hid Ω) (hb : Env.HeadReadsBack Ω' Ω)
-    (hadt : ∀ {q₀ : Path} {u' : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-      {ηs : List Lifetime}, EnvRead Ω q₀ (.adt T n cons αs? τs vs ηs) → EnvRead Ω' q₀ u' →
-      ∃ T' n' cons' αs'? τs' vs', u' = .adt T' n' cons' αs'? τs' vs' ηs) :
-    Env.ViewsScoped Hid Ω' := by
-  intro q w' k ℓ A b vs hq' hh' x hx hmem
-  obtain ⟨w, hw, hhd, hch⟩ := hb hq'
-  have hh : w.hiddenInvHead = some (k, ℓ, A, b, vs) := hhd.trans hh'
-  have hmem₀ : (∃ σ ∈ vs, x ∈ σ.lifetimes) ∨
-      (∃ e c, w.childAt e = some c ∧ x ∈ c.toBC.lifetimes) := by
-    rcases hmem with hσ | ⟨e, c', hc', hx'⟩
-    case inl => exact Or.inl hσ
-    case inr =>
-      obtain ⟨c, hc, -, hsub⟩ := hch e c' hc' (by rw [hh']; exact Option.some_ne_none _)
-      exact Or.inr ⟨e, c, hc, hsub hx'⟩
-  obtain ⟨q₀, S, T, n, cons, αs?, τs, vs₀, ηs, rfl, hS, hr₀, hx₀⟩ := h hw hh x hx hmem₀
-  obtain ⟨u', hu', -⟩ := EnvRead.split (π₀ := q₀.projs) (π₁ := S) (pos := q₀.pos) hq'
-  obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := hadt hr₀ hu'
-  exact ⟨q₀, S, T', n', cons', αs'?, τs', vs', ηs, rfl, hS, hu', hx₀⟩
-
-/-- **Scoped views are disjoint from the ADT hidden lifetimes of a value not above them**: the
-    stored views and content images of a head avoid the ADT hidden lifetimes (in `Hid`) of every
-    value `u` read at a place `p` that is not a prefix of the head's place. -/
-theorem Env.ViewsScoped.disjoint_of_not_below {Hid : Finset Lifetime} {Ω : Env}
-    (hs : Env.ViewsScoped Hid Ω) (hd : Ω.HiddenListsDistinct)
-    {q p : Path} {w u : Value} {k : Nat} {ℓ : Option LoanId} {A : BC.LftSet}
-    {b : Option Lifetime} {vs : List BC.Value}
-    (hq : EnvRead Ω q w) (hh : w.hiddenInvHead = some (k, ℓ, A, b, vs))
-    (hp : EnvRead Ω p u) (hHid : u.hiddenAdt ⊆ Hid) (hnot : ∀ R : PathElems, q ≠ p ++ R) :
-    (∀ σ ∈ vs, Disjoint σ.lifetimes u.hiddenAdt) ∧
-      (∀ e c, w.childAt e = some c → Disjoint c.toBC.lifetimes u.hiddenAdt) := by
-  have key : ∀ x ∈ u.hiddenAdt, ((∃ σ ∈ vs, x ∈ σ.lifetimes) ∨
-      (∃ e c, w.childAt e = some c ∧ x ∈ c.toBC.lifetimes)) → False := by
-    intro x hxu hx
-    obtain ⟨q₀, S, T, n, cons, αs?, τs, vs₀, ηs, hqeq, -, hr₀, hx₀⟩ := hs hq hh x (hHid hxu) hx
-    obtain ⟨P, T', n', cons', αs'?, τs', vs', ηs', hP, hx'⟩ :=
-      Value.exists_read_adt_of_mem_hiddenAdt u hxu
-    by_cases heq : q₀ = p ++ P
-    case pos =>
-      apply hnot (P ++ S)
-      rw [hqeq, heq]
-      show Path.mk p.pos ((p.projs ++ P) ++ S) = Path.mk p.pos (p.projs ++ (P ++ S))
-      rw [List.append_assoc]
-    case neg =>
-      exact Finset.disjoint_left.mp (hd.2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hr₀ (hp.append hP) heq)
-        (List.mem_toFinset.mpr hx₀) (List.mem_toFinset.mpr hx')
-  refine ⟨?_, ?_⟩
-  case refine_1 =>
-    intro σ hσ
-    exact Finset.disjoint_left.mpr fun {x} hxσ hxu => key x hxu (Or.inl ⟨σ, hσ, hxσ⟩)
-  case refine_2 =>
-    intro e c hc
-    exact Finset.disjoint_left.mpr fun {x} hxc hxu => key x hxu (Or.inr ⟨e, c, hc, hxc⟩)
 
 end BorrowCheck.LLBCA
 
