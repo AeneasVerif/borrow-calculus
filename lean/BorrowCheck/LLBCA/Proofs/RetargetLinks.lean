@@ -405,7 +405,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
-        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
+        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+          (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
     intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
@@ -607,7 +608,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
       | zero => intro _; rw [hfirst]; exact hwfS.1
       | succ i ihi =>
           intro hi
-          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret
+          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+              (BC.Ctx.Le.refl _) hret
             (ihi (by omega))
             (hsubs i (by omega))
     have ih := fun i hi => ih i hi rfl Αw hret (hwfChain i (by omega))
@@ -1262,7 +1264,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
-        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
+        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+          (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
     intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
@@ -1461,7 +1464,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       | zero => intro _; rw [hfirst]; exact hwfS.1
       | succ i ihi =>
           intro hi
-          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret
+          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+              (BC.Ctx.Le.refl _) hret
             (ihi (by omega))
             (hsubs i (by omega))
     have ih := fun i hi => ih i hi rfl Αw hret (hwfChain i (by omega))
@@ -2118,7 +2122,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     subst hΓx
     exact (ih₀₁ rfl Αw hret hwfS).trans
       (ih₁₂ rfl Αw hret
-        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret hwfS h₀₁))
+        (Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+          (BC.Ctx.Le.refl _) hret hwfS h₀₁))
   case mutBorrow =>
     intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih hΓx Αw hret hwfS
@@ -2315,7 +2320,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
       | zero => intro _; rw [hfirst]; exact hwfS.1
       | succ i ihi =>
           intro hi
-          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _) hret
+          exact Value.WellFormed.subtype_of_le_retarget hD (BC.Ctx.Le.refl _)
+              (BC.Ctx.Le.refl _) hret
             (ihi (by omega))
             (hsubs i (by omega))
     have ih := fun i hi => ih i hi rfl Αw hret (hwfChain i (by omega))

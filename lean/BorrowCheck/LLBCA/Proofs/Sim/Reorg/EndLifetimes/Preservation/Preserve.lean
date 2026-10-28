@@ -4116,7 +4116,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     subtypeBack := hback
     hiddenGrows := hsub.hiddenGrows
     sharedView := fun hm hΓΔ hview =>
-      hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) hΓΔ
+      hview.subtype_of_le hD hm hΓΔ (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΔ
         hsourceWf hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=

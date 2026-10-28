@@ -167,7 +167,7 @@ theorem Chain.toPin_mono {Δ : TyVarCtx} (hD : D.WellFormed) {Γ Γ' : BC.LftCtx
 theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ : BC.LftCtx} {Γ' : LftCtx} {Α Αw : BC.LftSet} {Λ : Finset LoanId}
-    {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
+    {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hret : ∀ β ∈ Α, BC.LftDead Γ' β ∨ β ∈ Αw)
     (hwf : v.WellFormed D Δ Γ' Αw true)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
@@ -177,12 +177,8 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
      in `Γ'`, so only keeping (up to dead lifetimes) from the former to the latter
      survives. -/
   /- The typings `has_type` and the LLBCα forgettability premises bind lifetimes, and only
-     transport between mutually weakening contexts (`HasType.mono`, `Forgettable.mono`). -/
-  -- TODO(exadt-w3): the reverse weakening `Ctx.Le Γ' Γ` (for the typings of hidden payloads and
-  -- the forgettability premises carried from the derivation's context `Γ` to `Γ'`); the callers
-  -- (`SharedViewPreservation`, `SubtypeStepsPreservation`) pass one-way weakenings by killing, where
-  -- it fails: needs a transport of these premises specific to the weakening used.
-  have hΓ'Γ : BC.Ctx.Le Γ' Γ := sorry
+     transport between mutually weakening contexts (`HasType.mono`, `Forgettable.mono`):
+     hence the reverse weakening `hΓ'Γ`. -/
   revert Αw
   suffices H : (BC.ExtLftCtx.ext Γ : BC.ExtLftCtx) = .ext Γ → ∀ Αw : BC.LftSet,
       (∀ β ∈ Α, BC.LftDead Γ' β ∨ β ∈ Αw) →
@@ -213,9 +209,15 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hsig,
       hs.wf_fwd hD hwfτ, hwfs, hsym, hvalid, hmove, hforget, hfresh,
       (by
-        -- TODO(exadt-w3): compose the pinned view of `τ_fn_0` with the regular premise
-        -- `τ_fn ≤ τ'_fn` of `Subtype-FnPtr` (now extended subtyping in `ext(Γ)`):
-        -- needs a regular→pin-mode change, `mono_ext` and transitivity.
+        -- TODO(exadt-w3): the well-formedness pin `Γ' ⊢ τ_fn_0 ≤^& τ'_fn` is PLAIN BC shared
+        -- subtyping, the premise of `Subtype-FnPtr` is EXTENDED regular subtyping
+        -- `ext(Γ) ⊢ τ_fn ≤ τ'_fn`. Needs either the metatheory "extended regular subtyping in
+        -- `ext(Γ)` between function-pointer-shaped types is plain shared subtyping" (a derivation
+        -- may cross loans: `-MutableLoan-Right` / `-Dead-Left`, `-ReservedLoan-Dead-Right` /
+        -- `-Activate`, so it is mutual with `ExtForgettable` → `BC.Forgettable` on such types),
+        -- or the pin stated with extended subtyping (`ext(Γ) ⊢ τ_fn_0 ≤_shared-strict τ_fn`, as
+        -- `SharedSubtype-FnPtr` reads it; then `regular_to_shared`, `mono_ext`, `trans_ext`):
+        -- a well-formedness change, decision D-FNPIN (exadt-par-w2.md, session 12).
         sorry),
       hw0, _, _, _, _, hshape⟩
   case ifThenElse =>
@@ -270,9 +272,15 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v'
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.1,
       (by
-        -- TODO(exadt-w3): the view `τ₀ ≤ τ` is in `shared-exists(α)`, the premise
-        -- `τ ≤ τ'` in `shared-exists(β)` with `β ≤ α`: needs a mode-change lemma for
-        -- `shared-exists`, then transitivity.
+        -- TODO(exadt-w3): FALSE as stated (decision D-SBVIEW, exadt-par-w2.md, session 12):
+        -- the view `τ₀ ≤ τ` is in `shared-exists(α)`, the premise `τ ≤ τ'` in
+        -- `shared-exists(β)` with `β < α`. For a struct `S` with one existential `η` and field
+        -- `&η u32`: `S ≤_{shared-exists(α)} cons(S, &α u32)` (`-Adt-Struct-View`) and
+        -- `cons(S, &α u32) ≤_{shared-exists(β)} cons(S, &α u32)` (refl), but
+        -- `S ≤_{shared-exists(β)} cons(S, &α u32)` is underivable (the view instantiates `η`
+        -- at `β`, and `&β u32 ≤ &α u32` needs `β ≥ α`). Needs the well-formedness clause
+        -- of shared borrows restated (e.g. at the borrow level, `&α₀ τ₀ ≤ &α τ`, which
+        -- composes with the rule's step by ExtSubtype-SharedBorrow and ExtSubtype-Trans).
         sorry),
       hwf.2.2.1,
       hshared.wf_fwd hD hwf.2.2.2⟩
@@ -285,8 +293,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
       hshared.wf_fwd hD hwf.2.1,
       (by
-        -- TODO(exadt-w3): as for `shrBorrow`: compose the `shared-exists(α)` view with
-        -- the `shared-exists(β)` premise.
+        -- TODO(exadt-w3): FALSE as stated, as for `shrBorrow` (decision D-SBVIEW,
+        -- exadt-par-w2.md, session 12): the `shared-exists(α)` view does not compose with the
+        -- `shared-exists(β)` premise when `β < α`.
         sorry), hwf.2.2.2⟩
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
@@ -694,10 +703,14 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hcwf : c'.WellFormed D Δ Γ' Α_c true :=
       ih rfl Α_c (fun _ hβ => Or.inr hβ) hwf.2.2.2.1
     have hcf : Forgettable₀ D Δ (.ext Γ') ∅ true c' := by
-      /- TODO(exadt-w3): the stored forgettability `Forgettable₀ (ext Γ') ∅ true c` of the
-         retained content must be transported along the content step `c ≤ c'`
-         (Subtype-CyclicReservedLoan, Re-review 10): forgettability along LLBCα subtyping
-         (not available). -/
+      /- TODO(exadt-w3): FALSE as stated (decision D-CRLFORGET, exadt-par-w2.md, session 12):
+         the stored `Forgettable₀ (ext Γ') ∅ true c` of the retained content is not carried
+         along the content step `c ≤ c'` of Subtype-CyclicReservedLoan. Counterexample:
+         `c = MB(ℓ', α₀, α, u32, u32, 42)` (forgettable: `u32 ≤ u32`) and, by
+         Subtype-MutableBorrow over Subtype-Bot, `c' = MB(ℓ', α₀, α, u32, u32, ⊥(42) u32)`,
+         whose Forgettable-MutableBorrow premise `⊥ u32 ≤ u32` is underivable. Needs a premise
+         `Forgettable₀ … v'_c` in Subtype-CyclicReservedLoan (as Subtype-VirtualMutableLoan
+         has) or the Lean-only well-formedness conjunct dropped or weakened. -/
       sorry
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
       fun hv => hΓΓ'.lftDead (hd hv),
@@ -779,11 +792,11 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
 theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ : BC.LftCtx} {Γ' : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
-    {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
+    {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hwf : v.WellFormed D Δ Γ' Α allowDead)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v'.WellFormed D Δ Γ' Α true :=
-  Value.WellFormed.subtype_of_le_retarget hD hΓΓ'
+  Value.WellFormed.subtype_of_le_retarget hD hΓΓ' hΓ'Γ
     (fun _ hβ => Or.inr hβ) hwf.to_allowDead hsub
 
 /-- The ambient-context specialisation of `Value.WellFormed.subtype_of_le`; like
@@ -793,7 +806,7 @@ theorem Value.WellFormed.subtype {Δ : TyVarCtx} (hD : D.WellFormed)
     {v v' : Value} (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ (.ext Γ) Α Λ v v') :
     v'.WellFormed D Δ Γ Α true :=
-  Value.WellFormed.subtype_of_le hD (BC.Ctx.Le.refl _) hwf hsub
+  Value.WellFormed.subtype_of_le hD (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hwf hsub
 
 /-- LLBCα subtyping preserves the recorded well-formedness of retained CRL contents: a
     content step of Subtype-CyclicReservedLoan runs at the stored set `Α_c`. -/

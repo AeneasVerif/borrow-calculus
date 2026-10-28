@@ -120,7 +120,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     sharedView := by
       intro Γ' m τ hm hΓΓ' hview
       exact hsteps.sharedSubtype_of_le hD hm hΓΓ'
-        (BC.Ctx.Le.refl Γ) hΓΓ' ⟨Α, hsourceWf⟩ hview
+        (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hΓΓ' ⟨Α, hsourceWf⟩ hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
@@ -441,9 +441,9 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       SharedSubtypeVT.chain_from_stored_view hD
         hlen hfirst hlast hsubs htos
         (fun i hi hwf hshared =>
-          hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ)
+          hshared.subtype_of_le hD hm'' hΓΓ'' (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
             hΓΓ'' hwf (hsubs i hi))
-        (BC.Ctx.Le.refl Γ) hcurrentWf hmem
+        (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) hcurrentWf hmem
         (fun hwf hto => by
           have hexact := hwf.shared_toBC Γ BC.ExtSubtypeMode.isShared_sharedStrict hD
             Value.sharedHiddenConstraints_sharedStrict_hyp
