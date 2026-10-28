@@ -1673,8 +1673,16 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     -- `current'` (`hhid : hidden_adt(current') ⊆ hidden_adt(current)`); the
                     -- transport takes no distinctness of its input value and returns none.
                     sorry
+                  have hret : AlphaRetargetHidden Γ current'.hiddenOf.toFinset
+                      (BC.LftSet.filterLe Γ (some α₀) Α) ∅ := by
+                    /- TODO(exadt-w3): every lifetime of `filter(Γ, α₀, Α)` dead. Not derivable:
+                       the content `current'` is well formed at `filter(Γ, α₀, Α)` while the
+                       `res = false` clause stores its forgettability at `∅`, and by D-α the move
+                       `filter(Γ, α₀, Α) → ∅` is not available (decision needed, as for
+                       `Value.Endable.resLoan_dead`; reports/exadt-par-w1.md). -/
+                    sorry
                   have hfc : Forgettable₀ D Δ (.ext Γ) ∅ true current' :=
-                    transportForgettableBackward_budget_w hD hw' (le_refl _) hdc he'
+                    transportForgettableBackward_budget_w hD hw' hret (le_refl _) hdc he'
                       (hfe₀.change_alpha (Α' := ∅) (fun _ _ => Or.inl rfl)).toExt
                   have hfirst : Subtype D Δ (.ext Γ) Α Λ
                       (.resLoan true ℓ α₀ a p current vis β₀ b f₀ ts)
@@ -2034,8 +2042,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     -- value `v` (from `hidden_wf` where `v` is read); the transport takes
                     -- no distinctness of its input value.
                     sorry
+                  have hretV : AlphaRetargetHidden Γ v.hiddenOf.toFinset Α ∅ := by
+                    /- TODO(exadt-w3): every lifetime of `Α` dead. Not derivable: `v` is well
+                       formed at `Α` while the VML clause of `Value.WellFormed` stores its
+                       forgettability at `∅` (D-α′), and by D-α the move `Α → ∅` is not
+                       available (decision needed; reports/exadt-par-w1.md). -/
+                    sorry
                   have hforgetV₀ : Forgettable₀ D Δ (.ext Γ) ∅ true v :=
-                    transportForgettableBackward_budget_w hD hwf (le_refl _) hdistV hto
+                    transportForgettableBackward_budget_w hD hwf hretV (le_refl _) hdistV hto
                       (hforget.change_alpha (Α' := ∅) (fun _ _ => Or.inl rfl)).toExt
                   have ht : HasType D Δ (Γ.kill (some α)) Α v τ_inner :=
                     HasType.of_subtype

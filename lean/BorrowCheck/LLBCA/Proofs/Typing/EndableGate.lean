@@ -28,8 +28,17 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
       simp only [Value.Endable] at he
       have hmbc : (BC.Value.mutBorrow α p c.toBC).Closed := by lcv_close
       obtain ⟨ht, hf⟩ := ((he.2 trivial).2 hd).mutBorrow_selfBot_currentRec hD hmb hmbc
+      have hret : AlphaRetargetHidden Γ c.hiddenOf.toFinset
+          (BC.LftSet.filterLe Γ (some α₀) Α) ∅ := by
+        /- TODO(exadt-w3): every lifetime of `filter(Γ, α₀, Α)` dead. Not derivable: only the
+           current lifetime `α` is dead, `α₀` may be live. The content `c` is well formed at
+           `filter(Γ, α₀, Α)` (its folded fields may be typed through a live witness there),
+           while the `res = false` clause of `Value.WellFormed` stores its forgettability at
+           `∅`; by D-α the move `filter(Γ, α₀, Α) → ∅` is not available (decision needed,
+           reports/exadt-par-w1.md). -/
+        sorry
       exact ⟨HasType.of_subtype (by simpa only [BC.LftCtx.kill_eq_of_dead hd] using ht),
-        Forgettable.of_toBC_inside hD hw.2.2.2.1 hdist rfl hf.toExt⟩
+        Forgettable.of_toBC_inside hD hw.2.2.2.1 hret hdist rfl hf.toExt⟩
 
 /-- The give-back gate of an endable reserved loan whose initial lifetime is dead,
     at any lifetime `α'` of the mutable borrow (plain BC subtyping, read off the

@@ -349,7 +349,12 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     have hY : v_r.hiddenOf ≤ Y' := hsh.cover hcov
     rcases hside with hins | hfrozen | hretarget
     · subst hins
-      exact transportForgettableBackward_budget_w hD hwf_r hY hvrDist hto_r
+      /- TODO(exadt-w3): retargeting of the write position's well-formedness index into `Α'`
+         (`AlphaRetargetHidden`, witnesses outside the budget). The `inside = true` disjunct of
+         `ForgetSide` assumed the index inert inside a borrow, which is FALSE for LLBCα
+         forgettability (D-α); `ForgetSide` should carry the retargeting instead (Lean-only
+         proof-side definition, decision needed; reports/exadt-par-w1.md). -/
+      exact transportForgettableBackward_budget_w hD hwf_r sorry hY hvrDist hto_r
         hbc.change_alpha_inside
     · simp only [Value.FrozenValue, Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).hiddenAsFrozen.frozenLive hfrozen.1)).elim

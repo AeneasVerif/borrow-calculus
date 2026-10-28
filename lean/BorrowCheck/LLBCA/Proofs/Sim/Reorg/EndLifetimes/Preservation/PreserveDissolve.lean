@@ -265,7 +265,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         Forgettable D Δ (.ext (Γ.killSet Alpha)) μ Α' Y' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf hY
+        /- TODO(exadt-w3): retargeting of the write position's well-formedness index into `Α'`
+           (`AlphaRetargetHidden`, witnesses outside the budget). The `inside = true` disjunct of
+           `ForgetSide` assumed the index inert inside a borrow, which is FALSE for LLBCα
+           forgettability (D-α); `ForgetSide` should carry the retargeting instead (Lean-only
+           proof-side definition, decision needed; reports/exadt-par-w1.md). -/
+        exact transportForgettableBackward_budget_w hinv.wellFormed.declsWf hrestoredWf sorry hY
           hrestoredHid.1 htoRestored hbcInner.change_alpha_inside
       · exact hfrozen.elim
       · rw [halpha] at hretarget

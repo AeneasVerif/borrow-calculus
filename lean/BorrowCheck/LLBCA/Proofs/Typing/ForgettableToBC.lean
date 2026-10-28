@@ -58,17 +58,18 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf inside v :=
   transportForgettableBackward_budget hD hwf (le_refl _) hdist hto hforget
 
-/-- The value may be well formed at any index `Α'`
+/-- The value may be well formed at an index `Α'` retargeted into `Α`
     (`transportForgettableBackward_budget_w`). -/
 theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α' allowDead) (hdist : v.HiddenDistinct)
+    (hwf : v.WellFormed D Δ Γ Α' allowDead)
+    (hret : AlphaRetargetHidden Γ v.hiddenOf.toFinset Α' Α) (hdist : v.HiddenDistinct)
     (hto : v.toBC = τ)
     (hforget : BC.ExtForgettable D Δ.toBC (.ext Γ) μ Α true τ) :
     Forgettable D Δ (.ext Γ) μ Α v.hiddenOf true v :=
-  transportForgettableBackward_budget_w hD hwf (le_refl _) hdist hto hforget
+  transportForgettableBackward_budget_w hD hwf hret (le_refl _) hdist hto hforget
 
 end BorrowCheck.LLBCA
 
