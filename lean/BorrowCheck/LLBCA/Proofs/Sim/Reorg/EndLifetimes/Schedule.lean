@@ -3263,7 +3263,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           sorry
         have hreserved := Env.returnReserved_reservedPairs hloan hinner hwrite hlinks houterWrite
           (hcontents := hcontents)
-          hbackCut hbackRoot hgrowF hinv.wellFormed
+          hbackCut hbackRoot hinv.wellFormed
         have hcutShared : cut.SharedLoanUnique :=
           Env.returnReserved_cut_sharedLoanUnique hloan hwrite hinv.wellFormed
         have hreturnedShared : v_f.SharedLoanUnique :=

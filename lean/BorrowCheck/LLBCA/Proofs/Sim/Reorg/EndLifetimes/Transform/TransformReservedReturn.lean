@@ -321,10 +321,10 @@ private theorem return_types_target {D Δ Γ} {a : ReservedDescriptor} {b : Opti
 private theorem Write.clear_reserved_origin {D Δ source cut old P Q p c v} {Γ : LftCtx}
     {d : ReservedDescriptor}
     (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c ηr₉ : Value).toBC old.toBC)
-    (hgrow : Value.HiddenGrows old (.deadMutBorrow none p₀ p c₀ c ηr₉))
     (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c ηr₉) cut)
     (hr : Read cut Q v) (hv : v.reservedDescriptor = some d)
-    (hsa : source.AnnotationsWf D Δ.toBC) :
+    (hsa : source.AnnotationsWf D Δ.toBC) (hD : D.WellFormed)
+    (hsw : source.WeakWellFormed D Δ) :
     ∃ v₀ d₀, Read source Q v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
@@ -340,17 +340,18 @@ private theorem Write.clear_reserved_origin {D Δ source cut old P Q p c v} {Γ 
       have he := hm.det hs
       subst mid
       exact hi
-    have hrel := hw.reserved_types_transport hback hgrow hrOld hn (hsa.read hs)
+    have hrel := hw.reserved_types_transport hback hrOld hn (hsa.read hs) hD (hsw.read hs)
     rw [hv] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := return_types_origin hrel
     exact ⟨root, d₀, hs, hd₀, hrel⟩
 
 private theorem Write.reserved_target_outside {D Δ source target old new P Q v} {Γ : LftCtx}
     {d : ReservedDescriptor}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC) (hgrow : Value.HiddenGrows old new)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : Read source P old) (hw : Write source P new target)
     (hr : Read source Q v) (hv : v.reservedDescriptor = some d) (hn : ¬ P <+: Q)
-    (hsa : source.AnnotationsWf D Δ.toBC) :
+    (hsa : source.AnnotationsWf D Δ.toBC) (hD : D.WellFormed)
+    (hsw : source.WeakWellFormed D Δ) :
     ∃ v' d', Read target Q v' ∧ v'.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hpre : Q <+: P
@@ -369,7 +370,7 @@ private theorem Write.reserved_target_outside {D Δ source target old new P Q v}
       have he := hm.det hr
       subst mid
       exact hi
-    have hrel := hwrite.reserved_types_transport hback hgrow hrOld hne (hsa.read hr)
+    have hrel := hwrite.reserved_types_transport hback hrOld hne (hsa.read hr) hD (hsw.read hr)
     rw [hv] at hrel
     obtain ⟨d', hd', hrel⟩ := return_types_target hrel
     exact ⟨next, d', houter.readback, hd', hrel⟩
@@ -781,10 +782,11 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true)
     (Env.wellFormed_read_at hbindings' hr) htypes
   exact ⟨π_l₁, visible₁, b_l₁, future, suffix₁, hl₁, hcur.symm.trans htype⟩
 
-include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
+include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d ∧
       π₀ ≠ π_l ∧ π₀ ≠ π_l ++ (.loan :: P) := by
@@ -799,8 +801,8 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
   · obtain ⟨R, hr, htrace⟩ := hs.returnPayload (by intro a w he; subst v; cases hv)
     obtain ⟨Q₀, v₁, d₁, hroot, hd₁, hrel, htrace₀⟩ :=
       Value.reservedRecords_origin hlinks.reservedRecords hr hv
-    obtain ⟨v₀, d₀, hs, hd₀, hcutRel⟩ := hcut.clear_reserved_origin hbackCut (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hborrow hroot hd₁
-      (hΩa hloan).cyclicResLoan_child
+    obtain ⟨v₀, d₀, hs, hd₀, hcutRel⟩ := hcut.clear_reserved_origin hbackCut hborrow hroot hd₁
+      (hΩa hloan).cyclicResLoan_child hD (EnvRead.weakWellFormed_of_bindings hΩw hloan).1
     have hseqRel : ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₁ d :=
       ReservedDescriptor.RelR.of_steps_weak hD
         (fun hc => (hcutW.read hroot).reservedCurrent hd₁ hc) hrel
@@ -825,8 +827,8 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
       have he := hm.det hs
       subst mid
       exact hi
-    have hrel := hw.reserved_types_transport hbackRoot (return_root_hiddenGrows hgrowRoot) hrOld hn
-      (hΩa hs)
+    have hrel := hw.reserved_types_transport hbackRoot hrOld hn
+      (hΩa hs) hD (EnvRead.weakWellFormed_of_bindings hΩw hs)
     rw [hv] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := return_types_origin hrel
     refine ⟨π, old, d₀, hs, hd₀, hrel, ?_, ?_⟩
@@ -847,10 +849,11 @@ theorem Env.returnReserved_reserved_origin {π : Path} {v : Value} {d : Reserved
       simp only [List.length_append, List.length_cons] at hlen
       omega
 
-include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
+include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω π v) (hv : v.reservedDescriptor = some d) (hk : d.loan ≠ ℓ)
-    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed) :
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) (hcutW : cut.WeakWellFormed D Δ) (hD : D.WellFormed)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     ∃ π' v' d', EnvRead Ω' π' v' ∧ v'.reservedDescriptor = some d' ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d d' := by
   by_cases hp : Path.IsPrefix π_l π
@@ -863,25 +866,26 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
     have hn := hborrow.leaf_not_prefix
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; subst v; cases hv; exact hk rfl)
-    obtain ⟨v₁, d₁, hcutRead, hd₁, hcutRel⟩ := hcut.reserved_target_outside hbackCut (.of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])) hborrow hi hv hn
-      (hΩa hloan).cyclicResLoan_child
+    obtain ⟨v₁, d₁, hcutRead, hd₁, hcutRel⟩ := hcut.reserved_target_outside hbackCut hborrow hi hv hn
+      (hΩa hloan).cyclicResLoan_child hD (EnvRead.weakWellFormed_of_bindings hΩw hloan).1
     obtain ⟨R, v', d', ht, hd', hrel, htrace⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hcutRead hd₁
     exact ⟨π_l ++ returnPath vis R, v', d', hwrite.read_written.append ht.returnWrap, hd',
       hcutRel.trans_types (ReservedDescriptor.RelR.of_steps_weak hD
         (fun hc => (hcutW.read hcutRead).reservedCurrent hd₁ hc) hrel)⟩
-  · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot (return_root_hiddenGrows hgrowRoot) hloan hr hv hp hΩa
+  · obtain ⟨v', d', ht, hd', hrel⟩ := hwrite.reserved_target_outside hbackRoot hloan hr hv hp hΩa hD hΩw
     exact ⟨π, v', d', ht, hd', hrel⟩
 
-include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
+include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true)
     {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) : d.loan ≠ ℓ := by
   intro he
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel, hnl, hnb⟩ :=
-    Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hv
+    Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hv
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
       (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
+      (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf)
   have hkey : d₀.loan = ℓ := hrel.loan.trans he
   rcases Value.reservedDescriptor_owner hd₀ with hl | hb
   · rw [hkey] at hl
@@ -889,23 +893,25 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
   · rw [hkey] at hb
     exact hnb (hwf.borrowUnique (hloan.append (.cyclicResLoan rfl rfl hborrow)) hr₀ rfl hb)
 
-include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot in
+include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcontents : Ω'.CyclicContents D Δ Γ) :
     Env.ReservedPairs D Δ Γ Ω' := by
   apply hwf.reservedPairs.transport_except (consumed := ℓ) (hcontent := hcontents.2)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hnl, hnb⟩ :=
-      Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hd
+      Env.returnReserved_reserved_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hd
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
       (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
+      (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf)
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
-    exact Env.returnReserved_reserved_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hr hd hn
+    exact Env.returnReserved_reserved_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr hd hn
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
       (returnReserved_cut_weak hloan hborrow hcut hbackCut hwf) hwf.declsWf
+      (fun q hq => (hwf.bindingsWf q hq).weak hwf.declsWf)
   · intro π v d hr hd
-    exact Env.returnReserved_reserved_absent hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hgrowRoot hwf hr hd
+    exact Env.returnReserved_reserved_absent hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hwf hr hd
 
 include hloan hcut hlinks hwrite in
 private theorem Env.returnReserved_ownedBorrow_origin {π : Path} {v : Value} {k : LoanId}

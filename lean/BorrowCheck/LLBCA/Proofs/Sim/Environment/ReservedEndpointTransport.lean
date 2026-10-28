@@ -38,6 +38,17 @@ theorem Value.ContentRel.compatTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   fun hp => CompatType.reservedPayload
     (BC.Compat.trans (h.weak_compat hD hw).2.symm (HasType.reservedCompat hD hw hp))
 
+/-- A value whose image is BC-below that of a weakly well-formed value transports the reserved
+    pairing payload: compatibility ignores lifetimes, and the image of the new value types it
+    (`HasType.refl`). -/
+theorem Value.CompatTransport.of_subtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Γ' : BC.LftCtx} {Α : BC.LftSet} {v w : Value} (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC v.toBC) :
+    Value.CompatTransport D Δ Γ v w :=
+  fun hp => CompatType.reservedPayload
+    ((hsub.toCompatRec_target hD (hw.toBC hD) hw.toBC_closed).trans
+      (HasType.reservedCompat hD hw hp))
+
 /-- The retained value recorded by the reserved descriptor of a weakly well-formed value is
     weakly well formed. -/
 theorem Value.WeakWellFormed.reservedCurrent {D : BC.DeclCtx} {Δ : TyVarCtx} {w v : Value}

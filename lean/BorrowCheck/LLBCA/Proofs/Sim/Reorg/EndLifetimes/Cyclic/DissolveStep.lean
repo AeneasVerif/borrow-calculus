@@ -165,7 +165,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     -- borrow's promised type needs a typing transport along the two writes.
     sorry
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
-    hloan hborrow hdisj hwLoan (Multiset.coe_toList _).ge hwBorrow hto hlinks hcontents
+    hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcontents
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
       ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
     apply EnvWrite.returnObservation_origin hwLoan (fun hr ha => ⟨_, _, hr, ha⟩)

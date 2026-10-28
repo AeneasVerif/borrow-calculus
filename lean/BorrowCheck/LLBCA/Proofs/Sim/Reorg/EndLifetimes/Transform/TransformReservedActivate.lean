@@ -519,10 +519,42 @@ private theorem Option.activation_types_origin {a : Option ReservedDescriptor} {
   | some h => exact ⟨_, rfl, h⟩
 
 include hloan hwLoan in
+/-- The bindings stay weakly well formed after the loan write of the activation (the activated
+    loan keeps the image of the reserved loan). -/
+private theorem Env.activateReserved_mid_weak (hD : D.WellFormed)
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
+    ∀ q ∈ Ω₁.bindings, q.2.WeakWellFormed D Δ := by
+  have hlw := EnvRead.weakWellFormed_of_bindings hΩw hloan
+  have hts : ∀ τ ∈ ts_l, BC.Value.WellFormed D Δ.toBC τ := fun τ hτ => (hlw.2.2.2.2.2 τ hτ).1
+  have hml : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ :=
+    Value.activationMutLoan_weakWellFormed ⟨hlw.2.2.2.2.1, hlw.2.2.2.2.2⟩
+  have hlf : (latestFuture f_l ts_l).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.latestFuture hlw.2.2.2.2.1 hts
+  refine EnvWrite.weakWellFormed_bindings (Γ' := BC.LftCtx.empty) (Α := ∅) hD hΩw hloan hwLoan ?_
+    (.refl activation_loan_toBC)
+  cases res with
+  | false =>
+      simp only [Bool.false_eq_true, if_false, Value.WeakWellFormed]
+      exact hml
+  | true =>
+      simp only [if_true]
+      refine ⟨.resLoan rfl hlw.2.1.symm
+        (by
+          rcases List.mem_cons.mp (latestFuture_mem f_l ts_l) with he | hm
+          · rw [he]
+            exact hlw.2.2.1
+          · exact hlw.2.2.1.trans (hlw.2.2.2.2.2 _ hm).2)
+        hlw.2.2.2.1 hlw.1.toBCWF hlf, hml, ?_⟩
+      simp only [CompatType, Value.activationMutLoan_toBC]
+      cases vis with
+      | true => exact .refl rfl
+      | false => exact .symm (.mutLoan rfl (.refl rfl))
+
+include hloan hwLoan in
 private theorem Env.activateReserved_midReserved_origin
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω₁ π value) (hd : value.reservedDescriptor = some d)
-    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
+    (hΩw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) (hD : D.WellFormed) :
     ∃ old d₀, EnvRead Ω π old ∧ old.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.CompatTransport D Δ Γ) D Δ Γ d₀ d := by
   rcases hwLoan.read_cases hr with ⟨hdisj, hs⟩ | ⟨Q, hπ, hs⟩ |
@@ -540,8 +572,8 @@ private theorem Env.activateReserved_midReserved_origin
     cases hd
   · have hi := EnvRead.inside_from_prefix hs hloan hπ
     have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ)
-      (.refl activation_loan_toBC) Value.resLoan_activation_hiddenGrows hi hn
-      ((Env.AnnotationsWf.of_weak hΩw) hs)
+      (.refl activation_loan_toBC) hi hn
+      ((Env.AnnotationsWf.of_weak hΩw) hs) hD (EnvRead.weakWellFormed_of_bindings hΩw hs)
     rw [hd] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := Option.activation_types_origin hrel
     exact ⟨old, d₀, hs, hd₀, hrel⟩
@@ -598,7 +630,7 @@ theorem Env.activateReserved_reserved_origin
     | true => cases hd
   rcases hwBorrow.read_cases hr with ⟨hdisj', hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
-  · obtain ⟨before, d₀, ho, hd₀, hrel⟩ := Env.activateReserved_midReserved_origin hloan hwLoan hs hd hΩw
+  · obtain ⟨before, d₀, ho, hd₀, hrel⟩ := Env.activateReserved_midReserved_origin hloan hwLoan hs hd hΩw hD
     exact ⟨π, before, d₀, ho, hd₀, hrel,
       Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique ho hd₀ hnl hnb⟩
   · have hv : value ≠ .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -633,11 +665,12 @@ theorem Env.activateReserved_reserved_origin
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
     have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ)
-      (.refl (activation_borrow_toBC hreturn)) activation_borrow_hiddenGrows hi hn (hΩ₁a hs)
+      (.refl (activation_borrow_toBC hreturn)) hi hn (hΩ₁a hs) hD
+      (EnvRead.weakWellFormed_of_bindings (Env.activateReserved_mid_weak hloan hwLoan hD hΩw) hs)
     rw [hd] at hrel
     obtain ⟨d₁, hd₁, hrel₁⟩ := Option.activation_types_origin hrel
     obtain ⟨before, d₀, ho, hd₀, hrel₀⟩ :=
-      Env.activateReserved_midReserved_origin hloan hwLoan hs hd₁ hΩw
+      Env.activateReserved_midReserved_origin hloan hwLoan hs hd₁ hΩw hD
     exact ⟨π, before, d₀, ho, hd₀, hrel₀.trans_types hrel₁,
       Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique ho hd₀ hnl hnb⟩
 
@@ -666,7 +699,7 @@ theorem Env.activateReserved_reserved_target
         (fun hc => (EnvRead.weakWellFormed_of_bindings hΩw hr).reservedCurrent hd hc) hrel⟩
   · obtain ⟨middle, d₁, hm, hd₁, hrel₁⟩ :=
       hwLoan.reserved_target_outside (.refl activation_loan_toBC)
-        Value.resLoan_activation_hiddenGrows hloan hr hd hp (Env.AnnotationsWf.of_weak hΩw)
+        hloan hr hd hp (Env.AnnotationsWf.of_weak hΩw) hD hΩw
     have hid : d.loan = d₁.loan := congrArg (fun key => key.2.1) hrel₁.1
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn : ¬ Path.IsPrefix π_b π := by
@@ -678,7 +711,7 @@ theorem Env.activateReserved_reserved_target
       exact hne hid
     obtain ⟨last, d', ht, hd', hrel⟩ :=
       hwBorrow.reserved_target_outside (.refl (activation_borrow_toBC hreturn))
-        activation_borrow_hiddenGrows hb₁ hm hd₁ hn hΩ₁a
+        hb₁ hm hd₁ hn hΩ₁a hD (Env.activateReserved_mid_weak hloan hwLoan hD hΩw)
     exact ⟨π, last, d', ht, hd', hrel₁.trans_types hrel⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
