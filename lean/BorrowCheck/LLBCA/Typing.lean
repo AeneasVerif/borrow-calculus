@@ -2,8 +2,8 @@
   BorrowCheck.LLBCA.Typing — Typing of an LLBC^α value as a BC type
 
   `HasType` is defined in `LLBCA.Subtyping`:
-    has_type(D, Δ, Γ, Α, v, τ) := HasTypeY D Δ (ext Γ) Α hidden(v) v τ
-  (the positional budgeted typing judgement, root budget `hidden(v)`)
+    has_type(D, Δ, Γ, Α, v, τ) := HasTypeY D Δ (ext Γ) Α hidden(v) hidden(v) v τ
+  (the positional budgeted typing judgement, both root budgets `hidden(v)`)
 -/
 module
 

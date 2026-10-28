@@ -764,32 +764,33 @@ def accumulatedLoanSet (Λ : Finset LoanId) (vs : List Value)
     (i : Nat) : Finset LoanId :=
   (vs.take i).foldl (fun loans v => loans ∪ v.loanSet) Λ
 
-/-- `chain_forget(𝒟, Δ, Γ, μ^?, Α, Y, inside, τ)` (`doc/Proofs/llbca.typ`, § Basic): the leaves
+/-- `chain_forget(𝒟, Δ, Γ, μ^?, Α, U, inside, τ)` (`doc/Proofs/llbca.typ`, § Basic): the leaves
     of LLBC^α forgettability check BC forgettability of their image after a chain, both binding
-    lifetimes paid from the budget `Y` (as in HasType-Tail and HasType-Bot):
-    `∃ Y₁, X, τ'. Y₁ ⊎ X ⊆ Y ∧ (Y₁ ⊎ X) ∩ Γ.consumed = ∅ ∧ chain(Γ, Y₁, Α, regular, τ, τ') ∧
+    lifetimes paid from the binding budget `U` (as in HasType-Tail and HasType-Bot):
+    `∃ Y₁, X, τ'. Y₁ ⊎ X ⊆ U ∧ (Y₁ ⊎ X) ∩ Γ.consumed = ∅ ∧ chain(Γ, Y₁, Α, regular, τ, τ') ∧
     𝒟, Δ, Γ[exists := Γ.exists ∪ X], μ^?, Α ⊢^∃_inside τ' ≤ ⊥`. -/
 @[typst "pchainforget" [true, true, true, true, true, true, true, true] false]
 def chainForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Option Lifetime)
-    (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool) (τ : BC.Value) : Prop :=
+    (Α : BC.LftSet) (U : Multiset Lifetime) (inside : Bool) (τ : BC.Value) : Prop :=
   ∃ (Y₁ : Multiset Lifetime) (X : Finset Lifetime) (τ' : BC.Value),
-    Y₁ + X.val ≤ Y ∧ (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ ∧
+    Y₁ + X.val ≤ U ∧ (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ ∧
     Chain D Δ Γ Y₁ Α .regular τ τ' ∧
     BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) μ Α inside τ'
 
-/-- Forgettability of an LLBC^α value, `𝒟, Δ, Γ, μ^?, Α, Y ⊢_inside v ≤ ⊥`, where `Γ` is
+/-- Forgettability of an LLBC^α value, `𝒟, Δ, Γ, μ^?, Α, Y, U ⊢_inside v ≤ ⊥`, where `Γ` is
     an extended lifetime context. The structural judgement mirrors BC extended
     forgettability: `inside` records whether the current position is inside a mutable
     borrow, `μ^?` is the lifetime of the innermost mutable borrow being forgotten
     (forgetting an ADT value, its hidden lifetimes may be assumed to outlive `μ^?`,
     Forgettable-Adt), and `Α` is the same set of enclosing target-side shared-loan
-    lifetimes that subtyping carries. The multiset `Y` is the budget of hidden lifetimes
-    its chains (and the chains of `chainForget` at the leaves) may bind, split between the
+    lifetimes that subtyping carries. As in the positional typing `HasTypeY`, the multiset
+    `Y` is the budget funding the hidden lifetimes of `v` and `U ⊆ Y` the binding budget its
+    chains (and the chains of `chainForget` at the leaves) may bind, both split between the
     parts of a value as BC splits `exists` (Forgettable-Tuple, Forgettable-Adt), each part
-    seeing the budgets allotted to its siblings as consumed; the fields of folded ADT values
-    are roots (budget `hidden(·)`). The budget is a finite multiset (`Multiset Lifetime`), so
-    that these consumed sets are finite sets. It has no environment parameter and performs no
-    loan lookup.
+    seeing the binding budgets allotted to its siblings as consumed; the fields of folded ADT
+    values are funded as roots (budget `hidden(·)`). The budgets are finite multisets
+    (`Multiset Lifetime`), so that these consumed sets are finite sets. It has no environment
+    parameter and performs no loan lookup. `Forgettable` abbreviates the judgement at `U = Y`.
 
     Unlike BC forgettability, the index is not inert at `inside = true`: although the first
     disjunct of `Forgettable-SharedLoan` always fires there, the chains of the leaf premises
@@ -797,194 +798,198 @@ def chainForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Optio
     contents of mutable borrows of the image too), which a chain at another index cannot
     (`Forgettable.change_alpha_core`). -/
 @[rules "LLBCα forgettability rules", "Forgettable",
-  typst "jforgetvy" [true, true, true, true, true, true, true, true]]
-inductive Forgettable :
-    BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → Option Lifetime → BC.LftSet → Multiset Lifetime → Bool →
-      Value → Prop where
+  typst "jforgetvyu" [true, true, true, true, true, true, true, true, true]]
+inductive ForgettableU :
+    BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → Option Lifetime → BC.LftSet → Multiset Lifetime →
+      Multiset Lifetime → Bool → Value → Prop where
   /-- Forgettable-Var -/
-  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
       {inside : Bool} {v v_inner : Value} {name : String},
       v = .var name v_inner →
       TyVarForget Δ name →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
       v = .lit q lv →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-DeadMutableBorrow -/
-  | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {ηs : List Lifetime},
       v = .deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c ηs →
       Γ.NotForbidden β →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-MutableLoan -/
-  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .mutLoan vis ℓ β₀ β τ_f τ_seq →
-      chainForget D Δ Γ μ Α Y inside
+      chainForget D Δ Γ μ Α U inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-CyclicMutableLoan -/
-  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c β τ_f τ_seq →
-      chainForget D Δ Γ μ Α Y inside
+      chainForget D Δ Γ μ Α U inside
         (.mutLoan β (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow
       that still holds its value `v_c`, which is checked with LLBCα forgettability (as
       Forgettable-ReservedLoan does for its content). -/
-  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {Y₁ : Multiset Lifetime},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      Y₁ ≤ Y →
+      Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ Γ Y₁ ∅ .regular τ_c τ_p →
-      Forgettable D Δ Γ α Α_c Y true v_c →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ α Α_c Y U true v_c →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-VirtualMutableLoan -/
-  | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_inner : Value} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan β₀ β v_inner τ_f τ_seq →
-      chainForget D Δ Γ μ Α Y inside
+      chainForget D Δ Γ μ Α U inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ μ Α Y inside v_inner →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v_inner →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-FakeMutableLoan -/
-  | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_inner : Value} {β : Option Lifetime},
       v = .fakeMutLoan β v_inner →
       (inside = true ∨ LftDead Γ.ctx β) →
-      Forgettable D Δ Γ μ Α Y inside v_inner →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v_inner →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-SharedLoan.
 
       Only a *visible* shared loan carries the loan obligation: BC does not see a
       hidden one at all (`ToBc-SharedLoan-Hidden`), so forgetting it is exactly
       forgetting its content. -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_inner : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime},
       v = .shrLoan vis ℓ β v_inner →
       (vis = true → inside = true ∨ LftDead Γ.ctx β ∨ ∃ γ ∈ Α, LftLe Γ.ctx β γ) →
-      Forgettable D Δ Γ μ (if vis = true then insert β Α else Α) Y inside v_inner →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ (if vis = true then insert β Α else Α) Y U inside v_inner →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {ℓ : LoanId} {β₀ : Lifetime} {τ₀ : BC.Value}
       {β : Option Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ β₀ τ₀ β τ →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-DeadSharedBorrow -/
-  | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ₀ τ : BC.Value},
       v = .deadShrBorrow β τ₀ τ →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside res : Bool} {v : Value} {ℓ : LoanId}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside res : Bool} {v : Value} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       (res = true →
-        chainForget D Δ Γ μ Α Y inside (.resBorrow (some α) (latestFuture τ_p τs) β τ_f)) →
+        chainForget D Δ Γ μ Α U inside (.resBorrow (some α) (latestFuture τ_p τs) β τ_f)) →
       (res = false →
-        chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs))) →
-      Forgettable D Δ Γ μ Α Y inside v
+        chainForget D Δ Γ μ Α U inside (.mutBorrow β τ_f (latestFuture τ_p τs))) →
+      ForgettableU D Δ Γ μ Α Y U inside v
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v v_b : Value}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
-      chainForget D Δ Γ μ Α Y inside (.resBorrow α τ_p β τ_f) →
-      Forgettable D Δ Γ μ Α Y inside v_b →
-      Forgettable D Δ Γ μ Α Y inside v
+      chainForget D Δ Γ μ Α U inside (.resBorrow α τ_p β τ_f) →
+      ForgettableU D Δ Γ μ Α Y U inside v_b →
+      ForgettableU D Δ Γ μ Α Y U inside v
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v : Value}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
-      chainForget D Δ Γ μ Α Y inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
-      Forgettable D Δ Γ μ Α Y inside v
+      chainForget D Δ Γ μ Α U inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
+      ForgettableU D Δ Γ μ Α Y U inside v
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v v_c : Value}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v v_c : Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {Y₁ : Multiset Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      Y₁ ≤ Y →
+      Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ (Γ.kill α) Y₁ ∅ .regular v_c.toBC τ_p →
-      Forgettable D Δ Γ α (BC.LftSet.filterLe Γ.ctx (some α₀) Α) Y true v_c →
-      chainForget D Δ Γ μ Α Y inside
+      ForgettableU D Δ Γ α (BC.LftSet.filterLe Γ.ctx (some α₀) Α) Y U true v_c →
+      chainForget D Δ Γ μ Α U inside
         (.mutLoan β (latestFuture τ_f τs)) →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v v_l : Value}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {ηs : List Lifetime},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l ηs →
       Γ.NotForbidden α →
-      chainForget D Δ Γ μ Α Y inside (.mutLoan β τ_f) →
-      Forgettable D Δ Γ μ Α Y inside v_l →
-      Forgettable D Δ Γ μ Α Y inside v
+      chainForget D Δ Γ μ Α U inside (.mutLoan β τ_f) →
+      ForgettableU D Δ Γ μ Α Y U inside v_l →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Ghost -/
   | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v v₀ : Value} {ηs : List Lifetime},
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v v₀ : Value} {ηs : List Lifetime},
       v = .ghost v₀ ηs →
-      Forgettable D Δ Γ μ Α Y inside v₀ →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v₀ →
+      ForgettableU D Δ Γ μ Α Y U inside v
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime}
-      {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool} {v v_c : Value}
+      {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool} {v v_c : Value}
       {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
-      chainForget D Δ Γ μ Α Y inside (.mutLoan (some β) (latestFuture τ_f τs)) →
-      Forgettable D Δ Γ μ Α Y inside v
+      chainForget D Δ Γ μ Α U inside (.mutLoan (some β) (latestFuture τ_f τs)) →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Box -/
-  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_inner : Value},
       v = .box v_inner →
-      Forgettable D Δ Γ μ Α Y true v_inner →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U true v_inner →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Bottom -/
-  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-FnPtr -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {f : String} {τs : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
-      {v : Value} {vs : List Value} {Ys : List (Multiset Lifetime)},
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
+      {v : Value} {vs : List Value} {Ys Us : List (Multiset Lifetime)},
       v = .tuple vs →
       (hlenY : Ys.length = vs.length) →
       lftBudgetSum Ys ≤ Y →
       (∀ i (hi : i < vs.length) (hi' : i < Ys.length), vs[i].hiddenOf ≤ Ys[i]) →
-      (∀ i (hi : i < vs.length) (hi' : i < Ys.length),
-        Forgettable D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)) μ Α
-          Ys[i] inside vs[i]) →
-      Forgettable D Δ Γ μ Α Y inside v
+      (hlenU : Us.length = vs.length) →
+      lftBudgetSum Us ≤ U →
+      (∀ i (hi : i < Us.length) (hi' : i < Ys.length), Us[i] ≤ Ys[i]) →
+      (∀ i (hi : i < vs.length) (hi' : i < Ys.length) (hi'' : i < Us.length),
+        ForgettableU D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)) μ Α
+          Ys[i] Us[i] inside vs[i]) →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p : BC.Value} {Y₁ : Multiset Lifetime},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
-      Y₁ ≤ Y →
+      Y₁ ≤ U →
       Y₁.toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ (Γ.kill β) Y₁ ∅ .regular v_c.toBC τ_p →
-      Forgettable D Δ Γ β (BC.LftSet.filterLe Γ.ctx (some β₀) Α) Y true v_c →
-      Forgettable D Δ Γ μ Α Y inside v
+      ForgettableU D Δ Γ β (BC.LftSet.filterLe Γ.ctx (some β₀) Α) Y U true v_c →
+      ForgettableU D Δ Γ μ Α Y U inside v
   /-- Forgettable-Adt -/
-  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime} {inside : Bool}
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
-      {vs : List Value} {ηs : List Lifetime} {Γ' : BC.ExtLftCtx} {Ys : List (Multiset Lifetime)},
+      {vs : List Value} {ηs : List Lifetime} {Γ' : BC.ExtLftCtx}
+      {Ys Us : List (Multiset Lifetime)},
       v = .adt T n cons αs? τs vs ηs →
       D.HasTypeDecl T T_d →
       /- The type arguments carry the declared arity, the value names its
@@ -1003,87 +1008,107 @@ inductive Forgettable :
       -- the folded `BC.Value.adt` and must satisfy `BC.Forgettable-Adt` outright
       (cons = false →
         ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
-          chainForget D Δ Γ μ Α Y inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
+          chainForget D Δ Γ μ Α U inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
       Γ' = Γ.extendC (BC.LftOptConstraint.leEach μ ηs) →
       (hlenY : Ys.length = vs.length) →
-      (cons = true → lftBudgetSum Ys ≤ Y ∧
+      (hlenU : Us.length = vs.length) →
+      (cons = true → lftBudgetSum Ys ≤ Y ∧ lftBudgetSum Us ≤ U ∧
         ∀ k (hk : k < vs.length) (hk' : k < Ys.length), vs[k].hiddenOf ≤ Ys[k]) →
       (cons = false → ∀ k (hk : k < vs.length) (hk' : k < Ys.length),
         Ys[k] = vs[k].hiddenOf) →
-      (∀ k (hk : k < vs.length) (hk' : k < Ys.length),
-        Forgettable D Δ (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) μ Α
-          Ys[k] inside vs[k]) →
-      Forgettable D Δ Γ μ Α Y inside v
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y : Multiset Lifetime}
+      (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
+      (∀ k (hk : k < vs.length) (hk' : k < Ys.length) (hk'' : k < Us.length),
+        ForgettableU D Δ (Γ'.withConsumed (Γ'.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) μ Α
+          Ys[k] Us[k] inside vs[k]) →
+      ForgettableU D Δ Γ μ Α Y U inside v
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α : BC.LftSet} {Y U : Multiset Lifetime}
       {inside : Bool} {source v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
       source = .ifThenElse s b v τ_i_0 τ →
-      Forgettable D Δ Γ μ Α Y inside v →
-      chainForget D Δ Γ μ Α Y inside τ →
-      Forgettable D Δ Γ μ Α Y inside source
+      ForgettableU D Δ Γ μ Α Y U inside v →
+      chainForget D Δ Γ μ Α U inside τ →
+      ForgettableU D Δ Γ μ Α Y U inside source
 
-/-- Positional typing of an LLBC^α value as a BC type, `𝒟, Δ, Γ, Α, Y ⊢ v ≤ τ`
-    (`doc/Proofs/llbca.typ`, § Basic): `Γ` is an extended lifetime context and the multiset
-    `Y` is the budget of the hidden lifetimes the typing may bind. A part of the value binds
-    only lifetimes hidden in its own subtree or left unused by its ancestors, never those of
-    a sibling: HasType-Tail binds lifetimes of the budget by a chain, HasType-Bot by a
-    chain followed by forgettability, and tuples and constructor applications split and fund the budget, each
-    component seeing the budgets allotted to its siblings as consumed (a multiset used as a
-    set stands for its support, `Multiset.toFinset`). The Lean budget is a finite multiset
-    (`Multiset Lifetime`) so that this consumed set is a finite set; the root budget
-    `hidden(v)` of `HasType` is finite. -/
+/-- `𝒟, Δ, Γ, μ^?, Α, Y ⊢_inside v ≤ ⊥ ::= 𝒟, Δ, Γ, μ^?, Α, Y, Y ⊢_inside v ≤ ⊥`: forgettability
+    with the budget `Y` as binding budget. -/
+@[typst "jforgetvy" [true, true, true, true, true, true, true, true], typstFold]
+abbrev Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Option Lifetime)
+    (Α : BC.LftSet) (Y : Multiset Lifetime) (inside : Bool) (v : Value) : Prop :=
+  ForgettableU D Δ Γ μ Α Y Y inside v
+
+/-- Positional typing of an LLBC^α value as a BC type, `𝒟, Δ, Γ, Α, Y, U ⊢ v ≤ τ`
+    (`doc/Proofs/llbca.typ`, § Basic): `Γ` is an extended lifetime context, the multiset `Y`
+    is the budget funding the hidden lifetimes of `v`, and the multiset `U ⊆ Y` is the binding
+    budget, the lifetimes the derivation may bind. A part of the value binds only lifetimes
+    hidden in its own subtree or left unused by its ancestors, never those of a sibling:
+    HasType-Tail binds lifetimes of the binding budget by a chain, HasType-Bot by a chain
+    followed by forgettability, and tuples and constructor applications split and fund the
+    budgets, each component seeing the binding budgets allotted to its siblings as consumed (a
+    multiset used as a set stands for its support, `Multiset.toFinset`). The Lean budgets are
+    finite multisets (`Multiset Lifetime`) so that this consumed set is a finite set; the root
+    budgets `hidden(v)` of `HasType` are finite. -/
 @[rules "Positional typing of LLBCα values", "HasType",
-  typst "jhastypey" [true, true, true, true, true, true, true]]
+  typst "jhastypey" [true, true, true, true, true, true, true, true]]
 inductive HasTypeY :
-    BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → Multiset Lifetime → Value → BC.Value →
-      Prop where
+    BC.DeclCtx → TyVarCtx → BC.ExtLftCtx → BC.LftSet → Multiset Lifetime → Multiset Lifetime →
+      Value → BC.Value → Prop where
   /-- HasType-Exact -/
   | exact : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {v : Value} {target : BC.Value},
+      {Y U : Multiset Lifetime} {v : Value} {target : BC.Value},
       target = v.toBC →
       v.hiddenOf - (v.own : Multiset Lifetime) ≤ Y →
       Γ.NoForbidden v.toBC →
-      HasTypeY D Δ Γ Α Y v target
+      HasTypeY D Δ Γ Α Y U v target
   /-- HasType-Tail -/
   | tail : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y₁ Y₂ : Multiset Lifetime} {v : Value} {τ τ' : BC.Value},
-      HasTypeY D Δ Γ Α Y₁ v τ →
+      {Y U Y₁ U₁ Y₂ : Multiset Lifetime} {v : Value} {τ τ' : BC.Value},
+      HasTypeY D Δ Γ Α Y₁ U₁ v τ →
       Chain D Δ Γ Y₂ Α .regular τ τ' →
       Y₁ + Y₂ ≤ Y →
+      U₁ + Y₂ ≤ U →
+      U₁ ≤ Y₁ →
       Y₂.toFinset ∩ Γ.consumed = ∅ →
       Γ.NoForbidden τ' →
-      HasTypeY D Δ Γ Α Y v τ'
+      HasTypeY D Δ Γ Α Y U v τ'
   /-- HasType-Tuple -/
   | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {source : Value} {target : BC.Value} {vs : List Value}
-      {τs : List BC.Value} {Ys : List (Multiset Lifetime)},
+      {Y U : Multiset Lifetime} {source : Value} {target : BC.Value} {vs : List Value}
+      {τs : List BC.Value} {Ys Us : List (Multiset Lifetime)},
       source = .tuple vs →
       target = .tuple τs →
       τs.length = vs.length →
       (hlenY : Ys.length = vs.length) →
       lftBudgetSum Ys ≤ Y →
       (∀ i (hi : i < vs.length) (hi' : i < Ys.length), vs[i].hiddenOf ≤ Ys[i]) →
-      (∀ i (hi : i < vs.length) (hi' : i < τs.length) (hi'' : i < Ys.length),
-        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys i).toFinset)) Α
-          Ys[i] vs[i] τs[i]) →
-      HasTypeY D Δ Γ Α Y source target
+      (hlenU : Us.length = vs.length) →
+      lftBudgetSum Us ≤ U →
+      (∀ i (hi : i < Us.length) (hi' : i < Ys.length), Us[i] ≤ Ys[i]) →
+      (∀ i (hi : i < vs.length) (hi' : i < τs.length) (hi'' : i < Ys.length)
+          (hi''' : i < Us.length),
+        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us i).toFinset)) Α
+          Ys[i] Us[i] vs[i] τs[i]) →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-Cons -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {source : Value} {target : BC.Value} {T : String} {n : Nat}
+      {Y U : Multiset Lifetime} {source : Value} {target : BC.Value} {T : String} {n : Nat}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value}
-      {ηs : List Lifetime} {τs' : List BC.Value} {Ys : List (Multiset Lifetime)},
+      {ηs : List Lifetime} {τs' : List BC.Value} {Ys Us : List (Multiset Lifetime)},
       source = .adt T n true αs? τs υs ηs →
       target = .cons T n τs τs' →
       τs'.length = υs.length →
       (hlenY : Ys.length = υs.length) →
       lftBudgetSum Ys ≤ Y →
       (∀ k (hk : k < υs.length) (hk' : k < Ys.length), υs[k].hiddenOf ≤ Ys[k]) →
-      (∀ k (hk : k < υs.length) (hk' : k < τs'.length) (hk'' : k < Ys.length),
-        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Ys k).toFinset)) Α
-          Ys[k] υs[k] τs'[k]) →
-      HasTypeY D Δ Γ Α Y source target
+      (hlenU : Us.length = υs.length) →
+      lftBudgetSum Us ≤ U →
+      (∀ k (hk : k < Us.length) (hk' : k < Ys.length), Us[k] ≤ Ys[k]) →
+      (∀ k (hk : k < υs.length) (hk' : k < τs'.length) (hk'' : k < Ys.length)
+          (hk''' : k < Us.length),
+        HasTypeY D Δ (Γ.withConsumed (Γ.consumed ∪ (lftBudgetSumExcept Us k).toFinset)) Α
+          Ys[k] Us[k] υs[k] τs'[k]) →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y_c : Multiset Lifetime} {source : Value} {target : BC.Value} {ℓ : LoanId}
+      {Y U Y_c U_c : Multiset Lifetime} {source : Value} {target : BC.Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α β : Option Lifetime} {τ_p_0 τ_p τ'_p τ'_c : BC.Value} {v_c : Value},
       source = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       target = .mutBorrow β τ'_p τ'_c →
@@ -1092,12 +1117,14 @@ inductive HasTypeY :
       BC.ExtSubtype D Δ.toBC Γ.seal ∅ .regular τ'_p τ_p →
       Γ.NoForbidden τ_p → Γ.NoForbidden τ'_p →
       Y_c ≤ Y →
-      Y_c.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
-      HasTypeY D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) Y_c v_c τ'_c →
-      HasTypeY D Δ Γ Α Y source target
+      U_c ≤ U →
+      U_c ≤ Y_c →
+      U_c.toFinset ∩ (optLftSet [α, β] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes) = ∅ →
+      HasTypeY D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) Y_c U_c v_c τ'_c →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-ReservedLoan -/
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y_c : Multiset Lifetime} {source : Value} {target : BC.Value} {ℓ : LoanId}
+      {Y U Y_c U_c : Multiset Lifetime} {source : Value} {target : BC.Value} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {α α' β β' : Option Lifetime} {vis : Bool}
       {τ_p τ'_p τ'_c τ_f τ'_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
       source = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s →
@@ -1109,76 +1136,82 @@ inductive HasTypeY :
       Γ.NoForbidden τ_p → Γ.NoForbidden τ'_p →
       Γ.NoForbidden (latestFuture τ_f τ_s) → Γ.NoForbidden τ'_f →
       Y_c ≤ Y →
-      Y_c.toFinset ∩ (optLftSet [α, α', β, β'] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes ∪
+      U_c ≤ U →
+      U_c ≤ Y_c →
+      U_c.toFinset ∩ (optLftSet [α, α', β, β'] ∪ τ_p.lifetimes ∪ τ'_p.lifetimes ∪
         (latestFuture τ_f τ_s).lifetimes ∪ τ'_f.lifetimes) = ∅ →
-      HasTypeY D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) Y_c v_c τ'_c →
-      HasTypeY D Δ Γ Α Y source target
+      HasTypeY D Δ Γ (BC.LftSet.filterLe Γ.ctx α Α) Y_c U_c v_c τ'_c →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-SharedLoan-Hidden -/
   | shrLoanHidden : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {source v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {Y U : Multiset Lifetime} {source v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α : Option Lifetime},
       source = .shrLoan false ℓ α v →
-      HasTypeY D Δ Γ Α Y v τ →
-      HasTypeY D Δ Γ Α Y source τ
+      HasTypeY D Δ Γ Α Y U v τ →
+      HasTypeY D Δ Γ Α Y U source τ
   /-- HasType-Ghost -/
   | ghost : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {source v : Value} {τ : BC.Value} {ηs : List Lifetime},
+      {Y U : Multiset Lifetime} {source v : Value} {τ : BC.Value} {ηs : List Lifetime},
       source = .ghost v ηs →
-      HasTypeY D Δ Γ Α Y v τ →
-      HasTypeY D Δ Γ Α Y source τ
+      HasTypeY D Δ Γ Α Y U v τ →
+      HasTypeY D Δ Γ Α Y U source τ
   /-- HasType-Box -/
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y : Multiset Lifetime} {source v : Value} {target τ : BC.Value},
+      {Y U : Multiset Lifetime} {source v : Value} {target τ : BC.Value},
       source = .box v →
       target = .box τ →
-      HasTypeY D Δ Γ Α Y v τ →
-      HasTypeY D Δ Γ Α Y source target
+      HasTypeY D Δ Γ Α Y U v τ →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-Bot -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y₁ : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value} {X : Finset Lifetime},
+      {Y U Y₁ : Multiset Lifetime} {v : Value} {target τ_b τ' : BC.Value} {X : Finset Lifetime},
       target = .bot τ_b →
-      Y₁ + X.val ≤ Y →
+      Y₁ + X.val ≤ U →
       (Y₁ + X.val).toFinset ∩ Γ.consumed = ∅ →
       Chain D Δ Γ Y₁ Α .regular v.toBC τ' →
       BC.ExtForgettable D Δ.toBC (Γ.withExists (Γ.exists ∪ X)) none Α false τ' →
       BC.Compat D τ' τ_b →
-      Forgettable D Δ Γ none Α Y false v →
+      ForgettableU D Δ Γ none Α Y U false v →
       CompatType D v τ_b →
       Γ.NoForbidden v.toBC →
-      HasTypeY D Δ Γ Α Y v target
+      HasTypeY D Δ Γ Α Y U v target
   /-- HasType-IfThenElse-True -/
   | ifThenElseTrue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y_v : Multiset Lifetime} {source v : Value} {target τ_i_0 τ τ' : BC.Value}
+      {Y U Y_v U_v : Multiset Lifetime} {source v : Value} {target τ_i_0 τ τ' : BC.Value}
       {s : SymbolId},
       source = .ifThenElse s true v τ_i_0 τ →
       target = .ifThenElse s τ' τ →
       Y_v ≤ Y →
-      Y_v.toFinset ∩ τ.lifetimes = ∅ →
+      U_v ≤ U →
+      U_v ≤ Y_v →
+      U_v.toFinset ∩ τ.lifetimes = ∅ →
       Γ.NoForbidden τ →
-      HasTypeY D Δ Γ Α Y_v v τ' →
-      HasTypeY D Δ Γ Α Y source target
+      HasTypeY D Δ Γ Α Y_v U_v v τ' →
+      HasTypeY D Δ Γ Α Y U source target
   /-- HasType-IfThenElse-False -/
   | ifThenElseFalse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx} {Α : BC.LftSet}
-      {Y Y_v : Multiset Lifetime} {source v : Value} {target τ_i_0 τ τ' : BC.Value}
+      {Y U Y_v U_v : Multiset Lifetime} {source v : Value} {target τ_i_0 τ τ' : BC.Value}
       {s : SymbolId},
       source = .ifThenElse s false v τ_i_0 τ →
       target = .ifThenElse s τ τ' →
       Y_v ≤ Y →
-      Y_v.toFinset ∩ τ.lifetimes = ∅ →
+      U_v ≤ U →
+      U_v ≤ Y_v →
+      U_v.toFinset ∩ τ.lifetimes = ∅ →
       Γ.NoForbidden τ →
-      HasTypeY D Δ Γ Α Y_v v τ' →
-      HasTypeY D Δ Γ Α Y source target
+      HasTypeY D Δ Γ Α Y_v U_v v τ' →
+      HasTypeY D Δ Γ Α Y U source target
 
 
 /-- Typing of an LLBC^α value as a BC type, `has_type(𝒟, Δ, Γ, Α, v, τ) ::=
-    𝒟, Δ, ext(Γ), Α, hidden(v) ⊢ v ≤ τ`: the positional typing `HasTypeY` with the hidden
-    lifetimes of the value as budget, in the extended context `ext(Γ)` (`Γ` is the lifetime
+    𝒟, Δ, ext(Γ), Α, hidden(v), hidden(v) ⊢ v ≤ τ`: the positional typing `HasTypeY` with the
+    hidden lifetimes of the value as both budgets, in the extended context `ext(Γ)` (`Γ` is the lifetime
     context of an LLBC^α context, in which the hidden lifetimes are live). The reference lets
     an LLBC^α lifetime context `Γ` stand for `ext(Γ)`; the Lean writes `ext(Γ)` explicitly. -/
 @[typst "phas_type" [true, true, true, true, true, true], typstFold]
 def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
     (v : Value) (τ : BC.Value) : Prop :=
-  HasTypeY D Δ (.ext Γ) Α v.hiddenOf v τ
+  HasTypeY D Δ (.ext Γ) Α v.hiddenOf v.hiddenOf v τ
 
 /-- Explicit subtyping/retargeting between LLBC^α values, `Γ, Α, Λ ⊢ v ≤ v'`, where `Γ` is
     an extended lifetime context `⟨Γ₀, X, ∅⟩` built from an LLBC^α lifetime context `Γ₀`
@@ -1663,31 +1696,31 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
-attribute [docRule "Var"] Forgettable.var
-attribute [docRule "Literal"] Forgettable.lit
-attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
-attribute [docRule "MutableLoan"] Forgettable.mutLoan
-attribute [docRule "CyclicMutableLoan"] Forgettable.cyclicMutLoan
-attribute [docRule "CyclicMutableBorrow"] Forgettable.cyclicMutBorrow
-attribute [docRule "VirtualMutableLoan"] Forgettable.virtualMutLoan
-attribute [docRule "FakeMutableLoan"] Forgettable.fakeMutLoan
-attribute [docRule "SharedLoan"] Forgettable.shrLoan
-attribute [docRule "SharedBorrow"] Forgettable.shrBorrow
-attribute [docRule "DeadSharedBorrow"] Forgettable.deadShrBorrow
-attribute [docRule "ReservedBorrow"] Forgettable.resBorrow
-attribute [docRule "ActivatedReservedBorrow"] Forgettable.activatedResBorrow
-attribute [docRule "CyclicReservedBorrow"] Forgettable.cyclicResBorrow
-attribute [docRule "ReservedLoan"] Forgettable.resLoan
-attribute [docRule "ActivatedReservedLoan"] Forgettable.activatedResLoan
-attribute [docRule "Ghost"] Forgettable.ghost
-attribute [docRule "CyclicReservedLoan"] Forgettable.cyclicResLoan
-attribute [docRule "Box"] Forgettable.box
-attribute [docRule "Bottom"] Forgettable.bot
-attribute [docRule "FnPtr"] Forgettable.fnPtr
-attribute [docRule "Tuple"] Forgettable.tuple
-attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
-attribute [docRule "Adt"] Forgettable.adt
-attribute [docRule "IfThenElse"] Forgettable.ifThenElse
+attribute [docRule "Var"] ForgettableU.var
+attribute [docRule "Literal"] ForgettableU.lit
+attribute [docRule "DeadMutableBorrow"] ForgettableU.deadMutBorrow
+attribute [docRule "MutableLoan"] ForgettableU.mutLoan
+attribute [docRule "CyclicMutableLoan"] ForgettableU.cyclicMutLoan
+attribute [docRule "CyclicMutableBorrow"] ForgettableU.cyclicMutBorrow
+attribute [docRule "VirtualMutableLoan"] ForgettableU.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] ForgettableU.fakeMutLoan
+attribute [docRule "SharedLoan"] ForgettableU.shrLoan
+attribute [docRule "SharedBorrow"] ForgettableU.shrBorrow
+attribute [docRule "DeadSharedBorrow"] ForgettableU.deadShrBorrow
+attribute [docRule "ReservedBorrow"] ForgettableU.resBorrow
+attribute [docRule "ActivatedReservedBorrow"] ForgettableU.activatedResBorrow
+attribute [docRule "CyclicReservedBorrow"] ForgettableU.cyclicResBorrow
+attribute [docRule "ReservedLoan"] ForgettableU.resLoan
+attribute [docRule "ActivatedReservedLoan"] ForgettableU.activatedResLoan
+attribute [docRule "Ghost"] ForgettableU.ghost
+attribute [docRule "CyclicReservedLoan"] ForgettableU.cyclicResLoan
+attribute [docRule "Box"] ForgettableU.box
+attribute [docRule "Bottom"] ForgettableU.bot
+attribute [docRule "FnPtr"] ForgettableU.fnPtr
+attribute [docRule "Tuple"] ForgettableU.tuple
+attribute [docRule "MutableBorrow"] ForgettableU.mutBorrow
+attribute [docRule "Adt"] ForgettableU.adt
+attribute [docRule "IfThenElse"] ForgettableU.ifThenElse
 attribute [docRule "Exact"] HasTypeY.exact
 attribute [docRule "Tail"] HasTypeY.tail
 attribute [docRule "Tuple"] HasTypeY.tuple
