@@ -4383,7 +4383,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
         p .immut τ π := by
     simpa using hacc
   obtain ⟨v₀, π'₀, ρ₀, hpl₀, ⟨m, hm, hrel₀, -⟩, hread₀, hal₀⟩ :=
-    access_shared hwf (hsat.loansHiddenSat hhwf.2.1.2.2) hacyc haccFull
+    access_shared hwf (hsat.loansHiddenSat hhwf.2.1.2.2) hhwf.2.2 hacyc haccFull
   obtain ⟨v, π', ρ, hpl, hrel, hread, hal, hng⟩ :=
     shared_place_peelGhost hpl₀ hrel₀ hread₀ hal₀
   obtain ⟨i, Pi⟩ := π

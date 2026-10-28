@@ -570,11 +570,11 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨v, i, Pi_l, hp, ht, hl, hu, hm, hr⟩ := access_toBC_mut_held_supported hwf hclosed hbc
   exact ⟨v, i, Pi_l, hp, ht, hl, hu, hr⟩
 
-theorem bcAccess_allLive {Γ : BC.LftCtx} {σ τ : BC.Value}
+theorem bcAccess_allLive {Γ Γv : BC.LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi)
-    (hal : σ.AllValidLifetimes Γ) :
-    τ.AllValidLifetimes Γ := by
+    (hal : σ.AllValidLifetimes Γv) :
+    τ.AllValidLifetimes Γv := by
   induction h with
   | base hP hτ hPi =>
       subst hP; subst hτ; subst hPi
@@ -734,6 +734,48 @@ theorem Env.SimInvariant.image_allValid_toBC_held {Δ : TyVarCtx} {Γ : LftCtx}
       have hα : α ∈ v.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨h₂, hh⟩
       rw [hfree] at hα
       exact Finset.notMem_empty α hα
+
+/-- A type with valid lifetimes in `toBC(Γ)` has valid lifetimes in `Γ`. -/
+theorem LftCtx.allValid_of_toBC_allValid {Γ : LftCtx} {τ : BC.Value}
+    (h : τ.AllValidLifetimes Γ.toBC) : τ.AllValidLifetimes Γ :=
+  BC.Value.AllValidLifetimes.mono (fun _ h => LftCtx.live_of_toBC_live h) h
+
+/-- The BC image of a binding whose BC view mentions no hidden lifetime has valid lifetimes
+    in `toBC(Γ)`. -/
+theorem Env.WellFormedAndLive.binding_toBC_allValid_toBC {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {b : Binder} {v : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hm : (b, v) ∈ Ω.bindings) (hfree : v.toBC.lifetimes ∩ Γ.hidden = ∅) :
+    v.toBC.AllValidLifetimes Γ.toBC := by
+  have hw := (hwf.bindingsWf (b, v) hm).weak hwf.declsWf
+  have hl := hwf.allLive (b, v) hm
+  refine BC.Value.AllValidLifetimes.of_both v.toBC (fun α h₁ h₂ => ?_) (toBC_allLive hw hl rfl)
+    (BC.Value.allValid_own hw.toBC_closed)
+  refine Finset.mem_sdiff.mpr ⟨h₁, fun hh => ?_⟩
+  have hα : α ∈ v.toBC.lifetimes ∩ Γ.hidden := Finset.mem_inter.mpr ⟨h₂, hh⟩
+  rw [hfree] at hα
+  exact Finset.notMem_empty α hα
+
+/-- **The type reached by a BC access of the image of an environment is valid in
+    `toBC(Γ)`** when the BC views of the named bindings mention no hidden lifetime
+    (`hidden_wf`, clause 3). -/
+theorem access_toBC_allValid_toBC {Δ : TyVarCtx} {Γ : LftCtx} {Γa : BC.LftCtx} {Ω : Env}
+    {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅)
+    (hbc : BC.EnvAccess Γa Ω.toBC p k τ π) :
+    τ.AllValidLifetimes Γ.toBC := by
+  cases hbc with
+  | base hfind hlook hacc hpath =>
+      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
+      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
+      obtain ⟨b, w⟩ := pr
+      simp only at hpr2
+      subst hpr2
+      have hb := Env.binder_of_findVarPos hf_l hpr
+      subst hb
+      have hm := List.mem_of_getElem? hpr
+      rw [← hto_eq] at hacc
+      exact bcAccess_allLive hacc (hwf.binding_toBC_allValid_toBC hm (hfree _ _ hm))
 
 /-- **A projection in `toBC(Γ)` is a projection in `Γ`**, from a type valid in `toBC(Γ)`
     and for a capability whose lifetime is not hidden: `toBC(Γ)` and `Γ` agree on the

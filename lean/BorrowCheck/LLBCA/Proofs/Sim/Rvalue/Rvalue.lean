@@ -1252,9 +1252,12 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     simpa [Env.consAnonList] using hwfHeld
   have hsatL : Env.LoansHiddenSat Γ Ω :=
     hsat.loansHiddenSat (by simpa [Env.consAnonList] using hhwfH.2.1.2.2)
+  have hfree : ∀ x w, (.named x, w) ∈ Ω.bindings → w.toBC.lifetimes ∩ Γ.hidden = ∅ := by
+    simpa [Env.consAnonList] using hhwfH.2.2
   obtain ⟨v, π₀, ρ₀, hpl₀, ⟨m₀, hmd₀, hrel₀, -⟩, hread₀, hal₀⟩ :=
-    access_shared hwf hsatL hacyc hacc
+    access_shared hwf hsatL hfree hacyc hacc
   have halAccess := access_toBC_allLive hwf hacc
+  have halAccessB := access_toBC_allValid_toBC hwf hfree hacc
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
       hpl, hα₀α, -, hloan, hγα, hrel_l⟩ :=
@@ -1275,17 +1278,14 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hprovα : Value.ShcProv Γ (.sharedExists (some α)) v_l := by
     intro ρ' hρ'
     cases hρ'
-    refine hsatL hloan hγα ?_
-    -- TODO(exadt-w3): the lifetime `α` of the BC type `&α τ_l` of the borrowed place is not
-    -- hidden (`α ∉ hidden(Γ)`): it is a lifetime of `toBC(Ω)` at a non-ADT position, valid in
-    -- `toBC(Γ)`; the access only gives its liveness in `Γ` (`hαlive`).
-    sorry
+    exact hsatL hloan hγα
+      (LftCtx.not_hidden_of_toBC_live (BC.LftLiveOptV_free.mp halAccessB.unfoldStep.1))
   obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
     placeEval_shared_subtype hwf hsatL hacyc hproj
       (.deref β rfl rfl) v_l ⟨_, hmdα, hrel_l, hprovα⟩
       P rfl τ_l rfl (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
       (hwf.allLive_read hread_l)
-      halAccess.unfoldStep.2 hread_l
+      halAccessB.unfoldStep.2 hread_l
   obtain ⟨Α_out, hwf_out⟩ :=
     hwf.wellFormed_of_envRead
       (hpe.envRead_output hread_l).choose_spec
@@ -1452,8 +1452,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         · exact hnh.1 ℓ_h α_h w_h hv_h
         · exact hr.not_plain hwf_v (hwf.allLive_of_envRead hEl) trivial
         · exact hnh.2 u ηs hg)
-  have halAccess : BC.Value.AllValidLifetimes Γ (.shrLoan (some α) τ_l) :=
-    toBC_allLive (hwf_v.weak hwf.declsWf) hal hto
+  have halAccess : BC.Value.AllValidLifetimes Γ.toBC (.shrLoan (some α) τ_l) :=
+    access_toBC_allValid_toBC hwf (by simpa [Env.consAnonList] using hhwfH.2.2) hacc
   have hread_l :
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))

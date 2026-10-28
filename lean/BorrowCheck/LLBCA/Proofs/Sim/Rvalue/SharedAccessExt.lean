@@ -845,11 +845,11 @@ theorem ExtReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftC
     {observe : Bool} {observer : Option Lifetime}
     {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
     {k : BC.Capa} {n : Nat} (hr : ExtReservedRoot D Δ Γ observe observer current σ)
-    (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
+    (hal : σ.AllValidLifetimes Γ.toBC) (hacc : AccessFuel Γ n σ P k τ Pi) :
     (P = [] ∧ τ = σ) ∨
-    (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ.toBC ∧
       BC.ExtSubtype D Δ (.ext Γ) ∅ m σ inner) ∨
-    (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ n' inner Q, n' < n ∧ AccessFuel Γ n' inner P k τ Q ∧ inner.AllValidLifetimes Γ.toBC ∧
       observe = true ∧ ExtSharedReach D Δ Γ current inner ∧
         (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
           ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) observer)) := by
@@ -878,7 +878,7 @@ theorem ExtReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftC
   | derefMutBorrow hv hp hi ha hs | derefSharedBorrow hv hp hi ha hs =>
       subst hv
       exact ((hr : BC.LftDead Γ (some _)).not_live
-        (BC.LftLiveOptV_free.mp hal.unfoldStep.1)).elim
+        (LftCtx.live_of_toBC_live (BC.LftLiveOptV_free.mp hal.unfoldStep.1))).elim
   | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
       subst hv
       simp only [ExtReservedRoot] at hr

@@ -302,19 +302,16 @@ theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place} {π : BC.Path}
     {s : SymbolId} {lit : BC.Literal.Val}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (ha : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s (.val lit)) π) :
     ∃ vis transparent π' ρ',
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, lit⟩) π' ∧
       EnvRead Ω ρ' (.lit (some (s, vis)) ⟨transparent, lit⟩) := by
-  have hsatL : Env.LoansHiddenSat Γ Ω := by
-    -- TODO(exadt-w3): the shared access to the flag of Reorg-ConditionalConstruction needs the
-    -- shared loans of `Ω` saturated (`Env.LoansHiddenSat Γ Ω`, from `HiddenSaturated Γ Ω` and
-    -- `hidden(Ω) ⊆ hidden(Γ)`): the reorganization contract does not carry the saturation (the
-    -- simulation may saturate before the step, `Env.SimInvariant.saturate`).
-    sorry
+  have hsatL : Env.LoansHiddenSat Γ Ω :=
+    hsat.loansHiddenSat (by simpa [Env.consAnonList] using hinv.hiddenWf.2.1.2.2)
   obtain ⟨v, π', ρ', hp, ⟨m, hm, hv, -⟩, hr, -⟩ :=
-    access_shared hinv.core.wellFormedAndLive hsatL hinv.borrowDepAcyclic ha
+    access_shared hinv.core.wellFormedAndLive hsatL
+      (by simpa [Env.consAnonList] using hinv.hiddenWf.2.2) hinv.borrowDepAcyclic ha
   exact shared_symbolic_singleton_place hinv hp hm hv hr
 
 private inductive ConditionalPath (cut source target : PathElems) : Prop where
@@ -955,7 +952,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (η : Equiv.Perm SymbolId) (b : Bool)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hflagBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols η) p .immut
       (.symbolic s (.val (.bool b))) π)
     (hplaceBC : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols η) p' .mut τ π')
@@ -975,7 +972,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hw := hwrite.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hg ha hw
   simp only [BC.Value.substSymbols] at hg
-  obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
+  obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hsat hg
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, Pi_l, hp, hto, hl, hu, hm, hreal⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha
@@ -1011,7 +1008,7 @@ theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (hinjective : Function.Injective σ) (b : Bool)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsat : HiddenSaturated Γ Ω)
     (hflag : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols σ) p .immut
       (.symbolic s (.val (.bool b))) π)
     (hplace : BC.EnvAccess Γ.toBC (Ω.toBCWithSymbols σ) p' .mut τ π')
@@ -1026,7 +1023,7 @@ theorem addIfThenElse_simWithSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     Ω.toBCWithSymbols_congr_of_symbols hη
   rw [← hinput] at hflag hplace hwrite
   obtain ⟨Ω', hr, hi, he⟩ :=
-    addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hwrite
+    addIfThenElse_sim_of_permutation η b hinv hsat hflag hplace hcompat hlive hwf hwrite
   exact ⟨Ω', hr, hi, η, η.injective, he⟩
 
 end BorrowCheck.LLBCA
