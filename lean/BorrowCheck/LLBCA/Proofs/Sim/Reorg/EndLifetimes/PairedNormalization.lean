@@ -10,6 +10,93 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
 namespace BorrowCheck.LLBCA
 
+private theorem Value.activationMutLoan_hidden (vis : Bool) (ℓ : LoanId) (β₀ : Lifetime)
+    (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    (Value.activationMutLoan vis ℓ β₀ β τ_f τs).hiddenAdt = ∅ ∧
+      (Value.activationMutLoan vis ℓ β₀ β τ_f τs).retained = 0 ∧
+      (Value.activationMutLoan vis ℓ β₀ β τ_f τs).hiddenAdtM = 0 := by
+  unfold Value.activationMutLoan Value.reservedFutureView
+  split
+  case isTrue =>
+    simp only [Value.hiddenAdt, Value.retained, Value.hiddenAdtM, and_self]
+  case isFalse =>
+    simp only [Value.hiddenAdt, Value.retained, Value.hiddenAdtM, and_self]
+
+/-- **`hidden(Ω) ⊆ Γ.hidden` and distinctness across a reserved activation** (two writes: the
+    loan becomes an activated reserved loan or a ghost retaining `hidden(current)`, the borrow a
+    mutable borrow holding `returned`), when `returned` has the ADT hidden lists of `current` and
+    no retained lifetime outside `hidden(current)`. -/
+theorem Env.ReorgHiddenInv.resBorrow_activation_hidden {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+    {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value}
+    {ts_l ts_b : List BC.Value} {current returned : Value}
+    (h : Env.ReorgHiddenInv Γ Alpha Ω)
+    (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
+    (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hM : returned.hiddenAdtM = current.hiddenAdtM)
+    (hret : returned.retained.toFinset ⊆ current.hiddenOf.toFinset)
+    (hwLoan : EnvWrite Ω π_l
+      (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList) Ω₁)
+    (hwBorrow : EnvWrite Ω₁ π_b
+      (if res_b then
+        .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂) :
+    Ω₂.hiddenOf.toFinset ⊆ Γ.hidden ∧ Ω₂.HiddenListsDistinct := by
+  have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
+  obtain ⟨hA₁, hA₂, hAM⟩ := Value.activationMutLoan_hidden vis ℓ β₀ β_l f_l ts_l
+  have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
+    have hc := hloan.hiddenOf_subset.trans h.hiddenSub
+    simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hc
+  have hnewL : (if res then Value.activatedResLoan α_l p_l current.toBC β_l
+        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
+        current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).hiddenOf =
+        current.hiddenOf ∧
+      (if res then Value.activatedResLoan α_l p_l current.toBC β_l
+        (latestFuture f_l ts_l) (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
+        current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).hiddenAdtM =
+        0 := by
+    cases res with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+          Value.retained, hA₁, hA₂, Value.hiddenAdtM, hAM, Finset.empty_val, zero_add,
+          Multiset.coe_toList, and_self]
+    | true =>
+        simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained, hA₁, hA₂,
+          Value.hiddenAdtM, hAM, Finset.empty_val, zero_add, Multiset.coe_toList, and_self]
+  have hnewB : (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).hiddenOf = returned.hiddenOf ∧
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
+      else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).hiddenAdtM = returned.hiddenAdtM := by
+    cases res_b with
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt,
+          Value.retained, Value.hiddenAdtM, and_self]
+    | true =>
+        simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+          Value.hiddenAdtM, and_self]
+  constructor
+  case left =>
+    refine hwLoan.hiddenOf_toFinset_subset₂ hloan hwBorrow hb₁ h.hiddenSub ?_ ?_
+    case refine_1 =>
+      rw [hnewL.1]
+      exact hcurSub
+    case refine_2 =>
+      rw [hnewB.1]
+      exact (Value.hiddenOf_toFinset_subset_of hM.le hret).trans hcurSub
+  case right =>
+    refine hwLoan.hiddenListsDistinct₂ hloan hwBorrow hb₁ h.hiddenDistinct ?_
+    rw [hnewL.2, hnewB.2, hM]
+    simp only [Value.hiddenAdtM, zero_add, add_zero, le_refl]
+
 /-- Execute the existing paired activation with a supplied, physically proved
     sequence. This separates preservation from materialization. -/
 theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
@@ -145,13 +232,22 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
               using Call.sequence_varPayloads hs)
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
       hiddenInv := (by
-          -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-          -- activating a reserved pair (two writes):
-          -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-          -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-          -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-          -- pairs (`Env.TransportHiddenFree`).
-          exact sorry) }, hnosb₂, ?_⟩
+          have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+            -- TODO(exadt-w3): after activating a reserved pair (two writes): (1) the returned
+            -- value has no retained lifetime outside `hidden(current)` (LLBCα subtyping adds
+            -- retained lifetimes only by Subtype-ActivatedReservedLoan-Right, which the backward
+            -- transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` from
+            -- `transportSubtypeBackwardCoreH`); (2) the cyclic-set coverage and (3) the transport
+            -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
+            -- subtyped to the promised views, so the pairs read inside it have new paths and
+            -- subtyped heads; the new mutable pair's transport clause needs the loan's future views
+            -- `f_l :: ts_l` free of `hidden_adt(current)`, which `Env.TransportHiddenFree` does not
+            -- record for (non-cyclic) reserved loans.
+            exact sorry
+          obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan hborrow
+            hdisj hs.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
+          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }, hnosb₂, ?_⟩
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan
   have hbalanceB := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hb₁ hwBorrow
   have hn : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := fun h => hdead.not_live h

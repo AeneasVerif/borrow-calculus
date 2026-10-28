@@ -247,13 +247,40 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         hloan hborrow hdisj hwLoan hwBorrow hsequence hto hlinks
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
       hiddenInv := (by
-          -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-          -- resolving a cyclic reservation (ReorgEnd-CyclicReservedBorrow):
-          -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-          -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-          -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-          -- pairs (`Env.TransportHiddenFree`).
-          exact sorry) },
+          have hrest : out.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+              Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+            -- TODO(exadt-w3): after resolving a cyclic reservation
+            -- (ReorgEnd-CyclicReservedBorrow): (1) the resolved value has no retained lifetime
+            -- outside the hidden lifetimes of the loan's current value (LLBCα subtyping adds
+            -- retained lifetimes only by Subtype-ActivatedReservedLoan-Right, which the backward
+            -- transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` from
+            -- `transportSubtypeBackwardCoreH`); (2) the cyclic-set coverage and (3) the transport
+            -- hidden-freeness: the current value moves from `π_l ++ [loan]` to `π_b ++ [deref]`,
+            -- subtyped to the promised views, so the pairs read inside it have new paths and
+            -- subtyped heads; the new mutable pair's transport clause needs the loan's future views
+            -- `f_l :: ts_l` free of `hidden_adt(current)` (clause 6 of the cyclic reserved loan).
+            exact sorry
+          have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
+            have h := hloan.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
+            simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+          have hsub : Ω₂.hiddenOf.toFinset ⊆ Γ.hidden := by
+            refine hwLoan.hiddenOf_toFinset_subset₂ hloan hwBorrow hrBorrow
+              hinv.hiddenInv.hiddenSub ?_ ?_
+            case refine_1 =>
+              intro x hx
+              simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
+                zero_add, Multiset.coe_toList] at hx
+              exact hcurSub hx
+            case refine_2 =>
+              intro x hx
+              have hx' : x ∈ out.hiddenOf.toFinset := by
+                simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using hx
+              exact hcurSub (hsequence.hiddenOf_toFinset_subset hrest.1 hx')
+          have hdistinct : Ω₂.HiddenListsDistinct := by
+            refine hwLoan.hiddenListsDistinct₂ hloan hwBorrow hrBorrow
+              hinv.hiddenInv.hiddenDistinct ?_
+            simp only [Value.hiddenAdtM, hsequence.hiddenAdtM_eq, zero_add, add_zero, le_refl]
+          exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) },
     hn₂, hhard, hcount, hmass,
     ((hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written).append
       (.ghost rfl rfl (.base rfl rfl)),
@@ -525,7 +552,13 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨hinv₂, hnosb₂⟩ :=
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
       hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
-      hvalid₂ hfrozen₂ htarget₂
+      hvalid₂ hfrozen₂ htarget₂ (by
+        -- TODO(exadt-w3): the restored value has no retained lifetime outside the hidden
+        -- lifetimes of the cyclic borrow's retained value. LLBCα subtyping may add retained
+        -- lifetimes only by Subtype-ActivatedReservedLoan-Right (arbitrary `η⃗`), which the
+        -- backward transport uses with `η⃗ = []`; needs `retained(v') = retained(v)` as a
+        -- conclusion of `transportSubtypeBackwardCoreH` (threaded to the restore lemma).
+        exact sorry)
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hdeadNoHard :

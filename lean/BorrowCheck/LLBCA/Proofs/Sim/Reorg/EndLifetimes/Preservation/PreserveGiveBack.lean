@@ -449,7 +449,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r)
-    (hret : current.hiddenOf ≤ (ηr₆ : Multiset Lifetime)) :
+    (hret : current.hiddenOf ≤ (ηr₆ : Multiset Lifetime))
+    (hretSub : (ηr₆ : Multiset Lifetime).toFinset ⊆ current.hiddenOf.toFinset)
+    (hrestoredRet : restored.retained.toFinset ⊆ current.hiddenOf.toFinset) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hD : D.WellFormed := hinv.wellFormed.declsWf
@@ -670,13 +672,43 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
       hwrite_b hsequence hwrite_l,
     (by
-      -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-      -- a give-back (ReorgEnd-MutableBorrow-Kill):
-      -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-      -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-      -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-      -- pairs (`Env.TransportHiddenFree`).
-      exact sorry)⟩,
+      have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
+        have h := hborrow.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
+        simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+      have hnewL : (if vis then Value.fakeMutLoan α'_l restored else restored).hiddenOf =
+          restored.hiddenOf ∧
+          (if vis then Value.fakeMutLoan α'_l restored else restored).hiddenAdtM =
+          restored.hiddenAdtM := by
+        cases vis with
+        | false => exact ⟨rfl, rfl⟩
+        | true =>
+            simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+              Value.hiddenAdtM, and_self]
+      have hsub : Ω₂.hiddenOf.toFinset ⊆ Γ.hidden := by
+        refine hwrite_b.hiddenOf_toFinset_subset₂ hborrow hwrite_l hloanRead₁
+          hinv.hiddenInv.hiddenSub ?_ ?_
+        case refine_1 =>
+          intro x hx
+          simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained, Finset.empty_val,
+            zero_add] at hx
+          exact hcurSub (hretSub hx)
+        case refine_2 =>
+          rw [hnewL.1]
+          exact (hsequence.hiddenOf_toFinset_subset hrestoredRet).trans hcurSub
+      have hdistinct : Ω₂.HiddenListsDistinct := by
+        refine hwrite_b.hiddenListsDistinct₂ hborrow hwrite_l hloanRead₁
+          hinv.hiddenInv.hiddenDistinct ?_
+        rw [hnewL.2, hsequence.hiddenAdtM_eq]
+        simp only [Value.hiddenAdtM, zero_add, add_zero, le_refl]
+      have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧ Ω₂.TransportHiddenFree := by
+        -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after a
+        -- give-back (ReorgEnd-MutableBorrow-Kill): the borrowed value moves from `π_b ++ [deref]`
+        -- to the loan's position `π_l`, subtyped to the loan's future views, so the pairs read
+        -- inside it have new paths (anchor indices: the loan's instead of the borrow's) and
+        -- subtyped heads (stored views and contents); needs a read-back along the move and that
+        -- LLBCα subtyping keeps both properties of the pairs it rewrites.
+        exact sorry
+      exact ⟨hsub, hdistinct, hrest.1, hrest.2⟩)⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry
@@ -713,7 +745,9 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r)
-    (hret : current.hiddenOf ≤ (ηr₇ : Multiset Lifetime)) :
+    (hret : current.hiddenOf ≤ (ηr₇ : Multiset Lifetime))
+    (hretSub : (ηr₇ : Multiset Lifetime).toFinset ⊆ current.hiddenOf.toFinset)
+    (hrestoredRet : restored.retained.toFinset ⊆ current.hiddenOf.toFinset) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hdead : BC.LftDead (Γ.killSet Alpha) α := by
@@ -722,7 +756,8 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     · exact BC.LftCtx.dead_killSet hβ
   exact hinv.preserve_giveBack_dead hhid hnosb hborrow hloan hdisj
     (BC.LftCtx.dead_killSet hα₀) hdead htoCurrent htoCore hwrite_b hsequence
-    htoRestored hrestoredWf hrestoredEndable hlinks hα_l hwrite_l hvalid₂ hend₂ hret
+    htoRestored hrestoredWf hrestoredEndable hlinks hα_l hwrite_l hvalid₂ hend₂ hret hretSub
+    hrestoredRet
 
 end BorrowCheck.LLBCA
 

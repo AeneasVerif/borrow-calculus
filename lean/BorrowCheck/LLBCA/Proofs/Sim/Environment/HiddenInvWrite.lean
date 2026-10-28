@@ -843,6 +843,72 @@ theorem Env.CyclicSetsCoveredAt.of_headReadsBack {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨β₂, f₀, f, rfl⟩ := Value.hiddenInvHead_eq_cyclicResBorrow hheadb
     exact (h.2 hwl hwb).of_kept ((hα hbr).filterLe _)
 
+/-! ### Hidden lifetimes across subtyping
+
+LLBCα value subtyping keeps the ADT hidden lists (`Subtype.hiddenAdtM_eq`) and only grows the
+retained lists (`Subtype.hiddenGrows`). It may grow them: Subtype-ActivatedReservedLoan-Right
+wraps a value into an activated reserved loan with an *arbitrary* retained list `η⃗`, so the plain
+statement `hidden(v') ⊆ hidden(v)` is false. Every other rule keeps the retained lists (moving
+them, for Subtype-ActivatedReservedLoan-Left), and the backward transports use
+Subtype-ActivatedReservedLoan-Right with `η⃗ = []` only. The form the `Env.ReorgHiddenInv` sites
+need is therefore stated under a bound on the retained lists of the result. -/
+
+/-- A value with at most the ADT hidden lists of `v` and retained lifetimes hidden in `v` has its hidden
+    lifetimes in those of `v` (as sets). -/
+theorem Value.hiddenOf_toFinset_subset_of {v v' : Value} (hadt : v'.hiddenAdtM ≤ v.hiddenAdtM)
+    (hret : v'.retained.toFinset ⊆ v.hiddenOf.toFinset) :
+    v'.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset := by
+  intro x hx
+  rcases Multiset.mem_add.mp (Multiset.mem_toFinset.mp hx) with h | h
+  case inl =>
+    have hm : x ∈ v.hiddenAdtM :=
+      Multiset.mem_of_le hadt ((Value.mem_hiddenAdtM v').mpr (Finset.mem_val.mp h))
+    exact Multiset.mem_toFinset.mpr
+      (Multiset.mem_add.mpr (Or.inl (Finset.mem_val.mpr ((Value.mem_hiddenAdtM v).mp hm))))
+  case inr => exact hret (Multiset.mem_toFinset.mpr h)
+
+/-- **LLBCα value subtyping adds no hidden lifetimes beyond its retained lists**: the hidden
+    lifetimes of `v'` are those of `v` as soon as the retained lifetimes of `v'` are. -/
+theorem Subtype.hiddenOf_toFinset_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (h : Subtype D Δ Γ Α Λ v v')
+    (hret : v'.retained.toFinset ⊆ v.hiddenOf.toFinset) :
+    v'.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset :=
+  Value.hiddenOf_toFinset_subset_of h.hiddenAdtM_eq.le hret
+
+/-- Subtyping keeps every hidden lifetime of the source (`Subtype.hiddenGrows`, as sets). -/
+theorem Subtype.hiddenOf_toFinset_supset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (h : Subtype D Δ Γ Α Λ v v') :
+    v.hiddenOf.toFinset ⊆ v'.hiddenOf.toFinset :=
+  Multiset.toFinset_subset.mpr (Multiset.subset_of_le h.hiddenGrows.le)
+
+/-- `Subtype.hiddenOf_toFinset_subset` along a subtyped-value sequence. -/
+theorem subtypedValSequence.hiddenOf_toFinset_subset {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.ExtLftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Value}
+    (h : subtypedValSequence D Δ Γ Α Λ v τs v_f)
+    (hret : v_f.retained.toFinset ⊆ v.hiddenOf.toFinset) :
+    v_f.hiddenOf.toFinset ⊆ v.hiddenOf.toFinset :=
+  Value.hiddenOf_toFinset_subset_of h.hiddenAdtM_eq.le hret
+
+/-- **`hidden(Ω) ⊆ S` across two writes** (a move): the hidden lifetimes of the result are
+    those of the source environment or of the two written values. -/
+theorem EnvWrite.hiddenOf_toFinset_subset₂ {Ω Ω₁ Ω₂ : Env} {π₁ π₂ : Path}
+    {old₁ new₁ old₂ new₂ : Value} {S : Finset Lifetime}
+    (hw₁ : EnvWrite Ω π₁ new₁ Ω₁) (hr₁ : EnvRead Ω π₁ old₁)
+    (hw₂ : EnvWrite Ω₁ π₂ new₂ Ω₂) (hr₂ : EnvRead Ω₁ π₂ old₂)
+    (hΩ : Ω.hiddenOf.toFinset ⊆ S) (hnew₁ : new₁.hiddenOf.toFinset ⊆ S)
+    (hnew₂ : new₂.hiddenOf.toFinset ⊆ S) : Ω₂.hiddenOf.toFinset ⊆ S :=
+  hw₂.hiddenOf_toFinset_subset hr₂ (hw₁.hiddenOf_toFinset_subset hr₁ hΩ hnew₁) hnew₂
+
+/-- **Distinctness across two writes** (a move) whose replacements together have at most the
+    hidden lists of the replaced values. -/
+theorem EnvWrite.hiddenListsDistinct₂ {Ω Ω₁ Ω₂ : Env} {π₁ π₂ : Path}
+    {old₁ new₁ old₂ new₂ : Value}
+    (hw₁ : EnvWrite Ω π₁ new₁ Ω₁) (hr₁ : EnvRead Ω π₁ old₁)
+    (hw₂ : EnvWrite Ω₁ π₂ new₂ Ω₂) (hr₂ : EnvRead Ω₁ π₂ old₂) (h : Ω.HiddenListsDistinct)
+    (hle : new₁.hiddenAdtM + new₂.hiddenAdtM ≤ old₁.hiddenAdtM + old₂.hiddenAdtM) :
+    Ω₂.HiddenListsDistinct :=
+  h.of_hiddenAdtM_le (EnvWrite.hiddenAdtM_le₂ hw₁ hr₁ hw₂ hr₂ hle)
+
 end BorrowCheck.LLBCA
 
 end

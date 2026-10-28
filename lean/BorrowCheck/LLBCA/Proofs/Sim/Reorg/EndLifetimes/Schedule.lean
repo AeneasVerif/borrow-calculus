@@ -2875,13 +2875,20 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                         using Call.sequence_varPayloads hseq)
                 borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
                 hiddenInv := (by
-                  -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-                  -- activating a disjoint reserved pair (two writes):
-                  -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-                  -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-                  -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-                  -- pairs (`Env.TransportHiddenFree`).
-                  exact sorry) }
+                  have hrest : returned.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+                      Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω₂ ∧
+                      Ω₂.TransportHiddenFree := by
+                    -- TODO(exadt-w3): after activating a disjoint reserved pair (two writes), as in
+                    -- `Env.ReorgInvariant.resBorrow_activate_from_sequence_checked`: (1) the
+                    -- returned value has no retained lifetime outside `hidden(current)` (needs
+                    -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the
+                    -- cyclic-set coverage and (3) the transport hidden-freeness of the moved,
+                    -- subtyped current value, and of the new mutable pair (needs the loan's future
+                    -- views free of `hidden_adt(current)`).
+                    exact sorry
+                  obtain ⟨hsub, hdistinct⟩ := hinv.hiddenInv.resBorrow_activation_hidden hloan
+                    hborrow hdisj hseq.hiddenAdtM_eq hrest.1 hwLoan hwBorrow
+                  exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
             -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
@@ -2950,13 +2957,95 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     apply_ite Call.varPayloads, Call.varPayloads, ite_self] using he)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
               hiddenInv := (by
-                -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-                -- cutting a cyclic reservation inside its loan:
-                -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-                -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-                -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-                -- pairs (`Env.TransportHiddenFree`).
-                exact sorry) }
+                have hcutM : cut.hiddenAdtM = current.hiddenAdtM := by
+                  have h := Write.hiddenAdtM_add hwrite hinner
+                  cases res_b with
+                  | false =>
+                      simpa only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdtM,
+                        add_zero] using h
+                  | true => simpa only [↓reduceIte, Value.hiddenAdtM, add_zero] using h
+                have hcutSub : cut.hiddenOf.toFinset ⊆ current.hiddenOf.toFinset := by
+                  intro x hx
+                  rcases hwrite.mem_hiddenOf hinner (Multiset.mem_toFinset.mp hx) with h | h
+                  case inl => exact Multiset.mem_toFinset.mpr h
+                  case inr =>
+                    cases res_b with
+                    | false =>
+                        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained] at h
+                    | true =>
+                        simp [Value.hiddenOf, Value.hiddenAdt, Value.retained] at h
+                have hA : (Value.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).hiddenOf =
+                    cut.hiddenOf ∧
+                    (Value.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).hiddenAdtM =
+                    cut.hiddenAdtM := by
+                  unfold Value.activationCyclicResLoan Value.reservedFutureView
+                  split
+                  case isTrue =>
+                    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained,
+                      Value.hiddenAdtM, and_self]
+                  case isFalse =>
+                    simp only [Value.hiddenOf, Value.hiddenAdt, Value.retained,
+                      Value.hiddenAdtM, and_self]
+                have hnew : (if res then
+                      Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+                        (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut)
+                        current.hiddenOf.toList
+                    else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).hiddenOf.toFinset ⊆
+                      current.hiddenOf.toFinset ∧
+                    (if res then
+                      Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+                        (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut)
+                        current.hiddenOf.toList
+                    else .activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).hiddenAdtM =
+                      current.hiddenAdtM := by
+                  cases res with
+                  | false =>
+                      simp only [Bool.false_eq_true, ↓reduceIte]
+                      rw [hA.1, hA.2]
+                      exact ⟨hcutSub, hcutM⟩
+                  | true =>
+                      simp only [↓reduceIte]
+                      constructor
+                      case left =>
+                        intro x hx
+                        have hx' : x ∈ (Value.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l
+                            cut).hiddenAdt.val +
+                            ((Value.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut).retained +
+                              ↑current.hiddenOf.toList) := by
+                          simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using
+                            Multiset.mem_toFinset.mp hx
+                        rw [← add_assoc] at hx'
+                        rcases Multiset.mem_add.mp hx' with h | h
+                        case inl =>
+                          have h' : x ∈ (Value.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l
+                              cut).hiddenOf := h
+                          rw [hA.1] at h'
+                          exact hcutSub (Multiset.mem_toFinset.mpr h')
+                        case inr =>
+                          rw [Multiset.coe_toList] at h
+                          exact Multiset.mem_toFinset.mpr h
+                      case right =>
+                        simp only [Value.hiddenAdtM]
+                        rw [hA.2, hcutM]
+                have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
+                  have h := hloan.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
+                  simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+                have hrest : Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧
+                    Ω'.TransportHiddenFree := by
+                  -- TODO(exadt-w3): the cyclic-set coverage and the transport hidden-freeness after
+                  -- cutting a cyclic reservation inside its loan. The created cyclic reserved pair
+                  -- has `Α_c = ∅` (covered trivially) and its borrow-side transport clause comes
+                  -- from the reserved pair's (`cut.toBC = current.toBC`, same promised views); its
+                  -- loan-side clause (6) needs the loan's future views `f_l :: ts_l` free of
+                  -- `hidden_adt(current)`, which `Env.TransportHiddenFree` does not record for
+                  -- (non-cyclic) reserved loans; the other pairs inside `cut` are now read through
+                  -- the cyclic loan (anchor reset to `∅`) and need a read-back.
+                  exact sorry
+                exact ⟨houterWrite.hiddenOf_toFinset_subset hloan hinv.hiddenInv.hiddenSub
+                    (hnew.1.trans hcurSub),
+                  houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct
+                    (by rw [hnew.2]; simp only [Value.hiddenAdtM, le_refl]),
+                  hrest.1, hrest.2⟩) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
@@ -3038,13 +3127,38 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                       simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using hs)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic
               hiddenInv := (by
-                -- TODO(exadt-w3): `Env.ReorgHiddenInv Γ Alpha` of the target environment after
-                -- a reserved-borrow ending step:
-                -- `hidden(Ω') ⊆ hidden(Γ)`, the pairwise distinctness of the ADT hidden lists
-                -- (`Env.HiddenListsDistinct`), the cyclic sets covered at their anchor indices
-                -- (`Env.CyclicSetsCoveredAt`), and the transport hidden-freeness of the restoration
-                -- pairs (`Env.TransportHiddenFree`).
-                exact sorry) }
+                have hrest : v_f.retained.toFinset ⊆ current.hiddenOf.toFinset ∧
+                    Env.CyclicSetsCoveredAt (Γ.killSet Alpha) Ω' ∧ Ω'.TransportHiddenFree := by
+                  -- TODO(exadt-w3): after returning a nested cyclic reservation (the loan's current
+                  -- value, cut at the borrow and subtyped twice, replaces the loan): (1) no retained
+                  -- lifetime of the result outside `hidden(current)` (needs
+                  -- `retained(v') = retained(v)` from `transportSubtypeBackwardCoreH`); (2) the
+                  -- cyclic-set coverage and (3) the transport hidden-freeness of the pairs read
+                  -- inside the subtyped value (new heads; paths moved from below the loan).
+                  exact sorry
+                have hfM : v_f.hiddenAdtM = current.hiddenAdtM :=
+                  (hseqF.hiddenAdtM_eq.trans hseqP.hiddenAdtM_eq).trans hcutM
+                have hnew : (if vis then Value.fakeMutLoan β'_l v_f else v_f).hiddenOf =
+                    v_f.hiddenOf ∧
+                    (if vis then Value.fakeMutLoan β'_l v_f else v_f).hiddenAdtM =
+                    v_f.hiddenAdtM := by
+                  cases vis with
+                  | false => exact ⟨rfl, rfl⟩
+                  | true =>
+                      simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+                        Value.hiddenAdtM, and_self]
+                have hcurSub : current.hiddenOf.toFinset ⊆ Γ.hidden := by
+                  have h := hloan.hiddenOf_subset.trans hinv.hiddenInv.hiddenSub
+                  simpa only [Value.hiddenOf, Value.hiddenAdt, Value.retained] using h
+                have hsub : Ω'.hiddenOf.toFinset ⊆ Γ.hidden := by
+                  refine houterWrite.hiddenOf_toFinset_subset hloan hinv.hiddenInv.hiddenSub ?_
+                  rw [hnew.1]
+                  exact (Value.hiddenOf_toFinset_subset_of hfM.le hrest.1).trans hcurSub
+                have hdistinct : Ω'.HiddenListsDistinct := by
+                  refine houterWrite.hiddenListsDistinct hloan hinv.hiddenInv.hiddenDistinct ?_
+                  rw [hnew.2, hfM]
+                  simp only [Value.hiddenAdtM, le_refl]
+                exact ⟨hsub, hdistinct, hrest.2.1, hrest.2.2⟩) }
         have hlinks := hlinksP.compose hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
