@@ -788,7 +788,7 @@ def chainForget (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.ExtLftCtx) (μ : Optio
     chains (and the chains of `chainForget` at the leaves) may bind, both split between the
     parts of a value as BC splits `exists` (Forgettable-Tuple, Forgettable-Adt), each part
     seeing the binding budgets allotted to its siblings as consumed; the fields of folded ADT
-    values are funded as roots (budget `hidden(·)`). The budgets are finite multisets
+    values are funded as roots (budget `hidden(·)`) and checked with nothing consumed. The budgets are finite multisets
     (`Multiset Lifetime`), so that these consumed sets are finite sets. It has no environment
     parameter and performs no loan lookup. `Forgettable` abbreviates the judgement at `U = Y`.
 
