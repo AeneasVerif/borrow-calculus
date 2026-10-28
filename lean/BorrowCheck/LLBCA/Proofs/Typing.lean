@@ -16,6 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.PositionalWrite
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBox
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetLoan
 public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetIte
+public import BorrowCheck.LLBCA.Proofs.Typing.ChainForgetBorrow
 
 @[expose] public section
 

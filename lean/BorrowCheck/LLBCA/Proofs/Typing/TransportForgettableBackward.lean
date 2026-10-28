@@ -263,15 +263,14 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           rw [BC.ExtLftCtx.kill_ext, BC.LftCtx.kill_eq_of_dead hdead] at hsub
           refine .cyclicMutBorrow rfl (Multiset.zero_le _) (by simp) (Chain.of_ext hsub) ?_
           /- TODO(exadt-w3): N3 at the CMB content: `fv(ext Γ, β, Α_c, Y, true, inner)` from the
-             BC forgettability `hc` of the current type `τ_c` and the typing `has_type(inner, τ_c)`
-             at `∅` (`hwf.2.2.1`). FALSE as stated (w1 session 4, D-N3MB): below a visible shared
-             loan `δ_o` the typing chain runs at `{δ_o}`, so inside the content of a nested
-             mutable borrow `&α mut T σ` (index `filter(Γ, α, {δ_o})`) it may remove a visible
-             shared loan `δ ≤ δ_o` with `δ ≰ α` (ExtSubtype-SharedLoan-Subsumed), e.g.
-             `inner = shrLoan(δ_o, mutBorrow(α, T, T, shrLoan(δ, lit)))`; Forgettable-MutableBorrow
-             needs a chain from the content at `∅` in `kill(Γ, α)`, which keeps `δ`
-             (`Chain.shrLoan_dead_of_empty`). The `chain_forget` head decompositions of the
-             other heads are done (ChainForgetBox / -Loan / -Ite). -/
+             BC forgettability `hc` of the current type `τ_c` (an empty `chain_forget`) and the
+             typing `has_type(inner, τ_c)` at `∅` (`hwf.2.2.1`, a chain from `toBC(inner)`,
+             `HasType.toChain`, prefixed to it). Needs the backward transport of `chain_forget`
+             (this induction with `chain_forget` of the image in place of `hf`) and its head
+             decompositions: box / loans / if-then-else are done (ChainForgetBox / -Loan / -Ite);
+             mutable borrow and reserved loan (ChainForgetBorrow: the content chains at
+             `filter(Γ, α, Α)` become chains at `∅` in `kill(Γ, α)` by `Chain.kill_filterLe`),
+             tuple and constructor (D-TUP) remain. -/
           sorry
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hf
@@ -350,13 +349,14 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
       | activatedResBorrow α τ_p β τ_f v_b =>
           simp only [Value.toBC] at hf
           -- TODO(exadt-w3): N3 at the ARB payload: `fv(ext Γ, μ^?, Α, Y, inside, v_b)` from the
-          -- typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`hwf.2.2`) and the BC forgettability
-          -- `hf` of the image `resBorrow α τ_p β τ_f`. FALSE as stated (w1 session 4, D-N3MB):
-          -- `v_b = mutBorrow(ℓ, β, β, T, T, shrLoan(δ, lit))` with `γ ∈ Αw = Α`, `β ≤ γ`,
-          -- `δ ≤ γ`, `δ ≰ β` is typed to `&β mut T T` by HasType-MutableBorrow (the content at
-          -- `filter(Γ, β, Α) ∋ γ` loses `δ` by ExtSubtype-SharedLoan-Subsumed) and `hf` holds,
-          -- but Forgettable-MutableBorrow needs a chain from `shrLoan δ T` to `T` at `∅` in
-          -- `kill(Γ, β)`, which does not exist (`Chain.shrLoan_dead_of_empty`).
+          -- typing `has_type(v_b, &β mut τ_f τ_p)` at `Αw` (`hwf.2.2`, retargeted into `Α` by
+          -- `hret`, witnesses outside `S ⊇ Y`) prefixed to a `chain_forget` of `&β mut τ_f τ_p`
+          -- obtained from the BC forgettability `hf` of the image `resBorrow α τ_p β τ_f`
+          -- (`chainForget.mutBorrow_of_resBorrow` needs `α` dead, which the ARB clause of
+          -- `Value.WellFormed` does not record; otherwise the chain keeps the reserved borrow
+          -- and the mutable-borrow head decomposition must handle ExtSubtype-ReservedBorrow).
+          -- Needs the backward transport of `chain_forget` and its mutable-borrow / tuple /
+          -- constructor head decompositions (ChainForgetBorrow, D-TUP).
           exact .activatedResBorrow rfl (chainForget_ext hf) sorry
       | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
           simp only [Value.toBC] at hf
@@ -403,12 +403,11 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
           obtain ⟨-, hloan⟩ := xf_resLoan_inv hf
           refine .activatedResLoan rfl (BC.ExtLftCtx.notForbidden_ext _ _) (chainForget_ext hloan) ?_
           -- TODO(exadt-w3): N3 at the ARL payload: `fv(ext Γ, μ^?, Α, Y, inside, v_l)` from the
-          -- typing `has_type(v_l, mutLoan β τ_f)` at `Αw` (`hwf.2.2.2`) and the BC forgettability
-          -- `hloan` of `mutLoan β τ_f`. FALSE as stated (w1 session 4, D-N3MB): a payload
-          -- `fakeMutLoan(β, v')` with `v'` the mutable borrow of the ARB counterexample
-          -- (`τ_f = &α mut T T`, the content's shared loan `δ ≤ γ ∈ Α`, `δ ≰ α`, removed by the
-          -- typing) satisfies the hypotheses, and Forgettable-MutableBorrow fails at `v'`
-          -- (`Chain.shrLoan_dead_of_empty`).
+          -- typing `has_type(v_l, mutLoan β τ_f)` at `Αw` (`hwf.2.2.2`, retargeted into `Α` by
+          -- `hret`, witnesses outside `S ⊇ Y`) prefixed to the BC forgettability `hloan` of
+          -- `mutLoan β τ_f` (an empty `chain_forget`). Needs the backward transport of
+          -- `chain_forget` and its mutable-borrow / tuple / constructor head decompositions
+          -- (ChainForgetBorrow, D-TUP).
           sorry
       | ghost v_l ηs =>
           simp only [Value.toBC] at hf
@@ -498,12 +497,11 @@ private theorem transportForgettableBackward_aux {D : BC.DeclCtx} {Δ : TyVarCtx
                     rw [hPk.eq_ext, hsplit.ctx_eq k hkΓ] at hfk
                     -- TODO(exadt-w3): N3 at a field of a folded struct: `vs[k]` forgettable in
                     -- the split context (root budget `hidden(vs[k])`) from its field typing
-                    -- `hty k hk hkf` at `Αw` and the BC forgettability `hfk` of the declared field
-                    -- type. FALSE as stated (w1 session 4, D-N3MB): a field of declared type
-                    -- `&α mut T T` holding the mutable borrow of the ARB counterexample (content
-                    -- `shrLoan(δ, lit)`, `δ ≤ γ ∈ Α`, `δ ≰ α`, the loan removed by the typing at
-                    -- `filter(Γ, α, Α)`) satisfies the hypotheses, and Forgettable-MutableBorrow
-                    -- fails at it (`Chain.shrLoan_dead_of_empty`).
+                    -- `hty k hk hkf` at `Αw` (retargeted into `Α` by `hret`, witnesses outside
+                    -- `S ⊇ Y ⊇ hidden(v)`) prefixed to the BC forgettability `hfk` of the
+                    -- declared field type (an empty `chain_forget`). Needs the backward transport
+                    -- of `chain_forget` and its mutable-borrow / tuple / constructor head
+                    -- decompositions (ChainForgetBorrow, D-TUP).
                     sorry
                 | adt hv _ _ _ _ _ _ _ =>
                     -- TODO(exadt-w3): field of a folded ADT forgotten by ExtForgettable-Adt: the

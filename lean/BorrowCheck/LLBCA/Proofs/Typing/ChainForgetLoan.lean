@@ -434,11 +434,9 @@ theorem chainForget.shrLoan_side {Γ : BC.ExtLftCtx} {μ : Option Lifetime} {Α 
   case inr => exact hgood
 
 /-- **A chain at the empty enclosing set cannot remove a live shared loan**: its end keeps a
-    blocking loan. This is the obstruction to the D-N3 transport at a mutable borrow
-    (session 2026-10-28, w1 session 4): Forgettable-MutableBorrow needs a chain from the content
-    at `∅` in `kill(Γ, β)`, while the typing of the content (HasType-MutableBorrow, at
-    `filter(Γ, α, Α)`) may remove a shared loan `δ ≤ γ ∈ Α` with ExtSubtype-SharedLoan-Subsumed;
-    when `δ` is not below `β`, no chain at `∅` replays that step. -/
+    blocking loan. (This is no obstruction to the D-N3 transport at a mutable borrow: the
+    witnesses of the filtered set `filter(Γ, α, Α)` are below `α`, so a loan they subsume is
+    dead in `kill(Γ, α)`, `Chain.kill_filterLe`.) -/
 theorem Chain.falseBlock_of_shrLoan {Γ : BC.ExtLftCtx} {Y : LftMultiset} {δ : Option Lifetime}
     {τ τ' : BC.Value} (h : Chain D Δ Γ Y ∅ .regular (.shrLoan δ τ) τ')
     (hlive : ¬ BC.LftDead Γ.ctx δ) : FalseBlock Γ.ctx ∅ τ' :=
