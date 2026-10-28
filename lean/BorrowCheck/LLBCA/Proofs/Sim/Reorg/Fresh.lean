@@ -2554,6 +2554,176 @@ private theorem CyclicSetsCovered.addLive {Γ : LftCtx} {Ω : Env} {α : Lifetim
     exact ⟨π_src, v_src, P_src, B', hsrc, hw,
       hcover (hval hl).2.2.1 (hfilter _ _ _ hs) hcov⟩
 
+/-- `cross` only depends on the orderings between the lifetimes it compares. -/
+private theorem BC.ExtSubtypeMode.cross_congr_fresh {Γ Γ' : BC.LftCtx} {α α₀ : Lifetime}
+    (hiff : ∀ a b : Lifetime, a ≠ α → b ≠ α →
+      (BC.LftLe Γ' (some a) (some b) ↔ BC.LftLe Γ (some a) (some b)))
+    (m : BC.ExtSubtypeMode) (hmρ : ∀ ρ, m = .sharedExists (some ρ) → ρ ≠ α) (hα₀ : α₀ ≠ α) :
+    BC.ExtSubtypeMode.cross Γ' m (some α₀) = BC.ExtSubtypeMode.cross Γ m (some α₀) ∧
+      ∀ ρ', BC.ExtSubtypeMode.cross Γ m (some α₀) = .sharedExists (some ρ') → ρ' ≠ α := by
+  cases m with
+  | regular => exact ⟨rfl, fun _ h => by cases h⟩
+  | fnptr => exact ⟨rfl, fun _ h => by cases h⟩
+  | sharedStrict => exact ⟨rfl, fun _ h => by cases h⟩
+  | sharedExists ρ =>
+      cases ρ with
+      | none =>
+          simp only [BC.ExtSubtypeMode.cross, if_pos (BC.LftLe.deadLe BC.LftDead.empty)]
+          exact ⟨trivial, fun _ h => by cases h⟩
+      | some ρ =>
+          have hρ := hmρ ρ rfl
+          simp only [BC.ExtSubtypeMode.cross]
+          by_cases h₁ : BC.LftLe Γ (some ρ) (some α₀)
+          · rw [if_pos ((hiff ρ α₀ hρ hα₀).mpr h₁), if_pos h₁]
+            exact ⟨rfl, fun ρ' h => by cases h; exact hρ⟩
+          · rw [if_neg (fun h => h₁ ((hiff ρ α₀ hρ hα₀).mp h)), if_neg h₁]
+            by_cases h₂ : BC.LftLe Γ (some α₀) (some ρ)
+            · rw [if_pos ((hiff α₀ ρ hα₀ hρ).mpr h₂), if_pos h₂]
+              exact ⟨rfl, fun ρ' h => by cases h; exact hα₀⟩
+            · rw [if_neg (fun h => h₂ ((hiff α₀ ρ hα₀ hρ).mp h)), if_neg h₂]
+              exact ⟨rfl, fun _ h => by cases h⟩
+
+/-- `shared_hidden_constraints` only depends on the orderings between the lifetimes of the value
+    and of the mode, and the shorter lifetimes it records are among them. -/
+private theorem Value.sharedHiddenConstraints_congr_fresh {Γ Γ' : LftCtx} {α : Lifetime}
+    (hiff : ∀ a b : Lifetime, a ≠ α → b ≠ α →
+      (BC.LftLe Γ' (some a) (some b) ↔ BC.LftLe Γ (some a) (some b))) :
+    ∀ (m : BC.ExtSubtypeMode) (v : Value), α ∉ v.lifetimesNL →
+      (∀ ρ, m = .sharedExists (some ρ) → ρ ≠ α) →
+      Value.sharedHiddenConstraints Γ' m v = Value.sharedHiddenConstraints Γ m v ∧
+        ∀ c ∈ Value.sharedHiddenConstraints Γ m v, c.shorter ≠ α := by
+  have key : ∀ n, ∀ (v : Value), sizeOf v < n → ∀ (m : BC.ExtSubtypeMode), α ∉ v.lifetimesNL →
+      (∀ ρ, m = .sharedExists (some ρ) → ρ ≠ α) →
+      Value.sharedHiddenConstraints Γ' m v = Value.sharedHiddenConstraints Γ m v ∧
+        ∀ c ∈ Value.sharedHiddenConstraints Γ m v, c.shorter ≠ α := by
+    intro n
+    induction n with
+    | zero => intro v hv; omega
+    | succ n ih =>
+        intro v hv m hfree hmρ
+        by_cases hm : m = .sharedStrict
+        · subst hm
+          simp [Value.sharedHiddenConstraints]
+        have hfold : ∀ (m' : BC.ExtSubtypeMode) (vs : List Value), sizeOf vs < sizeOf v →
+            (∀ w ∈ vs, α ∉ w.lifetimesNL) → (∀ ρ, m' = .sharedExists (some ρ) → ρ ≠ α) →
+            vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ' m' w) ∅ =
+              vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅ ∧
+            ∀ c ∈ vs.foldl (fun acc w => acc ∪ Value.sharedHiddenConstraints Γ m' w) ∅,
+              c.shorter ≠ α := by
+          intro m' vs hvs hws hm'
+          refine ⟨?_, ?_⟩
+          · apply List.foldl_ext
+            intro acc w hw
+            have := List.sizeOf_lt_of_mem hw
+            rw [(ih w (by omega) m' (hws w hw) hm').1]
+          · intro c hc
+            rcases (mem_foldl_union _ vs ∅ c).mp hc with h | ⟨w, hw, hcw⟩
+            · exact absurd h (Finset.notMem_empty c)
+            · have := List.sizeOf_lt_of_mem hw
+              exact (ih w (by omega) m' (hws w hw) hm').2 c hcw
+        have hmemfold : ∀ (vs : List Value) (w : Value), w ∈ vs →
+            α ∈ w.lifetimesNL → α ∈ vs.foldl (fun acc v => acc ∪ v.lifetimesNL) ∅ :=
+          fun vs w hw h => (mem_foldl_union Value.lifetimesNL vs ∅ α).mpr (Or.inr ⟨w, hw, h⟩)
+        cases v with
+        | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | fnPtr =>
+            simp [Value.sharedHiddenConstraints]
+        | bot v_b τ =>
+            cases v_b with
+            | none => simp [Value.sharedHiddenConstraints]
+            | some w =>
+                simp only [Value.sharedHiddenConstraints]
+                refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+                simpa only [Value.lifetimesNL] using h
+        | box w =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL]
+            tauto
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_insert, Finset.mem_singleton]
+            tauto
+        | fakeMutLoan α w =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | shrLoan vis ℓ α w =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | activatedResLoan α τ_p τ_c β τ_f w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | ghost w ηs =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | ifThenElse s b w τ_i_0 τ =>
+            simp only [Value.sharedHiddenConstraints]
+            refine ih w (by simp at hv; omega) m (fun h => hfree ?_) hmρ
+            simp only [Value.lifetimesNL, Finset.mem_union]
+            tauto
+        | mutBorrow ℓ α₀ α' τ_p_0 τ_p w =>
+            have hα₀ : α₀ ≠ α := fun he => hfree (by
+              subst he
+              simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_singleton]
+              tauto)
+            obtain ⟨hcr, hcm⟩ := BC.ExtSubtypeMode.cross_congr_fresh hiff m hmρ hα₀
+            simp only [Value.sharedHiddenConstraints]
+            rw [hcr]
+            refine ih w (by simp at hv; omega) _ (fun h => hfree ?_) hcm
+            simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_singleton]
+            tauto
+        | resLoan res ℓ α₀ α' τ_p w vis β₀ β τ_f τs =>
+            have hα₀ : α₀ ≠ α := fun he => hfree (by
+              subst he
+              simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_insert,
+                Finset.mem_singleton]
+              tauto)
+            obtain ⟨hcr, hcm⟩ := BC.ExtSubtypeMode.cross_congr_fresh hiff m hmρ hα₀
+            simp only [Value.sharedHiddenConstraints]
+            rw [hcr]
+            refine ih w (by simp at hv; omega) _ (fun h => hfree ?_) hcm
+            simp only [Value.lifetimesNL, Finset.mem_union, Finset.mem_insert,
+              Finset.mem_singleton]
+            tauto
+        | tuple vs =>
+            simp only [Value.sharedHiddenConstraints]
+            refine hfold m vs (by simp) (fun w hw h => hfree ?_) hmρ
+            simpa only [Value.lifetimesNL] using hmemfold vs w hw h
+        | adt T n cons αs? τs vs ηs =>
+            match m, hm, hmρ with
+            | .sharedExists (some ρ), _, hmρ =>
+                have hws : ∀ w ∈ vs, α ∉ w.lifetimesNL := fun w hw h => hfree (by
+                  simp only [Value.lifetimesNL, Finset.mem_union]
+                  exact Or.inl (Or.inr (hmemfold vs w hw h)))
+                obtain ⟨hf₁, hf₂⟩ := hfold _ vs (by simp; omega) hws hmρ
+                simp only [Value.sharedHiddenConstraints]
+                rw [hf₁]
+                refine ⟨rfl, fun c hc => ?_⟩
+                rcases Finset.mem_union.mp hc with hc | hc
+                · simp only [List.mem_toFinset, List.mem_map] at hc
+                  obtain ⟨η, -, rfl⟩ := hc
+                  exact hmρ ρ rfl
+                · exact hf₂ c hc
+            | .sharedExists none, _, _ => simp [Value.sharedHiddenConstraints]
+            | .regular, _, _ => simp [Value.sharedHiddenConstraints]
+            | .fnptr, _, _ => simp [Value.sharedHiddenConstraints]
+  intro m v hfree hmρ
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) m hfree hmρ
+
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hΩ : α ∉ Ω.lifetimesNL)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -2579,9 +2749,26 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hfresh.2.2 c (Finset.mem_filter.mp hc).1).1 (Option.some.inj he)
   exact ⟨π_l, vis, ℓ, ρ, v_l, v, hr, BC.LftLe.addLive_of_ne hfresh hne hle,
     hadt, hlog.map_le (fun _ hx => BC.LftLe.addLive_of_ne hfresh hne hx)⟩
-  · -- TODO(exadt-w3): `shc_closed(Γ.addLive α, Ω)` from `shc_closed(Γ, Ω)`: a fresh live lifetime changes no
-    -- entailment between the lifetimes of `Ω`, hence neither the crossings of the recorded sets.
-    exact sorry
+  · -- `shc_closed`: a fresh live lifetime changes no ordering between the lifetimes of `Ω`
+    -- (`addLive_rev` and `addLive_of_ne`), hence neither the recorded constraints.
+    have hiff : ∀ a b : Lifetime, a ≠ α → b ≠ α →
+        (BC.LftLe (Γ.addLive α) (some a) (some b) ↔ BC.LftLe Γ (some a) (some b)) :=
+      fun a b ha _ => ⟨fun h => (BC.Ctx.Le.addLive_rev α).lftLe h,
+        fun h => BC.LftLe.addLive_of_ne hfresh (fun he => ha (Option.some.inj he)) h⟩
+    intro π_b ℓ α₀ τ₀ α' τ π_l vis ρ v_l hb hh hl c hc
+    have hα₀ : α₀ ≠ α := fun he => hΩ (by
+      subst he
+      exact hb.lifetimesNL_subset (by simp [Value.lifetimesNL]))
+    have hvl : α ∉ v_l.lifetimesNL := fun h => hΩ ((hl.append
+      (Read.shrLoan rfl rfl (Read.base rfl rfl))).lifetimesNL_subset h)
+    obtain ⟨hceq, hshort⟩ := Value.sharedHiddenConstraints_congr_fresh hiff
+      (.sharedExists (some α₀)) v_l hvl
+      (fun ρ' h => by
+        simp only [BC.ExtSubtypeMode.sharedExists.injEq, Option.some.injEq] at h
+        exact h ▸ hα₀)
+    rw [hceq] at hc
+    have hc' := h.shcClosed π_b ℓ α₀ τ₀ α' τ π_l vis ρ v_l hb hh hl c hc
+    exact BC.LftLe.addLive_of_ne hfresh (fun he => hshort c hc (Option.some.inj he)) hc'
 
 theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)
