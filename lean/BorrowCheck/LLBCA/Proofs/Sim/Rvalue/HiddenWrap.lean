@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.WrapClosedCycles
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrapEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ViewSatHwrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BindingImages
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -894,7 +895,7 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     refine ⟨ρ, vis, β, c', hl'', hle, ?_⟩
     rcases hrel with rfl | ⟨S, hrS, hwS⟩
     · exact hss
-    · exact hss.hwrap hrS hwS
+    · exact hss.map (fun _ hs => hs.of_hwrap hrS hwS) (fun _ _ h => h.hwrap hrS hwS)
   · intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)

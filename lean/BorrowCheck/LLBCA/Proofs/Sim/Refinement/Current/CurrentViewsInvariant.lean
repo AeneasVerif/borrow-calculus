@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViewSat
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 @[expose] public section
@@ -143,7 +144,8 @@ theorem Env.CurrentViews.wellFormed
         have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
           (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
         exact ⟨π_l, vis, β, d, hl', hle,
-          hd.sharedSubtype hwf.declsWf hwout₀ hwout₁ ht⟩
+          ht.map (fun _ hs => hd.satBelow hs)
+            (fun _ _ h => hd.sharedSubtype hwf.declsWf hwout₀ hwout₁ h)⟩
 
 theorem Env.CurrentViews.closedCycles
     {D : BC.DeclCtx} {Γ_s : LftCtx} {Ω Ω' : Env}

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+public import BorrowCheck.LLBCA.Proofs.Typing.ViewSatLoans
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessExt
 
@@ -389,8 +390,11 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with e₁ e₂
           simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂
-          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, hprefixRel⟩ :=
+          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, hprefixRelU⟩ :=
             hwf.sbToSl hread
+          obtain ⟨_, hwfb⟩ := hwf.wellFormed_of_envRead hread
+          have hprefixRel := hprefixRelU.here hwfb.2.2.1
+            (Env.LoansHiddenSat.satBelow hsatL hloan hα₀γ)
           have hreal := hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨_, hprefixWf⟩ := hwf.wellFormed_of_envRead hreal
           have hprefixRel' :=

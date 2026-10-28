@@ -286,7 +286,9 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         (hread.append
           (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨Q', vis', δ, inner', htarget, hbranches, hle,
-      fun hm hsat hview => hinnerSteps.sharedSubtype_true hD hm hinnerWf hsat hview,
+      ⟨fun hm hle' hsat hview => hinnerSteps.sharedSubtype_of_le hD hm hle' (BC.Ctx.Le.refl _)
+          (BC.Ctx.Le.refl _) hle' hinnerWf hsat hview,
+        fun _ hs => hinnerSteps.satBelow_rev hs⟩,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hstepsOut⟩ :=
           hinnerSteps.placeEval_sameEnv hpe hcap _

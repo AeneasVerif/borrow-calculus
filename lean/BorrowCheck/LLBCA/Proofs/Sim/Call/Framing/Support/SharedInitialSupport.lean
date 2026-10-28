@@ -36,9 +36,19 @@ theorem prepare_initial_access_supported
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  obtain ⟨π_l, vis, β, v_l, hloan, hle, hv⟩ := hwf.sbToSl hr
+  obtain ⟨π_l, vis, β, v_l, hloan, hle, hvU⟩ := hwf.sbToSl hr
   have hr_p := hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))
   have hall := hwf.allLive_of_envRead hr
+  have hsatΓ : Value.SatBelowMode Γ ∅ (.sharedExists (some α₀)) v_l ∧
+      Value.SatBelow Γ Γ.hidden (.sharedExists (some α₀)) v_l := by
+    /- TODO(exadt-w3): S-ADT. The linked shared loan's content `v_l` is seen in
+       `shared-exists(α₀)`; the shared view of `sb_to_sl` holds up to the saturation of the hidden
+       constraints, and `SharedSubtypeVT.trans` needs `shared_hidden_constraints(Γ,
+       shared-exists(α₀), v_l)` in `Γ` (`α₀ ≤ η` for the hidden `η` of its folded ADT values):
+       the hidden constraints of `v_l` below `α₀` in `Γ` itself, which `sb_to_sl` does not record
+       and which no saturation of `Γ` provides at this point. -/
+    exact sorry
+  have hv := hvU.here hw.2.2.1 hsatΓ.2
   have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
     hwf.accessCoherent hinv.borrowDepAcyclic
       ⟨BC.ExtSubtypeMode.isShared_sharedExists _, fun ρ hρ hd => by
@@ -49,19 +59,14 @@ theorem prepare_initial_access_supported
       hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans (BC.ExtSubtypeMode.isShared_sharedExists _) hwf.declsWf
     (Env.wellFormed_read_at hwf.bindingsWf hr_p hwf.declsWf) (Γs := Γ)
-    (Value.sharedHiddenConstraints_hyp_cases (BC.ExtSubtypeMode.isShared_sharedExists _)
-      (fun ρ hρ => by
-        /- TODO(exadt-w3): S-ADT. The linked shared loan's content `v_l` is seen in
-           `shared-exists(α₀)`; `SharedSubtypeVT.trans` needs
-           `shared_hidden_constraints(Γ, shared-exists(α₀), v_l)` in `Γ` (`α₀ ≤ η` for the hidden
-           `η` of its folded ADT values), which `sb_to_sl` does not record. -/
-        sorry)) hv
+    hsatΓ.1.shc hv
     (BC.SharedSubtype.toExt (BC.ExtSubtypeMode.isShared_sharedExists _) he)
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread
     obtain ⟨hR, heq⟩ := hread.shrBorrow_eq
     cases heq
-    exact ⟨π_l, vis, β, v_l, hloan, hle, hv'⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hle,
+      SharedSubtypeVT.UpToSat.ofStrict hwf.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hv'⟩
   obtain ⟨Ω₁, hwrite⟩ := hr.write_exists (new := .shrBorrow ℓ α₀ expanded α σ)
   have href := hwrite.initialRefine hinv hr hb hl hf hlink
   have hprep : SupportedInitialPreparation D Δ Γ Ω Ω₁ :=

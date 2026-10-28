@@ -1127,15 +1127,6 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hwfΓ'Ω : Env.WellFormedAndLive D Δ Γ' Ω := by
     simpa [Env.consAnonList] using
       (Env.CoreSimInvariant.addHiddenConstraints hext hhwfΩ
-        (by
-        /- TODO(exadt-w3): the saturation of the hidden constraints at
-           `Γ' = shc_close(Γ, Ω, β, v)` for the shared loans of `Ω`
-           (`Env.LoansHiddenSat Γ' Ω`): `SharedSubtypeVT.mono` carries the shared views of
-           `sbToSl` to `Γ'` only when, wherever a `cross` turns from `shared-strict` into
-           `shared-exists(λ)` in `Γ'`, the content's hidden constraints below `λ` hold in `Γ'`.
-           `shc_close` only adds the constraints recorded for the mode lifetimes of the
-           shared borrows, not for every `λ` below them. -/
-        exact sorry)
         ⟨hwfHeld, hanon, hfrozen⟩).wellFormedAndLive
   obtain ⟨Α_a', hwf_a'⟩ := hwfΓ'Ω.wellTyped_of_envRead hread_a
   have hrel_a : SharedSubtypeVT D Δ Γ' (.sharedExists (some β)) v_a τ_c := by
@@ -1157,15 +1148,6 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
     (by simpa [Env.consAnonList] using hhwf')
-    (by
-      /- TODO(exadt-w3): the saturation of the hidden constraints at
-         `Γ' = shc_close(Γ, Ω, β, v)` for the shared loans of `Ω'`
-         (`Env.LoansHiddenSat Γ' (Ω')`): `SharedSubtypeVT.mono` carries the shared views of
-         `sbToSl` to `Γ'` only when, wherever a `cross` turns from `shared-strict` into
-         `shared-exists(λ)` in `Γ'`, the content's hidden constraints below `λ` hold in `Γ'`.
-         `shc_close` only adds the constraints recorded for the mode lifetimes of the
-         shared borrows, not for every `λ` below them. -/
-      exact sorry)
     ⟨by simpa [Env.consAnonList] using hwf', hanon.write_place_shared hclosed hpl hwrite,
       Env.OuterFramesFrozen.write_place_shared hfrozen hclosed hpl hwrite⟩
   have hwfΓ' : Env.WellFormedAndLive D Δ Γ' Ω' := by
@@ -1176,7 +1158,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     apply wf_consAnon_shrBorrow_existing
       hwfΓ' hwfTarget (Value.AllValidLifetimes.monoLive hliveF halTarget)
     exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
-      hwrite.read_written, hle.lftLe hαβ, hrel_a⟩
+      hwrite.read_written, hle.lftLe hαβ,
+      SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_a⟩
   have hhcv' : HiddenConstraintsValid Γ' Ω' := by
     have hhcv₀ : HiddenConstraintsValid Γ Ω := by simpa [Env.consAnonList] using hhcvΩ
     have hhcvΩ' : HiddenConstraintsValid Γ Ω' := by
@@ -1278,7 +1261,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
       hpl, hα₀α, -, hloan, hγα, hrel_l⟩ :=
-    hpl₀.normalize_sharedBorrow hwf hacyc hmd₀ hrel₀ hprov₀ hal₀ hαlive
+    hpl₀.normalize_sharedBorrow hwf hsatL hacyc hmd₀ hrel₀ hprov₀ hal₀ hαlive
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hγβ : LftGe Γ γ (some β) :=
@@ -1387,16 +1370,6 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
     (by simpa [Env.consAnonList] using HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
-    (by
-      /- TODO(exadt-w3): the saturation of the hidden constraints at
-         `Γ' = shc_close(Γ, Ω, β, v)` for the shared loans of `Ω₁.update π'.pos out`
-         (`Env.LoansHiddenSat Γ' (Ω₁.update π'.pos out)`): `SharedSubtypeVT.mono` carries the
-         shared views of
-         `sbToSl` to `Γ'` only when, wherever a `cross` turns from `shared-strict` into
-         `shared-exists(λ)` in `Γ'`, the content's hidden constraints below `λ` hold in `Γ'`.
-         `Γ` is saturated (`hsat`), but `shc_close` only adds the constraints recorded for the mode lifetimes of the
-         shared borrows, not for every `λ` below them. -/
-      exact sorry)
     ⟨by simpa [Env.consAnonList] using hwf', hanon', hfrozen'⟩
   have hwfΓ' : Env.WellFormedAndLive D Δ Γ' (Ω₁.update π'.pos out) := by
     simpa [Env.consAnonList] using hcoreΓ'.wellFormedAndLive
@@ -1404,7 +1377,8 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       Env.WellFormedAndLive D Δ Γ' (Env.consAnon target (Ω₁.update π'.pos out)) :=
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
-      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
+      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl,
+        SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_c₁⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
     have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')
@@ -1579,16 +1553,6 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hcoreΓ' := Env.CoreSimInvariant.addHiddenConstraints (held := []) hext
     (by simpa [Env.consAnonList] using HiddenWf.hwrap hlook hpath.read hw (.inl rfl) hhwf₁')
-    (by
-      /- TODO(exadt-w3): the saturation of the hidden constraints at
-         `Γ' = shc_close(Γ, Ω, β, v)` for the shared loans of `Ω₁.update π'.pos out`
-         (`Env.LoansHiddenSat Γ' (Ω₁.update π'.pos out)`): `SharedSubtypeVT.mono` carries the
-         shared views of
-         `sbToSl` to `Γ'` only when, wherever a `cross` turns from `shared-strict` into
-         `shared-exists(λ)` in `Γ'`, the content's hidden constraints below `λ` hold in `Γ'`.
-         `Γ` is saturated (`hsat`), but `shc_close` only adds the constraints recorded for the mode lifetimes of the
-         shared borrows, not for every `λ` below them. -/
-      exact sorry)
     ⟨by simpa [Env.consAnonList] using hwf', hanon', hfrozen'⟩
   have hwfΓ' : Env.WellFormedAndLive D Δ Γ' (Ω₁.update π'.pos out) := by
     simpa [Env.consAnonList] using hcoreΓ'.wellFormedAndLive
@@ -1596,7 +1560,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       Env.WellFormedAndLive D Δ Γ' (Env.consAnon target (Ω₁.update π'.pos out)) :=
     wf_consAnon_shrBorrow_existing hwfΓ' hwfTarget
       (Value.AllValidLifetimes.monoLive hliveF halTarget)
-      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl, hrel_c₁⟩
+      ⟨π', false, some β, v_a, hwrite.read_written, BC.LftLe.refl rfl,
+        SharedSubtypeVT.UpToSat.ofStrict hD (BC.ExtSubtypeMode.isShared_sharedExists _) hrel_c₁⟩
   have hhcv' : HiddenConstraintsValid Γ' (Ω₁.update π'.pos out) := by
     have hhcv₁' : HiddenConstraintsValid Γ Ω₁ := by simpa [Env.consAnonList] using hhcv₁
     exact HiddenConstraintsValid.shcClose (HiddenConstraintsValid.hwrap hlook hpath.read hw hhcv₁')

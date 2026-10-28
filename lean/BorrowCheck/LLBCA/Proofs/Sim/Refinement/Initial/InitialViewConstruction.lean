@@ -196,10 +196,8 @@ theorem EnvWrite.initialRefine
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
   have hcurrent := BC.ExtSubtype.trans_ext (shrBorrow_initial_step hsub) hold.1
-  have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
-    obtain ⟨π_l, vis, β, v_l, hloan, -, hv⟩ := hlink (.base rfl rfl)
-    exact SharedSubtypeVT.wellFormedWF hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf
-      (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))) hwf.declsWf) hv
+  have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ :=
+    hwtype.toWF ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=

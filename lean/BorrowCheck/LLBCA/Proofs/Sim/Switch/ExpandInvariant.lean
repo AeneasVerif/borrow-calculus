@@ -1546,6 +1546,89 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
       exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldAdt rfl hu rfl hp), hw, hng⟩
 
+/-- The path conditions of a read are pushed forward along the simplification, the read path
+    being translated. -/
+theorem HiddenPathConds.expandFn {Γ : BC.LftCtx} {«λ» : Lifetime} {s : SymbolId} {c : Bool}
+    {a r : Value} {P : PathElems} (hrv : Read a P r) (hP : HiddenPathConds Γ «λ» a P)
+    (hend : ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) :
+    HiddenPathConds Γ «λ» (a.expandFn s c) (Value.trProjs s a P) := by
+  obtain ⟨hmb, hrs⟩ := hP
+  -- a prefix of the translated path reading `y.expandFn` is the translation of a prefix
+  -- of `P` reading `y`, followed by the same projection
+  have reflect : ∀ {P₁' P₂' : PathElems} {e : PathElem} {x : Value},
+      Value.trProjs s a P = P₁' ++ e :: P₂' → Read (a.expandFn s c) P₁' x →
+      ∃ P₁ P₂ y, P = P₁ ++ e :: P₂ ∧ Read a P₁ y ∧ x = y.expandFn s c ∧
+        ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ := by
+    intro P₁' P₂' e x htr hr
+    obtain ⟨Q, y, hry, hx, hy, hQ⟩ := Read.of_expand_tr hr
+    obtain ⟨R, rfl, hR⟩ := Value.trProjs_prefix_reflect hry hy hrv hend
+      (by rw [hQ, htr])
+    cases R with
+    | nil => simp only [Value.trProjs, reduceCtorEq] at hR
+    | cons e' R' =>
+        simp only [Value.trProjs, Value.isGuard_false hy, Bool.false_and,
+          Bool.false_eq_true, ↓reduceIte, List.cons.injEq] at hR
+        obtain ⟨rfl, -⟩ := hR
+        exact ⟨Q, R', y, rfl, hry, hx, hy⟩
+  refine ⟨?_, ?_⟩
+  case refine_1 =>
+    intro P₁' P₂' ℓ' α₀ α τ_p_0 τ_p v_c htr hr
+    obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
+    obtain ⟨τ_p_00, τ_p₀, v₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
+    exact hmb P₁ P₂ ℓ' α₀ α τ_p_00 τ_p₀ v₀ rfl hry
+  case refine_2 =>
+    intro P₁' P₂' res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' htr hr
+    obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
+    obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, -, -, -, -⟩ := Value.expand_eq_resLoan hx.symm hy
+    exact hrs P₁ P₂ res ℓ' α₀ α τ_p₀ v₀ vis' β₀ β τ_f₀ τs₀ rfl hry
+
+private theorem Value.shcOpaque_of_expandFn {s : SymbolId} {c : Bool} {y : Value}
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) (hx : (y.expandFn s c).ShcOpaque) :
+    y.ShcOpaque := by
+  cases y with
+  | var | cyclicMutBorrow | cyclicResLoan => trivial
+  | ifThenElse s' b' w τ_i_0 τ =>
+      have hs : s ≠ s' := fun h => hy b' w τ_i_0 τ (h ▸ rfl)
+      simp only [Value.expandFn, hs, ↓reduceIte, Value.ShcOpaque] at hx
+  | bot ow τ =>
+      cases ow with
+      | none => simp only [Value.expandFn, Value.ShcOpaque] at hx
+      | some w => simp only [Value.expandFn, Value.ShcOpaque] at hx
+  | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | ghost | box | adt | fnPtr =>
+      simp only [Value.expandFn, Value.ShcOpaque] at hx
+
+/-- The read paths visited by `shared_hidden_constraints` are pushed forward along the
+    simplification, the read path being translated. -/
+theorem Value.ShcEdges.expandFn {s : SymbolId} {c : Bool} {a r : Value} {P : PathElems}
+    (hrv : Read a P r) (hE : a.ShcEdges P) (hend : ∀ b w τ_i_0 τ, r ≠ .ifThenElse s b w τ_i_0 τ) :
+    (a.expandFn s c).ShcEdges (Value.trProjs s a P) := by
+  intro P₁' e P₂' x htr hr hx
+  obtain ⟨Q, y, hry, hxy, hy, hQ⟩ := Read.of_expand_tr hr
+  obtain ⟨R, rfl, hR⟩ := Value.trProjs_prefix_reflect hry hy hrv hend (by rw [hQ, htr])
+  cases R with
+  | nil => simp only [Value.trProjs, reduceCtorEq] at hR
+  | cons e' R' =>
+      simp only [Value.trProjs, Value.isGuard_false hy, Bool.false_and,
+        Bool.false_eq_true, ↓reduceIte, List.cons.injEq] at hR
+      obtain ⟨rfl, -⟩ := hR
+      subst hxy
+      exact hE Q e' R' y rfl hry (Value.shcOpaque_of_expandFn hy hx)
+
+/-- The hidden constraints justified inside a value are those justified inside its
+    simplification. -/
+theorem Value.SatBelow.of_expandFn {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {s : SymbolId} {c : Bool} {v : Value}
+    (h : Value.SatBelow Γ' H m (v.expandFn s c)) : Value.SatBelow Γ' H m v := by
+  intro α₀ ρ hm hρ hle lam η P hlam hadt hP hE
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
+  have hr' := hr.expandFn (s := s) (c := c)
+  simp only [Value.expandFn] at hr'
+  exact h α₀ ρ hm hρ hle lam η _ hlam ⟨_, _, _, _, _, _, _, hr', hη⟩
+    (HiddenPathConds.expandFn hr hP (fun _ _ _ _ he => nomatch he))
+    (Value.ShcEdges.expandFn hr hE (fun _ _ _ _ he => nomatch he))
+
 theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {Γv : LftCtx}
     (hal : Env.AllValidLifetimes Γv Ω) {s : SymbolId} {c : Bool}
@@ -1714,8 +1797,9 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
     · have hvb := hvr hry
       simp only [Value.AllValidLifetimes] at hvb
-      exact hvt.expandFn hD hsym s c (hrd hstart) hwsb.2.2.1.toL (hvr hstart)
-        (hg.read hstart)
+      intro hwτ Γ' hle' hnew hs
+      exact (hvt hwsb.2.2.1 Γ' hle' hnew hs.of_expandFn).expandFn hD hsym s c (hrd hstart)
+        hwsb.2.2.1.toL (hvr hstart) (hg.read hstart)
   · intro π π' s' vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, y, hry, hx, hy, -⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', hx', hy', -⟩ := EnvRead.of_expand hr'
@@ -2108,35 +2192,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∃ P' r', Read a' P' r' ∧ HiddenPathConds Γ co.shorter a' P' ∧ r' = r.expandFn s c := by
       intro a a' r P hR hrv hP hend
       subst hR
-      obtain ⟨hmb, hrs⟩ := hP
-      -- a prefix of the translated path reading `y.expandFn` is the translation of a prefix
-      -- of `P` reading `y`, followed by the same projection
-      have reflect : ∀ {P₁' P₂' : PathElems} {e : PathElem} {x : Value},
-          Value.trProjs s a P = P₁' ++ e :: P₂' → Read (a.expandFn s c) P₁' x →
-          ∃ P₁ P₂ y, P = P₁ ++ e :: P₂ ∧ Read a P₁ y ∧ x = y.expandFn s c ∧
-            ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ := by
-        intro P₁' P₂' e x htr hr
-        obtain ⟨Q, y, hry, hx, hy, hQ⟩ := Read.of_expand_tr hr
-        obtain ⟨R, rfl, hR⟩ := Value.trProjs_prefix_reflect hry hy hrv hend
-          (by rw [hQ, htr])
-        cases R with
-        | nil => simp only [Value.trProjs, reduceCtorEq] at hR
-        | cons e' R' =>
-            simp only [Value.trProjs, Value.isGuard_false hy, Bool.false_and,
-              Bool.false_eq_true, ↓reduceIte, List.cons.injEq] at hR
-            obtain ⟨rfl, -⟩ := hR
-            exact ⟨Q, R', y, rfl, hry, hx, hy⟩
-      refine ⟨Value.trProjs s a P, _, hrv.expandFn, ⟨?_, ?_⟩, rfl⟩
-      case refine_1 =>
-        intro P₁' P₂' ℓ' α₀ α τ_p_0 τ_p v_c htr hr
-        obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
-        obtain ⟨τ_p_00, τ_p₀, v₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
-        exact hmb P₁ P₂ ℓ' α₀ α τ_p_00 τ_p₀ v₀ rfl hry
-      case refine_2 =>
-        intro P₁' P₂' res ℓ' α₀ α τ_p v_c vis' β₀ β τ_f τs' htr hr
-        obtain ⟨P₁, P₂, y, rfl, hry, hx, hy⟩ := reflect htr hr
-        obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, -, -, -, -⟩ := Value.expand_eq_resLoan hx.symm hy
-        exact hrs P₁ P₂ res ℓ' α₀ α τ_p₀ v₀ vis' β₀ β τ_f₀ τs₀ rfl hry
+      exact ⟨Value.trProjs s a P, _, hrv.expandFn, HiddenPathConds.expandFn hrv hP hend, rfl⟩
     have hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α : BC.LftSet} {α : Option Lifetime}
         {τ_f : BC.Value} {τs : List BC.Value} {w' : Value},
         w' = (Value.cyclicMutLoan vis ℓ Α α τ_f τs).expandFn s c →

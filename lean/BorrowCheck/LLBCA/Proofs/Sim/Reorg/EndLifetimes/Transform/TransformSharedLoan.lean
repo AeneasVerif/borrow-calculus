@@ -254,7 +254,8 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
-        .refl rfl, fun hm => h.sharedView hm (BC.Ctx.Le.refl Γ),
+        .refl rfl, ⟨fun hm hle hsat hview => h.sharedView hm hle hsat hview,
+          fun hle hs => h.satBelow_rev hle hs⟩,
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

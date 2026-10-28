@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SubtypeStepsPreservation
 
 @[expose] public section
 
@@ -2020,7 +2021,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2042,10 +2043,8 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
   have hrootLoan := hloan.append
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hwf_l := hwf.wellTyped_of_envRead hrootLoan
-  /- Inherited blocker: unconditional shared-view preservation is admitted
-  because Symbolic-Elim may erase the required view. -/
-  have hshared' : SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
-    hloanSteps.sharedSubtype hwf.declsWf (BC.ExtSubtypeMode.isShared_sharedExists _) hwf_l hshared
+  have hshared' : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ :=
+    hshared.subtypeSteps hloanSteps hwf.declsWf hwf_l
   exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, hshared'⟩
 
 private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}

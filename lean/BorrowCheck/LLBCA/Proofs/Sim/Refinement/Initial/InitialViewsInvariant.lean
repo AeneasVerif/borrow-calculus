@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsPlace
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViewSat
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenMove
@@ -175,7 +176,9 @@ theorem Env.InitialViews.wellFormed
         have hwout := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
           (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
         exact ⟨π_l, vis, β, d, hl', hle,
-          hd.sharedSubtype (BC.ExtSubtypeMode.isShared_sharedExists _) hwout ht⟩
+          ht.map (fun _ hs => hd.satBelow hs)
+            (fun _ hle h => (hd.mono hle).sharedSubtype
+              (BC.ExtSubtypeMode.isShared_sharedExists _) hwout h)⟩
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}

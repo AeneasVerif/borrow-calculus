@@ -16,8 +16,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hsatL : Env.LoanViewsSat (Γ.killSet Alpha) Ω) :
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -27,7 +26,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
+        SharedSubtypeVT.UpToSat D Δ (Γ.killSet Alpha) (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
@@ -41,9 +40,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     ⟨α₀, hα₀Live, hα₀β⟩
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
-  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ,
-    hloanView (BC.ExtSubtypeMode.isShared_sharedExists _)
-      (hsatL hborrow hα₀Live hloan) hshared⟩
+  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ, hloanView.upToSat hshared⟩
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.
@@ -59,7 +56,6 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hsatL : Env.LoanViewsSat (Γ.killSet Alpha) Ω)
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
@@ -81,7 +77,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     crlContent := h.crlContent hwf
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
-    sbToSl := h.sbToSl hwf hnosb hsatL
+    sbToSl := h.sbToSl hwf hnosb
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_ }

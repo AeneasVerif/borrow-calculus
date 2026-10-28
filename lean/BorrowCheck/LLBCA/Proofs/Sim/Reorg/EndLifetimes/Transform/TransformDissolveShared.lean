@@ -1050,7 +1050,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω₂ π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'
@@ -1071,9 +1071,10 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         (Multiset.nodup_of_le (hloan'.append (.shrLoan rfl rfl (.base rfl rfl))).hiddenAdtM_le
           hnodup₂)
         hvf (hval.read hrootLoan)
-      exact hresult.sharedView (Or.inr ⟨_, rfl⟩) (BC.Ctx.Le.refl Γ) hshared
+      exact hshared.transport (fun hle hs => hresult.satBelow_rev hle hs)
+        (fun hm hle _ hview => hresult.sharedView hm hle hview)
   | inner _ _ hsteps' =>
-      exact hsteps'.sharedSubtype hwf.declsWf (Or.inr ⟨_, rfl⟩) ⟨_, hwfl⟩ hshared
+      exact hshared.subtypeSteps hsteps' hwf.declsWf ⟨_, hwfl⟩
 
 end BorrowCheck.LLBCA
 

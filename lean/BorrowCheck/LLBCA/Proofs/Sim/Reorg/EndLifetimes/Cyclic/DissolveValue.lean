@@ -2401,6 +2401,23 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
 
 /-! ## 7 — the bundle -/
 
+/-- The hidden constraints justified below the mode inside the result of a dissolve give
+    those of its source, in every weakening of the context. -/
+theorem Value.DissolveResult.satBelow_rev {Γ : LftCtx} {Α : BC.LftSet} {ℓ₀ : LoanId}
+    {v_f source : Value} {mode : Bool}
+    (h : Value.DissolveResult D Δ Γ Α ℓ₀ v_f source mode) {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ')
+    (hs : Value.SatBelow Γ' H m (Value.dissolveAt ℓ₀ v_f source)) :
+    Value.SatBelow Γ' H m source := by
+  /- TODO(exadt-w3): reverse transport of the hidden constraints justified below the mode
+     (`Value.SatBelow`) along a dissolve, needed to transport the views up to saturation of the
+     shared loans whose contents it changes: the dissolve replaces the cyclic mutable loan `ℓ₀`,
+     which has no child, by the retained value `v_f`, so the ADT values of the source are read in
+     the result at the same paths with the same hidden lists and the prefixes of those paths keep
+     their mutable borrows and reserved loans; needs the read correspondence of
+     `Value.dissolveAt`. -/
+  exact sorry
+
 /-- **W4** — the structural bundle of `Value.dissolveAt`, the analogue of
     `Value.endHardShrBorrows_result` (`EndShrBorrowsInvariant.lean`) for the
     cycle dissolution.

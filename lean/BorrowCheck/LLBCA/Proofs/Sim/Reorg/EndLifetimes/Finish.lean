@@ -3701,6 +3701,47 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_right_inv
   | adt | cons =>
       simp only [reduceCtorEq] at *
 
+private theorem Value.EndLifetimes.var_right_inv {Ξ : LftCtx} {v current : Value}
+    {a : String} (h : v.EndLifetimes D Ξ (.var a current)) : ∃ source, v = .var a source := by
+  cases h with
+  | ifThenElse hs ht => cases ht
+  | resLoan hv ht | resBorrow hv ht | activatedResLoan hv ht | activatedResBorrow hv ht
+  | cyclicResLoan hv ht | cyclicResBorrow hv ht | fnPtr hv ht | ghost hv ht => cases ht
+  | var hsource htarget hinner =>
+      injection htarget
+      subst_vars
+      exact ⟨_, rfl⟩
+  | cyclicMutBorrow hsource htarget hp₀ hp hc₀ hc hinner => cases htarget
+  | lit hsource htarget => cases htarget
+  | tuple hsource htarget hlen hcomponents => cases htarget
+  | mutLoan hsource htarget hf hlen hs => cases htarget
+  | mutBorrow hsource htarget hpin hp hc => cases htarget
+  | deadMutBorrow hsource htarget hp₀ hp hc₀ hc => cases htarget
+  | cyclicMutLoan hsource htarget hf hlen hs => cases htarget
+  | virtualMutLoan hsource htarget hinner hf hlen hs => cases htarget
+  | fakeMutLoan hsource htarget hinner => cases htarget
+  | shrLoan hsource htarget hinner => cases htarget
+  | shrBorrow hsource htarget h₀ hτ => cases htarget
+  | deadShrBorrow hsource htarget hτ₀ hτ => cases htarget
+  | box hsource htarget hinner => cases htarget
+  | botNone hsource htarget => cases htarget
+  | botSome hsource htarget hinner => cases htarget
+  | adt | cons =>
+      simp only [reduceCtorEq] at *
+
+/-- Ending lifetimes keeps the values whose children `shared_hidden_constraints` does not
+    visit. -/
+private theorem Value.EndLifetimes.shcOpaque_left {Ξ : LftCtx} {v x : Value}
+    (h : v.EndLifetimes D Ξ x) (hx : x.ShcOpaque) : v.ShcOpaque := by
+  rcases hx.cases with ⟨a, w, rfl⟩ | ⟨ℓ, Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
+    ⟨vis, ℓ, Α_c, β₀, β, τ_f, τs, w, rfl⟩
+  · obtain ⟨source, rfl⟩ := h.var_right_inv
+    trivial
+  · obtain ⟨A₀, σ_p_0, σ_p, σ_c_0, σ_c, source, rfl, -⟩ := h.cyclicMutBorrow_right_inv
+    trivial
+  · obtain ⟨A₀, f₀, ts₀, c₀, rfl, -⟩ := h.cyclicResLoan_right_inv
+    trivial
+
 /-- Ending lifetimes preserves the head constructor of a value, hence its loan
     identifier. -/
 private theorem Value.EndLifetimes.loanId_eq
@@ -4262,6 +4303,76 @@ private theorem Value.EndLifetimes.conditional_right_inv
   | box hs ht | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | fnPtr hs ht | ghost hs ht => cases ht
 
 
+/-- Ending lifetimes keeps an ADT value, with its hidden list. -/
+private theorem Value.EndLifetimes.adt_left_inv {Ξ : LftCtx} {v' : Value} {T : String} {n : Nat}
+    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {vs : List Value} {ηs : List Lifetime}
+    (h : (Value.adt T n cons αs? τs vs ηs).EndLifetimes D Ξ v') :
+    ∃ T' n' cons' αs'? τs' vs', v' = .adt T' n' cons' αs'? τs' vs' ηs := by
+  cases h with
+  | adt hsource htarget =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, _, _, _, _, rfl⟩
+  | cons hsource htarget =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, _, _, _, _, rfl⟩
+  | lit hsource | var hsource | mutLoan hsource | cyclicMutLoan hsource | fakeMutLoan hsource
+  | shrLoan hsource | shrBorrow hsource | deadShrBorrow hsource | resBorrow hsource
+  | activatedResBorrow hsource | cyclicResBorrow hsource | resLoan hsource
+  | activatedResLoan hsource | ghost hsource | cyclicResLoan hsource | box hsource
+  | botNone hsource | botSome hsource | tuple hsource | mutBorrow hsource
+  | deadMutBorrow hsource | cyclicMutBorrow hsource | virtualMutLoan hsource | fnPtr hsource
+  | ifThenElse hsource =>
+      cases hsource
+
+/-- The hidden constraints justified inside a value below the mode are kept by ending
+    lifetimes (the ADT values keep their hidden lists, the mutable borrows and reserved loans
+    their initial lifetimes). -/
+private theorem Value.SatBelow.of_endLifetimes {Ξ Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {v v' : Value} (hend : v.EndLifetimes D Ξ v')
+    (h : Value.SatBelow Γ' H m v') : Value.SatBelow Γ' H m v := by
+  refine h.of_reads ?_ ?_ ?_ ?_
+  · intro P T n cons αs? τs vs ηs hr
+    obtain ⟨r', hr', hend'⟩ := hend.read hr
+    obtain ⟨T', n', cons', αs'?, τs', vs', rfl⟩ := Value.EndLifetimes.adt_left_inv hend'
+    exact ⟨T', n', cons', αs'?, τs', vs', hr'⟩
+  · intro P ℓ α₀ α τ_p_0 τ_p v_c hr
+    obtain ⟨r, hr', hend'⟩ := hend.read_right hr
+    obtain ⟨σ_p_0, σ_p, source, rfl, -, -, -⟩ := Value.EndLifetimes.mutBorrow_right_inv hend'
+    exact ⟨ℓ, α, σ_p_0, σ_p, source, hr'⟩
+  · intro P res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hr
+    obtain ⟨r, hr', hend'⟩ := hend.read_right hr
+    obtain ⟨p₀, f₀, ts₀, c₀, rfl, -, -, -, -⟩ := Value.EndLifetimes.resLoan_right_inv hend'
+    exact ⟨res, ℓ, α, p₀, c₀, vis, β₀, β, f₀, ts₀, hr'⟩
+  · intro P x hr hx
+    obtain ⟨r, hr', hend'⟩ := hend.read_right hr
+    exact ⟨r, hr', hend'.shcOpaque_left hx⟩
+
+/-- Ending the lifetimes dead in `Ξ` is a context ending in every weakening of `Ξ`. -/
+private theorem SharedEndCtx.of_ctxLe {Ξ Γ' : LftCtx} (hle : BC.Ctx.Le Ξ Γ') :
+    SharedEndCtx Γ' Γ' Ξ where
+  endCtx := by
+    have heq : ∀ α : Option Lifetime, BC.LftEq Γ' α (BC.LftCtx.endLft Ξ α) := by
+      intro α
+      by_cases hd : BC.LftDead Ξ α
+      case pos =>
+        rw [BC.LftCtx.endLft, if_pos hd]
+        exact ⟨.deadLe (hle.lftDead hd), .deadLe .empty⟩
+      case neg =>
+        rw [BC.LftCtx.endLft, if_neg hd]
+        exact ⟨.refl rfl, .refl rfl⟩
+    refine ⟨fun {α β} h => (heq α).2.trans (h.trans (heq β).1), fun {α} h => ?_⟩
+    by_cases hd : BC.LftDead Ξ α
+    case pos =>
+      rw [BC.LftCtx.endLft, if_pos hd]
+      exact .empty
+    case neg =>
+      rw [BC.LftCtx.endLft, if_neg hd]
+      exact h
+  endedDead := fun h => hle.lftDead h
+
 private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ Γ₀ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
@@ -4569,18 +4680,20 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.endLifetime_eq_self' hloanNone.1] at hle'
         have hrootLoan := hloan.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl))
-        have hsub' :=
-          hsub.endLifetimesCtxRec hwf.declsWf hshared
-            (Env.wellFormed_read_at hwf.bindingsWf hrootLoan).bcWellFormed
-            ((Env.wellFormed_read_at hwf.bindingsWf hrootLoan).weak hwf.declsWf)
-            (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1 hv_l h₀
-            (hvalid.read hrootLoan)
         have hm : (BC.ExtSubtypeMode.sharedExists (some α₀)).endLft (Γ.killSet Alpha) =
             .sharedExists (some α₀) := by
           simp only [BC.ExtSubtypeMode.endLft]
           rw [BorrowCheck.BC.LftCtx.endLft_eq_self hα₀]
+        have hwσ := (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1
+        refine ⟨π_l, vis_l, β, _, hloan', hle', fun _ Γ'' hle'' hnew hs => ?_⟩
+        have hsub' :=
+          (hsub hwσ Γ'' hle'' hnew (hs.of_endLifetimes hv_l)).endLifetimesCtxRec hwf.declsWf
+            (SharedEndCtx.of_ctxLe hle'')
+            (Env.wellFormed_read_at hwf.bindingsWf hrootLoan).bcWellFormed
+            ((Env.wellFormed_read_at hwf.bindingsWf hrootLoan).weak hwf.declsWf)
+            hwσ hv_l h₀ (hvalid.read hrootLoan)
         rw [hm] at hsub'
-        exact ⟨π_l, vis_l, β, _, hloan', hle', hsub'⟩
+        exact hsub'
     | _ => simp only [reduceCtorEq] at *
 
 private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}

@@ -1064,7 +1064,7 @@ theorem Env.resolveReserved_sbToSl
       EnvRead Ω₂ π_b (.shrBorrow k a₀ initial β currentType) →
       ∃ π_l vis α value,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some a₀)) value initial := by
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀)) value initial := by
   intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
   obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl hsource
@@ -1074,10 +1074,16 @@ theorem Env.resolveReserved_sbToSl
   have hroot := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
   refine ⟨πl, vis', a', value', hloan', .trans hle hle', ?_⟩
   have hm := BC.ExtSubtypeMode.isShared_sharedExists (some a₀)
-  exact hrel.sharedSubtype hwf.declsWf hm
+  have hresolved : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some a₀))
+      (Value.resolveReservedAt ℓ returned value₀) initial := by
+    /- TODO(exadt-w3): the views up to saturation through the reserved-loan resolution, in each
+       extension `Γ'` of `Γ`: `resolve_shared_view` is restricted to `Γ' = Γ` in the
+       `shared-exists` modes (the view of the returned value, `resolve_returned_view`, is
+       established at `Γ`), and the reverse transport of the hidden constraints justified inside
+       the resolved content is missing. -/
+    exact sorry
+  exact hresolved.subtypeSteps hrel hwf.declsWf
     (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
-    (resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-      hview hm (BC.Ctx.Le.refl Γ) (fun _ => rfl) hroot)
 
 end
 

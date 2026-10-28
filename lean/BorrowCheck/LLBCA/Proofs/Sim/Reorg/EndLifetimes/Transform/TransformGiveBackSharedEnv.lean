@@ -847,7 +847,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow⟩ := hSharedBorrow hborrow'
   obtain ⟨π_l, vis, β, v_l, hloan, hα₀β, hshared⟩ :=
@@ -857,8 +857,8 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
   obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, hvalueTransform⟩ :=
     hSharedLoan hloan husable
   exact ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ,
-    hvalueTransform.sharedView (by simp [BC.ExtSubtypeMode.IsShared]) (BC.Ctx.Le.refl Γ)
-      hshared⟩
+    hshared.transport (fun hle hs => hvalueTransform.satBelow_rev hle hs)
+      (fun hm hle _ hview => hvalueTransform.sharedView hm hle hview)⟩
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
@@ -877,7 +877,7 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime) (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hr
   apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget ?_ hwf hlive hr
   intro π k a₀ initial β current hread

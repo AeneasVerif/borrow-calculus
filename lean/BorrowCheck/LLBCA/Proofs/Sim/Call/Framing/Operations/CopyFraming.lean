@@ -193,7 +193,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp P name w hr
     exact Value.Frozen.mono (Γ := payloadBase Γ₀ Γ.hidden) (fun _ h => h) (hvars p hp hr)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
-    wellFormedAndLive_restore hforward hback
+    wellFormedAndLive_restore hforward hback rfl
       (tyVars_copyContext hf hcs hty) hvarsΞ hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf ⟨hm.1, fun ρ he hd => hm.2 ρ he (hback.lftDead hd)⟩ hwΞ hc ha hr
@@ -211,7 +211,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp P name w hr
     exact (houtVars p hp hr).payloadBase_frozenValue hf
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
-    wellFormedAndLive_restore hback hforward
+    wellFormedAndLive_restore hback hforward rfl
       hw.tyVarsWf houtVarsΓ hout
   exact ⟨out, copy_mono hw.declsWf hback (fun _ ha => ha)
     ⟨_, _, _, (hw.wellFormed_of_envRead hr).choose_spec⟩ hcopied, hto, houtAmbient, houtVars⟩

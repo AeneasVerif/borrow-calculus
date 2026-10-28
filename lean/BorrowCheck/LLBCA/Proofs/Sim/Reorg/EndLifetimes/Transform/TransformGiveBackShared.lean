@@ -52,6 +52,20 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
       ⟨(hpres hwf).1, fun hm hview => (hpres hwf).2 hm (by exact sorry) hview⟩⟩
 }
 
+/-- The hidden constraints justified below the mode inside the target of a shared transform
+    give those of its source, in every weakening of the context. -/
+theorem Value.SharedTransform.satBelow_rev {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (h : Value.SharedTransform D Δ Γ source target) {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ') (hs : Value.SatBelow Γ' H m target) :
+    Value.SatBelow Γ' H m source := by
+  /- TODO(exadt-w3): reverse transport of the hidden constraints justified below the mode
+     (`Value.SatBelow`) along a `Value.SharedTransform` (give-back writes, virtual-to-fake,
+     reserved-loan transports), needed to transport the views up to saturation of the shared
+     loans whose contents they change: as for `Value.EndTransform.satBelow_rev`, to be carried as
+     a field and proved per transform (the give-back writes below the loan a value whose
+     constraints the target justifies; subtyping keeps the recorded constraints exactly). -/
+  exact sorry
+
 theorem Value.SharedTransform.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value}
     (hwf : v.WellFormed D Δ Γ Α true) :

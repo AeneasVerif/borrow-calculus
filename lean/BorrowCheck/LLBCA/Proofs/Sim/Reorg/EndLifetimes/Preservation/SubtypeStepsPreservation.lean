@@ -116,6 +116,21 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     SharedSubtypeVT D Δ Γ' m target τ :=
   hsteps.sharedSubtype_of_le_true hD hm hΓΓ' hΓwf hwfΓ hWfΓ'
     (hwf.imp fun _ hw => hw.to_allowDead) hsat hview
+
+/-- The shared views up to saturation are kept along a chain of subtyping steps: the hidden
+    constraints justified below the mode in the target give those of the source (subtyping keeps
+    the recorded constraints exactly), which give the hypothesis of the view transport when the
+    lifetime of the mode is not hidden. -/
+theorem SharedSubtypeVT.UpToSat.subtypeSteps {Δ : TyVarCtx} {Γ : LftCtx} {allowDead : Bool}
+    {source target : Value} {α₀ : Lifetime} {τ : BC.Value}
+    (hsteps : SubtypeSteps D Δ Γ source target) (hD : D.WellFormed)
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ Α allowDead)
+    (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) source τ) :
+    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) target τ :=
+  h.transport (fun _ hs => hsteps.satBelow_rev hs)
+    (fun hm hle hsat hview => hsteps.sharedSubtype_of_le hD hm hle (BC.Ctx.Le.refl _)
+      (BC.Ctx.Le.refl _) hle hwf hsat hview)
+
 end BorrowCheck.LLBCA
 
 end

@@ -15,7 +15,7 @@ private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
   | .shrBorrow ℓ α₀ τ₀ _ _ =>
       ∃ π_l vis β vl, EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
         BC.LftLe Γ (some α₀) β ∧
-        SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) vl τ₀
+        SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) vl τ₀
   | _ => True
 
 private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
