@@ -58,14 +58,14 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
-    simpleEndRun_framed hihard hshard hnohard hvhard
+    simpleEndRun_framed hihard hhid hshard hnohard hvhard
   have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
-    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
+    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hhid hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
-    Env.dissolveRun_checked hie hse hhe simpleProps.1
+    Env.dissolveRun_checked hie hhid hse hhe simpleProps.1
   have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, hsf, hhf, hnf, hvf⟩ :=
-    simpleEndRun_framed hic hsc hhc hvc
+    simpleEndRun_framed hic hhid hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
   have hsteps : ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans

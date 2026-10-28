@@ -156,7 +156,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       hs rfl rfl rfl rfl rfl rfl rfl hwLoan hwBorrow
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
-  have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
+  have hlocal := hinv.resBorrow_activation_local hhid hloan hborrow hdead hdisj hw hto hl
     hwLoan hwBorrow hs.hiddenAdtM_eq
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
@@ -173,7 +173,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     exact hinv.frozenOrHidden_not_dead hhid hdead hf.1
   have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
   have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
-  have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+  have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
   have hcontents : Ω₂.CyclicContents D Δ (Γ.killSet Alpha) := by
     -- TODO(exadt-w3): the content conjuncts of `Env.WellFormed` (P-SHV) after activating a
     -- reserved pair (two writes, at the loan and at the borrow): a retained value (of a cyclic

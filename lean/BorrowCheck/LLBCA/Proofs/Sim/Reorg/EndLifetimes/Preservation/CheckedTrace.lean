@@ -38,13 +38,13 @@ theorem ReorgEnd.Checked.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SimpleReorgEnd.checked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
     (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω')
-    (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hi : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     (hn : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>
-      obtain ⟨hi', hn'⟩ := SimpleReorgEnd.preserve hprefix hi hn
+      obtain ⟨hi', hn'⟩ := SimpleReorgEnd.preserve hprefix hi hhid hn
       exact ih.tail ⟨hi'.wellFormed, hi'.cyclicResPairsUnderVar, hlast.toDirect⟩
 
 end BorrowCheck.LLBCA

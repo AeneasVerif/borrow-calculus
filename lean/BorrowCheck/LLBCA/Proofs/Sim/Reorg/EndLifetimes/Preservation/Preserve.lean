@@ -132,7 +132,7 @@ private theorem avoid_of_noForbidden_kill_withConsumed {Γe : BC.LftCtx} {C : Fi
   exact Finset.notMem_empty _ hm
 
 /-- **The written content avoids the consumed hidden lifetimes** (Forgettable-MutableBorrow /
-    -ReservedLoan along an end-write, PROTOTYPE (a′)): the content image before the write avoids
+    -ReservedLoan along an end-write, rule change (a′)): the content image before the write avoids
     `C` (the new premise `no_forbidden(kill(Γ, β^?), toBC(v_c))`), and the write adds to it only
     lifetimes of the replacement image that are not hidden (`hnb`), hence outside `C ⊆ H`. -/
 private theorem Write.out_avoid {current out old new : Value} {Q : PathElems}
@@ -2122,7 +2122,12 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
     lifetimes of the replaced value. Writes that drop a retained value but keep its BC
     image (ReorgEnd-MutableBorrow-Kill writes `DMB(∅, τ_(p,0), τ_p, sharedCore(v_c),
     toBC(v_c))`) do not, and the typing of an enclosing retained value can then fail
-    (reports/exadt-proof-progress.md, session 2026-10-26h). -/
+    (reports/exadt-proof-progress.md, session 2026-10-26h).
+
+    The Forgettable-Tuple / -Adt cases of `forgettableU` use two more facts: the replacement's
+    image adds only lifetimes that are not live hidden ones (`hnewBC`), and the hidden lifetimes
+    of the written value are live hidden lifetimes (`hsrcHidden`; at a root, from `hiddenSub`
+    and Reorg-EndLifetimes' premise `Α ∩ hidden(Γ) = ∅`, `Env.ReorgInvariant.hiddenOf_live`). -/
 private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {hidden : Bool} {allowDead : Bool} {source target old new : Value}
@@ -2981,7 +2986,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 rw [hget] at hc
                 /- The siblings' binding budgets are hidden (`hUH`); the written component's
                    mutable borrows / reserved loans avoid them by their premise
-                   `no_forbidden(kill(Γ, β^?), toBC(v_c))` (PROTOTYPE (a′)). -/
+                   `no_forbidden(kill(Γ, β^?), toBC(v_c))` (rule change (a′)). -/
                 have hsibH : (lftBudgetSumExcept Us index).toFinset ⊆ (Γ.killSet Alpha).hidden :=
                   fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
                     (le_trans (lftBudgetSumExcept_le_sum Us index) hsumU)
@@ -3188,7 +3193,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               rw [hΓfC] at hc ⊢
               cases cons with
               | false =>
-                /- The fields of a folded value are checked consuming nothing (PROTOTYPE rule
+                /- The fields of a folded value are checked consuming nothing (rule
                    (i′)); the field's binding budget is among its hidden lifetimes. -/
                 have hUiH : Us[index].toFinset ⊆ (Γ.killSet Alpha).hidden := by
                   have hYi := hconsF rfl index hi hiY
@@ -3202,7 +3207,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               | true =>
                 /- As in the tuple case: the other fields' binding budgets are hidden (`hUH`), and
                    the written field's mutable borrows / reserved loans avoid them by their
-                   premise `no_forbidden(kill(Γ, β^?), toBC(v_c))` (PROTOTYPE (a′)). -/
+                   premise `no_forbidden(kill(Γ, β^?), toBC(v_c))` (rule change (a′)). -/
                 obtain ⟨-, hsumU, -⟩ := hconsT rfl
                 have hsibH : (lftBudgetSumExcept Us index).toFinset ⊆ (Γ.killSet Alpha).hidden :=
                   fun x hx => hUH (Multiset.mem_toFinset.mpr (Multiset.mem_of_le
@@ -3404,15 +3409,13 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hsrcHidden : source.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
-  /- TODO(exadt-w3): PROTOTYPE (a′): the two facts the Forgettable-Tuple / -Adt cases of
-     `forgettableU` now use, to be threaded from the callers: the replacement's image adds only
-     non-hidden lifetimes (`hnewBC`, PreserveHard has it), and the hidden lifetimes of the
-     written value are hidden in the context (`hinv.hiddenInv.hiddenSub` at the root). -/
   Value.endWrite_preserves_transport_var hD hsourceWf hsourceEndable hread hwrite
     hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden
-    hnewFresh sorry sorry
+    hnewFresh hnewBC hsrcHidden
 
 /-- The `ForgetSide`-free transport interface. -/
 theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
@@ -3444,11 +3447,14 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hsrcHidden : source.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_side hD hsourceWf hsourceEndable hread
     hwrite hnewWf (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
-    hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh
+    hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh hnewBC
+    hsrcHidden
 
 /-- The `∅`-indexed special case of `Value.endWrite_preserves_transport`: a
     replacement well formed at the empty index is well formed at *every* index,
@@ -3478,7 +3484,9 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ source.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hsrcHidden : source.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_side hD hsourceWf hsourceEndable hread hwrite
     (fun {mode} hm _ => by
@@ -3489,7 +3497,39 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           | false => exact (hAD ▸ hnewWf).of_empty_alpha
           | true => exact absurd (hm hAD) (by simp))
     (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le))
-    hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh
+    hnewEndable hnewFrozen hnewSubtype hnewOrigin hsrcVal hnewVal hnewHidden hnewFresh hnewBC
+    hsrcHidden
+
+/-- The hidden lifetimes of the environment are live hidden lifetimes of `kill(Γ, Α)`: they are
+    hidden in `Γ` (`hiddenSub`), and Reorg-EndLifetimes ends no hidden lifetime
+    (`Α ∩ hidden(Γ) = ∅`), so killing `Α` keeps them (`LftCtx.hidden_subset_killSet`). -/
+theorem Env.ReorgInvariant.hiddenOf_live {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅) :
+    Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+  hinv.hiddenInv.hiddenSub.trans (LftCtx.hidden_subset_killSet hhid)
+
+/-- `Env.ReorgInvariant.hiddenOf_live` for a value read in the environment. -/
+theorem Env.ReorgInvariant.read_hiddenOf_live {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env} {π : Path} {v : Value}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
+    (hr : EnvRead Ω π v) : v.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+  hr.hiddenOf_subset.trans (hinv.hiddenOf_live hhid)
+
+/-- The image-lifetime side condition of the end-write transports for a replacement whose image
+    mentions only lifetimes of the replaced value's image. -/
+theorem Value.newBC_of_subset {old new : Value} {H : Finset Lifetime}
+    (h : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ H :=
+  fun _ hx => Or.inl (h hx)
+
+/-- The image-lifetime side condition of the end-write transports for a replacement whose
+    non-hidden image lifetimes are those of the replaced value's image (`hnewBC` of
+    `Env.ReorgInvariant.preserve_end_write`), read in `kill(Γ, Α)`. -/
+theorem Value.newBC_killSet {old new : Value} {Γ : LftCtx} {Alpha : Finset Lifetime}
+    (h : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ Γ.hidden) :
+    ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden :=
+  fun x hx => (h x hx).imp_right fun hn hk => hn (Finset.mem_inter.mp hk).1
 
 structure Env.EndWritePreserves
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
@@ -3542,10 +3582,10 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead := by
-  /- TODO(exadt-w3): PROTOTYPE (a′): `hnewBC` and `hidden(root) ⊆ hidden(Γ)` at every root
-     (`Value.endWrite_preserves_transport_var`), as in `Value.endWrite_preserves_transport_side`. -/
   cases hread with
   | @base root hlook hreadValue =>
       cases hwrite with
@@ -3564,7 +3604,8 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
           /- The environment-level descent index is the value-level one taken
              from the binding the path names. -/
           have hrootVal : root.AllValidLifetimes Γv := hval (b, root) (List.mem_of_getElem? hget)
-          have hrootH : root.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden := sorry
+          have hrootH : root.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+            (EnvRead.hiddenOf_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl))).trans hΩHidden
           have hrootFresh : ∀ x ∈ new.hiddenAdt, x ∈ root.hiddenAdt → x ∈ old.hiddenAdt :=
             fun x hx hr => hnewFresh x hx
               (EnvRead.hiddenAdt_subset (π := ⟨π.pos, []⟩) (.base hlook (.base rfl rfl)) hr)
@@ -3579,7 +3620,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
               Value.endWrite_preserves_transport_var (hidden := false) hD
                 hsourceWf (fun _ => hEnd) hreadValue
                 hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
-                hnewSubtype hnewOrigin hrootVal hnewVal hnewHidden hrootFresh sorry hrootH
+                hnewSubtype hnewOrigin hrootVal hnewVal hnewHidden hrootFresh hnewBC hrootH
             refine {
               bindingsWf :=
                 update_forall
@@ -3620,7 +3661,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
               Value.endWrite_preserves_transport_var (hidden := true) hD
                 hsourceWf (fun h => by cases h) hreadValue
                 hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
-                hnewSubtype hnewOrigin hrootVal hnewVal hnewHidden hrootFresh sorry hrootH
+                hnewSubtype hnewOrigin hrootVal hnewVal hnewHidden hrootFresh hnewBC hrootH
             refine {
               bindingsWf :=
                 update_forall
@@ -3696,11 +3737,13 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_var hD hbindingsWf hall hdrop hread
     hnewWf hnewForget hnewEndable hnewNoHard hnewCovered (fun _ => hnewFrozen) hnewSubtype hnewOrigin
-    hval hnewVal hnewHidden hnewFresh
+    hval hnewVal hnewHidden hnewFresh hnewBC hΩHidden
 
 theorem EnvRead.frozen_of_var_path {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hvars : ∀ {π name inner}, EnvRead Ω π (.var name inner) → inner.Frozen Γ)
@@ -3757,11 +3800,14 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_side hD hbindingsWf hall hdrop hread
     hnewWf (fun _ hsh _ hf => (hnewForget hf).mono_budget (hsh.mono hnewHidden.le)) hnewEndable
     hnewNoHard hnewCovered hnewFrozen hnewSubtype hnewOrigin hval hnewVal hnewHidden hnewFresh
+    hnewBC hΩHidden
 
 /-- The `∅`-indexed special case of `EnvWrite.endWrite_preserves_transport`. -/
 theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
@@ -3797,7 +3843,9 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hnewOrigin : BCOriginStep D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes Γv) (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hnewBC : ∀ x ∈ new.toBC.lifetimes, x ∈ old.toBC.lifetimes ∨ x ∉ (Γ.killSet Alpha).hidden)
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport hD hbindingsWf hall hdrop hread
     (fun {mode} hm _ => by
@@ -3809,6 +3857,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
           | true => exact absurd (hm hAD) (by simp))
     (fun hf => hnewForget hf)
     hnewEndable hnewNoHard hnewCovered hnewFrozen hnewSubtype hnewOrigin hval hnewVal hnewHidden hnewFresh
+    hnewBC hΩHidden
 
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}

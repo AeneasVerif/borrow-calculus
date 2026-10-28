@@ -243,7 +243,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hw : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hr : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    {Γv : LftCtx} (hval : current.AllValidLifetimes Γv) :
+    {Γv : LftCtx} (hval : current.AllValidLifetimes Γv)
+    (hsrcHidden : current.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     ∃ cut, Write current P
         (if res_b then
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -300,7 +301,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Value.fresh_of_hiddenAdt_eq_empty (by
       cases res_b with
       | false => simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.hiddenAdt]
-      | true => simp only [borrowNew, ↓reduceIte, Value.hiddenAdt])),
+      | true => simp only [borrowNew, ↓reduceIte, Value.hiddenAdt]))
+    (Value.newBC_of_subset (hto ▸ subset_rfl)) hsrcHidden,
     hwrite.toBC_congr hr hto⟩
   · intro mode hm hold
     obtain rfl := hm rfl
@@ -313,7 +315,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
@@ -342,6 +344,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
     Value.wrap_resBorrow_cyclic hinv.wellFormed.declsWf
       (hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
       hborrow hdead (hinv.allValid.read hloan).2.2.2.2.1
+      (Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl)
   let loanNew := if res then
     Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
       (.activationCyclicResLoan vis ℓ ∅ β₀ β_l f_l ts_l cut) current.hiddenOf.toList
@@ -537,7 +540,8 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hnoHard : ¬ old.HardHeadLive (Γ.killSet Alpha))
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hnewVal : new.AllValidLifetimes Γv)
     (hnewHidden : Value.HiddenGrows old new)
-    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt) :
+    (hnewFresh : ∀ x ∈ new.hiddenAdt, x ∈ Ω.hiddenAdt → x ∈ old.hiddenAdt)
+    (hΩHidden : Ω.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
@@ -553,7 +557,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun _ hsh _ hf => hforget hsh hf) he (fun h => (hnoHard h.hardHeadLive).elim)
     (fun h _ => (hnoHard h).elim)
     (fun hf => (hnotFrozen hf).elim) (.refl hto) (BCOriginStep.refl hto)
-    hval hnewVal hnewHidden hnewFresh
+    hval hnewVal hnewHidden hnewFresh (Value.newBC_of_subset (hto ▸ subset_rfl)) hΩHidden
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
@@ -636,6 +640,32 @@ theorem Value.resLoan_activation_hiddenGrows {res vis : Bool} {ℓ : LoanId} {α
     | true =>
         simp only [↓reduceIte, Value.retained, hret, Value.hiddenOf, Value.hiddenAdt,
           Multiset.coe_toList, zero_add, le_refl]
+
+/-- The value written at the loan by ReorgEnd-ReservedBorrow-Activate has exactly the hidden
+    lifetimes of the loan's content. -/
+theorem Value.resLoan_activation_hiddenOf {res vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value} :
+    (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList
+      else .ghost (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) current.hiddenOf.toList).hiddenOf =
+      current.hiddenOf := by
+  have hadt : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).hiddenAdt = ∅ := by
+    unfold Value.activationMutLoan Value.reservedFutureView
+    split
+    · simp only [Value.hiddenAdt]
+    · simp only [Value.hiddenAdt]
+  have hret : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).retained = 0 := by
+    unfold Value.activationMutLoan Value.reservedFutureView
+    split
+    · simp only [Value.retained]
+    · simp only [Value.retained]
+  cases res with
+  | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained,
+        hadt, hret, Finset.empty_val, zero_add, Multiset.coe_toList]
+  | true =>
+      simp only [↓reduceIte, Value.hiddenOf, Value.hiddenAdt, Value.retained, hadt, hret,
+        Finset.empty_val, zero_add, Multiset.coe_toList]
 
 /-- The BC loan premises of a forgettable reserved loan, at its own lifetime `β_l` and at the
     lifetime `β_l.getD β₀` of the loan its activation creates (`β₀ ≤ β_l` by well-formedness:
@@ -725,7 +755,7 @@ theorem Forgettable.resLoan_cyclicActivation {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -761,10 +791,11 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
       | true =>
           simp only [↓reduceIte, Value.hiddenAdt, Value.activationMutLoan,
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]))
+    (hinv.hiddenOf_live hhid)
 
 theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}
@@ -785,7 +816,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) Ω₂)
     (hretM : returned.hiddenAdtM = current.hiddenAdtM) :
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ := by
-  have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+  have hlocal₁ := hinv.resBorrow_activation_loan_local hhid hloan hdead hwLoan
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   have hwB := Env.wellFormed_read_at hlocal₁.bindingsWf hb₁ hinv.wellFormed.declsWf
   have hlLoan := hinv.allValid.read hloan
@@ -845,6 +876,10 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
       cases res_b with
       | false => simpa only [Bool.false_eq_true, ↓reduceIte, Value.hiddenAdt] using hx
       | true => simpa only [↓reduceIte, Value.hiddenAdt] using hx)))
+    (hwLoan.hiddenOf_toFinset_subset hloan (hinv.hiddenOf_live hhid)
+      (by
+        rw [Value.resLoan_activation_hiddenOf]
+        exact Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hloan) (e := .loan) rfl))
   exact ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩
 
 theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -879,7 +914,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) (hhid : Alpha ∩ Γ.hidden = ∅)
     {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {current cut : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -949,6 +984,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
           simp only [↓reduceIte, Value.hiddenAdt, Value.activationCyclicResLoan,
             Value.reservedFutureView, apply_ite Value.hiddenAdt, ite_self]
           exact hadtCut))
+    (hinv.hiddenOf_live hhid)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

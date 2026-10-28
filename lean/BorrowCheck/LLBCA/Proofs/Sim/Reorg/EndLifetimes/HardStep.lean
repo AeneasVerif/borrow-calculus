@@ -599,7 +599,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact BCOriginStep.mutLoan_le (β := some α) (BC.LftLe.deadLe .empty)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite hstep
+      hinv.preserve_end_write hhid hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback horigin hendable_r
         (fun h => absurd h.1 hα₀.not_live)
         (fun h _ => absurd h.1 hα₀.not_live) (by
@@ -622,10 +622,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inl rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
-      hcleanEnv.preserve hinv₁ hnosb₁
+      hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
-        (hcleanEnv.checked hinv₁ hnosb₁),
+        (hcleanEnv.checked hinv₁ hhid hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨trivial, hnone_c⟩, by
@@ -728,7 +728,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact BCOriginStep.mutLoan_le (BC.LftLe.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite hstep
+      hinv.preserve_end_write hhid hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback horigin (fun hold => by
           simpa only [Value.Endable] using
             hendable_r hold) (fun h => absurd h.1 hα₀.not_live)
@@ -752,10 +752,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         (by simpa only [Value.retained, Value.hiddenOf, Value.hiddenAdt] using hret_r)
         (hwrapBack α') (hwrapBC α' (Or.inr rfl))
     obtain ⟨hinv₂, hnosb₂⟩ :=
-      hcleanEnv.preserve hinv₁ hnosb₁
+      hcleanEnv.preserve hinv₁ hhid hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep).trans
-        (hcleanEnv.checked hinv₁ hnosb₁),
+        (hcleanEnv.checked hinv₁ hhid hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨hα'valid, hnone_c⟩, by
@@ -1066,6 +1066,23 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcmlHidden : Value.HiddenGrows (Value.mutLoan vis ℓ α₀ α_l τ_f τs)
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) :=
       .of_noHidden (by simp only [Value.hiddenAdt]) (by simp only [Value.retained])
+    have hcmlLfts : (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).toBC.lifetimes ⊆
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.lifetimes := by
+      intro x hx
+      cases vis with
+      | false => simpa only [Value.toBC] using hx
+      | true =>
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rcases hx with hx | hx
+          · refine Or.inl ?_
+            rcases hα'opt with h | h
+            · rw [h] at hx
+              simpa using hx
+            · rw [h] at hx
+              simp at hx
+          · exact Or.inr hx
+    have hvHidden : v.hiddenOf.toFinset ⊆ (Γ.killSet Alpha).hidden :=
+      Value.hiddenSub_child (hinv.read_hiddenOf_live hhid hborrow) (e := .deref) rfl
     have hloanValid := hinv.allValid.read hloan
     have hα'Live : BC.LftLiveOpt Γ α'_l := by
       rcases hsplit with ⟨_, rfl⟩ | ⟨_, rfl⟩
@@ -1080,6 +1097,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
         hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
         hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+        (Value.newBC_of_subset hcmlLfts) hvHidden
     have hv'Wf : v'_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
       hpres.wellFormed
     have hv'Valid : v'_c.AllValidLifetimes Γ :=
@@ -1166,6 +1184,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub hcmlOrigin
           hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
           hcmlHidden (Value.fresh_of_hiddenAdt_eq_empty (by simp only [Value.hiddenAdt]))
+          (Value.newBC_of_subset hcmlLfts) hvHidden
       exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).FrozenValue (Γ.killSet Alpha) →
@@ -1216,6 +1235,17 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             h | h
           · exact h
           · simp only [Value.hiddenAdt, Finset.notMem_empty] at h))
+        (Value.newBC_of_subset (by
+          intro x hx
+          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+          rcases hx with (hx | hx) | hx
+          · simp at hx
+          · exact Or.inl (Or.inr hx)
+          · have h := Write.toBC_lifetimes_subset_union (X := ∅) hwriteInner hreadInner
+              (by rw [Finset.union_empty]; exact hcmlLfts) hx
+            rw [Finset.union_empty] at h
+            exact Or.inr h))
+        (hinv.hiddenOf_live hhid)
     /- Lifetime validity. -/
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid
@@ -1493,7 +1523,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
-        (BC.LftLe.deadLe .empty) hwrite_l
+        (BC.LftLe.deadLe .empty) (Or.inr rfl) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
         (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,
@@ -1596,7 +1626,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hborrow hloan hdisj hα₀ hαPending
         rfl rfl hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
-        (BC.LftLe.refl rfl) hwrite_l
+        (BC.LftLe.refl rfl) (Or.inl rfl) hwrite_l
         hvalid₂ htarget₂ (Multiset.coe_toList _).symm.le
         (by rw [Multiset.coe_toList]) hret_r
     exact ⟨Ω₂, v_r, α'_l, τ_p_0, τ_p, τ_c_0, τ_c, _,
