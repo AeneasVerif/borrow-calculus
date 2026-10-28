@@ -131,6 +131,38 @@ theorem cross {ρ γ : Option Lifetime} {α₀ : Lifetime} {v w : Value}
 
 end Value.SatBelowMode
 
+/-- The saturation of a value below `ρ` (`Value.HiddenSatBelow`, given by the saturation of the
+    hidden constraints for the content of a shared loan, `HiddenSaturated.loansHiddenSat`) is the
+    hypothesis of the view transports in `shared-exists(ρ)`. -/
+theorem Value.SatBelowMode.of_hiddenSatBelow {Γ : LftCtx} {H : Finset Lifetime} {ρ : Lifetime}
+    {v : Value} (h : Value.HiddenSatBelow Γ ρ v) :
+    Value.SatBelowMode Γ H (.sharedExists (some ρ)) v := by
+  intro ρ' hm «λ» _ hle c hc
+  have hρ : ρ' = ρ := by
+    injection hm with hm'
+    injection hm' with hm''
+    exact hm''.symm
+  subst hρ
+  obtain ⟨ρ'', hm', hle', P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP⟩ :=
+    Value.sharedHiddenConstraints_witness v _ c hc
+  have hlam : ρ'' = «λ» := by
+    injection hm' with h₁
+    injection h₁ with h₂
+    exact h₂.symm
+  subst hlam
+  exact h c.shorter c.longer P (hle'.trans hle) ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP
+
+/-- The contents of the shared loans of a saturated environment satisfy the hypothesis of the
+    view transports in `shared-exists(ρ)`, for every lifetime `ρ` not hidden below the loan's
+    lifetime. -/
+theorem Env.LoansHiddenSat.satBelowMode {Γ : LftCtx} {Ω : Env} {H : Finset Lifetime}
+    (h : Env.LoansHiddenSat Γ Ω) {π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {ρ_ℓ : Option Lifetime} {v_l : Value} {ρ : Lifetime}
+    (hl : EnvRead Ω π_l (.shrLoan vis ℓ ρ_ℓ v_l)) (hρ : BC.LftLe Γ (some ρ) ρ_ℓ)
+    (hρh : ρ ∉ Γ.hidden) :
+    Value.SatBelowMode Γ H (.sharedExists (some ρ)) v_l :=
+  Value.SatBelowMode.of_hiddenSatBelow (h hl hρ hρh)
+
 /-! ### Recorded hidden constraints along subtyping -/
 
 /-- Outside `shared-strict` (where nothing is recorded), `w` records the constraints of `v`:
