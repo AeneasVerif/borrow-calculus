@@ -59,7 +59,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
-    (hHiddenSubset : Γ.hidden ⊆ Γ'.hidden)
+    (hHiddenSubset : Γ.hidden ⊆ Γ'.hidden) (hHiddenEq : Γ'.hidden = Γ.hidden)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
@@ -132,7 +132,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.imp fun _ hp => ⟨hp.1.mono hΓΓ' hΓ'Γ, hp.2⟩, BC.ExtSubtype.equiv_ext hΓΓ' hΓ'Γ hf⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.equiv hΓΓ' hΓ'Γ⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle,
+      hsub.ext hΓΓ' (fun _ _ h => Or.inl (hΓ'Γ.lftLe h)) hHiddenEq⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -245,6 +246,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
        at the permissive mode it is vacuous. -/
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha) hkillBack
       hfrozenSubset (LftCtx.hidden_subset_killSet hhid)
+      (Finset.Subset.antisymm Finset.inter_subset_left (LftCtx.hidden_subset_killSet hhid))
       (fun hmode => absurd hmode (by simp))
       (fun hlookup => hallFrozen (hwf.tyVarsWf.frozen hlookup))
       (fun hconstraint => by

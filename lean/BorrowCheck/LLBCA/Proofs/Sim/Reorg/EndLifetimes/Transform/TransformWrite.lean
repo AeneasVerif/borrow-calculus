@@ -2384,7 +2384,6 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hsatL : Env.LoanViewsSat (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (htransform :
@@ -2405,7 +2404,7 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
       htransform htargetRootWf
-  exact ⟨hroot.wellFormed hwf hnosb hsatL hsymbols hconditionals,
+  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

@@ -2306,15 +2306,18 @@ private theorem BC.SharedSubtype.killOutside_both {Δ : TyVarCtx} {Ξ Γ₀ : BC
   rw [BC.Value.killOutside_eq_of_valid hv]
   exact ⟨.refl rfl, .refl rfl⟩
 
-/-- **Reviving a fresh lifetime in shared typing.** -/
+/-- **Reviving a fresh lifetime in shared typing** (for the views up to the saturation of the
+    hidden constraints: in an extension `Γ'` of `Γ.addLive α` by hidden constraints, the view of
+    `v`, which does not mention `α`, is the view in the extension of `Γ` by the same constraints
+    not mentioning `α`). -/
 private theorem SharedSubtypeVT.addLive {Δ : TyVarCtx}
     {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {α : Lifetime} {m : BC.ExtSubtypeMode} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwv : v.WellFormed D Δ Γwf Αwf allowDead) (hfresh : Γ.fresh α)
     (hv : Value.AllValidLifetimes Γ v)
     (hτ : BC.Value.AllValidLifetimes Γ τ) (hτc : τ.Closed)
-    (h : SharedSubtypeVT D Δ Γ m v τ) :
-    SharedSubtypeVT D Δ (Γ.addLive α) m v τ := by
+    (h : SharedSubtypeVT.UpToSat D Δ Γ m v τ) :
+    SharedSubtypeVT.UpToSat D Δ (Γ.addLive α) m v τ := by
   -- TODO(exadt-w3): the wave-6 proof (induction on the value and the derivation,
   -- normalizing the BC witnesses that may mention `α` by `killOutside`, see
   -- `BC.SharedSubtype.addLive_killRel`) must be redone for the moded rules: the premises

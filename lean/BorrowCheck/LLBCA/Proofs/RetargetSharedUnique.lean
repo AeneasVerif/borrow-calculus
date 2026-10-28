@@ -336,6 +336,17 @@ theorem SubtypeSteps.satBelowMode {Δ : TyVarCtx} {Γ Γ' : LftCtx} {H : Finset 
   | step hsub => exact hsat.subtype hsub
   | trans _ _ ih₀₁ ih₁₂ => exact ih₁₂ (ih₀₁ hsat)
 
+/-- The hidden constraints justified below the mode in the target of a chain of subtyping
+    steps give those of its source. -/
+theorem SubtypeSteps.satBelow_rev {Δ : TyVarCtx} {Γ Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {v v' : Value}
+    (h : SubtypeSteps D Δ Γ v v') (hsat : Value.SatBelow Γ' H m v') :
+    Value.SatBelow Γ' H m v := by
+  induction h with
+  | refl => exact hsat
+  | step hsub => exact hsat.subtype_rev hsub
+  | trans _ _ ih₀₁ ih₁₂ => exact ih₀₁ (ih₁₂ hsat)
+
 /-- Shared-view preservation along a chain of subtyping steps, given the hidden constraints
     recorded for the source below the mode (`Value.SatBelowMode`). -/
 theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewSatErase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AlphaAtWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
@@ -1412,7 +1413,8 @@ theorem Env.WellFormed.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     have hew' := hew
     simp only [Value.eraseCyclicSets] at hew
     obtain ⟨u, rfl, hu⟩ := Value.eq_shrLoan_of_eraseCyclicSets hew
-    exact ⟨π_l, vis, β, u, hw, hle, hss.of_eraseCyclicSets hu⟩
+    exact ⟨π_l, vis, β, u, hw, hle,
+      hss.map (fun _ hs => hs.of_eraseCyclicSets hu) (fun _ _ h => h.of_eraseCyclicSets hu)⟩
   case symbolicAgreement =>
     intro π π' s vis vis' v_lit v'_lit hr hr'
     obtain ⟨v, hv, he⟩ := back hr

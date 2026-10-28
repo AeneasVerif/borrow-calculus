@@ -22,7 +22,7 @@ theorem PlaceEval.shared_link_suffix
       (.deref :: Q) .immut (.adt T c cons αs τs values ηs) π) :
     ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) loan initial ∧
+      SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) loan initial ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
         (.adt T c cons αs τs values ηs) π := by
   obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr

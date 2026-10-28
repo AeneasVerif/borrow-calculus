@@ -595,10 +595,11 @@ theorem SharedSubtypeVT.trans_lower {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : B
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
     {m : BC.ExtSubtypeMode} (hm : m.IsShared)
     (hle : BC.LftLe Γ (some ρ') (some ρ))
-    (h : SharedSubtypeVT D Δ Γ (.sharedExists (some ρ)) v τ₀)
+    (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ)) v τ₀)
     (h' : BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ m (.shrBorrow ρ τ₀) (.shrBorrow ρ' τ)) :
-    SharedSubtypeVT D Δ Γ (.sharedExists (some ρ')) v τ := by
-  -- TODO(exadt-w3): mode lowering of shared typing. Invert `h'` (ExtSubtype-SharedBorrow
+    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some ρ')) v τ := by
+  -- TODO(exadt-w3): mode lowering of shared typing, in each context of the views up to
+  -- saturation (the hidden constraints below `ρ'` are those needed). Invert `h'` (ExtSubtype-SharedBorrow
   -- steps chained by ExtSubtype-Trans, contents in `shared-exists` of the intermediate
   -- borrow lifetimes), then induction on `h`: the `-View` rules instantiate existential
   -- lifetimes with `ρ`, which a content step in `shared-exists(ρ')` re-instantiates at
@@ -618,7 +619,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      SharedSubtypeVT D Δ Γ (.sharedExists (some α₀)) v_l τ₀) :
+      SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v_l τ₀) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω) := by
   let head := Value.shrBorrow ℓ α₀ τ₀ α τ
@@ -3502,7 +3503,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           (Read.shrLoan rfl rfl (Read.base rfl rfl))
         obtain ⟨Α_o, hwfOut⟩ :=
           hwf.wellFormed_of_envRead hrootLoan
-        have hsharedCopied : SharedSubtypeVT D Δ Γ (.sharedExists (some α)) v_l τ :=
+        have hsharedCopied : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α)) v_l τ :=
           SharedSubtypeVT.trans_lower hwf.declsWf hwfOut BC.ExtSubtypeMode.isShared_sharedStrict
             hwt.2.1 hshared
             (BC.ExtSubtype.regular_to_shared BC.ExtSubtypeMode.isShared_sharedStrict hwt.1)
@@ -4225,7 +4226,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             (Read.shrLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨Α_o, hwfOut⟩ :=
             hwf.wellFormed_of_envRead hrootLoan
-          have hrel' : SharedSubtypeVT D Δ Γ (.sharedExists (some δ)) v_l τ :=
+          have hrel' : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some δ)) v_l τ :=
             SharedSubtypeVT.trans_lower hwf.declsWf hwfOut hm.1 hge hrel₀ hshared
           exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             wf_consAnon_shrBorrow_existing

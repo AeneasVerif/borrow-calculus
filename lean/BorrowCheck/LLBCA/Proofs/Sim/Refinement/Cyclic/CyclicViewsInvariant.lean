@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViewSat
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsTyping
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
@@ -200,8 +201,9 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hwout₁ := Env.wellFormed_read_at (hD := hwf.declsWf) hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π_l, vis', β, d, hl', hle,
-      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁
-        (BC.ExtSubtypeMode.isShared_sharedExists _) ht⟩
+      ht.map (fun _ hs => hd.satBelow hs)
+        (fun _ hle h => hd.sharedSubtype hwf.declsWf hle hwout₀ hwout₁
+          (BC.ExtSubtypeMode.isShared_sharedExists _) h)⟩
   · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back

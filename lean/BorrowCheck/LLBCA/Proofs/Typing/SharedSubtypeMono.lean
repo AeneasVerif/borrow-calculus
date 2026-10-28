@@ -16,6 +16,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.ViewSat
+public import BorrowCheck.LLBCA.Proofs.Typing.ViewSatLoans
 
 @[expose] public section
 
@@ -767,12 +768,93 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {m : BC.ExtSubtyp
           (hsat.sub (fun _ => by subst hv; exact Value.sharedHiddenConstraints_adt_subset k hk)))
 
 
+/-- The hidden constraints justified along read paths below the mode give the recorded ones
+    (`shared_hidden_constraints`, through `Value.sharedHiddenConstraints_witness`). -/
+theorem Value.SatBelow.toSatBelowMode {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {v : Value} (h : Value.SatBelow Γ' H m v) :
+    Value.SatBelowMode Γ' H m v := by
+  intro α₀ hm «λ» hlam hle c hc
+  obtain ⟨ρ', hm', hle', P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP, hE⟩ :=
+    Value.sharedHiddenConstraints_witnessE v _ c hc
+  have hρ : ρ' = «λ» := by
+    injection hm' with h₁
+    injection h₁ with h₂
+    exact h₂.symm
+  subst hρ
+  exact h α₀ ρ' hm hlam hle c.shorter c.longer P hle' ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP hE
+
+/-- For a mode lifetime which is not hidden, the hidden constraints justified below the mode
+    give all the recorded ones, with no excluded lifetime (the hypothesis of the view
+    transports along subtyping). -/
+theorem Value.SatBelow.toSatBelowMode_empty {Γ' : LftCtx} {H : Finset Lifetime}
+    {α₀ : Lifetime} {v : Value} (h : Value.SatBelow Γ' H (.sharedExists (some α₀)) v)
+    (hα : α₀ ∉ H) : Value.SatBelowMode Γ' ∅ (.sharedExists (some α₀)) v := by
+  intro ρ hm «λ» _ hle c hc
+  have hρ : ρ = α₀ := by
+    injection hm with h₁
+    injection h₁ with h₂
+    exact h₂.symm
+  subst hρ
+  obtain ⟨ρ', hm', hle', P, T, n, cons, αs?, τs, vs, ηs, hr, hη, hP, hE⟩ :=
+    Value.sharedHiddenConstraints_witnessE v _ c hc
+  have hρ' : ρ' = «λ» := by
+    injection hm' with h₁
+    injection h₁ with h₂
+    exact h₂.symm
+  subst hρ'
+  exact h ρ ρ rfl hα (BC.LftLe.refl rfl) c.shorter c.longer P (hle'.trans hle)
+    ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ hP hE
+
+/-- The hidden constraints justified below the mode in the target of a subtyping step give
+    those of its source (subtyping keeps the recorded constraints exactly). -/
+theorem Value.SatBelow.subtype_rev {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} {D : BC.DeclCtx} {Δ : TyVarCtx} {Γx : BC.ExtLftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γx Α Λ v v') (h : Value.SatBelow Γ' H m v') :
+    Value.SatBelow Γ' H m v := by
+  intro α₀ ρ hm hρ hle lam η P hlam hadt hP hE
+  obtain ⟨T, n, cons, αs?, τs, vs, ηs, hr, hη⟩ := hadt
+  have hc := Value.mem_sharedHiddenConstraints_of_read (Γ := Γ') («λ» := lam) hr rfl hη hP hE
+  rw [← hsub.sharedHiddenConstraints_eq Γ' (.sharedExists (some lam))] at hc
+  obtain ⟨ρ', hm', -, P', T', n', cons', αs'?, τs', vs', ηs', hr', hη', hP', hE'⟩ :=
+    Value.sharedHiddenConstraints_witnessE v' _ _ hc
+  exact h α₀ ρ hm hρ hle lam η P' hlam ⟨T', n', cons', αs'?, τs', vs', ηs', hr', hη'⟩ hP' hE'
+
 /-- A shared view in `Γ` holds up to the saturation of the hidden constraints
     (`SharedSubtypeVT.mono`). -/
 theorem SharedSubtypeVT.UpToSat.ofStrict {Δ : TyVarCtx} {Γ : LftCtx} {m : BC.ExtSubtypeMode}
     {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hsh : m.IsShared)
     (h : SharedSubtypeVT D Δ Γ m v τ) : SharedSubtypeVT.UpToSat D Δ Γ m v τ :=
-  fun hw _ hle hnew hsat => h.mono hD hsh hle hnew hw hsat
+  fun hw _ hle hnew hsat => h.mono hD hsh hle hnew hw hsat.toSatBelowMode
+
+/-- **Transport of the views up to saturation.** A view transport in every weakening of the
+    context (given the recorded hidden constraints of the source below the mode), along which
+    the hidden constraints justified inside the target give those of the source, transports the
+    views up to saturation. -/
+theorem SharedSubtypeVT.UpToSat.transport {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+    {α₀ : Lifetime} {τ : BC.Value}
+    (hrev : ∀ {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}, BC.Ctx.Le Γ Γ' →
+      Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v)
+    (hview : ∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
+      BC.Ctx.Le Γ Γ' → Value.SatBelowMode Γ' ∅ m v → SharedSubtypeVT D Δ Γ' m v τ →
+      SharedSubtypeVT D Δ Γ' m v' τ)
+    (h : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
+    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ := by
+  intro hw Γ' hle hnew hs
+  have hs₀ := hrev hle hs
+  by_cases hα : α₀ ∈ Γ.hidden
+  case pos =>
+    /- TODO(exadt-w3): a shared view in `shared-exists(α₀)` with `α₀` hidden along a view
+       transport (subtyping steps, end transforms). The transport (`SharedSubtypeVT.subtype`)
+       needs the recorded constraints of the source in `shared-exists(λ)` for every `λ ≤ α₀`,
+       including hidden ones; the views up to saturation only provide them for the lifetimes
+       which are not hidden (the saturation adds no constraint between hidden lifetimes), and no
+       invariant provides the others (S-ADT: the retained value of a dead virtual loan is seen
+       through its stored view in the loan's mode). -/
+    exact sorry
+  case neg =>
+    exact hview (BC.ExtSubtypeMode.isShared_sharedExists _) hle (hs₀.toSatBelowMode_empty hα)
+      (h hw Γ' hle hnew hs₀)
 
 end BorrowCheck.LLBCA
 

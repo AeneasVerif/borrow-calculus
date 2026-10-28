@@ -152,11 +152,9 @@ theorem Env.SimInvariant.saturate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [hext.2.2.1]
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf.2.1.2.2
   have hshc : ShcClosed Γ' Ω := ShcClosed.of_saturated hsb hH hsat
-  have hlsat : Env.LoansHiddenSat Γ' Ω := hsat.loansHiddenSat hH
   refine ⟨Γ', hr, hext, hext.toBC_eq, ?_, hsat⟩
   exact hinv.addHidden hext (by simpa only [Env.consAnonList_nil] using hhcv)
     (by simpa only [Env.consAnonList_nil] using hshc)
-    (by rw [Env.consAnonList_nil]; exact hlsat)
 
 end BorrowCheck.LLBCA
 

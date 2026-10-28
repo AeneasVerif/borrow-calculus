@@ -371,7 +371,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun _ _ hview => hview,
+          rfl, .refl rfl, Value.LoanViewTransport.refl _,
           fun hpe hcap => ⟨_, _, hpe,
             fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
   · constructor
@@ -943,7 +943,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun _ _ hview => hview,
+          rfl, .refl rfl, Value.LoanViewTransport.refl _,
           fun hpe hcap => ⟨_, _, hpe,
             fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
   · constructor

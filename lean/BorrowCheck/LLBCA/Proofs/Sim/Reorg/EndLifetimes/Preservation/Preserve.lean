@@ -3987,16 +3987,29 @@ structure Value.MutBorrowEndTargets
         PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.ExtSubtype D Δ.toBC (.ext Γ) ∅ .regular τ'_p τ_p
 
-/-- Lean-only: the content of every shared loan of `Ω` satisfies, in the mode
-    `shared-exists(α₀)` of each of its shared borrows with a live initial lifetime `α₀`, the
-    hypothesis of the view transports (`Value.SatBelowMode`: the hidden constraints recorded
-    below the mode hold). Proof-only. -/
-def Env.LoanViewsSat (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ {π_b π_l : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
-    {τ : BC.Value} {vis : Bool} {β : Option Lifetime} {v_l : Value},
-    EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLive Γ α₀ →
-    EnvRead Ω π_l (.shrLoan vis ℓ β v_l) →
-    Value.SatBelowMode Γ ∅ (.sharedExists (some α₀)) v_l
+/-- Lean-only: the shared views of the content `v` of a shared loan are transported to its
+    content `v'` after an end transform, in every weakening of the context (given the recorded
+    hidden constraints of `v` below the mode), and the hidden constraints justified inside `v'`
+    below the mode give those of `v` (so that the views up to saturation transport). -/
+def Value.LoanViewTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v v' : Value) :
+    Prop :=
+  (∀ {Γ' : LftCtx} {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared → BC.Ctx.Le Γ Γ' →
+    Value.SatBelowMode Γ' ∅ m v → SharedSubtypeVT D Δ Γ' m v τ →
+    SharedSubtypeVT D Δ Γ' m v' τ) ∧
+  (∀ {Γ' : LftCtx} {H : Finset Lifetime} {m : BC.ExtSubtypeMode}, BC.Ctx.Le Γ Γ' →
+    Value.SatBelow Γ' H m v' → Value.SatBelow Γ' H m v)
+
+theorem Value.LoanViewTransport.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (v : Value) : Value.LoanViewTransport D Δ Γ v v :=
+  ⟨fun _ _ _ h => h, fun _ h => h⟩
+
+/-- The views up to saturation of a shared loan's content are transported by a
+    `Value.LoanViewTransport`. -/
+theorem Value.LoanViewTransport.upToSat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} {α₀ : Lifetime} {τ : BC.Value} (h : Value.LoanViewTransport D Δ Γ v v')
+    (hv : SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v τ) :
+    SharedSubtypeVT.UpToSat D Δ Γ (.sharedExists (some α₀)) v' τ :=
+  hv.transport h.2 h.1
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
@@ -4009,10 +4022,7 @@ structure Value.SharedLoanEndTargets
       Read target Q' (.shrLoan vis' ℓ β v'_inner) ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ α β ∧
-      (∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-        Value.SatBelowMode Γ ∅ m v_inner →
-        SharedSubtypeVT D Δ Γ m v_inner τ →
-        SharedSubtypeVT D Δ Γ m v'_inner τ) ∧
+      Value.LoanViewTransport D Δ Γ v_inner v'_inner ∧
       (∀ {Ω : Env} {π π_out : Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Ω π v_inner P capa out π_out →
@@ -4192,6 +4202,22 @@ structure Value.EndTransform
     ∀ {ℓ ℓ' : LoanId},
       target.BorrowEdge ℓ ℓ' →
       source.BorrowEdge ℓ ℓ'
+/-- The hidden constraints justified below the mode inside the target of an end transform
+    give those of its source, in every weakening of the context. -/
+theorem Value.EndTransform.satBelow_rev {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId} {source target : Value}
+    (h : Value.EndTransform D Δ Γ Α Λ source target) {Γ' : LftCtx} {H : Finset Lifetime}
+    {m : BC.ExtSubtypeMode} (hle : BC.Ctx.Le Γ Γ') (hs : Value.SatBelow Γ' H m target) :
+    Value.SatBelow Γ' H m source := by
+  /- TODO(exadt-w3): reverse transport of the hidden constraints justified below the mode
+     (`Value.SatBelow`) along a `Value.EndTransform`, needed to transport the views up to
+     saturation of the shared loans it reaches. Subtyping keeps the recorded constraints exactly
+     (`Value.SatBelow.subtype_rev`); ReorgEnd-MutableBorrow-Kill drops the constraints justified
+     below the killed borrow, whose shorter lifetimes lie below its dead initial lifetime; a
+     give-back writes below the loan a value whose constraints the target justifies. To be carried
+     as a field of `Value.EndTransform` and proved per transform. -/
+  exact sorry
+
 private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} (hD : D.WellFormed)
@@ -4286,11 +4312,13 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hsub.sharedLoanTargets.read hread husable
     exact ⟨Q', vis', β, v'_inner, htarget,
       hbranches, hle,
-      fun hm hsat hview => hsteps.sharedSubtype_true hD hm
+      ⟨fun hm hle' hsat hview => hsteps.sharedSubtype_of_le hD hm hle' (BC.Ctx.Le.refl _)
+        (BC.Ctx.Le.refl _) hle'
         (hsourceWf.read
           (hread.append
             (.shrLoan rfl rfl (.base rfl rfl))))
         hsat hview,
+        fun _ hs => hsteps.satBelow_rev hs⟩,
       fun hpe hcap => by
         obtain ⟨out', π', hpe', hsteps'⟩ :=
           hsteps.placeEval_sameEnv hpe hcap _
@@ -4650,10 +4678,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ α β ∧
-      (∀ {m : BC.ExtSubtypeMode} {τ : BC.Value}, m.IsShared →
-        Value.SatBelowMode Γ ∅ m v_inner →
-        SharedSubtypeVT D Δ Γ m v_inner τ →
-        SharedSubtypeVT D Δ Γ m v'_inner τ) ∧
+      Value.LoanViewTransport D Δ Γ v_inner v'_inner ∧
       (∀ {Ω'' : Env} {ρ ρ_out : Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Ω'' ρ v_inner P capa out ρ_out →
@@ -4685,7 +4710,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
             rw [h.lookup_ne hpos]
             exact hlook)
             hinner,
-          rfl, rfl, .refl rfl, fun _ _ hview => hview,
+          rfl, rfl, .refl rfl, Value.LoanViewTransport.refl _,
           fun hpe hcap => ⟨_, _, hpe,
             fun hwf => ⟨⟨_, hwf⟩, fun _ _ hview => hview⟩⟩⟩
 

@@ -172,7 +172,7 @@ decreasing_by
 opaque payloads and the unchanged concretization require frozen provenance. -/
 theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env}
-    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
+    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ) (hhid : Γ'.hidden = Γ.hidden)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ')
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
@@ -240,7 +240,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, α, τ_f, τs, hr', ht⟩
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
-    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, hs.equiv hΓ hΓ'⟩
+    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl,
+      hs.ext hΓ (fun _ _ h => Or.inl (hΓ'.lftLe h)) hhid⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
@@ -254,7 +255,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (houter : Env.OuterFramesFrozen Γ' Ω)
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
-  refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hty hvars
+  refine ⟨⟨wellFormedAndLive_restore hΓ hΓ' hhid hty hvars
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ hΓ'
       h.core.anonDroppable, houter⟩, h.closedCycles,
